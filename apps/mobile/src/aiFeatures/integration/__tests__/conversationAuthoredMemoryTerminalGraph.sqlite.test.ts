@@ -30,7 +30,7 @@ const request = `${statement} Please remember this.`;
 const empty = { items: [], coverage: [], conflicts: [] };
 
 test.each(authoredTerminalGraphModes)(
-  'ordinary ChatGPT Plan uses a local-only terminal receipt: %s',
+  'a remote tool-calling model uses a local-only terminal receipt: %s',
   async mode => {
     const f = await healthContextFixture();
     try {
@@ -86,10 +86,13 @@ test.each(authoredTerminalGraphModes)(
           signal: AbortSignal,
         ) => confirmAuthoredMemoryTerminal(f.database, input, signal),
       );
-      const { provider, requests } = syntheticAuthoredPlan(
+      const { provider: plan, requests } = syntheticAuthoredPlan(
         toolId,
         mode === 'wrong-text' ? 'A different invented sentence.' : authored,
       );
+      const provider = mode.startsWith('another-model')
+        ? { ...plan, id: 'synthetic-tools' }
+        : plan;
       const providerId = provider.id;
       type Mutation = Parameters<typeof prepareConversationMutation>[1];
       const selected = {
@@ -160,7 +163,6 @@ test.each(authoredTerminalGraphModes)(
             omitted: false,
             excludedQuestions: [],
           },
-          remoteAnswerMemory: true,
         },
       );
       const actions =

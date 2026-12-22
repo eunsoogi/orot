@@ -46,6 +46,16 @@ export interface RegistryEntry {
   readonly original: EvidenceReference;
   readonly validate: ReferenceValidator;
   readonly readSource: SourceReader;
+  /** Opens the target as it is now for the person who tapped the link. No
+   * model, tool or capture read uses it, and a change never refuses it. */
+  readonly openSaved?: SourceReader;
+}
+interface ReferenceRegistration {
+  readonly reference: EvidenceReference;
+  readonly capture?: ConversationCaptureCapability;
+  readonly validate: ReferenceValidator;
+  readonly readSource: SourceReader;
+  readonly openSaved?: SourceReader;
 }
 /** Keeps raw local identifiers behind a turn-local citation that can be revalidated before use. */
 export class LocalEvidenceReferenceRegistry {
@@ -84,13 +94,17 @@ export class LocalEvidenceReferenceRegistry {
   registerSensitiveIdentifier(value: string): string {
     return this.identifiers.register(value);
   }
-  add(input: {
-    readonly reference: EvidenceReference;
-    readonly capture?: ConversationCaptureCapability;
-    readonly content: string;
-    readonly validate: ReferenceValidator;
-    readonly readSource: SourceReader;
-  }): EvidenceItem {
+  add(input: ReferenceRegistration & { readonly content: string }) {
+    const reference = this.addReference(input);
+    const item: EvidenceItem = {
+      ...reference,
+      content: this.redactText(input.content),
+    };
+    return item;
+  }
+  /** Issue a citation without any text, for a caller that never passes the
+   * record to a model or a search index. */
+  addReference(input: ReferenceRegistration): EvidenceReference {
     this.registerSensitiveIdentifier(input.reference.sourceId);
     this.registerSensitiveIdentifier(input.reference.evidenceId);
     const alias = ++this.nextAlias;
@@ -113,10 +127,11 @@ export class LocalEvidenceReferenceRegistry {
       original: { ...input.reference },
       validate: input.validate,
       readSource: input.readSource,
+      ...(input.openSaved && { openSaved: input.openSaved }),
     });
     this.toolReferences.add(reference);
     registerConversationCapture(this, reference, input.capture);
-    return { ...reference, content: this.redactText(input.content) };
+    return reference;
   }
   redactText(value: string): string {
     return this.identifiers.redact(value);

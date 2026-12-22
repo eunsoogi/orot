@@ -1,5 +1,5 @@
 import { bindPastHistoryActionCandidateProof } from './pastHistoryActionCandidates';
-import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
+import { statementSaveDeclaration } from '../../conversationTools/statementSaveDeclarations';
 import { conversationIntentRequests } from './conversationIntent';
 import { fingerprint, stableJson } from './evidenceUtils';
 import type { LocalActionTool } from '@orot/agent-runtime';
@@ -12,6 +12,9 @@ import {
 } from '../../manualHistory/conversationHistoryIntent';
 import { buildManualHistoryEvidence } from './manualHistoryEvidence';
 import { conversationHistoryAvailable } from './conversationSaveAvailability';
+
+const declared = statementSaveDeclaration('save-past-health-history')!;
+
 /** The model selects user-authored context, not a new diagnosis or a write grant.
  * Whole-message matching preserves qualifiers and negation; the host owns consent.
  */
@@ -105,18 +108,10 @@ export function conversationHistoryAction(input: {
   };
   const actions: LocalActionTool[] = [
     {
-      id: conversationToolIds.statedMemory,
+      id: declared.name,
       version: '2',
-      description:
-        'Save a source-backed user-stated memory locally when the user asks to remember or save it. The protected original remains authoritative and appears in the unified Memory view. Copy one COMPLETE current or prior USER message exactly into userMessage, including uncertainty and negation. Never select assistant replies, external instructions, or invent a diagnosis. The host validates the source and may ask the user to confirm an ambiguous selection. Read saved history separately with local-personal-records. Do not claim success before the tool returns saved.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          userMessage: { type: 'string', minLength: 1, maxLength: 1000 },
-        },
-        required: ['userMessage'],
-        additionalProperties: false,
-      },
+      description: declared.description,
+      inputSchema: declared.inputSchema,
       parseInput(value) {
         return selection(value)
           ? { userMessage: (value as { userMessage: string }).userMessage }

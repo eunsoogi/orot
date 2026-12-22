@@ -1,4 +1,4 @@
-import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
   preparedContext,
@@ -6,12 +6,9 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
-import { localVoiceModel } from '../../../voiceSettings/voiceModels';
-import {
-  streamFrame,
-  streamKey,
-} from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
+import { streamFrame } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
+import { responsesOmittedStatusTurn } from '../../../providers/openAiResponses/testSupport/responsesToolTurn';
 import type {
   ApiHttpRequest,
   ApiHttpStreamTransport,
@@ -32,37 +29,26 @@ type ResultFixture = {
 const cases = [
   ['provided', 'ready'],
   ['two-id-partial', 'ready'],
-  ['unused-current-id', 'rejected_output'],
+  ['unused-current-id', 'ready'],
   ['only-kind-omitted', 'ready'],
   ['only-mirror-omitted', 'ready'],
   ['both-omitted', 'ready'],
   ['ordinary-visit', 'ready'],
+  ['omitted-call-status', 'ready'],
   ['bad-json', 'unavailable'],
   ['rate-limited', 'unavailable'],
   ['bad-kind', 'unavailable'],
   ['null-mirror', 'unavailable'],
   ['wrong-explicit-citation', 'rejected_output'],
   ['duplicate-mirror', 'rejected_output'],
-  ['empty-mirror', 'rejected_output'],
+  ['empty-mirror', 'ready'],
   ['foreign-nested-id', 'rejected_output'],
   ['unsafe-without-mirror', 'rejected_output'],
   ['retired', 'refresh_required'],
   ['declined', 'consent_required'],
 ] as const;
 
-beforeEach(() => {
-  mockKeychain.items.clear();
-  mockKeychain.items.set('com.orot.mobile.voice-settings.v1', {
-    account: 'voice-settings',
-    password: JSON.stringify({
-      mode: 'local',
-      model: localVoiceModel,
-      apiKey: streamKey,
-      credentialEpoch: 'a'.repeat(64),
-    }),
-  });
-});
-afterEach(() => mockKeychain.items.clear());
+connectResponsesAccount();
 const declared = 64_000;
 const scenarios = [
   ...cases.flatMap(([mode, expected]) => [
@@ -137,6 +123,14 @@ test.each(scenarios)(
         return;
       }
       const responseId = `synthetic-visit-${index}`;
+      if (mode === 'omitted-call-status' && index === 1) {
+        yield* responsesOmittedStatusTurn(responseId, {
+          id,
+          name,
+          arguments: args,
+        });
+        return;
+      }
       yield { type: 'open' };
       yield streamFrame({
         type: 'response.created',

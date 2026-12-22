@@ -3,6 +3,12 @@ import { replaceTriggerDefinition } from './triggerDefinition';
 import type { SqlExecutor } from '@orot/storage';
 import { setupConversationRequestSources } from './conversationRequestSources';
 
+/** A request that can show its question without an answer row: interrupted, or
+ * completed by a local outcome. The partial index below needs these exact
+ * terms in a query's WHERE clause. */
+export const unansweredConversationRequest = (alias = '') =>
+  `(${alias}status = 'interrupted' OR (${alias}status = 'completed' AND ${alias}local_outcome_json IS NOT NULL))`;
+
 /** Session-scoped lookups. Each index runs in the caller's setup transaction,
  * so an interrupted upgrade leaves no partial index and setup can repeat.
  * Keep the set narrow: every index is maintained on each request save. */
@@ -15,6 +21,9 @@ export const conversationRequestIndexDefinitions = [
   // Saves write message_id = request_id, which the primary key already finds;
   // only completions whose message differs need this index, so saves skip it.
   'CREATE INDEX IF NOT EXISTS conversation_completions_message ON conversation_completions (message_id) WHERE message_id <> request_id',
+  // History titles look for unanswered questions, oldest first. Ordinary
+  // answered requests never enter this index, so their saves skip it.
+  `CREATE INDEX IF NOT EXISTS conversation_requests_unanswered ON conversation_requests (session_id, created_at, id) WHERE ${unansweredConversationRequest()}`,
 ] as const;
 
 async function setupConversationRequestIndexes(tx: SqlExecutor) {

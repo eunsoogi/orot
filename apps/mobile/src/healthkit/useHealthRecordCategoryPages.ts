@@ -37,6 +37,13 @@ const initialPage: CategoryPage = {
   loadState: 'loading',
 };
 
+/** One read window. Its start stays fixed when the day or timezone changes on screen. */
+function monthReference(revision: number) {
+  const now = new Date().toISOString();
+  const from = healthRecordPeriodStart('month', now)!.toISOString();
+  return { revision, now, from };
+}
+
 /** Each card reads its own indexed month page; dense types cannot hide sparse ones. */
 export function useHealthRecordCategoryPages(
   loadObservations: HealthObservationPageLoader,
@@ -48,19 +55,12 @@ export function useHealthRecordCategoryPages(
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
   const pending = useRef(new Set<HealthObservationCategory>());
-  const reference = useRef({
-    revision: refreshRevision,
-    now: new Date().toISOString(),
-  });
-  if (reference.current.revision !== refreshRevision) {
+  const reference = useRef<ReturnType<typeof monthReference>>(undefined);
+  if (reference.current?.revision !== refreshRevision) {
     // Include newly imported measurements through return time, not the original mount time.
-    reference.current = {
-      revision: refreshRevision,
-      now: new Date().toISOString(),
-    };
+    reference.current = monthReference(refreshRevision);
   }
-  const now = reference.current.now;
-  const from = healthRecordPeriodStart('month', now)!.toISOString();
+  const { now, from } = reference.current;
   const reload = useCallback(
     async (
       category: HealthObservationCategory,

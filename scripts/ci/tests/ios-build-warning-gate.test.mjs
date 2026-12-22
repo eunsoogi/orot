@@ -203,5 +203,5 @@ test('all four iOS build profile paths use the warning gate', () => {
   assert.match(productionBuild, /fail-on-warning\.mjs/);
   assert.match(productionAction, /build-ios-simulator-app\.sh build/);
   assert.equal(oauthBuild.match(/fail-on-warning\.mjs/g)?.length, 2);
-  assert.match(policyWorkflow, /node --test scripts\/ci\/tests\/\*\.test\.mjs/);
+  assert.match(policyWorkflow, /node scripts\/ci\/run-policy-tests\.mjs/);
 });

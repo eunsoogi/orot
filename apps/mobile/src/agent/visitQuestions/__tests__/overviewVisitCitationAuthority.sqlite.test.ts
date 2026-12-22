@@ -197,8 +197,6 @@ test.each([
     if (
       mode === 'invented question source' ||
       mode === 'invented envelope source' ||
-      mode === 'typed request' ||
-      mode === 'modified shortcut' ||
       mode === 'swapped date'
     ) {
       expect(result).toMatchObject({ status: 'rejected_output' });

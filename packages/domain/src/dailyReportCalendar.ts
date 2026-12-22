@@ -1,4 +1,5 @@
 import { DailyReportLocalDateSchema, createDailyReportIdentity } from './dailyReportIdentity';
+import { calendarDateKeyFromFormattedParts } from './localDate';
 
 const dayMilliseconds = 86_400_000;
 /** Bounded: zones come from stored records and requests, not a fixed list. */
@@ -23,7 +24,7 @@ function dayFormatter(timeZone: string): Intl.DateTimeFormat {
 function dateKey(formatter: Intl.DateTimeFormat, instant: number): string {
   const parts = formatter.formatToParts(new Date(instant));
   const part = (type: string) => parts.find((value) => value.type === type)!.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
+  return calendarDateKeyFromFormattedParts(part('year'), part('month'), part('day'));
 }
 
 function shiftDate(date: string, days: number): string {

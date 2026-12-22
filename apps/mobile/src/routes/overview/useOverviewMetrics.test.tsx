@@ -1,6 +1,7 @@
 import '../testSupport/mockEmptyMetrics';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
+import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { notifyWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { loadOverviewMetrics } from './metricLoader';
@@ -9,9 +10,6 @@ import { useOverviewMetrics } from './useOverviewMetrics';
 
 let mockFocused = true;
 let mockCheckpoint: { value: string } | null = null;
-beforeEach(() => {
-  mockCheckpoint = null;
-});
 jest.mock('@react-navigation/native', () =>
   require('../../../test-support/navigationMock').navigationMock(
     () => mockFocused,
@@ -30,39 +28,46 @@ jest.mock('./selectedOverviewSnapshot', () =>
   jest.requireActual('../testSupport/overviewSnapshotMock').snapshotMock(),
 );
 
+let app: ReturnType<typeof captureDisplayTransitions>;
+
+// Every test starts from the same reads, focus and phase. A failed assertion
+// must not leave queued results or a hidden tab for the next test.
+beforeEach(() => {
+  mockFocused = true;
+  mockCheckpoint = null;
+  jest
+    .mocked(readIsolatedOverview)
+    .mockReset()
+    .mockResolvedValue('unavailable');
+  jest
+    .mocked(loadOverviewMetrics)
+    .mockReset()
+    .mockResolvedValue({ metrics: {}, quantityTruncated: false });
+  app = captureDisplayTransitions();
+});
+afterEach(() => {
+  app.restore();
+  jest.useRealTimers();
+});
+
+/** Move only the recovery clock. `waitFor` also advances fake timers, so the
+ * recovery tests use this instead and assert each step directly. */
+const elapse = (ms: number) =>
+  act(async () => jest.advanceTimersByTimeAsync(ms));
+
 test('defers a real committed workout until foreground, without speculative refresh', async () => {
-  jest.clearAllMocks();
-  const previous = AppState.currentState;
-  let callback: ((state: AppStateStatus) => void) | undefined;
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_event, listener) => {
-      callback = listener;
-      return { remove: jest.fn() };
-    });
   const hook = await renderHook(() => useOverviewMetrics());
-  try {
-    await waitFor(() => expect(hook.result.current.state).toBe('ready'));
-    AppState.currentState = 'background';
-    await act(async () => notifyWorkoutImportCommitted());
-    expect(loadOverviewMetrics).toHaveBeenCalledTimes(1);
-    AppState.currentState = 'active';
-    await act(async () => callback?.('active'));
-    await waitFor(() => expect(loadOverviewMetrics).toHaveBeenCalledTimes(2));
-    await act(async () => callback?.('active'));
-    expect(loadOverviewMetrics).toHaveBeenCalledTimes(2);
-  } finally {
-    AppState.currentState = previous;
-    await hook.unmount();
-    subscription.mockRestore();
-  }
+  await waitFor(() => expect(hook.result.current.state).toBe('ready'));
+  AppState.currentState = 'background';
+  await act(async () => notifyWorkoutImportCommitted());
+  expect(loadOverviewMetrics).toHaveBeenCalledTimes(1);
+  await act(async () => app.move('active'));
+  await waitFor(() => expect(loadOverviewMetrics).toHaveBeenCalledTimes(2));
+  await act(async () => app.move('active'));
+  expect(loadOverviewMetrics).toHaveBeenCalledTimes(2);
 });
 
 test('does not let an older refresh overwrite a later saved selection', async () => {
-  jest.clearAllMocks();
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation(() => ({ remove: jest.fn() }));
   let finish!: (
     result: Awaited<ReturnType<typeof loadOverviewMetrics>>,
   ) => void;
@@ -82,15 +87,9 @@ test('does not let an older refresh overwrite a later saved selection', async ()
   await act(async () => hook.result.current.save(['steps', 'sleep']));
   await act(async () => finish({ metrics: {}, quantityTruncated: false }));
   expect(hook.result.current.selection).toEqual(['steps', 'sleep']);
-  await hook.unmount();
-  subscription.mockRestore();
 });
 
 test('withdraws the compatibility chart when refresh fails without a protected owner proof', async () => {
-  jest.clearAllMocks();
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation(() => ({ remove: jest.fn() }));
   const metric: OverviewMetricProjection = {
     metric: 'steps',
     unit: 'count',
@@ -109,7 +108,6 @@ test('withdraws the compatibility chart when refresh fails without a protected o
   );
   jest
     .mocked(loadOverviewMetrics)
-    .mockReset()
     .mockResolvedValueOnce({
       metrics: { steps: metric },
       quantityTruncated: false,
@@ -127,41 +125,22 @@ test('withdraws the compatibility chart when refresh fails without a protected o
   await act(async () => fail(new Error('storage unavailable')));
   await waitFor(() => expect(hook.result.current.state).toBe('failed'));
   expect(hook.result.current.metrics).toEqual({});
-
-  await hook.unmount();
-  subscription.mockRestore();
 });
 
 test('reports a first-read failure without treating it as an empty snapshot', async () => {
-  jest.clearAllMocks();
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation(() => ({ remove: jest.fn() }));
   jest
     .mocked(loadOverviewMetrics)
-    .mockReset()
     .mockRejectedValueOnce(new Error('storage unavailable'));
 
   const hook = await renderHook(() => useOverviewMetrics());
   await waitFor(() => expect(hook.result.current.state).toBe('failed'));
   expect(hook.result.current.metrics).toEqual({});
-
-  await hook.unmount();
-  subscription.mockRestore();
 });
 
 test('recovers from a discarded snapshot with a fresh read on foreground return', async () => {
-  const phaseBefore = AppState.currentState;
-  let callback: ((state: AppStateStatus) => void) | undefined;
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_event, listener) => {
-      callback = listener;
-      return { remove: jest.fn() };
-    });
+  jest.useFakeTimers();
   const read = jest
     .mocked(readIsolatedOverview)
-    .mockClear()
     .mockResolvedValueOnce('unavailable')
     .mockResolvedValueOnce('discarded')
     .mockResolvedValueOnce('unavailable')
@@ -173,63 +152,64 @@ test('recovers from a discarded snapshot with a fresh read on foreground return'
       return 'published';
     });
   const legacy = jest.mocked(loadOverviewMetrics);
-  legacy.mockResolvedValueOnce({ metrics: {}, quantityTruncated: false });
   const hook = await renderHook(() => useOverviewMetrics());
-  await waitFor(() => expect(hook.result.current.state).toBe('ready'));
+  await elapse(0);
+  expect(hook.result.current.state).toBe('ready');
   legacy.mockClear();
   await act(async () => hook.result.current.retry());
-  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-  AppState.currentState = 'background';
-  await act(async () => new Promise(resolve => setTimeout(resolve, 150)));
+  await elapse(0);
   expect(read).toHaveBeenCalledTimes(2);
-  AppState.currentState = 'active';
-  await act(async () => callback?.('active'));
-  await waitFor(() => expect(hook.result.current.state).toBe('ready'));
+  // Change only the phase that the due recovery checks. No event is sent, so
+  // the read must be held back by the recovery itself.
+  AppState.currentState = 'background';
+  await elapse(1_000);
+  expect(read).toHaveBeenCalledTimes(2);
+  await act(async () => app.move('active'));
+  await elapse(0);
+  expect(read).toHaveBeenCalledTimes(3);
+  await elapse(300);
+  expect(hook.result.current.state).toBe('ready');
   expect(read).toHaveBeenCalledTimes(4);
   expect(legacy).not.toHaveBeenCalled();
   expect(hook.result.current.selection).toEqual(['steps']);
-  await hook.unmount();
-  subscription.mockRestore();
-  AppState.currentState = phaseBefore;
 });
 
 test('bounds repeated rejections and does not use shared storage after losing a witness', async () => {
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation(() => ({ remove: jest.fn() }));
+  jest.useFakeTimers();
   const read = jest
     .mocked(readIsolatedOverview)
-    .mockClear()
     .mockResolvedValueOnce('discarded')
     .mockResolvedValueOnce('unavailable')
-    .mockResolvedValueOnce('discarded');
-  const legacy = jest.mocked(loadOverviewMetrics);
-  legacy.mockClear();
+    .mockResolvedValue('discarded');
   const hook = await renderHook(() => useOverviewMetrics());
-  await waitFor(() => expect(hook.result.current.state).toBe('failed'));
+  await elapse(0);
+  expect(read).toHaveBeenCalledTimes(1);
+  await elapse(100);
+  expect(read).toHaveBeenCalledTimes(2);
+  await elapse(300);
+  expect(hook.result.current.state).toBe('failed');
   expect(hook.result.current.metrics).toEqual({});
+  // No later read may follow the last allowed one.
+  await elapse(10_000);
   expect(read).toHaveBeenCalledTimes(3);
-  expect(legacy).not.toHaveBeenCalled();
-  await hook.unmount();
-  subscription.mockRestore();
+  expect(loadOverviewMetrics).not.toHaveBeenCalled();
 });
 
 test('cancels a queued recovery when the tab loses focus', async () => {
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation(() => ({ remove: jest.fn() }));
+  jest.useFakeTimers();
   const read = jest
     .mocked(readIsolatedOverview)
-    .mockClear()
     .mockResolvedValueOnce('discarded');
   const hook = await renderHook(() => useOverviewMetrics());
-  await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+  await elapse(0);
+  expect(read).toHaveBeenCalledTimes(1);
   mockFocused = false;
   await hook.rerender(undefined);
-  await act(async () => new Promise(resolve => setTimeout(resolve, 150)));
+  await elapse(0);
+  // A retired owner also rejects a late read. Check that no timer remains, so
+  // that a recovery that is only ignored does not pass as a cancelled one.
+  expect(jest.getTimerCount()).toBe(0);
+  await elapse(1_000);
   expect(read).toHaveBeenCalledTimes(1);
   expect(read.mock.calls[0]?.[1].aborted).toBe(true);
-  await hook.unmount();
-  mockFocused = true;
-  subscription.mockRestore();
 });

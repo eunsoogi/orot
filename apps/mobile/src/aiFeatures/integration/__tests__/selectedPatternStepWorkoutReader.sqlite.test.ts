@@ -100,6 +100,7 @@ test('canonical Steps→workout cohorts publish one Steps group and exact origin
         stepMembership: await readHealthPatternStepMembership(f.database, days),
         workoutDays: await readHealthPatternWorkoutDays(f.database, days),
       },
+      2048,
       supportsSelectedHealthPatternPlan,
     );
     expect(projected).toHaveLength(3);

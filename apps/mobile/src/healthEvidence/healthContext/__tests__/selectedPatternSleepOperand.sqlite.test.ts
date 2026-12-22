@@ -2,10 +2,8 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../selectedPatternSleepOperand';
+import { projectSelectedPatternSleepOperand } from '../selectedPatternSleepSeries';
 
 test('selected sleep hydrates only chosen outcomes’ intact contributor intervals', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();
@@ -72,15 +70,22 @@ test('selected sleep hydrates only chosen outcomes’ intact contributor interva
         } satisfies EvidenceReference,
       ]),
     );
+    const current = () => true;
     expect(
-      projectSelectedPatternSleepOperand(operand, scope, refs)?.observations,
+      (await projectSelectedPatternSleepOperand(operand, scope, refs, current))
+        ?.observations,
     ).toEqual([expect.objectContaining({ count: 3, value: 28_800 })]);
     expect(
-      projectSelectedPatternSleepOperand(operand, { ...scope }, refs),
+      await projectSelectedPatternSleepOperand(
+        operand,
+        { ...scope },
+        refs,
+        current,
+      ),
     ).toBeUndefined();
     refs.delete('primary-b');
     expect(
-      projectSelectedPatternSleepOperand(operand, scope, refs),
+      await projectSelectedPatternSleepOperand(operand, scope, refs, current),
     ).toBeUndefined();
     signal.abort();
     await expect(

@@ -52,7 +52,7 @@ const cases = [
 /** The overview caps its transcript topic at two. Equal-time IDs are the
  * stable order before that cap, not an extra source or a clinical ranking. */
 test.each(cases)(
-  'Health Record Summary preserves $name through the authorized transcript tool',
+  'Disease Possibility preserves $name through the authorized transcript tool',
   async ({ rows, included, excluded }) => {
     await withCanonicalTranscriptEvidence(
       rows,
@@ -70,7 +70,6 @@ test.each(cases)(
           const { requests, outcome, transcriptReadAt } =
             await runTranscriptToolFlow({
               createServices: createAiFeatureServices,
-              summary: true,
               overrides: { loadLocalData: openAiFeatureLocalData },
               query: {
                 query: 'current health records',

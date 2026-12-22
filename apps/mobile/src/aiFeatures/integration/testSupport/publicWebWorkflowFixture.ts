@@ -2,7 +2,7 @@ import {
   syntheticPlanCatalog,
   syntheticPlanCredential,
 } from './syntheticPlanCatalog';
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
   saveSyntheticDocument,
@@ -174,7 +174,7 @@ export function workflowFixture(
   const local = localData([memoryRecord(1)]).data;
   const preparedDocument = (async () => {
     if (!allowSyntheticModel) return local;
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await saveSyntheticDocument(
       database,
       syntheticCheckupDocument(),

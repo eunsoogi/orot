@@ -49,11 +49,12 @@ export type BoundPossibilityBookmark = Readonly<{
 /** Bind a single already-displayed, completed artifact before ordinary dispatch.
  * Protected summary sections receive a separate lease; the on-device model
  * must resolve the current request before accessing that leased summary. */
-export function semanticReportBookmarkSender(
+type Observer = NonNullable<Parameters<ConversationScreenProps['onSend']>[3]>;
+
+export function captureGeneratedBookmarks(
   store: ConversationSessions,
   sessionId: number,
   current: ReportBookmarkVisibility | undefined,
-  send: ConversationScreenProps['onSend'],
 ) {
   const report = latestReportArtifact(store, sessionId);
   const live = !report ? latestReportCandidate(store, sessionId) : undefined;
@@ -80,7 +81,7 @@ export function semanticReportBookmarkSender(
       : undefined;
   const lease =
     (report || possibility || visit) && store.savedReportLease(sessionId);
-  if (!lease) return { send, close: () => {} };
+  if (!lease) return;
   let stopProtection: (() => void) | undefined;
   const owner = captureReportBookmarkOwner({
     store,
@@ -143,21 +144,14 @@ export function semanticReportBookmarkSender(
       },
     } satisfies BoundPossibilityBookmark;
   };
-  const withTarget: ConversationScreenProps['onSend'] = (
-    question,
-    history,
-    signal,
-    observer,
-    context,
-  ) => {
+  const bind = (observer: Observer, signal?: AbortSignal): Observer => {
     if (
-      observer?.inputOrigin !== 'composer' ||
       observer.photoInput ||
       observer.selectedRecordingTranscript ||
       signal?.aborted ||
       !owner.current()
     )
-      return send(question, history, signal, observer, context);
+      return observer;
     const section =
       signal && report?.summaryRevision
         ? bindArchivedHealthSummarySection(
@@ -175,32 +169,55 @@ export function semanticReportBookmarkSender(
         : undefined;
     stopProtection = section?.dispose ?? boundVisit?.dispose;
     const visitQuestionsBookmark = boundVisit?.bookmark;
-    return send(
-      question,
-      history,
-      signal,
-      target
-        ? {
-            ...observer,
-            reportBookmark: section
-              ? { ...target, section: section.section }
-              : target,
-          }
-        : possibilityBookmark
-          ? { ...observer, possibilityBookmark }
-          : visitQuestionsBookmark
-            ? { ...observer, visitQuestionsBookmark }
-            : observer,
-      context,
-    );
+    if (target)
+      return {
+        ...observer,
+        reportBookmark: section
+          ? { ...target, section: section.section }
+          : target,
+      };
+    if (possibilityBookmark) return { ...observer, possibilityBookmark };
+    if (visitQuestionsBookmark) return { ...observer, visitQuestionsBookmark };
+    return observer;
   };
   return {
-    send: isWarmConversationSender(send)
-      ? allowWarmConversationSender(withTarget)
-      : withTarget,
+    bind,
     close() {
       stopProtection?.();
       owner.close();
     },
+  };
+}
+
+/** The composer and finalized Live turns share the displayed original's lease. */
+export function semanticReportBookmarkSender(
+  store: ConversationSessions,
+  sessionId: number,
+  current: ReportBookmarkVisibility | undefined,
+  send: ConversationScreenProps['onSend'],
+) {
+  const captured = captureGeneratedBookmarks(store, sessionId, current);
+  if (!captured) return { send, close: () => {} };
+  const withTarget: typeof send = (
+    question,
+    history,
+    signal,
+    observer,
+    context,
+  ) =>
+    send(
+      question,
+      history,
+      signal,
+      observer?.inputOrigin === 'composer'
+        ? captured.bind(observer, signal)
+        : observer,
+      context,
+    );
+  return {
+    send: isWarmConversationSender(send)
+      ? allowWarmConversationSender(withTarget)
+      : withTarget,
+    close: captured.close,
   };
 }

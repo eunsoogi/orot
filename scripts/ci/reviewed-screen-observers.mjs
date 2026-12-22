@@ -145,7 +145,6 @@ export const reviewedScreenObservers = {
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
   'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
-  'src/ragConversation/conversationLiveObservers.ts': 'execution phase',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
@@ -190,4 +189,6 @@ export const reviewedScreenObservers = {
   // Disarm stale Live decisions and protected tool work. No approval on return.
   'src/voiceConversation/LiveActionConfirmation.tsx': 'phase',
   'src/voiceConversation/liveCommonConversationStartup.ts': 'execution',
+  // Expire the pending write only. The call and displayed decision stay visible.
+  'src/voiceConversation/liveSaveConfirmation.ts': 'phase',
 };

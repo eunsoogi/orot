@@ -22,13 +22,29 @@ import {
   readSelectedStaleArtifacts,
 } from './currentEvidenceChunks';
 import type { EvidenceRecordIdentity } from './currentEvidenceChunks';
+import { readSelectedHealthRecords } from './selectedHealthRecords';
 import { readDailyReportSnapshot } from './healthContext/dailyReportSnapshot';
+import {
+  createSavedRecordingFinder,
+  type FindSavedRecordings,
+} from './savedRecordingCatalog';
+import { readMealTimeSource } from './mealTimeSource';
+import { t } from '../i18n';
 import {
   createHealthContextReader,
   type HealthContextReader,
 } from './healthContext/reader';
 
 export interface LocalEvidenceData {
+  /** Exact ticked rows; optional so other evidence owners need no new port. */
+  readonly readSelectedHealthRecords?: (
+    ...args: Parameters<typeof readSelectedHealthRecords> extends [
+      unknown,
+      ...infer A,
+    ]
+      ? A
+      : never
+  ) => ReturnType<typeof readSelectedHealthRecords>;
   readonly readTypedHeartRateEvidence?: ReturnType<
     typeof createTypedHeartRateEvidenceReader
   >;
@@ -47,7 +63,14 @@ export interface LocalEvidenceData {
     endAt: string,
     signal?: AbortSignal,
   ) => Promise<string | null>;
+  /** Finds saved recordings by the title, time or visit the user said. */
+  readonly findSavedRecordings?: FindSavedRecordings;
   readonly manualHistory: ManualHistoryRepository;
+  /** Opens the meal behind a saved meal-time citation after a user tap. */
+  readonly readMealTimeSource?: (
+    meal: Parameters<typeof readMealTimeSource>[1],
+    signal: AbortSignal,
+  ) => ReturnType<typeof readMealTimeSource>;
   readManualHistoryCandidates(
     query: string,
     signal?: AbortSignal,
@@ -139,6 +162,10 @@ export function createLocalEvidenceData(
   };
   return {
     manualHistory,
+    readMealTimeSource: (meal, signal) =>
+      readMealTimeSource(database, meal, signal),
+    readSelectedHealthRecords: (selected, signal) =>
+      readSelectedHealthRecords(database, selected, signal),
     readTypedHeartRateEvidence: createTypedHeartRateEvidenceReader(database),
     readDailyReportSnapshot: (calendar, scope, signal) =>
       readDailyReportSnapshot(database, calendar, scope, signal),
@@ -169,6 +196,9 @@ export function createLocalEvidenceData(
     // Keep its factory identity so history operations can share reports without
     // treating arbitrary wrappers as trusted owners or caching source validity.
     readHealthContext,
+    findSavedRecordings: createSavedRecordingFinder(database, () =>
+      t('ragConversation.recording.unnamed'),
+    ),
     async readCandidates(query, signal, scope) {
       await prepare();
       return readEvidenceCandidates(database, query, signal, scope);
