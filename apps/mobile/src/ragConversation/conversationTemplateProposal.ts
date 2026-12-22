@@ -44,6 +44,7 @@ export async function proposeConversationTemplate(input: {
     observer.photoInput ||
     !observer.retentionRequestId ||
     !owner?.current() ||
+    owner.savesOnly ||
     !observer.onTaskStreamEvent ||
     signal.aborted ||
     !admission.current() ||

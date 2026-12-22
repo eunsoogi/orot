@@ -21,55 +21,15 @@ import { validateDailyReportCompletion } from './dailyReportValidation';
 import { parseDailyReportLineage } from './dailyReportLineage';
 import {
   dailyReportCalendarInvalidated,
+  dailyReportOutlivedRecord,
   dailyReportSourcesChanged,
   invalidateDailyReportRun,
   type DailyReportCalendarCheckStatus,
 } from './dailyReportInvalidation';
 import { readDailyPresentationLookup } from './dailyReportPresentationLookup';
 import { storedCalendarAccessWithdrawn } from './calendarAccessRecord';
-import { summaryCatalogRevisions } from './summaryCatalogRevisions';
-import { visibleSummary } from './symptomSummaryQuarantine';
+import { selectActiveReport } from './activeDailyReport';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
-
-export async function selectActiveReport(
-  tx: SqlExecutor,
-  key: string,
-  withCatalogRevision = false,
-) {
-  const catalogRevision = withCatalogRevision
-    ? `COALESCE((SELECT revision FROM ${summaryCatalogRevisions} WHERE summary_id=r.id),0)`
-    : 'NULL';
-  // Pin the head and its exact visible body in one SQLite statement. A
-  // quarantined or absent body must still read as deleted, not missing.
-  const row = (
-    await tx.execute(
-      `SELECT h.active_run_id, h.revision, h.deleted, r.result_json,
-        ${catalogRevision} AS catalog_revision,
-        EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id) AS invalid
-        FROM daily_report_heads h
-        LEFT JOIN symptom_summary_runs r ON r.id = h.active_run_id
-          AND h.deleted IS NOT 1 AND typeof(h.active_run_id) = 'text' AND ${visibleSummary}
-        WHERE h.identity_key = ?`,
-      [key],
-    )
-  ).rows[0];
-  if (!row) return { status: 'missing' as const };
-  if (
-    row.deleted === 1 ||
-    typeof row.active_run_id !== 'string' ||
-    typeof row.result_json !== 'string'
-  )
-    return { status: 'deleted' as const };
-  if (typeof row.revision !== 'number') return { status: 'error' as const };
-  return {
-    status: 'candidate' as const,
-    runId: row.active_run_id,
-    revision: row.revision,
-    catalogRevision: row.catalog_revision,
-    raw: row.result_json,
-    invalid: row.invalid === 1,
-  };
-}
 
 /** Native Calendar sampling does not occupy the shared database queue before
  * the exact saved report has been readmitted. The last proof still does. */
@@ -173,11 +133,15 @@ export function dailyReportStorageLookup(
             !lease.current?.isCurrent()
           )
             calendarStatus = 'unavailable';
-          if (
+          const changed =
             sourceStatus !== 'current' ||
-            dailyReportCalendarInvalidated(calendarStatus)
-          ) {
-            await invalidateDailyReportRun(owner, chosen.runId);
+            dailyReportCalendarInvalidated(calendarStatus);
+          if (changed) await invalidateDailyReportRun(owner, chosen.runId);
+          const recordRemoved =
+            changed &&
+            mode === 'saved-source' &&
+            (await dailyReportOutlivedRecord(owner, chosen.runId));
+          if (changed && !recordRemoved) {
             result = {
               status: 'stale',
               runId: chosen.runId,
@@ -194,6 +158,7 @@ export function dailyReportStorageLookup(
             runId: chosen.runId,
             revision: chosen.revision,
             lineage,
+            ...(recordRemoved && { recordRemoved }),
             ...checked,
           };
         };

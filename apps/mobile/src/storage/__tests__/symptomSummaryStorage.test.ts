@@ -136,7 +136,7 @@ test('persists distinct results across database reopen and pages metadata withou
   });
 });
 
-test('deletes generated health text with its cited row and rejects a deletion racing the save', async () => {
+test('keeps a saved result without its cited row and rejects a deletion racing the save', async () => {
   await withMigratedDatabase(async connection => {
     await connection.database.execute('PRAGMA foreign_keys = ON');
     const records = createRecordRepository(connection.database);
@@ -144,9 +144,13 @@ test('deletes generated health text with its cited row and rejects a deletion ra
     const store = createSymptomSummaryStorage(connection.database);
     await store.append(saved());
     await records.delete('health_observation', observation.id);
-    expect(await store.list()).toEqual([]);
+    const kept = saved();
     await expect(store.append(saved('new-after-delete'))).rejects.toThrow();
-    expect(await store.list()).toEqual([]);
+    expect((await store.list()).map(item => item.id)).toEqual([kept.id]);
+    expect(await store.readWithStatus(kept.id)).toEqual({
+      summary: kept,
+      sourceChanged: true,
+    });
   });
 });
 

@@ -8,6 +8,7 @@ import {
   apple,
   localData,
 } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
+import { currentModelOwner } from '../../aiFeatures/integration/testSupport/currentModelOwner';
 import { executionOptions } from '../../aiFeatures/integration/featureServiceExecution';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -34,8 +35,14 @@ export async function runDailyReportBookmarkGraphFixture(
       toolCalls: [{ id: 'proposal', name: toolId, arguments: target }],
     });
   });
+  // Run as the model the conversation belongs to.
+  const { providerId, modelId } = observer.expectedConversationModel ?? {
+    providerId: apple.provider.id,
+    modelId: apple.modelId,
+  };
   const provider = {
     ...apple.provider,
+    id: providerId,
     generate,
     capabilities: {
       ...apple.provider.capabilities,
@@ -45,10 +52,10 @@ export async function runDailyReportBookmarkGraphFixture(
   };
   const selected = {
     status: 'ready' as const,
-    selection: { providerId: provider.id, modelId: apple.modelId },
+    selection: { providerId, modelId },
     provider,
     option: apple,
-    modelId: apple.modelId,
+    modelId,
     remoteProcessing: false,
     recipient: 'Synthetic device',
   };
@@ -65,7 +72,12 @@ export async function runDailyReportBookmarkGraphFixture(
       tools: [],
     }),
     selected,
-    observer: { ...observer, confirmHistorySave },
+    observer: {
+      ...observer,
+      confirmHistorySave,
+      templateProposalOwner:
+        observer.templateProposalOwner ?? currentModelOwner(selected.selection),
+    },
     registry,
     question,
     photo: undefined,

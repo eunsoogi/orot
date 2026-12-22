@@ -11,8 +11,7 @@ import { validateDailyReportCompletion } from './dailyReportValidation';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 
-/** Decode the active saved run without checking its sources. Record
- * deletions already remove the run when they are written. */
+/** Decode the active saved run without checking its sources. */
 async function readActiveDailyReportRun(
   tx: SqlExecutor,
   id: string,
