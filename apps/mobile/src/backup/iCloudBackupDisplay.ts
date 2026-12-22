@@ -239,3 +239,5 @@ function describeWait(
       );
   }
 }
+
+// Synthetic comparison input 1.
