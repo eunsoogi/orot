@@ -6,13 +6,15 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
-import { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
-import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
+import {
+  diseaseHypothesisTask,
+  runDiseaseHypothesisAnalysis,
+} from '../../../diseaseHypotheses/task';
 import { providerSuccess } from '@orot/model-runtime';
 
 test.each([
   'result',
-  'partial_result',
+  'incomplete_evidence',
   'invalid_output',
   'budget_exceeded',
 ] as const)(
@@ -26,7 +28,7 @@ test.each([
         effectiveAt: now,
       });
       const events: string[] = [];
-      // This test injects a raw prose runner rather than the selected summary
+      // This test injects a raw prose runner rather than the selected Disease
       // adapter. Declare the mock transport's window and keep its real 4K
       // rejection as a separate no-preview/no-persistence control.
       const contextWindowTokens = status === 'budget_exceeded' ? 4096 : 8192;
@@ -55,13 +57,13 @@ test.each([
         const text = JSON.stringify({
           type: 'result',
           value: {
-            sections: [
+            hypotheses: [
               {
                 title: '심박수',
                 summary: '심박수 72 count/min 기록이에요.',
                 supportingEvidence: [item.evidenceId],
                 contraryEvidence: [],
-                uncertaintyNotes: [],
+                uncertainty: '측정 하나만으로는 판단할 수 없어요.',
                 missingData: [],
               },
             ],
@@ -100,7 +102,7 @@ test.each([
             ...options,
             provider,
             initialEvidence:
-              status === 'partial_result'
+              status === 'incomplete_evidence'
                 ? {
                     ...batch,
                     coverage: batch.coverage.map(entry => ({
@@ -115,12 +117,12 @@ test.each([
           invocation,
           resolver,
           {
-            ...symptomSummaryTask,
+            ...diseaseHypothesisTask,
             // The mock emits pre-scripted prose. Isolate persistence from
             // the selected route's model-facing system prompt and keep its
             // actual evidence projection, schema, and result validation.
             systemPrompt:
-              'Summarize supplied health evidence in Korean. Preserve values and units, cite exact IDs, and do not invent facts.',
+              'List tentative possibilities in Korean. Preserve values and units, cite exact IDs, and do not invent facts.',
           },
         );
         events.push('runner-finished');
@@ -150,7 +152,7 @@ test.each([
         diseaseRunner: runner,
         createOperationRunId: () => 'stream-test',
       });
-      const result = await services.summarizeSymptoms!(undefined, {
+      const result = await services.generateDiseaseHypotheses(undefined, {
         onTaskStreamEvent: event => events.push(event.type),
       });
       expect(events[0]).toBe('started');
@@ -175,7 +177,7 @@ test.each([
       ).toBe(true);
       expect(events).toContain('runner-finished');
       expect(result.status).toBe('workflow');
-      if (status !== 'invalid_output') {
+      if (status === 'result') {
         expect(events.indexOf('runner-finished')).toBeLessThan(
           events.indexOf('write'),
         );
@@ -185,25 +187,16 @@ test.each([
             result.result.value.savedSummary,
         ).toMatchObject({ status: 'saved' });
         expect(await services.summaryHistory!.list()).toHaveLength(1);
-        if (status === 'partial_result') {
-          if (
-            result.status !== 'workflow' ||
-            result.result.status !== 'result' ||
-            result.result.value.savedSummary?.status !== 'saved'
-          )
-            throw new Error('Expected saved partial result');
-          expect(result.result.value.incompleteEvidence).toBe(true);
-          const reopened = await services.summaryHistory!.read(
-            result.result.value.savedSummary.id,
-          );
-          expect(reopened?.incompleteEvidence).toBe(true);
-          expect(reopened?.hypotheses[0]?.supportingEvidence).toHaveLength(1);
-        }
       } else {
         expect(events).not.toContain('write');
-        expect(result.status === 'workflow' && result.result.status).toBe(
-          'invalid_output',
-        );
+        // Disease Possibility never accepts a result from incomplete records.
+        expect(result).toMatchObject({
+          status: 'workflow',
+          result: {
+            status:
+              status === 'invalid_output' ? status : 'needs_clarification',
+          },
+        });
         expect(await services.summaryHistory!.list()).toHaveLength(0);
       }
     } finally {

@@ -26,7 +26,6 @@ test('Disease Possibility carries a query-matched stored transcript into the nex
         require('../../../medicalDocuments/testSupport/syntheticCheckupDocument') as typeof import('../../../medicalDocuments/testSupport/syntheticCheckupDocument');
       const wire = await recordTranscriptToolMessages({
         createServices: createAiFeatureServices,
-        summary: false,
         query: { query: 'headache' },
         overrides: {
           loadLocalData: async () => ({
@@ -45,7 +44,7 @@ test.each([
   ['2026-10-05T00:00:00.000Z', '2026-10-09T00:00:00.000Z', false],
   ['2026-10-09T00:00:00.000Z', '2026-10-05T00:00:00.000Z', true],
 ] as const)(
-  'the summary revalidates ordered audio ranges %s, %s (stale: %s)',
+  'Disease Possibility revalidates ordered audio ranges %s, %s (stale: %s)',
   async (first, second, stale) => {
     const a = 'Synthetic first transcript';
     const b = 'Synthetic second transcript';
@@ -69,7 +68,6 @@ test.each([
           const { requests, outcome, transcriptReadAt } =
             await runTranscriptToolFlow({
               createServices: createAiFeatureServices,
-              summary: true,
               query: { query: 'headache', view: 'health_overview' },
               overrides: { loadLocalData: openAiFeatureLocalData },
             });
