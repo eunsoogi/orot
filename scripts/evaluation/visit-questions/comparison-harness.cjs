@@ -1,7 +1,7 @@
 'use strict';
 
 const { makePreparedContext } = require('./synthetic-evidence.cjs');
-const { createScriptedProvider } = require('./scripted-provider.cjs');
+const { createScriptedProvider, onDeviceReport } = require('./scripted-provider.cjs');
 const { createOpenAIChatCompletionsProvider } = require('./openai-api-provider.cjs');
 const { getVisitQuestionProviderConfig } = require('./provider-config.cjs');
 const { toLangSmithOutput, toLangSmithExample, disableAmbientTracing } = require('./privacy');
@@ -38,7 +38,7 @@ async function runGraph(testCase, prepared, config, fetchImpl) {
     ],
     ...(config.allowRemoteProcessing
       ? { recipient: 'Synthetic evaluation account', confirmConsent: async () => true }
-      : {}),
+      : onDeviceReport(selected.provider, config.model)),
   });
   return toLangSmithOutput(result, {
     providerMode: config.mode,
