@@ -8,8 +8,9 @@ import {
 import { captureIndependentReadRevision } from '../storage/protectedReadRevision';
 import { currentRecordingProtection } from './conversationRecordingPickerPage';
 
-/** Ordinary measurements up to this count fit one request; the exact size is
- * still checked before consent. The picker never trims a larger choice. */
+/** Stored records, so a paired blood-pressure reading uses two. Ordinary
+ * measurements up to this count fit one request; the exact size is still
+ * checked before consent. The picker never trims a larger choice. */
 export const maximumSelectedHealthRecords = 64;
 
 // An import may commit unrelated rows while the chosen ones are being read.

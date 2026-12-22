@@ -1,6 +1,5 @@
 import { STORAGE_TABLES, type SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import { defaultObservationEvidence } from './defaultObservationEvidence';
 import { currentEvidenceCondition } from './evidenceCandidateScope';
 import { readDependencies } from './evidenceCandidates';
 import {
@@ -26,7 +25,9 @@ export interface SelectedHealthRecordRead {
 }
 
 /** Reads every chosen row in one transaction. A missing, edited or no longer
- * eligible row refuses the whole read; a smaller set is never returned. */
+ * eligible row refuses the whole read; a smaller set is never returned. The
+ * person named these rows, so Apple-derived heart rates pass here under their
+ * own concept; default evidence and the dependencies below stay fenced. */
 export async function readSelectedHealthRecords(
   database: SqlDatabase,
   selected: readonly SelectedHealthRecord[],
@@ -45,7 +46,7 @@ export async function readSelectedHealthRecords(
         `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes
          FROM ${STORAGE_TABLES[kind].table} r
          WHERE r.id IN (${ids.map(() => '?').join(', ')})
-           AND ${currentEvidenceCondition(kind)} ${defaultObservationEvidence(kind)}`,
+           AND ${currentEvidenceCondition(kind)}`,
         ids,
       );
       for (const row of rows) {

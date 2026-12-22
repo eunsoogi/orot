@@ -173,7 +173,7 @@ export function useHealthRecordPicker(
         ...record.provenance.sourceRecordIds,
       ]),
     );
-    setSelected({ label: healthRecordChoiceLabel(entries.length) });
+    setSelected({ label: healthRecordChoiceLabel(entries) });
     setView(undefined);
   };
 

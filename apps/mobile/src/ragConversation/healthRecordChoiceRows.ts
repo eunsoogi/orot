@@ -25,9 +25,6 @@ export interface HealthRecordChoiceRow {
   readonly entries: readonly HealthRecordEntry[];
 }
 
-export const healthRecordChoiceLabel = (count: number) =>
-  t('ragConversation.health.label', { count });
-
 type Observation = Extract<HealthRecordEntry, { kind: 'health_observation' }>;
 
 const timeRange = ({ effectiveAt, endedAt }: HealthRecordEntry['record']) =>
@@ -119,3 +116,11 @@ export function healthRecordChoiceRows(
   );
   return [...rows];
 }
+
+/** Names an attachment by the rows a person ticked. */
+export const healthRecordChoiceLabel = (
+  entries: readonly HealthRecordEntry[],
+) =>
+  t('ragConversation.health.label', {
+    count: healthRecordChoiceRows(entries).length,
+  });

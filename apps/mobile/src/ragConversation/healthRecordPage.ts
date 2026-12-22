@@ -3,10 +3,13 @@ import {
   createRecordRepository,
   localQueryTimestampKey,
   type HealthObservationCursor,
-  type HealthObservationPageCategory,
   type SqlDatabase,
 } from '@orot/storage';
 import { readSelectedStaleArtifacts } from '../healthEvidence/currentEvidenceChunks';
+import {
+  healthRecordCategories,
+  type HealthRecordCategory,
+} from '../healthkit/healthRecordsLibraryModel';
 import type { AppliedHealthRecordRange } from './healthRecordRange';
 
 export type HealthRecordEntry =
@@ -17,23 +20,8 @@ export type HealthRecordEntry =
       readonly medicationName?: string;
     };
 
-/** Apple-calculated resting and walking heart rates stay out: the app keeps
- * them out of model evidence, so they cannot be offered as an attachment. */
-export const selectableHealthRecordCategories = [
-  'blood_pressure',
-  'heart_rate',
-  'steps',
-  'body_mass',
-  'workouts',
-  'sleep',
-  'medications',
-  'other',
-] as const satisfies readonly (HealthObservationPageCategory | 'medications')[];
-export type SelectableHealthRecordCategory =
-  (typeof selectableHealthRecordCategories)[number];
-
 type Source = {
-  readonly category: SelectableHealthRecordCategory;
+  readonly category: HealthRecordCategory;
   readonly buffered: readonly HealthRecordEntry[];
   /** Undefined before the first read; null after the last one. */
   readonly cursor?: HealthObservationCursor | null;
@@ -47,11 +35,10 @@ export type HealthRecordPagePosition = {
 const pageSize = 50;
 
 export function firstHealthRecordPage(
-  category: SelectableHealthRecordCategory | 'all',
+  category: HealthRecordCategory | 'all',
   range: AppliedHealthRecordRange,
 ): HealthRecordPagePosition {
-  const categories =
-    category === 'all' ? selectableHealthRecordCategories : [category];
+  const categories = category === 'all' ? healthRecordCategories() : [category];
   return {
     range,
     sources: categories.map(item => ({ category: item, buffered: [] })),

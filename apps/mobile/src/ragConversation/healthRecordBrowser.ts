@@ -1,5 +1,6 @@
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
 import { deviceTimeZone } from '../i18n/civilTime';
+import type { HealthRecordFilter } from '../healthkit/HealthRecordsCategoryFilter';
 import { loadRecentSourceStorage } from '../routes/recentSourceStorage';
 import { readCommittedScreen } from '../storage/committedScreenRead';
 import { currentRecordingProtection } from './conversationRecordingPickerPage';
@@ -8,7 +9,6 @@ import {
   readHealthRecordPage,
   type HealthRecordEntry,
   type HealthRecordPagePosition,
-  type SelectableHealthRecordCategory,
 } from './healthRecordPage';
 import {
   applyHealthRecordRange,
@@ -17,9 +17,8 @@ import {
 } from './healthRecordRange';
 import { maximumSelectedHealthRecords } from './pinHealthRecords';
 
-export type HealthRecordCategoryChoice = SelectableHealthRecordCategory | 'all';
 export interface HealthRecordBrowserState {
-  readonly category: HealthRecordCategoryChoice;
+  readonly category: HealthRecordFilter;
   readonly range: HealthRecordRange;
   /** Undefined while the chosen dates are not a valid range. */
   readonly applied?: AppliedHealthRecordRange;
@@ -117,7 +116,7 @@ export function createHealthRecordBrowser(
     owner: () => owner,
     load,
     reload,
-    chooseCategory(category: HealthRecordCategoryChoice) {
+    chooseCategory(category: HealthRecordFilter) {
       if (category !== state.category)
         return reload({ category, notice: undefined });
     },

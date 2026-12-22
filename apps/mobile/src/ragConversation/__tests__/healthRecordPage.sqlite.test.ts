@@ -16,6 +16,11 @@ const custom = (from: string, to: string) =>
   applyHealthRecordRange({ kind: 'custom', from, to }, new Date(), 'UTC')!;
 const all = applyHealthRecordRange({ kind: 'all' }, new Date(), 'UTC')!;
 
+const derivedTypes = [
+  ['restingHeartRate', 'resting_heart_rate'],
+  ['walkingHeartRateAverage', 'walking_heart_rate_average'],
+] as const;
+
 async function readAll(database: SqlDatabase, first: HealthRecordPagePosition) {
   const pages: string[][] = [];
   let next: HealthRecordPagePosition | null = first;
@@ -97,20 +102,18 @@ test('applies exact inclusive dates and the chosen type', () =>
     ).toEqual([[]]);
   }));
 
-test('offers only rows that current evidence rules would accept', () =>
+test('offers Apple-derived heart rates as their own types and no stale row', () =>
   withMigratedDatabase(async ({ database }) => {
     const repository = createRecordRepository(database);
     const at = '2026-07-02T00:00:00Z';
-    const resting = healthObservation(
-      'healthkit:restingHeartRate:sample',
-      'resting_heart_rate',
-      at,
-    );
-    await repository.put('health_observation', {
-      ...resting,
-      value: { kind: 'quantity', amount: 60, unit: 'count/min' },
-      provenance: { ...resting.provenance, sourceRecordIds: ['sample'] },
-    });
+    for (const [type, concept] of derivedTypes) {
+      const record = healthObservation(`healthkit:${type}:one`, concept, at);
+      await repository.put('health_observation', {
+        ...record,
+        value: { kind: 'quantity', amount: 60, unit: 'count/min' },
+        provenance: { ...record.provenance, sourceRecordIds: ['one'] },
+      });
+    }
     for (const id of ['stale', 'current'])
       await repository.put(
         'health_observation',
@@ -125,8 +128,16 @@ test('offers only rows that current evidence rules would accept', () =>
       "INSERT INTO transcript_artifact_staleness VALUES ('health_observation', 'stale')",
     );
     expect(await readAll(database, firstHealthRecordPage('all', all))).toEqual([
-      ['current'],
+      ['current', ...derivedTypes.map(([type]) => `healthkit:${type}:one`)],
     ]);
+    for (const [type, concept] of derivedTypes)
+      expect(
+        await readAll(database, firstHealthRecordPage(concept, all)),
+      ).toEqual([[`healthkit:${type}:one`]]);
+    for (const category of ['heart_rate', 'other'] as const)
+      expect(
+        (await readAll(database, firstHealthRecordPage(category, all))).flat(),
+      ).toEqual(category === 'other' ? ['current'] : []);
   }));
 
 test('every page seeks an existing index and sorts nothing', () =>
@@ -166,12 +177,19 @@ test('every page seeks an existing index and sorts nothing', () =>
       firstHealthRecordPage('all', range),
     );
     await readHealthRecordPage(traced, first.next!);
-    expect(plans).toHaveLength(9);
+    expect(plans).toHaveLength(11);
+    // The Records screen reads the two derived types the same way: a seek by
+    // type and time, then an order by ID among rows of one instant.
+    const derived = plans.filter(plan => plan.includes('local_query'));
+    expect(derived).toHaveLength(derivedTypes.length);
     for (const plan of plans) {
       expect(plan).toMatch(
-        /SEARCH (health_observations|dose_events) USING INDEX \w*library\w*/u,
+        /SEARCH (health_observations|dose_events) USING INDEX \w*(library|local_query)\w*/u,
       );
-      expect(plan).not.toMatch(/SCAN|TEMP B-TREE/u);
+      expect(plan.replace('TEMP B-TREE FOR LAST TERM', '')).not.toMatch(
+        /SCAN|TEMP B-TREE/u,
+      );
+      if (!derived.includes(plan)) expect(plan).not.toMatch(/TEMP B-TREE/u);
     }
     // One extra row per bounded read only proves that another page exists.
     expect(largest).toBeLessThanOrEqual(101);

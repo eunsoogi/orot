@@ -15,6 +15,7 @@ import {
   type HealthRecordPickerFixture,
 } from '../testSupport/healthRecordPickerHarness';
 import { createHealthRecordBrowser } from '../healthRecordBrowser';
+import { healthRecordChoiceLabel } from '../healthRecordChoiceRows';
 import { maximumSelectedHealthRecords } from '../pinHealthRecords';
 import { openSource } from '../testSupport/openConversationReferencePicker';
 
@@ -136,13 +137,15 @@ test('custom dates include the end day and refuse a reversed range', async () =>
 test('a type narrows the list and keeps earlier ticks countable', async () => {
   await openSource('건강 기록');
   await screen.findByTestId('health-record-choice-dose_event:dose');
-  await press(row('today'));
+  // Two stored halves, one ticked row.
   await press('health-record-choice-blood_pressure:reading');
-  expect(screen.getByText('3개 선택함')).toBeVisible();
+  expect(screen.getByText('1개 선택함')).toBeVisible();
+  await press(row('today'));
+  expect(screen.getByText('2개 선택함')).toBeVisible();
   await fireEvent.press(screen.getByRole('button', { name: '약 및 복용' }));
   await screen.findByTestId('health-record-choice-dose_event:dose');
   expect(shown()).toEqual([]);
-  expect(screen.getByText('3개 선택함')).toBeVisible();
+  expect(screen.getByText('2개 선택함')).toBeVisible();
   // Ticks outside newly chosen dates cannot travel unnoticed.
   await press('health-record-range-today');
   expect(screen.getByText('1개 선택함')).toBeVisible();
@@ -208,22 +211,36 @@ test.each(['close', 'another session', 'data clear'] as const)(
   },
 );
 
-test('a choice over the limit is refused with a notice, never trimmed', () => {
-  const browser = createHealthRecordBrowser(
-    () => {},
-    () => true,
-  );
-  const entries = Array.from(
-    { length: maximumSelectedHealthRecords + 1 },
-    (_, index) => ({
+test.each(['single records', 'paired readings', 'a mix'] as const)(
+  'the limit admits 64 stored records of %s and never trims the next row',
+  kind => {
+    const browser = createHealthRecordBrowser(
+      () => {},
+      () => true,
+    );
+    const pairs = { 'single records': 0, 'paired readings': 32, 'a mix': 10 }[
+      kind
+    ];
+    const singles = maximumSelectedHealthRecords - pairs * 2;
+    const entry = (record: ReturnType<typeof healthObservation>) => ({
       kind: 'health_observation' as const,
-      record: healthObservation('row-' + index, 'heart_rate', dates.today),
-    }),
-  );
-  browser.toggle(entries);
-  expect(browser.state()).toMatchObject({ notice: 'limit' });
-  expect(browser.state().checked.size).toBe(0);
-  browser.toggle(entries.slice(1));
-  expect(browser.state().notice).toBeUndefined();
-  expect(browser.state().checked.size).toBe(maximumSelectedHealthRecords);
-});
+      record,
+    });
+    const pair = (index: number) =>
+      pressurePair('pair-' + index, dates.today).map(entry);
+    const single = (index: number) => [
+      entry(healthObservation('row-' + index, 'heart_rate', dates.today)),
+    ];
+    for (let index = 0; index < pairs; index++) browser.toggle(pair(index));
+    for (let index = 0; index < singles; index++) browser.toggle(single(index));
+    const { checked, notice } = browser.state();
+    expect(notice).toBeUndefined();
+    expect(checked.size).toBe(maximumSelectedHealthRecords);
+    expect(healthRecordChoiceLabel([...checked.values()])).toBe(
+      `건강 기록 ${pairs + singles}개`,
+    );
+    browser.toggle(kind === 'paired readings' ? pair(pairs) : single(singles));
+    expect(browser.state().notice).toBe('limit');
+    expect(browser.state().checked).toBe(checked);
+  },
+);

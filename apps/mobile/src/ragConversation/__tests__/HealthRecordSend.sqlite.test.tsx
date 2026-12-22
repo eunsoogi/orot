@@ -60,7 +60,7 @@ test('sends exactly the ticked rows after consent and keeps an openable source',
     screen.getByTestId('health-record-choice-blood_pressure:reading'),
   );
   await fixture.attach();
-  expect(await screen.findByText('건강 기록 3개')).toBeVisible();
+  expect(await screen.findByText('건강 기록 2개')).toBeVisible();
   expect(fixture.send).not.toHaveBeenCalled();
   expect(fixture.boundary.confirm).not.toHaveBeenCalled();
 
@@ -72,7 +72,7 @@ test('sends exactly the ticked rows after consent and keeps an openable source',
     answer: expect.stringContaining(syntheticAnswer),
   });
   expect(fixture.boundary.confirm).toHaveBeenCalledWith(
-    '건강 기록 3개',
+    '건강 기록 2개',
     expect.objectContaining({ recipient: fixture.model.recipient }),
     expect.anything(),
   );

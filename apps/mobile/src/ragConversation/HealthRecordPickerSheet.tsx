@@ -25,12 +25,9 @@ import {
   healthRecordChoiceRows,
   type HealthRecordChoiceRow,
 } from './healthRecordChoiceRows';
-import { selectableHealthRecordCategories } from './healthRecordPage';
-import { maximumSelectedHealthRecords } from './pinHealthRecords';
 
 const notices = {
-  limit: () =>
-    t('ragConversation.health.limit', { count: maximumSelectedHealthRecords }),
+  limit: () => t('ragConversation.health.limit'),
   changed: () => t('ragConversation.health.changed'),
   unavailable: () => t('ragConversation.health.notReady'),
 };
@@ -53,6 +50,11 @@ export function HealthRecordPickerSheet({
   const { applied, category, checked, entries, more, notice, range, status } =
     state;
   const rows = useMemo(() => healthRecordChoiceRows(entries), [entries]);
+  // Every visible count is of ticked rows, not of the stored halves.
+  const checkedRows = useMemo(
+    () => healthRecordChoiceRows([...checked.values()]).length,
+    [checked],
+  );
   const titleInset = useMaterialLibraryTitleInset();
   const checkedValue = (row: HealthRecordChoiceRow) => {
     const count = row.entries.filter(entry =>
@@ -97,20 +99,13 @@ export function HealthRecordPickerSheet({
               onChange={browser.chooseRange}
             />
             <HealthRecordsCategoryFilter
-              categories={selectableHealthRecordCategories}
               selected={category}
-              onSelect={next =>
-                browser.chooseCategory(
-                  selectableHealthRecordCategories.find(
-                    item => item === next,
-                  ) ?? 'all',
-                )
-              }
+              onSelect={browser.chooseCategory}
             />
             {checked.size ? (
               <View style={styles.selection}>
                 <AppText accessibilityLiveRegion="polite" style={styles.count}>
-                  {t('ragConversation.health.count', { count: checked.size })}
+                  {t('ragConversation.health.count', { count: checkedRows })}
                 </AppText>
                 <AppButton
                   title={t('ragConversation.health.clearChecked')}

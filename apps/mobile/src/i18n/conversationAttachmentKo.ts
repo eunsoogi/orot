@@ -78,7 +78,7 @@ export const conversationAttachmentKo = {
   'ragConversation.health.count': '{count}개 선택함',
   'ragConversation.health.clearChecked': '선택 해제',
   'ragConversation.health.limit':
-    '한 번에 {count}개까지 첨부할 수 있어요. 선택을 줄여 주세요.',
+    '한 번에 첨부할 수 있는 양을 넘었어요. 선택을 줄여 주세요.',
   'ragConversation.health.changed':
     '선택한 기록이 바뀌었거나 삭제됐어요. 목록에서 다시 선택해 주세요.',
   'ragConversation.health.notReady':

@@ -78,11 +78,13 @@ export function materialConversationService({
   data,
   generate,
   model = { recipient: fake.selected.recipient, toolCalling: true },
+  ragRunner = runRagConversationTurn,
 }: {
   fake: ReturnType<typeof publicEvidenceFixture>;
   data: ReturnType<typeof materialArchiveData>['data'];
   generate: ReturnType<typeof materialArchiveGeneration>;
   model?: { recipient: string; toolCalling: boolean };
+  ragRunner?: typeof runRagConversationTurn;
 }) {
   return createRagConversationService({
     consent: {
@@ -108,7 +110,7 @@ export function materialConversationService({
       },
     }),
     registry: new LocalEvidenceReferenceRegistry(),
-    ragRunner: runRagConversationTurn,
+    ragRunner,
   });
 }
 

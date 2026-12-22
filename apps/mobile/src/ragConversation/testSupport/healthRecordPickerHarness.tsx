@@ -47,6 +47,26 @@ export function pressurePair(id: string, at: string): HealthObservation[] {
   });
 }
 
+/** One Apple-calculated row as the importer stores it. */
+export function derivedHeartRate(
+  type: 'restingHeartRate' | 'walkingHeartRateAverage',
+  amount: number,
+  at: string,
+): HealthObservation {
+  const record = healthObservation(
+    `healthkit:${type}:sample`,
+    type === 'restingHeartRate'
+      ? 'resting_heart_rate'
+      : 'walking_heart_rate_average',
+    at,
+  );
+  return {
+    ...record,
+    value: { kind: 'quantity', amount, unit: 'count/min' },
+    provenance: { ...record.provenance, sourceRecordIds: ['sample'] },
+  };
+}
+
 function answerOnce() {
   return jest.fn(async (request: LanguageModelRequest) => {
     const aliases = [
