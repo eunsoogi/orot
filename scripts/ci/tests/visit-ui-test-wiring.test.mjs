@@ -39,22 +39,23 @@ test('the Overview metric reveal also excludes the floating composer', () => {
   );
 });
 
-test('native tests look for the edit menu in the only language the app declares', () => {
-  // UIKit follows CFBundleLocalizations, so an English launch argument never yields an English edit menu.
-  const plist = source('apps/mobile/ios/OrotMobile/Info.plist');
-  assert.match(
-    plist,
-    /<key>CFBundleLocalizations<\/key>\s*<array>\s*<string>ko<\/string>\s*<\/array>/u,
-  );
+test('native tests find Select All in either system language and explain a miss', () => {
   const directory = new URL('apps/mobile/ios/OrotUITests/', root);
   const swift = readdirSync(directory).filter((name) => name.endsWith('.swift'));
+  // One hard-coded title passes only while the system happens to use that language.
   assert.deepEqual(
-    swift.filter((name) => uiTest(name).includes('menuItems["Select All"]')),
+    swift.filter((name) => /menuItems\["(?:Select All|전체 선택)"\]/u.test(uiTest(name))),
     [],
   );
-  assert.ok(
-    uiTest('AppointmentTextSelectionUITests.swift').includes('selectAllTitle = "전체 선택"'),
-  );
+  const helper = uiTest('AppointmentTextSelectionUITests.swift');
+  assert.ok(helper.includes('selectAllTitles = ["Select All", "전체 선택"]'));
+  for (const reason of [
+    'The edit menu did not open',
+    'Select All is present but not hittable',
+    'The edit menu opened without a known Select All title',
+  ]) {
+    assert.ok(helper.includes(reason), reason);
+  }
 });
 
 test('the Overview metric reveal requires native hit testing of targets the product makes accessible', () => {
