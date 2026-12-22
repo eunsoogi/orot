@@ -18,7 +18,9 @@ export function dailyTestConsent(
   return {
     authorize: decision,
     isAuthorizationCurrent: (request: OutboundProcessingRequest) =>
-      accepted.has(request) && !request.signal.aborted,
+      // Like Settings, an on-device request needs no outbound decision.
+      (!request.remoteProcessing || accepted.has(request)) &&
+      !request.signal.aborted,
     subscribeAuthorizationInvalidation:
       (_request: OutboundProcessingRequest, _listener: () => void) => () => {},
   } satisfies ExecutionConsentPort;

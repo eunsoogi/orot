@@ -8,6 +8,7 @@ import {
 } from '../testSupport/overviewCanonicalVisitFixture';
 import { now } from '../testSupport/persistenceFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
+import * as civilTime from '../../../i18n/civilTime';
 
 const observed =
   '최근 기록된 체중 72.4 kg을 이번 진료에서 어떻게 활용하면 좋을까요?';
@@ -62,6 +63,10 @@ test.each([
   'settles only unchanged checked Visit questions through the protected local graph: %s',
   async mode => {
     jest.useFakeTimers({ now: new Date(now) });
+    // The period follows the person's device, whatever zone runs this test.
+    const zone = jest
+      .spyOn(civilTime, 'deviceTimeZone')
+      .mockReturnValue('Asia/Seoul');
     const fixture = await visitHealthFixture('measurements');
     try {
       for (const [index, amount] of [72, 72.2, 72.4].entries()) {
@@ -170,6 +175,7 @@ test.each([
         { questionText },
       ]);
     } finally {
+      zone.mockRestore();
       fixture.close();
       jest.useRealTimers();
     }

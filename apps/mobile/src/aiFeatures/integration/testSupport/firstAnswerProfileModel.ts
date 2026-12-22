@@ -60,7 +60,7 @@ export function installFirstAnswerModel(trace: Trace) {
           message.content.startsWith('{') &&
           Array.isArray(JSON.parse(message.content).facts),
       );
-      if (daily) return complete('{"indexes":[0]}');
+      if (daily) return complete('{"type":"result","value":{"indexes":[0]}}');
       if (tools?.some(tool => tool.name === 'local-health-context')) {
         toolCalls++;
         return {

@@ -19,6 +19,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 
 test('inventory parity holds across text chat, Live v4, and Daily policy', async () => {
   const catalog = Object.values(appDataReads);
@@ -74,13 +75,15 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
     };
     await records.put('health_observation', yesterdayObservation);
     const yesterdayIdentity = createDailyReportIdentity('2034-12-31', 'UTC');
-    const historyModel = reportProvider('{"indexes":[0]}');
+    const historyModel = reportProvider(
+      '{"type":"result","value":{"indexes":[0]}}',
+    );
     const historyService = createDailyReportService({
       database,
       now: () => '2034-12-31T12:00:00Z',
       createRunId: () => 'historical-run',
       resolveSelected: async () => selectedReportProvider(historyModel, true),
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
     });
     const historicalResult = await historyService(reportRequest());
     expect(historicalResult.status).toBe('completed');
@@ -90,7 +93,9 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
     ]);
 
     const openNativeDailyDocumentOwner = jest.fn();
-    const remoteModel = reportProvider('{"indexes":[0]}');
+    const remoteModel = reportProvider(
+      '{"type":"result","value":{"indexes":[0]}}',
+    );
     const remoteGenerate = jest.spyOn(remoteModel, 'generate');
     const runWith = (
       authorize: () => Promise<'authorized' | 'renewal_required'>,
@@ -106,7 +111,7 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
           available
             ? selectedReportProvider(remoteModel, true)
             : { status: 'unavailable' as const },
-        consent: { authorize },
+        consent: dailyTestConsent(authorize),
       })(reportRequest());
 
     await expect(

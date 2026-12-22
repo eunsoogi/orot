@@ -49,6 +49,8 @@ export function bindDailyReportGraphLinkTools(input: {
         inputSchema: definition.inputSchema,
         sourceKind,
         execution: 'local_read_only',
+        // A declined or already used link cannot return more; do not offer it.
+        isAvailable: () => session.isEligible(id),
         parseInput: value => parseDailyReportToolCall(id, value),
         async search(request) {
           const owns = () => !request.signal.aborted && input.current();
