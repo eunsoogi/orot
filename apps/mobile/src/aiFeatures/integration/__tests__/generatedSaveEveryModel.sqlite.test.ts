@@ -3,7 +3,7 @@ import {
   storedSaveOriginal,
   type StoredSaveOriginal,
 } from '../../../storage/testSupport/storedSaveOriginals';
-import { AppState, type AppStateStatus } from 'react-native';
+import { AppState } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import {
   generatedSaveDeclarations,
@@ -18,7 +18,7 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createRagConversationService } from '../ragConversationService';
 import { apple, localData } from '../testSupport/featureServiceFixtures';
 
-let phase: AppStateStatus;
+let phase: typeof AppState.currentState;
 beforeAll(() => {
   phase = AppState.currentState;
   AppState.currentState = 'active';
