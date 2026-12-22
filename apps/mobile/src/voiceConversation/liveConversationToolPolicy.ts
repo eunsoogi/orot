@@ -1,3 +1,4 @@
+import { generatedSaveDeclaration } from '../conversationTools/generatedSaveDeclarations';
 import {
   conversationToolDeclarations,
   type ConversationToolDeclarations,
@@ -34,13 +35,16 @@ export function voiceCallToolRequest(
   transfer?: readonly { readonly name: string }[],
   readTargets = conversationReadTargets(),
 ): ConversationToolRequest {
+  // An older grant registers no save, so the call offers none either.
+  const saves =
+    transfer?.some(tool => generatedSaveDeclaration(tool.name)) ?? true;
   return {
     feature: 'voice-call',
     model: { toolCalling: true, onDevice: false },
     searchConsent,
     // Older grants need a new consent before any additional read can be offered.
     readConsent: transfer?.map(tool => tool.name),
-    contains: [...readTargets, ...storedOriginalSave],
+    contains: [...readTargets, ...(saves ? storedOriginalSave : [])],
   };
 }
 
