@@ -67,8 +67,7 @@ export function liveCommonConversationRun(
   ownerCurrent: () => boolean,
   confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
   conversation?: LiveConversation,
-  /** A save stored nothing and its result never reached the call. */
-  reportUnsaved?: () => void,
+  reportUnsaved?: () => void, // Nothing was saved and the call cannot say so.
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -230,6 +229,7 @@ export function liveCommonConversationRun(
           return (await prepared.settle(dispatchCurrent)) === true;
         };
         const complete = (delivered: boolean) => {
+          if (unsaved && !delivered) reportUnsaved?.();
           turn.nativeRetirement?.removeEventListener('abort', retireOperation);
           if (active !== attachOwner || task !== operation) return;
           task = undefined;
@@ -239,13 +239,9 @@ export function liveCommonConversationRun(
           if (delivered && next?.turn.queuedCurrent?.() === true)
             start(next.turn, next.admitted);
         };
-        const finish = (delivered: boolean) => {
-          complete(delivered);
-          if (unsaved && !delivered) reportUnsaved?.();
-        };
         execute().then(
-          value => finish(value === true),
-          () => finish(false),
+          value => complete(value === true),
+          () => complete(false),
         );
       };
       fromNative = saves.closeWith(port.subscribe(callId, start));
