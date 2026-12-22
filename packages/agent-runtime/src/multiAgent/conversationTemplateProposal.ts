@@ -28,17 +28,16 @@ const guidance =
 const visitFollowupGuidance =
   ' The active conversation has a current Visit Questions template. If the current user asks to add or refine a question for that visit, choose visit-questions-followup even if they omit the appointment. For a request explicitly about a different appointment or asking for the next eligible appointment, use visit-questions instead. This is only a presentation hint. Asking to regenerate or rewrite these visit questions is also a refinement of that template. A plain question asking for an answer, an unrelated rewrite of ordinary chat, or a request to see a saved result remains ordinary.';
 
-/** The opening belongs to its own field, after the choice. The same words in the routing
- * instructions made a small model call a plain template request urgent. Both fields are
- * always asked for, because a small model leaves out what it may leave out. The app uses
- * the opening only for an ordinary, not-urgent turn. */
+/** The opening has its own fields, before the choice. The same words in the routing
+ * instructions, or fields after the choice, made a small model call a plain template request
+ * urgent. The description only says what to write; what may not be shown is decided by the
+ * independent review. Both fields are always asked for, because a small model leaves out what
+ * it may leave out. The app uses the opening only for an ordinary, not-urgent turn. */
 const openingFields = {
   opening: {
     type: 'string',
     description:
-      '사용자가 말한 주제를 짚고 함께 살펴보겠다고만 말하는 짧은 한국어 존댓말 한 문장. ' +
-      '답, 질문, 조언, 건강 정보, 안심시키는 말은 쓰지 않는다. ' +
-      '예: 산책을 말했다면 "산책 이야기를 함께 살펴볼게요."',
+      'One short polite Korean sentence that names the topic and offers to look into it together, such as "산책 이야기를 함께 살펴볼게요." for a walk.',
   },
   openingLayout: {
     type: 'string',
@@ -178,14 +177,14 @@ async function generatePrelude(
           inputSchema: {
             type: 'object',
             properties: {
+              ...(combined && openingFields),
               intent: { type: 'string', enum: eligibleIntents },
               urgency: { type: 'string', enum: [...urgencies] },
-              ...(combined && openingFields),
               ...(patternChoices.length && {
                 weeks: { type: 'string', enum: ['current', '2', '4', '8'] },
               }),
             },
-            required: ['intent', 'urgency', ...(combined ? Object.keys(openingFields) : [])],
+            required: [...(combined ? Object.keys(openingFields) : []), 'intent', 'urgency'],
             additionalProperties: false,
           },
         },

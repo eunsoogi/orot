@@ -32,15 +32,15 @@ async function prelude(args: Record<string, string | number>) {
 const text = '피로 이야기를 함께 살펴볼게요.';
 const ordinary = { intent: 'ordinary', urgency: 'not-urgent' };
 
-test('asks for the choice first and always for an opening sentence', async () => {
+test('always asks for an opening sentence, ahead of the choice', async () => {
   const { sent } = await prelude(ordinary);
   const schema = sent.tools![0]!.inputSchema as {
     properties: Record<string, unknown>;
     required: string[];
   };
-  expect(Object.keys(schema.properties)).toEqual(['intent', 'urgency', 'opening', 'openingLayout']);
+  expect(Object.keys(schema.properties)).toEqual(['opening', 'openingLayout', 'intent', 'urgency']);
   // A small model leaves out a field that it may leave out.
-  expect(schema.required).toEqual(['intent', 'urgency', 'opening', 'openingLayout']);
+  expect(schema.required).toEqual(['opening', 'openingLayout', 'intent', 'urgency']);
 });
 
 test.each([
