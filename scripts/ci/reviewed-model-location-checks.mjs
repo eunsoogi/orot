@@ -5,13 +5,11 @@
 
 // Known differences in behavior that are still to be removed. This group only shrinks.
 export const remainingDifferences = {
-  'apps/mobile/src/agent/encounter/extraction.ts': 1,
   'apps/mobile/src/agent/visitQuestions/directOverviewVisitEvidence.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/evidenceTools.ts': 1,
   'apps/mobile/src/agent/visitQuestions/overviewVisitPrefetch.ts': 1,
   'apps/mobile/src/agent/visitQuestions/overviewVisitRecovery.ts': 2,
   'apps/mobile/src/agent/visitQuestions/ownedDirectOverviewVisitTask.ts': 2,
-  'apps/mobile/src/agent/visitQuestions/workflow.ts': 2,
+  'apps/mobile/src/agent/visitQuestions/workflow.ts': 1,
   'apps/mobile/src/aiFeatures/integration/classifyHealthSummaryMemory.ts': 5,
   'apps/mobile/src/aiFeatures/integration/continuousSessionOption.ts': 1,
   'apps/mobile/src/aiFeatures/integration/conversationSummaryIntegration.ts': 1,
@@ -29,8 +27,6 @@ export const remainingDifferences = {
   'apps/mobile/src/aiFeatures/integration/publicWebEvidence.ts': 1,
   'apps/mobile/src/aiFeatures/integration/rememberHealthSummarySection.ts': 6,
   'apps/mobile/src/aiFeatures/integration/selectedAttachmentProvider.ts': 1,
-  'apps/mobile/src/conversationTools/conversationToolOffer.ts': 1,
-  'apps/mobile/src/conversationTools/conversationToolRequest.ts': 1,
   'apps/mobile/src/providers/dailyDocumentHandoff.ts': 1,
   'apps/mobile/src/ragConversation/conversationTemplateProposal.ts': 2,
   'apps/mobile/src/ragConversation/dispatchConversationFileSend.ts': 1,
@@ -38,7 +34,6 @@ export const remainingDifferences = {
   'apps/mobile/src/ragConversation/routedPossibilityExperimentOwners.ts': 1,
   'apps/mobile/src/ragConversation/routedPossibilityVersions.ts': 2,
   'apps/mobile/src/ragConversation/service.ts': 2,
-  'apps/mobile/src/transcription/recapCompletion.ts': 1,
   'packages/agent-runtime/src/multiAgent/auditedLocalStagedCompletion.ts': 2,
   'packages/agent-runtime/src/multiAgent/initialStagedLocalRead.ts': 1,
   'packages/agent-runtime/src/multiAgent/ownedInitialConsultedRead.ts': 1,
