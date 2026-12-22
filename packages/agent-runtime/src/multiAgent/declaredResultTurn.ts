@@ -2,11 +2,12 @@ import type { ToolCall } from '@orot/model-runtime';
 import { canonicalJson } from './protocol';
 
 /**
- * How many declared results one turn returns before its final step. It is
- * higher than the number of tools in the longest list, so a model that tries
- * every other tool first still reaches the one that applies.
+ * How many declared results one turn returns before its final step. Each one
+ * stays in the next request, so this is the most that still leaves a first
+ * Conversation question inside an 8,192-token window when every refused call
+ * copies that question. Every model uses the same number.
  */
-export const MAX_DECLARED_RESULTS_PER_TURN = 24;
+export const MAX_DECLARED_RESULTS_PER_TURN = 16;
 
 /**
  * Counts the declared results of one turn. A declared result never changes

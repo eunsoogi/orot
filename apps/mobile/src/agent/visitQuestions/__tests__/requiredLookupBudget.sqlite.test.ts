@@ -71,7 +71,7 @@ test.each(['read', 'missing-tool'] as const)(
       const result = await runVisitQuestionWorkflow({
         prepared: fixture.prepared,
         selection: selected.selection,
-        providerOptions: [{ ...selected.option, contextWindowTokens: 10_650 }],
+        providerOptions: [{ ...selected.option, contextWindowTokens: 7_650 }],
         recipient: 'Synthetic recipient',
         confirmConsent: async () => true,
         observer: { onToolEvent },
@@ -191,7 +191,7 @@ test.each(
         includesMeals: true,
         selection: selected.selection,
         // Include the Meal tool schema without testing budget refusal here.
-        providerOptions: [{ ...selected.option, contextWindowTokens: 12_650 }],
+        providerOptions: [{ ...selected.option, contextWindowTokens: 9_650 }],
         recipient: 'Synthetic recipient',
         confirmConsent: async () => true,
       });

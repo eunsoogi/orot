@@ -24,27 +24,29 @@ extension LiveCommonToolCatalog {
 
     // BEGIN GENERATED LIVE SAVE CATALOG
     // Generated from the stock Conversation save declarations; do not edit.
-    private static let saveDigest = "dd50a1d8b4e48952f95128ab2e9f6ac946d7eea416e0325cde4b1b9ead655ed6"
+    private static let saveDigest = "dcfd75ab1631aa8d4e204daabc03d80ca12b218f75e91721f6e01f166e366ee4"
     private static let saveBytes =
-        "W3siZGVzY3JpcHRpb24iOiJOb21pbmF0ZSBhIGxhc3RpbmcgcmVwbHkgcHJlZmVyZW5jZSBvciByb3V0aW5lIHRoZSB1c2Vy" +
-        "IHN0YXRlcyBpbiB0aGUgY3VycmVudCBtZXNzYWdlLCBjb3BpZWQgd29yZCBmb3Igd29yZCwgZXZlbiB3aGVuIHRoZXkgZG8g" +
-        "bm90IGFzayB0byBzYXZlIGl0LiIsIm5hbWUiOiJzYXZlLW9yZGluYXJ5LWNvbnZlcnNhdGlvbi1tZW1vcnkiLCJwYXJhbWV0" +
-        "ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJzdGF0ZW1lbnQiOnsidHlwZSI6InN0" +
-        "cmluZyJ9fSwicmVxdWlyZWQiOlsic3RhdGVtZW50Il0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlwdGlvbiI6IlNhdmUg" +
-        "cGFzdCBoZWFsdGggaGlzdG9yeSB3aGVuIHRoZSB1c2VyIGFza3MgdG8gcmVtZW1iZXIgaXQsIGNvcHlpbmcgb25lIGNvbXBs" +
-        "ZXRlIG1lc3NhZ2Ugb2YgdGhlaXJzIHdvcmQgZm9yIHdvcmQuIiwibmFtZSI6InNhdmUtcGFzdC1oZWFsdGgtaGlzdG9yeSIs" +
-        "InBhcmFtZXRlcnMiOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0aWVzIjp7InVzZXJNZXNzYWdlIjp7" +
-        "InR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbInVzZXJNZXNzYWdlIl0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlw" +
-        "dGlvbiI6IlNhdmUgd2hhdCB0aGUgdXNlciBzYWlkIGluIGFuIGVhcmxpZXIgbWVzc2FnZSB3aGVuIHRoZXkgYXNrIHRvIHJl" +
-        "bWVtYmVyIGl0LCBjb3BpZWQgd29yZCBmb3Igd29yZC4iLCJuYW1lIjoicmVtZW1iZXItcHJpb3ItdXNlci1zdGF0ZW1lbnQi" +
-        "LCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJ1c2VyTWVzc2FnZSI6" +
-        "eyJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJ1c2VyTWVzc2FnZSJdLCJ0eXBlIjoib2JqZWN0In19LHsiZGVzY3Jp" +
-        "cHRpb24iOiJTYXZlIG9uZSBjb21wbGV0ZSBzZW50ZW5jZSBvZiB0aGUgY3VycmVudCBtZXNzYWdlIHdoZW4gdGhlIHVzZXIg" +
-        "YXNrcyB0byByZW1lbWJlciBpdCwgY29waWVkIHdvcmQgZm9yIHdvcmQuIiwibmFtZSI6InJlbWVtYmVyLWN1cnJlbnQtdXNl" +
-        "ci1zdGF0ZW1lbnQiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJz" +
-        "dGF0ZW1lbnQiOnsidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsic3RhdGVtZW50Il0sInR5cGUiOiJvYmplY3QifX0s" +
-        "eyJkZXNjcmlwdGlvbiI6IkJvb2ttYXJrIHRoZSBhc3Npc3RhbnQgYW5zd2VyIGp1c3QgZ2l2ZW4gd2hlbiB0aGUgdXNlciBh" +
-        "c2tzIHRvIHJlbWVtYmVyIGl0LiIsIm5hbWUiOiJyZW1lbWJlci1jb252ZXJzYXRpb24tYW5zd2VyIiwicGFyYW1ldGVycyI6" +
+        "W3siZGVzY3JpcHRpb24iOiJPcHRpb25hbGx5IG5vbWluYXRlIGEgcmVwbHkgcHJlZmVyZW5jZSBvciBkYWlseSByb3V0aW5l" +
+        "IHRoZSB1c2VyIG1lbnRpb25zIGluIHBhc3NpbmcsIGNvcGllZCB3b3JkIGZvciB3b3JkOyBuZXZlciB3aGVuIHRoZXkgYXNr" +
+        "IHRvIHJlbWVtYmVyIG9yIHNhdmUgc29tZXRoaW5nLiIsIm5hbWUiOiJzYXZlLW9yZGluYXJ5LWNvbnZlcnNhdGlvbi1tZW1v" +
+        "cnkiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJzdGF0ZW1lbnQi" +
+        "OnsidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsic3RhdGVtZW50Il0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlw" +
+        "dGlvbiI6IlNhdmUgcGFzdCBoZWFsdGggaGlzdG9yeSB3aGVuIHRoZSB1c2VyIGFza3MgdG8gcmVtZW1iZXIgaXQsIGNvcHlp" +
+        "bmcgb25lIGNvbXBsZXRlIG1lc3NhZ2Ugb2YgdGhlaXJzIHdvcmQgZm9yIHdvcmQuIiwibmFtZSI6InNhdmUtcGFzdC1oZWFs" +
+        "dGgtaGlzdG9yeSIsInBhcmFtZXRlcnMiOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0aWVzIjp7InVz" +
+        "ZXJNZXNzYWdlIjp7InR5cGUiOiJzdHJpbmcifX0sInJlcXVpcmVkIjpbInVzZXJNZXNzYWdlIl0sInR5cGUiOiJvYmplY3Qi" +
+        "fX0seyJkZXNjcmlwdGlvbiI6IlVzZSB3aGVuIHRoZSB1c2VyIGV4cGxpY2l0bHkgYXNrcyB0byByZW1lbWJlciBzb21ldGhp" +
+        "bmcgdGhleSBzYWlkIGluIGFuIGVhcmxpZXIgbWVzc2FnZTsgY29weSB0aGF0IGNvbXBsZXRlIG1lc3NhZ2Ugd29yZCBmb3Ig" +
+        "d29yZC4iLCJuYW1lIjoicmVtZW1iZXItcHJpb3ItdXNlci1zdGF0ZW1lbnQiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQ" +
+        "cm9wZXJ0aWVzIjpmYWxzZSwicHJvcGVydGllcyI6eyJ1c2VyTWVzc2FnZSI6eyJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJl" +
+        "ZCI6WyJ1c2VyTWVzc2FnZSJdLCJ0eXBlIjoib2JqZWN0In19LHsiZGVzY3JpcHRpb24iOiJVc2Ugd2hlbiB0aGUgdXNlciBl" +
+        "eHBsaWNpdGx5IGFza3MgdG8gcmVtZW1iZXIgYSBmYWN0LCBwbGFuLCBnb2FsIG9yIHByZWZlcmVuY2Ugc3RhdGVkIGluIHRo" +
+        "aXMgc2FtZSBtZXNzYWdlOyBjb3B5IHRoYXQgb25lIGNvbXBsZXRlIHNlbnRlbmNlIHdvcmQgZm9yIHdvcmQuIiwibmFtZSI6" +
+        "InJlbWVtYmVyLWN1cnJlbnQtdXNlci1zdGF0ZW1lbnQiLCJwYXJhbWV0ZXJzIjp7ImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjpm" +
+        "YWxzZSwicHJvcGVydGllcyI6eyJzdGF0ZW1lbnQiOnsidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsic3RhdGVtZW50" +
+        "Il0sInR5cGUiOiJvYmplY3QifX0seyJkZXNjcmlwdGlvbiI6IlVzZSB3aGVuIHRoZSB1c2VyIGFza3MgdG8gcmVtZW1iZXIg" +
+        "b3Igc2F2ZSB0aGUgYXNzaXN0YW50J3MgcHJldmlvdXMgYW5zd2VyOyBib29rbWFya3MgdGhhdCBhbnN3ZXIsIG5vdCBhbnl0" +
+        "aGluZyB0aGUgdXNlciBzYWlkLiIsIm5hbWUiOiJyZW1lbWJlci1jb252ZXJzYXRpb24tYW5zd2VyIiwicGFyYW1ldGVycyI6" +
         "eyJhZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsidGFyZ2V0Ijp7ImVudW0iOlsicHJldmlvdXNf" +
         "Y29tcGxldGVkX2Fuc3dlciJdLCJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJ0YXJnZXQiXSwidHlwZSI6Im9iamVj" +
         "dCJ9fSx7ImRlc2NyaXB0aW9uIjoiQm9va21hcmsgdGhlIGRhaWx5IHJlcG9ydCBqdXN0IGdpdmVuIHdoZW4gdGhlIHVzZXIg" +

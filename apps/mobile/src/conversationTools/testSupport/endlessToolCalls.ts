@@ -14,7 +14,7 @@ export const refusedTool = conversationToolDeclarations.dailyReport.id;
  * and how many calls each turn may answer with a declared result. */
 export const endlessInputs = [
   ['the same input', 2],
-  ['a new input each time', 24],
+  ['a new input each time', 16],
 ] as const;
 export type EndlessInput = (typeof endlessInputs)[number][0];
 

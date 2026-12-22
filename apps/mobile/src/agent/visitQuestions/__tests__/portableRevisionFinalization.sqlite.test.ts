@@ -13,7 +13,7 @@ import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTest
 
 const listed = visitQuestionToolOffer(true).offered.length;
 
-const contextWindow = 13_850;
+const contextWindow = 10_850;
 
 test.each([
   'ready',
@@ -44,7 +44,7 @@ test.each([
       capabilities: {
         ...provider.capabilities,
         ...(mode === 'known-small-context'
-          ? { contextWindowTokens: 11_750 }
+          ? { contextWindowTokens: 8_750 }
           : {}),
         toolCalling: true,
         nativeVisitToolGuidance: true,
@@ -181,7 +181,7 @@ test.each([
         {
           ...selected.option,
           contextWindowTokens:
-            mode === 'known-small-context' ? 11_750 : contextWindow,
+            mode === 'known-small-context' ? 8_750 : contextWindow,
         },
       ],
       observer: { onToolEvent: event => events.push(event) },

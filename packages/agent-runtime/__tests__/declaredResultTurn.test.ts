@@ -71,12 +71,14 @@ test('the second call with the same input is answered and the next request lists
 });
 
 test('another tool or another input is no repetition, up to the bound', async () => {
-  // Longer than any list the app offers, so every tool can be tried once.
-  const names = Array.from({ length: 21 }, (_, index) => `tool-${index}`);
+  const names = Array.from(
+    { length: MAX_DECLARED_RESULTS_PER_TURN - 2 },
+    (_, index) => `tool-${index}`,
+  );
   const each = setup((index) => ({ name: names[index - 1] ?? 'tool-0', arguments: {} }), names);
   await expect(runMultiAgentWorkflow(each.options)).resolves.toMatchObject({ status: 'result' });
-  // All 21 answered, and the first repetition ended the turn.
-  expect(each.requests.filter((request) => request.tools?.length)).toHaveLength(22);
+  // Every tool answered once, and the first repetition ended the turn.
+  expect(each.requests.filter((request) => request.tools?.length)).toHaveLength(names.length + 1);
 
   const varied = setup((index) => ({ name: 'one', arguments: { index } }), ['one']);
   await expect(runMultiAgentWorkflow(varied.options)).resolves.toMatchObject({ status: 'result' });
