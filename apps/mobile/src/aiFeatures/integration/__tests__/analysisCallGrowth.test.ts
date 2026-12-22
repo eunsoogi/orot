@@ -51,7 +51,8 @@ function reader(wanted: number, final: () => LanguageModelResponse) {
     calls++;
     const [first] = request.messages;
     if (
-      typeof first?.content === 'string' &&
+      first?.role === 'system' &&
+      typeof first.content === 'string' &&
       first.content.startsWith('Pick one available read')
     )
       return complete(
