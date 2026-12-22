@@ -24,6 +24,11 @@ import {
 import type { EvidenceRecordIdentity } from './currentEvidenceChunks';
 import { readDailyReportSnapshot } from './healthContext/dailyReportSnapshot';
 import {
+  createSavedRecordingFinder,
+  type FindSavedRecordings,
+} from './savedRecordingCatalog';
+import { t } from '../i18n';
+import {
   createHealthContextReader,
   type HealthContextReader,
 } from './healthContext/reader';
@@ -47,6 +52,8 @@ export interface LocalEvidenceData {
     endAt: string,
     signal?: AbortSignal,
   ) => Promise<string | null>;
+  /** Finds saved recordings by the title, time or visit the user said. */
+  readonly findSavedRecordings?: FindSavedRecordings;
   readonly manualHistory: ManualHistoryRepository;
   readManualHistoryCandidates(
     query: string,
@@ -169,6 +176,9 @@ export function createLocalEvidenceData(
     // Keep its factory identity so history operations can share reports without
     // treating arbitrary wrappers as trusted owners or caching source validity.
     readHealthContext,
+    findSavedRecordings: createSavedRecordingFinder(database, () =>
+      t('ragConversation.recording.unnamed'),
+    ),
     async readCandidates(query, signal, scope) {
       await prepare();
       return readEvidenceCandidates(database, query, signal, scope);

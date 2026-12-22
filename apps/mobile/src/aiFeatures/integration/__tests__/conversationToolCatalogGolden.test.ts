@@ -17,7 +17,7 @@ const golden = [
   ['records', 'local-personal-records', 'records', 'read', 'available', 'available'],
   ['records', 'local-medical-documents', 'documents', 'read', 'available', 'available'],
   ['records', 'artifact-personal-source', 'recordSource', 'read', 'available', 'available'],
-  ['records', 'local-saved-recording-transcript', 'recordingTranscript', 'read', 'available', 'pending'],
+  ['records', 'local-saved-recording-transcript', 'recordingTranscript', 'read', 'available', 'available'],
   ['memory', 'local-reviewed-memory', 'memory', 'read', 'available', 'available'],
   ['memory', 'artifact-reviewed-memory-source', 'memorySource', 'read', 'available', 'available'],
   ['saved', 'local-generated-artifacts', 'summaries', 'read', 'available', 'available'],
@@ -47,6 +47,7 @@ const v4Tools = [
   'local-research-artifacts',
   'artifact-personal-source',
   'artifact-reviewed-memory-source',
+  'local-saved-recording-transcript',
 ];
 const searches = ['public-web-search', 'europe-pmc-publication-search'];
 
