@@ -84,7 +84,6 @@ describe('recording review steps use the shared tools', () => {
             describeRecordingReviewToolRequest({
               feature,
               toolCalling: true,
-              onDevice: true,
               data,
               readConsent: offer.offered,
             }),

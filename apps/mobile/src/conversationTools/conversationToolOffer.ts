@@ -27,7 +27,9 @@ export interface ConversationToolRequest {
   /** What the selected model can do. */
   readonly model: {
     readonly toolCalling: boolean;
-    readonly onDevice: boolean;
+    /** Read only by the five saves that still declare `on-device-model`.
+     * Both go once every save runs with a remote model. */
+    readonly onDevice?: boolean;
   };
   /** Tool IDs whose search recipient the existing consent covers for this
    * request. This only reads consent state; it never grants or widens it. */
@@ -74,7 +76,7 @@ function meets(
     case 'tool-calling-model':
       return request.model.toolCalling;
     case 'on-device-model':
-      return request.model.onDevice;
+      return request.model.onDevice === true;
     case 'read-consent':
       return (
         request.readConsent === undefined || request.readConsent.includes(id)

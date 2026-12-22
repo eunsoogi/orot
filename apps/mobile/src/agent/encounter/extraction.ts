@@ -141,7 +141,6 @@ export async function extractEncounterCandidates(input: {
   const { tools } = prepareRecordingReviewTools({
     feature: 'recording-candidates',
     toolCalling: model.provider.capabilities.toolCalling === true,
-    onDevice: !model.execution.remoteProcessing,
     data: await localData(),
     scope: model.execution.allowedScope,
     recording: {

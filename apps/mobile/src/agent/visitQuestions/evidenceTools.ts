@@ -72,7 +72,6 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   ) => Promise<VisitQuestionEvidenceCollection>;
   readonly initialEvidenceCount: number;
   readonly maxEvidenceItems: number;
-  readonly onDevice?: boolean;
   readonly toolCalling?: boolean;
   readonly healthContextTool?: EvidenceSearchTool;
   readonly notePeriodEvidence?: (item: EvidenceBatch['items'][number]) => void;
@@ -187,7 +186,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   // A separate recipient grant for preflight cannot widen this model input.
   const offer = offerConversationTools({
     feature: 'visit-questions',
-    model: { onDevice: !!input.onDevice, toolCalling: !!input.toolCalling },
+    model: { toolCalling: !!input.toolCalling },
     searchConsent: [],
     contains: [
       ...(period ? ['health-context-source' as const] : []),

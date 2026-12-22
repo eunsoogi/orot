@@ -58,7 +58,6 @@ export function bindDailyReportRemoteTools(input: {
   const groups = input.factSourceIndexes;
   const { definitions, declaredResults } = offerDailyReportTools({
     toolCalling: true,
-    onDevice: false,
     remoteProcessing: true,
     hasLinks: false,
     boundScope: day.identity.key,

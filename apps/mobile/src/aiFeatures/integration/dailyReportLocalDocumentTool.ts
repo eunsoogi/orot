@@ -47,7 +47,6 @@ export function bindDailyReportLocalDocumentTool(
   );
   const { definitions, declaredResults } = offerDailyReportTools({
     toolCalling: true,
-    onDevice: true,
     remoteProcessing: false,
     hasLinks: Boolean(input.links),
     boundScope: day.identity.key,

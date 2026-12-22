@@ -1,5 +1,4 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
-import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { publicMedicalQueryConsent } from '../../agent/execution/publicMedicalQueryConsent';
 import {
   publicMedicalTopicLabels,
@@ -121,7 +120,6 @@ export async function prepareDiseaseSharedTools(input: DiseaseToolsInput) {
       feature: input.feature,
       model: {
         toolCalling: selected.provider.capabilities.toolCalling === true,
-        onDevice: isOnDeviceAppDataSelection(selected),
       },
       contains: conversationReadTargets(data),
       searchConsent,

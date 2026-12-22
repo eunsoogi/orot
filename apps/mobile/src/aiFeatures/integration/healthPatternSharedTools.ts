@@ -1,5 +1,4 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import {
   offerConversationTools,
   type ConversationToolOffer,
@@ -14,7 +13,9 @@ import { toolsFor } from './featureServiceExecution';
 import type { AiFeatureLocalData } from './localData';
 import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 
-type SelectedModel = Parameters<typeof isOnDeviceAppDataSelection>[0] & {
+/** Whether the model can call tools is all the list depends on; where it runs
+ * never reaches this builder. */
+type SelectedModel = {
   readonly provider: {
     readonly capabilities: { readonly toolCalling?: boolean };
   };
@@ -54,7 +55,6 @@ export function createHealthPatternToolSource(
       feature: 'health-pattern',
       model: {
         toolCalling: selected.provider.capabilities.toolCalling === true,
-        onDevice: isOnDeviceAppDataSelection(selected),
       },
       contains: conversationReadTargets(data),
       searchConsent: [],

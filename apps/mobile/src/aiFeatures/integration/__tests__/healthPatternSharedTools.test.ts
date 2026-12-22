@@ -38,7 +38,7 @@ test('both steps take the shared declarations, IDs, inputs and handlers, without
   // The same facts give another feature the same list (#3937 principle 2).
   const disease = offerConversationTools({
     feature: 'disease-possibility',
-    model: { toolCalling: true, onDevice: false },
+    model: { toolCalling: true },
     contains: conversationReadTargets(data),
     searchConsent: [],
   });
@@ -82,7 +82,7 @@ test('both steps take the shared declarations, IDs, inputs and handlers, without
   expect(guided.offer.offered).toEqual(
     offerConversationTools({
       feature: 'disease-possibility',
-      model: { toolCalling: false, onDevice: false },
+      model: { toolCalling: false },
       contains: conversationReadTargets(data),
       searchConsent: [],
     }).offered,

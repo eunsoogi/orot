@@ -145,7 +145,6 @@ async function recapRequest(toolCalling: boolean) {
     tools: prepareRecordingReviewTools({
       feature: 'recording-recap',
       toolCalling,
-      onDevice: true,
       data: data(),
       scope: { sourceKinds: ['personal_record'] },
       recording: {

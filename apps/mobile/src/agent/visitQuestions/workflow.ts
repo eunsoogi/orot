@@ -126,7 +126,6 @@ export async function runVisitQuestionWorkflow(input: {
           ...selection,
         ),
       initialEvidenceCount: aliases.batch.items.length,
-      onDevice: !remoteProcessing,
       toolCalling: provider.capabilities.toolCalling,
       maxEvidenceItems: budget.maxEvidenceItems,
       healthContextTool: guidedTools

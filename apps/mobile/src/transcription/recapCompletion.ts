@@ -141,7 +141,6 @@ export function createRecapCompletion(ports: RecapCompletionPorts) {
                 tools: prepareRecordingReviewTools({
                   feature: 'recording-recap',
                   toolCalling: port.provider.capabilities.toolCalling === true,
-                  onDevice: !ready.remoteProcessing,
                   data: data.value,
                   scope,
                   recording: {

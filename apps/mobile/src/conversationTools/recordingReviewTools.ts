@@ -33,13 +33,12 @@ const declined = Object.freeze({ status: 'consent_required' as const });
 export function describeRecordingReviewToolRequest(input: {
   readonly feature: RecordingReviewFeature;
   readonly toolCalling: boolean;
-  readonly onDevice: boolean;
   readonly data?: AiFeatureLocalData;
   readonly readConsent: readonly string[];
 }): ConversationToolRequest {
   return {
     feature: input.feature,
-    model: { toolCalling: input.toolCalling, onDevice: input.onDevice },
+    model: { toolCalling: input.toolCalling },
     searchConsent: [],
     readConsent: input.readConsent,
     contains: [...conversationReadTargets(input.data), 'recording-in-request'],
@@ -135,7 +134,6 @@ function declinedRead(tool: EvidenceSearchTool): EvidenceSearchTool {
 export function prepareRecordingReviewTools(input: {
   readonly feature: RecordingReviewFeature;
   readonly toolCalling: boolean;
-  readonly onDevice: boolean;
   readonly data: AiFeatureLocalData;
   /** The step's own source scope; it is never widened here. */
   readonly scope: { readonly sourceKinds: readonly string[] };

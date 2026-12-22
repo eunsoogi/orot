@@ -33,7 +33,6 @@ export function prepare(
   return prepareRecordingReviewTools({
     feature,
     toolCalling: true,
-    onDevice: true,
     data,
     scope,
     recording: {
