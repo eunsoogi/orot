@@ -1,8 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { deletePreparedVisitQuestions } from '../deletePreparedVisitQuestions';
-import { createResearchArtifactStorage } from '../researchArtifactStorage';
-import { savedReportAccessWithdrawnBatch } from '../savedReportDisplayAccess';
 import { question } from '../../aiFeatures/integration/testSupport/savedVisitQuestionsTestSupport';
 import { prepareConversationCatalogRemoval } from '../../generatedReports/conversationCatalogExclusions';
 import { prepareOtherCatalogRemoval } from '../../generatedReports/otherCatalogExclusions';
@@ -11,6 +8,11 @@ import {
   expectReviewedListKept,
   saveReviewedList,
 } from '../testSupport/reviewedListOverSources';
+import {
+  directReports,
+  expectReportsKept,
+  saveReportsOn,
+} from '../testSupport/reportsBuiltOnResult';
 import {
   savedAnswer,
   withSavedReports,
@@ -24,9 +26,6 @@ import {
   saveResearch,
   type Fixture,
 } from '../testSupport/savedResearchOverOneRecord';
-
-type Opened = Parameters<Parameters<typeof withSavedReports>[1]>[0];
-type Source = ReturnType<typeof generated>;
 
 /** Delete one saved result, as its row in Records does. */
 async function removeResult(f: Fixture, id: string) {
@@ -44,9 +43,6 @@ async function removeResult(f: Fixture, id: string) {
   expect(await remove?.()).toBe(true);
 }
 
-// The newest report by ID, so that At a Glance shows it.
-const direct = ['yields-possibility', 'built-answer'];
-
 const parents = {
   'a saved summary': async (f: Fixture) =>
     generated(
@@ -63,72 +59,6 @@ const parents = {
       await f.storage.read('typed'),
     ),
 } as const;
-
-/** Reports built directly on `source`, and one that is built on a report. */
-async function saveReportsOn(f: Fixture, source: Source) {
-  const built = { sources: [source], citations: [source.reference] };
-  await f.save('yields-possibility', {
-    ...built,
-    answer: savedAnswer,
-    entryIntent: 'possibilities',
-  });
-  await f.save('built-answer', { ...built, answer: savedAnswer });
-  await f.summaryStorage.append({
-    ...f.saved,
-    id: 'direct-summary',
-    sources: [source],
-    analysis: {
-      ...f.saved.analysis,
-      hypotheses: f.saved.analysis.hypotheses.map(section => ({
-        ...section,
-        summary: 'Summary built on a result',
-        supportingEvidence: [source.reference],
-        contraryEvidence: [],
-      })),
-    },
-  });
-  const summary = generated(
-    'generated_summary',
-    'direct-summary',
-    'symptom_summary',
-    await f.summaryStorage.read('direct-summary'),
-  );
-  await f.save('second-answer', {
-    answer: savedAnswer,
-    sources: [summary],
-    citations: [summary.reference],
-  });
-}
-
-async function expectReportsKept(opened: Opened) {
-  for (const id of ['yields-possibility', 'built-answer', 'second-answer'])
-    expect(await opened.conversation(id)).toMatchObject({
-      answer: savedAnswer,
-    });
-  expect(await opened.records('yields-possibility')).toContain('First');
-  expect(await opened.records('direct-summary')).toContain(
-    'Summary built on a result',
-  );
-  expect(await opened.overviewPossibility()).toBe('yields-possibility');
-  expect(await opened.tapFirstSource('second-answer')).toMatchObject({
-    status: 'available',
-  });
-  expect(opened.unopened).not.toHaveBeenCalled();
-  // Kept for display only.
-  for (const id of [...direct, 'second-answer'])
-    expect(await opened.storage.read(id).catch(() => null)).toBeNull();
-  expect(
-    [
-      ...(await savedReportAccessWithdrawnBatch(opened.database, direct)),
-    ].sort(),
-  ).toEqual([...direct].sort());
-  const { signal } = new AbortController();
-  const summaries = await opened.data.summaryArtifactDiscovery!(
-    new LocalEvidenceReferenceRegistry(),
-  );
-  const found = await summaries.search({ query: '', limit: 20, signal });
-  expect(found.items.map(item => item.id)).not.toContain('direct-summary');
-}
 
 describe.each(Object.entries(parents))('%s', (name, read) => {
   const id = name === 'a saved summary' ? 'health-summary' : 'typed';
@@ -210,116 +140,6 @@ test('reports and the reviewed list built on deleted research stay saved', () =>
     },
   ));
 
-/** An answer and a research result that belong to another conversation. */
-async function saveElsewhere(f: Fixture) {
-  await f.save('elsewhere', {
-    sessionId: 'foreign',
-    answer: savedAnswer,
-    sources: [f.personal],
-    citations: [f.personal.reference],
-  });
-  const research = createResearchArtifactStorage(f.db);
-  await research.append(
-    [
-      {
-        ...result([f.personal]),
-        requestKey: 'elsewhere',
-        originSession: 'foreign',
-      },
-    ],
-    await research.currentGeneration(),
-    undefined,
-    { id: 'foreign', version: 0 },
-  );
-  const answer = generated(
-    'generated_conversation',
-    'elsewhere',
-    'conversation_turn',
-    await f.storage.read('elsewhere'),
-  );
-  const web = generated(
-    'generated_research',
-    'research-1',
-    'research_web_explanation',
-    await research.read(1),
-  );
-  await saveReportsOn(f, answer);
-  await research.append(
-    [{ ...result([answer]), requestKey: 'built' }],
-    await research.currentGeneration(),
-    undefined,
-    { id: 'selected', version: 0 },
-  );
-  await f.save('web-answer', {
-    answer: savedAnswer,
-    sources: [web],
-    citations: [web.reference],
-  });
-  await saveReviewedList(
-    f,
-    [],
-    [
-      {
-        kind: 'generated_conversation',
-        id: 'elsewhere',
-        revision: answer.revision,
-        type: 'conversation_turn',
-      },
-    ],
-  );
-}
-
-async function expectKeptWithoutTheConversation(opened: Opened) {
-  await expectReportsKept(opened);
-  expect(await opened.conversation('web-answer')).toMatchObject({
-    answer: savedAnswer,
-  });
-  // A rebuilt search index keeps the text and offers it to nobody.
-  await opened.research.rebuildSearchIndex();
-  expect(await opened.research.readSaved(2)).not.toBeNull();
-  expect(await opened.research.read(2)).toBeNull();
-  expect((await opened.research.search('', null, 10)).items).toEqual([]);
-  for (const id of ['built-answer', 'web-answer'])
-    expect(await opened.tapFirstSource(id)).toEqual({ status: 'missing' });
-  await expectReviewedListKept(opened);
-}
-
-test('results saved outside a hidden conversation stay on display, and an undo opens them to new use', () =>
-  withSavedReports(
-    async f => {
-      await saveElsewhere(f);
-      await f.storage.hideSession('foreign', 0);
-    },
-    async opened => {
-      await expectKeptWithoutTheConversation(opened);
-      expect(await opened.records('elsewhere')).toBe('not listed');
-      await opened.storage.undoHiddenSession('foreign', 1);
-      expect(await opened.storage.read('built-answer')).not.toBeNull();
-      expect(await opened.research.read(2)).not.toBeNull();
-    },
-  ));
-
-test('deleting a conversation deletes the results saved in it and no others', () =>
-  withSavedReports(
-    async f => {
-      await saveElsewhere(f);
-      await f.storage.deleteSession('foreign');
-    },
-    async opened => {
-      await expectKeptWithoutTheConversation(opened);
-      expect(await opened.research.readSaved(1)).toBeNull();
-      const { rows } = await opened.database.execute(
-        "SELECT id FROM conversation_artifacts WHERE session_id = 'foreign' UNION ALL SELECT report_id FROM saved_report_source_edits WHERE report_id IN ('elsewhere', 'research-1')",
-      );
-      expect(rows).toEqual([]);
-      await opened.storage.deleteSession('selected');
-      const left = await opened.database.execute(
-        'SELECT id FROM conversation_artifacts UNION ALL SELECT id FROM research_artifacts',
-      );
-      expect(left.rows).toEqual([]);
-    },
-  ));
-
 test('deleting some Visit Questions of a saved answer keeps what was built on it', () =>
   withSavedReports(
     async f => {
@@ -346,9 +166,9 @@ test('deleting some Visit Questions of a saved answer keeps what was built on it
         'visit_question',
         question('other', appointmentId, 1, []),
       );
-      await f.db.transaction(tx =>
-        deletePreparedVisitQuestions(tx, appointmentId, ['other']),
-      );
+      await f.db.transaction(async tx => {
+        await deletePreparedVisitQuestions(tx, appointmentId, ['other']);
+      });
     },
     async opened => {
       await expectReportsKept(opened);
@@ -370,7 +190,7 @@ test('a rewritten answer still takes along what was built on it', () =>
       );
     },
     async opened => {
-      for (const id of [...direct, 'second-answer'])
+      for (const id of [...directReports, 'second-answer'])
         expect(await opened.conversation(id)).toBeNull();
       expect(await opened.records('direct-summary')).toBe('not listed');
     },

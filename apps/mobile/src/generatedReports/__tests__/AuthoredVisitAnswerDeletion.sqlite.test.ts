@@ -1,4 +1,8 @@
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
+import {
+  authoredAt as date,
+  saveAuthoredVisitAnswers,
+} from '../testSupport/authoredVisitAnswers';
 import { createSymptomSummaryStorage } from '../../storage/symptomSummaryStorage';
 import { listGeneratedReports, listRecentMaterial } from '../catalog';
 import { prepareConversationCatalogRemoval } from '../conversationCatalogExclusions';
@@ -28,7 +32,6 @@ test.each([
     const f = await setup(path);
     let open = true;
     try {
-      const date = '2026-10-05T00:00:00.000Z';
       const id = 'synthetic-parent';
       const conversation = kind === 'generated_conversation';
       // Only the deletion of the questions themselves detaches the answers.
@@ -57,79 +60,15 @@ test.each([
           [id, 'current'],
         );
       }
-      const sources = [
-        conversation
-          ? { kind, id, type: 'conversation_turn', revision: 'r1' }
-          : {
-              kind: 'generated_summary',
-              id,
-              type: 'disease_possibilities',
-              revision: 'r1',
-            },
-      ];
-      const write = (table: string, key: string, payload: object) =>
-        f.db.execute(
-          `INSERT INTO ${table}(id,effective_at,recorded_at,ingested_at,payload_json) VALUES (?,?,?,?,?)`,
-          [key, date, date, date, JSON.stringify(payload)],
-        );
-      await write('appointments', 'visit', {});
-      await write('visit_questions', 'prepared', {
-        appointmentId: 'visit',
-        generatedArtifactSources: sources,
+      const original = await saveAuthoredVisitAnswers(f.db, {
+        kind,
+        id,
+        scenario,
       });
-      const original = {
-        id: 'official',
-        effectiveAt: date,
-        recordedAt: date,
-        ingestedAt: date,
-        provenance: { origin: 'user_reported', sourceRecordIds: [id] },
-        reviewState: { status: 'unreviewed' },
-        questionText: 'Synthetic deleted question body',
-        questionRevision: 'v1:1',
-        appointmentId: 'visit',
-        questionId: 'prepared',
-        questionSources: [{ generatedArtifactSources: sources }],
-        revision: 1,
-        sourceMethod:
-          scenario === 'user_edit' ? 'ai_generated' : 'manual_confirmed',
-        editOrigin:
-          scenario === 'user_edit' ? 'user_edit' : 'manual_confirmation',
-        answer: 'Synthetic authored answer',
-      };
-      await write('visit_question_records', 'official', original);
-      if (scenario === 'historical answer') {
-        const replace = (payload: object) =>
-          f.db.execute(
-            "UPDATE visit_question_records SET payload_json=? WHERE id='official'",
-            [JSON.stringify(payload)],
-          );
-        await replace({
-          ...original,
-          revision: 2,
-          editOrigin: 'user_edit',
-          answer: 'Synthetic revised official answer',
-        });
-        await replace({
-          ...original,
-          revision: 3,
-          sourceMethod: 'ai_generated',
-          editOrigin: 'ai_analysis',
-          answer: null,
-        });
-      }
       const read = () =>
         f.db.execute(
           'SELECT id,payload_json FROM visit_question_records ORDER BY id',
         );
-      const neighbor = {
-        ...original,
-        id: 'neighbor',
-        sourceMethod: 'manual_confirmed',
-        editOrigin: 'manual_confirmation',
-        questionId: 'elsewhere',
-        questionSources: [],
-      };
-      await write('visit_question_records', 'neighbor', neighbor);
       const before = await read();
       const allRevisions =
         'SELECT * FROM visit_question_record_history ORDER BY record_id,revision';

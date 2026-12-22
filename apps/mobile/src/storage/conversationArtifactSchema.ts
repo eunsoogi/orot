@@ -1,15 +1,12 @@
 import { setupConversationTimelineIndexes } from './conversationTimelineQuery';
 import { setupReportDocumentNotices } from './reportDocumentNotices';
-import { conversationParentMutationTriggers } from './conversationParentMutationTriggers';
 import {
-  replaceTriggerDefinition,
-  retireTriggerDefinitions,
-} from './triggerDefinition';
+  conversationParentMutationTriggers,
+  setupMarkedConversationParents,
+} from './conversationParentMutationTriggers';
+import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
-import {
-  reportSourceEdited,
-  setupSavedReportSourceEdits,
-} from './savedReportSourceEdits';
+import { setupSavedReportSourceEdits } from './savedReportSourceEdits';
 import {
   removeUncommittedAnswers,
   retainBuiltResults,
@@ -29,11 +26,7 @@ import {
   markerPeriodContributorMatches,
 } from './markerPeriodContributors';
 import { setupVisitQuestionGeneratedSourceGuards } from './visitQuestionGeneratedSources';
-import {
-  generatedConversationDescendants,
-  generatedSummaryDescendants,
-} from './generatedArtifactDescendants';
-import { removeSummaries } from './rewrittenResultRemoval';
+import { generatedConversationDescendants } from './generatedArtifactDescendants';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { setupResearchInputGuards } from './researchInputGuards';
 import { setupConversationToolGuards } from './conversationToolGuards';
@@ -232,31 +225,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     );
   }
   await setupConversationPeriodGuards(tx);
-  await replaceTriggerDefinition(
-    tx,
-    // An answer handles its own marker. A removed voice call has no row, and
-    // the answers that were given its text stay like those of a deleted turn.
-    `CREATE TRIGGER conversation_generated_parent_invalidated AFTER INSERT ON conversation_invalid_parents
-    WHEN NOT EXISTS (SELECT 1 FROM conversation_artifacts parent WHERE parent.id = NEW.id)
-      AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts gone WHERE gone.id = NEW.id) BEGIN
-    ${retainBuiltResults('generated_conversation', 'NEW.id')} END`,
-  );
-  // Any other marker of a saved answer means that it was rewritten.
-  const open = (kind: 'generated_summary' | 'generated_conversation') =>
-    `SELECT id FROM (${(kind === 'generated_summary' ? generatedSummaryDescendants : generatedConversationDescendants)('generated_conversation', 'NEW.id')}) built
-      WHERE NOT ${reportSourceEdited(kind, 'built.id', true)}`;
-  await replaceTriggerDefinition(
-    tx,
-    `CREATE TRIGGER conversation_generated_parent_rewritten AFTER INSERT ON conversation_invalid_parents
-    WHEN EXISTS (SELECT 1 FROM conversation_artifacts parent WHERE parent.id = NEW.id) BEGIN
-    ${removeSummaries(open('generated_summary'))}
-    DELETE FROM conversation_artifacts WHERE id IN (${open('generated_conversation')}); END`,
-  );
-  // The parent triggers above now close or remove the summaries as well.
-  await retireTriggerDefinitions(tx, [
-    'conversation_generated_summary_removed',
-    'conversation_generated_summary_changed',
-  ]);
+  await setupMarkedConversationParents(tx);
   await setupVisitQuestionGeneratedSourceGuards(tx);
   await setupConversationToolGuards(tx);
   await setupResearchArtifactGuards(tx);

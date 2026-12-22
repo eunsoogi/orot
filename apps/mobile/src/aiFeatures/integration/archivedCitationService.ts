@@ -15,11 +15,10 @@ import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 
 const isGeneratedResearch = (source: object) =>
   'kind' in source && source.kind === 'generated_research';
-const isGeneratedResult = (source: object) =>
-  isGeneratedResearch(source) ||
-  ('kind' in source &&
-    (source.kind === 'generated_summary' ||
-      source.kind === 'generated_conversation'));
+const isEarlierResult = (source: object) =>
+  'kind' in source &&
+  (source.kind === 'generated_summary' ||
+    source.kind === 'generated_conversation');
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -116,10 +115,10 @@ export function createArchivedCitationService(
           !!target.summary ||
           ('savedReportDisplay' in source &&
             source.savedReportDisplay === true);
-        // An earlier AI result opens as it was saved from any answer.
+        // A research result opens as it was saved from any answer.
         const registry = new LocalEvidenceReferenceRegistry();
         const opened =
-          savedReport || isGeneratedResult(source)
+          savedReport || isGeneratedResearch(source)
             ? await openSavedSource(source, entry.data, registry, signal)
             : undefined;
         if (opened)
@@ -136,7 +135,11 @@ export function createArchivedCitationService(
           { signal, scope: 'heart-rate' },
         );
         const alias = result.mapping.get(stableJson(entry.source.reference));
-        if (!alias || result.sourceChanged || signal.aborted) return;
+        if (signal.aborted) return;
+        // An earlier AI result that is closed to new use still opens as saved.
+        if ((!alias || result.sourceChanged) && isEarlierResult(source))
+          return openSavedSource(source, entry.data, registry, signal);
+        if (!alias || result.sourceChanged) return;
         return registry.readSource(alias, signal, 'saved-source');
       };
       const document = await readDocument();

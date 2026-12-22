@@ -1,5 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { isExactAgentMemoryRetired } from './agentMemoryDeletionMarkers';
+import { retiredAgentMemoryIds } from './agentMemoryDeletionMarkers';
 import { memoryParentAvailable } from './agentMemoryParentQuarantine';
 import {
   visitRecordOutlivedSource,
@@ -79,6 +79,11 @@ export async function assertRetainedRecordsCurrent(
   )
     ? await deletedSymptomIds(tx)
     : new Set<string>();
+  const retired = batch.records.some(
+    record => record.kind === 'reviewed_memory',
+  )
+    ? await retiredAgentMemoryIds(tx)
+    : new Set<unknown>();
   const transcriptAncestors = currentRetainedTranscriptAncestors(
     batch,
     reference,
@@ -112,7 +117,7 @@ export async function assertRetainedRecordsCurrent(
       requireRetainedRecordPayload(undefined);
     const memory = record.kind === 'reviewed_memory';
     // A memory of unknown origin keeps its row behind the person's deletion.
-    if (memory && (await isExactAgentMemoryRetired(tx, record.id)))
+    if (memory && retired.has(record.id))
       requireRetainedRecordPayload(undefined);
     const current = batch.rows.get(retainedRecordKey(record));
     const serialized = requireRetainedRecordPayload(current);
