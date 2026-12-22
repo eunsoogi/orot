@@ -23,9 +23,7 @@ test.each([
   'source-delete',
   'unclassified-first',
   'clean-replace',
-  'later-unknown-origin',
   'source-reinsert',
-  'unattested-legacy',
 ] as const)('body trust never survives %s', async mode => {
   const f = await fixture();
   try {
@@ -43,12 +41,6 @@ test.each([
         'INSERT OR REPLACE INTO symptom_summary_runs SELECT * FROM symptom_summary_runs WHERE id=?',
         [f.row.id],
       );
-    } else if (mode === 'unattested-legacy') {
-      await f.database.execute(
-        'DELETE FROM standalone_summary_body_receipts WHERE summary_id=?',
-        [f.row.id],
-      );
-      await f.revise(86);
     } else {
       await f.revise(86);
       expect(await f.read()).not.toBeNull();
@@ -74,11 +66,6 @@ test.each([
         );
       if (mode === 'source-delete')
         await f.repository.delete('health_observation', f.inside.id);
-      if (mode === 'later-unknown-origin')
-        await f.database.execute(
-          "UPDATE health_observations SET payload_json=json_set(payload_json,'$.provenance.source.sourceIdentifier','updated-source') WHERE id=?",
-          [f.inside.id],
-        );
       if (mode === 'source-reinsert')
         await f.database.execute(
           'INSERT OR REPLACE INTO health_observations SELECT * FROM health_observations WHERE id=?',
@@ -93,6 +80,31 @@ test.each([
   }
 });
 
+test.each(['a changed origin', 'a missing older receipt'] as const)(
+  'an observed source edit keeps the saved text with %s',
+  async mode => {
+    const f = await fixture();
+    try {
+      await f.cite();
+      if (mode === 'a missing older receipt')
+        await f.database.execute(
+          'DELETE FROM standalone_summary_body_receipts WHERE summary_id=?',
+          [f.row.id],
+        );
+      await f.revise(86);
+      if (mode === 'a changed origin')
+        await f.database.execute(
+          "UPDATE health_observations SET payload_json=json_set(payload_json,'$.provenance.source.sourceIdentifier','updated-source') WHERE id=?",
+          [f.inside.id],
+        );
+      expect(await recent(f)).toBeDefined();
+      expect(JSON.stringify(await f.read())).toContain(original);
+      expect(f.unexpectedSourceRead).not.toHaveBeenCalled();
+    } finally {
+      f.close();
+    }
+  },
+);
 test('a lock during the selected historical read does not retire it', async () => {
   const f = await fixture();
   const native = nativeProtection();

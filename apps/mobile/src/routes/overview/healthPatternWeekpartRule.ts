@@ -1,8 +1,11 @@
 import { t } from '../../i18n';
 import {
+  HEALTH_PATTERN_METRICS,
   healthPatternPlanById,
   type HealthPatternMetric,
+  type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import { selectedMealSleepMetric } from '../../healthEvidence/healthContext/healthPatternMealNight';
 import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
 
 function weekpartRuleKey(metric: HealthPatternMetric) {
@@ -16,6 +19,38 @@ function weekpartRuleKey(metric: HealthPatternMetric) {
 export function healthPatternWeekpartRule(metric: HealthPatternMetric) {
   return t(weekpartRuleKey(metric));
 }
+
+/** How a comparison of two observed groups says its records were split. */
+export function healthPatternSplitRuleKey(plan: HealthPatternPlan) {
+  const { exposure, outcome, alignment } = plan;
+  if (selectedMealSleepMetric(plan))
+    return 'healthPatterns.comparison.mealNightRule';
+  const sameDay = alignment === 'same_civil_day';
+  if (HEALTH_PATTERN_METRICS[exposure].unit === 'local-minute')
+    return sameDay &&
+      outcome === 'steps' &&
+      (exposure === 'workout-start-clock' || exposure === 'workout-end-clock')
+      ? 'healthPatterns.comparison.workoutClockStepsRule'
+      : 'healthPatterns.comparison.timingRule';
+  return sameDay &&
+    exposure === 'steps' &&
+    (outcome === 'workout-active-minutes' ||
+      outcome === 'workout-elapsed-minutes' ||
+      outcome === 'workout-sessions')
+    ? 'healthPatterns.comparison.stepWorkoutRule'
+    : 'healthPatterns.comparison.rule';
+}
+
+/** The sentence that used to end each split rule. The words before it depend on
+ * the saved split and have not changed. */
+const legacySplitEndings = {
+  'healthPatterns.comparison.rule': ' 원인이나 진단을 뜻하지 않아요.',
+  'healthPatterns.comparison.timingRule':
+    ' 차이의 원인이나 진단을 뜻하지 않아요.',
+  'healthPatterns.comparison.stepWorkoutRule': ' 차이의 원인을 뜻하지 않아요.',
+  'healthPatterns.comparison.workoutClockStepsRule':
+    ' 차이의 원인을 뜻하지 않아요.',
+};
 
 const legacyRules = {
   'healthPatterns.comparison.weekpartRule':
@@ -34,7 +69,14 @@ export function savedAnswerText(row: {
   const { answer, healthPattern, partial, directPhoto } = row;
   if (!healthPattern || partial || directPhoto) return answer;
   const plan = healthPatternPlanById(healthPattern.planId);
-  if (plan?.group !== 'weekday_vs_weekend_observed') return answer;
+  if (!plan || plan.group === 'observed_nights') return answer;
+  if (plan.group !== 'weekday_vs_weekend_observed') {
+    const key = healthPatternSplitRuleKey(plan);
+    // Meal comparisons were first saved without the retired sentence.
+    if (key === 'healthPatterns.comparison.mealNightRule') return answer;
+    const ending = legacySplitEndings[key];
+    return answer.endsWith(ending) ? answer.slice(0, -ending.length) : answer;
+  }
   const legacy = '\n\n' + legacyRules[weekpartRuleKey(plan.outcome)];
   return answer.endsWith(legacy)
     ? answer.slice(0, -legacy.length) +

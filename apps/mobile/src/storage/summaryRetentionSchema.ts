@@ -3,7 +3,6 @@ import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { removeOrphanSummaries } from './summaryOrphanMaintenance';
 import { setupLegacySummaryPeriodQuarantine } from './legacySummaryPeriodQuarantine';
 import { setupSummaryPeriods } from './symptomSummaryPeriods';
-import { memoryContentChangedPredicate } from './memoryContentChange';
 import { setupSummaryParentMutationGuards } from './summaryParentMutationGuards';
 import { setupDailyReportHistoricalBodies } from './dailyReportHistoricalBody';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
@@ -66,8 +65,9 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
   );
   await replaceTriggerDefinition(
     tx,
+    // A same-ID memory edit keeps the saved report; its marker closes it.
     `CREATE TRIGGER summary_memory_changed AFTER UPDATE ON agent_memory_records
-    WHEN ${memoryContentChangedPredicate()} BEGIN
+    WHEN OLD.id IS NOT NEW.id BEGIN
     DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id); END`,
   );
   const sourceTables = {

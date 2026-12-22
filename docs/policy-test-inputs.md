@@ -225,6 +225,7 @@
 | `scripts/ci/tests/medical-document-photo-fixture.test.mjs` | `tools` |
 | `scripts/ci/tests/medical-document-security-scope.test.mjs` | `apps/mobile/ios/OrotIntegrationTests/MedicalDocumentFileOperationsTests.swift`, `apps/mobile/ios/OrotIntegrationTests/MedicalDocumentOriginalPhotoTests.swift` |
 | `scripts/ci/tests/medical-photo-copy.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/MedicalDocumentPhotoPicker.swift`, `apps/mobile/ios/OrotMobile/NativeInterfaceCopy.strings`, `apps/mobile/src/medicalDocuments/medicalDocumentImportRecords.ts` |
+| `scripts/ci/tests/mobile-change-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-direct-reader-inventory.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-jest-discovery.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-shadow-compare.test.mjs` | `tools` |
@@ -296,6 +297,7 @@
 | `scripts/ci/tests/staged-e2e-validation.test.mjs` | `tools` |
 | `scripts/ci/tests/standard-adapter-registration.test.mjs` | `tools` |
 | `scripts/ci/tests/state-persistence-test-phases.test.mjs` | `tools` |
+| `scripts/ci/tests/swift-host-main-history.test.mjs` | `tools` |
 | `scripts/ci/tests/swift-host-recovery.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-selection.test.mjs` | `always` |
 | `scripts/ci/tests/transcription-profile-routing.test.mjs` | `tools` |

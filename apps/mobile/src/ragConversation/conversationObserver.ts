@@ -123,15 +123,22 @@ export type RagConversationObserver = Pick<
   readonly selectedMaterial?: {
     readonly signal: AbortSignal;
     isCurrent(): boolean;
-    holdRevision: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
+    holdRevision: import('../aiFeatures/integration/recordingRevisionHold').HoldRecordingRevision;
     identity(): SelectedMaterialIdentity;
     read(): Promise<
       (SelectedMaterialIdentity & { content: string }) | undefined
     >;
     confirm(
-      recipient: import('./conversationRecordingClarification').RecordingRecipient,
+      recipient: import('../aiFeatures/integration/recordingSelectionRecipient').RecordingRecipient,
       signal: AbortSignal,
     ): Promise<boolean>;
+  };
+  /** Exactly the rows a person ticked in the picker, each pinned to its content. */
+  readonly selectedHealthRecords?: Pick<
+    NonNullable<RagConversationObserver['selectedMaterial']>,
+    'signal' | 'isCurrent' | 'holdRevision' | 'confirm'
+  > & {
+    readonly records: readonly import('../healthEvidence/selectedHealthRecords').SelectedHealthRecord[];
   };
   readonly selectedLocalFile?: import('./conversationFileNativeModule').ConversationLocalFileText & {
     readonly sourceId: string;
@@ -147,18 +154,10 @@ export type RagConversationObserver = Pick<
       RagConversationObserver['selectedMaterial']
     >['confirm'];
     /** Live picker selection only. Recheck at each protected provider handoff. */
-    readonly holdRevision?: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
+    readonly holdRevision?: import('../aiFeatures/integration/recordingRevisionHold').HoldRecordingRevision;
     readonly sourceId: string;
     readonly signal: AbortSignal;
     readonly isCurrent: () => boolean;
-  };
-  /** Live composer only. Neither a saved bubble nor the model can mint this receipt. */
-  readonly recordingClarification?: {
-    stage(
-      recipient: import('./conversationRecordingClarification').RecordingRecipient,
-      originalQuestion?: string,
-    ): Promise<boolean>;
-    readonly reply?: import('./conversationRecordingClarification').RecordingClarificationReply;
   };
   readonly conversationScope?: string;
   readonly retentionSession?: { readonly id: string; readonly version: number };

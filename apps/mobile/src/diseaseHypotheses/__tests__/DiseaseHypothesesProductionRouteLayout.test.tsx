@@ -115,11 +115,9 @@ afterEach(() => {
 test('restores saved analysis and source across expanded and narrow production routes', async () => {
   const controller = createNavigationController<AppNavigationRoute>('root');
   routeController = controller;
-  const summary = jest.fn();
   const assessment = jest.fn();
   const onOpenSource = jest.fn();
   const services = {
-    summarizeSymptoms: summary,
     generateDiseaseHypotheses: assessment,
     summaryHistory: {
       list: async () => [
@@ -206,6 +204,5 @@ test('restores saved analysis and source across expanded and narrow production r
   await fireEvent.press(screen.getByLabelText('원문 근거 열기 건강 기록'));
   expect(onOpenSource).toHaveBeenCalledTimes(2);
 
-  expect(summary).not.toHaveBeenCalled();
   expect(assessment).not.toHaveBeenCalled();
 });

@@ -8,6 +8,7 @@ import type {
   OwnedConversationReadTool,
 } from '../conversationTools/ownedConversationReadSelection';
 import { bindFeatureEvidenceRevalidation } from '../aiFeatures/integration/featureServiceExecution';
+import type { RecordingChoiceTurn } from '../conversationTools/savedRecordingTranscriptTool';
 import { createConversationToolBundle } from '../conversationTools/conversationToolBundle';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
@@ -28,6 +29,7 @@ export function bindOwnedLiveConversationInvocation(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly registration?: readonly { readonly name: string }[];
   readonly observer?: RagConversationObserver;
+  readonly recordingChoice?: RecordingChoiceTurn;
   readonly current: () => boolean;
   readonly permits: (tool: OwnedConversationReadTool) => boolean;
   readonly beforeRead: (
@@ -49,6 +51,7 @@ export function bindOwnedLiveConversationInvocation(input: {
       data,
       observer?.conversationScope,
     ),
+    recordingChoice: input.recordingChoice,
     // The Live search snapshot is supplied separately from text preflight.
     publicSearchSucceeded: false,
   });
@@ -58,6 +61,7 @@ export function bindOwnedLiveConversationInvocation(input: {
     input.search?.tools.map(tool => tool.id) ?? [],
     input.registration,
     readFacts.readTargets,
+    readFacts.savedRecordings,
   );
   const offer = offerConversationTools(call);
   const candidates = offer.select([...tools, ...(input.search?.tools ?? [])]);

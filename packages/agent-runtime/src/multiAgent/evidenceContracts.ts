@@ -160,9 +160,7 @@ export interface PhotoModelInput {
   readonly consent: ExecutionConsentPort;
 }
 
-/** The selected recording tool may ask again without exposing whether a record exists. */
-export type EvidenceSearchOutcome =
-  EvidenceBatch | { readonly status: 'consent_required' | 'recording_selector_required' };
+export type EvidenceSearchOutcome = EvidenceBatch | { readonly status: 'consent_required' };
 
 export interface ExternalMedicalQueryConsentRequest {
   readonly operationRunId: string;

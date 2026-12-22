@@ -1,15 +1,17 @@
 import type { EvidenceItem } from '@orot/agent-runtime';
 import { t } from '../../i18n';
-import { computedTopicChoices } from '../../diseaseHypotheses/computedTopicChoices';
+import { legacyMedicationChoices } from '../../diseaseHypotheses/legacyMedicationChoices';
 import {
   factObject,
   renderStatisticChoices,
   statisticSourcePeriod,
   type StatisticChoice,
 } from '../../diseaseHypotheses/computedStatisticChoice';
-import { maxSummaryCharacters } from '../../diseaseHypotheses/sourceBoundRecordSections';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
 import { stableJson } from './evidenceUtils';
+
+/** Section bound the original formatter applied when it wrote saved summaries. */
+const maxSummaryCharacters = 1200;
 
 function exactOrderedLines(
   lines: readonly string[],
@@ -28,7 +30,7 @@ function exactMedicationPresentation(
   source: Record<string, unknown>,
   legacyPunctuation: boolean,
 ): boolean {
-  const choices = computedTopicChoices(
+  const choices = legacyMedicationChoices(
     source,
     legacyPunctuation ? ' · ' : undefined,
   );

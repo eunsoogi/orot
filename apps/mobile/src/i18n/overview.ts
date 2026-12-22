@@ -106,16 +106,17 @@ export const overviewKo = {
   'healthPatterns.comparison.weekpartSleepRule':
     '잠들기 시작한 날짜를 기준으로 월~금과 토~일을 비교했어요.',
   'healthPatterns.comparison.stepWorkoutRule':
-    '관찰 기록을 {split} 기준으로 나눴어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요. 차이의 원인을 뜻하지 않아요.',
+    '관찰 기록을 {split} 기준으로 나눴어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요.',
   'healthPatterns.comparison.workoutClockStepsRule':
-    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요. 차이의 원인을 뜻하지 않아요.',
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요.',
   'healthPatterns.comparison.atClockMinute': '{time}보다',
   'healthPatterns.comparison.betweenClockMinutes':
     '{earlier}과 {later} 사이를 기준으로',
   'healthPatterns.comparison.timingRule':
-    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 차이의 원인이나 진단을 뜻하지 않아요.',
-  'healthPatterns.comparison.rule':
-    '기록을 {split} 기준으로 나눠 비교했어요. 원인이나 진단을 뜻하지 않아요.',
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요.',
+  'healthPatterns.comparison.mealNightRule':
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 자정이 지나도 잠들기 전에 먹은 식사는 전날 식사로 봤어요.',
+  'healthPatterns.comparison.rule': '기록을 {split} 기준으로 나눠 비교했어요.',
   'overview.sleepTimeAsleep': '수면 시간',
   'overview.sleepStagesUnavailable': '기록된 수면 단계가 없어요.',
   'overview.sleepStageInterval': '{stage}, {start}부터 {end}까지',

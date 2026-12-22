@@ -21,7 +21,6 @@ export { initializeOpenedEncryptedStorage, openEncryptedStorage } from './open';
 export { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 export type { OpenEncryptedStorageOptions } from './open';
 export {
-  findExactRecordingTime,
   listRecentSourcePage,
   readMedicalDocumentCatalogPage,
   readMedicalDocumentCatalogSource,

@@ -145,7 +145,6 @@ export const reviewedScreenObservers = {
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
   'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
-  'src/ragConversation/conversationLiveObservers.ts': 'execution phase',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',

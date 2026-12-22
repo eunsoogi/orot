@@ -9,6 +9,9 @@ import type { ColdConversationSourceOwner } from './coldConversationSourceResolv
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureLocalData } from './localData';
 import { stableJson } from './evidenceUtils';
+import { openSavedGeneratedParent } from './openSavedGeneratedParent';
+import { isSelectedPatternLocator } from '../../storage/savedPatternAttachment';
+import { openSavedRecordSource } from './openSavedRecordSource';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
@@ -97,13 +100,18 @@ export function createArchivedCitationService(
       const readDocument = async (): Promise<
         EvidenceSourceReadResult | undefined
       > => {
-        // A specifically selected historical summary may open the same period in
-        // the source viewer even when the period's current totals have changed.
-        // This does not turn the original citation into a current model alias.
-        if (target.summary && isPeriodSummarySource(entry.source)) {
+        const source = entry.source;
+        // A link in a saved report opens its target as it is now, corrected or
+        // not. This does not turn the original citation into a current model
+        // alias, and only a removed target is missing.
+        const savedReport =
+          !!target.summary ||
+          ('savedReportDisplay' in source &&
+            source.savedReportDisplay === true);
+        if (savedReport && isPeriodSummarySource(source)) {
           const query = entry.data.readHealthContext;
           if (!query || signal.aborted) return unavailable;
-          const scope = entry.source.scope;
+          const scope = source.scope;
           const report = await query(scope.window, [scope.topic], signal);
           return signal.aborted
             ? unavailable
@@ -116,52 +124,19 @@ export function createArchivedCitationService(
                 },
               };
         }
-        // A selected direct record may be corrected in place. Resolve its
-        // current payload without registering it as evidence for another turn.
-        const source = entry.source;
-        if (
-          'savedReportDisplay' in source &&
-          source.savedReportDisplay === true &&
-          source.reference.sourceKind === 'personal_record' &&
-          'records' in source &&
-          source.records.length === 1
-        ) {
-          const record = source.records[0];
-          if (
-            record?.kind === 'health_observation' ||
-            record?.kind === 'appointment'
-          ) {
-            if (signal.aborted) return unavailable;
-            const latest = await entry.data.repository.readRecord(
-              record.kind,
-              record.id,
-              signal,
-            );
-            if (!latest) return { status: 'missing' };
-            if (
-              (
-                await entry.data.loadStaleArtifacts(
-                  [{ kind: record.kind, id: record.id }],
-                  signal,
-                )
-              ).length
-            )
-              return unavailable;
-            return {
-              status: 'available',
-              document: {
-                sourceKind: 'personal_record',
-                records: [
-                  {
-                    kind: record.kind,
-                    record: latest,
-                  } as import('../../healthEvidence/localEvidenceRepository').LocalHealthEvidenceRecord,
-                ],
-              },
-            };
-          }
-        }
+        if (savedReport && 'records' in source && source.records.length)
+          return openSavedRecordSource(source, entry.data, signal);
         const registry = new LocalEvidenceReferenceRegistry();
+        const parent =
+          savedReport && !isSelectedPatternLocator(source.reference.locator)
+            ? await openSavedGeneratedParent(
+                source,
+                entry.data,
+                registry,
+                signal,
+              )
+            : undefined;
+        if (parent) return parent;
         const result = await restoreRetainedSources(
           [entry.source],
           registry,

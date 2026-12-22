@@ -34,6 +34,7 @@ function shortcutSurface(observer: RagConversationObserver) {
     !observer.photoInput &&
     !observer.expectedVoiceSelection &&
     !observer.selectedMaterial &&
+    !observer.selectedHealthRecords &&
     !observer.selectedRecordingTranscript
   );
 }
