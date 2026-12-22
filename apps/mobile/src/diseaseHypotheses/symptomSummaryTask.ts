@@ -46,6 +46,7 @@ import {
 } from './summaryPartialValidation';
 import { summaryCorrection } from './summaryCorrection';
 import { MEDICAL_DOCUMENT_SUMMARY_GUIDANCE } from '../healthEvidence/medicalDocumentGuidance';
+import { deviceTimeZone } from '../i18n/civilTime';
 
 /** A separately selected factual summary never retries or disguises a refused disease assessment. */
 export function createSymptomSummaryTask(
@@ -94,7 +95,7 @@ export function createSymptomSummaryTask(
           content: JSON.stringify({
             request: input.request,
             // Source timestamps remain exact; the model receives the device's display zone explicitly.
-            displayTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            displayTimeZone: deviceTimeZone(),
             records: input.evidence.items.map(item => ({
               content: item.content,
               evidenceId: item.evidenceId,

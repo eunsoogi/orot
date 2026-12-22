@@ -3,12 +3,13 @@ import type { DailyReportSourceRecord } from '@orot/domain';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import { t } from '../../i18n';
+import { civilTimeFormatter } from '../../i18n/civilTime';
 
 /** Confirm both endpoint offsets where the runtime can report them. Equality is
  * a conservative screen, not proof about intermediate zone transitions. */
 function matchingEndpointOffsets(start: Date, end: Date, timeZone: string) {
   try {
-    const format = new Intl.DateTimeFormat('en-US', {
+    const format = civilTimeFormatter('en-US', {
       timeZone,
       timeZoneName: 'longOffset',
     });

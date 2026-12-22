@@ -1,6 +1,8 @@
+import { civilTimeFormatter } from '../../i18n/civilTime';
+
 /** One explicit civil timezone and clock projection for admission and answers. */
 export function healthPatternClockFormatter(timeZone: string) {
-  return new Intl.DateTimeFormat('en-GB', {
+  return civilTimeFormatter('en-GB', {
     timeZone,
     hourCycle: 'h23',
     hour: '2-digit',
