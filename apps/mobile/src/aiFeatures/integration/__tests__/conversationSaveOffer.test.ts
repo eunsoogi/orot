@@ -99,6 +99,43 @@ test.each([
   },
 );
 
+// A spoken request differs only in how the user's words arrived.
+test('a spoken request is offered the saves the same typed request is', async () => {
+  const differences: unknown[] = [];
+  let compared = 0;
+  for (const typed of additionalSaveInputs()) {
+    const { observer } = typed;
+    if (
+      observer.inputOrigin !== 'composer' ||
+      observer.photoInput ||
+      !observer.templateProposalOwner
+    )
+      continue;
+    // A turn whose voice selection is missing its model is not a voice turn.
+    if (observer.expectedVoiceSelection) continue;
+    const { selected } = await prepareTextOffer(typed);
+    const spoken = {
+      ...typed,
+      observer: {
+        ...observer,
+        inputOrigin: 'shortcut' as const,
+        spokenRequest: true as const,
+        expectedVoiceSelection: selected,
+      },
+    };
+    const offers = await Promise.all(
+      [typed, spoken].map(
+        async input => (await prepareTextOffer(input)).actions,
+      ),
+    );
+    compared++;
+    if (offers[0]!.sort().join() !== offers[1]!.sort().join())
+      differences.push(offers);
+  }
+  expect(compared).toBeGreaterThan(100);
+  expect(differences).toEqual([]);
+});
+
 // No combination of request content changes the list. A save is either bound
 // to its target or answers its declared result, never both or neither.
 test.each([

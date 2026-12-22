@@ -146,6 +146,16 @@ final class VoiceRealtimeModule: RCTEventEmitter {
         }
     }
 
+    /// The captions of the open call, including those received while muted or in the background.
+    @objc(readLiveCallCaptions:resolver:rejecter:)
+    func readLiveCallCaptions(_ identifier: String, resolver resolve: @escaping RCTPromiseResolveBlock,
+                              rejecter _: @escaping RCTPromiseRejectBlock)
+    {
+        DispatchQueue.main.async {
+            resolve(self.active == identifier ? self.call.observedCaptions.observed(identifier) : nil)
+        }
+    }
+
     @objc(pauseRealtimeCall:resolver:rejecter:)
     func pauseRealtimeCall(_ identifier: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         DispatchQueue.main.async {

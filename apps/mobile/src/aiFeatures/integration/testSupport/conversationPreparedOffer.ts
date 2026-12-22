@@ -212,6 +212,7 @@ export async function prepareTextOffer(request: TextOfferInput) {
       actions: actions.map(tool => tool.id),
       offer: mutation.toolOffer,
       photoBound: 'photoInput' in prepared,
+      selected: { providerId: selected.provider.id, modelId: selected.modelId },
     };
   } finally {
     mutation.disposeAnswerMemory();

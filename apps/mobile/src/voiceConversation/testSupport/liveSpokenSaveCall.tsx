@@ -7,6 +7,7 @@ import { createConversationSessionRetention } from '../../ragConversation/conver
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { conversationTreatmentOwnership } from '../../ragConversation/conversationTreatmentOwnership';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { setupHeardCallAnswers } from '../../storage/heardCallAnswerStore';
 import {
   saveSpokenStatement,
   type SpokenStatementSave,
@@ -20,6 +21,7 @@ export async function liveSpokenSaveCall(
   run: (
     call: LiveSaveCall & {
       readonly database: Database;
+      readonly storage: ReturnType<typeof createConversationArtifactStorage>;
       /** Every entry this database keeps of the user's words. */
       saved(): Promise<{ id: string; text: string }[]>;
       confirmation(text: string): Promise<void>;
@@ -35,6 +37,9 @@ export async function liveSpokenSaveCall(
   const fixture = await healthContextFixture();
   const { database } = fixture;
   const storage = createConversationArtifactStorage(database);
+  // The app's startup installs this before any call.
+  await storage.currentGeneration();
+  await database.transaction(setupHeardCallAnswers);
   const history = createManualHistoryRepository(database);
   mockDevice.keychain.clear();
   mockDevice.database = database;
@@ -69,6 +74,7 @@ export async function liveSpokenSaveCall(
         store,
         policy,
         data: {
+          openConversationArtifactStorage: async () => storage,
           async saveSpokenStatement(input, signal) {
             writes.push(input);
             const id = await saveSpokenStatement(database, input, signal);
@@ -82,6 +88,7 @@ export async function liveSpokenSaveCall(
         run({
           ...call,
           database,
+          storage,
           saved,
           writes,
           loseNextReceipt() {

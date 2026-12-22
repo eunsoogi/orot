@@ -66,7 +66,17 @@ struct LiveObservedCaptionBuffer {
 
     mutating func take(_ expected: Owner?) -> [String: Any]? {
         defer { self = Self(limits: limits) }
-        guard let owner, owner == expected,
+        guard owner == expected else { return nil }
+        return receipt()
+    }
+
+    /// The text of a call that is still open, in the shape its close receipt will have.
+    func observed(_ call: String) -> [String: Any]? {
+        owner?.call == call ? receipt() : nil
+    }
+
+    private func receipt() -> [String: Any]? {
+        guard let owner,
               lines.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         else { return nil }
         var result: [String: Any] = [
@@ -123,6 +133,11 @@ final class LiveCallCaptions {
         guard let owner else { return }
         closed = Closed(owner: owner, buffer: current)
         current = LiveObservedCaptionBuffer(); display = LiveCaptionDisplay()
+    }
+
+    /// Reading an open call leaves its record, and the receipt of its ending, unchanged.
+    func observed(_ call: String) -> [String: Any]? {
+        current.observed(call)
     }
 
     func take(_ call: String) -> [String: Any]? {
