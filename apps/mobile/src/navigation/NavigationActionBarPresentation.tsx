@@ -41,7 +41,7 @@ export function NavigationActionBarPresentation({
 }: NavigationActionBarPresentationProps) {
   const layout = useContext(NavigationRootLayoutContext);
   const chrome = useContext(NavigationCompactChromeContext);
-  const registeredActions = primaryAction
+  const registered = primaryAction
     ? [
         ...pageActions,
         {
@@ -66,9 +66,9 @@ export function NavigationActionBarPresentation({
     keyboardHeight,
     hasRootTabs,
     contextualActionCount,
-    registeredActions.length,
+    registered.length,
     hasContextualBack,
-    registeredActions,
+    registered,
     chrome.moveSettings,
   );
   const {
@@ -84,9 +84,7 @@ export function NavigationActionBarPresentation({
   // Only the rail above the root tabs grows from its start, where the registered
   // order already holds Delete. Every other layout grows from its end.
   const taskActions =
-    isRightRail && hasRootTabs
-      ? registeredActions
-      : destructiveActionLast(registeredActions);
+    isRightRail && hasRootTabs ? registered : destructiveActionLast(registered);
   const laneActions = actions.some(action => action.id === 'primary')
     ? actions.filter(action => action.id !== 'primary')
     : actions;
