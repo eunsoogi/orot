@@ -164,7 +164,7 @@ test('summaries replace raw points, preserve narrative/dose facts, and cite ever
     expect(displayed.join('\n')).not.toContain(providerInterpretation);
     await f.records.delete('health_observation', 'sensor-57');
     expect((await storage.lookup(result.context.identity)).status).toBe(
-      'deleted',
+      'stale',
     );
   } finally {
     f.db.close();

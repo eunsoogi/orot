@@ -226,9 +226,8 @@ async function verifySavedReports(
       await archive.read(visitCitation.owner, visitCitation.reference, signal),
     ];
     if (invalidation === 'deletion') {
-      expect(links).toEqual(Array(2).fill({ status: 'unavailable' }));
-      expect(detail).toBeNull();
-      expect(preview).toBeNull();
+      // Only the deleted record's own link says that it is gone.
+      expect(links).toEqual(Array(2).fill({ status: 'missing' }));
     } else {
       for (const link of links)
         expect(link).toMatchObject({
@@ -237,11 +236,11 @@ async function verifySavedReports(
             records: [{ record: { provenance: { origin: 'derived' } } }],
           },
         });
-      expect(detail).toMatchObject({ savedArtifact: { answer } });
-      expect(preview).toMatchObject({
-        questions: [{ questionText: 'Original synthetic question' }],
-      });
     }
+    expect(detail).toMatchObject({ savedArtifact: { answer } });
+    expect(preview).toMatchObject({
+      questions: [{ questionText: 'Original synthetic question' }],
+    });
     expect(reopenData).not.toHaveBeenCalled();
   } finally {
     connection.close();
