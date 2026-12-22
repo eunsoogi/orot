@@ -12,6 +12,7 @@ import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import { t } from '../../i18n';
 import { operationRunId } from './featureRunIdentity';
 import { conversationSaveOwner } from './conversationAnswerMemoryProviderOwner';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import type { AiFeatureLocalData } from './localData';
 import type { requireSelectedAi } from './provider';
@@ -50,10 +51,10 @@ export async function rememberHealthSummarySection(input: {
   const retention = observer?.retentionSession;
   const expected = observer?.expectedConversationModel;
   if (
-    observer?.inputOrigin !== 'composer' ||
+    !observer ||
+    !isUsersOwnRequest(observer) ||
     observer.photoInput ||
     observer.selectedRecordingTranscript ||
-    observer.expectedVoiceSelection ||
     !observer.retentionRequestId ||
     !target ||
     !scope ||
@@ -193,6 +194,16 @@ export async function rememberHealthSummarySection(input: {
       return denied();
     const section = candidates[offer.selectedOrdinal(result)];
     if (!section) return denied();
+    // A spoken save shows the exact stored section before anything is kept.
+    if (
+      observer.spokenRequest &&
+      (!(await observer.confirmHistorySave?.(
+        `${section.title}\n\n${section.summary}`,
+        controller.signal,
+      )) ||
+        !admitted())
+    )
+      return denied();
     const authorizedSource = { ...source, current: admitted };
     const saved = await storage.bookmarkHealthSummarySection(
       authorizedSource,

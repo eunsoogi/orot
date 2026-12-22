@@ -17,6 +17,7 @@ import {
   type BoundVisitQuestionsBookmark,
 } from './semanticVisitQuestionsBookmark';
 export type { BoundVisitQuestionsBookmark };
+import { isUsersOwnRequest } from '../conversationTools/conversationToolContext';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSessions } from './conversationSessions';
 import {
@@ -188,7 +189,7 @@ export function captureGeneratedBookmarks(
   };
 }
 
-/** The composer and finalized Live turns share the displayed original's lease. */
+/** The composer, spoken and finalized Live turns share the displayed original's lease. */
 export function semanticReportBookmarkSender(
   store: ConversationSessions,
   sessionId: number,
@@ -208,7 +209,7 @@ export function semanticReportBookmarkSender(
       question,
       history,
       signal,
-      observer?.inputOrigin === 'composer'
+      observer && isUsersOwnRequest(observer)
         ? captured.bind(observer, signal)
         : observer,
       context,

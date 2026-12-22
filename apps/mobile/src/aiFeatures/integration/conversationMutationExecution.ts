@@ -1,3 +1,4 @@
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import { conversationVisitQuestionsBookmarkAction } from './conversationVisitQuestionsBookmarkAction';
 import { conversationPriorAuthoredMemoryAction } from './conversationPriorAuthoredMemoryAction';
@@ -165,13 +166,14 @@ export function conversationMutationExecution(input: {
   // Say so before the model can claim a save that has no stored original.
   const missingTarget =
     !photo &&
-    observer?.inputOrigin === 'composer' &&
-    !observer.selectedRecordingTranscript &&
+    isUsersOwnRequest(observer) &&
+    !observer?.selectedRecordingTranscript &&
     missingGeneratedSave(question, execution.actions)
       ? {
           status: 'answer' as const,
           citations: [],
           answer: t('savedMemory.missingGeneratedTarget'),
+          missingSaveTarget: true as const,
         }
       : undefined;
   if (missingTarget) disposeAnswerMemory();

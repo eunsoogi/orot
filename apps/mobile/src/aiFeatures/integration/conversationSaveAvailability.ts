@@ -22,12 +22,12 @@ import type { AiFeatureLocalData } from './localData';
 type Observer = RagConversationObserver;
 type ModelOwner = NonNullable<Observer['templateProposalOwner']>;
 
-/** The user asked for a stored original: typed, or on a call that confirms
- * the exact original on screen. */
+/** The user asked for a stored original: in their own typed or spoken words,
+ * or on a call that confirms the exact original on screen. */
 export function generatedSaveRequest(observer: Observer): boolean {
   return observer.liveSaveCurrent
     ? observer.liveSaveCurrent() && !!observer.confirmHistorySave
-    : observer.inputOrigin === 'composer';
+    : isUsersOwnRequest(observer);
 }
 
 /** A Daily Report, health summary or possibility report on screen that
@@ -156,10 +156,9 @@ export function priorAuthoredMemoryAvailable(input: {
   const model = observer.expectedConversationModel;
   const owner = observer.templateProposalOwner;
   return Boolean(
-    observer.inputOrigin === 'composer' &&
+    isUsersOwnRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    !observer.expectedVoiceSelection &&
     model &&
     owner &&
     owner.providerId === model.providerId &&

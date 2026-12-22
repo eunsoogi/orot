@@ -1,6 +1,8 @@
 import { AppState } from 'react-native';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
+import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
+import type { RagConversationObserver } from '../ragConversation/conversationObserver';
 import type { confirmHistorySave } from '../ragConversation/confirmHistorySave';
 
 type BeforeLocalAction = NonNullable<
@@ -63,5 +65,30 @@ export function bindLiveSaveConfirmation(input: {
         await before?.(state, actionSignal);
         if (!(await reprove())) throw new Error('Live owner retired.');
       },
+  };
+}
+
+/** The same boundary for a turn spoken to the selected text model. Each
+ * question gets its own decision, because a turn may ask about more than one
+ * save. Without the foreground the save is declined and nothing is asked. */
+export function confirmSpokenSave(
+  confirm: RagConversationObserver['confirmHistorySave'],
+  current: () => boolean,
+): RagConversationObserver['confirmHistorySave'] {
+  if (!confirm) return undefined;
+  return async (text, signal) => {
+    const decision = bindLiveSaveConfirmation({
+      signal,
+      current,
+      confirm,
+      protectedDataAvailable: async () =>
+        (await conversationExecutionNative()?.protectedDataAvailable()) ===
+        true,
+    });
+    try {
+      return await decision.confirmHistorySave(text, signal);
+    } finally {
+      decision.dispose();
+    }
   };
 }
