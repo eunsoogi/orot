@@ -4,10 +4,7 @@ import {
 } from './healthPatternCatalog';
 import type { HealthPatternAvailability } from './healthPatternEligibility';
 import { measuredAvailability } from './healthPatternSummaryCohort';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 
 const workoutMetrics = [
   ['workout-active-minutes', 'activeMinutes'],
@@ -33,14 +30,12 @@ export function workoutMassAvailability(
   workouts: ReadonlyMap<string, PatternWorkoutDay>,
   singletonMassDays: ReadonlySet<string>,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ): HealthPatternAvailability[] {
   const pairs = [...workouts].flatMap(([date, workout]) =>
     singletonMassDays.has(date) ? [workout] : [],
   );
-  if (
-    pairs.reduce((sum, day) => sum + day.sessions, 0) >
-    maximumSelectedWorkoutMembers
-  )
+  if (pairs.reduce((sum, day) => sum + day.sessions, 0) > memberLimit)
     return [];
   return workoutMetrics.flatMap(([metric, amount]) =>
     measuredAvailability(

@@ -1,0 +1,176 @@
+import {
+  currentFileConversationSender,
+  matchesCurrentLocalFileDraft,
+  type LocalFileDraftSnapshot,
+} from './currentFileConversationTurn';
+import { t } from '../i18n';
+import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
+import { selectedFileTransfer } from '../agent/execution/selectedFileConsentScope';
+import type {
+  ConversationFileGrant,
+  ConversationFileRoute,
+} from './conversationFileTurnTypes';
+import {
+  consumeVerifiedConversationFile,
+  consumeVerifiedLocalFileText,
+  type ConversationFileReceipt,
+} from './conversationFileNativeModule';
+import type { ConversationFileRead } from './conversationFileReadValidation';
+import type { ConversationScreenProps } from './ConversationScreenProps';
+import type {
+  ConversationSender,
+  ConversationSessions,
+} from './conversationSessionTypes';
+
+export type ConversationFileTurnResult =
+  | { readonly status: 'answer'; readonly text: string }
+  | {
+      readonly status:
+        | 'busy'
+        | 'cancelled'
+        | 'route_changed'
+        | 'missing_settings_consent'
+        | 'unavailable'
+        | 'unreadable'
+        | 'size_exceeded'
+        | 'no_evidence'
+        | 'insufficient';
+    };
+
+/**
+ * One question about one file, through the same Conversation sender as typed
+ * text. The turn is shown but not stored, retried or repeated in a later
+ * question, whichever model answers it.
+ */
+export async function runConversationFileTurn(input: {
+  readonly store: ConversationSessions;
+  readonly id: number;
+  readonly draftKey: string;
+  readonly draft: LocalFileDraftSnapshot;
+  readonly receipt: ConversationFileReceipt;
+  readonly selectedLabel: string;
+  readonly signal: AbortSignal;
+  readonly isCurrent: () => boolean;
+  readonly onConsumed: () => void;
+  readonly send: ConversationScreenProps['onSend'];
+  readonly route: ConversationFileRoute;
+  /** Absent only when the selected model keeps the file on the device. */
+  readonly grant?: ConversationFileGrant;
+}): Promise<ConversationFileTurnResult> {
+  const { store, id, signal, receipt, route, grant } = input;
+  const permitted = () => route.current() && grant?.current() !== false;
+  const owned = () => !signal.aborted && input.isCurrent();
+  const current = () => owned() && permitted();
+  let consumed = false;
+  // A person's own stop stays silent. Losing the model or the consent is told
+  // to them, and after the single-use read the file has to be chosen again.
+  const interrupted = (): ConversationFileTurnResult => ({
+    status:
+      !owned() || permitted()
+        ? 'cancelled'
+        : consumed
+          ? 'unavailable'
+          : route.current()
+            ? 'missing_settings_consent'
+            : 'route_changed',
+  });
+  const canRead = bindLocalProtectedDataGeneration();
+  if (!canRead) return { status: 'unavailable' };
+  const session = () =>
+    store.getSnapshot().sessions.find(item => item.id === id);
+  const draft = input.draft.text;
+  const ownsDraft = () => matchesCurrentLocalFileDraft(session(), input.draft);
+  const question = draft.trim() || input.selectedLabel;
+  if (
+    !current() ||
+    !ownsDraft() ||
+    !(await canRead(() => current() && ownsDraft())) ||
+    !ownsDraft()
+  )
+    return interrupted();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  // Also ends a request that is already running when the consent is withdrawn.
+  const lost = () => {
+    if (!permitted()) abort();
+  };
+  const stops = [route.subscribe(lost), grant?.subscribe(lost)];
+  let result: ConversationFileTurnResult | undefined;
+  const sender: ConversationSender = async (
+    submitted,
+    previous,
+    storeSignal,
+    observer,
+  ) => {
+    const live = () =>
+      !controller.signal.aborted && !storeSignal?.aborted && current();
+    storeSignal?.addEventListener('abort', abort, { once: true });
+    try {
+      if (submitted !== question || !(await canRead(live)))
+        return { status: 'unavailable' };
+      const read =
+        selectedFileTransfer(route.selected) === 'original'
+          ? consumeVerifiedConversationFile
+          : consumeVerifiedLocalFileText;
+      const extracted: ConversationFileRead = await read(
+        input.draftKey,
+        receipt,
+        controller.signal,
+      );
+      consumed = extracted.status !== 'busy';
+      // The original is single-use. Invalidate its chip, but never another draft.
+      if (consumed && input.isCurrent()) input.onConsumed();
+      if (!(await canRead(live))) return { status: 'unavailable' };
+      if (extracted.status !== 'available') {
+        result = extracted;
+        return { status: 'unavailable' };
+      }
+      const answer = await input.send(
+        draft.trim() ? submitted : t('ragConversation.file.readSelected'),
+        previous,
+        controller.signal,
+        {
+          ...observer,
+          inputOrigin: 'composer',
+          selectedLocalFile: {
+            sourceId: receipt.id,
+            mediaType: receipt.mediaType,
+            contentHash: extracted.contentHash,
+            sections: extracted.sections,
+            ...(extracted.original ? { original: extracted.original } : {}),
+            route,
+            ...(grant ? { grant } : {}),
+            signal: controller.signal,
+            isCurrent: live,
+            protectedCurrent: () => canRead(live),
+            citationProtection: canRead,
+          },
+        },
+      );
+      if (!(await canRead(live)))
+        return { status: 'failure', kind: 'stale_evidence' };
+      result =
+        answer.status === 'answer'
+          ? { status: 'answer', text: answer.answer }
+          : answer.status === 'no_evidence' || answer.status === 'insufficient'
+            ? { status: answer.status }
+            : { status: 'unavailable' };
+      return answer;
+    } catch (error) {
+      if (live()) result = { status: 'unavailable' };
+      throw error;
+    } finally {
+      storeSignal?.removeEventListener('abort', abort);
+    }
+  };
+  try {
+    const fileSender = currentFileConversationSender(sender, input.draft);
+    if (draft.trim()) await store.send(id, fileSender);
+    else await store.sendPrompt(id, question, fileSender);
+    return result ?? interrupted();
+  } finally {
+    stops.forEach(stop => stop?.());
+    signal.removeEventListener('abort', abort);
+  }
+}

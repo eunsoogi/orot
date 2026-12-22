@@ -105,7 +105,7 @@ test('version 20 refreshes physical source cascades without changing retained ev
         await tx.execute('DELETE FROM source_records WHERE id = ?', [source]);
         const inside = await state(tx);
         expect(inside.health).toEqual(['unrelated-health']);
-        expect(inside.official).toEqual(['official-other-question']);
+        expect(inside.official).toEqual(['official-other-question', 'official-target-question']);
         expect(inside.transcripts).toEqual([unrelated.id]);
         expect(inside.fences).toEqual(
           expect.arrayContaining([
@@ -126,7 +126,7 @@ test('version 20 refreshes physical source cascades without changing retained ev
     expect(await repo.sourceRecords.delete(source)).toBe(true);
     expect(await state(database)).toMatchObject({
       health: ['unrelated-health'],
-      official: ['official-other-question'],
+      official: ['official-other-question', 'official-target-question'],
       sources: [other],
       transcripts: [unrelated.id],
     });

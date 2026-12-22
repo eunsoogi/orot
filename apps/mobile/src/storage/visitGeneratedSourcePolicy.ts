@@ -2,6 +2,7 @@ import {
   ensureSavedReportSourceEdits,
   reportSourceEdited,
 } from './savedReportSourceEdits';
+import { savedResultInUse } from './savedResultInUse';
 import type { SqlExecutor } from '@orot/storage';
 import type { VisitQuestion } from '@orot/domain';
 import {
@@ -39,9 +40,9 @@ export async function visitGeneratedSourcesAvailable(
       );
     } catch (error) {
       if (!(error instanceof GeneratedVisitSourceInvalidError)) throw error;
-      // Out of date, not quarantined: the saved question keeps its text, and
+      // Out of use, not quarantined: the saved question keeps its text, and
       // reusing this source still runs the full check that failed here.
-      if (await sourceEdited(tx, source)) continue;
+      if (await outOfUse(tx, source)) continue;
       return false;
     }
   }
@@ -55,18 +56,20 @@ export async function restsOnEditedSource(
   sources: VisitQuestion['generatedArtifactSources'],
 ) {
   for (const source of sources ?? [])
-    if (await sourceEdited(tx, source)) return true;
+    if (await outOfUse(tx, source)) return true;
   return false;
 }
 
-async function sourceEdited(
+/** The earlier result was closed by an edited or deleted source, or it was
+ * deleted, hidden or changed itself. */
+async function outOfUse(
   tx: SqlExecutor,
   { kind, id }: NonNullable<VisitQuestion['generatedArtifactSources']>[number],
 ) {
-  if (kind === 'generated_research') return false;
   await ensureSavedReportSourceEdits(tx);
+  const inUse = await savedResultInUse(tx);
   const { rows } = await tx.execute(
-    `SELECT 1 WHERE ${reportSourceEdited(kind, '?')}`,
+    `SELECT 1 WHERE ${reportSourceEdited(kind, '?1')} OR NOT ${inUse(kind, '?1')}`,
     [id],
   );
   return rows.length > 0;

@@ -126,6 +126,7 @@
 		A93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift in Sources */ = {isa = PBXBuildFile; fileRef = B93E427ED19243FBA3080EDE /* ReminderJourneyDiagnostic.swift */; };
 		062044E1CF9785EE1624BF5D /* AppearanceUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CF6C7473278808A9F1E511 /* AppearanceUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4511 /* RoutesAppearanceUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4512 /* RoutesAppearanceUITestConditions.swift */; };
+		9D0A61C27E5B4F1893C4A701 /* FixtureSetupUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D0A61C27E5B4F1893C4A702 /* FixtureSetupUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */; };
@@ -867,6 +868,7 @@
 		9422961FF39A9392CEC9AE63 /* TestControl.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TestControl.swift; path = OrotMobile/TestControl.swift; sourceTree = "<group>"; };
 		95CF6C7473278808A9F1E511 /* AppearanceUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppearanceUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4512 /* RoutesAppearanceUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesAppearanceUITestConditions.swift; sourceTree = "<group>"; };
+		9D0A61C27E5B4F1893C4A702 /* FixtureSetupUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FixtureSetupUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GeneratedRecordsRoutesUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleContentUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleInterval.swift; sourceTree = "<group>"; };
@@ -2021,6 +2023,7 @@
 				FF6446E6093512FA197B75C6 /* KeyboardSafeAreaUITests.swift */,
 				95CF6C7473278808A9F1E511 /* AppearanceUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4512 /* RoutesAppearanceUITestConditions.swift */,
+				9D0A61C27E5B4F1893C4A702 /* FixtureSetupUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */,
@@ -2259,6 +2262,7 @@
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
 				"$(SRCROOT)/../src/conversationTools/generatedSaveDeclarations.ts",
+				"$(SRCROOT)/../src/conversationTools/statementSaveDeclarations.ts",
 				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",
 				"$(SRCROOT)/../src/aiFeatures/integration/publicSearchToolDefinitions.ts",
 				"$(SRCROOT)/OrotMobile/LiveStockHealthAttestation.swift",
@@ -2861,6 +2865,7 @@
 				8F8F6C104A42FB5DDB18E1CD /* KeyboardSafeAreaUITests.swift in Sources */,
 				062044E1CF9785EE1624BF5D /* AppearanceUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4511 /* RoutesAppearanceUITestConditions.swift in Sources */,
+				9D0A61C27E5B4F1893C4A701 /* FixtureSetupUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */,

@@ -19,6 +19,7 @@ test('qualified recorded zero and seven measured Step days use exactly two alias
     steps,
     [high, low],
     plan => selectedStepsPressureMetric(plan) !== undefined,
+    2048,
   );
   expect(entries).toHaveLength(2);
   expect(entries.every(entry => entry.selectedReferenceCount === 16)).toBe(
@@ -37,8 +38,11 @@ test('qualified recorded zero and seven measured Step days use exactly two alias
       steps,
       [high, { ...low, source: 'healthkit:other' }],
       () => true,
+      2048,
     ),
   ).toEqual([]);
   steps.set(date(3), { steps: 0, packetCount: 2049 });
-  expect(stepsPressureAvailability(steps, [high, low], () => true)).toEqual([]);
+  expect(
+    stepsPressureAvailability(steps, [high, low], () => true, 2048),
+  ).toEqual([]);
 });

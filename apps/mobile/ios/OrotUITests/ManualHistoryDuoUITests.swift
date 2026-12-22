@@ -147,6 +147,7 @@ final class ManualHistoryDuoUITests: OrotFailFastTestCase {
             "-OROT_TEST_SCENARIO", "memory-history", "-OROT_TEST_MEMORY_SEED", seed, "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_NAVIGATION_FOCUS_OBSERVATION", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ] + AppearanceUITestConditions.observationArguments + (largeText ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
         app.launch()
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
     }
 

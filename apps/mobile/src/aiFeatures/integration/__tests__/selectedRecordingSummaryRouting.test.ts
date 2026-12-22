@@ -58,7 +58,7 @@ it('attached questions reach only the closed recording route even with a leftove
   expect(f.save).not.toHaveBeenCalled();
 });
 
-it('never transmits or silently saves an explicitly local memory command', async () => {
+it('refuses a memory command with an attachment and sends a typed one to the selected model', async () => {
   const f = fixture();
   const controller = new AbortController();
   const active: RagConversationObserver = {
@@ -72,11 +72,12 @@ it('never transmits or silently saves an explicitly local memory command', async
   expect(f.save).not.toHaveBeenCalled();
   expect(
     await f.sendRagMessage(memoryQuestion, [], controller.signal, session),
-  ).toEqual({
-    status: 'failure',
-    kind: 'protected_memory_not_saved',
-    discardUnverifiedDraft: true,
-  });
+  ).toEqual({ status: 'no_evidence' });
+  expect(f.downstream).toHaveBeenCalledWith(
+    memoryQuestion,
+    [],
+    controller.signal,
+    { ...session, memoryCommand: true, suppressContextualOpening: true },
+  );
   expect(f.save).not.toHaveBeenCalled();
-  expect(f.downstream).not.toHaveBeenCalled();
 });

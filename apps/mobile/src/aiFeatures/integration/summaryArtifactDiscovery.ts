@@ -5,7 +5,7 @@ import { hasCompleteSummaryLineage } from '../../diseaseHypotheses/savedSummarie
 import type { ArtifactDiscovery } from '../../healthEvidence/artifactDiscovery';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { summaryKeptForDisplayOnly } from '../../storage/savedReportSourceEdits';
+import { summariesKeptForDisplayOnly } from '../../storage/savedReportSourceEdits';
 import { fingerprint } from './evidenceUtils';
 import { openSavedSummaryParent } from './openSavedGeneratedParent';
 import {
@@ -48,7 +48,7 @@ export function createSummaryArtifactDiscovery(input: {
   const shownOnly = async (id: string) =>
     (
       await input.database.execute(
-        `SELECT 1 WHERE ${summaryKeptForDisplayOnly('?1')}`,
+        `SELECT 1 WHERE ${(await summariesKeptForDisplayOnly(input.database))('?1')}`,
         [id],
       )
     ).rows.length > 0;
@@ -71,9 +71,10 @@ export function createSummaryArtifactDiscovery(input: {
       checkCancelled(signal);
       // The existing store owns table creation and lifecycle triggers, including old databases.
       await input.storage.list();
+      const shownOnlyRun = await summariesKeptForDisplayOnly(input.database);
       const result = await input.database.execute(
         `SELECT id, EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = run.id) AS daily FROM symptom_summary_runs AS run
-         WHERE (? IS NULL OR id < ?) AND NOT ${summaryKeptForDisplayOnly('run.id')}
+         WHERE (? IS NULL OR id < ?) AND NOT ${shownOnlyRun('run.id')}
            AND (NOT EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = run.id)
              OR EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.active_run_id = run.id AND h.deleted = 0))
          ORDER BY id DESC LIMIT ?`,

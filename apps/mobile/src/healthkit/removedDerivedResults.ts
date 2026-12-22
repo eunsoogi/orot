@@ -30,11 +30,10 @@ async function deletedArtifactMark(sql: SqlExecutor, exact: boolean) {
 type Snapshot =
   { runs: Set<string> | undefined; mark: number | undefined } | undefined;
 
-/** Storage triggers remove Summary runs and saved reports (with research
- * results and every report derived from them) when a reviewed memory or AI
- * result that they cite goes. A cited record removes only research results and
- * what they support; other saved reports outlive it. Inside one
- * commit, snapshot both before its first record write and compare after.
+/** Saved reports and Summary runs outlive the records, memories and AI results
+ * that they cite. Storage triggers still remove them with their conversation,
+ * when a result they were built on is rewritten, and before they are committed.
+ * Inside one commit, snapshot both before its first record write and compare after.
  * `summaryIds` and `artifactIds` are undefined (unknown) when SQL is
  * unavailable or a read failed. The existing HealthKit mode rechecks a table
  * missing before the write; exact receipts cannot infer earlier membership

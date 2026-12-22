@@ -101,45 +101,38 @@ test('the protected summary index resumes and preserves exact recent ordering an
     expect((await indexedPage(before)).page).toEqual(
       await readCatalog(database, before, true, undefined, 21),
     );
+    // Neither a symptom deletion in progress nor an unverified period takes a
+    // saved result out of the list.
     await database.execute(
       "INSERT INTO symptom_summary_sources (summary_id,record_kind,record_id) VALUES ('report-new','symptom_entry','typed-legacy-test')",
     );
+    await database.execute(
+      "INSERT INTO legacy_symptom_deleted VALUES ('typed-legacy-test')",
+    );
+    expect((await indexedPage()).page).toEqual(first.page);
+    await database.execute(
+      "INSERT INTO summary_period_policy (summary_id,status) VALUES ('report-new','quarantined') ON CONFLICT(summary_id) DO UPDATE SET status=excluded.status",
+    );
+    expect((await indexedPage()).page).toEqual(first.page);
+    // A row that no longer matches its saved text is withdrawn at once.
+    const withdraw = (tx: Pick<typeof database, 'execute'>) =>
+      tx.execute(
+        "UPDATE symptom_summary_runs SET created_at='2031-01-04T00:00:00Z' WHERE id='report-new'",
+      );
+    const listed = (rows: readonly Row[]) =>
+      rows.some(row => row.id === 'report-new');
     await expect(
       database.transaction(async tx => {
-        await tx.execute(
-          "INSERT INTO legacy_symptom_deleted VALUES ('typed-legacy-test')",
+        await withdraw(tx);
+        expect(listed(await readProtectedOrdinaryCatalog(tx, undefined))).toBe(
+          false,
         );
-        const rows = await readProtectedOrdinaryCatalog(tx, undefined);
-        expect(rows.some(row => row.id === 'report-new')).toBe(false);
         throw new Error('synthetic rollback');
       }),
     ).rejects.toThrow('synthetic rollback');
     expect((await indexedPage()).page[0]?.id).toBe('report-new');
-    await database.execute(
-      "INSERT INTO legacy_symptom_deleted VALUES ('typed-legacy-test')",
-    );
-    expect(
-      (await indexedPage()).page.some(row => row.id === 'report-new'),
-    ).toBe(false);
-    await database.execute(
-      "DELETE FROM symptom_summary_sources WHERE summary_id='report-new' AND record_id='typed-legacy-test'",
-    );
-    expect((await indexedPage()).page[0]?.id).toBe('report-new');
-    await database.execute(
-      "INSERT INTO symptom_summary_sources (summary_id,record_kind,record_id) VALUES ('report-new','symptom_entry','typed-legacy-test')",
-    );
-    expect(
-      (await indexedPage()).page.some(row => row.id === 'report-new'),
-    ).toBe(false);
-    await database.execute(
-      "DELETE FROM symptom_summary_sources WHERE summary_id='report-new' AND record_id='typed-legacy-test'",
-    );
-    await database.execute(
-      "INSERT INTO summary_period_policy (summary_id,status) VALUES ('report-new','quarantined') ON CONFLICT(summary_id) DO UPDATE SET status=excluded.status",
-    );
-    expect(
-      (await indexedPage()).page.some(row => row.id === 'report-new'),
-    ).toBe(false);
+    await withdraw(database);
+    expect(listed((await indexedPage()).page)).toBe(false);
   } finally {
     fixture.close();
   }

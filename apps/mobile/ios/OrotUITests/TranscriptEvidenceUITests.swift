@@ -19,7 +19,7 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
             app.terminate()
             app.launchArguments = ["-OROT_TEST_PROFILE", "speech", "-OROT_TRANSCRIPTION_PROBE_MODE", "transcript-evidence", "-OROT_TEST_TRANSCRIPT_CLEANUP_ID", source]
             app.launch()
-            UITestConditions.value(UITestConditions.element(app, "transcript-evidence-setup-status"), equals: "cleaned")
+            UITestConditions.value(UITestConditions.element(app, "transcript-evidence-setup-status"), equals: "cleaned", rejectingLabelPrefix: "failed")
             app.terminate()
         }
         app.launch()
@@ -137,7 +137,7 @@ final class TranscriptEvidenceUITests: OrotFailFastTestCase {
 
     @MainActor
     private func value(_ app: XCUIApplication, _ id: String, _ expected: String) {
-        UITestConditions.value(element(app, id), equals: expected)
+        UITestConditions.value(element(app, id), equals: expected, rejectingLabelPrefix: "failed")
     }
 }
 

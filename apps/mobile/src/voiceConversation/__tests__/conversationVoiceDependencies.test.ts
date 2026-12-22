@@ -104,7 +104,7 @@ test.each([
       cancel: jest.fn(),
     };
     const store = {
-      getSnapshot: () => ({ activeId: 1, sessions: [{ id: 1 }] }),
+      getSnapshot: () => ({ activeId: 1, sessions: [{ id: 1, messages: [] }] }),
       photoDrafts: { get: () => ({ status: 'empty' }) },
       sendOwnedPrompt: jest.fn(() => handle),
     } as unknown as ConversationSessions;

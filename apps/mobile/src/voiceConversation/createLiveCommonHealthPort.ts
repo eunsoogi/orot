@@ -18,7 +18,8 @@ import {
 import { liveCommonCatalog } from './liveConversationReadCatalog';
 import { liveCommonCallOwner } from './liveCommonCallOwner';
 import { isLiveSaveTool } from './liveSaveCatalog';
-import { liveStoredSaveTurn } from './liveStoredSaveTurn';
+import { liveSaveTurn } from './liveSaveTurn';
+import type { LiveSpokenRequests } from './liveSpokenRequests';
 import { prepareLiveSaveSettlement } from './prepareLiveSaveSettlement';
 import { liveCommonExecution, liveCommonProvider } from './liveCommonPortScope';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
@@ -45,6 +46,7 @@ export function createLiveCommonHealthPort(input: {
   readonly current: () => boolean;
   readonly toolOwnerCurrent: () => boolean;
   readonly protectedDataAvailable: () => Promise<boolean>;
+  readonly spoken?: Pick<LiveSpokenRequests, 'finalize'>;
   readonly openData: () => Promise<AiFeatureLocalData>;
 }): LiveCommonConversationPort {
   const { native, registration, settings } = input;
@@ -97,13 +99,14 @@ export function createLiveCommonHealthPort(input: {
             dataOpen();
             const scope = execution(call);
             if (isLiveSaveTool(call.name)) {
-              const save = liveStoredSaveTurn({
+              const save = liveSaveTurn({
                 batch,
                 call,
                 data,
                 registration,
                 native,
                 nativeRetirement,
+                spoken: input.spoken,
                 owns,
                 workflow: { execution: scope, provider, consent },
               });
