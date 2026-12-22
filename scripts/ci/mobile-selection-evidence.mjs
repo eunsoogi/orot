@@ -80,11 +80,16 @@ export function createEvidenceReader({
     return found ? download(run.id, name, file) : null;
   };
 
-  const mainRuns = async (limit, excludedRunId) =>
-    (await listRuns(`branch=main&status=completed&per_page=${limit}`)).filter(
+  const mainRuns = async (limit, { excludedRunId, unfinished = false } = {}) => {
+    const status = unfinished ? '' : '&status=completed';
+    const runs = await listRuns(`branch=main${status}&per_page=${limit}`);
+    // A fork can name its branch main, but its pull request events are not main's results.
+    return runs.filter(
       (run) =>
-        run.id !== Number(excludedRunId) && isTrustedMainHostRun(run, repository, MAIN_EVENTS),
+        run.id !== Number(excludedRunId) &&
+        isTrustedMainHostRun({ ...run, status: 'completed' }, repository, MAIN_EVENTS),
     );
+  };
 
   return {
     artifact,
@@ -131,7 +136,7 @@ export function createEvidenceReader({
           if (plan) return plan;
         }
       }
-      return null;
+      throw new Error(`the plan of pull request ${pull.number} is unavailable`);
     },
   };
 }

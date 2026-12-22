@@ -89,6 +89,51 @@ test('a predicted main failure pauses selection only until a later main run pass
   assert.equal((await decide(github, qualification)).mode, 'selected');
 });
 
+test('main runs without a readable mobile result cannot hide a failure behind them', async () => {
+  const qualification = qualify();
+  const main = { event: 'push', head_branch: 'main', head_sha: sha(4) };
+  const healthyMain = async () => {
+    const github = hosted();
+    await mainRun(github, 1);
+    await mainRun(github, 2, { qualification });
+    return github;
+  };
+  const skipped = { 'Select Unit Test scope': 'success', mobile_shard_1: 'skipped' };
+  const cases = [
+    // Changes without mobile inputs and a first attempt still in progress prove nothing.
+    [{}, skipped, 'selected'],
+    [{ conclusion: 'failure' }, skipped, 'selected'],
+    [{ status: 'in_progress', conclusion: null }, {}, 'selected'],
+    [{ status: 'in_progress', conclusion: null, run_attempt: 2 }, {}, 'full'],
+    [{ conclusion: 'cancelled' }, {}, 'full'],
+    [
+      { conclusion: 'failure' },
+      { 'Select Unit Test scope': 'failure', mobile_shard_1: 'skipped' },
+      'full',
+    ],
+  ];
+  for (const [run, jobs, mode] of cases) {
+    const github = await healthyMain();
+    github.add({ ...main, ...run }, {}, jobs);
+    assert.equal((await decide(github, qualification)).mode, mode, JSON.stringify([run, jobs]));
+  }
+  // Many unrelated runs push a failure back in the list without clearing it.
+  const github = await healthyMain();
+  await mainRun(github, 3, { qualification, results: failing(ALPHA), predicted: [ALPHA] });
+  for (let index = 0; index < 15; index += 1) github.add(main, {}, skipped);
+  assert.match((await decide(github, qualification)).reason, /^main-missed-failure-recovery/);
+});
+
+test('a failed main run that nobody compared stays open after main recovers', async () => {
+  const github = hosted();
+  const qualification = qualify();
+  await mainRun(github, 1);
+  await mainRun(github, 2, { qualification });
+  await mainRun(github, 3, { qualification, results: failing(BETA), audited: false });
+  await mainRun(github, 4, { qualification });
+  assert.equal((await decide(github, qualification)).reason, `missed-failure sha=${sha(3)} test=*`);
+});
+
 test('a failure that the merged pull request reused or skipped is a miss even when predicted', () => {
   for (const action of ['reuse', 'skip', 'run']) {
     const pullRequestPlan = { mode: 'selected', tests: { [ALPHA]: { action } } };

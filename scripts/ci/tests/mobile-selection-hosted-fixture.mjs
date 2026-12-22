@@ -4,6 +4,7 @@ import {
   findMissedFailures,
   HEALTH_ARTIFACT,
   nextHealthState,
+  readMainHistory,
 } from '../mobile-selection-health.mjs';
 import { predictAffectedTests } from '../mobile-selection-plan.mjs';
 import { evaluateQualification } from '../mobile-selection-qualification.mjs';
@@ -97,9 +98,7 @@ export async function mainRun(
   } = {},
 ) {
   const revision = sha(number);
-  const previous = [];
-  for (const run of await github.evidence.mainRuns(10))
-    previous.push(await github.evidence.artifact(run, HEALTH_ARTIFACT, 'health.json'));
+  const history = await readMainHistory(github.evidence);
   const comparison = findMissedFailures({
     prediction: prediction(predicted),
     results,
@@ -108,7 +107,8 @@ export async function mainRun(
     pullRequestPlan,
   });
   const state = nextHealthState({
-    previous: previous.filter(Boolean),
+    previous: history.states,
+    unaudited: history.unaudited,
     comparison,
     qualification,
     revision,

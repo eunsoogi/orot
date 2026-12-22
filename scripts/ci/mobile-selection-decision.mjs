@@ -1,9 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import {
-  HEALTH_ARTIFACT,
-  mainRunObservation,
-  selectionHealth,
-} from './mobile-selection-health.mjs';
+import { readMainHistory, selectionHealth } from './mobile-selection-health.mjs';
 import { mobileTestInputs, runtimeIdentity } from './mobile-selection-inputs.mjs';
 import {
   completeRunReason,
@@ -14,7 +10,6 @@ import { readGitFileAtRevision, runGitUnifiedZeroDiff } from './mobile-test-diff
 import { resolveCurrentToolchainVersions } from './mobile-test-map-collector.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-export const HISTORY_RUNS = 10;
 
 /** Predict from `map` over exact `[from, to]` revisions of this checkout. */
 export function predict(map, comparisons, inputs) {
@@ -29,20 +24,6 @@ export function predict(map, comparisons, inputs) {
     currentVersions: resolveCurrentToolchainVersions(ROOT),
     readFileAtRev: (sha, path) => readGitFileAtRevision(sha, path, ROOT),
   });
-}
-
-async function mainHealth(evidence, qualification) {
-  const runs = await evidence.mainRuns(HISTORY_RUNS);
-  const observations = [];
-  const states = [];
-  for (const run of runs) {
-    const observation = mainRunObservation(run, await evidence.jobs(run));
-    if (!observation) continue;
-    observations.push(observation);
-    const state = await evidence.artifact(run, HEALTH_ARTIFACT, 'health.json');
-    if (state) states.push(state);
-  }
-  return selectionHealth({ observations, states, qualification, isAncestor: evidence.isAncestor });
 }
 
 /** Collect every condition for a selected run. The first missing one runs the complete suite. */
@@ -65,7 +46,9 @@ export async function decidePlan({
   if (completeReason) return planMobileTests({ tests, completeReason });
   try {
     const source = evidence();
-    const health = await mainHealth(source, qualification);
+    const { observations, states } = await readMainHistory(source);
+    const { isAncestor } = source;
+    const health = selectionHealth({ observations, states, qualification, isAncestor });
     if (!health.healthy) return planMobileTests({ tests, completeReason: health.reason });
     const { number, base, head } = payload.pull_request;
     const map = await source.mainMap(base.sha);

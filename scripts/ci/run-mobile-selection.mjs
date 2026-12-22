@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listMobileTestFiles } from './mobile-direct-reader-inventory.mjs';
 import { createEvidenceReader, PASS_SCHEMA_VERSION } from './mobile-selection-evidence.mjs';
-import { decidePlan, HISTORY_RUNS, predict } from './mobile-selection-decision.mjs';
+import { decidePlan, predict } from './mobile-selection-decision.mjs';
 import {
   findMissedFailures,
   HEALTH_ARTIFACT,
@@ -155,13 +155,17 @@ async function audit(env, [lanes, output]) {
   const pullRequestPlan =
     active && results.failedTests.length ? await evidence.mergedPlan(revision) : null;
   const comparison = findMissedFailures({ prediction, results, revision, runId, pullRequestPlan });
-  const previous = [];
   // An earlier attempt of this run may already hold a miss that this attempt cannot see.
-  for (const run of [{ id: runId }, ...(await evidence.mainRuns(HISTORY_RUNS, runId))]) {
-    const state = await evidence.artifact(run, HEALTH_ARTIFACT, 'health.json');
-    if (state) previous.push(state);
-  }
-  const state = nextHealthState({ previous, comparison, qualification: active, revision, runId });
+  const own = await evidence.artifact({ id: runId }, HEALTH_ARTIFACT, 'health.json');
+  const history = await readMainHistory(evidence, runId);
+  const state = nextHealthState({
+    previous: own ? [own, ...history.states] : history.states,
+    unaudited: history.unaudited,
+    comparison,
+    qualification: active,
+    revision,
+    runId,
+  });
   writeJson(output, state);
   for (const miss of state.misses)
     process.stdout.write(`::error title=Missed mobile failure::${miss.sha} ${miss.test}\n`);
