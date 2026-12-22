@@ -48,6 +48,8 @@ export interface LanguageModelExecutionOptions {
   readonly privateStructuredDeltas?: true;
   /** Actual provider response processing observed, not dispatch, headers, or local readiness. */
   readonly onResponseStarted?: () => void;
+  /** Internal preview ordering only, at the request-bearing adapter handoff. */
+  readonly onTransportDispatch?: () => void;
   readonly midTurnSteering?: {
     onReady(control: { submit(id: string, text: string): Promise<void> }): void;
     onEvent(event: {

@@ -1,6 +1,7 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import {
   conversationRequest,
+  failure,
   keptConversation,
   reply,
 } from '../testSupport/keptConversationFixture';
@@ -98,4 +99,22 @@ test('a review can return only the replies its caller accepts', async () => {
     await expect(small(kept, other, review, expected)).rejects.toMatchObject({
       code: 'GENERATION_FAILED',
     });
+});
+
+test('an answer continues the session after a late review was cancelled', async () => {
+  const kept = await answered();
+  kept.script(failure('APPLE_MODEL_CANCELLED'));
+  await expect(
+    kept.bridge.generate(
+      { messages: choice.messages },
+      'late-review',
+      undefined,
+      { ...aside, expectedReplies: ['ALLOW', 'DENY'] },
+    ),
+  ).rejects.toBeDefined();
+  await kept.send(
+    conversationRequest([saved], 'second question'),
+    reply('second answer'),
+  );
+  expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
 });

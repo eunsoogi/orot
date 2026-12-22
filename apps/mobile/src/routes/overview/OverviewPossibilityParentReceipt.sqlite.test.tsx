@@ -97,7 +97,11 @@ test('Overview proves the full same-session parent lineage of a display-only Pos
       // alone no longer re-reads the displayed report.
       notifyLocalSourceDeleted();
     });
-    expect(screen.queryByText(answer.observations)).toBeNull();
+    // The report was built on the deleted answer. It keeps its saved text and
+    // no new report is requested.
+    expect(await storage.read(id)).toBeNull();
+    expect(screen.getByText(answer.observations)).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(generate).toHaveBeenCalledTimes(1);
   } finally {
     await unmount?.();

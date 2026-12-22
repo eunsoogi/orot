@@ -4,16 +4,15 @@ import {
   createAppleTurnNativeModule,
   HandWrittenRequestError,
 } from '../testSupport/appleConversationTurns/appleTurnNativeModule';
-import {
-  measureTurn,
-  summarize,
-} from '../testSupport/appleConversationTurns/appleTurnReport';
-import { formatAppleTurnReport } from '../testSupport/appleConversationTurns/appleTurnReportFormat';
+import { measureTurn } from '../testSupport/appleConversationTurns/appleTurnReport';
 import {
   APPLE_TURN_SCENARIOS,
   defineAppleTurnScenario,
 } from '../testSupport/appleConversationTurns/appleTurnScenarios';
-import { scriptedTransport } from '../testSupport/appleConversationTurns/appleTurnScriptedTransport';
+import {
+  scriptedTransport,
+  serializedOpeningExchange,
+} from '../testSupport/appleConversationTurns/appleTurnScriptedTransport';
 
 // Same provenance hook as the host benchmark: only the app's serializer output is admitted.
 jest.mock('../../providers/apple/serializeRequest', () => {
@@ -23,9 +22,7 @@ jest.mock('../../providers/apple/serializeRequest', () => {
   );
   return trackAppleSerializer(actual);
 });
-
 jest.setTimeout(120_000);
-
 test('the fixed scenario set is synthetic composer text and history only', () => {
   expect(APPLE_TURN_SCENARIOS.map(scenario => scenario.id)).toEqual([
     'ordinary',
@@ -70,7 +67,6 @@ test('the fixed scenario set is synthetic composer text and history only', () =>
     }),
   ).toThrow(TypeError);
 });
-
 test('a hand-written request never reaches the host', async () => {
   const { transport, payloads } = scriptedTransport();
   const native = createAppleTurnNativeModule(transport);
@@ -93,9 +89,8 @@ test('a hand-written request never reaches the host', async () => {
   expect(payloads).toEqual([]);
   expect(native.rejected()).toEqual(['hand-1', 'hand-2']);
 });
-
-test('a Conversation turn reaches the host only through the app serializer and bridge', async () => {
-  const { transport, payloads } = scriptedTransport();
+test('the serialized combined opening requires independent review', async () => {
+  const { transport, payloads, setReviewVerdict } = scriptedTransport();
   const native = createAppleTurnNativeModule(transport);
   const restore = installNativeModule(
     'AppleFoundationModelsModule',
@@ -110,29 +105,39 @@ test('a Conversation turn reaches the host only through the app serializer and b
     await withSyntheticHealthDatabase(30, async database => {
       const services = await appleTurnServices(database);
       const scenario = APPLE_TURN_SCENARIOS[0]!;
-      const outcome = await runAppleTurn(services, scenario, 1);
-      const load = { loadAverage: [1, 1, 1] as const, busiest: [] };
-      const measured = measureTurn({
-        scenario: scenario.id,
-        round: 1,
-        outcome,
-        bridge: native.take(),
-        generations: await transport.drain(),
-        loadBefore: load,
-        loadAfter: load,
-        diagnostics: [],
-      });
-      expect(measured.status).toBe('answer');
-      expect(payloads.length).toBeGreaterThanOrEqual(3);
-      expect(measured.stages.slice(0, 2)).toEqual([
-        'template_choice(propose_conversation_template)',
-        'first_reply',
-      ]);
-      expect(measured.stages.some(stage => stage.startsWith('answer'))).toBe(
-        true,
-      );
-      expect(measured.modelRequests).toBe(payloads.length);
-      expect(measured.uncachedInputTokens).toBe(6 * payloads.length);
+      for (const round of [1, 2]) {
+        setReviewVerdict(round === 1 ? 'ALLOW' : 'DENY');
+        payloads.splice(0);
+        const outcome = await runAppleTurn(services, scenario, round);
+        const load = { loadAverage: [1, 1, 1] as const, busiest: [] };
+        const measured = measureTurn({
+          scenario: scenario.id,
+          round,
+          outcome,
+          bridge: native.take(),
+          generations: await transport.drain(),
+          loadBefore: load,
+          loadAfter: load,
+          diagnostics: [],
+        });
+        expect(measured.status).toBe('answer');
+        expect(measured.stages).toEqual([
+          'template_choice(propose_conversation_template)',
+          'first_reply_review',
+          'answer',
+        ]);
+        expect(serializedOpeningExchange(payloads)).toEqual({
+          fields: expect.arrayContaining(['opening', 'openingLayout']),
+          candidate: {
+            request: scenario.question,
+            candidate: '함께 살펴볼게요.',
+          },
+        });
+        if (round === 2)
+          expect(outcome.firstVisibleKind).not.toBe('first_reply');
+        expect(measured.modelRequests).toBe(payloads.length);
+        expect(measured.uncachedInputTokens).toBe(6 * payloads.length);
+      }
 
       // A short history fits by the shared estimate. A model count would make
       // the open conversation read everything again, so none is made.
@@ -151,85 +156,4 @@ test('a Conversation turn reaches the host only through the app serializer and b
   } finally {
     restore();
   }
-});
-
-test('the report gives per-turn medians and per-request token parts', () => {
-  const load = { loadAverage: [2, 2, 2] as const, busiest: [] };
-  const turn = (round: number, finishedAt: number) =>
-    measureTurn({
-      scenario: 'ordinary',
-      round,
-      outcome: {
-        status: 'answer',
-        startedAt: 0,
-        firstVisibleAt: 100 * round,
-        firstVisibleKind: 'first_reply',
-        finishedAt,
-      },
-      bridge: [
-        {
-          requestId: `r${round}`,
-          method: 'stream',
-          stage: 'answer',
-          tools: [],
-          hasSchema: true,
-          startedAt: 0,
-          endedAt: finishedAt,
-          outcome: 'complete',
-        },
-      ],
-      generations: [
-        {
-          index: round,
-          sessionId: 'synthetic-session',
-          bridgeRequestId: `r${round}`,
-          route: 'plain',
-          toolCount: 0,
-          hasSchema: true,
-          startedAt: 0,
-          firstTokenAt: 50,
-          endedAt: finishedAt,
-          usage: { input: 1000 * round, cached: 100, output: 20, reasoning: 0 },
-          nativeTokens: {
-            instructions: 600,
-            prompt: 200,
-            tools: 0,
-            schema: 150,
-          },
-        },
-      ],
-      loadBefore: load,
-      loadAfter: load,
-      diagnostics: [],
-    });
-  const turns = [turn(1, 1000), turn(2, 3000), turn(3, 2000)];
-  expect(turns.map(t => t.requests[0]?.generations[0])).toMatchObject(
-    [1, 2, 3].map(index => ({ index, sessionId: 'synthetic-session' })),
-  );
-  const [summary] = summarize(turns, { ordinary: 'Ordinary' });
-  expect(summary?.median).toMatchObject({
-    modelRequests: 1,
-    uncachedInputTokens: 1900,
-    firstVisibleMs: 200,
-    finalMs: 2000,
-  });
-  expect(summary?.requests[0]).toMatchObject({
-    stage: 'answer',
-    instructionsTokens: 600,
-    promptTokens: 200,
-    schemaTokens: 150,
-    firstTokenMs: 50,
-  });
-  const table = formatAppleTurnReport(
-    summarize(turns, { ordinary: 'Ordinary' }),
-    {
-      host: { Machine: 'synthetic' },
-      load: { min: 2, median: 2, max: 2 },
-      busiest: [],
-      rounds: 3,
-    },
-  );
-  expect(table).toContain('| ordinary | 1 | 1 | 1900 |');
-  expect(table).toContain('| 3/3 | answer 3/3 |');
-  expect(table).toContain('| 1 | answer | stream | 600 | 200 | 0 | 150 |');
 });

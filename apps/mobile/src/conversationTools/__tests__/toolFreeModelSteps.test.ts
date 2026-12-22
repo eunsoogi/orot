@@ -60,7 +60,6 @@ const originalOwners = new Map([
   [mobile + 'agent/encounter/extraction.ts', 3968],
   [runtime + 'recap/extract.ts', 3968],
   [integration + 'sendConversationPhotoImage.ts', 3970],
-  [integration + 'sendConversationSelectedFile.ts', 3970],
   [integration + 'dailyReportModel.ts', 3942],
 ]);
 
@@ -127,6 +126,7 @@ test.each([
   'const tools = [] as const; runMultiAgentWorkflow({ task, tools })',
   'const base = executionOptions({ tools: [] }); runMultiAgentWorkflow({ ...base, request })',
   'invokeProductionRequest(provider, { messages })',
+  'dispatchContextualOpening({ request: { messages } })',
   'const req = { messages } satisfies LanguageModelRequest; provider.generate(req)',
   'provider.stream({ messages, tools: undefined })',
   'const request = { messages, tools: enabled ? reads : [] }; callModel(provider, request)',
@@ -159,6 +159,9 @@ test.each([
   'const selector = [{name: "classify-memory-request"}]; provider.generate({messages, tools: [...selector]})',
   'function make() { return {messages} }; provider.generate({...make()})',
   'const make = () => ({payload: {messages}}); const {payload} = make(); provider.generate(payload)',
+  'const request = {messages}; const input = {request}; dispatchContextualOpening(input)',
+  "import { dispatchContextualOpening as review } from './openingReviewTransport'; const make = () => ({messages}); review({request: make()})",
+  'dispatchContextualOpening({request: {messages}, tools: [read]})',
 ])('finds locally assembled requests without tools in %s', code => {
   expect(toolFreeStepSites('feature.ts', code)).toEqual([1]);
 });
@@ -182,6 +185,9 @@ test.each([
   'const build = () => build(); provider.generate(build())',
   'const input = {...input}; provider.generate({...input})',
   'const tools = [...tools]; provider.generate({messages, tools})',
+  'function forward(request) { return dispatchContextualOpening({request}) }',
+  'dispatchContextualOpening({request: {messages, tools: [read]}, tools: []})',
+  "import { dispatchContextualOpening as review } from './openingReviewTransport'; const make = () => ({messages, tools: [read]}); review({request: make()})",
 ])('ignores forwarded input and requests with tools in %s', code => {
   expect(toolFreeStepSites('feature.ts', code)).toEqual([]);
 });

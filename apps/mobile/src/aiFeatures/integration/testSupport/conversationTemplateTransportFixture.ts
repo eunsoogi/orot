@@ -12,18 +12,37 @@ export function syntheticTemplateTransport(
   intent: string | (() => string),
   after: () => void,
   beforePlanReply?: () => Promise<void>,
+  prepared?: Readonly<{
+    opening: string;
+    review: 'ALLOW' | 'DENY';
+    finalText?: string;
+    urgency?: 'urgent' | 'not-urgent';
+    beforeVerdict?: () => Promise<void>;
+  }>,
 ) {
   const verdict = () => ({
     id: 'synthetic-function',
     name: 'propose_conversation_template',
     arguments: {
       intent: typeof intent === 'function' ? intent() : intent,
-      urgency: 'not-urgent',
+      urgency: prepared?.urgency ?? 'not-urgent',
+      ...(prepared
+        ? { opening: prepared.opening, openingLayout: 'plain' }
+        : {}),
     },
   });
+  let finalCalls = 0;
   if (route === 'apple' || route === 'pcc') {
     const generate = jest.fn(
-      async (_request: LanguageModelRequest, _id: string) => {
+      async (request: LanguageModelRequest, _id: string) => {
+        if (prepared?.finalText !== undefined && !request.tools?.length) {
+          finalCalls++;
+          return {
+            text: prepared.finalText,
+            finishReason: 'complete' as const,
+            toolCalls: [],
+          };
+        }
         after();
         return {
           text: 'Never render this proposal prose.',
@@ -32,13 +51,25 @@ export function syntheticTemplateTransport(
         };
       },
     );
+    const review = jest.fn();
     const cancel = jest.fn();
     const provider = new AppleFoundationModelsProvider(
       {
         getAvailability: async () => ({ status: 'available' }),
         generate,
-        async *stream() {
-          throw new Error('Unexpected route');
+        async *stream(request) {
+          if (!prepared || request.tools?.length)
+            throw new Error('Unexpected routed review.');
+          review(request);
+          await prepared.beforeVerdict?.();
+          yield {
+            type: 'completed',
+            response: {
+              text: prepared.review,
+              finishReason: 'complete',
+              toolCalls: [],
+            },
+          };
         },
         cancel,
       },
@@ -46,7 +77,8 @@ export function syntheticTemplateTransport(
     );
     return {
       provider,
-      calls: () => generate.mock.calls.length,
+      calls: () => generate.mock.calls.length - finalCalls,
+      reviews: () => review.mock.calls.length,
       assertRequest(question: string, expectedGuidance?: string, index = 0) {
         const [wire, id] = generate.mock.calls[index]!;
         expect(wire.toolChoice).toBe('required');
@@ -60,7 +92,9 @@ export function syntheticTemplateTransport(
             content: expect.stringContaining(expectedGuidance),
           });
         expect(wire.tools).toHaveLength(1);
-        expect(cancel).toHaveBeenCalledTimes(generate.mock.calls.length);
+        expect(cancel).toHaveBeenCalledTimes(
+          generate.mock.calls.length + review.mock.calls.length,
+        );
         expect(cancel).toHaveBeenCalledWith(id);
       },
     };
@@ -73,6 +107,33 @@ export function syntheticTemplateTransport(
       _request: ChatGPTPlanRequest,
     ) => {
       if (beforePlanReply) await beforePlanReply();
+      const first = _request.messages[0];
+      if (
+        prepared?.finalText !== undefined &&
+        first &&
+        'role' in first &&
+        first.role === 'user' &&
+        !_request.tools?.length
+      ) {
+        finalCalls++;
+        receive({
+          requestId,
+          type: 'completed',
+          text: prepared.finalText,
+          toolCalls: [],
+        });
+        return;
+      }
+      if (prepared && !_request.tools?.length) {
+        await prepared.beforeVerdict?.();
+        receive({
+          requestId,
+          type: 'completed',
+          text: prepared.review,
+          toolCalls: [],
+        });
+        return;
+      }
       const text = 'Never render this proposal prose.';
       receive({ requestId, type: 'text_delta', text });
       const call = verdict();
@@ -100,7 +161,12 @@ export function syntheticTemplateTransport(
   });
   return {
     provider,
-    calls: () => start.mock.calls.length,
+    calls: () =>
+      start.mock.calls.filter(([, , request]) => Boolean(request.tools?.length))
+        .length,
+    reviews: () =>
+      start.mock.calls.filter(([, , request]) => !request.tools?.length)
+        .length - finalCalls,
     assertRequest(question: string, expectedGuidance?: string, index = 0) {
       const [, account, wire] = start.mock.calls[index]!;
       expect(account).toBe('synthetic');

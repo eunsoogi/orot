@@ -6,12 +6,11 @@ import type { SqlDatabase } from '@orot/storage';
 //   (conversationPeriodGuards);
 // - a cited Summary run (conversation_summary_removed), reported by the
 //   committing transaction as `details.summaryIds`;
-// - a cited earlier answer (`generated_conversation`): it takes its
-//   descendants along (conversation_parent_*) and goes by these same rules;
-// - a cited research result (`generated_research`, `research-<id>`): it takes
-//   its descendants along (research_artifact_*_descendants) and goes with
-//   its origin conversation (research_session_removed). Deleting its own
-//   source records only closes them all to new use (researchInputGuards).
+// - a cited earlier answer (`generated_conversation`, conversation_parent_*);
+// - a cited research result (`generated_research`, `research-<id>`), which
+//   goes with its origin conversation (research_session_removed).
+// Deleting or hiding any of these closes the report to new use as well and
+// leaves its text; only rewriting one takes the report along.
 // So every ancestor's sources and periods count as the report's own, and the
 // conversations they belong to are watched for visibility changes.
 const queries = {

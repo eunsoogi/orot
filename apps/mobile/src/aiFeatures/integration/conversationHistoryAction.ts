@@ -1,4 +1,5 @@
 import { bindPastHistoryActionCandidateProof } from './pastHistoryActionCandidates';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import { statementSaveDeclaration } from '../../conversationTools/statementSaveDeclarations';
 import { conversationIntentRequests } from './conversationIntent';
 import { fingerprint, stableJson } from './evidenceUtils';
@@ -37,7 +38,7 @@ export function conversationHistoryAction(input: {
   )
     return [];
   const candidates = [
-    ...(observer.inputOrigin === 'shortcut'
+    ...(observer.inputOrigin === 'shortcut' && !isUsersOwnRequest(observer)
       ? []
       : [{ id: requestId, question }]),
     ...(observer.retainedHistory ?? []).filter(turn =>

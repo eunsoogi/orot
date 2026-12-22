@@ -17,6 +17,7 @@ import { ragConversationFailure } from './ragConversationFailure';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
+import { spokenPossibilityFollowup } from './conversationEntryLanes';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
 import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
@@ -199,6 +200,7 @@ export function createRagConversationService(
           photoEvidence,
           entryContext: entry,
           inputOrigin: observer?.inputOrigin,
+          authoredCurrentRequest: spokenPossibilityFollowup(entry, observer),
           analysisSelection: selected,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,
@@ -209,7 +211,7 @@ export function createRagConversationService(
           registry,
           workflow: {
             ...run.conversationRunWorkflow(
-              mutation.execution,
+              opening.bindFinal?.(mutation.execution) ?? mutation.execution,
               historyIsCurrent,
               guardHistory,
               { ...searchPlan, ...liveConversationTurn(observer, request) },
@@ -218,13 +220,13 @@ export function createRagConversationService(
           },
         }),
         run.conversationRunInvocation(
-          observer,
+          opening.observeFinal?.(observer) ?? observer,
           Boolean(report || photo) || historyHasDurableContext(history),
           registry,
           { providerId: selected.provider.id, modelId: selected.modelId },
           run.modelCheckpointScope(signal, deps.consent, entry, photo),
         ),
-      ).finally(mutation.disposeAnswerMemory);
+      ).finally(opening.finalize(mutation.disposeAnswerMemory));
       return await finish.finishConversationWorkflow({
         outcome: finish.answerMemoryOutcome(outcome, mutation.memorySaved()),
         priorDialogueOmitted: history.omitted,

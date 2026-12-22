@@ -1,6 +1,11 @@
 import type { SqlExecutor } from '@orot/storage';
 import { replaceTriggerDefinition } from './triggerDefinition';
-import { completeSummaryDeletion } from './summaryDeletionPolicy';
+import {
+  generatedConversationDescendants,
+  generatedSummaryDescendants,
+} from './generatedArtifactDescendants';
+import { onlyMarkingMemory } from './reviewedMemoryDeletion';
+import { completeSummaries } from './summaryDeletionPolicy';
 import {
   recordReportSourceEdits,
   reportSourceEdited,
@@ -8,10 +13,10 @@ import {
 
 /** A saved chat answer stays as it was generated. When a source that an
  * ordinary answer cites directly is deleted or changes after the save commits
- * (see retainCitingReports), or a reviewed memory that any answer cites is
- * deleted, the answer row is kept and the cited source is recorded here as
- * withdrawn; the archive then withdraws only the evidence that cited it. Strict reads (tools, bookmarks,
- * new answers) still reject the answer because its cited source is gone. */
+ * (see retainCitingReports), the answer row is kept and the cited source is
+ * recorded here as withdrawn; the archive then withdraws only the evidence
+ * that cited it. Strict reads (tools, bookmarks, new answers) still reject the
+ * answer because its cited source is gone. */
 export async function setupConversationSourceWithdrawals(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_artifact_withdrawn_sources (
     artifact_id TEXT NOT NULL, record_kind TEXT NOT NULL, record_id TEXT NOT NULL,
@@ -53,32 +58,6 @@ const reportAnswer = (id: string) =>
         OR json_extract(wa.result_json, '$.entryIntent') = 'possibilities' END, 0)`,
   );
 
-/** Trigger statements for a removed reviewed memory, and for direct citation
- * edges to it matched by `where` (a
- * condition on `conversation_artifact_sources` aliased `alias`, or unaliased
- * when `alias` is the table name). A chat answer records the edge as
- * withdrawn and stays. Every other matched artifact, and the generated
- * reports and summaries built on a matched artifact, are removed as before;
- * follow-up chat answers built on it stay. With `committed: false` (a
- * marker staged before the deletion commits, which a later stage can still
- * fail) chat answers and what was built on them are left unchanged. */
-export function withdrawCitedSources(
-  where: string,
-  alias = 's',
-  committed = true,
-) {
-  const from = `${edges}${alias === edges ? '' : ` ${alias}`}`;
-  if (!committed)
-    return `DELETE FROM conversation_artifacts WHERE id IN (SELECT ${alias}.artifact_id FROM ${from} WHERE (${where})) AND NOT ${chatAnswer('conversation_artifacts.id')};`;
-  const lineage = `WITH RECURSIVE wd(kind, id) AS (
-      SELECT 'generated_conversation', ${alias}.artifact_id FROM ${from} WHERE (${where})
-      UNION SELECT 'generated_summary', ws.summary_id FROM symptom_summary_sources ws JOIN wd ON ws.record_kind = wd.kind AND ws.record_id = wd.id
-      UNION SELECT 'generated_conversation', we.artifact_id FROM conversation_artifact_sources we JOIN wd ON we.record_kind = wd.kind AND we.record_id = wd.id)`;
-  return `${withdrawEdges(from, where, alias)}
-      DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${lineage} SELECT id FROM wd WHERE kind = 'generated_summary');
-      DELETE FROM conversation_artifacts WHERE id IN (${lineage} SELECT id FROM wd WHERE kind = 'generated_conversation') AND NOT ${chatAnswer('conversation_artifacts.id')};`;
-}
-
 // An enclosing UPSERT overrides a trigger's conflict policy, so skip
 // existing rows explicitly instead of relying on OR IGNORE.
 const withdrawEdges = (
@@ -90,15 +69,21 @@ const withdrawEdges = (
       SELECT ${alias}.artifact_id, ${alias}.record_kind, ${alias}.record_id FROM ${from} WHERE (${where}) AND ${chatAnswer(`${alias}.artifact_id`)}${condition}
       AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id = ${alias}.artifact_id AND w.record_kind = ${alias}.record_kind AND w.record_id = ${alias}.record_id);`;
 
+/** SQL condition: `id` goes with its source, because it was never committed. */
+export const removedWithSource = (id: string) =>
+  `NOT ${savedAnswer(id)} AND NOT ${onlyMarkingMemory}`;
+
 /** Remove only the uncommitted rows among the artifacts in `select`. */
 export const removeUncommittedAnswers = (select: string) =>
-  `DELETE FROM conversation_artifacts WHERE id IN (${select}) AND NOT ${savedAnswer('conversation_artifacts.id')};`;
+  `DELETE FROM conversation_artifacts WHERE id IN (${select}) AND ${removedWithSource('conversation_artifacts.id')};`;
 
-/** Trigger statements for a cited record that was edited or deleted, by the
- * person or by Apple Health sync. Its committed reports, and those built on
+/** Trigger statements for a cited record or reviewed memory that was edited or
+ * deleted, by the person or by Apple Health sync. `where` is a condition on
+ * `conversation_artifact_sources` aliased `alias`, or unaliased when `alias` is
+ * the table name. Its committed reports, and those built on
  * them, keep their text and links and are closed to new use. An ordinary chat
  * answer still withdraws the citation, and uncommitted rows are still
- * removed. `where` and `alias` are as in withdrawCitedSources. */
+ * removed. */
 export function retainCitingReports(where: string, alias = 's') {
   const from = `${edges}${alias === edges ? '' : ` ${alias}`}`;
   const lineage = `WITH RECURSIVE wd(kind, id, chat) AS (
@@ -115,28 +100,46 @@ export function retainCitingReports(where: string, alias = 's') {
       ${markEditedSummaries(summaries)}`;
 }
 
+/** Trigger statements for a saved result that is deleted. Everything committed
+ * that was built on it, directly or through other results, keeps its text and
+ * is closed to new use. The receipts come first, because removing the
+ * uncommitted rows takes their edges. */
+export const retainBuiltResults = (
+  kind: 'generated_summary' | 'generated_conversation',
+  id = 'OLD.id',
+) => {
+  const answers = generatedConversationDescendants(kind, id);
+  return `${markEditedSummaries(completeSummaries(generatedSummaryDescendants(kind, id)))}
+      ${recordReportSourceEdits('generated_conversation', answers)}
+      ${removeUncommittedAnswers(answers)}`;
+};
+
 /** Close the summaries in `select` to new use while their text stays: the
- * receipt first, then the marker whose triggers read it. */
+ * receipt first, then the marker whose triggers read it. Those triggers may
+ * already have closed a later row of `select`, which was read before them. */
 export const closeSummaryStatements = (select: string) =>
   [
     recordReportSourceEdits('generated_summary', select),
     `INSERT INTO conversation_invalid_summaries (id)
       SELECT DISTINCT edited.id FROM (${select}) edited
-      WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries known WHERE known.id = edited.id);`,
+      WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries known WHERE known.id = edited.id)
+      ON CONFLICT (id) DO NOTHING;`,
   ] as const;
 
 export const markEditedSummaries = (select: string) =>
   closeSummaryStatements(select).join('\n      ');
 
 /** A summary closed by an edited or deleted record keeps the committed answers built on
- * it, closed to new use. Any other marker still removes them. */
+ * it, closed to new use. The marker of a rewritten summary still removes them.
+ * That of a deleted one leaves them to conversation_summary_removed. */
 export async function setupMarkedSummaryAnswers(tx: SqlExecutor) {
   const direct = `SELECT artifact_id FROM ${edges} WHERE record_kind = 'generated_summary' AND record_id = NEW.id`;
   const edited = reportSourceEdited('generated_summary', 'NEW.id');
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER conversation_summary_invalidated AFTER INSERT ON conversation_invalid_summaries BEGIN
-    DELETE FROM conversation_artifacts WHERE id IN (${direct}) AND NOT (${edited} AND ${savedAnswer('conversation_artifacts.id')});
+    DELETE FROM conversation_artifacts WHERE id IN (${direct}) AND NOT (${edited} AND NOT (${removedWithSource('conversation_artifacts.id')}))
+      AND EXISTS (SELECT 1 FROM symptom_summary_runs parent WHERE parent.id = NEW.id);
     ${recordReportSourceEdits(
       'generated_conversation',
       `WITH RECURSIVE built(id) AS (${direct}

@@ -189,6 +189,8 @@ export const textRequests: Record<
   'shortcut plain': { observer: composer({ inputOrigin: 'shortcut' }) },
   'app-finalized voice utterance': {
     observer: composer({
+      inputOrigin: 'shortcut',
+      spokenRequest: true,
       expectedVoiceSelection: selection,
       retainedHistory: [{ id: 'answer', question: prior, answer: 'synthetic' }],
       reportBookmark: { ...lease, kind: 'daily-report' },

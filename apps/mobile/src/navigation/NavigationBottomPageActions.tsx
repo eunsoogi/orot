@@ -40,6 +40,7 @@ export function NavigationBottomPageActions({
     descriptors.push({
       ...navigationMoreDescriptor(false),
       disabled,
+      paused: disabled,
       layoutWidth: moreWidth,
     });
   const dispatch = (id: string) => {

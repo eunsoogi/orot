@@ -55,7 +55,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     untargetedComposerEntry,
     authoredPossibilityFollowup,
     plainAuthoredEntry,
-  } = conversationEntryLanes(input.remoteMemory, observer?.inputOrigin);
+  } = conversationEntryLanes(input.remoteMemory, observer);
   // One proof for every save and every selected model.
   const owner = conversationSaveOwner(selected, observer);
   // The user asked to remember something, so a statement the automatic-save
@@ -64,9 +64,8 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   const standingLane =
     !command &&
     observer?.authorizeStandingAuthoredMemory &&
-    observer.inputOrigin === 'composer' &&
+    isUsersOwnRequest(observer) &&
     !observer.protectedLocalInput &&
-    !observer.expectedVoiceSelection &&
     input.remoteMemory !== false &&
     (!entry ||
       plainAuthoredEntry ||
@@ -108,7 +107,6 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
       !input.photo &&
       !observer?.protectedLocalInput &&
       !command &&
-      !observer?.expectedVoiceSelection &&
       runId &&
       (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
       owner &&

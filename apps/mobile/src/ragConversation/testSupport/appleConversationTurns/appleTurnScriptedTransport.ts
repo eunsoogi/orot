@@ -8,22 +8,30 @@ const complete = (text: string): LanguageModelResponse => ({
   finishReason: 'complete',
 });
 
-/** The guided reply of a small request in a kept session. */
-function smallReply({ schema }: AppleNativeRequest): LanguageModelResponse {
-  if (schema?.kind === 'enum')
-    return { ...complete(''), structuredOutput: 'ALLOW' };
-  const [field] = schema?.kind === 'object' ? schema.properties : [];
-  return {
-    ...complete(''),
-    structuredOutput:
-      field?.name === 'reply'
-        ? { reply: '합성 첫 답변이에요.' }
-        : { intent: 'ordinary', urgency: 'not-urgent' },
-  };
+const choice = { intent: 'ordinary', urgency: 'not-urgent' };
+const opening = { opening: '함께 살펴볼게요.', openingLayout: 'plain' };
+
+/** The fields that a request asks for, never a guessed synthetic request. */
+function proposalFields(payload: AppleNativeRequest) {
+  const descriptor = payload.keptAside
+    ? payload.schema
+    : payload.nativeTools.find(
+        tool => tool.name === 'propose_conversation_template',
+      )?.parameters;
+  return descriptor?.kind === 'object'
+    ? descriptor.properties.map(field => field.name)
+    : [];
 }
+
+/** A split proposal cannot return an opening it wasn't asked to supply. */
+const proposed = (payload: AppleNativeRequest) => ({
+  ...choice,
+  ...(proposalFields(payload).includes('openingLayout') && opening),
+});
 
 /** A scripted stand-in for the host process; it never sees a real model. */
 export function scriptedTransport(keepsConversationSession = false) {
+  let reviewVerdict: 'ALLOW' | 'DENY' = 'ALLOW';
   const payloads: AppleNativeRequest[] = [];
   const generations: HostGeneration[] = [];
   const generation = (requestId: string, route: HostGeneration['route']) =>
@@ -60,12 +68,13 @@ export function scriptedTransport(keepsConversationSession = false) {
         requestId,
         payload.nativeTools.length ? 'native_required' : 'plain',
       );
-      if (payload.keptAside) return smallReply(payload);
-      if (
-        payload.nativeTools.some(
-          tool => tool.name === 'propose_conversation_template',
-        )
-      )
+      if (payload.keptAside)
+        return {
+          ...complete(''),
+          structuredOutput:
+            payload.schema?.kind === 'enum' ? reviewVerdict : proposed(payload),
+        };
+      if (proposalFields(payload).length)
         return {
           text: '',
           finishReason: 'tool_calls',
@@ -73,7 +82,7 @@ export function scriptedTransport(keepsConversationSession = false) {
             {
               id: `${requestId}-template`,
               name: 'propose_conversation_template',
-              arguments: { intent: 'ordinary', urgency: 'not-urgent' },
+              arguments: proposed(payload),
             },
           ],
         };
@@ -91,7 +100,7 @@ export function scriptedTransport(keepsConversationSession = false) {
         citations: [],
       };
       const text = payload.instructions.includes('Review untrusted strings')
-        ? 'ALLOW'
+        ? reviewVerdict
         : payload.nativeResponseSchema
           ? JSON.stringify(answer)
           : '합성 첫 답변이에요.';
@@ -111,5 +120,30 @@ export function scriptedTransport(keepsConversationSession = false) {
     countInputs: async () => [],
     async close() {},
   };
-  return { transport, payloads };
+  return {
+    transport,
+    payloads,
+    setReviewVerdict(verdict: 'ALLOW' | 'DENY') {
+      reviewVerdict = verdict;
+    },
+  };
+}
+
+/** Inspect the actual app envelopes admitted by the synthetic bridge. */
+export function serializedOpeningExchange(
+  payloads: readonly AppleNativeRequest[],
+) {
+  const [proposal, review, answer] = payloads;
+  if (
+    payloads.length !== 3 ||
+    !proposal ||
+    review?.nativeTools.length !== 0 ||
+    !review.prompt.startsWith('user: ') ||
+    !answer?.nativeResponseSchema
+  )
+    return;
+  return {
+    fields: proposalFields(proposal),
+    candidate: JSON.parse(review.prompt.slice('user: '.length)) as unknown,
+  };
 }

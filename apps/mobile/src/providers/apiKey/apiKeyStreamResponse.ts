@@ -14,6 +14,7 @@ import type {
   ApiConnectionErrorKind,
   ApiHttpStreamTransport,
   ApiKeyStreamWire,
+  SelectedApiDocument,
 } from './apiKeyProviderTypes';
 import { createSseFrameReader, parseStreamJson } from './apiKeySse';
 import { nativeApiHttpStreamTransport } from './nativeApiHttpStream';
@@ -59,6 +60,7 @@ export function streamApiKeyResponse(
     streamTransport = nativeApiHttpStreamTransport,
   }: ApiKeyStreamOptions,
   wire: ApiKeyStreamWire,
+  document?: SelectedApiDocument,
 ): NonNullable<LanguageModelProvider['stream']> {
   const fail = (kind: Parameters<typeof providerErrorFor>[0]) =>
     providerFailure(providerErrorFor(kind, descriptor.displayName));
@@ -77,9 +79,15 @@ export function streamApiKeyResponse(
     const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
     const signal = linked.signal;
     // Only a watched reply has a call signal; its transport limits defer to the watchdog.
-    const transportOptions = execution?.callSignal
-      ? { watchedAnswer: true as const }
-      : undefined;
+    const transportOptions =
+      execution?.callSignal || execution?.onTransportDispatch
+        ? {
+            ...(execution.callSignal && { watchedAnswer: true as const }),
+            ...(execution.onTransportDispatch && {
+              onTransportDispatch: execution.onTransportDispatch,
+            }),
+          }
+        : undefined;
     const current = () => !signal?.aborted && credentialCurrent?.() !== false;
     try {
       if (!current()) throw new ApiConnectionError('cancelled');
@@ -108,7 +116,7 @@ export function streamApiKeyResponse(
         }
       };
       for await (const packet of streamTransport(
-        wire.request(key, modelId, request),
+        wire.request(key, modelId, request, document),
         signal,
         transportOptions,
       )) {

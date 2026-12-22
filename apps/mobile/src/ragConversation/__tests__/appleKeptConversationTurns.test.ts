@@ -54,10 +54,9 @@ test('the app keeps one session over a conversation and every small request of a
         payloads.length = 0;
         const { status } = await runAppleTurn(services, scenario, 1);
         expect(status).toBe('answer');
-        // The template choice, the first reply and its review stay on every turn.
+        // The template choice with the first reply, and its review, stay on every turn.
         expect(native.take().map(({ stage }) => stage)).toEqual([
           'template_choice',
-          'first_reply',
           'first_reply_review',
           'answer',
         ]);
@@ -71,7 +70,7 @@ test('the app keeps one session over a conversation and every small request of a
           'authoredMemorySpan',
         );
         if (scenario.liveTurn! > 1)
-          expect(payloads.filter(wire => wire.keptAside)).toHaveLength(3);
+          expect(payloads.filter(wire => wire.keptAside)).toHaveLength(2);
       }
       expect(sessions.size).toBe(1);
     });
