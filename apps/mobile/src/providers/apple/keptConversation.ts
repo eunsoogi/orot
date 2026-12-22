@@ -20,6 +20,9 @@ interface Kept {
   reply: ReadonlySet<string>;
 }
 
+/** Why one question is asked a second time. */
+export type KeptRetry = 'smaller' | 'other';
+
 export interface KeptAttempt {
   readonly wire: AppleNativeRequest;
   readonly session: string;
@@ -69,10 +72,13 @@ export function createKeptConversation(newSession: () => string) {
     answer(
       request: LanguageModelRequest,
       { id: conversation, unusedReplyFields }: ConversationInvocation,
-      /** Rebuild with only what an answer needs, after the window was full. */
-      lean = false,
+      /** `smaller` rebuilds with only what an answer needs, after the window was
+       * full. `other` asks the same session for something else than the lookup
+       * that its reply repeated. */
+      again?: KeptRetry,
     ): KeptAttempt | undefined {
-      const parts = keptAnswer(request, unusedReplyFields);
+      const parts = keptAnswer(request, unusedReplyFields, again === 'other');
+      const lean = again === 'smaller';
       const lookup = request.messages.some(m => m.role === 'tool');
       if (!parts) {
         // Such as a correction: its reply never enters the kept session.

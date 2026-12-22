@@ -37,7 +37,8 @@ export function keptAside(
   const tools = request.tools ?? [];
   const [tool] = tools;
   if (
-    request.conversationPrefix ||
+    // The lookup of a stopped answer keeps the mark of the answer it replaces.
+    (request.conversationPrefix && request.toolChoice !== 'required') ||
     request.responseFormat ||
     (tool && request.toolChoice !== 'required') ||
     request.messages.some(m => m.role !== 'system' && m.role !== 'user')

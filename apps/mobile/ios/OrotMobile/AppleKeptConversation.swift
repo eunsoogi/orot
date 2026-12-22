@@ -85,13 +85,13 @@ import Foundation
         }
 
         /// The SDK can keep generating blank JSON after a good start. End such an answer
-        /// early and ask once more.
+        /// early and ask once more, for `retry`: the same reply without its optional layout.
         private func answer(
-            _ history: [String], _ turn: String, schema: GenerationSchema, options: GenerationOptions,
+            _ history: [String], _ turn: String, schema: GenerationSchema, retry: GenerationSchema, options: GenerationOptions,
             snapshot: ((String) -> Bool)?,
         ) async throws -> String {
             let silence = AppleStreamSilence()
-            func attempt(watched: Bool) async throws -> String {
+            func attempt(_ schema: GenerationSchema, watched: Bool) async throws -> String {
                 try await generate(history) {
                     try await silence.run(watched: watched) {
                         try await AppleNativeToolSession.generate(
@@ -102,10 +102,10 @@ import Foundation
                 }
             }
             do {
-                return try await attempt(watched: snapshot != nil)
+                return try await attempt(schema, watched: snapshot != nil)
             } catch is AppleStreamSilence.Expired {
                 try await waitUntilIdle()
-                return try await attempt(watched: false)
+                return try await attempt(retry, watched: false)
             }
         }
 
@@ -125,8 +125,9 @@ import Foundation
         ) async throws -> [String: Any] {
             guard let id = kept["session"] as? String, let format = kept["base"] as? String,
                   let examples = kept["examples"] as? [[String]], let history = kept["history"] as? [String],
-                  let turn = request["prompt"] as? String
+                  let turn = request["prompt"] as? String, let retry = kept["retrySchema"] as? [String: Any]
             else { throw AppleNativeToolGeneration.failure("Kept session request was invalid.") }
+            let retrySchema = try GenerationSchema(root: AppleFoundationModelsCodec.schema(retry), dependencies: [])
             let use = try await slot.use(id)
             var keep = false
             defer { slot.finish(use, keep: keep) }
@@ -144,7 +145,7 @@ import Foundation
             options.toolCallingMode = nil
             do {
                 let text = try await held.answer(
-                    history, turn, schema: schema, options: options, snapshot: snapshot,
+                    history, turn, schema: schema, retry: retrySchema, options: options, snapshot: snapshot,
                 )
                 // Saved history replaces this turn's evidence and raw reply on the next turn.
                 held.hold(history)

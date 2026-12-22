@@ -4,7 +4,6 @@ import type {
   ToolCall,
   ToolDefinition,
 } from '@orot/model-runtime';
-import { withShortTexts } from './responseFormatText';
 import type { AppleNativeRequest, AppleNativeSchema } from './schema';
 
 type NativeTools = AppleNativeRequest['nativeTools'];
@@ -16,30 +15,37 @@ type NativeTools = AppleNativeRequest['nativeTools'];
 export const lookupRule =
   'type: "result" or "lookup". Use "result" for greetings, thanks, feelings, plans, small talk and everything the current evidence already answers. Use "lookup" only when the question asks for records, measurements, medicines, schedules or publications that the current evidence does not hold: {"type":"lookup","tool":"<tool name>","arguments":{...}}. The app runs that tool and asks the same question again with its result. Never repeat a lookup that already returned, and never state such facts from memory.';
 
-/** Tools this turn may still use. The local model can repeat one lookup, with the
- * same arguments and the same empty result, until the turn's budget is spent. A
- * second identical call therefore ends that tool for the turn. Another call with
- * other arguments, such as a corrected one, stays possible. */
-export function usefulTools(
-  tools: NativeTools,
-  messages: LanguageModelRequest['messages'],
-): NativeTools {
+/** Calls this turn already made twice with the same arguments. The local model can
+ * repeat one, with the same empty result, until the turn's budget is spent. */
+function repeatedCalls(messages: LanguageModelRequest['messages']) {
   const calls = messages.flatMap(message =>
-    message.role === 'assistant'
-      ? (message.toolCalls ?? []).map(call => ({
-          name: call.name,
-          key: JSON.stringify([call.name, call.arguments]),
-        }))
-      : [],
+    message.role === 'assistant' ? (message.toolCalls ?? []) : [],
   );
-  const repeated = new Set(
-    calls
-      .filter(({ key }, index) =>
-        calls.slice(0, index).some(earlier => earlier.key === key),
-      )
-      .map(({ name }) => name),
+  return calls.filter((call, index) =>
+    calls.slice(0, index).some(earlier => callKey(earlier) === callKey(call)),
   );
-  return tools.filter(({ name }) => !repeated.has(name));
+}
+
+const callKey = ({ name, arguments: args }: ToolCall) =>
+  JSON.stringify([name, args]);
+
+/** Whether a reply asks for the same lookup a third time. Every tool stays offered,
+ * so a lookup with other arguments is never held back. */
+export function repeatsLookup(
+  { messages }: LanguageModelRequest,
+  { toolCalls }: LanguageModelResponse,
+): boolean {
+  const repeated = repeatedCalls(messages).map(callKey);
+  return toolCalls.some(call => repeated.includes(callKey(call)));
+}
+
+/** The tools for asking again after such a reply. */
+export function otherTools(
+  tools: NativeTools,
+  { messages }: LanguageModelRequest,
+): NativeTools {
+  const repeated = repeatedCalls(messages).map(({ name }) => name);
+  return tools.filter(({ name }) => !repeated.includes(name));
 }
 
 /** The answer schema, or one lookup with exactly one tool's arguments. */
@@ -66,7 +72,7 @@ function lookupChoices(tools: NativeTools): AppleNativeSchema[] {
     properties: [
       { name: 'type', schema: only(`LookupType${index + 1}`, 'lookup') },
       { name: 'tool', schema: only(`LookupTool${index + 1}`, tool.name) },
-      { name: 'arguments', schema: withShortTexts(tool.parameters, true) },
+      { name: 'arguments', schema: tool.parameters },
     ].map(property => ({ ...property, optional: false })),
   }));
 }

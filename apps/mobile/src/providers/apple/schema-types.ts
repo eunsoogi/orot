@@ -4,7 +4,7 @@ export type AppleNativeSchema =
   | { readonly kind: 'number' | 'boolean' }
   | {
       readonly kind: 'string';
-      readonly guide?: 'visitIsoInstant' | 'shortText';
+      readonly guide?: 'visitIsoInstant';
     }
   | { readonly kind: 'integer'; readonly minimum?: number }
   | {
@@ -70,6 +70,8 @@ export interface AppleNativeRequest {
     /** Short finished exchanges in that format, as [question, answer]. */
     readonly examples: readonly (readonly [string, string])[];
     readonly history: readonly string[];
+    /** The reply to ask for after an answer that stopped growing. */
+    readonly retrySchema: AppleNativeSchema;
   };
   /** Run beside the conversation in this kept session, without its history. */
   readonly keptAside?: string;

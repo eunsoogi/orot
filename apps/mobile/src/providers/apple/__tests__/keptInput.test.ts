@@ -1,8 +1,8 @@
 import { historyInput, standingInput, turnInput } from '../keptInput';
 import {
   responseFormatLines,
-  withoutLongLists,
-  withShortTexts,
+  withBriefGuidance,
+  withoutLayout,
   withoutUnused,
 } from '../responseFormatText';
 import type { AppleNativeSchema } from '../schema-types';
@@ -53,7 +53,7 @@ test('history keeps every question, answer and summary', () => {
   expect(historyInput('app: plain note')).toEqual(['app: plain note']);
 });
 
-test('the format text is short and bounds only what is not the answer', () => {
+test('the format text is short and leaves every reply field open', () => {
   const text = { kind: 'string' } as const;
   const schema: AppleNativeSchema = {
     kind: 'object',
@@ -70,11 +70,11 @@ test('the format text is short and bounds only what is not the answer', () => {
         name: 'layout',
         schema: { kind: 'array', item: text },
         optional: false,
-        description: 'rule '.repeat(300),
+        description: `Start here. ${'More rules. '.repeat(300)}`,
       },
     ],
   };
-  const short = withShortTexts(withoutLongLists(schema));
+  const short = withBriefGuidance(schema);
   // Only an optional field can be unused; the reply itself always stays.
   expect(withoutUnused(short, ['note', 'answer'])).toMatchObject({
     properties: [{ name: 'answer' }, { name: 'layout' }],
@@ -82,14 +82,25 @@ test('the format text is short and bounds only what is not the answer', () => {
   expect(short).toMatchObject({
     properties: [
       { schema: { kind: 'string' } },
-      { schema: { kind: 'string', guide: 'shortText' } },
+      { schema: { kind: 'string' } },
+      { schema: { kind: 'array', item: { kind: 'string' } } },
+    ],
+  });
+  // Every field stays as open as it is for other models.
+  expect(JSON.stringify(short)).not.toMatch(/guide|maximumElements/);
+  const [answer, note, layout] = responseFormatLines(short);
+  expect(answer).toBe('answer: string');
+  expect(note).toBe('note (optional): string. copy one sentence.');
+  expect(layout).toMatch(
+    /^layout: list of string[.] Use \[\] .*[.] Start here[.] .*[.]$/,
+  );
+  expect(layout!.length).toBeLessThan(1_100);
+  // Only the second try, after an answer that began a layout and stopped, is text.
+  expect(withoutLayout(schema)).toMatchObject({
+    properties: [
+      { schema: { kind: 'string' } },
+      { schema: { kind: 'string' } },
       { schema: { kind: 'array', maximumElements: 0 } },
     ],
   });
-  expect(short).not.toHaveProperty('properties.0.schema.guide');
-  expect(responseFormatLines(short)).toEqual([
-    'answer: string',
-    'note (optional, almost always left out): string. copy one sentence.',
-    'layout: list of string. Leave it empty.',
-  ]);
 });

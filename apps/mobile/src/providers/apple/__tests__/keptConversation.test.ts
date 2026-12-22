@@ -88,29 +88,27 @@ test('looks evidence up in the same session, which then forgets it', async () =>
   expect(kept.read(3)).not.toContain('synthetic evidence');
 });
 
-test('a lookup repeated with the same arguments is not offered again', async () => {
+test('a third identical lookup asks again, and every tool stays offered', async () => {
   const kept = await afterFirstTurn();
-  const ask = (...queries: string[]) => {
-    const request = conversationRequest([first], second.question);
-    const calls = queries.flatMap((query, index) => [
-      {
-        role: 'assistant' as const,
-        content: '',
-        toolCalls: [{ ...call, id: `${index}`, arguments: { query } }],
-      },
-      { role: 'tool' as const, toolCallId: `${index}`, result: { facts: [] } },
-    ]);
-    const messages = [...request.messages, ...calls];
-    return kept.send({ ...request, messages }, lookup);
-  };
-  await ask();
-  await ask('x');
-  await ask('x', 'corrected');
-  await ask('x', 'corrected', 'x');
+  const request = conversationRequest([first], second.question);
+  const calls = ['0', '1'].flatMap(id => [
+    {
+      role: 'assistant' as const,
+      content: '',
+      toolCalls: [{ ...call, id }],
+    },
+    { role: 'tool' as const, toolCallId: id, result: { facts: [] } },
+  ]);
+  await kept.send(request, lookup);
+  const repeated = { ...request, messages: [...request.messages, ...calls] };
+  const packets = await kept.stream(repeated, [], lookup, reply('no record'));
+  expect(packets).toEqual([
+    { type: 'completed', response: reply('no record') },
+  ]);
   const offered = kept.wires
     .slice(1)
     .map(wire => JSON.stringify(wire.nativeResponseSchema).includes(call.name));
-  expect(offered).toEqual([true, true, true, false]);
+  expect(offered).toEqual([true, true, false]);
   // The session itself is unchanged, so it still reuses what it has read.
   expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
 });
@@ -123,6 +121,8 @@ test('an answer the app stopped can still look its evidence up', async () => {
   ).rejects.toBeDefined();
   const response = await kept.send(
     {
+      ...stopped,
+      responseFormat: undefined,
       messages: [
         { role: 'system', content: 'Choose one tool.' },
         { role: 'user', content: second.question },

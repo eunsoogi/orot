@@ -52,10 +52,6 @@ func appleInstructionsForRegisteredTools(
                 guard let rawGuide = value["guide"] else {
                     return DynamicGenerationSchema(type: String.self)
                 }
-                if rawGuide as? String == "shortText" {
-                    // Bounds a field that the model can otherwise extend until the window is full.
-                    return try DynamicGenerationSchema(type: String.self, guides: [.pattern(Regex(".{0,160}"))])
-                }
                 guard rawGuide as? String == "visitIsoInstant" else { throw schemaError() }
                 let instant = try Regex(#"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.][0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$"#)
                 return DynamicGenerationSchema(type: String.self, guides: [.pattern(instant)])

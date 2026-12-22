@@ -2,15 +2,48 @@ import type { AppleNativeSchema } from './schema-types';
 
 /** Guidance that would take a large part of the small local window. */
 const LONG_GUIDANCE = 1_000;
+const BRIEF_GUIDANCE = 700;
+/** The shared layout guidance says the same. Without it the local model starts
+ * a layout for small talk and then writes blank output until the window is full. */
+const plainFirst =
+  'Use [] when plain prose is best or when unsure, as in small talk.';
 
-/** An optional list whose guidance is too long to read is left empty instead.
- * This is the native layout list: about 1,400 tokens of rules, for which the
- * local model has not returned a valid layout. The text answer always remains. */
-export function withoutLongLists(schema: AppleNativeSchema): AppleNativeSchema {
+/** Long field guidance keeps its leading sentences, which say what the field is
+ * and how to start it. The native layout list has about 1,400 tokens of rules,
+ * which would leave no room for saved history. The field, its type and the
+ * app's validation of its value stay the same as for every other model. */
+export function withBriefGuidance(
+  schema: AppleNativeSchema,
+): AppleNativeSchema {
   if (schema.kind === 'array')
-    return { ...schema, item: withoutLongLists(schema.item) };
+    return { ...schema, item: withBriefGuidance(schema.item) };
   if (schema.kind === 'union')
-    return { ...schema, choices: schema.choices.map(withoutLongLists) };
+    return { ...schema, choices: schema.choices.map(withBriefGuidance) };
+  if (schema.kind !== 'object') return schema;
+  return {
+    ...schema,
+    properties: schema.properties.map(property => ({
+      ...property,
+      ...(property.description && {
+        description: leadingSentences(property.description),
+      }),
+      schema: withBriefGuidance(property.schema),
+    })),
+  };
+}
+
+function leadingSentences(text: string) {
+  if (text.length <= LONG_GUIDANCE) return text;
+  const end = text.lastIndexOf('. ', BRIEF_GUIDANCE);
+  return `${plainFirst} ${text.slice(0, end < 0 ? BRIEF_GUIDANCE : end + 1)}`;
+}
+
+/** The same reply with its optional layout list empty. It is only for asking again
+ * after an answer that began a layout and then wrote nothing more. The app shows
+ * the text alone for every layout that is not complete, whichever model wrote it. */
+export function withoutLayout(schema: AppleNativeSchema): AppleNativeSchema {
+  if (schema.kind === 'union')
+    return { ...schema, choices: schema.choices.map(withoutLayout) };
   if (schema.kind !== 'object') return schema;
   return {
     ...schema,
@@ -18,12 +51,8 @@ export function withoutLongLists(schema: AppleNativeSchema): AppleNativeSchema {
       property.schema.kind === 'array' &&
       !property.schema.minimumElements &&
       (property.description?.length ?? 0) > LONG_GUIDANCE
-        ? {
-            ...property,
-            description: 'Leave it empty.',
-            schema: { ...property.schema, maximumElements: 0 },
-          }
-        : { ...property, schema: withoutLongLists(property.schema) },
+        ? { ...property, schema: { ...property.schema, maximumElements: 0 } }
+        : { ...property, schema: withoutLayout(property.schema) },
     ),
   };
 }
@@ -51,40 +80,6 @@ export function withoutUnused(
   };
 }
 
-/** Bound the texts a reply does not show as its answer: optional fields and, with
- * `all`, lookup arguments. The local model can otherwise extend one of them until
- * the window is full. The required answer text keeps its own length. */
-export function withShortTexts(
-  schema: AppleNativeSchema,
-  all = false,
-): AppleNativeSchema {
-  switch (schema.kind) {
-    case 'string':
-      return all && !schema.guide ? { ...schema, guide: 'shortText' } : schema;
-    case 'array':
-      return { ...schema, item: withShortTexts(schema.item, all) };
-    case 'union':
-      return {
-        ...schema,
-        choices: schema.choices.map(choice => withShortTexts(choice, all)),
-      };
-    case 'object':
-      return {
-        ...schema,
-        properties: schema.properties.map(property => ({
-          ...property,
-          schema: withShortTexts(property.schema, all || property.optional),
-        })),
-      };
-    default:
-      return schema;
-  }
-}
-
-// Without the full schema in the prompt the local model otherwise fills every
-// optional field, often with invented text.
-const optionalNote = ' (optional, almost always left out)';
-
 /** The response format as one line per field. A kept session reads these lines
  * once, before the conversation. Guided generation still enforces the full
  * schema of every request, so limits and allowed IDs are not repeated here. */
@@ -98,7 +93,7 @@ export function responseFormatLines(
       const child = property.schema;
       const nested = child.kind === 'object' || child.kind === 'union';
       const line =
-        `${at}${property.optional ? optionalNote : ''}: ${typeText(child)}` +
+        `${at}${property.optional ? ' (optional)' : ''}: ${typeText(child)}` +
         (property.description
           ? `. ${property.description.replace(/^Optional: /, '')}`
           : '');

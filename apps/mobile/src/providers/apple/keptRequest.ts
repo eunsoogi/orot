@@ -8,15 +8,15 @@ import {
   turnInput,
   type StandingInput,
 } from './keptInput';
-import { answerOrLookup, lookupRule, usefulTools } from './keptLookup';
+import { answerOrLookup, lookupRule, otherTools } from './keptLookup';
 import {
   responseExample,
   responseFormatLines,
-  withoutLongLists,
   withoutUnused,
-  withShortTexts,
+  withBriefGuidance,
+  withoutLayout,
 } from './responseFormatText';
-import type { AppleNativeRequest } from './schema';
+import type { AppleNativeRequest, AppleNativeSchema } from './schema';
 import { serializeAppleRequest } from './serializeRequest';
 
 /** What a kept session reads once, after its instructions and tools. */
@@ -54,6 +54,8 @@ const formatChange =
 export function keptAnswer(
   request: LanguageModelRequest,
   unusedReplyFields: readonly string[] = [],
+  /** Asked again because the reply only repeated a lookup. */
+  afterRepeat = false,
 ): KeptAnswer | undefined {
   const prefix = request.conversationPrefix;
   if (!prefix || !request.responseFormat || request.toolChoice === 'required')
@@ -61,7 +63,7 @@ export function keptAnswer(
   // Declarations stay in the session even when this answer may not use them.
   const wire = serializeAppleRequest({ ...request, toolChoice: undefined });
   if (!wire.nativeResponseSchema) return;
-  const schema = withShortTexts(withoutLongLists(wire.nativeResponseSchema));
+  const schema = withBriefGuidance(wire.nativeResponseSchema);
   const blocks = prefix.hasHistory ? (prefix.historyBlocks ?? 1) : 0;
   const end = request.messages.flatMap((message, index) =>
     message.role === 'system' ? [] : [index],
@@ -81,15 +83,18 @@ export function keptAnswer(
     wire(session, base) {
       const input = turnInput(turn, base.standing);
       if (!input) return;
+      const tools =
+        request.toolChoice === 'none'
+          ? []
+          : afterRepeat
+            ? otherTools(wire.nativeTools, request)
+            : wire.nativeTools;
+      const replySchema = (answer: AppleNativeSchema) =>
+        answerOrLookup(withoutUnused(answer, unusedReplyFields), tools);
       const added = formatLines.filter(line => !base.format.includes(line));
       return {
         ...wire,
-        nativeResponseSchema: answerOrLookup(
-          withoutUnused(schema, unusedReplyFields),
-          request.toolChoice === 'none'
-            ? []
-            : usefulTools(wire.nativeTools, request.messages),
-        ),
+        nativeResponseSchema: replySchema(schema),
         // The prompt already has the lookup and its result as text.
         nativeToolCalls: [],
         nativeToolResults: [],
@@ -111,6 +116,9 @@ export function keptAnswer(
             JSON.stringify(responseExample(schema, answer)),
           ]),
           history: history.flatMap(historyInput),
+          retrySchema: replySchema(
+            withBriefGuidance(withoutLayout(wire.nativeResponseSchema!)),
+          ),
         },
       };
     },

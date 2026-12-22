@@ -7,9 +7,13 @@ import type {
   AppleFoundationModelsNativeBridge,
   AppleNativeStreamPacket,
 } from '@orot/provider-apple';
-import { createKeptConversation, type KeptAttempt } from './keptConversation';
+import {
+  createKeptConversation,
+  type KeptAttempt,
+  type KeptRetry,
+} from './keptConversation';
 import { keptAside } from './keptAside';
-import { isAnswerText, readLookup } from './keptLookup';
+import { isAnswerText, readLookup, repeatsLookup } from './keptLookup';
 import type { AppleNativeRequest } from './schema';
 
 interface KeptTransport {
@@ -66,11 +70,11 @@ export function keepAppleConversation(
     request: LanguageModelRequest,
     conversation: AppleConversationInvocation,
     window?: number,
-    lean = false,
+    again?: KeptRetry,
   ): KeptAttempt | undefined {
     const attempt =
       window === undefined
-        ? kept.answer(request, conversation, lean)
+        ? kept.answer(request, conversation, again)
         : undefined;
     if (!attempt) release();
     return attempt;
@@ -92,14 +96,15 @@ export function keepAppleConversation(
     native.release();
   }
 
-  /** False when the caller should ask once more in a smaller session, which a
-   * `last` attempt never asks for. */
+  /** Returns why the caller should ask once more, which a `last` attempt never
+   * asks for. */
   async function* streamed(
+    request: LanguageModelRequest,
     attempt: KeptAttempt,
     requestId: string,
     cancel?: () => void,
     last = false,
-  ): AsyncGenerator<AppleNativeStreamPacket, boolean> {
+  ): AsyncGenerator<AppleNativeStreamPacket, KeptRetry | undefined> {
     let outcome: LanguageModelResponse | 'stopped' | undefined = 'stopped';
     let shown = false;
     try {
@@ -112,6 +117,7 @@ export function keepAppleConversation(
           outcome = undefined;
           outcome = readLookup(packet.response, requestId);
           attempt.settle(outcome);
+          if (!last && repeatsLookup(request, outcome)) return 'other';
           yield { type: 'completed', response: outcome };
         } else if (packet.type === 'snapshot') {
           // A lookup is not answer text, and neither is an undecided reply.
@@ -125,14 +131,13 @@ export function keepAppleConversation(
             !last &&
             needsNewSession(attempt, packet.code, shown)
           )
-            return false;
+            return 'smaller';
           yield packet;
         }
       }
     } finally {
       attempt.settle(outcome);
     }
-    return true;
   }
 
   return {
@@ -151,8 +156,9 @@ export function keepAppleConversation(
         return (
           (await aside(request, requestId, conversation)) ?? (await plain())
         );
-      for (const lean of [false, true]) {
-        const attempt = answer(request, conversation, window, lean);
+      let again: KeptRetry | undefined;
+      for (const last of [false, true]) {
+        const attempt = answer(request, conversation, window, again);
         if (!attempt) break;
         try {
           const response = readLookup(
@@ -160,11 +166,13 @@ export function keepAppleConversation(
             requestId,
           );
           attempt.settle(response);
-          return response;
+          if (last || !repeatsLookup(request, response)) return response;
+          again = 'other';
         } catch (error) {
           const code = codeOf(error);
           attempt.settle(code.endsWith('CANCELLED') ? 'stopped' : undefined);
-          if (lean || !needsNewSession(attempt, code)) throw error;
+          if (last || !needsNewSession(attempt, code)) throw error;
+          again = 'smaller';
         }
       }
       return plain();
@@ -180,9 +188,10 @@ export function keepAppleConversation(
       }
       const attempt = answer(request, conversation, window);
       if (!attempt) return yield* plain();
-      if (yield* streamed(attempt, requestId, cancel)) return;
-      const smaller = answer(request, conversation, window, true)!;
-      yield* streamed(smaller, requestId, cancel, true);
+      const again = yield* streamed(request, attempt, requestId, cancel);
+      if (!again) return;
+      const second = answer(request, conversation, window, again)!;
+      yield* streamed(request, second, requestId, cancel, true);
     },
     releaseConversation: release,
   };
