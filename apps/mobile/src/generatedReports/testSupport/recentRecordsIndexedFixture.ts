@@ -198,6 +198,10 @@ export async function seedMixedRecentRecordsDataset(count: number) {
        FROM seq`,
       [perKind],
     );
+    // Every summary covers a symptom period, so its deletion check runs.
+    await tx.execute(
+      "INSERT INTO symptom_summary_periods SELECT id, 'symptoms', '0', '9' FROM symptom_summary_runs",
+    );
   });
 
   await settleAllRecentCatalogIndexes(fixture.database);

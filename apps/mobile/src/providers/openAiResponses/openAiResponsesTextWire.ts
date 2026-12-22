@@ -9,12 +9,17 @@ import {
   usageFrom,
 } from '../apiKey/wireJson';
 import { incompleteResponsesFailure } from './openAiResponsesTerminal';
+import {
+  createFinishedResponsesItems,
+  decodeResponsesFunctionCall,
+  responsesOutputLimit,
+  responsesTextLimit as textLimit,
+} from './openAiResponsesFunctionCalls';
 import { isResponsesCatalogModelId } from './openAiResponsesIdentity';
 
 const endpoint = 'https://api.openai.com/v1/responses';
 const invalid = () => new ApiConnectionError('invalid-request');
 const bad = () => new ApiConnectionError('malformed');
-const textLimit = 200_000;
 
 /** A stateless public Responses exchange. Only local function definitions,
  * stock approved tool results and text can cross this transport. */
@@ -109,6 +114,7 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
     let id: string | undefined;
     let done: Record<string, unknown> | undefined;
     let visible = 0;
+    const finished = createFinishedResponsesItems();
     return {
       push(raw) {
         if (!isRecord(raw) || typeof raw.type !== 'string' || done) throw bad();
@@ -140,6 +146,8 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
             done = response;
           }
         }
+        if (raw.type === 'response.output_item.done' && id)
+          finished.record(raw);
         if (raw.type === 'response.output_text.delta') {
           if (!id || typeof raw.delta !== 'string') throw bad();
           visible += raw.delta.length;
@@ -152,39 +160,25 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
         if (!done) return undefined;
         if (done.status === 'incomplete')
           return incompleteResponsesFailure(done);
-        if (!Array.isArray(done.output) || done.output.length > 128)
+        if (
+          !Array.isArray(done.output) ||
+          done.output.length > responsesOutputLimit
+        )
           throw bad();
         const toolCalls: ToolCall[] = [];
         let unphasedText = '';
         let finalText: string | undefined;
         let textSize = 0;
         let refused = false;
-        for (const item of done.output) {
+        for (const [index, item] of done.output.entries()) {
           if (!isRecord(item)) throw bad();
           if (item.type === 'reasoning') continue;
           if (item.type === 'function_call') {
-            if (
-              item.status !== 'completed' ||
-              typeof item.call_id !== 'string' ||
-              !item.call_id ||
-              typeof item.name !== 'string' ||
-              !request.tools?.some(tool => tool.name === item.name) ||
-              typeof item.arguments !== 'string' ||
-              item.arguments.length > textLimit
-            )
-              throw bad();
-            let args: unknown;
-            try {
-              args = JSON.parse(item.arguments);
-            } catch {
-              throw bad();
-            }
-            if (!isJsonObject(args)) throw bad();
-            toolCalls.push({
-              id: item.call_id,
-              name: item.name,
-              arguments: args,
-            });
+            toolCalls.push(
+              decodeResponsesFunctionCall(item, request, () =>
+                finished.proveCompleted(item, index),
+              ),
+            );
           } else if (
             item.type === 'message' &&
             item.role === 'assistant' &&

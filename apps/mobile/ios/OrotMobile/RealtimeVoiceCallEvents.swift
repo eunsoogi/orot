@@ -32,12 +32,12 @@ extension RealtimeVoiceCall {
     func receive(_ event: [String: Any]) {
         guard id != nil, let type = event["type"] as? String else { return }
         if type == "session.input_transcript.delta" || type == "session.output_transcript.delta",
-           let call = id, let session = liveSessionID, let epoch = liveSocketEpoch,
-           ready, !paused, token != nil, foreground(), liveIsCurrent()
+           let call = id, let session = liveSessionID, let epoch = liveSocketEpoch
         {
+            // Saving follows only the exact call. Mute and app switches limit the live display alone.
             let owner = LiveObservedCaptionBuffer.Owner(call: call, session: session, epoch: epoch)
             observedCaptions.append(event, owner: owner)
-            if let line = observedCaptions.displayEvent(event, owner: owner) {
+            if ready, !paused, token != nil, foreground(), liveIsCurrent(), let line = observedCaptions.displayEvent(event, owner: owner) {
                 emit("VoiceRealtimeTranscript", line)
             }
         }

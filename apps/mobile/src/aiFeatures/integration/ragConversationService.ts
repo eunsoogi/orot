@@ -94,6 +94,7 @@ export function createRagConversationService(
           messages: previousMessages,
           session: observer?.retentionSession,
           retainedHistory: observer?.retainedHistory,
+          retainedVoiceCallIds: observer?.retainedVoiceCallIds,
           data,
           registry,
           signal,

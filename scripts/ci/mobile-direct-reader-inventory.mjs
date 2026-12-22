@@ -117,6 +117,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'fs-read',
   },
   {
+    path: 'apps/mobile/src/storage/__tests__/conversationSessionListMaintenance.sqlite.test.tsx',
+    kind: 'helper',
+  },
+  {
     path: 'apps/mobile/src/storage/__tests__/overviewReadTrace.sqlite.test.ts',
     kind: 'fs-read',
   },
