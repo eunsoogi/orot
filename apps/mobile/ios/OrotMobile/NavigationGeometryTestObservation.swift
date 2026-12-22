@@ -6,7 +6,7 @@
         /// Returns the active app window and root safe area without reading route or screen content.
         static func snapshot(identity: ((NSObject) -> String)? = nil) -> [String: Any] {
             precondition(Thread.isMainThread)
-            guard let identity else { return OverviewWidgetDragTestObservation.include(in: geometrySnapshot(identity: nil)) }
+            guard let identity else { return geometrySnapshot(identity: nil) }
             // A nil focus does not imply VoiceOver is disabled. Sample the app-side public flag separately.
             let running = UIAccessibility.isVoiceOverRunning
             let readAtMs = Date().timeIntervalSince1970 * 1000
@@ -14,7 +14,7 @@
             result["appVoiceOver"] = voiceOverState(running: running, readAtMs: readAtMs)
             // The main-thread precondition above also guards this opt-in UIKit sample.
             result["dockControls"] = MainActor.assumeIsolated { NavigationControlGeometryObservation.snapshot(identity: identity) }
-            return OverviewWidgetDragTestObservation.include(in: result)
+            return result
         }
 
         /// A fixed metadata schema prevents the diagnostic channel from accepting focused content.
