@@ -50,7 +50,7 @@ extension SavedDocumentNavigationUITests {
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
-        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try importCatalogPhoto(app)
         let destination = UITestConditions.element(app, "records-open-imported-medical-documents")
