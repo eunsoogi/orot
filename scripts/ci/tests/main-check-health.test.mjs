@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NARROWABLE_CHECKS, resolveCheckScopes } from '../check-scope.mjs';
-import * as module from '../main-check-health.mjs';
+import { mainCheckHealth } from '../main-check-health.mjs';
+import { MAX_RUNS_READ } from '../main-run-history.mjs';
 
-const { mainCheckHealth } = module;
 const REPO = 'eunsoogi/orot';
 const NAMES = Object.values(NARROWABLE_CHECKS);
 const POLICY = NARROWABLE_CHECKS.policy;
@@ -103,7 +103,7 @@ test('skipped runs keep a proven pass, with few requests', async () => {
 });
 
 test('a check that needs too many runs is unavailable without affecting the others', async () => {
-  const limit = module.MAX_RUNS_READ;
+  const limit = MAX_RUNS_READ;
   assert.equal((await only([pass, ...pushes(2, limit - 1)], SWIFT)).healthy, true);
   for (const count of [limit, 150]) {
     const { state, calls } = await health([pass, ...pushes(2, count)]);

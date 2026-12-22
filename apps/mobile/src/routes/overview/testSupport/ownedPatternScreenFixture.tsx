@@ -10,6 +10,12 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
+import { AiFeatureFlow } from '../../../aiFeatures/integration/AiFeatureFlow';
+import type { AiFeatureRouteName } from '../../../aiFeatures/integration/aiFeatureNavigation';
+import { AiFeatureSharedNavigationStateProvider } from '../../../aiFeatures/integration/AiFeatureSharedNavigationState';
+import { NavigationRouteAdapter } from '../../../navigation/NavigationRouteAdapter';
+import { appContentLayoutOwner } from '../../../navigation/appContentLayoutPolicy';
+import { createNavigationController } from '../../../navigation/navigationController';
 import { createAiFeatureServices } from '../../../aiFeatures/integration/featureServices';
 import { createHealthPatternFeatures } from '../../../aiFeatures/integration/healthPatternFeatures';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -40,6 +46,15 @@ const foreground = (listener: (visible: boolean) => void) => {
   listener(true);
   return () => {};
 };
+/** Either the owned screen with a stand-in source opener, or the pushed route
+ * with the production navigation, visibility and in-place source sheet. */
+type PatternHost =
+  | 'pushed-route'
+  | {
+      isSelected: () => boolean;
+      open: (lease: PersonalSourceLease) => boolean;
+      ownsRoute?: () => boolean;
+    };
 type ModelBinding = (store: ReturnType<typeof useConversationSessions>) => void;
 function RootModel({ bind }: { bind: ModelBinding }) {
   const store = useConversationSessions();
@@ -139,12 +154,9 @@ export function ownedPatternScreenFixture() {
     async mount(
       mode: 'empty' | PatternRecords,
       segments = 2,
-      source?: {
-        isSelected: () => boolean;
-        open: (lease: PersonalSourceLease) => boolean;
-        ownsRoute?: () => boolean;
-      },
+      host?: PatternHost,
     ) {
+      const source = host === 'pushed-route' ? undefined : host;
       const now = new Date();
       await prepareBorrowedDatabase(db.database);
       if (mode !== 'empty')
@@ -156,23 +168,24 @@ export function ownedPatternScreenFixture() {
       bindCanonicalEvidenceOwner(() => db.database);
       let next = 0;
       const binding = Promise.withResolvers<Parameters<ModelBinding>[0]>();
-      ({ unmount: dispose } = await render(
+      const options = {
+        continuousSession: async () => ({
+          id: sid,
+          version: 0,
+          model,
+          updatedAt: now.toISOString(),
+        }),
+        retention: createConversationSessionRetention({
+          openStorage: async () => storage,
+          createId: () => 'pattern-mounted-' + ++next,
+          now: () => now.toISOString(),
+        }),
+        restoreSession: async () => [],
+      };
+      const direct = (
         <ConversationSessionsProvider
           subscribeRootConversationVisibility={foreground}
-          options={{
-            continuousSession: async () => ({
-              id: sid,
-              version: 0,
-              model,
-              updatedAt: now.toISOString(),
-            }),
-            retention: createConversationSessionRetention({
-              openStorage: async () => storage,
-              createId: () => 'pattern-mounted-' + ++next,
-              now: () => now.toISOString(),
-            }),
-            restoreSession: async () => [],
-          }}
+          options={options}
         >
           <RootModel bind={binding.resolve} />
           <PersonalToolSourceRoute.Provider value={source?.open ?? null}>
@@ -188,7 +201,38 @@ export function ownedPatternScreenFixture() {
               onOpenSource={() => {}}
             />
           </PersonalToolSourceRoute.Provider>
-        </ConversationSessionsProvider>,
+        </ConversationSessionsProvider>
+      );
+      const pushed = () => {
+        const navigation =
+          createNavigationController<AiFeatureRouteName>('entry');
+        navigation.push('overview-health-summary');
+        return (
+          <AiFeatureSharedNavigationStateProvider
+            conversationSessionOptions={options}
+            subscribeRootConversationVisibility={foreground}
+          >
+            <RootModel bind={binding.resolve} />
+            <NavigationRouteAdapter
+              controller={navigation}
+              contentLayoutOwner={appContentLayoutOwner}
+            >
+              {actions =>
+                actions.route.name === 'entry' ? null : (
+                  <AiFeatureFlow
+                    consent={consent}
+                    navigation={actions}
+                    onOpenArticle={() => {}}
+                    services={services}
+                  />
+                )
+              }
+            </NavigationRouteAdapter>
+          </AiFeatureSharedNavigationStateProvider>
+        );
+      };
+      ({ unmount: dispose } = await render(
+        host === 'pushed-route' ? pushed() : direct,
       ));
       const store = await binding.promise;
       await act(() => store.synchronizeModel());
