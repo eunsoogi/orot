@@ -1,7 +1,8 @@
 import type { SqlDatabase } from '@orot/storage';
 
-// What storage removes a shown report with, read once after display:
-// - its cited source records (conversationRecordGuards) and saved periods
+// What can change a shown report, read once after display:
+// - its cited source records (conversationRecordGuards), whose deletion
+//   closes it to new use but keeps its text, and saved periods
 //   (conversationPeriodGuards);
 // - a cited Summary run (conversation_summary_removed), reported by the
 //   committing transaction as `details.summaryIds`;

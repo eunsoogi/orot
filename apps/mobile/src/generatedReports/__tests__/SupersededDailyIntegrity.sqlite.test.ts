@@ -192,7 +192,10 @@ test.each(cases)(
           'health_observation',
           candidate.lineage[0]!.localId,
         );
-        expect(await find()).toBeUndefined();
+        expect(await find()).toBeDefined();
+        expect(await read()).toEqual(original);
+        expect(unopened).not.toHaveBeenCalled();
+        return;
       } else if (scenario === 'retired owner') {
         owner = false;
       } else if (scenario === 'different database') {

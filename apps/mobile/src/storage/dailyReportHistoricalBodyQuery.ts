@@ -4,8 +4,8 @@ import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 export const dailyReportHistoricalBodies = 'daily_report_historical_bodies';
 
 /** One positive receipt serves exact Records catalog eligibility and body
- * reading: the run was only replaced or its sources were only edited, and no
- * deletion removed its day. The older receipt, issued for a narrower set of
+ * reading: the run was only replaced or its records were edited or deleted,
+ * and its day was not deleted. The older receipt, issued for a narrower set of
  * inputs, still serves runs saved before the first one existed. It is not a
  * live-source or deletion authorization. */
 export const historicalDailyBodyVisible = `(${reportSourceEdited('generated_summary', 'r.id')} AND EXISTS (

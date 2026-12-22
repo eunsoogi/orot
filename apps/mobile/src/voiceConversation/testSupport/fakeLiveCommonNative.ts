@@ -1,7 +1,13 @@
 import { act, waitFor } from '@testing-library/react-native';
-import { AppState, DeviceEventEmitter } from 'react-native';
+import { AppState } from 'react-native';
+import { emitFakeLiveCommonBatch } from './fakeLiveCommonEvents';
 import type { AppStateStatus } from 'react-native';
 import type { LiveCommonRegistration } from '../nativeLiveCommonConversation';
+export {
+  emitFakeLiveCommonBatch,
+  emitFakeLiveReadyBatch,
+  emitFakeLiveSystemCall,
+} from './fakeLiveCommonEvents';
 export const witness = {
   backendModel: 'gpt-6-sol',
   credentialEpoch: 'c'.repeat(64),
@@ -59,35 +65,6 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
         settle ? settle() : true,
     ),
   };
-}
-export function emitFakeLiveCommonBatch(
-  callId: string,
-  registration: LiveCommonRegistration,
-  challengeId: string,
-  sessionId = 'native-session',
-  callSocketEpoch = 'native-socket',
-) {
-  const owner = {
-    callId,
-    sessionId,
-    socketEpoch: 'native-socket',
-    delegationId: 'delegation-' + challengeId,
-    responseId: 'response-' + challengeId,
-  };
-  DeviceEventEmitter.emit('VoiceRealtimeCommonToolBatch', {
-    owner,
-    manifestRevision: registration.manifestRevision,
-    calls: [
-      {
-        ...owner,
-        socketEpoch: callSocketEpoch,
-        name: 'local-health-context',
-        challengeId,
-        toolCallId: 'tool-' + challengeId,
-        args: '{"topics":["measurements"],"days":7}',
-      },
-    ],
-  });
 }
 export async function assertFakeLiveCommonSuccessor(input: {
   mode: 'successor-before-promise' | 'successor-revoked' | 'predecessor-failed';
@@ -225,24 +202,4 @@ export async function assertBackgroundOwnedTool(input: {
   ]);
   expect(native.openLiveCall).toHaveBeenCalledTimes(1);
   expect(native.closeLiveCall).not.toHaveBeenCalled();
-}
-
-export function emitFakeLiveReadyBatch(
-  callId: string,
-  registration: LiveCommonRegistration,
-  challenge: string,
-) {
-  DeviceEventEmitter.emit('VoiceRealtimeState', { callId, phase: 'listening' });
-  DeviceEventEmitter.emit('VoiceRealtimeCommonToolsReady', {
-    callId,
-    sessionId: 'native-session',
-    socketEpoch: 'native-socket',
-    registration,
-  });
-  emitFakeLiveCommonBatch(callId, registration, challenge);
-}
-
-/** Delivers native's activation witness for one specific synthetic call. */
-export function emitFakeLiveSystemCall(callId: string, active: boolean) {
-  DeviceEventEmitter.emit('VoiceRealtimeSystemCall', { callId, active });
 }

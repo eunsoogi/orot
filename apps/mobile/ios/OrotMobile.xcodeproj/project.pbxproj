@@ -81,6 +81,7 @@
 		234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */; };
 		6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */; };
 		4D7F2AA3B90A1905AA3B99E6 /* LiveCommonToolCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0927D437A89449E223DA7BE /* LiveCommonToolCatalog.swift */; };
+		4D7F2AA3B90A1905AA3B99E7 /* LiveCommonSaveCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0927D437A89449E223DA7BF /* LiveCommonSaveCatalog.swift */; };
 		A9BB0000000000000000000A /* LiveStockHealthAttestation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */; };
 		80BE500D5D2A5F8E8E9ED496 /* LiveCanonicalContextV3Transport.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED0D92502965599D8B8C1E24 /* LiveCanonicalContextV3Transport.swift */; };
 		35D7EC75B09954A789162479 /* LiveConversationToolsSettingsWitness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60F5E8C119FD52DBA1F31C1B /* LiveConversationToolsSettingsWitness.swift */; };
@@ -729,6 +730,7 @@
 		C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/VoiceRealtimeCommonV3Bridge.swift; sourceTree = "<group>"; };
 		ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCommonV3SourcePins.swift; sourceTree = "<group>"; };
 		B0927D437A89449E223DA7BE /* LiveCommonToolCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCommonToolCatalog.swift; sourceTree = "<group>"; };
+		B0927D437A89449E223DA7BF /* LiveCommonSaveCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCommonSaveCatalog.swift; sourceTree = "<group>"; };
 		A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveStockHealthAttestation.swift; sourceTree = "<group>"; };
 		ED0D92502965599D8B8C1E24 /* LiveCanonicalContextV3Transport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveCanonicalContextV3Transport.swift; sourceTree = "<group>"; };
 		60F5E8C119FD52DBA1F31C1B /* LiveConversationToolsSettingsWitness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrotMobile/LiveConversationToolsSettingsWitness.swift; sourceTree = "<group>"; };
@@ -1350,6 +1352,7 @@
 				C344C90C9A215AE48D8CFF70 /* VoiceRealtimeCommonV3Bridge.swift */,
 				ED8F2DE1F8945BC7AA40E99A /* LiveCommonV3SourcePins.swift */,
 				B0927D437A89449E223DA7BE /* LiveCommonToolCatalog.swift */,
+				B0927D437A89449E223DA7BF /* LiveCommonSaveCatalog.swift */,
 				A9BB0000000000000000000B /* LiveStockHealthAttestation.swift */,
 				ED0D92502965599D8B8C1E24 /* LiveCanonicalContextV3Transport.swift */,
 				60F5E8C119FD52DBA1F31C1B /* LiveConversationToolsSettingsWitness.swift */,
@@ -2237,6 +2240,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../../../scripts/ci/live-stock-health-attestation.mjs",
+				"$(SRCROOT)/../../../scripts/ci/generated-swift-constants.mjs",
 				"$(SRCROOT)/../../../scripts/ci/verify-live-stock-health-attestation.sh",
 				"$(SRCROOT)/../src/conversationTools/healthContextToolDefinition.ts",
 				"$(SRCROOT)/../src/conversationTools/appDataReads.ts",
@@ -2245,10 +2249,12 @@
 				"$(SRCROOT)/../src/healthEvidence/healthContext/numericRequest.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
+				"$(SRCROOT)/../src/conversationTools/generatedSaveDeclarations.ts",
 				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",
 				"$(SRCROOT)/../src/aiFeatures/integration/publicSearchToolDefinitions.ts",
 				"$(SRCROOT)/OrotMobile/LiveStockHealthAttestation.swift",
 				"$(SRCROOT)/OrotMobile/LiveCommonToolCatalog.swift",
+				"$(SRCROOT)/OrotMobile/LiveCommonSaveCatalog.swift",
 			);
 			name = "Verify generated Chat health descriptor";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -2380,6 +2386,7 @@
 				234A515CF0115BDB807EA81C /* VoiceRealtimeCommonV3Bridge.swift in Sources */,
 				6696823F1F6659B290098921 /* LiveCommonV3SourcePins.swift in Sources */,
 				4D7F2AA3B90A1905AA3B99E6 /* LiveCommonToolCatalog.swift in Sources */,
+				4D7F2AA3B90A1905AA3B99E7 /* LiveCommonSaveCatalog.swift in Sources */,
 				A9BB0000000000000000000A /* LiveStockHealthAttestation.swift in Sources */,
 				80BE500D5D2A5F8E8E9ED496 /* LiveCanonicalContextV3Transport.swift in Sources */,
 				35D7EC75B09954A789162479 /* LiveConversationToolsSettingsWitness.swift in Sources */,

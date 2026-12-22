@@ -81,14 +81,22 @@ export const overviewKo = {
     '어떤 비교를 원하시나요? 위에서 기간과 질문을 선택해 주세요.',
   'healthPatterns.comparison.noClearDifference':
     '비교한 기록에서 뚜렷한 차이는 보이지 않았어요.',
-  'healthPatterns.comparison.higher':
-    '두 번째 그룹의 평균이 {diff} 더 높았어요.',
-  'healthPatterns.comparison.lower':
-    '두 번째 그룹의 평균이 {diff} 더 낮았어요.',
-  'healthPatterns.comparison.later':
-    '두 번째 그룹의 평균 시각이 {diff} 더 늦었어요.',
-  'healthPatterns.comparison.earlier':
-    '두 번째 그룹의 평균 시각이 {diff} 더 빨랐어요.',
+  'healthPatterns.comparison.timingHigher':
+    '늦은 그룹의 평균이 이른 그룹보다 {diff} 높았어요.',
+  'healthPatterns.comparison.timingLower':
+    '늦은 그룹의 평균이 이른 그룹보다 {diff} 낮았어요.',
+  'healthPatterns.comparison.timingLater':
+    '늦은 그룹의 평균 시각이 이른 그룹보다 {diff} 늦었어요.',
+  'healthPatterns.comparison.timingEarlier':
+    '늦은 그룹의 평균 시각이 이른 그룹보다 {diff} 빨랐어요.',
+  'healthPatterns.comparison.amountHigher':
+    '높은 그룹의 평균이 낮은 그룹보다 {diff} 높았어요.',
+  'healthPatterns.comparison.amountLower':
+    '높은 그룹의 평균이 낮은 그룹보다 {diff} 낮았어요.',
+  'healthPatterns.comparison.amountLater':
+    '높은 그룹의 평균 시각이 낮은 그룹보다 {diff} 늦었어요.',
+  'healthPatterns.comparison.amountEarlier':
+    '높은 그룹의 평균 시각이 낮은 그룹보다 {diff} 빨랐어요.',
   'healthPatterns.comparison.timingGroups': '이른 그룹 {low}, 늦은 그룹 {high}',
   'healthPatterns.comparison.amountGroups': '낮은 그룹 {low}, 높은 그룹 {high}',
   'healthPatterns.comparison.weekpartGroups':
@@ -114,6 +122,8 @@ export const overviewKo = {
     '{earlier}과 {later} 사이를 기준으로',
   'healthPatterns.comparison.timingRule':
     '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요.',
+  'healthPatterns.comparison.mealNightRule':
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 자정이 지나도 잠들기 전에 먹은 식사는 전날 식사로 봤어요.',
   'healthPatterns.comparison.rule': '기록을 {split} 기준으로 나눠 비교했어요.',
   'overview.sleepTimeAsleep': '수면 시간',
   'overview.sleepStagesUnavailable': '기록된 수면 단계가 없어요.',

@@ -2,7 +2,10 @@ import {
   reportSourceEdited,
   SAVED_REPORT_SOURCE_EDITS,
 } from '../storage/savedReportSourceEdits';
-import { visibleSummary } from '../storage/symptomSummaryQuarantine';
+import {
+  visibleIndexedSummary,
+  visibleSummary,
+} from '../storage/symptomSummaryQuarantine';
 import {
   dailyReportHistoricalBodies,
   historicalDailyBodyVisible,
@@ -31,7 +34,8 @@ export function summaryCatalogProjection(
   const presentation = indexed ? 'r.presentation' : summaryPresentation;
   const body = indexed ? 'r.body_ok' : summaryBody;
   const history = indexed ? 'r.history_ok' : summaryHistory;
-  const source = indexed ? 'recent_summary_catalog_v4' : 'symptom_summary_runs';
+  const source = indexed ? 'recent_summary_catalog_v5' : 'symptom_summary_runs';
+  const visible = indexed ? visibleIndexedSummary : visibleSummary;
   const daily = tables.has('daily_report_revisions');
   const versioned = tables.has(summaryCatalogRevisions);
   const removalVersion = versioned
@@ -46,11 +50,7 @@ export function summaryCatalogProjection(
     'symptom_summary_periods',
     'symptom_entries',
   ].every(table => tables.has(table));
-  const summaryVisibility = !feed
-    ? '1'
-    : summaryGuardTables
-      ? visibleSummary
-      : '0';
+  const summaryVisibility = !feed ? '1' : summaryGuardTables ? visible : '0';
   const currentDaily = currentDailySummary(tables, feed);
   const invalid = tables.has('conversation_invalid_summaries')
     ? 'EXISTS(SELECT 1 FROM conversation_invalid_summaries i WHERE i.id=r.id)'
@@ -85,7 +85,7 @@ export function summaryCatalogProjection(
         AND (${history})
         AND EXISTS (SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='current')
         AND (EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)${tables.has(SAVED_REPORT_SOURCE_EDITS) ? ` OR ${reportSourceEdited('generated_summary', 'r.id')}` : ''})
-        AND (${visibleSummary})`
+        AND (${visible})`
       : '0';
   // Full Records alone can re-open an exact, prospectively retained run.
   // Keep the active-only ordinary and indexed Recent projections unchanged.
@@ -99,7 +99,7 @@ export function summaryCatalogProjection(
     tables.has(dailyReportHistoricalBodies) &&
     tables.has(SAVED_REPORT_SOURCE_EDITS) &&
     tables.has('health_context_generation')
-      ? `(${readableHistory}) OR (d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary}))`
+      ? `(${readableHistory}) OR (d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visible}))`
       : readableHistory;
   return `SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
     ${indexed ? 'r.rank AS rank,' : ''}

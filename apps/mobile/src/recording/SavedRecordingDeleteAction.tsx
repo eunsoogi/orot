@@ -199,6 +199,8 @@ export function SavedRecordingDeleteAction(props: Props) {
         testID: 'saved-recording-detail-delete',
         systemImageName: 'trash',
         destructive: true,
+        // The rail end belongs to Delete, however many review actions there are.
+        railAnchor: 'bottom',
         disabled:
           !owner?.isCurrent() ||
           props.actionsDisabled ||

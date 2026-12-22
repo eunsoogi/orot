@@ -16,6 +16,7 @@ import { firstDisplayablePossibility } from '../../generatedReports/firstDisplay
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { selectPossibilityCandidates } from '../../generatedReports/selectPossibilityCandidates';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
+import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
@@ -40,15 +41,17 @@ type Fixture = Awaited<ReturnType<typeof setup>>;
 /** Every kind of saved report, each citing the same synthetic record: a
  * current and an older Disease Possibility answer, a Visit Questions answer,
  * and a standalone Disease Possibility and Health Record Summary. `change`
- * runs on the app's own connection, then the database is closed and reopened. */
+ * runs on the app's own connection, then the database is closed and reopened.
+ * `recordId` names the cited record, for a sync that owns its ID. */
 export async function withSavedReports(
   change: (fixture: Fixture) => Promise<unknown>,
   verify: (reopened: Awaited<ReturnType<typeof reopen>>) => Promise<void>,
+  recordId?: string,
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'saved-reports-'));
   const path = join(directory, 'reports.sqlite');
   try {
-    const f = await setup(path);
+    const f = await setup(path, undefined, recordId);
     try {
       await saveReports(f);
       await change(f);
@@ -153,6 +156,8 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
   const data: AiFeatureLocalData = {
     openConversationArtifactStorage: async () => storage,
     repository: { readRecord: repository.get },
+    loadMemoryRecords: () =>
+      new SqlCipherAgentMemoryStorage(database).listRecords(),
     // A changed source also queues its search index for a rebuild.
     loadStaleArtifacts: async () => [{ kind: 'health_observation' }],
     conversationArtifactDiscovery: async (
@@ -216,7 +221,7 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
       });
       return found.id;
     },
-    async tapFirstSource(id: string) {
+    async tapFirstSource(id: string, ordinal = 0) {
       const { signal } = new AbortController();
       const target = {
         sessionId: 'selected',
@@ -224,7 +229,7 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
         turnId: id,
         createdAt: savedAt,
       };
-      const opened = await archive.resolve(target, 0, signal);
+      const opened = await archive.resolve(target, ordinal, signal);
       return opened?.kind === 'detail'
         ? archive.read(opened.owner, opened.reference, signal)
         : null;
