@@ -6,15 +6,10 @@ import {
   markMealDeleted,
   updateMeal,
 } from '@orot/storage';
-import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { openSavedRecordSource } from '../../aiFeatures/integration/openSavedRecordSource';
 import { readRetainedRecordSource } from '../../aiFeatures/integration/readRetainedRecordSource';
-import {
-  privateMenuName,
-  seedPatternMeal,
-  seedPatternNight,
-} from '../../aiFeatures/integration/testSupport/selectedPatternMeals';
+import { privateMenuName } from '../../aiFeatures/integration/testSupport/selectedPatternMeals';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
@@ -24,6 +19,10 @@ import {
   ownedPatternScreenFixture,
   rows,
 } from './testSupport/ownedPatternScreenFixture';
+import {
+  mealQuestion,
+  seedMealSleepEvenings as seed,
+} from './testSupport/seedMealSleepEvenings';
 
 jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({
@@ -34,35 +33,6 @@ jest.mock('../../assistantAppearance/AssistantAppearanceProvider', () => ({
 }));
 
 const sheetId = 'conversation-personal-source-sheet';
-const mealQuestion = /식사 기록 시각/u;
-
-/** Eight past evenings: later last meals come with shorter sleep. */
-async function seed(f: ReturnType<typeof ownedPatternScreenFixture>) {
-  await prepareBorrowedDatabase(f.db.database);
-  const local = (daysAgo: number, hour: number, minute = 0) => {
-    const value = new Date();
-    value.setDate(value.getDate() - daysAgo);
-    value.setHours(hour, minute, 0, 0);
-    return value;
-  };
-  for (let index = 0; index < 8; index++) {
-    const day = index + 3;
-    const late = index >= 4;
-    const at = local(day, late ? 21 : 18, index);
-    await seedPatternMeal(
-      f.db.database,
-      `meal-${index}`,
-      at.toISOString(),
-      -at.getTimezoneOffset(),
-    );
-    await seedPatternNight(
-      f.repository,
-      `night-${index}`,
-      local(day, 23).toISOString(),
-      local(day - 1, late ? 5 : 7).toISOString(),
-    );
-  }
-}
 
 test('a meal question opens in the shared card, its pills open the meal and the night, and it reopens as saved', async () => {
   const f = ownedPatternScreenFixture();
