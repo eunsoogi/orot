@@ -100,6 +100,8 @@
 | `scripts/ci/tests/ios-generated-output-path-exclusion.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-health-cohort-budget.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-host-bootstrap.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-job-stages.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-job-time-limit.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-literature-action-reveal.test.mjs` | `apps/mobile/e2e/LiteratureSettingsProbe.tsx`, `apps/mobile/e2e/literatureVisualFixtures.ts`, `apps/mobile/ios/OrotUITests/LiteratureActionGeometry.swift`, `apps/mobile/ios/OrotUITests/LiteratureActionReveal.swift`, `apps/mobile/ios/OrotUITests/LiteratureConsentUITestConditions.swift`, `apps/mobile/ios/OrotUITests/SummaryAndLiteratureUITests.swift` |
 | `scripts/ci/tests/ios-literature-ordinary-action.test.mjs` | `apps/mobile/ios/OrotUITests/SummaryAndLiteratureUITests.swift` |
 | `scripts/ci/tests/ios-literature-search-observation.test.mjs` | `apps/mobile/ios/OrotUITests/LiteratureConsentUITestConditions.swift`, `apps/mobile/ios/OrotUITests/SummaryAndLiteratureUITests.swift` |

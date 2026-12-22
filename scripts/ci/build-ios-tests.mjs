@@ -45,6 +45,9 @@ const result = spawn(
     'ARCHS=' + spec.architecture,
     'ONLY_ACTIVE_ARCH=YES',
     'ENABLE_TESTABILITY=' + spec.testability,
+    // Packaging keeps only the runnable apps, so separate dSYM bundles and the editor index are never used.
+    'DEBUG_INFORMATION_FORMAT=dwarf',
+    'COMPILER_INDEX_STORE_ENABLE=NO',
     'OTHER_SWIFT_FLAGS=' + spec.compilerFlags,
     'GCC_PREPROCESSOR_DEFINITIONS=' + spec.preprocessorFlags,
     'OROT_NATIVE_CACHE_TEST_FLAGS=' + spec.nativeCacheTestFlags,

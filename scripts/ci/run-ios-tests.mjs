@@ -1,6 +1,6 @@
 import { environmentForRunner } from './ios-test-reminder-diagnostic.mjs';
 import { notificationPermissionProbeLogPredicate } from './ios-test-trigger-class-diagnostic.mjs';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,6 +21,7 @@ import {
   verifyEncounterReviewPhaseSelection,
 } from './encounter-review-persistence-test-phases.mjs';
 import { iosTestXcodeArguments } from './ios-test-xcode-arguments.mjs';
+import { runLimitedTestInvocation } from './ios-test-time-limit.mjs';
 import { prepareSelectedMedicalDocumentPhoto } from './medical-document-photo-fixture.mjs';
 import { verifySystemAppearanceSelection } from './run-ios-system-appearance-test.mjs';
 
@@ -192,7 +193,7 @@ const started = Date.now();
 let testStageSucceeded = false;
 let testExitCode = null;
 try {
-  const outcome = spawn(
+  const status = await runLimitedTestInvocation(
     'xcodebuild',
     iosTestXcodeArguments({ runFile, results, udid: owner.udid, tests }),
     {
@@ -200,11 +201,8 @@ try {
       // Xcode forwards this public prefix to the runner, including its automatic restart after a crash.
       env: environmentForRunner(profile, tests, invocationId),
     },
+    { results },
   );
-  const status = await new Promise((resolveStatus, reject) => {
-    outcome.once('error', reject);
-    outcome.once('exit', (code, signal) => resolveStatus(signal ? 1 : (code ?? 1)));
-  });
   testExitCode = status;
   testStageSucceeded = status === 0;
   await stopLifecycleDiagnostics({ testExitCode: status });

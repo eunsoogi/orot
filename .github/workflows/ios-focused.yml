@@ -48,8 +48,7 @@ jobs:
       manifest_digest: ${{ steps.build.outputs.manifest_digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+        with: { persist-credentials: false }
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
       - uses: ./.github/actions/ios-test-products-build
@@ -69,6 +68,9 @@ jobs:
           name: ios-focused-manifest-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focus/product-artifact/manifest.json
           if-no-files-found: error
+      - name: Report stage and test times
+        if: always()
+        run: node scripts/ci/ios-stage-report.mjs artifacts/ios-focus
       - name: Preserve build and selection diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -77,7 +79,9 @@ jobs:
           path: |
             artifacts/ios-focus/*.log
             artifacts/ios-focus/*.jsonl
+            artifacts/ios-focus/stage-times.json
             artifacts/ios-focus/DerivedData/Build/Products/*.xctestrun
+            artifacts/ios-focus/DerivedData/Logs/Build/*.xcactivitylog
           if-no-files-found: warn
           retention-days: 7
   completeness:
@@ -88,11 +92,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+        with: { persist-credentials: false }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version-file: .nvmrc
+        with: { node-version-file: .nvmrc }
       - name: Require selection, build and actual execution success
         env:
           RESULTS: ${{ toJSON(needs) }}
@@ -156,33 +158,35 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+        with: { persist-credentials: false }
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version-file: .nvmrc
+        with: { node-version-file: .nvmrc }
+      - name: Record the setup time
+        run: node scripts/ci/ios-job-stages.mjs mark setup
       # The verified app already contains its JavaScript bundle; execution helpers require no installed packages.
       - name: Download the producer's exact integration products
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ios-focused-products-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focus/product-artifact
+      - name: Record the download time
+        run: node scripts/ci/ios-job-stages.mjs mark download
       - name: Verify product provenance and integrity before boot
         id: verify
         env:
           PROFILE: ${{ needs.products.outputs.profile }}
           ARCHIVE_DIGEST: ${{ needs.products.outputs.archive_digest }}
           MANIFEST_DIGEST: ${{ needs.products.outputs.manifest_digest }}
-        run: node scripts/ci/ios-test-products.mjs verify "$PROFILE" artifacts/ios-focus/product-artifact "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
+        run: exec node scripts/ci/run-ios-stage.mjs product-verification -- node scripts/ci/ios-test-products.mjs verify "$PROFILE" artifacts/ios-focus/product-artifact "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
       - name: Provision the pinned Speech runtime
         if: needs.products.outputs.profile == 'speech'
-        run: bash scripts/ci/prepare-ios-test-runtime.sh speech
+        run: exec node scripts/ci/run-ios-stage.mjs speech-runtime -- bash scripts/ci/prepare-ios-test-runtime.sh speech
       - name: Boot the dedicated execution destination
         env:
           PROFILE: ${{ needs.products.outputs.profile }}
-        run: scripts/ci/run-command.sh ios-focus-boot artifacts/ios-focus/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare "$PROFILE" artifacts/ios-focus/simulator-owner.json
+        run: exec node scripts/ci/run-ios-stage.mjs simulator-boot -- scripts/ci/run-command.sh ios-focus-boot artifacts/ios-focus/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare "$PROFILE" artifacts/ios-focus/simulator-owner.json
       - name: Record hosted Simulator biometric controls
         if: needs.products.outputs.mode == 'authentication'
         run: bash scripts/ci/ios-simulator-biometric-capabilities.sh
@@ -191,13 +195,13 @@ jobs:
         env:
           PROFILE: ${{ needs.products.outputs.profile }}
           TEST_RUN: ${{ steps.verify.outputs.test_run }}
-        run: scripts/ci/run-command.sh ios-focus-ui-preparation artifacts/ios-focus/ui-preparation.log -- node scripts/ci/prepare-ios-test-ui.mjs "$PROFILE" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
+        run: exec node scripts/ci/run-ios-stage.mjs app-preparation -- scripts/ci/run-command.sh ios-focus-ui-preparation artifacts/ios-focus/ui-preparation.log -- node scripts/ci/prepare-ios-test-ui.mjs "$PROFILE" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
       - name: Install Korean Speech assets without recognizing a fixture
         if: needs.products.outputs.profile == 'speech'
         env:
           TEST_RUN: ${{ steps.verify.outputs.test_run }}
         run: |
-          scripts/ci/run-command.sh ios-focus-speech-assets artifacts/ios-focus/speech-assets.log -- node scripts/ci/run-ios-tests.mjs speech "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus/speech-assets.xcresult OrotIntegrationTests/SpeechAssetPreparationTests/testSelectedKoreanAssetsInstallWithoutRecognizingAnyFixture
+          node scripts/ci/run-ios-stage.mjs speech-assets -- scripts/ci/run-command.sh ios-focus-speech-assets artifacts/ios-focus/speech-assets.log -- node scripts/ci/run-ios-tests.mjs speech "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus/speech-assets.xcresult OrotIntegrationTests/SpeechAssetPreparationTests/testSelectedKoreanAssetsInstallWithoutRecognizingAnyFixture
           node scripts/ci/ios-test-results.mjs speech artifacts/ios-focus/speech-assets.xcresult artifacts/ios-focus/speech-assets.json OrotIntegrationTests/SpeechAssetPreparationTests/testSelectedKoreanAssetsInstallWithoutRecognizingAnyFixture
       - name: Execute the selected case or explicit phase group without compilation or retry
         env:
@@ -206,12 +210,12 @@ jobs:
           OROT_IOS_TEST_SUITE: ${{ needs.products.outputs.fixture_suite }}
           TEST_ID: ${{ needs.products.outputs.identifier }}
           TEST_RUN: ${{ steps.verify.outputs.test_run }}
-        run: bash scripts/ci/run-ios-focused-tests.sh "$PROFILE" "$MODE" "$TEST_ID" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
+        run: exec node scripts/ci/run-ios-stage.mjs tests -- bash scripts/ci/run-ios-focused-tests.sh "$PROFILE" "$MODE" "$TEST_ID" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
       - name: Export integration evidence attachments
         if: always()
         run: |
           if [[ -d artifacts/ios-focus/results.xcresult ]]; then
-            xcrun xcresulttool export attachments --path artifacts/ios-focus/results.xcresult --output-path artifacts/ios-focus/attachments
+            exec node scripts/ci/run-ios-stage.mjs attachment-export -- xcrun xcresulttool export attachments --path artifacts/ios-focus/results.xcresult --output-path artifacts/ios-focus/attachments
           fi
       - name: Tear down the owned destination
         if: always()
@@ -219,8 +223,11 @@ jobs:
           PROFILE: ${{ needs.products.outputs.profile }}
         run: |
           if [[ -f artifacts/ios-focus/simulator-owner.json ]]; then
-            node scripts/ci/ios-test-simulator.mjs cleanup "$PROFILE" artifacts/ios-focus/simulator-owner.json
+            exec node scripts/ci/run-ios-stage.mjs simulator-cleanup -- node scripts/ci/ios-test-simulator.mjs cleanup "$PROFILE" artifacts/ios-focus/simulator-owner.json
           fi
+      - name: Report stage and test times
+        if: always()
+        run: node scripts/ci/ios-stage-report.mjs artifacts/ios-focus ui-preparation.log speech-assets.log tests.log
       - name: Preserve integration execution diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
