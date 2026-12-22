@@ -1,4 +1,4 @@
-import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
+import { statementSaveDeclaration } from '../../conversationTools/statementSaveDeclarations';
 import { mixedAuthoredNote } from '../../memory/authoredNoteMemory';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import {
@@ -20,7 +20,8 @@ import { authoredMemoryAvailable } from './conversationSaveAvailability';
 type ConfirmTerminal = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
 >;
-const actionId = conversationToolIds.currentStatement;
+const declared = statementSaveDeclaration('remember-current-user-statement')!;
+const actionId = declared.name;
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { AiFeatureLocalData } from './localData';
 
@@ -145,14 +146,7 @@ export function conversationAuthoredMemoryAction(input: {
       input.generalStanding === true,
       Boolean(mixedNote),
     ),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        statement: { type: 'string', minLength: 8, maxLength: 900 },
-      },
-      required: ['statement'],
-      additionalProperties: false,
-    },
+    inputSchema: declared.inputSchema,
     parseInput: parse,
     async authorize(value, signal, operation) {
       if (

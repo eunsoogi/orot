@@ -4,7 +4,6 @@ import {
   conversationToolCatalogGroups,
   projectConversationToolCatalog,
 } from '../conversationToolCatalog';
-import { generatedSaveDeclarations } from '../../../conversationTools/generatedSaveDeclarations';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import {
   conversationToolDeclarations,
@@ -64,9 +63,7 @@ test('shows Live availability from the actual Live registration', () => {
   expect([...live, ...gated].sort()).toEqual(widestLive().sort());
 });
 
-const generatedSaves = generatedSaveDeclarations.map(({ name }) => name);
-
-test('states the Live write gap and shows the stored-original saves as supported', () => {
+test('shows every save as supported in text and on calls', () => {
   const catalog = conversationToolCatalog();
   const actions = entries(catalog).filter(entry => entry.kind === 'action');
   expect(actions.map(entry => entry.id)).toEqual(
@@ -74,9 +71,7 @@ test('states the Live write gap and shows the stored-original saves as supported
   );
   for (const action of actions) {
     expect(action.text).toBe('available');
-    expect(action.live).toBe(
-      generatedSaves.some(name => name === action.id) ? 'available' : 'pending',
-    );
+    expect(action.live).toBe('available');
   }
   // Each tool a voice call is not offered yet is being prepared there.
   const excluded = declared.filter(

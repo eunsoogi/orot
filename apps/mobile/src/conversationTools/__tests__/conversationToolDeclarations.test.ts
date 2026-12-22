@@ -92,7 +92,7 @@ test('adding a declaration adds its row and Live policy entry', () => {
     syntheticWrite: {
       id: 'synthetic-write',
       kind: 'action',
-      requires: ['finalized-user-request'],
+      requires: ['recording-in-request'],
       group: 'save',
     },
   });
@@ -152,7 +152,7 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
     recordingTranscript: { ...recordingTranscript, requires: [] },
-    answer: { ...answer, kind: 'read', requires: ['prior-user-statement'] },
+    answer: { ...answer, kind: 'read', requires: ['recording-in-request'] },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
@@ -163,9 +163,9 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
   expect(base.registered).not.toContain(recordingTranscript.id);
   expect(liveToolPolicyFrom(declarations).policy[answer.id]).toEqual({
     kind: 'read',
-    live: 'prior-user-statement',
+    live: 'recording-in-request',
   });
-  // The recording read leaves pending; the save without its request enters it.
+  // The recording read leaves pending; the save without its target enters it.
   expect(base.rows.find(item => item.id === answer.id)?.live).toBe('available');
   expect(changed.catalog.livePending).toBe(base.catalog.livePending);
 });

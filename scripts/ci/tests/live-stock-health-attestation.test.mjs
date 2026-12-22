@@ -60,12 +60,16 @@ test('the v4 read catalog is the exact regenerated declaration list, in policy o
     assert.deepEqual(Object.keys(read).sort(), ['description', 'name', 'parameters']);
 });
 
-test('the save catalog is the exact regenerated list of stored-original saves', () => {
+test('the save catalog is the exact regenerated list of statement and stored-original saves', () => {
   const result = expectedSaveFile(root);
   assert.equal(result.current, result.expected);
   assert.deepEqual(
     JSON.parse(liveSaveCatalogBytes(root)).map(({ name }) => name),
     [
+      'save-ordinary-conversation-memory',
+      'save-past-health-history',
+      'remember-prior-user-statement',
+      'remember-current-user-statement',
       'remember-conversation-answer',
       'remember-daily-report',
       'remember-possibilities-report',
@@ -77,7 +81,10 @@ test('the save catalog is the exact regenerated list of stored-original saves', 
     join(root, 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
     'utf8',
   );
-  assert.match(project, /generatedSaveDeclarations\.ts[^]*?LiveCommonSaveCatalog\.swift/);
+  assert.match(
+    project,
+    /generatedSaveDeclarations\.ts[^]*?statementSaveDeclarations\.ts[^]*?LiveCommonSaveCatalog\.swift/,
+  );
 });
 
 test('a stock schema edit invalidates the checked native artifact until regeneration', () => {

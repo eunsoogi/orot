@@ -53,7 +53,7 @@ struct LiveNativeToolRegistryHostRegression {
         precondition(stock["name"] as? String == LiveNativeToolRegistry.Name.canonicalHealthContext.rawValue,
                      "stock descriptor names the registered tool")
         precondition(LiveNativeToolRegistry.Name(rawValue: "local-health-context") == .canonicalHealthContext, "table id")
-        precondition(LiveNativeToolRegistry.Name(rawValue: "save-past-health-history") == nil, "unregistered id")
+        precondition(LiveNativeToolRegistry.Name(rawValue: "synthetic-unregistered-tool") == nil, "unregistered id")
         precondition(LiveCanonicalContextV3Transport.name == RealtimeVoiceCanonicalHealthAdmission.name, "transport name")
         precondition(LiveCanonicalContextV3Transport.revision == "canonical-health-context-v3", "manifest revision")
         print("table: local-health-context only")

@@ -45,6 +45,14 @@ export function bindLiveSaveConfirmation(input: {
         (await reprove());
       return approved;
     },
+    /** A Settings permission to keep without asking replaces only the question.
+     * The same foreground, protection and call checks still apply. */
+    async admitStanding(permitted: () => Promise<boolean>) {
+      if (decided || !(await reprove()) || !(await permitted())) return false;
+      decided = true;
+      approved = await reprove();
+      return approved;
+    },
     /** The shared sidecar only stages a nomination. Every durable action must
      * also have consumed this call's explicit, still-current choice. */
     guard:

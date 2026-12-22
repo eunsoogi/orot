@@ -56,7 +56,7 @@ extension LiveNativeToolRegistryHostRegression {
                                                                                        Array(repeating: item, count: 9).enumerated().map {
                                                                                            var copy = $1; copy["evidenceId"] = "e\($0)"; return copy
                                                                                        })), "at most eight items")
-        precondition(!LiveCommonToolCatalog.validResult("save-past-health-history", read("save-past-health-history", [item])),
+        precondition(!LiveCommonToolCatalog.validResult("synthetic-unregistered-tool", read("synthetic-unregistered-tool", [item])),
                      "unregistered tool result")
         let kind = LiveNativeResultDispatchAuthority.ResultKind.canonicalRead("local-personal-records")
         precondition(kind.allows(read("local-personal-records", [item])), "read ticket kind")

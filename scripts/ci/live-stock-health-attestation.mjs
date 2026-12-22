@@ -23,6 +23,7 @@ const saveFile = 'apps/mobile/ios/OrotMobile/LiveCommonSaveCatalog.swift';
 const saveStart = '    // BEGIN GENERATED LIVE SAVE CATALOG';
 const saveEnd = '    // END GENERATED LIVE SAVE CATALOG';
 const saves = 'apps/mobile/src/conversationTools/generatedSaveDeclarations.ts';
+const statements = 'apps/mobile/src/conversationTools/statementSaveDeclarations.ts';
 const readOrder = [
   ['local-personal-records', 'personal_record'],
   ['local-reviewed-memory', 'reviewed_memory'],
@@ -147,9 +148,21 @@ export function liveReadCatalogBytes(rootPath) {
   return Buffer.from(sortedJson(descriptors), 'utf8');
 }
 
-/** The saves of a stored original, from the entries the text actions use. */
+/** The saves of the user's words, then of a stored original, from the entries
+ * the text actions use. */
 export function liveSaveCatalogBytes(rootPath) {
-  return Buffer.from(sortedJson(load(rootPath, saves).generatedSaveDeclarations), 'utf8');
+  const { guidedSchema } = load(rootPath, guide);
+  const spoken = load(rootPath, statements).statementSaveDeclarations.map(
+    ({ name, description, inputSchema }) => ({
+      name,
+      description,
+      parameters: guidedSchema(inputSchema),
+    }),
+  );
+  return Buffer.from(
+    sortedJson([...spoken, ...load(rootPath, saves).generatedSaveDeclarations]),
+    'utf8',
+  );
 }
 
 /** Keep the v5 addition sourced from the same definitions as Conversation. */

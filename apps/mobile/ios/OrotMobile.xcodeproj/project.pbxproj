@@ -2250,6 +2250,7 @@
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
 				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
 				"$(SRCROOT)/../src/conversationTools/generatedSaveDeclarations.ts",
+				"$(SRCROOT)/../src/conversationTools/statementSaveDeclarations.ts",
 				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",
 				"$(SRCROOT)/../src/aiFeatures/integration/publicSearchToolDefinitions.ts",
 				"$(SRCROOT)/OrotMobile/LiveStockHealthAttestation.swift",

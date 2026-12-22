@@ -1,4 +1,4 @@
-import { conversationToolIds } from '../conversationTools/conversationToolDeclarations';
+import { statementSaveDeclaration } from '../conversationTools/statementSaveDeclarations';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import type { LocalConversationMemoryScope } from '../storage/ordinaryConversationMemoryEnrollment';
 import {
@@ -6,6 +6,7 @@ import {
   validateReplyPreferenceSpan,
 } from './authoredReplyPreferenceSpan';
 
+const declared = statementSaveDeclaration('save-ordinary-conversation-memory')!;
 const empty = { items: [], coverage: [], conflicts: [] };
 type Authored = { scope: LocalConversationMemoryScope; statement: string };
 
@@ -35,17 +36,11 @@ export function createOrdinaryMemorySidecar(input: {
   stage(witness: Authored, signal: AbortSignal): Promise<boolean>;
 }): LocalActionTool {
   return {
-    id: conversationToolIds.ordinaryMemory,
+    id: declared.name,
     version: '2',
     completion: 'host_sidecar',
-    description:
-      'Optionally nominate one directly stated, lasting reply preference or recurring non-sensitive practice from this current user message. Choose only when useful across future chats, without needing a remember command. Copy its exact complete sentence from the current message, word for word; if the entire message is the statement, copy the entire message. Use an empty string when nothing qualifies. Do not select questions, quotes, prior turns, sensitive records, or model inferences. An optional nomination is not a save receipt; give the normal answer and never claim it was saved.',
-    inputSchema: {
-      type: 'object',
-      properties: { statement: { type: 'string', maxLength: 900 } },
-      required: ['statement'],
-      additionalProperties: false,
-    },
+    description: declared.description,
+    inputSchema: declared.inputSchema,
     parseInput(value) {
       const statement =
         value &&
