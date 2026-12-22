@@ -71,11 +71,8 @@ test('shows grouped, read-only tools with both route states', async () => {
   // Counts follow the rows, so removing a row elsewhere keeps this test.
   const catalog = conversationToolCatalog();
   const liveRows = catalog.groups.flatMap(group => group.tools);
-  const gap = screen.getByTestId('settings-ai-tools-live-gap');
-  expect(gap).toHaveTextContent(
-    `도구 ${liveRows.filter(row => row.live === 'pending').length}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.`,
-  );
-  expect(gap).not.toHaveTextContent(/아직/);
+  // Every declared tool works on a call, so no preparation notice is shown.
+  expect(screen.queryByTestId('settings-ai-tools-live-gap')).toBeNull();
   expect(screen.getByTestId('settings-ai-tools')).toHaveTextContent(
     /실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요/,
   );
@@ -102,10 +99,10 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(
     screen.getByTestId('settings-ai-tool-statedMemory').props
       .accessibilityLabel,
-  ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
+  ).toMatch(/글 대화에서 지원\. 음성 통화에서 지원\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/음성 통화에서는 준비 중이에요\.$/);
+  ).toMatch(/음성 통화에서 지원\.$/);
   // Match each spoken state to the catalog, without fixing a row count.
   const rows = screen.getAllByTestId(toolRowId);
   for (const row of rows) {
@@ -129,7 +126,7 @@ test('shows grouped, read-only tools with both route states', async () => {
     screen.getByTestId('settings-ai-tool-visitQuestions').props
       .accessibilityLabel,
   ).toBe(
-    '진료 질문 기억. 방금 본 진료 질문을 기억으로 저장해요. 글 대화에서 지원. 음성 통화에서는 준비 중이에요.',
+    '진료 질문 기억. 방금 본 진료 질문을 기억으로 저장해요. 글 대화에서 지원. 음성 통화에서 지원.',
   );
   // Heart rate is read through the health record row, not a row of its own.
   expect(screen.queryByTestId('settings-ai-tool-heartRate')).toBeNull();

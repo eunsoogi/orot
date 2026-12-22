@@ -45,14 +45,13 @@ enum NavigationContextualActionContent {
             child.removeFromSuperview()
         }
 
-        let foregroundColor = NavigationActionTone.foregroundColor(for: action)
         if let symbolName = action.systemImageName {
             let icon = UIImageView(
                 image: UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration()),
             )
             icon.translatesAutoresizingMaskIntoConstraints = false
             icon.contentMode = .scaleAspectFit
-            icon.tintColor = foregroundColor
+            icon.tintColor = NavigationActionTone.contentColor(for: action)
             icon.isAccessibilityElement = false
             icon.accessibilityIdentifier = "\(action.testID)-UIImageView"
             content.addArrangedSubview(icon)
@@ -68,7 +67,7 @@ enum NavigationContextualActionContent {
             title.font = NavigationTextMetrics.font(for: action, traits: button.traitCollection)
             title.adjustsFontForContentSizeCategory = true
             title.textAlignment = .center
-            title.textColor = action.clearChrome ? .label : foregroundColor
+            title.textColor = NavigationActionTone.contentColor(for: action, title: true)
             title.numberOfLines = action.layoutWidth == nil ? 1 : 0
             title.lineBreakMode = action.layoutWidth == nil ? .byTruncatingTail : .byWordWrapping
             if let width = action.layoutWidth {

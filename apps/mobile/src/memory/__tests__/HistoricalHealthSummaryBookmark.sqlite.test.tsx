@@ -195,7 +195,6 @@ test.each(['current', 'historical', 'locked', 'warm locked'] as const)(
 test.each([
   'unattested',
   'denied',
-  'deleted-source',
   'deleted-session',
   'hidden-session',
   'rewritten',
@@ -210,8 +209,6 @@ test.each([
     // An older database has the invalid marker without an edit receipt.
     if (scenario === 'unattested')
       await f.db.execute('DELETE FROM saved_report_source_edits');
-    if (scenario === 'deleted-source')
-      await f.repository.delete('health_observation', f.inside.id);
     if (scenario === 'deleted-session')
       await f.storage.deleteSession('selected');
     if (scenario === 'hidden-session') await f.storage.hideSession('selected');
@@ -232,18 +229,16 @@ test.each([
   }
 });
 
-test('source loss during the native protection check withdraws the body on the next read', async () => {
+test('source loss during the native protection check keeps the saved body', async () => {
   const f = await bookmarked();
   try {
     await f.revise();
-    // The read shows what it read; the committed deletion is announced and
-    // an open display reads again, which finds nothing. No re-read here.
     const result = await f.read(async () => {
       await f.repository.delete('health_observation', f.inside.id);
       return true;
     });
     expect(result).not.toBeNull();
-    expect(await f.read(async () => true)).toBeNull();
+    expect(await f.read(async () => true)).toEqual(result);
   } finally {
     f.close();
   }

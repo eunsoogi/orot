@@ -6,7 +6,7 @@ const FULL_SHA = /^[a-f0-9]{40}$/i;
 const LISTED_RUNS = 100;
 // A longer search costs more API requests than it saves, so such a check runs completely instead.
 export const MAX_RUNS_READ = 40;
-const RUNS_READ_TOGETHER = 4;
+export const RUNS_READ_TOGETHER = 4;
 
 export const unavailable = (detail) => ({
   healthy: false,
@@ -106,7 +106,7 @@ export function createGithubFetcher(token) {
  * List one workflow's newest main runs in one request, so no run can move between pages.
  * Unfinished runs are included because a rerun hides the result that it is replacing.
  */
-async function listMainRuns(workflowPath, workflows, repository, readJson) {
+export async function listMainRuns(workflowPath, workflows, repository, readJson) {
   const file = workflowPath.split('/').at(-1);
   const { total_count: total, workflow_runs: runs } = await readJson(
     `repos/${repository}/actions/workflows/${file}/runs?branch=main&per_page=${LISTED_RUNS}`,
@@ -125,6 +125,15 @@ async function listMainRuns(workflowPath, workflows, repository, readJson) {
   )
     throw new Error('main run list has an unknown run');
   return { runs: own, oldestListed: total > runs.length ? runs.at(-1).id : 0 };
+}
+
+/** An older run still matters if it finished after a pass, or tested a commit that the pass lacks. */
+export function mayContradict(run, pass, contains) {
+  return (
+    run.status !== 'completed' ||
+    !(Date.parse(run.updated_at) <= Date.parse(pass.completedAt)) ||
+    !contains(pass.headSha, run.head_sha)
+  );
 }
 
 /** Return what one run says about a check, or null when the run did not need that check. */
@@ -180,12 +189,7 @@ export async function readMainHealth(workflows, checks, { repository, readJson, 
     const newest = results.get(check)[0];
     if (!newest) return true;
     if (newest.conclusion !== 'success') return false;
-    // An older run still matters if it finished after the pass, or tested a commit the pass lacks.
-    return (
-      run.status !== 'completed' ||
-      !(Date.parse(run.updated_at) <= Date.parse(newest.completedAt)) ||
-      !contains(newest.headSha, run.head_sha)
-    );
+    return mayContradict(run, newest, contains);
   };
   const needed = (run) => checks.some((check) => needs(check, run));
   for (let read = 0; read < MAX_RUNS_READ;) {

@@ -7,7 +7,6 @@ import {
   pairedPatternPressure,
   type PatternPressureMetric,
 } from './healthPatternPairedPressure';
-import { maximumSelectedStepPackets } from './healthPatternStepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
 import type { HealthQuantitySeries } from './types';
 
@@ -42,6 +41,7 @@ export function stepsPressureAvailability(
   steps: Steps,
   quantities: readonly HealthQuantitySeries[],
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
   alignment: 'same_civil_day' | 'following_civil_day' = 'same_civil_day',
 ) {
   return (['systolic-pressure', 'diastolic-pressure'] as const).flatMap(
@@ -52,10 +52,7 @@ export function stepsPressureAvailability(
         const step = steps.get(stepDateForPressureDay(alignment, point.date));
         return step ? [step] : [];
       });
-      if (
-        pairs.reduce((sum, pair) => sum + pair.packetCount, 0) >
-        maximumSelectedStepPackets
-      )
+      if (pairs.reduce((sum, pair) => sum + pair.packetCount, 0) > memberLimit)
         return [];
       return measuredAvailability(
         'steps',
@@ -80,6 +77,7 @@ export function admittedStepsPressureAvailability(
     quantities: readonly HealthQuantitySeries[];
     limitations: readonly string[];
   }>,
+  memberLimit: number,
   canSelect?: (plan: HealthPatternPlan) => boolean,
 ) {
   if (
@@ -92,11 +90,13 @@ export function admittedStepsPressureAvailability(
       report.stepMembership,
       report.quantities,
       canSelect,
+      memberLimit,
     ),
     ...stepsPressureAvailability(
       report.stepMembership,
       report.quantities,
       canSelect,
+      memberLimit,
       'following_civil_day',
     ),
   ];

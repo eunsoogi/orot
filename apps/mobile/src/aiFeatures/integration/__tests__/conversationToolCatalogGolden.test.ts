@@ -25,16 +25,15 @@ const golden = [
   ['saved', 'local-research-artifacts', 'research', 'read', 'available', 'available'],
   ['search', 'public-web-search', 'web', 'read', 'with-search-consent', 'with-search-consent'],
   ['search', 'europe-pmc-publication-search', 'literature', 'read', 'with-search-consent', 'with-search-consent'],
-  ['save', 'save-ordinary-conversation-memory', 'ordinaryMemory', 'action', 'available', 'pending'],
-  ['save', 'save-past-health-history', 'statedMemory', 'action', 'available', 'pending'],
-  ['save', 'remember-prior-user-statement', 'priorStatement', 'action', 'available', 'pending'],
-  ['save', 'remember-current-user-statement', 'currentStatement', 'action', 'available', 'pending'],
-  ['save', 'remember-conversation-answer', 'answer', 'action', 'available', 'pending'],
-  ['save', 'remember-daily-report', 'dailyReport', 'action', 'available', 'pending'],
-  ['save', 'remember-possibilities-report', 'possibilities', 'action', 'available', 'pending'],
-  ['save', 'remember-health-summary', 'healthSummary', 'action', 'available', 'pending'],
-  // #3938: the visit questions save is declared; prepared for Live until #3941.
-  ['save', 'remember-visit-questions', 'visitQuestions', 'action', 'available', 'pending'],
+  ['save', 'save-ordinary-conversation-memory', 'ordinaryMemory', 'action', 'available', 'available'],
+  ['save', 'save-past-health-history', 'statedMemory', 'action', 'available', 'available'],
+  ['save', 'remember-prior-user-statement', 'priorStatement', 'action', 'available', 'available'],
+  ['save', 'remember-current-user-statement', 'currentStatement', 'action', 'available', 'available'],
+  ['save', 'remember-conversation-answer', 'answer', 'action', 'available', 'available'],
+  ['save', 'remember-daily-report', 'dailyReport', 'action', 'available', 'available'],
+  ['save', 'remember-possibilities-report', 'possibilities', 'action', 'available', 'available'],
+  ['save', 'remember-health-summary', 'healthSummary', 'action', 'available', 'available'],
+  ['save', 'remember-visit-questions', 'visitQuestions', 'action', 'available', 'available'],
 ] as const;
 
 const v4Tools = [
@@ -48,6 +47,17 @@ const v4Tools = [
   'artifact-personal-source',
   'artifact-reviewed-memory-source',
   'local-saved-recording-transcript',
+  // The saves of the user's words, then of a stored original, follow the
+  // reads; searches stay last.
+  'save-ordinary-conversation-memory',
+  'save-past-health-history',
+  'remember-prior-user-statement',
+  'remember-current-user-statement',
+  'remember-conversation-answer',
+  'remember-daily-report',
+  'remember-possibilities-report',
+  'remember-health-summary',
+  'remember-visit-questions',
 ];
 const searches = ['public-web-search', 'europe-pmc-publication-search'];
 

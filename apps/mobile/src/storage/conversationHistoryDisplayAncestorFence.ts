@@ -3,16 +3,22 @@ import { reportSourceEdited } from './savedReportSourceEdits';
 
 /** Check only negative, durable removal metadata of generated parents. There is no source body,
  * snapshot freshness, parent content, revision, or existence requirement.
- * Conversation parent edges are persisted at save and carry transitive Hide. */
+ * Conversation parent edges are persisted at save and carry transitive Hide.
+ * With `forNewUse`, a summary parent that was closed without a display receipt
+ * counts as removed as well: the answer may be shown, but not used again. */
 export async function suppressExplicitlyRemovedHistory(
   tx: SqlExecutor,
   ids: readonly string[],
+  forNewUse = false,
 ) {
   if (!ids.length) return [];
-  // A parent that is only out of date (its source was edited in place) is not
-  // removed. A directly cited record's removal withdraws only its evidence (see
-  // conversationSourceWithdrawals); only a removed generated parent hides
-  // the answer that was built from it.
+  // A summary parent whose row is still here was closed, not removed, and the
+  // answer built on it keeps its own text. A directly cited record's removal
+  // withdraws only its evidence (see conversationSourceWithdrawals); only a
+  // removed generated parent hides the answer that was built from it.
+  const summaryStays = forNewUse
+    ? reportSourceEdited('generated_summary', 'record_id')
+    : 'EXISTS (SELECT 1 FROM symptom_summary_runs kept WHERE kept.id = record_id)';
   const markers = ['source_deletion_tombstones', 'agent_memory_removed_sources']
     .map(
       table => `EXISTS (SELECT 1 FROM ${table} m
@@ -21,8 +27,9 @@ export async function suppressExplicitlyRemovedHistory(
               // This table also stops the memory saved from an edited parent.
               table === 'agent_memory_removed_sources'
                 ? `
-            AND NOT (record_kind = 'generated_summary' AND ${reportSourceEdited('generated_summary', 'record_id')})
-            AND NOT (record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'record_id')})`
+            AND NOT (record_kind = 'generated_summary' AND ${summaryStays})
+            AND NOT (record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'record_id')})
+            AND NOT (record_kind = 'generated_research' AND ${reportSourceEdited('generated_research', 'record_id')})`
                 : ''
             })`,
     )
@@ -36,7 +43,7 @@ export async function suppressExplicitlyRemovedHistory(
      )
      SELECT DISTINCT p.root AS id FROM ownership p
      WHERE EXISTS (SELECT 1 FROM conversation_artifact_sources WHERE artifact_id = p.artifact_id
-       AND ((record_kind = 'generated_summary' AND NOT ${reportSourceEdited('generated_summary', 'record_id')} AND EXISTS (
+       AND ((record_kind = 'generated_summary' AND NOT ${summaryStays} AND EXISTS (
          SELECT 1 FROM conversation_invalid_summaries s WHERE s.id = record_id
        )) OR ${markers}))
      OR (p.artifact_id <> p.root AND (

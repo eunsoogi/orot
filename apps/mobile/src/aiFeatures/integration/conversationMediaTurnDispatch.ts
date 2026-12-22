@@ -47,28 +47,3 @@ export function mediaToolAnswer(
       }
     : { status: 'answer' as const, text, ...guard };
 }
-
-/**
- * One file request: the offered tool turn, or the port's plain send when it
- * takes no tools. The plain send carries the offer, which is then empty.
- */
-export async function sendMediaTurn<
-  Request extends {
-    readonly signal: AbortSignal;
-    readonly isCurrent: () => boolean;
-  },
->(
-  port: {
-    readonly toolTurns?: MediaToolTurnPort<Request>;
-    send(request: Request): Promise<string | null>;
-  },
-  media: ConversationMediaTools | null | undefined,
-  request: Request,
-): Promise<ConversationMediaToolOutcome> {
-  const toolTurn = runOfferedMediaTools(port.toolTurns, media, request);
-  if (toolTurn) return toolTurn;
-  const text = await port.send({ ...request, tools: media?.tools ?? [] });
-  return text
-    ? { status: 'answer', text, citations: [] }
-    : { status: 'unavailable' };
-}

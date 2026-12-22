@@ -111,10 +111,11 @@ test.each([83, 'beats/min'])(
       expect(verify).not.toHaveBeenCalled();
       await ui.unmount();
       await f.quarantine();
-      expect(await recent(f)).toBeUndefined();
-      expect(await f.read()).toBeNull();
-      expect(await selected?.read(new AbortController().signal)).toEqual({
-        status: 'unavailable',
+      // An unverified period stops new use, not what is already saved.
+      expect(await recent(f)).toBeDefined();
+      expect((await f.read())?.paragraphs).toContain(original);
+      expect(await selected?.read(new AbortController().signal)).toMatchObject({
+        status: 'available',
       });
     } finally {
       f.close();
@@ -182,7 +183,7 @@ test.each(['Back', 'native lock', 'database replacement'] as const)(
   },
 );
 
-test('a cited source deleted after selection cannot be opened from the saved binding', async () => {
+test('a cited source deleted after selection leaves the cited period open without it', async () => {
   const f = await fixture();
   try {
     await f.cite();
@@ -198,10 +199,13 @@ test('a cited source deleted after selection cannot be opened from the saved bin
     );
     expect(selected).toBeDefined();
     await f.repository.delete('health_observation', f.inside.id);
-    expect(await selected?.read(signal)).toEqual({ status: 'unavailable' });
-    expect(
-      await f.reader.standaloneSummarySources?.(sources.target, 0, signal),
-    ).toBeUndefined();
+    expect(JSON.stringify(await f.read())).toContain(original);
+    const period = await selected?.read(signal);
+    expect(period).toMatchObject({
+      status: 'available',
+      document: { sourceKind: 'health_context_period' },
+    });
+    expect(JSON.stringify(period)).not.toContain(f.inside.id);
   } finally {
     f.close();
   }

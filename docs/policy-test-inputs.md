@@ -8,6 +8,7 @@
 
 | 테스트 | 입력 |
 | --- | --- |
+| `scripts/ci/tests/accessibility-reading-order.test.mjs` | `apps/mobile/ios/OrotUITests/AccessibilityReadingOrder.swift`, `apps/mobile/ios/OrotUITests/ConversationVisitPreparationUITests.swift` |
 | `scripts/ci/tests/ai-feature-disease-probe-entry.test.mjs` | `apps/mobile/e2e/aiFeatureVisitQuestionsProbeEntry.tsx`, `apps/mobile/e2e/aiFeatureVisitQuestionsSyntheticEvidence.ts` |
 | `scripts/ci/tests/app-switcher-real-screen.test.mjs` | `apps/mobile/ios/Navigation/**`, `apps/mobile/ios/OrotMobile/**` |
 | `scripts/ci/tests/appointment-viewport-geometry.test.mjs` | `apps/mobile/ios/OrotUITests/AppointmentViewportGeometry.swift` |
@@ -85,6 +86,7 @@
 | `scripts/ci/tests/ios-encounter-input-replace-parity.test.mjs` | `apps/mobile/ios/OrotUITests/EncounterInputObservation.swift`, `apps/mobile/ios/OrotUITests/FormUITestConditions.swift` |
 | `scripts/ci/tests/ios-executor-dependencies.test.mjs` | `apps/mobile/e2e/backupContainerSnapshot.js` |
 | `scripts/ci/tests/ios-fabric-registrations.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-fixture-setup-failure.test.mjs` | `apps/mobile/e2e/**`, `apps/mobile/ios/OrotUITests/**` |
 | `scripts/ci/tests/ios-final-wiring.test.mjs` | `docs/ios-validation.md` |
 | `scripts/ci/tests/ios-fixture-command-completion.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-fixture-command-timing.test.mjs` | `tools` |
@@ -228,9 +230,18 @@
 | `scripts/ci/tests/mobile-change-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-direct-reader-inventory.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-jest-discovery.test.mjs` | `always` |
+| `scripts/ci/tests/mobile-selection-commands.test.mjs` | `always` |
+| `scripts/ci/tests/mobile-selection-evidence.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-history.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-inputs.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-plan.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-qualification.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-recovery.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-workflow.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-shadow-compare.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-shadow-selector.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-test-map-collector.test.mjs` | `apps/browserslist`, `apps/mobile/browserslist` |
+| `scripts/ci/tests/model-location-checks.test.mjs` | `always` |
 | `scripts/ci/tests/native-cache-header-isolation.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/NativeCacheFixtureSetup.mm`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestModule.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestTrace.h` |
 | `scripts/ci/tests/native-cache-host-contract.test.mjs` | `tools` |
 | `scripts/ci/tests/native-cache-owner-boundaries.test.mjs` | `apps/mobile/ios/OrotMobile/NativeCacheFixtureSetup.mm`, `apps/mobile/ios/OrotMobile/NativeCacheFixtureState.h`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.h`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestModule.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestTrace.h` |

@@ -1,7 +1,7 @@
 import { quarantinedHistoryFixture } from '../../aiFeatures/integration/testSupport/quarantinedHistoryFixture';
 import { createGeneratedReportReader } from '../readers';
 
-test('existing source-backed summary restores through strict service; quarantine and deletion never return old prose', async () => {
+test('existing source-backed summary keeps its text through an unverified period and a deleted record, not its own deletion', async () => {
   const f = await quarantinedHistoryFixture();
   try {
     const data = await f.input.loadLocalData();
@@ -13,17 +13,22 @@ test('existing source-backed summary restores through strict service; quarantine
     expect(rows.some(r => r.origin === 'conversation')).toBe(false);
     const row = rows.find(r => r.id === f.saved.id)!;
     expect(row.kind).toBe('health_summary');
-    expect(
+    const shown = async () =>
       (await reader.read(row, new AbortController().signal))?.analysis
-        ?.presentation,
-    ).toBe('symptom_summary');
+        ?.presentation;
+    const unavailable = async () =>
+      (await reader.list()).find(r => r.id === row.id)?.unavailable;
+    expect(await shown()).toBe('symptom_summary');
     await f.quarantine();
-    expect(await reader.read(row, new AbortController().signal)).toBeNull();
-    expect((await reader.list()).find(r => r.id === row.id)?.unavailable).toBe(
-      true,
-    );
+    expect(await shown()).toBe('symptom_summary');
+    expect(await unavailable()).toBe(false);
     await f.repository.delete('health_observation', f.inside.id);
-    expect(await reader.read(row, new AbortController().signal)).toBeNull();
+    expect(await shown()).toBe('symptom_summary');
+    await f.database.execute('DELETE FROM symptom_summary_runs WHERE id = ?', [
+      f.saved.id,
+    ]);
+    expect(await shown()).toBeUndefined();
+    expect(await unavailable()).toBeUndefined();
   } finally {
     f.close();
   }

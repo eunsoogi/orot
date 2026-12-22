@@ -24,6 +24,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'fs-read+helper',
   },
   {
+    path: 'apps/mobile/src/aiFeatures/integration/__tests__/typedRememberEveryModel.sqlite.test.ts',
+    kind: 'fs-read',
+  },
+  {
     path: 'apps/mobile/src/assistantAppearance/__tests__/StartupDefaultStoredDataRestore.test.tsx',
     kind: 'helper',
   },
@@ -113,6 +117,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   },
   {
     path: 'apps/mobile/src/storage/__tests__/savedMemoryShareRevision.sqlite.test.ts',
+    kind: 'fs-read',
+  },
+  {
+    path: 'apps/mobile/src/storage/__tests__/startupSchemaCoverage.sqlite.test.ts',
     kind: 'fs-read',
   },
   {

@@ -177,7 +177,7 @@ test('a repair can change invalid detail but never scope and only emits closed r
   expect(JSON.stringify(report.mock.calls)).not.toMatch(/sensitive|private/);
 });
 
-function options(remote = false, guidedProvider = true) {
+function options(remote = false, guidedProvider = true, compactPrompt = true) {
   return {
     workflow: {
       execution: { remoteProcessing: remote },
@@ -186,6 +186,7 @@ function options(remote = false, guidedProvider = true) {
           toolCalling: true,
           processing: remote ? 'remote' : 'on-device',
           nativeToolIntegerMinimum: guidedProvider,
+          ...(compactPrompt ? { compactConversationPrompt: true } : {}),
         },
       },
       tools: [guidedProvider ? apple : domain],
@@ -210,9 +211,14 @@ test('fresh text shares guidance and replay keeps each historical contract', () 
       guidedLookupTools(task, current.workflow.tools)[0]?.nativeToolInputSchema,
     ).toEqual(guided.nativeToolInputSchema);
   }
-  expect(freshGuidedLookup(options(true))).toBe(full);
-  expect(freshGuidedLookup(options(true, false))).toBe(full);
-  expect(freshGuidedLookup(options(false, false))).toBe(compact);
+  // The declared capability picks the prompt, wherever the model runs.
+  for (const remote of [false, true])
+    for (const guidedProvider of [false, true]) {
+      const select = (compactPrompt: boolean) =>
+        freshGuidedLookup(options(remote, guidedProvider, compactPrompt));
+      expect(select(true)).toBe(compact);
+      expect(select(false)).toBe(full);
+    }
   for (const task of [
     freshConversationTask,
     freshCompactOrdinaryConversationTask,

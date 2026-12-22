@@ -3,7 +3,6 @@ import { Pressable, View } from 'react-native';
 import { t } from '../i18n';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
-import { ReadingOrderView } from '../layout/ReadingOrderView';
 import { AutoGrowingQuestionInput } from './AutoGrowingQuestionInput';
 import { QuestionCardSourcePills } from './CitationSourceButton';
 import { nextVisitQuestionsCopy as copy } from './copy';
@@ -71,7 +70,7 @@ export function VisitQuestionCandidateCard<
   );
 
   return (
-    <ReadingOrderView
+    <View
       style={[
         styles.card,
         selected && styles.cardSelected,
@@ -80,8 +79,7 @@ export function VisitQuestionCandidateCard<
       testID={`next-visit-question-${index}`}
     >
       {detailsOpen ? (
-        // Keep the question before its controls while the long editor is off screen.
-        <ReadingOrderView style={styles.editorSection}>
+        <View style={styles.editorSection}>
           <AutoGrowingQuestionInput
             // UIKit can retain attributed text colors across appearance changes; draft state stays in the controller.
             key={`question-${theme.colors.text}`}
@@ -112,7 +110,7 @@ export function VisitQuestionCandidateCard<
                 : t('visitCard.legacy')}
             </AppText>
           ) : null}
-        </ReadingOrderView>
+        </View>
       ) : (
         <Pressable
           accessibilityRole="checkbox"
@@ -197,6 +195,6 @@ export function VisitQuestionCandidateCard<
           )}
         </View>
       </View>
-    </ReadingOrderView>
+    </View>
   );
 }

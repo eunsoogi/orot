@@ -146,7 +146,9 @@ test.each([
       expect(
         (
           await f.db.execute(
-            "SELECT name FROM sqlite_master WHERE name GLOB 'generated_material_*authored_visit*'",
+            // The installed schema stays; no captured answer or marker does.
+            `SELECT id FROM generated_material_authored_visit_stage
+             UNION ALL SELECT singleton FROM generated_material_authored_visit_capture`,
           )
         ).rows,
       ).toEqual([]);

@@ -21,7 +21,8 @@ import type { ProviderSelectionStore } from '../src/providers/selection/types';
 import type { SelectedAiResolverOptions } from '../src/aiFeatures/integration/provider';
 import { homeAppointmentTimingFixture } from './homeAppointmentTimingFixture';
 import { homeConversationVisitFixture } from './homeConversationVisitFixture';
-import { overviewRecordings, seedOverviewHealth } from './overviewFixture';
+import { prepareHomeFixture } from './homeFixtureSetup';
+import { overviewRecordings } from './overviewFixture';
 
 const settingsManager = NativeModules?.SettingsManager;
 const launchSettings =
@@ -171,24 +172,14 @@ const calendarBridge: CalendarBridge = {
 
 /** Keeps App navigation deterministic; the test does not request Calendar access or run inference. */
 function MedicalAppointmentNavigationProbeEntry() {
-  const [seedState, setSeedState] = useState<'loading' | 'ready' | 'failed'>(
+  const [seedState, setSeedState] = useState(
     homeAppointments.length ? 'loading' : 'ready',
   );
   useEffect(() => {
     if (!homeAppointments.length) return;
-    let active = true;
-    import('../src/storage/secureDatabase')
-      .then(storage => storage.openLocalStorage())
-      .then(records => seedOverviewHealth(records, new Date()))
-      .then(() => {
-        if (active) setSeedState('ready');
-      })
-      .catch(() => {
-        if (active) setSeedState('failed');
-      });
-    return () => {
-      active = false;
-    };
+    const setup = new AbortController();
+    prepareHomeFixture(setup.signal, setSeedState);
+    return () => setup.abort();
   }, []);
   // Test-only direct entry preserves legacy edit/guard coverage after removal of its public classification action.
   if (launchSettings.OROT_TEST_RETAINED_APPOINTMENT_ROUTE === 'YES')

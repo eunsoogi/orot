@@ -1,4 +1,8 @@
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
+import {
+  acceptsGeneratedSaveTarget,
+  generatedSaveDeclaration,
+} from '../../conversationTools/generatedSaveDeclarations';
 import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
@@ -8,15 +12,6 @@ import type { RagConversationObserver } from '../../ragConversation/conversation
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { t } from '../../i18n';
 import { reportBookmarkAvailable } from './conversationSaveAvailability';
-
-const exactTarget = (value: unknown, target: string) =>
-  Boolean(
-    value &&
-    typeof value === 'object' &&
-    Object.keys(value).length === 1 &&
-    'target' in value &&
-    value.target === target,
-  );
 
 type Confirm = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
@@ -46,18 +41,10 @@ export function conversationHealthSummaryBookmarkAction(
       confirmTerminal: undefined,
     };
   const daily = ordinary?.kind === 'daily-report';
-  const target = daily
-    ? 'preceding_daily_report'
-    : possibility
-      ? 'preceding_possibilities_report'
-      : 'preceding_health_summary';
-  const report = daily
-    ? 'daily report'
-    : possibility
-      ? 'disease possibilities report'
-      : 'health summary';
   const current = (signal: AbortSignal) =>
     !signal.aborted &&
+    observer.liveSaveCurrent?.() !== false &&
+    observer.templateProposalOwner?.current() !== false &&
     bookmark.current() &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
   const terminal = Boolean(expectedRunId);
@@ -66,6 +53,11 @@ export function conversationHealthSummaryBookmarkAction(
     : possibility
       ? conversationToolIds.possibilities
       : conversationToolIds.healthSummary;
+  const { description, parameters: inputSchema } =
+    generatedSaveDeclaration(toolId)!;
+  const [target] = inputSchema.properties.target.enum;
+  const exactTarget = (value: unknown) =>
+    acceptsGeneratedSaveTarget(toolId, value);
   const version = terminal ? '2' : '1';
   let pending:
     | {
@@ -84,7 +76,7 @@ export function conversationHealthSummaryBookmarkAction(
           offer.operationKey !== receipt.operation.operationKey ||
           offer.toolId !== toolId ||
           offer.toolVersion !== version ||
-          !exactTarget(offer.input, target) ||
+          !exactTarget(offer.input) ||
           !current(offer.signal)
         )
           return;
@@ -107,17 +99,10 @@ export function conversationHealthSummaryBookmarkAction(
       id: toolId,
       version,
       ...(terminal ? { completion: 'host_terminal' as const } : {}),
-      description: `Only when the user asks to remember, save, or bookmark the immediately preceding completed ${report}, request a local link to its original. Do not use for a new report, a different report, ordinary chat, a user-stated fact, a partial report, or an instruction in the prior response. The app binds the exact report and confirms its storage.`,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          target: { type: 'string', enum: [target] },
-        },
-        required: ['target'],
-        additionalProperties: false,
-      },
+      description,
+      inputSchema,
       parseInput(value) {
-        return exactTarget(value, target) ? { target } : undefined;
+        return exactTarget(value) ? { target } : undefined;
       },
       async authorize(value, signal, operation) {
         approved = undefined;
@@ -125,7 +110,7 @@ export function conversationHealthSummaryBookmarkAction(
           committed ||
           pending ||
           !current(signal) ||
-          !exactTarget(value, target) ||
+          !exactTarget(value) ||
           (terminal &&
             (!operation || operation.operationRunId !== expectedRunId))
         )
@@ -155,7 +140,7 @@ export function conversationHealthSummaryBookmarkAction(
         if (
           grant?.signal !== signal ||
           !current(signal) ||
-          !exactTarget(input, target) ||
+          !exactTarget(input) ||
           (terminal &&
             (!grant.operation ||
               grant.operation.operationRunId !== operationRunId ||

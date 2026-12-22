@@ -65,6 +65,7 @@ test.each([
     {},
     {
       [ids.ordinaryMemory]: 'ordinary-memory-to-propose',
+      [ids.currentStatement]: 'statement-to-remember',
       [ids.visitQuestions]: 'visit-questions-to-bookmark',
     },
   ],

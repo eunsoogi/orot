@@ -135,7 +135,7 @@ test('fresh ordinary routes select replayable versions without rewriting saved p
   expect(conversationTaskForRequest(other)).toBe(freshConversationTask);
   expect(
     conversationTaskForRequest({ ...other, entryIntent: 'conversation' }),
-  ).toBe(freshCompactOrdinaryConversationTask);
+  ).toBe(freshConversationTask);
   expect(
     conversationTaskForRequest({ ...fresh, entryIntent: 'visit-questions' }),
   ).toBe(freshConversationTask);

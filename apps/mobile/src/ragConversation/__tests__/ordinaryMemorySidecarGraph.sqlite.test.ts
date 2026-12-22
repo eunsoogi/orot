@@ -26,7 +26,7 @@ const at = '2026-11-26T00:00:00.000Z';
 const modes = [
   'nominated',
   'omitted',
-  'invalid ordinal',
+  'not the user’s words',
   'retired',
   'opted out',
   'revoked before commit',
@@ -49,11 +49,10 @@ test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
       const sessionId = 'composed-quick-choice';
       const tool = 'save-ordinary-conversation-memory';
       const output = 'I’ll keep my replies concise.';
-      const { provider, requests } = ordinaryMemoryPlanFixture(
-        tool,
-        output,
-        mode,
-      );
+      const plan = ordinaryMemoryPlanFixture(tool, output, mode, {
+        statement: preference,
+      });
+      const { provider, requests } = plan;
       const model = { providerId: provider.id, modelId: authoredPlanModel };
       const owner = testOrdinaryMemoryOwner();
       const lease = await storage.continuousSession(
@@ -170,7 +169,7 @@ test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
               callID: 'nomination',
               output: JSON.stringify({
                 status:
-                  mode === 'invalid ordinal' || mode === 'opted out'
+                  mode === 'not the user’s words' || mode === 'opted out'
                     ? 'ignored'
                     : 'staged',
               }),
