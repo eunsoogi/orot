@@ -21,7 +21,7 @@ import {
 } from '../testSupport/persistenceFixtures';
 
 test.each(['whole', 'partial'] as const)(
-  'committed Visit omission reports exact rows and %s archive cascades, while failed omission is silent',
+  'committed Visit omission reports exact rows and the %s archived draft, while failed omission is silent',
   async archive => {
     const f = await setup();
     const records = createRecordRepository(f.db);
@@ -105,11 +105,9 @@ test.each(['whole', 'partial'] as const)(
       expect(events[0]?.scopedDerivedDeletion?.visitQuestionIds).toEqual(
         new Set([a.identity.id, b.identity.id]),
       );
-      // A full removal marks the root; a partial rewrite can instead mark its descendant.
+      // Only a fully omitted draft is deleted. What was built on it stays.
       expect(events[0]?.artifactIds).toEqual(
-        new Set([
-          archive === 'whole' ? 'synthetic-visit-draft' : 'synthetic-derived',
-        ]),
+        new Set(archive === 'whole' ? ['synthetic-visit-draft'] : []),
       );
       expect(
         events[0]?.scopedDerivedDeletion?.invalidatedArtifactIds,
@@ -118,7 +116,9 @@ test.each(['whole', 'partial'] as const)(
       expect(unaffected.affects('local', undefined, events[0])).toBe(false);
       expect(unaffected.affects('local', undefined, undefined)).toBe(true);
       expect(await records.get('visit_question', a.identity.id)).toBeNull();
-      expect(await f.storage.read('synthetic-derived')).toBeNull();
+      expect((await f.display(['synthetic-derived']))[0]?.id).toBe(
+        'synthetic-derived',
+      );
       expect(await f.storage.read('synthetic-unrelated')).not.toBeNull();
     } finally {
       stop();
