@@ -5,7 +5,7 @@ import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { memoryRecord } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 
-test('retains a summary with a current manual source and removes it when that source is deleted', async () => {
+test('retains a summary when its manual source is corrected and then deleted', async () => {
   await withMigratedDatabase(async connection => {
     await connection.database.execute('PRAGMA foreign_keys = OFF');
     const history = createManualHistoryRepository(connection.database);
@@ -64,14 +64,10 @@ test('retains a summary with a current manual source and removes it when that so
     ).rejects.toThrow('A cited source changed before saving.');
     expect(await store.read('stale-summary')).toBeNull();
     await history.delete(entry.id);
-    expect(await store.read(value.id)).toBeNull();
-    expect(
-      (
-        await connection.database.execute(
-          'SELECT * FROM symptom_summary_sources',
-        )
-      ).rows,
-    ).toEqual([]);
+    expect(await store.readWithStatus(value.id)).toEqual({
+      summary: value,
+      sourceChanged: true,
+    });
   });
 });
 

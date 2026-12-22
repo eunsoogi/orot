@@ -148,29 +148,32 @@ test('removing a declaration removes its row, policy entry and copy check', () =
 
 test('changing kind or preconditions changes the row, counts and Live lists', () => {
   const base = project(conversationToolDeclarations);
-  const { recordingTranscript, answer } = conversationToolDeclarations;
+  const { recordingTranscript, statedMemory } = conversationToolDeclarations;
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
     recordingTranscript: {
       ...recordingTranscript,
-      requires: ['answer-to-save'],
+      requires: ['prior-user-statement'],
     },
-    answer: { ...answer, kind: 'read', requires: [] },
+    statedMemory: { ...statedMemory, kind: 'read', requires: [] },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
   // The builder's reason picks the state; its name never reaches the row.
   expect(row(recordingTranscript.id)?.live).toBe('pending');
-  expect(row(answer.id)).toMatchObject({ kind: 'read', live: 'available' });
-  expect(changed.registered).toContain(answer.id);
-  expect(base.registered).not.toContain(answer.id);
+  expect(row(statedMemory.id)).toMatchObject({
+    kind: 'read',
+    live: 'available',
+  });
+  expect(changed.registered).toContain(statedMemory.id);
+  expect(base.registered).not.toContain(statedMemory.id);
   expect(changed.registered).not.toContain(recordingTranscript.id);
   expect(base.registered).toContain(recordingTranscript.id);
   expect(
     liveToolPolicyFrom(declarations).policy[recordingTranscript.id],
   ).toEqual({
     kind: 'read',
-    live: 'answer-to-save',
+    live: 'prior-user-statement',
   });
   expect(changed.catalog.livePending).toBe(base.catalog.livePending);
 });

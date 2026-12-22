@@ -64,9 +64,7 @@ export function createRagConversationService(
           targetData: target.data,
           registry,
           signal,
-          onData: () => {
-            stage = 'data';
-          },
+          onData: () => (stage = 'data'),
         });
         if (early) return early;
       }
@@ -184,6 +182,7 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entry ?? true),
       });
+      if (mutation.missingTarget) return mutation.missingTarget;
       const main = overviewRunner(deps, selected, signal, {
         observer,
         entryContext: entry,

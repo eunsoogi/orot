@@ -24,10 +24,15 @@ import {
 import { observeNavigationTest } from './navigationTestObservation';
 import { isAttachedRailReceipt } from './pendingAttachedRail';
 import { sameAttachedTallRailFootprint } from './retainedSidebarContraction';
+import { geometryUnderSystemSheet } from './systemSheetGeometry';
 import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 
 type NavigationGeometryReading =
-  | (NavigationGeometryPayload & { readonly windowObservationID?: string })
+  | (NavigationGeometryPayload & {
+      readonly windowObservationID?: string;
+      /** A system sheet, such as the share sheet, is on screen or still closing. */
+      readonly systemSheetPresented?: boolean;
+    })
   | { readonly windowDetached: string };
 
 interface NavigationGeometryViewProps extends ViewProps {
@@ -73,6 +78,11 @@ export function NavigationGeometryProvider({
   );
   // A queued fixed-control activation cannot reuse the previous visible fit.
   const liveReading = useRef<NavigationGeometrySnapshot | null>(null);
+  // Survives a detach, because a full-screen sheet can remove the page view.
+  const settledReading = useRef<{
+    geometry: NavigationGeometrySnapshot | null;
+    windowID?: string;
+  }>({ geometry: null });
   const attachedRailRevision = useRef(0);
   const readAttachedRailRevision = useCallback(
     () => attachedRailRevision.current,
@@ -114,14 +124,28 @@ export function NavigationGeometryProvider({
         }));
         return;
       }
-      const { windowObservationID, ...payload } = nativeEvent;
-      const snapshot = createNavigationGeometrySnapshot(payload);
+      const { windowObservationID, systemSheetPresented, ...payload } =
+        nativeEvent;
+      const reading = createNavigationGeometrySnapshot(payload);
       const windowID =
-        snapshot && isAttachedRailReceipt(windowObservationID)
+        reading && isAttachedRailReceipt(windowObservationID)
           ? windowObservationID
           : undefined;
       const attachedWindowID = attachment.current.windowID;
       const previous = liveReading.current;
+      const settled = settledReading.current;
+      const covered =
+        systemSheetPresented && windowID && windowID === settled.windowID
+          ? geometryUnderSystemSheet(
+              settled.geometry,
+              reading,
+              previous === settled.geometry && windowID === attachedWindowID,
+            )
+          : undefined;
+      // Nothing under the sheet changed: controls and their actions stay as is.
+      if (covered && covered === previous) return;
+      const snapshot = covered ?? reading;
+      settledReading.current = { geometry: snapshot, windowID };
       // Equivalent paint cannot renew a retained action without a current window identity.
       if (
         !windowID ||

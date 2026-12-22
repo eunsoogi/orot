@@ -1,3 +1,4 @@
+import { generatedSaveDeclaration } from '../conversationTools/generatedSaveDeclarations';
 import {
   conversationToolDeclarations,
   type ConversationToolDeclarations,
@@ -10,10 +11,22 @@ import {
 import type { ConversationToolPrecondition } from '../conversationTools/conversationToolPreconditions';
 import { conversationReadTargets } from '../conversationTools/conversationToolRequest';
 
+const storedOriginalSave = [
+  'generated-save-request',
+  'open-ended-request',
+  'answer-to-save',
+  'daily-report-to-bookmark',
+  'health-summary-to-bookmark',
+  'possibility-report-to-bookmark',
+  'visit-questions-to-bookmark',
+] as const satisfies ConversationToolRequest['contains'];
+
 /**
  * The request a voice call describes when it registers its tools. The call
  * registers once, at call start, before the user has said anything, so it
- * carries no finalized request and nothing to save.
+ * carries no finalized request. A save of a stored original is registered
+ * anyway: the app looks for the original only when the save is called, and
+ * answers that there is nothing to save when it has none.
  * Its realtime model supports tool calls. `searchConsent` reflects the
  * existing search permissions in the Conversation tab at call start.
  */
@@ -23,16 +36,21 @@ export function voiceCallToolRequest(
   readTargets = conversationReadTargets(),
   savedRecordings = true,
 ): ConversationToolRequest {
+  // An older grant registers no save, so the call offers none either.
+  const saves =
+    transfer?.some(tool => generatedSaveDeclaration(tool.name)) ?? true;
   return {
     feature: 'voice-call',
     model: { toolCalling: true, onDevice: false },
     searchConsent,
     // Older grants need a new consent before any additional read can be offered.
     readConsent: transfer?.map(tool => tool.name),
-    // The user names a recording while the call runs, not before it.
-    contains: savedRecordings
-      ? [...readTargets, 'recording-in-request']
-      : readTargets,
+    contains: [
+      ...readTargets,
+      // The user names a recording while the call runs, not before it.
+      ...(savedRecordings ? (['recording-in-request'] as const) : []),
+      ...(saves ? storedOriginalSave : []),
+    ],
   };
 }
 

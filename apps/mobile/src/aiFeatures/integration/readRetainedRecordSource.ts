@@ -15,10 +15,12 @@ export async function readRetainedRecordSource(
   workout: boolean,
 ): Promise<EvidenceSourceReadResult> {
   if (signal.aborted) return { status: 'unavailable' };
-  // A single memory or manual-history item cannot stand in for additional stored dependencies.
+  // A single memory, manual-history or meal item cannot stand in for additional stored dependencies.
   const special = source.records.filter(
     record =>
-      record.kind === 'reviewed_memory' || record.kind === 'manual_history',
+      record.kind === 'reviewed_memory' ||
+      record.kind === 'manual_history' ||
+      record.kind === 'meal_record',
   );
   if (
     !source.records.length ||
@@ -46,6 +48,10 @@ export async function readRetainedRecordSource(
     }
     if (descriptor.kind === 'manual_history')
       return readSavedManualHistorySource(descriptor, data.manualHistory);
+    if (descriptor.kind === 'meal_record')
+      return data.readMealTimeSource
+        ? data.readMealTimeSource(descriptor, signal)
+        : { status: 'unavailable' };
     const record = await data.repository.readRecord(
       descriptor.kind,
       descriptor.id,

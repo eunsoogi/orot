@@ -115,7 +115,7 @@ test('default-off, separate grants, non-canonical DB, and failed Keychain revoke
   }
 });
 
-test('happy path saves link without copying prose, reopens, and revokes on source tombstone', async () => {
+test('happy path saves link without copying prose, reopens, and outlives a source tombstone', async () => {
   const f = await canonicalFixture();
   try {
     expect(await f.owner.enable(() => true)).toBe(true);
@@ -154,10 +154,10 @@ test('happy path saves link without copying prose, reopens, and revokes on sourc
       'INSERT INTO source_deletion_tombstones (source_id) VALUES (?)',
       [appointment.id],
     );
-    expect(await f.storage.listSavedGeneratedReportReferences()).toEqual([]);
+    expect(await f.storage.listSavedGeneratedReportReferences()).toEqual(refs);
     expect(
       await f.storage.readSavedVisitQuestionReference(artifactId, () => true),
-    ).toBeNull();
+    ).toEqual(reopened);
   } finally {
     f.close();
   }

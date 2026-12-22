@@ -12,8 +12,6 @@ export const diseaseHypothesesKo = {
   'diseaseHypotheses.summaryExplanation':
     '기록된 증상과 측정값의 변화, 날짜와 빠진 정보를 정리해요. 질환이나 원인을 추정하지 않아요.',
   'diseaseHypotheses.summaryScope': '질환 평가나 진단 결과가 아니에요.',
-  'diseaseHypotheses.summaryCoverageNote':
-    '이번 요약에 제공된 기록에는 주관적인 증상 기록이 포함되지 않았어요.',
   'diseaseHypotheses.title': '질환 가능성 살펴보기',
   'diseaseHypotheses.explanation':
     '앱에 저장된 근거를 바탕으로 검토할 가능성을 정리해요. 진단이나 약 변경 안내가 아니에요.',

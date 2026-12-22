@@ -105,7 +105,7 @@ test('shows grouped, read-only tools with both route states', async () => {
   ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/음성 통화에서는 준비 중이에요\.$/);
+  ).toMatch(/음성 통화에서 지원\.$/);
   // Match each spoken state to the catalog, without fixing a row count.
   const rows = screen.getAllByTestId(toolRowId);
   for (const row of rows) {
@@ -129,7 +129,7 @@ test('shows grouped, read-only tools with both route states', async () => {
     screen.getByTestId('settings-ai-tool-visitQuestions').props
       .accessibilityLabel,
   ).toBe(
-    '진료 질문 기억. 방금 본 진료 질문을 기억으로 저장해요. 글 대화에서 지원. 음성 통화에서는 준비 중이에요.',
+    '진료 질문 기억. 방금 본 진료 질문을 기억으로 저장해요. 글 대화에서 지원. 음성 통화에서 지원.',
   );
   // Heart rate is read through the health record row, not a row of its own.
   expect(screen.queryByTestId('settings-ai-tool-heartRate')).toBeNull();

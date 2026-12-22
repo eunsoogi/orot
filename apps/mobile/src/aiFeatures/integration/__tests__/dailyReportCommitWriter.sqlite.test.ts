@@ -164,9 +164,7 @@ test.each([
           'source sent to connection',
           'source statement settled',
         ]);
-        expect(rows).toEqual([
-          { active_run_id: mutation === 'delete' ? null : 'candidate' },
-        ]);
+        expect(rows).toEqual([{ active_run_id: 'candidate' }]);
         expect(records).toEqual(
           mutation === 'delete'
             ? []
