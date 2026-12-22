@@ -1,5 +1,9 @@
 import { NativeEventEmitter } from 'react-native';
 import { heardCallAnswers, type CallAnswerTarget } from './heardCallAnswer';
+import {
+  newestStoredAnswer,
+  type LiveConversation,
+} from './liveGeneratedTargets';
 import { parseObservedVoiceCaptions } from './observedVoiceCaptions';
 import { createVoiceEventSubscriber } from './voiceNativeEvents';
 import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
@@ -21,7 +25,7 @@ export type LiveCallSaves = Readonly<{
  * is still known to exist and an older one never takes its place. */
 export function observeLiveCallSaves(
   callId: string,
-  newestStoredAnswer: () => string | undefined,
+  conversation: LiveConversation | undefined,
 ): LiveCallSaves {
   const uncertain = new Set<string>();
   const module = optionalVoiceRealtimeModule();
@@ -37,7 +41,7 @@ export function observeLiveCallSaves(
   let storedAtSpeech: string | undefined;
   const heard = () => {
     spoke = true;
-    storedAtSpeech = newestStoredAnswer();
+    storedAtSpeech = newestStoredAnswer(conversation);
   };
   const subscribe = createVoiceEventSubscriber(new NativeEventEmitter(module));
   const closes = [
@@ -58,7 +62,7 @@ export function observeLiveCallSaves(
         callId,
       );
       const target = select(captions, spoke);
-      const stored = newestStoredAnswer();
+      const stored = newestStoredAnswer(conversation);
       // An answer the conversation stored after the last speech is newer.
       return spoke && stored !== undefined && stored !== storedAtSpeech
         ? { kind: 'stored' }
