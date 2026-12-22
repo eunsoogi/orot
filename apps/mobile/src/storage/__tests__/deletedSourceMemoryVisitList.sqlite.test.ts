@@ -14,6 +14,7 @@ import {
   readVisitQuestionRevision,
 } from '@orot/storage';
 import { memoryMadeFromRecord } from '../testSupport/memoryMadeFromRecord';
+import { saveResearch } from '../testSupport/savedResearchOverOneRecord';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
 
 jest.mock('../../rag/localE5RagService', () => ({
@@ -35,6 +36,11 @@ const parents = {
     'typed',
     'conversation_turn',
   ],
+  'research that cites the recording': [
+    'generated_research',
+    'research-1',
+    'research_web_explanation',
+  ],
 } as const;
 
 // A question stores a cited memory as the records that the memory was made from.
@@ -43,6 +49,7 @@ test.each([
   'a memory of an extracted record',
   'an AI summary that cites the memory',
   'an AI answer that cites the memory',
+  'research that cites the recording',
 ] as const)(
   'a reviewed list over %s stays for display only after the recording and its memory are deleted',
   cited =>
@@ -63,13 +70,19 @@ test.each([
           encounterKind: 'outpatient',
           summary: 'Synthetic extracted visit',
         });
+        const { research } = await saveResearch(f);
+        await f.db.execute(
+          "INSERT INTO research_artifact_sources VALUES (1, 'source_record', ?)",
+          [made.recordId],
+        );
         const revisions = {
+          generated_research: fingerprint(await research.read(1)),
           generated_summary: fingerprint(
             await f.summaryStorage.read('health-summary'),
           ),
           generated_conversation: fingerprint(await f.storage.read('typed')),
         };
-        // The parents cite the memory beside their own record, which stays.
+        // The AI parents cite the memory beside their own record, which stays.
         await f.db.execute(
           "INSERT INTO symptom_summary_sources VALUES ('health-summary', 'reviewed_memory', ?)",
           [made.memoryId],
