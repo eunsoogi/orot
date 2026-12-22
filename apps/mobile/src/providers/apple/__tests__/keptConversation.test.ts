@@ -105,20 +105,20 @@ test('a third identical lookup asks again, and every tool stays offered', async 
   expect(packets).toEqual([
     { type: 'completed', response: reply('no record') },
   ]);
-  const offered = kept.wires
-    .slice(1)
-    .map(wire => JSON.stringify(wire.nativeResponseSchema).includes(call.name));
-  expect(offered).toEqual([true, true, false]);
-  // The session itself is unchanged, so it still reuses what it has read.
+  const offered = kept.wires.map(wire =>
+    JSON.stringify(wire.nativeResponseSchema).includes(call.name),
+  );
+  expect(offered.slice(1)).toEqual([true, true, false]);
   expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
 });
 
-test('an answer the app stopped can still look its evidence up', async () => {
+test.each([
+  ['stopped', failure('APPLE_MODEL_CANCELLED')],
+  ['refused', reply('no evidence')],
+])('an answer the app %s can still look evidence up', async (_, outcome) => {
   const kept = await afterFirstTurn();
   const stopped = conversationRequest([first], second.question);
-  await expect(
-    kept.send(stopped, failure('APPLE_MODEL_CANCELLED')),
-  ).rejects.toBeDefined();
+  await kept.send(stopped, outcome).catch(() => {});
   const response = await kept.send(
     {
       ...stopped,

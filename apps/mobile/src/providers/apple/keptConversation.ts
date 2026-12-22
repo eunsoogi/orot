@@ -60,16 +60,17 @@ export function createKeptConversation(newSession: () => string) {
       if (!asides.instructions.includes(instructions))
         asides.instructions = [...asides.instructions, instructions].slice(-4);
       if (kept?.conversation !== conversation) return;
-      if (kept.phase !== (lookup ? 'stopped' : 'answered')) return;
+      if (kept.phase !== 'answered' && !(lookup && kept.phase === 'stopped'))
+        return;
       const known = kept.base.asides.findIndex(
         (text, index) => text === asideText(instructions, index),
       );
       return wire(kept.session, known);
     },
-    /** The lookup of a stopped answer; its result continues the session. */
+    /** The lookup that the app asked for after an answer without evidence, which it
+     * stopped or refused. Its result continues the session. */
     lookedUp(session: string) {
-      if (kept?.session === session && kept.phase === 'stopped')
-        kept.phase = 'lookup';
+      if (kept?.session === session) kept.phase = 'lookup';
     },
     answer(
       request: LanguageModelRequest,
