@@ -29,7 +29,6 @@ import {
   searchGatedLiveConversationTools,
   voiceCallToolRequest,
 } from '../liveConversationToolPolicy';
-import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
 
 const declared = Object.values(conversationToolDeclarations);
@@ -157,7 +156,7 @@ test.each([
   { granted: ['europe-pmc-publication-search'] },
   { granted: [...searchGatedLiveConversationTools] },
 ])(
-  'common-tools-v5 registers granted searches and only the stored-original saves: $granted',
+  'common-tools-v5 registers granted searches and every save: $granted',
   ({ granted }) => {
     const registration = canonicalLiveCommonRegistration(
       { policy: 'common-tools-v5' } as never,
@@ -169,8 +168,10 @@ test.each([
       names.filter(name =>
         declared.some(tool => tool.id === name && tool.kind === 'action'),
       ),
-    ).toEqual(generatedSaveDeclarations.map(({ name }) => name));
-    // Every declared exclusion stays off Live, including each other write.
+    ).toEqual(
+      declared.filter(tool => tool.kind === 'action').map(tool => tool.id),
+    );
+    // Every declared exclusion stays off Live, including the recording read.
     for (const tool of declared)
       if (!liveConversationToolPolicy[tool.id].live.startsWith('registered'))
         expect(names).not.toContain(tool.id);

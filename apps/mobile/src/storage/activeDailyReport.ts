@@ -2,9 +2,12 @@ import type { SqlExecutor } from '@orot/storage';
 import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 import { visibleSummary } from './symptomSummaryQuarantine';
 
+/** A `display` read shows the saved text also while the deletion of a symptom
+ * that it used is pending. Every other read treats that run as gone. */
 export async function selectActiveReport(
   tx: SqlExecutor,
   key: string,
+  display = false,
   withCatalogRevision = false,
 ) {
   const catalogRevision = withCatalogRevision
@@ -19,7 +22,7 @@ export async function selectActiveReport(
         EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id) AS invalid
         FROM daily_report_heads h
         LEFT JOIN symptom_summary_runs r ON r.id = h.active_run_id
-          AND h.deleted IS NOT 1 AND typeof(h.active_run_id) = 'text' AND ${visibleSummary}
+          AND h.deleted IS NOT 1 AND typeof(h.active_run_id) = 'text'${display ? '' : ` AND ${visibleSummary}`}
         WHERE h.identity_key = ?`,
       [key],
     )

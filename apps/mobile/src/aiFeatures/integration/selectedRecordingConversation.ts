@@ -211,14 +211,15 @@ async function runSelectedRecordingConversation(
     finished.status === 'answer' &&
     outcome.status === 'answer' &&
     (await protectedCurrent())
-  )
+  ) {
+    // The source keeps only what it can show. The original ends with its question.
     attachLocalFileCitation({
       outcome: finished,
       references: outcome.citations,
       registry,
-      file,
-      model: selected.onDeviceSelectionWitness,
+      file: { ...file, original: undefined },
     });
+  }
   return finished;
 }
 

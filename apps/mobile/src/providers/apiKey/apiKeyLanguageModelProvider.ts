@@ -2,13 +2,13 @@ import {
   declaredPositiveReportMaximum,
   providerFailure,
   type LanguageModelProvider,
-  type LanguageModelRequest,
 } from '@orot/model-runtime';
 import type {
   ApiHttpTransport,
   ApiHttpStreamTransport,
   ApiModelSummary,
   ApiKeyProviderDescriptor,
+  SelectedApiDocument,
 } from './apiKeyProviderTypes';
 import {
   connectionErrorKind,
@@ -51,6 +51,59 @@ export function createApiKeyLanguageModelProvider(
   const { reportOutputMaximum } = declaredPositiveReportMaximum(
     model?.reportOutputMaximum,
   );
+  // A document exists only on the provider bound to one file question; the
+  // ordinary operations are built without one and cannot reach it.
+  const operations = (
+    document?: SelectedApiDocument,
+  ): Pick<LanguageModelProvider, 'generate' | 'stream'> => ({
+    // The registry controls rollout independently of wire support. A disabled
+    // descriptor must not expose a stream to callers probing by method presence.
+    ...(descriptor.capabilities.streaming && descriptor.wire.stream
+      ? {
+          stream: streamApiKeyResponse(
+            options,
+            descriptor.wire.stream,
+            document,
+          ),
+        }
+      : {}),
+    async generate(request, execution) {
+      // Images and audio are outside this connection's capabilities and consent text.
+      if (hasNonTextInput(request.messages))
+        return unsupported(
+          `${descriptor.displayName} accepts text input only.`,
+        );
+      if (execution?.signal?.aborted) return fail('cancelled');
+      const apiKey = await options.requestKey();
+      if (!apiKey || options.credentialCurrent?.() === false)
+        return providerFailure({
+          code: 'credential_unavailable',
+          message: `${descriptor.displayName} is not connected.`,
+          retryable: false,
+        });
+      if (execution?.signal?.aborted) return fail('cancelled');
+      let response;
+      try {
+        response = await transport(
+          descriptor.wire.generateRequest(apiKey, modelId, request, document),
+          execution?.signal,
+        );
+      } catch (error) {
+        return fail(connectionErrorKind(error));
+      }
+      if (execution?.signal?.aborted || options.credentialCurrent?.() === false)
+        return fail('cancelled');
+      if (response.status < 200 || response.status >= 300)
+        return fail(
+          descriptor.wire.classifyFailure(response.status, response.json),
+        );
+      execution?.onResponseStarted?.();
+      return checkResponseSchemas(
+        descriptor.wire.parseGenerate(response.json, request),
+        request,
+      );
+    },
+  });
   const provider: LanguageModelProvider = {
     kind: 'language-model',
     ...(model?.publicSearch && descriptor.wire.search
@@ -69,51 +122,15 @@ export function createApiKeyLanguageModelProvider(
               : null,
         }
       : {}),
-    // The registry controls rollout independently of wire support. A disabled
-    // descriptor must not expose a stream to callers probing by method presence.
-    ...(descriptor.capabilities.streaming && descriptor.wire.stream
-      ? { stream: streamApiKeyResponse(options, descriptor.wire.stream) }
-      : {}),
-    async generate(request: LanguageModelRequest, execution) {
-      // Images and audio are outside this connection's capabilities and consent text.
-      if (hasNonTextInput(request.messages))
-        return unsupported(
-          `${descriptor.displayName} accepts text input only.`,
-        );
-      if (execution?.signal?.aborted) return fail('cancelled');
-      const apiKey = await options.requestKey();
-      if (!apiKey || options.credentialCurrent?.() === false)
-        return providerFailure({
-          code: 'credential_unavailable',
-          message: `${descriptor.displayName} is not connected.`,
-          retryable: false,
-        });
-      if (execution?.signal?.aborted) return fail('cancelled');
-      let response;
-      try {
-        response = await transport(
-          descriptor.wire.generateRequest(apiKey, modelId, request),
-          execution?.signal,
-        );
-      } catch (error) {
-        return fail(connectionErrorKind(error));
-      }
-      if (execution?.signal?.aborted || options.credentialCurrent?.() === false)
-        return fail('cancelled');
-      if (response.status < 200 || response.status >= 300)
-        return fail(
-          descriptor.wire.classifyFailure(response.status, response.json),
-        );
-      execution?.onResponseStarted?.();
-      return checkResponseSchemas(
-        descriptor.wire.parseGenerate(response.json, request),
-        request,
-      );
-    },
+    ...operations(),
   };
   if (model?.directPhoto && descriptor.wire.photoRequest)
     bindApiPhoto(provider, options, descriptor.wire.photoRequest);
-  if (model?.directPhoto && descriptor.wire.documentRequest)
-    bindApiDocument(provider, options, descriptor.wire.documentRequest);
+  if (model?.directPhoto && descriptor.wire.inlineDocuments)
+    bindApiDocument(
+      provider,
+      { model: modelId, recipient: descriptor.recipient },
+      operations,
+    );
   return provider;
 }

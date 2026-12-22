@@ -43,6 +43,7 @@ export function NavigationBottomPageActions({
     descriptors.splice(moreIndex, 0, {
       ...navigationMoreDescriptor(false),
       disabled,
+      paused: disabled,
       layoutWidth: moreWidth,
     });
   const dispatch = (id: string) => {

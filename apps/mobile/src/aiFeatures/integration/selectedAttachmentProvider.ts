@@ -1,7 +1,4 @@
-import {
-  isOnDeviceAnalysisSelection,
-  isOnDeviceAppDataProvider,
-} from '../../agent/execution/appDataModelAllowlist';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
@@ -10,6 +7,10 @@ import {
   sameRecordingRecipient,
 } from './recordingSelectionRecipient';
 import type { SelectedLocalFile } from './selectedLocalFileTool';
+import {
+  selectedFileRouteCurrent,
+  selectedFileSelection,
+} from './selectedFileProvider';
 import { guardSelectedRecordingProvider } from './selectedRecordingProvider';
 import type { HoldRecordingRevision } from './recordingRevisionHold';
 import { resolveConversationSelection } from './conversationVoiceSelection';
@@ -34,28 +35,22 @@ export function resolveSelectedAttachmentProvider(input: {
     verifyParent,
   } = input;
   return resolveConversationSelection(observer, async () => {
-    const resolved = await selectedAi();
-    if (
-      file &&
-      (!isOnDeviceAnalysisSelection(resolved) ||
-        resolved.onDeviceSelectionWitness?.isCurrent() !== true)
-    )
-      throw new Error('The selected on-device recipient changed.');
+    const resolved = file ? selectedFileSelection(file) : await selectedAi();
+    const fileCurrent = () => !file || selectedFileRouteCurrent(file);
     const provider = guardSelectedRecordingProvider(
       resolved.provider,
       file?.protectedCurrent ?? currentRecordingProtection,
       () =>
         current() &&
-        ((!file && !holdRevision) ||
+        fileCurrent() &&
+        (!holdRevision ||
           !isOnDeviceAppDataProvider(resolved.provider.id) ||
           resolved.onDeviceSelectionWitness?.isCurrent() === true),
       file
         ? async () =>
             (await file.protectedCurrent())
               ? {
-                  current: () =>
-                    current() &&
-                    resolved.onDeviceSelectionWitness?.isCurrent() === true,
+                  current: () => current() && fileCurrent(),
                   dispose() {},
                 }
               : undefined

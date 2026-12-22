@@ -98,10 +98,11 @@ test.each<[string, (repository: Repository) => Promise<unknown>]>([
 );
 
 test.each([
-  ['stays when the memory goes with its recording', 'removeRecording'],
-  ['goes when the person deletes the memory', 'removeMemory'],
+  ['the memory goes with its recording', 'removeRecording'],
+  ['the person deletes the memory', 'removeMemory'],
+  ['the person deletes a memory of unknown origin', 'hideMemory'],
 ] as const)(
-  'a Daily Summary that cites a reviewed memory %s',
+  'a Daily Summary that cites a reviewed memory stays when %s',
   async (_what, way) => {
     mockCalendar = calendarFixture();
     const directory = mkdtempSync(join(tmpdir(), 'daily-memory-'));
@@ -134,10 +135,9 @@ test.each([
       }
       connection = openSqliteTestDatabase(path);
       try {
-        const shown = await openSavedCalendarReport(connection.database, key);
-        if (way === 'removeRecording')
-          expect(shown).toEqual(shownSavedCalendarReport);
-        else expect(shown.slice(0, 3)).toEqual([undefined, undefined, null]);
+        expect(await openSavedCalendarReport(connection.database, key)).toEqual(
+          shownSavedCalendarReport,
+        );
       } finally {
         connection.close();
       }

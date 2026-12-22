@@ -197,8 +197,14 @@ test.each(scenarios)(
       expect(prepared.searchEvidence).not.toHaveBeenCalled();
       return;
     }
-    expect(requests).toHaveLength(2);
-    expect(confirmConsent).toHaveBeenCalledTimes(2);
+    // A wrong citation is asked for once more; this model repeats it.
+    const corrected = [
+      'wrong-explicit-citation',
+      'duplicate-mirror',
+      'foreign-nested-id',
+    ].includes(mode);
+    expect(requests).toHaveLength(corrected ? 3 : 2);
+    expect(confirmConsent).toHaveBeenCalledTimes(corrected ? 3 : 2);
     expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
     if (result.status === 'ready') {
       expect(result.questions).toHaveLength(3);

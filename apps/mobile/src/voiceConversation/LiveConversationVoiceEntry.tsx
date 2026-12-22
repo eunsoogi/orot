@@ -8,6 +8,7 @@ import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import type { ConversationVoiceProps } from './conversationVoiceDependencies';
 import { createRealtimeSettingsPermission } from './createRealtimeSettingsPermission';
+import { withTranscript } from './displayedTranscripts';
 import type { RealtimeTranscript } from './nativeRealtimeVoiceTypes';
 import { createRealtimeVoiceSession } from './realtimeVoiceSession';
 import { RealtimeVoiceSurface } from './RealtimeVoiceSurface';
@@ -25,7 +26,8 @@ export function LiveConversationVoiceEntry(
   },
 ) {
   const { transport, onStatusChange } = props;
-  const { confirm, decision } = useLiveActionConfirmation();
+  const { confirm, decision, notice, reportUnsaved, closeNotice } =
+    useLiveActionConfirmation();
   const commonRun = useRef<ReturnType<
     typeof bindLiveCommonConversationStartup
   > | null>(null);
@@ -54,6 +56,7 @@ export function LiveConversationVoiceEntry(
       current() && permission.current() && catalogCurrent?.() !== false;
     const common = bindLiveCommonConversationStartup({
       confirm,
+      reportUnsaved,
       injected: props.liveCommonTools,
       conversation: { store: props.store, sessionId: props.sessionId },
       readState: () => owner.current?.getState(),
@@ -108,18 +111,8 @@ export function LiveConversationVoiceEntry(
           );
       },
       transcript: event => {
-        if (mounted)
-          setTranscripts(prior =>
-            [
-              ...prior.filter(
-                item =>
-                  item.callId !== event.callId ||
-                  item.itemId !== event.itemId ||
-                  item.role !== event.role,
-              ),
-              { ...event, text: event.text.slice(0, 12000) },
-            ].slice(-20),
-          );
+        common.observeTranscript(event);
+        if (mounted) setTranscripts(prior => withTranscript(prior, event));
       },
     });
     owner.current = session;
@@ -166,6 +159,7 @@ export function LiveConversationVoiceEntry(
     transport,
     permission,
     confirm,
+    reportUnsaved,
   ]);
   useEffect(() => {
     owner.current?.revalidate();
@@ -204,6 +198,7 @@ export function LiveConversationVoiceEntry(
         return;
       }
       setTranscripts([]);
+      closeNotice();
       setVisible(true);
       session.start();
     } finally {
@@ -228,7 +223,7 @@ export function LiveConversationVoiceEntry(
   }, [status, onStatusChange]);
   return (
     <RealtimeVoiceSurface
-      decision={decision}
+      decision={decision ?? notice}
       visible={visible}
       state={state}
       status={status}

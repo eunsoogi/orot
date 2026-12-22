@@ -84,7 +84,7 @@ test.each(cases)(
         tool,
         output,
         offered && mode !== 'assistant output' ? 'nominated' : 'omitted',
-        { nominateWhenOffered: true },
+        { nominateWhenOffered: true, statement: question },
       );
       const model = { providerId: provider.id, modelId: authoredPlanModel };
       const lease = await storage.continuousSession(

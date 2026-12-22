@@ -100,7 +100,10 @@ test.each([false, true])(
         Parameters<typeof recovery.observe>[0]
       >[0];
       recovery.observe(jest.fn())(event);
-      expect(recovery.empty(value)).toBeUndefined();
+      expect(recovery.empty(value)).toMatchObject({
+        status: 'unavailable',
+        recordsUnread: true,
+      });
     } else
       expect(recovery.empty(value)).toMatchObject({ status: 'no_evidence' });
   },

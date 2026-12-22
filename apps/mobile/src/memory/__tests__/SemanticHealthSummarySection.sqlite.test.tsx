@@ -173,12 +173,14 @@ test.each(healthSummarySectionCases)(
           section.summary,
         );
       }
-      if (['ordinary', 'authored', 'whole-summary'].includes(mode)) {
+      if (['ordinary', 'authored', 'whole-summary', 'remote'].includes(mode)) {
         const delegated = run.mock.calls[0]?.[3];
         expect(run).toHaveBeenCalledTimes(1);
         expect(Boolean(delegated?.reportBookmark)).toBe(
-          mode === 'whole-summary',
+          mode === 'whole-summary' || mode === 'remote',
         );
+        // The remember request itself reaches the selected remote model.
+        if (mode === 'remote') expect(delegated?.memoryCommand).toBe(true);
         await screen.findByText('Ordinary synthetic reply');
         expect(read).not.toHaveBeenCalled();
         if (mode === 'ordinary') {
@@ -203,7 +205,7 @@ test.each(healthSummarySectionCases)(
         );
       }
       expect(modelTools).toEqual(expectedHealthSummaryMemoryTools(mode));
-      if (mode === 'remote' || mode === 'no-selection-proof')
+      if (mode === 'no-selection-proof')
         expect(outcome).toMatchObject({ kind: 'protected_memory_not_saved' });
       expect(alert).not.toHaveBeenCalled();
       const rows = await storage.listSavedGeneratedReportReferences();

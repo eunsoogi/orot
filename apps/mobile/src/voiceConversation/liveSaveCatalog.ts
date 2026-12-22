@@ -1,8 +1,14 @@
+import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import {
   acceptsGeneratedSaveTarget,
   generatedSaveDeclaration,
   generatedSaveDeclarations,
 } from '../conversationTools/generatedSaveDeclarations';
+import {
+  proposedStatement,
+  statementSaveDeclaration,
+  statementSaveDeclarations,
+} from '../conversationTools/statementSaveDeclarations';
 import type { StockLiveToolDescriptor } from './stockLiveToolCatalog';
 
 /** What the app tells the call about one save. `saved` needs a storage
@@ -16,27 +22,42 @@ export const liveSaveOutcomes = [
 export type LiveSaveOutcome = (typeof liveSaveOutcomes)[number];
 
 export const isLiveSaveTool = (name: string) =>
-  Boolean(generatedSaveDeclaration(name));
+  Boolean(statementSaveDeclaration(name) ?? generatedSaveDeclaration(name));
 
 /** Only the tool and its outcome cross to the model: no original, title or
  * storage identity. */
 export const liveSaveResult = (tool: string, status: LiveSaveOutcome) =>
   JSON.stringify({ tool, status });
 
-/** The stored-original saves a call registers after its reads. */
-export const liveSaveDescriptors: readonly StockLiveToolDescriptor[] =
-  generatedSaveDeclarations.map(declaration => ({
+const saveResult = (tool: string) => ({
+  maxCodeUnits: 256,
+  acceptsExact: (raw: string) =>
+    liveSaveOutcomes.some(status => raw === liveSaveResult(tool, status)),
+});
+
+/** The saves a call registers after its reads: the user's own words, then the
+ * stored originals. */
+export const liveSaveDescriptors: readonly StockLiveToolDescriptor[] = [
+  ...statementSaveDeclarations.map(({ name, description, inputSchema }) => ({
+    declaration: {
+      name,
+      description,
+      parameters: nativeToolParameterSchema(inputSchema),
+    },
+    arguments: {
+      maxCodeUnits: 2048,
+      acceptsExact: (raw: string) =>
+        proposedStatement(name, JSON.parse(raw)) !== undefined,
+    },
+    result: saveResult(name),
+  })),
+  ...generatedSaveDeclarations.map(declaration => ({
     declaration,
     arguments: {
       maxCodeUnits: 1024,
-      acceptsExact: raw =>
+      acceptsExact: (raw: string) =>
         acceptsGeneratedSaveTarget(declaration.name, JSON.parse(raw)),
     },
-    result: {
-      maxCodeUnits: 256,
-      acceptsExact: raw =>
-        liveSaveOutcomes.some(
-          status => raw === liveSaveResult(declaration.name, status),
-        ),
-    },
-  }));
+    result: saveResult(declaration.name),
+  })),
+];

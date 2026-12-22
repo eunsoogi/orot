@@ -215,7 +215,10 @@ test.each([
         mode === 'saved source changed' ||
         mode === 'empty no usable topic'
       ) {
-        await visitCard.failedGeneration(hasSaved);
+        await visitCard.failedGeneration(
+          hasSaved,
+          mode === 'empty no usable topic' ? 'answerUnverified' : undefined,
+        );
         expect(screen.queryByText(generatedText)).toBeNull();
         if (mode === 'empty no usable topic')
           expect(await storage.listCompletionIdentities()).toEqual([]);

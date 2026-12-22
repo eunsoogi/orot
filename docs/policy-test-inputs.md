@@ -85,6 +85,7 @@
 | `scripts/ci/tests/ios-encounter-input-replace-parity.test.mjs` | `apps/mobile/ios/OrotUITests/EncounterInputObservation.swift`, `apps/mobile/ios/OrotUITests/FormUITestConditions.swift` |
 | `scripts/ci/tests/ios-executor-dependencies.test.mjs` | `apps/mobile/e2e/backupContainerSnapshot.js` |
 | `scripts/ci/tests/ios-fabric-registrations.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-fixture-setup-failure.test.mjs` | `apps/mobile/e2e/**`, `apps/mobile/ios/OrotUITests/**` |
 | `scripts/ci/tests/ios-final-wiring.test.mjs` | `docs/ios-validation.md` |
 | `scripts/ci/tests/ios-fixture-command-completion.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-fixture-command-timing.test.mjs` | `tools` |
