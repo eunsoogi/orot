@@ -1,3 +1,5 @@
+import type { SelectedFileTransfer } from './selectedFileConsentScope';
+
 /** Named choices keep meal text, selected files and each image use distinct when
  * forwarding the integrated disclosure through either Settings writer. Every
  * reviewed data kind owns its own key here, never reusing another kind's key, and
@@ -7,7 +9,8 @@ export type ReviewedModelInputs = {
   readonly mealRecords?: boolean;
   readonly mealGeneration?: string;
   readonly analysisPhotos?: boolean;
-  readonly selectedFile?: boolean;
+  /** The disclosed transfer; its name keeps the two policies apart. */
+  readonly selectedFile?: SelectedFileTransfer;
   readonly selectedFileGeneration?: string;
 };
 

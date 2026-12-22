@@ -6,6 +6,8 @@ import {
   anthropicStrictToolLimit,
   toAnthropicSchema,
 } from './anthropicSchemaSubset';
+import { anthropicDocumentBlock } from './apiKeyDocumentRequest';
+import type { SelectedApiDocument } from './apiKeyProviderTypes';
 import { systemText, textContent } from './wireJson';
 
 /** `max_tokens` is required by the Messages API; this bound applies when the caller
@@ -85,6 +87,7 @@ export function anthropicResponseConfig(
 export function anthropicRequestBody(
   modelId: string,
   request: LanguageModelRequest,
+  document?: SelectedApiDocument,
 ) {
   const system = systemText(request.messages);
   const messages = toAnthropicMessages(request.messages);
@@ -100,7 +103,9 @@ export function anthropicRequestBody(
   // current turn.
   // https://platform.claude.com/docs/en/build-with-claude/prompt-caching
   const prefix = request.conversationPrefix;
+  // A request with an attached original asks for no vendor cache at all.
   const cache =
+    !document &&
     prefix &&
     request.tools?.length &&
     system &&
@@ -117,6 +122,11 @@ export function anthropicRequestBody(
   )
     for (const at of [history - 2, history - 1].filter(index => index >= 0))
       first.content[at] = { ...first.content[at]!, cache_control };
+  if (document) {
+    const block = anthropicDocumentBlock(document);
+    if (first?.role === 'user') first.content.unshift(block);
+    else messages.unshift({ role: 'user', content: [block] });
+  }
   const strict = (request.tools?.length ?? 0) <= anthropicStrictToolLimit;
   return {
     model: modelId,

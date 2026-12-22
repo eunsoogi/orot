@@ -10,7 +10,7 @@ import {
 import {
   isExactSelectedFilePermission,
   isSelectedFileConsentScope,
-  selectedFilePermission,
+  selectedFilePermissions,
 } from '../../../agent/execution/selectedFileConsentScope';
 import {
   isCatalogDomainPermission,
@@ -54,21 +54,20 @@ test('binds typed PDF and UTF-8 document transport for Claude and Gemini API pro
   });
   const port = directFilePort(claude);
   expect(port).toBeDefined();
-  expect(port?.maximumBytes).toBe(CONVERSATION_API_DOCUMENT_MAX_BYTES);
   // Shallow copies must not inherit the WeakMap-bound document port.
   expect(apiDocumentPort({ ...claude })).toBeUndefined();
 
-  const answer = await port!.send({
-    document: {
-      mediaType: 'application/pdf',
-      base64: 'JVBERi0xLjQK',
-      byteCount: 9,
-    },
-    text: 'Summarize this PDF.',
-    signal: new AbortController().signal,
-    isCurrent: () => true,
+  const pdf = {
+    mediaType: 'application/pdf',
+    base64: 'JVBERi0xLjQK',
+    byteCount: 9,
+  } as const;
+  const question = (content: string) => ({
+    messages: [{ role: 'user' as const, content }],
   });
-  expect(answer).toBe('PDF analyzed.');
+  await expect(
+    port!.withDocument(pdf)!.generate(question('Summarize this PDF.')),
+  ).resolves.toMatchObject({ ok: true, value: { text: 'PDF analyzed.' } });
   const claudeBody = JSON.parse(sent[0]!.body ?? '{}');
   expect(claudeBody.messages[0].content[0]).toEqual({
     type: 'document',
@@ -106,22 +105,32 @@ test('binds typed PDF and UTF-8 document transport for Claude and Gemini API pro
     },
   });
   const geminiPort = directFilePort(gemini);
-  const geminiAnswer = await geminiPort!.send({
-    document: {
-      mediaType: 'text/plain',
-      base64: 'aGVsbG8=',
-      byteCount: 5,
-      utf8Text: 'hello',
-    },
-    text: 'Read this note.',
-    signal: new AbortController().signal,
-    isCurrent: () => true,
-  });
-  expect(geminiAnswer).toBe('TXT analyzed.');
+  await expect(
+    geminiPort!
+      .withDocument({
+        mediaType: 'text/plain',
+        base64: 'aGVsbG8=',
+        byteCount: 5,
+        utf8Text: 'hello',
+      })!
+      .generate(question('Read this note.')),
+  ).resolves.toMatchObject({ ok: true, value: { text: 'TXT analyzed.' } });
   const geminiBody = JSON.parse(sent[1]!.body ?? '{}');
   expect(geminiBody.contents[0].parts[0]).toEqual({
     inlineData: { mimeType: 'text/plain', data: 'aGVsbG8=' },
   });
+
+  // The same provider without a bound document never carries one, and a
+  // document outside the declared size or without its text binds to nothing.
+  await claude.generate(question('No file.'));
+  expect(sent[2]!.body).not.toContain('"document"');
+  expect(
+    port!.withDocument({
+      ...pdf,
+      byteCount: CONVERSATION_API_DOCUMENT_MAX_BYTES + 1,
+    }),
+  ).toBeNull();
+  expect(port!.withDocument({ ...pdf, mediaType: 'text/plain' })).toBeNull();
 
   // Unsupported providers expose no document port.
   const planProvider = createChatGPTPlanProvider({
@@ -136,17 +145,19 @@ test('binds typed PDF and UTF-8 document transport for Claude and Gemini API pro
 test('Settings selected-file consent is catalog-registered and separate from photo consent', () => {
   expect(
     isSelectedFileConsentScope(
-      selectedFilePermission.purpose,
-      selectedFilePermission.policyVersion,
+      selectedFilePermissions.original.purpose,
+      selectedFilePermissions.original.policyVersion,
     ),
   ).toBe(true);
-  expect(isExactSelectedFilePermission(selectedFilePermission)).toBe(true);
-  expect(isCatalogPermission(selectedFilePermission)).toBe(true);
+  expect(isExactSelectedFilePermission(selectedFilePermissions.original)).toBe(
+    true,
+  );
+  expect(isCatalogPermission(selectedFilePermissions.original)).toBe(true);
   expect(
     isCatalogDomainPermission(
       'conversation',
       'model',
-      selectedFilePermission,
+      selectedFilePermissions.original,
       'anthropic-api',
     ),
   ).toBe(true);
@@ -154,7 +165,7 @@ test('Settings selected-file consent is catalog-registered and separate from pho
     isCatalogDomainPermission(
       'conversation',
       'model',
-      selectedFilePermission,
+      selectedFilePermissions.original,
       'apple-foundation-models',
     ),
   ).toBe(false);
@@ -168,8 +179,8 @@ test('Settings selected-file consent is catalog-registered and separate from pho
   ).toBe(false);
   expect(
     isDirectPhotoConsentScope(
-      selectedFilePermission.purpose,
-      selectedFilePermission.policyVersion,
+      selectedFilePermissions.original.purpose,
+      selectedFilePermissions.original.policyVersion,
     ),
   ).toBe(false);
 
@@ -178,7 +189,6 @@ test('Settings selected-file consent is catalog-registered and separate from pho
     'anthropic-api',
     {
       directPhoto: true,
-      selectedFile: false,
     },
   );
   const withFile = settingsPermissionsForFeature(
@@ -186,13 +196,15 @@ test('Settings selected-file consent is catalog-registered and separate from pho
     'anthropic-api',
     {
       directPhoto: true,
-      selectedFile: true,
+      selectedFile: 'original',
     },
   );
   expect(
-    withoutFile.some(p => p.purpose === selectedFilePermission.purpose),
+    withoutFile.some(
+      p => p.purpose === selectedFilePermissions.original.purpose,
+    ),
   ).toBe(false);
-  expect(withFile.some(p => p.purpose === selectedFilePermission.purpose)).toBe(
-    true,
-  );
+  expect(
+    withFile.some(p => p.purpose === selectedFilePermissions.original.purpose),
+  ).toBe(true);
 });

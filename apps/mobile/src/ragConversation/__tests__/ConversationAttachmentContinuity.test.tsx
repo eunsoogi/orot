@@ -94,7 +94,9 @@ async function stage(kind: string) {
     jest
       .mocked(conversationSelectedFilePorts.authorization)
       .mockResolvedValue({ selected, ...access });
-    jest.mocked(conversationSelectedFilePorts.grant).mockResolvedValue(access);
+    jest
+      .mocked(conversationSelectedFilePorts.grant)
+      .mockResolvedValue({ transfer: 'original', ...access });
     jest.mocked(pickConversationFile).mockResolvedValueOnce({
       id: 'synthetic',
       mediaType: 'text/plain',
