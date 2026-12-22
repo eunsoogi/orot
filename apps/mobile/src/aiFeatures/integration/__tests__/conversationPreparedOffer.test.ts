@@ -9,7 +9,7 @@ import {
   conversationToolDeclarations,
   conversationToolIds as ids,
 } from '../../../conversationTools/conversationToolDeclarations';
-import { generatedSaveDeclaration } from '../../../conversationTools/generatedSaveDeclarations';
+import { isLiveSaveTool } from '../../../voiceConversation/liveSaveCatalog';
 import { conversationToolPreconditions } from '../../../conversationTools/conversationToolPreconditions';
 import { prepareTextOffer } from '../testSupport/conversationPreparedOffer';
 import {
@@ -101,9 +101,7 @@ test.each(Object.entries(liveRequests))(
     // A call lists its searches last, after the saves.
     expect([...registered].sort()).toEqual([...offer.offered].sort());
     // The read invocation never binds a save; each save has its own turn.
-    expect(bound).toEqual(
-      offer.offered.filter(id => !generatedSaveDeclaration(id)),
-    );
+    expect(bound).toEqual(offer.offered.filter(id => !isLiveSaveTool(id)));
     expect(
       [...registered, ...offer.excluded.map(item => item.id)].sort(),
     ).toEqual(declared.map(tool => tool.id).sort());

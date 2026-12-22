@@ -1,6 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { memoryParentAvailable } from './agentMemoryParentQuarantine';
-import { type SqlExecutor, type ManualHistoryRepository } from '@orot/storage';
+import {
+  visitRecordOutlivedSource,
+  type SqlExecutor,
+  type ManualHistoryRepository,
+} from '@orot/storage';
 import type { SavedRecordSummarySource } from '../diseaseHypotheses/savedSummaries';
 import { readMealTimeRevision } from '../healthEvidence/mealTimeReceipt';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
@@ -97,6 +101,14 @@ export async function assertRetainedRecordsCurrent(
         );
       continue;
     }
+    // A visit question or answer that outlived its source is kept for display
+    // only, so to a result it is as gone as its source.
+    if (
+      (record.kind === 'visit_question' ||
+        record.kind === 'visit_question_record') &&
+      (await visitRecordOutlivedSource(tx, record.kind, record.id))
+    )
+      requireRetainedRecordPayload(undefined);
     const memory = record.kind === 'reviewed_memory';
     const current = batch.rows.get(retainedRecordKey(record));
     const serialized = requireRetainedRecordPayload(current);

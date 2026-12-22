@@ -1,4 +1,4 @@
-import { generatedSaveDeclaration } from '../conversationTools/generatedSaveDeclarations';
+import { isLiveSaveTool } from './liveSaveCatalog';
 import {
   conversationToolDeclarations,
   type ConversationToolDeclarations,
@@ -10,6 +10,16 @@ import {
 } from '../conversationTools/conversationToolOffer';
 import type { ConversationToolPrecondition } from '../conversationTools/conversationToolPreconditions';
 import { conversationReadTargets } from '../conversationTools/conversationToolRequest';
+
+/** The app finds these words in its own transcript only when a save is called. */
+const spokenWordsSave = [
+  'finalized-user-request',
+  'user-authored-request',
+  'ordinary-memory-to-propose',
+  'health-history-to-save',
+  'prior-user-statement',
+  'statement-to-remember',
+] as const satisfies ConversationToolRequest['contains'];
 
 const storedOriginalSave = [
   'generated-save-request',
@@ -23,10 +33,10 @@ const storedOriginalSave = [
 
 /**
  * The request a voice call describes when it registers its tools. The call
- * registers once, at call start, before the user has said anything, so it
- * carries no finalized request. A save of a stored original is registered
- * anyway: the app looks for the original only when the save is called, and
- * answers that there is nothing to save when it has none.
+ * registers once, at call start, before the user has said anything, so nothing
+ * is there to save yet. The saves are registered anyway: the app looks for the
+ * user's words or the stored original only when a save is called, and refuses
+ * the save when it finds none.
  * Its realtime model supports tool calls. `searchConsent` reflects the
  * existing search permissions in the Conversation tab at call start.
  */
@@ -37,8 +47,7 @@ export function voiceCallToolRequest(
   savedRecordings = true,
 ): ConversationToolRequest {
   // An older grant registers no save, so the call offers none either.
-  const saves =
-    transfer?.some(tool => generatedSaveDeclaration(tool.name)) ?? true;
+  const saves = transfer?.some(tool => isLiveSaveTool(tool.name)) ?? true;
   return {
     feature: 'voice-call',
     model: { toolCalling: true, onDevice: false },
@@ -49,7 +58,7 @@ export function voiceCallToolRequest(
       ...readTargets,
       // The user names a recording while the call runs, not before it.
       ...(savedRecordings ? (['recording-in-request'] as const) : []),
-      ...(saves ? storedOriginalSave : []),
+      ...(saves ? [...spokenWordsSave, ...storedOriginalSave] : []),
     ],
   };
 }

@@ -1,6 +1,7 @@
 import type { SqlExecutor } from './sql';
 
-/** Current rows and immutable revisions commit together; source cascades also remove prior answer text. */
+/** Current rows and immutable revisions commit together. A deleted recording also leaves the prior
+ * revisions (see visitAnswerSourceDeletion). */
 export async function createVisitQuestionRecordTables(sql: SqlExecutor): Promise<void> {
   // Keep the counter after deletion so reusing an ID cannot revive an old snapshot.
   await sql.execute(`CREATE TABLE IF NOT EXISTS visit_question_revisions (

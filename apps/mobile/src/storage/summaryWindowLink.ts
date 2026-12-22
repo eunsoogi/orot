@@ -70,12 +70,8 @@ export async function windowLink(
   };
 }
 
-export async function saveWindowLink(
-  tx: SqlExecutor,
-  id: string,
-  summaryId: string,
-  stamp: string,
-) {
+/** A link ends with either saved result it joins. */
+export async function setupSummaryWindowLinks(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS summary_window_links (artifact_id TEXT PRIMARY KEY NOT NULL,summary_id TEXT NOT NULL UNIQUE,stamp TEXT NOT NULL) WITHOUT ROWID',
   );
@@ -86,6 +82,15 @@ export async function saveWindowLink(
     await tx.execute(`CREATE TRIGGER IF NOT EXISTS clear_window_link_${key} AFTER DELETE ON ${table}
       BEGIN DELETE FROM summary_window_links WHERE ${key}=OLD.id; END`);
   }
+}
+
+export async function saveWindowLink(
+  tx: SqlExecutor,
+  id: string,
+  summaryId: string,
+  stamp: string,
+) {
+  await setupSummaryWindowLinks(tx);
   await tx.execute('INSERT INTO summary_window_links VALUES(?,?,?)', [
     id,
     summaryId,

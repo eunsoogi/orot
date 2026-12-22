@@ -111,7 +111,7 @@ describe('persistent source and evidence repositories', () => {
     await database.closeAsync?.();
   });
 
-  it('deletes provenance-linked records and citations with their source', async () => {
+  it('deletes provenance-linked records and citations with their source, but not a reviewed question', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'orot-source-delete-'));
     const databasePath = join(directory, 'database.sqlite');
     const database = createDatabase(databasePath);
@@ -137,20 +137,21 @@ describe('persistent source and evidence repositories', () => {
       encounterKind: 'outpatient',
       summary: 'Synthetic dependent encounter.',
     });
-    await repository.put('visit_question', {
+    const question = {
       ...metadata,
-      provenance: { origin: 'user_reported', sourceRecordIds: [] },
-      id: 'deleted-question',
+      provenance: { origin: 'user_reported' as const, sourceRecordIds: [] },
+      id: 'kept-question',
       questionText: 'Synthetic dependent question?',
-      priority: 'routine',
+      priority: 'routine' as const,
       evidenceSpanIds: [span.id],
-    });
+    };
+    await repository.put('visit_question', question);
     await repository.put('visit_brief', {
       ...metadata,
       id: 'deleted-brief',
       encounterId: 'deleted-encounter',
       summary: 'Synthetic dependent brief.',
-      questionIds: ['deleted-question'],
+      questionIds: [question.id],
       evidenceSpanIds: [span.id],
       medicationAssertionIds: [],
     });
@@ -158,7 +159,7 @@ describe('persistent source and evidence repositories', () => {
     expect(await repository.sourceRecords.delete(source.id)).toBe(true);
     expect(await repository.evidenceSpans.get(span.id)).toBeNull();
     expect(await repository.get('encounter', 'deleted-encounter')).toBeNull();
-    expect(await repository.get('visit_question', 'deleted-question')).toBeNull();
+    expect(await repository.get('visit_question', question.id)).toEqual(question);
     expect(await repository.get('visit_brief', 'deleted-brief')).toBeNull();
     await database.closeAsync?.();
     rmSync(directory, { recursive: true, force: true });

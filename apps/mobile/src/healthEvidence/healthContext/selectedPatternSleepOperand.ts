@@ -1,22 +1,15 @@
-import { HEALTH_PATTERN_METRICS } from './healthPatternCatalog';
 import { proveSelectedSleepStageDurations } from './healthPatternSleepStages';
-import type { EvidenceReference } from '@orot/agent-runtime';
 import { compareTimestamps, type HealthObservation } from '@orot/domain';
-import { parseRecord, type SqlExecutor } from '@orot/storage';
+import type { SqlExecutor } from '@orot/storage';
 import {
   overviewSleepStage,
   selectLatestSleepEpisode,
 } from '../../routes/overview/overviewSleepEpisode';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
-import {
-  HEALTH_PATTERN_PROJECTION,
-  type HealthPatternSeries,
-} from './healthPatternPairing';
-import {
-  maximumSelectedSleepMembers,
-  readPatternSleepProjection,
-} from './healthPatternSleepAggregate';
+import { workInTurns } from '../workInTurns';
+import type { HealthPatternSeries } from './healthPatternPairing';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readSelectedPatternRecords } from './selectedPatternRecords';
+import { readPatternSleepProjection } from './healthPatternSleepAggregate';
 import type { SleepNightScope } from './healthPatternSleepNights';
 import { healthContextDays, validateHealthContextWindow } from './window';
 
@@ -79,39 +72,14 @@ export async function readSelectedPatternSleepOperand(
   if (
     !sourceKey ||
     !ids.length ||
-    ids.length > maximumSelectedSleepMembers ||
+    ids.length > selectedPatternMemberLimit(scope.window) ||
     expected.size !== ids.length ||
     !candidates.every(episode => episode.lineage?.sourceKey === sourceKey)
   )
     return;
-  const { rows } = await readSelectedEvidenceRows(
-    tx,
-    `SELECT r.id, r.effective_at, r.payload_json FROM health_observations r
-     JOIN json_each(?) member ON member.value = r.id
-     WHERE ${currentEvidenceCondition('health_observation')}
-       AND length(CAST(r.payload_json AS BLOB)) <= 16384
-     ORDER BY r.id`,
-    [JSON.stringify(ids)],
-    signal,
-  );
-  if (signal.aborted || rows.length !== ids.length) return;
-  const byId = new Map<string, HealthObservation>();
-  for (const row of rows) {
-    if (
-      typeof row.id !== 'string' ||
-      !expected.delete(row.id) ||
-      typeof row.effective_at !== 'string' ||
-      typeof row.payload_json !== 'string'
-    )
-      return;
-    const record = parseRecord(
-      'health_observation',
-      JSON.parse(row.payload_json),
-    );
+  const byId = await readSelectedPatternRecords(tx, ids, signal, record => {
     const source = record.provenance.source;
     if (
-      record.id !== row.id ||
-      compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
       !record.endedAt ||
       (record.observationKind !== 'other' &&
         record.observationKind !== 'measurement') ||
@@ -127,64 +95,70 @@ export async function readSelectedPatternSleepOperand(
         record.provenance.origin,
       ]) !== sourceKey
     )
-      return;
+      return false;
     const stage = overviewSleepStage(record.value.text);
-    if (!stage || stage === 'awake') return;
-    byId.set(record.id, record);
-  }
+    return !!stage && stage !== 'awake';
+  });
+  if (!byId) return;
   const episodes: SelectedEpisode[] = [];
-  for (const candidate of candidates) {
-    const lineage = candidate.lineage!;
-    const members = lineage.ids.map(id => byId.get(id)!);
-    const projected = selectLatestSleepEpisode(
-      members.map(record => ({
-        stage: overviewSleepStage(
-          record.value.kind === 'text' ? record.value.text : '',
-        )!,
-        start: Date.parse(record.effectiveAt),
-        end: Date.parse(record.endedAt!),
-        source: sourceKey,
-      })),
-    );
-    if (
-      !projected ||
-      projected.episode.from !== lineage.onset ||
-      projected.episode.to !== lineage.through ||
-      Math.round(projected.episode.asleepMinutes * 60_000) !==
-        Math.round(candidate.asleepSeconds * 1000)
-    )
-      return;
-    const episodeFrom = members
-      .map(record => record.effectiveAt)
-      .sort(compareTimestamps)[0]!;
-    const through = members
-      .map(record => record.endedAt!)
-      .sort(compareTimestamps)
-      .at(-1)!;
-    let seconds =
-      metric === 'asleep-duration' ? candidate.asleepSeconds : undefined;
-    if (metric === 'deep-sleep-duration' || metric === 'rem-sleep-duration') {
-      const stages = proveSelectedSleepStageDurations(projected.episode);
+  const complete = await workInTurns(
+    candidates,
+    () => !signal.aborted,
+    candidate => {
+      const lineage = candidate.lineage!;
+      const members = lineage.ids.map(id => byId.get(id)!);
+      const projected = selectLatestSleepEpisode(
+        members.map(record => ({
+          stage: overviewSleepStage(
+            record.value.kind === 'text' ? record.value.text : '',
+          )!,
+          start: Date.parse(record.effectiveAt),
+          end: Date.parse(record.endedAt!),
+          source: sourceKey,
+        })),
+      );
       if (
-        !stages ||
-        stages.deepSeconds !== candidate.stageSeconds?.deepSeconds ||
-        stages.remSeconds !== candidate.stageSeconds?.remSeconds
+        !projected ||
+        projected.episode.from !== lineage.onset ||
+        projected.episode.to !== lineage.through ||
+        Math.round(projected.episode.asleepMinutes * 60_000) !==
+          Math.round(candidate.asleepSeconds * 1000)
       )
-        return;
-      seconds =
-        metric === 'deep-sleep-duration'
-          ? stages.deepSeconds
-          : stages.remSeconds;
-      if (seconds <= 0) return;
-    }
-    episodes.push({
-      from: episodeFrom,
-      through,
-      seconds,
-      members,
-      ...(nights === 'overnight' ? {} : { nightOf: candidate.bedtimeDate }),
-    });
-  }
+        return false;
+      const episodeFrom = members
+        .map(record => record.effectiveAt)
+        .sort(compareTimestamps)[0]!;
+      const through = members
+        .map(record => record.endedAt!)
+        .sort(compareTimestamps)
+        .at(-1)!;
+      let seconds =
+        metric === 'asleep-duration' ? candidate.asleepSeconds : undefined;
+      if (metric === 'deep-sleep-duration' || metric === 'rem-sleep-duration') {
+        const stages = proveSelectedSleepStageDurations(projected.episode);
+        if (
+          !stages ||
+          stages.deepSeconds !== candidate.stageSeconds?.deepSeconds ||
+          stages.remSeconds !== candidate.stageSeconds?.remSeconds
+        )
+          return false;
+        seconds =
+          metric === 'deep-sleep-duration'
+            ? stages.deepSeconds
+            : stages.remSeconds;
+        if (seconds <= 0) return false;
+      }
+      episodes.push({
+        from: episodeFrom,
+        through,
+        seconds,
+        members,
+        ...(nights === 'overnight' ? {} : { nightOf: candidate.bedtimeDate }),
+      });
+    },
+    candidate => candidate.lineage!.ids.length,
+  );
+  if (!complete) return;
   return {
     scope,
     metric,
@@ -194,46 +168,5 @@ export async function readSelectedPatternSleepOperand(
       kind: 'health_observation',
       record: byId.get(id)!,
     })),
-  };
-}
-
-/** Bind exact member references to the same scope and registry as the paired
- * outcome. An incomplete or foreign reference collection cannot supply data. */
-export function projectSelectedPatternSleepOperand(
-  operand: SleepOperand,
-  scope: Scope,
-  referencesByRecordId: ReadonlyMap<string, EvidenceReference>,
-  exactEpisodeReference?: (
-    episode: SelectedEpisode,
-  ) => EvidenceReference | undefined,
-): HealthPatternSeries | undefined {
-  if (operand.scope !== scope) return;
-  const { metric, sourceKey } = operand;
-  const observations: HealthPatternSeries['observations'][number][] = [];
-  for (const episode of operand.episodes) {
-    const references = episode.members.flatMap(member => {
-      const reference = referencesByRecordId.get(member.id);
-      return reference ? [reference] : [];
-    });
-    if (episode.members.length !== references.length) return;
-    const grouped = exactEpisodeReference?.(episode);
-    if (exactEpisodeReference && !grouped) return;
-    observations.push({
-      from: episode.from,
-      through: episode.through,
-      count: references.length,
-      sourceKey,
-      ...(episode.seconds === undefined ? {} : { value: episode.seconds }),
-      ...(episode.nightOf ? { nightOf: episode.nightOf } : {}),
-      references: grouped ? [grouped] : references,
-    });
-  }
-  return {
-    scope,
-    metric,
-    sourceKey,
-    projection: HEALTH_PATTERN_PROJECTION[metric],
-    unit: HEALTH_PATTERN_METRICS[metric].unit,
-    observations,
   };
 }

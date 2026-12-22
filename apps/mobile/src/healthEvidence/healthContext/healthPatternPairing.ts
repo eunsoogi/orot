@@ -14,33 +14,17 @@ import {
   healthPatternClockFormatter,
   healthPatternClockMinute,
 } from './healthPatternClock';
+import type {
+  HealthPatternPair,
+  HealthPatternSeries,
+  PatternDayReference,
+} from './healthPatternSeries';
 import type { HealthContextWindow } from './types';
 import { validateHealthContextWindow } from './window';
 
 export { HEALTH_PATTERN_PROJECTION };
 
-type Scope = Readonly<{ window: HealthContextWindow }>;
-type Observation = Readonly<{
-  /** Canonical civil-day member span, or a complete admitted overnight episode. */
-  from: string;
-  through: string;
-  sourceKey: string;
-  count: number;
-  value?: number;
-  /** Meal comparison only: the evening this row belongs to. A meal eaten, or
-   * sleep begun, after midnight and before 05:00 can belong to the day before. */
-  nightOf?: string;
-  references: readonly EvidenceReference[];
-}>;
-export type HealthPatternSeries = Readonly<{
-  /** The same immutable session-owned capture object must bind both series. */
-  scope: Scope;
-  metric: HealthPatternMetric;
-  projection: (typeof HEALTH_PATTERN_PROJECTION)[HealthPatternMetric];
-  sourceKey: string;
-  unit: (typeof HEALTH_PATTERN_METRICS)[HealthPatternMetric]['unit'];
-  observations: readonly Observation[];
-}>;
+export type { HealthPatternPair, HealthPatternSeries };
 
 type Point = {
   date: string;
@@ -48,20 +32,12 @@ type Point = {
   firstAt: string;
   value: number;
   references: readonly EvidenceReference[];
+  dayReference?: PatternDayReference;
 };
-export type HealthPatternPair = Readonly<{
-  exposureDate: string;
-  outcomeDate: string;
-  exposure: number;
-  outcome: number;
-  exposureReferences: readonly EvidenceReference[];
-  outcomeReferences: readonly EvidenceReference[];
-}>;
-
 const validTime = (value: string) => TimestampSchema.safeParse(value).success;
 
 function point(
-  row: Observation,
+  row: HealthPatternSeries['observations'][number],
   metric: HealthPatternMetric,
   window: HealthContextWindow,
   dateFormat: Intl.DateTimeFormat,
@@ -145,6 +121,7 @@ function point(
     lastAt: row.through,
     value,
     references: row.references,
+    ...(row.dayReference ? { dayReference: row.dayReference } : {}),
   };
 }
 
@@ -239,6 +216,8 @@ export function matchHealthPatternPairs(
         outcome: y.value,
         exposureReferences: x.references,
         outcomeReferences: y.references,
+        ...(x.dayReference ? { exposureDayReference: x.dayReference } : {}),
+        ...(y.dayReference ? { outcomeDayReference: y.dayReference } : {}),
       },
     ];
   });

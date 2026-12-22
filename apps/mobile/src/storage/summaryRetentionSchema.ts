@@ -12,6 +12,7 @@ import {
   completeSummaryDeletion,
 } from './summaryDeletionPolicy';
 import { markEditedSummaries } from './conversationSourceWithdrawals';
+import { keptVisitRecordSummaries } from './savedReportSourceEdits';
 import {
   memoryRemovedWithSource,
   setupMemoryRemovedWithSource,
@@ -67,6 +68,13 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
       `CREATE TRIGGER ${name} AFTER DELETE ON ${table} BEGIN
       ${markEditedSummaries(completeSummaries(`SELECT summary_id FROM symptom_summary_sources WHERE record_kind = '${kind}' AND record_id = OLD.id`))} END`,
     );
+  // A visit question or answer stays when its source is deleted, so no row
+  // deletion reports it. Its fence closes the summaries that cite it.
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER summary_visit_record_kept AFTER INSERT ON source_deletion_tombstones BEGIN
+    ${markEditedSummaries(completeSummaries(keptVisitRecordSummaries('built.record_id = NEW.source_id')))} END`,
+  );
   // Memory may be opened after history. Install its deletion guard before either can write.
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',

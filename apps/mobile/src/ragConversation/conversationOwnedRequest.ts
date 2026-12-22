@@ -14,6 +14,9 @@ export type OwnedConversationResult =
       readonly identity: ConversationCompletionIdentity;
       readonly answer: string;
     }
+  /** The app saved what the user asked to remember. Its fixed reply is not a
+   * retained answer, so no completion identity exists for it. */
+  | { readonly status: 'memory_saved'; readonly answer: string }
   | {
       readonly status: 'failure';
       readonly kind:
@@ -52,6 +55,7 @@ export function startOwnedConversationRequest(input: {
     kind: 'not_started',
   };
   let cancelled = false;
+  let savedMemory: string | undefined;
   let completedIdentity: ConversationCompletionIdentity | null = null;
   let resolveIdentity!: (value: OwnedRequestIdentity | null) => void;
   const requestIdentity = new Promise<OwnedRequestIdentity | null>(resolve => {
@@ -86,6 +90,8 @@ export function startOwnedConversationRequest(input: {
       signal,
       observer,
     );
+    if (outcome.status === 'answer' && outcome.committedAnswerMemory)
+      savedMemory = outcome.answer;
     if (outcome.status === 'failure')
       failure = { status: 'failure', kind: outcome.kind };
     else if (
@@ -110,7 +116,10 @@ export function startOwnedConversationRequest(input: {
           return { status: 'completed', identity, answer };
         }
       }
-      return cancelled ? { status: 'failure', kind: 'cancelled' } : failure;
+      if (cancelled) return { status: 'failure', kind: 'cancelled' };
+      return savedMemory === undefined
+        ? failure
+        : { status: 'memory_saved', answer: savedMemory };
     } catch {
       return {
         status: 'failure',

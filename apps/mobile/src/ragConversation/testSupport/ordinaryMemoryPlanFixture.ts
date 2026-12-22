@@ -13,7 +13,10 @@ export function ordinaryMemoryPlanFixture(
   tool: string,
   output: string,
   mode: string,
-  { nominateWhenOffered = false } = {},
+  {
+    nominateWhenOffered = false,
+    statement = '',
+  }: { nominateWhenOffered?: boolean; statement?: string } = {},
 ) {
   const requests: ChatGPTPlanRequest[] = [];
   const listeners = new Set<(event: ChatGPTPlanNativeEvent) => void>();
@@ -38,7 +41,10 @@ export function ordinaryMemoryPlanFixture(
           id: 'nomination',
           name: tool,
           arguments: JSON.stringify({
-            sentence: mode === 'invalid ordinal' ? 2 : 1,
+            statement:
+              mode === 'not the user’s words'
+                ? `${statement} Always.`
+                : statement,
           }),
         };
         // The root service may run its ordinary classifier before the responder.

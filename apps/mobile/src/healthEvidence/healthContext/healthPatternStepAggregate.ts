@@ -22,7 +22,6 @@ const validSource =
 const validDevice =
   "coalesce(nullif(trim(json_extract(r.payload_json, '$.provenance.source.productType')), ''), nullif(trim(json_extract(r.payload_json, '$.provenance.source.device.model')), ''))";
 const maximumPackets = 50_000;
-export const maximumSelectedStepPackets = 2048;
 
 type StepDay = Readonly<{
   date: string;
