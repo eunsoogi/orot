@@ -119,15 +119,14 @@ export const conversationAttachmentKo = {
     '파일 내용을 확인할 수 없어요. 손상되지 않은 PDF 또는 UTF-8 TXT 파일을 선택해 주세요.',
   'ragConversation.file.unavailable':
     '선택한 파일에 접근할 수 없어요. 이 기기에 저장된 파일을 다시 선택해 주세요.',
-  'ragConversation.file.unsupportedModel':
-    '현재 선택한 모델은 파일 첨부를 지원하지 않아요. 파일을 지원하는 모델을 선택하거나 첨부 파일을 제거해 주세요.',
   'ragConversation.file.routeChanged':
-    '승인한 뒤 전송 대상이나 모델 상태가 바뀌어 파일을 보내지 않았어요. 다시 보내면 바뀐 대상을 먼저 확인해요.',
-  'ragConversation.file.consentTitle': '{provider}에 선택한 파일을 보내요.',
-  'ragConversation.file.consentBody':
-    '선택한 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 동의와는 별도로 확인해요.',
+    '전송 대상이나 모델 상태가 바뀌어 파일을 보내지 않았어요. 다시 보내 주세요.',
+  'ragConversation.file.sourceTextUnavailable':
+    '이 파일의 본문은 여기에 표시할 수 없어요.',
   'ragConversation.file.settingsConsentRequired':
     '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 통합 동의하세요. 또는 첨부 파일을 제거해 주세요.',
   'ragConversation.file.settingsConsentDisclosure':
-    '대화에서 파일을 보낼 때는 선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문이 {recipient}({model})로 전송돼요.',
+    '대화에서 파일을 보낼 때는 선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문이 {recipient}({model})로 전송돼요. 한 질문에 답하는 동안 원본이 여러 번 전송될 수 있어요.',
+  'ragConversation.file.settingsConsentTextDisclosure':
+    '대화에서 파일을 보낼 때는 선택한 PDF 또는 UTF-8 TXT 파일에서 이 기기가 뽑은 본문과 입력한 질문이 {recipient}({model})로 전송돼요. 파일 원본은 보내지 않아요. 한 질문에 답하는 동안 본문이 여러 번 전송될 수 있어요.',
 } as const;

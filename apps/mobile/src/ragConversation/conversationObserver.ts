@@ -90,6 +90,8 @@ export type RagConversationObserver = Pick<
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
   readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';
+  /** A voice turn: the request is the app's transcript of what the user said. */
+  readonly spokenRequest?: true;
   /** Private live Overview capability; null means the card has no settled selection. Never persisted. */
   readonly overviewVisitSelection?:
     | import('../routes/overview/overviewVisitSelection').OverviewVisitSelection
@@ -143,15 +145,7 @@ export type RagConversationObserver = Pick<
   > & {
     readonly records: readonly import('../healthEvidence/selectedHealthRecords').SelectedHealthRecord[];
   };
-  readonly selectedLocalFile?: import('./conversationFileNativeModule').ConversationLocalFileText & {
-    readonly sourceId: string;
-    readonly signal: AbortSignal;
-    readonly isCurrent: () => boolean;
-    readonly protectedCurrent: () => Promise<boolean>;
-    readonly citationProtection?: (current: () => boolean) => Promise<boolean>;
-    readonly confirm?: never;
-    readonly holdRevision?: never;
-  };
+  readonly selectedLocalFile?: import('./conversationFileTurnTypes').SelectedConversationFile;
   readonly selectedRecordingTranscript?: {
     readonly confirm?: NonNullable<
       RagConversationObserver['selectedMaterial']

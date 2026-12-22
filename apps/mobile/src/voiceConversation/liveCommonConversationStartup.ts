@@ -5,6 +5,7 @@ import {
   liveCommonConversationRun,
   type LiveCommonConversationPort,
 } from './liveCommonConversationRun';
+import { liveSpokenRequests } from './liveSpokenRequests';
 import type { LiveVoiceTransport } from '../providers/selection/liveVoiceTransport';
 import type { VoiceState } from './voiceTurn';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
@@ -30,14 +31,17 @@ export function liveCommonConversationStartup() {
     | undefined;
   let stopProtection: (() => void) | undefined;
   let epoch = 0;
+  const spoken = liveSpokenRequests();
   const retire = () => {
     epoch += 1;
+    spoken.clear();
     prepared = undefined;
     stopProtection?.();
     stopProtection = undefined;
   };
   return {
     retire,
+    observeTranscript: spoken.observe,
     port: () => prepared?.port,
     registration(callId: string) {
       return prepared?.callId === callId && prepared.port.current()
@@ -123,6 +127,7 @@ export function liveCommonConversationStartup() {
           current,
           toolOwnerCurrent: () => protectedOwner() && toolOwnerCurrent(),
           protectedDataAvailable: available,
+          spoken,
           openData: () => {
             const { openAiFeatureLocalData } =
               require('../aiFeatures/integration/localData') as typeof import('../aiFeatures/integration/localData');
@@ -172,6 +177,7 @@ export function bindLiveCommonConversationStartup(input: {
   return {
     cancelCurrent: run.cancelCurrent,
     registration: startup.registration,
+    observeTranscript: startup.observeTranscript,
     async credentials(id: string) {
       const result = await input.credentials();
       const owns = () =>

@@ -2,11 +2,8 @@ import {
   runLiveConversationTurn,
   type LiveMutation,
 } from './runLiveConversationTurn';
-import {
-  runLiveStoredSave,
-  type LiveStoredSave,
-  type LiveStoredSaveResult,
-} from './runLiveStoredSave';
+import { runLiveSave, type LiveSave } from './runLiveSave';
+import type { LiveStoredSaveResult } from './runLiveStoredSave';
 import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
@@ -31,7 +28,7 @@ export type LiveCommonTurn = Pick<
   | 'permitsExternalRead'
 > & {
   readonly mutation?: LiveMutation;
-  readonly storedSave?: LiveStoredSave;
+  readonly save?: LiveSave;
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
   readonly blockedRead?: () => string | undefined;
@@ -176,10 +173,10 @@ export function liveCommonConversationRun(
             return;
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
-          const result = turn.storedSave
-            ? await runLiveStoredSave({
+          const result = turn.save
+            ? await runLiveSave({
                 graph,
-                save: turn.storedSave,
+                save: turn.save,
                 confirm,
                 conversation,
                 protectedDataAvailable,

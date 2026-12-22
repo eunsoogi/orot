@@ -1,11 +1,5 @@
-import '../testSupport/mockSelectedFileAuthorization';
-import '../testSupport/mockConversationFilePicker';
 import { fireEvent, render } from '@testing-library/react-native';
-import { approveSyntheticFile } from '../testSupport/approveSyntheticFile';
-import {
-  withFileToolTurns,
-  withPhotoToolTurns,
-} from '../../aiFeatures/integration/testSupport/mediaToolPorts';
+import { withPhotoToolTurns } from '../../aiFeatures/integration/testSupport/mediaToolPorts';
 import {
   mediaToolTurnFixture,
   scriptedMediaTurn,
@@ -13,7 +7,6 @@ import {
 } from '../../aiFeatures/integration/testSupport/mediaToolTurnFixture';
 import { setupPhotoSend } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createConversationPhotoImageSend } from '../../aiFeatures/integration/sendConversationPhotoImage';
-import { renderStagedFileComposer } from '../testSupport/stagedFileComposer';
 import {
   createConversationSessions,
   type ConversationSession,
@@ -127,36 +120,6 @@ test.each(modes)(
     else expect(result.status).toBe('cancelled');
     expect(write).toHaveBeenCalledTimes(mode === 'valid' ? 1 : 0);
     await check(session().currentDisplayMessages ?? []);
-    store.dispose();
-  },
-);
-
-test.each(modes)(
-  'file composer reply and source with record consent %s',
-  async mode => {
-    const { f, turn, check, revoke } = scenario(mode);
-    withFileToolTurns(turn);
-    approveSyntheticFile();
-    const { store, view, id } = await renderStagedFileComposer(prompt, {
-      mediaTools: f.tools,
-    });
-    const beforeSave = jest.fn(revoke);
-    if (mode === 'before save') {
-      const send = store.send.bind(store);
-      jest.spyOn(store, 'send').mockImplementation((key, sender) =>
-        send(key, async (...args) => {
-          const outcome = await sender(...args);
-          expect(outcome.status).toBe('answer');
-          beforeSave();
-          return outcome;
-        }),
-      );
-    }
-    await fireEvent.press(view.getByTestId('rag-conversation-send'));
-    if (mode === 'before save') expect(beforeSave).toHaveBeenCalled();
-    await check(
-      store.getSnapshot().sessions.find(item => item.id === id)!.messages,
-    );
     store.dispose();
   },
 );

@@ -8,6 +8,7 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
+import { installFirstWriteSchema } from './firstWriteSchema';
 import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
 import { installRecentManualNoteTapSchema } from './recentManualNoteTapSchema';
 import { installRecentAgentMemoryTapSchema } from './recentAgentMemoryTapSchema';
@@ -112,6 +113,8 @@ export async function completeCanonicalLocalStorageSetup(
           await installRecentSummaryIndex(tx);
           assertCurrent();
           await setupRecentCatalogMutationReceipt(tx);
+          assertCurrent();
+          await installFirstWriteSchema(tx);
         },
       );
       await summary.prepareRetentionGuards();

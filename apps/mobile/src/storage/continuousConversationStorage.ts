@@ -1,8 +1,28 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { recordConversationDisplayPredecessor } from './conversationDisplayPredecessor';
 
 export type ConversationModelIdentity = { providerId: string; modelId: string };
+export async function setupConversationActiveModel(tx: SqlExecutor) {
+  // Executing no-op DDL still retires the startup's registered read
+  // receipts. For known installed schema the same pointer can remain
+  // read-only; actual changes retain the existing mutation fence.
+  const installed = await tx.execute(
+    "SELECT name FROM sqlite_schema WHERE (type='table' AND name='conversation_active_model') OR (type='trigger' AND name='conversation_active_model_clear' AND tbl_name='conversation_artifact_generation')",
+  );
+  if (!installed.rows.some(row => row.name === 'conversation_active_model'))
+    await tx.execute(
+      'CREATE TABLE IF NOT EXISTS conversation_active_model (singleton INTEGER PRIMARY KEY CHECK(singleton = 1), provider_id TEXT NOT NULL, model_id TEXT NOT NULL, session_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL)',
+    );
+  if (
+    !installed.rows.some(row => row.name === 'conversation_active_model_clear')
+  )
+    // Explicit clearing removes even the private pointer.
+    await tx.execute(
+      'CREATE TRIGGER IF NOT EXISTS conversation_active_model_clear AFTER UPDATE OF generation ON conversation_artifact_generation WHEN OLD.generation != NEW.generation BEGIN DELETE FROM conversation_active_model; END',
+    );
+}
+
 /** The pointer contains no transcript or credentials and lives in the existing protected DB.
  * One transaction selects/creates the lease; model A -> B -> A creates three epochs. */
 export function continuousConversationStorage(
@@ -32,25 +52,7 @@ export function continuousConversationStorage(
           throw new Error('Conversation selection cancelled.');
       };
       current();
-      // Executing no-op DDL still retires the startup's registered read
-      // receipts. For known installed schema the same pointer can remain
-      // read-only; actual changes retain the existing mutation fence.
-      const installed = await tx.execute(
-        "SELECT name FROM sqlite_schema WHERE (type='table' AND name='conversation_active_model') OR (type='trigger' AND name='conversation_active_model_clear' AND tbl_name='conversation_artifact_generation')",
-      );
-      if (!installed.rows.some(row => row.name === 'conversation_active_model'))
-        await tx.execute(
-          'CREATE TABLE IF NOT EXISTS conversation_active_model (singleton INTEGER PRIMARY KEY CHECK(singleton = 1), provider_id TEXT NOT NULL, model_id TEXT NOT NULL, session_id TEXT NOT NULL, generation INTEGER NOT NULL, created_at TEXT NOT NULL)',
-        );
-      if (
-        !installed.rows.some(
-          row => row.name === 'conversation_active_model_clear',
-        )
-      )
-        // Explicit clearing removes even the private pointer.
-        await tx.execute(
-          'CREATE TRIGGER IF NOT EXISTS conversation_active_model_clear AFTER UPDATE OF generation ON conversation_artifact_generation WHEN OLD.generation != NEW.generation BEGIN DELETE FROM conversation_active_model; END',
-        );
+      await setupConversationActiveModel(tx);
       const generation = (
         await tx.execute(
           'SELECT generation FROM conversation_artifact_generation WHERE singleton = 1',

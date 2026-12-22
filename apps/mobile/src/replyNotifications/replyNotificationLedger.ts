@@ -1,17 +1,19 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+
+export async function setupReplyNotificationClaims(sql: SqlExecutor) {
+  await sql.execute(
+    "CREATE TABLE IF NOT EXISTS reply_notification_claims (request_id TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending', 'started', 'done', 'retry')))",
+  );
+}
 
 /** Claims are stored in the protected database and contain no answer text. */
 export function createReplyNotificationLedger(database: SqlDatabase) {
   let ready: Promise<unknown> | undefined;
   const ensure = () =>
-    (ready ??= database
-      .execute(
-        "CREATE TABLE IF NOT EXISTS reply_notification_claims (request_id TEXT PRIMARY KEY NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending', 'started', 'done', 'retry')))",
-      )
-      .catch(error => {
-        ready = undefined;
-        throw error;
-      }));
+    (ready ??= setupReplyNotificationClaims(database).catch(error => {
+      ready = undefined;
+      throw error;
+    }));
   return {
     async claim(requestId: string, eligible = true): Promise<boolean> {
       if (!requestId) throw new Error('Invalid reply identity.');
