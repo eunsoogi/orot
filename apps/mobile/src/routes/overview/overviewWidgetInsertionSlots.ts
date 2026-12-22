@@ -1,4 +1,4 @@
-import { packOverviewTiles } from './packOverviewTiles';
+import { packTwoColumnTiles } from '../../layout/packTwoColumnTiles';
 
 type Size = Readonly<{ width: number; height: number }>;
 type Point = Readonly<{ x: number; y: number }>;
@@ -29,7 +29,7 @@ export function overviewWidgetInsertionSlots(
     withGap.splice(slot, 0, dragged);
     const position =
       columns === 2
-        ? packOverviewTiles(
+        ? packTwoColumnTiles(
             withGap.map(tile => tile.height),
             cardWidth,
             columnGap,
