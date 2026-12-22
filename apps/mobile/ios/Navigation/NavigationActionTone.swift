@@ -84,6 +84,24 @@ enum NavigationActionTone {
         return action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
     }
 
+    /// The accent and warning hues need more opacity than black or white to stay readable.
+    static let disabledTintedOpacity: CGFloat = 0.7
+    private static let disabledNeutralOpacity: CGFloat = 0.55
+
+    /// The rail and dock draw their own icon and title, so UIKit cannot mute them for us.
+    /// An unavailable action keeps its hue and only loses opacity; the button itself never changes.
+    static func contentColor(for action: NavigationActionDescriptor, title: Bool = false) -> UIColor {
+        let normal: UIColor = title && action.clearChrome ? .label : foregroundColor(for: action)
+        guard action.appearsUnavailable else { return normal }
+        // White belongs to the prominent fill, which UIKit replaces while the button is disabled.
+        let base: UIColor = isProminent(action) && !action.clearChrome ? .label : normal
+        let neutral = base == .label
+        return UIColor { traits in
+            let opacity = neutral && traits.accessibilityContrast != .high ? disabledNeutralOpacity : disabledTintedOpacity
+            return base.resolvedColor(with: traits).withAlphaComponent(opacity)
+        }
+    }
+
     static func legacyTint(for action: NavigationActionDescriptor) -> UIColor? {
         guard !action.clearChrome else { return nil }
         if action.destructive {
