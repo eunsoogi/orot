@@ -69,7 +69,7 @@ export function installTypedVisitReviewedSave(
 export async function saveTypedVisitReview(question: string) {
   const review = screen
     .getAllByTestId('inline-visit-review')
-    .find(card => within(card).queryByDisplayValue(question));
+    .find(card => within(card).queryByText(question));
   if (!review) throw new Error('The selected typed review is unavailable');
   await fireEvent.press(within(review).getByTestId('inline-visit-select-0'));
   await fireEvent.press(within(review).getByTestId('inline-visit-save'));

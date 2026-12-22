@@ -13,8 +13,10 @@ export type RagConversationFailureKind =
   | 'provider_authentication'
   | 'provider_rate_limited'
   | 'provider_configuration'
+  | 'provider_catalog_refresh_required'
   | 'provider_refused'
   | 'provider_unavailable'
+  | 'apple_model_not_ready'
   | 'provider_internal'
   | 'provider_answer_stalled'
   | 'provider_context_limit'
@@ -50,9 +52,12 @@ export type RagConversationOutcome =
     }
   | {
       readonly status: 'answer';
+      readonly mediaConsentCurrent?: () => boolean;
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
+      /** The transaction accepted a reply, not a requested report. */
+      readonly possibilityConversationOnly?: true;
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;
@@ -74,15 +79,11 @@ export type RagConversationOutcome =
       readonly healthSources?: import('./conversationHealthDeletion').HealthSourceDependencies;
       /** Set only after the selected comparison is accepted by the stock retention owner. */
       readonly healthPatternResult?: true;
-      readonly healthSummary?: import('./healthSummary').HealthSummaryResult;
-      readonly retryHealthSummary?: () => Promise<
-        import('./healthSummary').HealthSummaryResult | null
-      >;
       readonly visitQuestions?: import('./conversationVisitQuestions').ConversationVisitQuestions;
     }
   | {
       readonly status: 'insufficient';
-      readonly guidance?: 'visit_goal' | 'recording_selector';
+      readonly guidance?: 'visit_goal';
       readonly visitNoSupportedTopic?: never;
     }
   | {
@@ -129,6 +130,8 @@ export function providerFailureKind(
     case 'unsupported_input':
     case 'duplicate_provider':
       return 'provider_configuration';
+    case 'provider_catalog_refresh_required':
+      return code;
     case 'safety_refusal':
       return 'provider_refused';
     case 'response_stalled':
@@ -184,8 +187,6 @@ export function failureFromWorkflow(
           answer: t('ragConversation.possibilityClinicalClarification'),
           citations: [],
         };
-      if (result.clarification === 'recording_selector_required')
-        return { status: 'insufficient', guidance: 'recording_selector' };
       return result.message === 'No current evidence is available.'
         ? { status: 'no_evidence' }
         : { status: 'insufficient' };

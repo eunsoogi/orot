@@ -26,6 +26,10 @@ function objectRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+// Keep the wire hint consistent with TimestampSchema without changing admission.
+const visitWindowGuidance =
+  'Period [fromInclusive,toExclusive). Use full ISO instants with Z or ±HH:MM (e.g. +09:00, not +0900 or dates alone), and an IANA zone like Asia/Seoul, not an offset.';
+
 const windowKeys = ['fromInclusive', 'toExclusive', 'timeZone'] as const;
 
 function exactFields(
@@ -54,6 +58,8 @@ export function taggedVisitPeriodTool(
     return undefined;
   const { days, window, topics, detail, numeric } = properties as JsonObject;
   if (!days || !window || !topics || !detail) return undefined;
+  const daySchema = objectRecord(days);
+  if (!daySchema) return undefined;
   const windowSchema = objectRecord(window);
   const fields = objectRecord(windowSchema?.properties);
   const start = objectRecord(fields?.fromInclusive);
@@ -61,8 +67,7 @@ export function taggedVisitPeriodTool(
   if (!windowSchema || !fields || !start || !end) return undefined;
   const guidedWindow = {
     ...windowSchema,
-    description:
-      'The explicit period window, with two ISO instants and an IANA time zone.',
+    description: visitWindowGuidance,
     properties: !localApple
       ? {
           ...fields,
@@ -126,6 +131,8 @@ export function taggedVisitPeriodTool(
   };
   return {
     ...tool,
+    // The native integer guide cannot express the shared parser's positive bound implicitly.
+    nativeToolIntegerMinimum: true,
     description:
       healthContextToolDescription('visit', 'tagged') +
       ' Supply complete ISO instants with Z or a numeric UTC offset; date-only bounds are not accepted.',
@@ -135,7 +142,10 @@ export function taggedVisitPeriodTool(
       properties: {
         period: {
           anyOf: [
-            periodChoice('relative', 'days', days),
+            periodChoice('relative', 'days', {
+              ...(daySchema as JsonObject),
+              minimum: 1,
+            }),
             periodChoice('explicit', 'window', guidedWindow),
           ],
         },

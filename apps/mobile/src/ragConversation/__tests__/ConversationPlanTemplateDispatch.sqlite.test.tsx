@@ -20,11 +20,11 @@ import { continuousSessionOption } from '../../aiFeatures/integration/continuous
 import { syntheticTemplateTransport } from '../../aiFeatures/integration/testSupport/conversationTemplateTransportFixture';
 
 jest.mock('../../aiFeatures/integration/conversationDailyReport');
-jest.mock('../../aiFeatures/integration/conversationHealthSummary');
 
 test.each([
   ['visit-questions', '다음 진료 질문 만들어줘'],
   ['daily-report', '오늘 건강 기록을 일일 보고서로 만들어줘'],
+  // A stale model choice of the removed Health Record Summary is ordinary.
   ['health-summary', '전체 건강 정보를 중요한 부분만 요약해줘'],
   ['possibilities', '내 건강 기록에서 질환 가능성을 정리해줘'],
   ['ordinary', '다음 진료 일정이 언제야?'],
@@ -102,7 +102,6 @@ test.each([
       visit,
       rag,
       daily,
-      summary,
       authorize,
       integration,
       loadSelection,
@@ -150,19 +149,23 @@ test.each([
         expect(screen.queryByTestId('inline-visit-regenerate')).toBeNull();
       }
       expect(
-        [visit, daily, summary, rag].map(handler => handler.mock.calls.length),
+        [visit, daily, rag].map(handler => handler.mock.calls.length),
       ).toEqual([
         Number(intent === 'visit-questions' || lateVisit),
         Number(intent === 'daily-report'),
-        Number(intent === 'health-summary'),
-        Number(intent === 'ordinary' || intent === 'possibilities'),
+        Number(
+          intent === 'ordinary' ||
+            intent === 'health-summary' ||
+            intent === 'possibilities',
+        ),
       ]);
       if (intent === 'possibilities')
         expect(rag.mock.calls[0]?.[4]).toMatchObject({
           intent,
           typedPossibilityReport: true,
         });
-      if (intent === 'ordinary') expect(rag.mock.calls[0]?.[4]).toBeUndefined();
+      if (intent === 'ordinary' || intent === 'health-summary')
+        expect(rag.mock.calls[0]?.[4]).toBeUndefined();
       expect(loadAccount).toHaveBeenCalledTimes(1);
       expect(plan.calls()).toBe(1);
       plan.assertRequest(prompt);

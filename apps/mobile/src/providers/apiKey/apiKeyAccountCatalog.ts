@@ -10,6 +10,7 @@ import type {
   ApiModelSummary,
 } from './apiKeyProviderTypes';
 import { isRecord, isSafeModelId } from './wireJson';
+import { declaredPositiveReportMaximum } from '@orot/model-runtime';
 import { declaredContextWindow } from '../selection/contextWindow';
 
 const cacheOwner = 'api-key-model-catalog';
@@ -57,6 +58,9 @@ function shape(
       ? { lifecycle: value.lifecycle }
       : {}),
     ...declaredContextWindow(value.contextWindowTokens),
+    ...(includeCapabilities
+      ? declaredPositiveReportMaximum(value.reportOutputMaximum)
+      : {}),
     // These are positive facts from the vendor list, not execution grants.
     ...(includeCapabilities && value.directPhoto === true
       ? { directPhoto: true as const }
@@ -187,4 +191,16 @@ export async function readApiKeyAccountCatalog(
     return;
   const models = rows(decoded.models, descriptor.id === 'anthropic-api');
   return models && isCurrent() ? { models, isCurrent } : undefined;
+}
+
+/** A selected-model observation cannot cross the start or commit of a newer
+ * full inventory. A refresh already fetching pages can still settle while
+ * the exact-model lookup is in flight. */
+export function captureApiKeyCatalogSequence(
+  descriptor: ApiKeyProviderDescriptor,
+) {
+  const state = stateFor(cacheFor(descriptor));
+  const { sequence, revision } = state;
+  return () =>
+    sequence === state.sequence && revision === state.revision && !state.write;
 }

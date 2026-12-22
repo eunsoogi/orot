@@ -2,7 +2,7 @@ import { reportReadingLayout } from '../layout/reportReadingLayout';
 import { HealthSummarySections } from './HealthSummarySections';
 import { readableHypothesis } from '../diseaseHypotheses/readableHypothesis';
 import { useId, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -20,7 +20,6 @@ export function HealthSummaryCard({
   testIDPrefix,
   onOpenSource,
   onLinkError,
-  onRetry,
   showCitations = true,
   presentation = 'conversation',
   openArchivedCitation,
@@ -28,15 +27,12 @@ export function HealthSummaryCard({
   renderSavedSections,
   savedReader = false,
   showPeriod = true,
-  retryFailed,
   readerFooter,
 }: {
   result: HealthSummaryResult;
   testIDPrefix?: string;
   onOpenSource: (reference: EvidenceReference) => void;
   onLinkError: () => void;
-  onRetry?: () => void;
-  retryFailed?: boolean | undefined;
   showCitations?: boolean;
   controlsDisabled?: boolean;
   renderSavedSections?: (sections: ReactNode) => ReactNode;
@@ -79,7 +75,7 @@ export function HealthSummaryCard({
       bodyTestIDPrefix={presentation === 'reader' ? testIDPrefix : undefined}
       selectable={savedReading}
       // Only a saved summary is a success; an unsaved or failed save keeps the
-      // plain sections next to its save status and retry.
+      // plain sections next to its save status.
       success={saved?.status === 'saved'}
     />
   );
@@ -162,27 +158,6 @@ export function HealthSummaryCard({
         ) : (
           saveStatus
         )}
-        {saved && saved.status !== 'saved' && retryFailed ? (
-          <AppText accessibilityLiveRegion="polite">
-            {t('ragConversation.conversation.healthSummary.retryFailed')}
-          </AppText>
-        ) : null}
-        {saved && saved.status !== 'saved' && onRetry ? (
-          <Pressable
-            accessibilityRole="button"
-            testID="health-summary-retry"
-            disabled={controlsDisabled}
-            accessibilityState={{ disabled: controlsDisabled }}
-            onPress={() => {
-              if (!controlsDisabled) onRetry();
-            }}
-            style={styles.retry}
-          >
-            <AppText>
-              {t('ragConversation.conversation.healthSummary.retrySave')}
-            </AppText>
-          </Pressable>
-        ) : null}
       </View>
       {showCitations ? (
         <HealthSummarySourcePills
@@ -205,7 +180,6 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
   },
   title: { fontWeight: '600' },
-  retry: { minHeight: 44, justifyContent: 'center' },
   // One hairline starts the saved information; its rows sit close together.
   metadata: {
     borderTopWidth: StyleSheet.hairlineWidth,

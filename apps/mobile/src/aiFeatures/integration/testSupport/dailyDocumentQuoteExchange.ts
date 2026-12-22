@@ -22,6 +22,7 @@ export function expectDailyQuoteExchange({
   expect(requests[1]?.tools).toBeUndefined();
   expect(requests[2]?.tools?.map(tool => tool.name)).toEqual([
     'local-health-context',
+    'local-personal-records',
   ]);
   expect(requests[1]?.responseFormat?.name).toBe('DailyDocumentQuoteRanges');
   expect(requests[1]?.messages).toContainEqual({

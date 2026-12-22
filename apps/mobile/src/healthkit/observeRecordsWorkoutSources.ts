@@ -27,7 +27,7 @@ function observeRecordsWorkoutSources(input: {
         () => input.reload('sourceCommit'),
         foreground => input.reload('sourceOwnerInvalid', foreground),
       ),
-    affects: ids => !isUnrelatedRecordsWorkoutDeletion(ids),
+    affects: (ids, origin) => !isUnrelatedRecordsWorkoutDeletion(ids, origin),
     withdraw: input.withdraw,
     discard: input.discard,
     remove: read => input.reload('sourceOwnerInvalid', read),

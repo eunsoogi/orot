@@ -1,4 +1,4 @@
-import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import type { LanguageModelRequest, ToolCall } from '@orot/model-runtime';
 import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
@@ -10,8 +10,6 @@ import {
 } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
-import { localVoiceModel } from '../../../voiceSettings/voiceModels';
-import { providerFailureKind } from '../../../ragConversation/outcome';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
   preparedContext,
@@ -19,6 +17,7 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
+const reportMaximum = 12_345;
 const terminalModes = [
   'complete',
   'limit-valid-looking',
@@ -29,7 +28,7 @@ const terminalModes = [
 ] as const;
 const lookup: ToolCall = {
   id: 'exact-synthetic-read',
-  name: 'visit-question-personal-record-search',
+  name: 'local-personal-records',
   arguments: { query: '최근 합성 검사 결과' },
 };
 const vendors = [
@@ -37,19 +36,7 @@ const vendors = [
   'anthropic-api',
   'gemini-api',
 ] as const;
-beforeEach(() => {
-  mockKeychain.items.clear();
-  mockKeychain.items.set('com.orot.mobile.voice-settings.v1', {
-    account: 'voice-settings',
-    password: JSON.stringify({
-      mode: 'local',
-      model: localVoiceModel,
-      apiKey: streamKey,
-      credentialEpoch: 'a'.repeat(64),
-    }),
-  });
-});
-afterEach(() => mockKeychain.items.clear());
+connectResponsesAccount();
 
 describe.each(vendors)('%s goes through selected stock Visit', vendor => {
   const modes =
@@ -152,8 +139,22 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
             descriptor: apiKeyProviderDescriptor(vendor)!,
             modelId,
             modelDisplayName: 'Synthetic dated provider',
+            ...(vendor === 'anthropic-api'
+              ? {
+                  catalogModel: {
+                    id: modelId,
+                    displayName: 'Synthetic dated provider',
+                    reportOutputMaximum: reportMaximum,
+                  },
+                  credentialCurrent: () => true,
+                }
+              : {}),
             requestKey: async () => streamKey,
-            transport: async () => {
+            transport: async wire => {
+              if (vendor === 'anthropic-api')
+                expect(JSON.parse(wire.body ?? '{}').max_tokens).toBe(
+                  reportMaximum,
+                );
               const index = send();
               let json: unknown;
               if (index === 1) json = toolReply(vendor, lookup).json;
@@ -208,6 +209,11 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
     const k =
       'providerErrorCode' in result ? result.providerErrorCode : undefined;
     expect(auth).toHaveLength(2);
+    if (vendor === 'anthropic-api')
+      expect(auth.map(request => request.maxOutputTokens)).toEqual([
+        reportMaximum,
+        reportMaximum,
+      ]);
     expect(dispatched).toBe(2);
     expect(context.searchEvidence).toHaveBeenCalledTimes(1);
     if (mode === 'complete') expect(result.status).toBe('ready');
@@ -223,15 +229,5 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
       expect(k).toBe('malformed_response');
     if (mode === 'limit-valid-looking') expect(k).toBe('output_length_limit');
     if (mode === 'explicit-context') expect(k).toBe('context_limit');
-    console.log(
-      'OROT_LENGTH_TERMINAL',
-      JSON.stringify({
-        vendor,
-        mode,
-        status: result.status,
-        code: k,
-        kind: k ? providerFailureKind(k, 'report') : undefined,
-      }),
-    );
   });
 });

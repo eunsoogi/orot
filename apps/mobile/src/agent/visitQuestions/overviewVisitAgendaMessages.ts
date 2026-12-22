@@ -22,6 +22,34 @@ function labels(value: unknown, field: string) {
   ];
 }
 
+type VisitMedicationTopic = { name: string; useEvidence: string };
+
+function medicationUseEvidencePrefix(value: string) {
+  switch (value) {
+    case 'recorded_doses_in_period':
+      return 'R:';
+    case 'catalog_only':
+      return 'C:';
+    case 'user_confirmed_current_use':
+      return 'U:';
+    case 'prescription_only':
+      return 'P:';
+  }
+}
+
+/** An explicit per-name prefix preserves the full name, status and source order. */
+function prefixedMedicationNames(records: readonly VisitMedicationTopic[]) {
+  const useEvidenceByPrefix: Record<string, string> = {};
+  const names: string[] = [];
+  for (const { name, useEvidence } of records) {
+    const prefix = medicationUseEvidencePrefix(useEvidence);
+    if (!prefix) return;
+    useEvidenceByPrefix[prefix] = useEvidence;
+    names.push(prefix + name);
+  }
+  return { useEvidenceByPrefix, names };
+}
+
 function topicSummary(content: string) {
   const prefix = 'health_context: ';
   if (!content.startsWith(prefix)) return;
@@ -54,6 +82,27 @@ function topicSummary(content: string) {
           ? [{ name: row.name, useEvidence: row.useEvidence }]
           : [],
       );
+      // Three rows already save more repeated field names than the column
+      // header costs. Keep every name and use-evidence string in source order.
+      if (records.length >= 3) {
+        const byColumn = {
+          topic,
+          medicationsByColumn: {
+            columns: ['name', 'useEvidence'],
+            rows: records.map(row => [row.name, row.useEvidence]),
+          },
+        };
+        const prefixedNames = prefixedMedicationNames(records);
+        if (prefixedNames) {
+          const byPrefix = {
+            topic,
+            medicationsByUseEvidencePrefix: prefixedNames,
+          };
+          if (JSON.stringify(byPrefix).length < JSON.stringify(byColumn).length)
+            return byPrefix;
+        }
+        return byColumn;
+      }
       if (records.length) return { topic, records };
       break;
     }

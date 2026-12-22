@@ -1,3 +1,4 @@
+import { recordReportSourceEdits } from './savedReportSourceEdits';
 import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
@@ -52,8 +53,28 @@ export function dailyReportCalendarInvalidated(
   return status === 'invalid';
 }
 
-/** Reuse the existing ancestry fence when a new revision replaces an active run. */
+/** The first branch makes the ancestry marker if needed. The second always
+ * updates that exact marker once, even on first invalidation, to atomically
+ * retire its historical receipt and any predecessor bound to it. Regular
+ * supersession only inserts the marker and never takes this retirement path. */
+export async function retireDailyReportRun(tx: SqlExecutor, runId: string) {
+  await tx.execute(
+    `INSERT INTO conversation_invalid_summaries (id)
+     SELECT ? WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id=?)
+     UNION ALL SELECT ?
+     ON CONFLICT(id) DO UPDATE SET id=excluded.id`,
+    [runId, runId, runId],
+  );
+}
+
+/** Generic freshness or succession fences live reuse and descendants. It is
+ * not proof of an explicit display withdrawal, so it first records that the
+ * exact saved text stays readable. */
 export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
+  await tx.execute(
+    recordReportSourceEdits('generated_summary', 'SELECT ? AS id'),
+    [runId],
+  );
   await tx.execute(
     'INSERT INTO conversation_invalid_summaries (id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id = ?)',
     [runId, runId],

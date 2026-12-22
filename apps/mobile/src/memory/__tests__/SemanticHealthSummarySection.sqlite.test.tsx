@@ -127,7 +127,6 @@ test.each(healthSummarySectionCases)(
         selectedAi,
         registry: new LocalEvidenceReferenceRegistry(),
         loadData: loadLocalData,
-        diseaseRunner: jest.fn(),
         sendRagMessage: run,
         loadSavedVisitQuestions: jest.fn(),
       });

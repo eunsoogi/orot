@@ -24,6 +24,9 @@ env:
 
 jobs:
   selection:
+    permissions:
+      contents: read
+      actions: read
     name: Select iOS compile scope
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -40,8 +43,13 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version-file: .nvmrc
+      - uses: ./.github/actions/change-record
+        with: { compute: 'true' }
       - name: Select compile for changed native inputs
         id: select
+        env:
+          GITHUB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          IOS_COMPILE_REUSE: ${{ vars.IOS_COMPILE_REUSE }}
         run: node scripts/ci/ios-compile-selection.mjs
 
   # Allocate a Mac only when native sources or their build inputs changed.
@@ -61,8 +69,70 @@ jobs:
         uses: ./.github/actions/ios-host-bootstrap
       - uses: ./.github/actions/ios-native-toolchain
       - uses: ./.github/actions/ios-platform-dependencies
+      - name: Resolve iOS compile cache key
+        id: compile_cache_key
+        env:
+          IOS_COMPILE_CACHE: ${{ vars.IOS_COMPILE_CACHE }}
+        run: node scripts/ci/ios-compile-cache-cli.mjs fingerprint
+      - name: Restore iOS compile cache
+        id: compile_cache_restore
+        if: steps.compile_cache_key.outputs.cache_enabled == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.compile_cache_key.outputs.cache_path }}
+          key: ${{ steps.compile_cache_key.outputs.cache_key }}
+      - name: Validate iOS compile cache
+        id: compile_cache_prepare
+        if: steps.compile_cache_key.outputs.cache_enabled == 'true'
+        env:
+          IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
+          IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
+          IOS_COMPILE_DEP_FINGERPRINT: ${{ steps.compile_cache_key.outputs.dependency_fingerprint }}
+          IOS_COMPILE_GEN_FINGERPRINT: ${{ steps.compile_cache_key.outputs.generated_fingerprint }}
+          IOS_COMPILE_FLAGS_FINGERPRINT: ${{ steps.compile_cache_key.outputs.flags_fingerprint }}
+        run: node scripts/ci/ios-compile-cache-cli.mjs prepare "${{ steps.compile_cache_key.outputs.cache_path }}"
       - name: Compile the app target without signing
+        env:
+          IOS_COMPILE_CACHE_MODE: ${{ steps.compile_cache_key.outputs.cache_mode }}
+          IOS_COMPILE_CAS_PATH: ${{ steps.compile_cache_key.outputs.cache_mode == 'xcode-cas' && steps.compile_cache_key.outputs.cache_path || '' }}
         run: scripts/ci/run-command.sh ios-compile artifacts/ios-compile/compile.log -- scripts/ci/compile-ios-app.sh artifacts/ios-compile/DerivedData
+      - name: Report compile cache metrics
+        if: always()
+        run: node scripts/ci/ios-compile-cache-cli.mjs metrics artifacts/ios-compile/compile.log
+      - name: Finalize iOS compile cache
+        id: compile_cache_finalize
+        if: success() && steps.compile_cache_key.outputs.cache_enabled == 'true' && steps.compile_cache_prepare.outputs.cache_hit != 'true'
+        env:
+          IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
+          IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
+          IOS_COMPILE_DEP_FINGERPRINT: ${{ steps.compile_cache_key.outputs.dependency_fingerprint }}
+          IOS_COMPILE_GEN_FINGERPRINT: ${{ steps.compile_cache_key.outputs.generated_fingerprint }}
+          IOS_COMPILE_FLAGS_FINGERPRINT: ${{ steps.compile_cache_key.outputs.flags_fingerprint }}
+        run: node scripts/ci/ios-compile-cache-cli.mjs finalize "${{ steps.compile_cache_key.outputs.cache_path }}"
+      - name: Save iOS compile cache
+        id: compile_cache_save
+        if: success() && steps.compile_cache_finalize.outputs.cache_saveable == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.compile_cache_key.outputs.cache_path }}
+          key: ${{ steps.compile_cache_key.outputs.cache_key }}
+      - name: Identify device compiler
+        id: identity
+        run: |
+          xcode_version="$(xcodebuild -version)"
+          sdk_build="$(xcrun --sdk iphoneos --show-sdk-build-version)"
+          arch="$(uname -m)"
+          printf 'device_compiler developer_dir=%s xcode=%s sdk_build=%s arch=%s\n' \
+            "${DEVELOPER_DIR:-}" "$(printf '%s' "$xcode_version" | tr '\n' ' ')" "$sdk_build" "$arch"
+          if [[ "${DEVELOPER_DIR:-}" == '/Applications/Xcode_27.2.app/Contents/Developer' &&
+                "$xcode_version" == $'Xcode 27.2\nBuild version 27B52' &&
+                "$sdk_build" == 24B8118 &&
+                "$arch" == arm64 ]]; then
+            echo 'verified=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verified 27B52-24B8118-arm64
+        if: steps.identity.outputs.verified == 'true'
+        run: echo 'Device compiler matches the pinned build'
       - name: Preserve compile diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

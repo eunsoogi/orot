@@ -28,13 +28,17 @@ export function selectedSleepWeekPartMetric(plan: HealthPatternPlan) {
 // increase in the total budget or in raw-member reading limits.
 const maximumMembersPerGroupedSource = 32;
 
+/** `companions` counts the other references a comparison cites next to these
+ * episodes, so both fit the same budget. */
 export function sleepWeekPartReferenceMode(
   episodes: readonly PatternSleepEpisode[],
+  companions = 0,
 ) {
   const counts = episodes.map(episode => episode.memberCount);
   if (counts.some(count => !Number.isSafeInteger(count) || count <= 0)) return;
   const total = counts.reduce((sum, count) => sum + count, 0);
-  if (total <= MAX_SELECTED_HEALTH_PATTERN_REFERENCES) return 'individual';
+  if (total + companions <= MAX_SELECTED_HEALTH_PATTERN_REFERENCES)
+    return 'individual';
   if (
     total > maximumSelectedSleepMembers ||
     counts.length > MAX_SELECTED_HEALTH_PATTERN_REFERENCES

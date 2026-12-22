@@ -7,10 +7,7 @@ import {
   type ConversationChoiceOptions,
 } from './selectConversationChoice';
 import { conversationEntryForSession } from './useConversationEntryIntent';
-import {
-  entryIntentSender,
-  sendExplicitHealthSummaryQuickPrompt,
-} from './entryIntentSender';
+import { entryIntentSender } from './entryIntentSender';
 import { startExplicitVisitPreparation } from './conversationVisitDispatch';
 
 /** A quick-choice tap is the submit gesture, not permission to bypass the existing sender's consent. */
@@ -26,7 +23,7 @@ export function immediateConversationChoices(
   options?: ConversationChoiceOptions,
 ): RetainedHealthActions | undefined {
   if (!actions) return undefined;
-  const wrap = (choose: (() => void) | undefined, healthSummary = false) =>
+  const wrap = (choose: (() => void) | undefined) =>
     choose &&
     (() => {
       const before = store.getSnapshot();
@@ -56,19 +53,11 @@ export function immediateConversationChoices(
           () => {},
         );
       } else {
-        const operation = healthSummary
-          ? sendExplicitHealthSummaryQuickPrompt(
-              store,
-              id,
-              selected.entryPrompt,
-              send,
-              isCurrent,
-            )
-          : store.sendQuickPrompt(
-              id,
-              selected.entryPrompt,
-              entryIntentSender(store, id, send),
-            );
+        const operation = store.sendQuickPrompt(
+          id,
+          selected.entryPrompt,
+          entryIntentSender(store, id, send),
+        );
         // Preserve the original rejection handling independent of UI observers.
         operation.catch(() => {});
         observeOperation?.(operation);
@@ -77,6 +66,5 @@ export function immediateConversationChoices(
   return {
     possibilities: wrap(actions.possibilities),
     visitQuestions: wrap(actions.visitQuestions),
-    healthSummary: wrap(actions.healthSummary, true),
   };
 }

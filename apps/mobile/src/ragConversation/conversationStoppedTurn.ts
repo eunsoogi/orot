@@ -1,3 +1,4 @@
+import { retiredFileConversationTurn } from './currentFileConversationTurn';
 import { stopSettlement } from './conversationStopSettlement';
 import { conversationBoundary } from './conversationFinalizationDiagnostics';
 import { createExecutionDiagnostics } from './conversationExecutionDiagnostics';
@@ -36,6 +37,13 @@ export function showStoppedConversationTurn(input: {
 }) {
   if (input.current?.() === false) return;
   const copy = getRagConversationCopy();
+  if (input.turn?.localFileDraft) {
+    input.update(input.id, {
+      ...retiredFileConversationTurn(input.find(input.id), input.turn),
+      busy: false,
+    });
+    return;
+  }
   if (input.turn?.coldResponseId !== undefined) {
     const session = input.find(input.id);
     input.update(input.id, {
@@ -180,13 +188,7 @@ export function createConversationStopHandler(input: {
       // System interruption is not an explicit user cancellation; persist the true state.
       input.activities.get(id)?.finish(status);
       if (!current()) return;
-      if (
-        (turn?.coldStopping ||
-          turn?.saving ||
-          turn?.summarySaving ||
-          turn?.summaryCommitted) &&
-        !cleanup.settled
-      ) {
+      if ((turn?.coldStopping || turn?.saving) && !cleanup.settled) {
         diagnose?.('stop-awaiting-commit');
         if (diagnose) stopSettlement.start(controller);
         return;

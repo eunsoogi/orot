@@ -7,7 +7,6 @@ test.each([
   ['visit-questions', '진료 질문', 'checklist'],
   ['daily-report', '일일 요약', 'calendar'],
   ['possibilities', '질병 가능성', 'doc.text.magnifyingglass'],
-  ['health-summary', '건강 기록 요약', 'heart.text.square'],
 ] as const)(
   'uses the chart title geometry for %s',
   async (intent, title, symbol) => {

@@ -80,6 +80,7 @@ export type SavedVisitSourceTarget = Readonly<{
     readonly version: string;
   } & (
     | { readonly spanId: string }
+    | { readonly savedPeriod: Readonly<{ id: string; revision: string }> }
     | {
         readonly savedConversation: Readonly<{
           kind: 'meal_record';

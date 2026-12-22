@@ -5,9 +5,9 @@ import type { ConversationSessions } from './conversationSessions';
 import { ConversationHistoryLayout } from './ConversationHistoryLayout';
 import { ConversationHistoryRecovery } from './ConversationHistoryRecovery';
 import { useHistoryReads } from './useHistoryReads';
-import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 export interface ConversationHistoryRow {
   readonly id: number;
@@ -128,7 +128,7 @@ export function ConversationHistoryContent({
                   : t('ragConversation.history.confirmDeleteLocalMessage', {
                       target: deletedLabel,
                     });
-                Alert.alert(label, message, [
+                presentConfirmation(label, message, [
                   { text: navigationText.cancel.label, style: 'cancel' },
                   {
                     text: label,

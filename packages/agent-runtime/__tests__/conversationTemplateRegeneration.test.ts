@@ -20,7 +20,10 @@ async function route(request: string, priorTemplate?: 'visit-questions') {
         {
           id: 'synthetic-choice',
           name: 'propose_conversation_template',
-          arguments: { intent: priorTemplate ? 'visit-questions-followup' : 'visit-questions' },
+          arguments: {
+            intent: priorTemplate ? 'visit-questions-followup' : 'visit-questions',
+            urgency: 'not-urgent',
+          },
         },
       ],
     });

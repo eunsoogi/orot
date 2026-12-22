@@ -186,7 +186,7 @@ test.each(
     }
     expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
     expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
-    expect(screen.getByDisplayValue(questionText)).toBeVisible();
+    expect(screen.getByText(questionText)).toBeVisible();
     expect(transport.proposals).toEqual(typed ? [typed] : []);
     expect(generate).toHaveBeenCalledTimes(1);
     // The typed topic reaches the same executor as the widget's own request.

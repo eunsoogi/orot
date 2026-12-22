@@ -28,9 +28,13 @@ export function matchingSummarySymptomPeriod(alias: string) {
   return `p.topic='symptoms' AND ${key}>=p.from_key AND ${key}<p.to_key`;
 }
 
+// Drive the check from the summary's period rows and deleted markers so SQLite
+// resolves each deleted symptom by primary key instead of scanning
+// symptom_entries. Both joins are CROSS: a plain one lets SQLite move it first.
 export const visiblePeriodSummarySources = `NOT EXISTS (
-  SELECT 1 FROM symptom_summary_periods p JOIN symptom_entries h
-  JOIN legacy_symptom_deleted d ON d.id=h.id
+  SELECT 1 FROM symptom_summary_periods p
+  CROSS JOIN legacy_symptom_deleted d
+  CROSS JOIN symptom_entries h ON h.id=d.id
   WHERE p.summary_id=r.id AND (${matchingSummarySymptomPeriod('h')})
 )`;
 

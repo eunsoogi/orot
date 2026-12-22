@@ -32,7 +32,35 @@ test('form reveal and both focused checks apply measured action-button exclusion
       '.filter { $0.exists && $0.isHittable && (identifier == nil || identifier?.isEmpty == true || $0.identifier != identifier) }.map(\\.frame)',
     ),
   );
+  assert.ok(helper.includes('"conversation-floating-composer-overlay"'));
+  assert.ok(helper.includes('FormScrollGeometry.floatingComposerOcclusion('));
+  assert.ok(
+    helper.includes(
+      'composer.descendants(matching: .any).matching(identifier: $0).firstMatch.exists',
+    ),
+  );
   assert.ok(helper.includes('FormScrollGeometry.unobstructedScrollFrame(scroll, target: target'));
+});
+
+test('form reveal clears the floating assistant identity and retry failures stay bounded', () => {
+  const helper = source('FormUITestConditions.swift');
+  assert.ok(helper.includes('UITestConditions.element(app, "assistant-floating-identity")'));
+  assert.ok(helper.includes('guard let target, identity.exists else { return usable }'));
+  assert.ok(helper.includes('scrollFrame(usable, below: identity.frame, for: target'));
+  assert.ok(helper.includes('return cleared == usable || identity.isHittable ? cleared : usable'));
+
+  const support = source('HealthImportWorkoutDeadlineUITestSupport.swift');
+  const retry = support.slice(support.indexOf('func retryOverviewWorkoutHeartRate('));
+  const steps = [
+    'FormUITestConditions.reveal(retry.firstMatch',
+    'identity.frame.intersects(retry.firstMatch.frame)',
+    'retry.firstMatch.tap()',
+    'XCTWaiter.wait(for: [answered], timeout:',
+    'XCTAssertFalse(editor.exists',
+    'XCTWaiter.wait(for: [settled], timeout:',
+    'XCTAssertEqual(label, expected)',
+  ].map((step) => retry.indexOf(step));
+  assert.ok(steps.every((position, index) => position > (steps[index - 1] ?? -1)));
 });
 
 test('registered geometry regression retains occlusion, transparent-gap, keyboard and shifted-window checks', () => {
@@ -73,4 +101,23 @@ test('Swift parity extraction ignores commentary and fails before compiling inco
   assert.throws(() =>
     formReplaceBody('    private static func navigationControlFrames(\n    static func replace('),
   );
+});
+
+test('foreground return waits for runningForeground and settled navigation control geometry', () => {
+  const health = source('HealthImportUITests.swift');
+  const activateIndex = health.indexOf('app.activate()');
+  const waitIndex = health.indexOf('UITestConditions.waitForForeground(app)', activateIndex);
+  const navIndex = health.indexOf(
+    'NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")',
+    waitIndex,
+  );
+  assert.ok(activateIndex >= 0 && waitIndex > activateIndex && navIndex > waitIndex);
+
+  const nav = source('NavigationRootBoundaryUITestConditions.swift');
+  assert.ok(
+    nav.includes('FormScrollGeometry.containsNavigationControl(control.frame, in: barFrame)'),
+  );
+  assert.ok(nav.includes('activeNavigationAction(app, identifier: identifier, query: query)'));
+  assert.ok(nav.includes('UITestConditions.wait(for: [ready])'));
+  assert.ok(nav.includes('NSError(domain: "NavigationUITests", code: 1'));
 });

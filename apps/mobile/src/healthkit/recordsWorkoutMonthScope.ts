@@ -3,7 +3,10 @@ import {
   hasPendingWorkoutMetadata,
 } from '../storage/protectedReadEpoch';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { sourceDeletionDetailsInDispatch } from '../storage/localDataClearEvents';
+import {
+  sourceDeletionDetailsInDispatch,
+  type LocalSourceDeletionOrigin,
+} from '../storage/localDataClearEvents';
 import {
   loadWorkoutPeriodCohort,
   type PeriodWorkout,
@@ -91,25 +94,42 @@ export function recordsWorkoutPeriodForWindow(
   return { fromInclusive, toExclusive: new Date(end + 1).toISOString() };
 }
 
-/** Trust only deletion facts supplied by this commit, including intermediate
- * edits. Unscoped deletions and unknown IDs require fresh workout membership. */
-export function isUnrelatedRecordsWorkoutDeletion(ids?: ReadonlySet<string>) {
-  const records = sourceDeletionDetailsInDispatch()?.records;
-  return Boolean(
-    ids &&
-    records &&
-    [...ids].every(id => {
-      const row = records.get(id);
-      return (
-        row &&
-        [row, ...(row.later ?? [])].every(
-          version =>
-            version.kind === 'health_observation' &&
-            (version.concept === 'step_count' ||
-              version.concept === 'body_mass'),
+/** Only attested Resting/Walking HealthKit measurements are unrelated to the
+ * workout-linked raw heart-rate cohort. Missing facts and other versions
+ * retain the existing conservative withdrawal. */
+export function isUnrelatedRecordsWorkoutDeletion(
+  ids?: ReadonlySet<string>,
+  origin?: LocalSourceDeletionOrigin,
+) {
+  const details = sourceDeletionDetailsInDispatch();
+  const records = details?.records;
+  if (!ids || !records) return false;
+  let needsDerivedProof = false;
+  const unrelated = [...ids].every(id => {
+    const row = records.get(id);
+    return (
+      row &&
+      [row, ...(row.later ?? [])].every(version => {
+        if (version.kind !== 'health_observation') return false;
+        if (version.concept === 'step_count' || version.concept === 'body_mass')
+          return true;
+        if (
+          version.observationKind !== 'measurement' ||
+          version.numeric !== true ||
+          (version.concept !== 'resting_heart_rate' &&
+            version.concept !== 'walking_heart_rate_average')
         )
-      );
-    }),
+          return false;
+        needsDerivedProof = true;
+        return true;
+      })
+    );
+  });
+  return (
+    unrelated &&
+    (!needsDerivedProof ||
+      (origin === 'healthkit' &&
+        details?.healthKitRemovalOwner?.mayRefresh() === true))
   );
 }
 

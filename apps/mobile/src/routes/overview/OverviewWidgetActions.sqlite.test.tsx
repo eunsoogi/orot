@@ -93,7 +93,7 @@ test('a saved-report read neither spins nor locks any widget action', async () =
         onCreate={run}
       />
       <OverviewArtifactWidget
-        intent="health-summary"
+        intent="possibilities"
         state={{ status: 'empty' }}
         onCreate={run}
       />
@@ -108,7 +108,7 @@ test('a saved-report read neither spins nor locks any widget action', async () =
   ).toBeTruthy();
   expect(visualSpinner(action)).toBeNull();
   expect(screen.getByTestId(action)).toBeEnabled();
-  expect(visualSpinner('overview-artifact-health-summary-create')).toBeNull();
+  expect(visualSpinner('overview-artifact-possibilities-create')).toBeNull();
   await fireEvent.press(screen.getByTestId(action));
   expect(run).toHaveBeenCalledTimes(1);
   await view.rerender(body('error'));

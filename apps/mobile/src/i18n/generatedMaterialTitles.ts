@@ -13,6 +13,5 @@ export const generatedMaterialTitles = {
 /** Imperative labels for the retained Conversation entry buttons. */
 export const generatedMaterialRequestLabels = {
   possibilities: `${generatedMaterialTitles.possibilities} 요청하기`,
-  health_summary: `${generatedMaterialTitles.health_summary}하기`,
   daily_report: `${generatedMaterialTitles.daily_report} 요청하기`,
 } as const;

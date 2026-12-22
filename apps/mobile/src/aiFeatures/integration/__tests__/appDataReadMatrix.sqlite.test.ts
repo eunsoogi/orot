@@ -8,16 +8,8 @@ import { registeredLiveConversationTools } from '../../../voiceConversation/live
 import { createDailyReportService } from '../dailyReportService';
 import { dailyReadPolicy } from '../dailyReportReadPolicy';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import {
-  apple,
-  consent,
-  localData,
-  selectionStore,
-} from '../testSupport/featureServiceFixtures';
-import { createHealthSummaryService } from '../healthSummaryService';
-import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
+import { consent, localData } from '../testSupport/featureServiceFixtures';
 import { createResearchInputTracker } from '../researchInputTracker';
-import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import {
   prepareReportDatabase,
   reportObservation,
@@ -25,12 +17,16 @@ import {
   reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
-test('inventory parity holds across text chat, Live v4, Daily policy, and Health Summary', async () => {
+test('inventory parity holds across text chat, Live v4, and Daily policy', async () => {
   const catalog = Object.values(appDataReads);
   expect(catalog).toHaveLength(9);
-  expect([...registeredLiveConversationTools]).toEqual(catalog);
+  // A saved recording is read only when the user names it, so the Daily report,
+  // which runs without a user request, does not have that read.
+  const asked = [...catalog, conversationToolIds.recordingTranscript];
+  expect([...registeredLiveConversationTools]).toEqual(asked);
   expect(Object.keys(dailyReadPolicy).sort()).toEqual([...catalog].sort());
 
   const registry = new LocalEvidenceReferenceRegistry();
@@ -53,76 +49,14 @@ test('inventory parity holds across text chat, Live v4, Daily policy, and Health
     conversation.tools.every(tool => tool.execution === 'local_read_only'),
   ).toBe(true);
   expect(conversation.tools.map(tool => tool.id).sort()).toEqual(
-    [...catalog].sort(),
+    [...asked].sort(),
   );
   const prepared = conversation.prepareExecution({
     selected,
     operationRunId: 'conversation-matrix',
     consent,
   });
-  expect(prepared.tools.map(tool => tool.id).sort()).toEqual(
-    [...catalog].sort(),
-  );
-
-  const fixture = await healthContextFixture();
-  try {
-    let summaryOptions:
-      | Parameters<
-          typeof import('../../../diseaseHypotheses/task').runDiseaseHypothesisAnalysis
-        >[0]
-      | undefined;
-    const summaryService = createHealthSummaryService({
-      selectedAi: async () =>
-        requireSelectedAi(
-          await resolveSelectedAiProvider({
-            selectionStore: selectionStore({
-              providerId: apple.provider.id,
-              modelId: apple.modelId,
-            }),
-            loadAppleOption: async () => apple,
-          }),
-        ),
-      loadData: async () => ({
-        ...localData([]).data,
-        readHealthContext: fixture.read,
-      }),
-      registry: fixture.registry,
-      consent,
-      runner: (async options => {
-        summaryOptions = options;
-        return {
-          status: 'workflow',
-          result: { status: 'needs_clarification', message: 'insufficient' },
-        } as never;
-      }) as typeof import('../../../diseaseHypotheses/task').runDiseaseHypothesisAnalysis,
-      storage: async () => fixture.storage,
-      createRunId: () => 'summary-matrix',
-      now: () => '2026-10-06T00:00:00Z',
-    });
-    const summaryResult = await summaryService(
-      {
-        question: '건강 요약 도구 확인',
-        window: {
-          fromInclusive: '2026-10-01T00:00:00Z',
-          toExclusive: '2026-10-05T00:00:00Z',
-          timeZone: 'UTC',
-        },
-      },
-      new AbortController().signal,
-    );
-    expect(summaryResult).toMatchObject({
-      failure: { status: 'insufficient' },
-    });
-    expect(summaryOptions?.tools.map(tool => tool.id)).toEqual([
-      appDataReads.health,
-      appDataReads.documents,
-    ]);
-    expect(summaryOptions?.execution.allowedScope.sourceKinds).toEqual([
-      'personal_record',
-    ]);
-  } finally {
-    fixture.close();
-  }
+  expect(prepared.tools.map(tool => tool.id).sort()).toEqual([...asked].sort());
 });
 
 test('Daily keeps remote providers isolated, preserves historical reports, and never mutates DB records', async () => {
@@ -191,7 +125,9 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
     );
     expect(remoteResult.status).toBe('completed');
     expect(remoteGenerate).toHaveBeenCalledTimes(1);
-    expect(remoteGenerate.mock.calls[0]?.[0].tools).toBeUndefined();
+    expect(
+      remoteGenerate.mock.calls[0]?.[0].tools?.map(tool => tool.name),
+    ).toEqual([appDataReads.health, appDataReads.personal]);
     expect(openNativeDailyDocumentOwner).not.toHaveBeenCalled();
     expect(
       await Promise.all([

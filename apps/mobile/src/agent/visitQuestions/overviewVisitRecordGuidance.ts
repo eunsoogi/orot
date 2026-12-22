@@ -21,7 +21,7 @@ type VisitTask = TaskResponderContract<VisitQuestionTaskResult>;
 const koreanQuestionForm =
   'Each questionText is one short, natural Korean question written in Hangul, more than one and at most 300 characters after trimming, ending in exactly one question mark.';
 const qualitativeReviewProse =
-  'In Direct Overview Review, write questionText and rationale without numbers, dates, times, counts, quantities or measurement units. Name the cited observation in words. Keep its exact date, value and unit in the authorized source details, not the prose. Preserve exact evidence IDs and make no new clinical claim.';
+  'In Direct Overview Review, write questionText and rationale without numbers, dates, times, counts, quantities or measurement units. Name the cited observation in words. Keep its exact date, value and unit in the authorized source details, not the prose. Preserve exact evidence IDs and make no new clinical claim. Use a short Hangul rationale (2–400 trimmed characters) and literal priority routine or important.';
 const closedAgendaPolicy = [
   'Draft one to five distinct Korean clinician questions relevant to this appointment: symptoms, evaluation, management options, monitoring or follow-up. When useful, include at least one distinct confirmed_fact question.',
   koreanQuestionForm,

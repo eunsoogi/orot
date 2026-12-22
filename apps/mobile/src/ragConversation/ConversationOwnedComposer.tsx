@@ -1,7 +1,6 @@
 import { AttachmentChooserEnabled } from './ConversationAttachmentChooser';
 import { ReferencePickerEnabled } from './ConversationReferenceActions';
 import { ConversationRecordingComposer } from './ConversationRecordingComposer';
-import { bindOverviewSummarySender } from './bindOverviewSummarySender';
 import {
   useContext,
   useLayoutEffect,
@@ -226,7 +225,7 @@ export function ConversationOwnedComposer({
         store,
         id,
         isEntryCurrent,
-        bindOverviewSummarySender(store, id, onSend),
+        onSend,
         prepareVisitQuestions,
       )}
       onCancel={() => store.cancel(id)}

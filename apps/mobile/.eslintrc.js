@@ -27,6 +27,7 @@ module.exports = {
         'orot-design/no-raw-color-literals': 'error',
         'orot-design/no-low-contrast-text-color': 'error',
         'orot-design/no-raw-rn-text': 'error',
+        'orot-design/no-raw-rn-text-input': 'error',
         'orot-design/no-dynamic-type-clamping': 'error',
         'orot-design/no-raw-rn-button': 'error',
         'orot-design/require-pressable-accessibility-role': 'error',
@@ -34,6 +35,32 @@ module.exports = {
         'orot-design/no-raw-font-size': 'error',
         'orot-design/no-raw-border-radius': 'error',
         'orot-design/no-raw-spacing': 'error',
+        // Shared-module rules (docs/code-reuse.md). Each allow list names only the owner itself.
+        'orot-design/no-direct-native-modules': [
+          'error',
+          {
+            allow: [
+              'src/native/requireNativeModule.ts',
+              'src/providers/diagnostics.ts',
+            ],
+          },
+        ],
+        'orot-design/no-direct-provider-diagnostics': [
+          'error',
+          { allow: ['src/providers/diagnostics.ts'] },
+        ],
+        'orot-design/no-direct-app-state-listener': [
+          'error',
+          { allow: ['src/appEntry/appForeground.ts'] },
+        ],
+        'orot-design/no-raw-confirm-alert': [
+          'error',
+          { allow: ['src/ui/confirmDialog.ts'] },
+        ],
+        'orot-design/no-raw-date-formatting': [
+          'error',
+          { allow: ['src/i18n/'] },
+        ],
       },
     },
     {
@@ -66,6 +93,15 @@ module.exports = {
         'src/layout/AppButtonListContent.tsx',
       ],
       rules: { 'orot-design/no-raw-rn-text': 'off' },
+    },
+    {
+      // Shared pill input owns the raw TextInput; focus helpers only inspect TextInput.State.
+      files: [
+        'src/layout/PillTextInput.tsx',
+        'src/navigation/useDockedKeyboardPadding.ts',
+        'src/ragConversation/conversationComposerFocusReturn.ts',
+      ],
+      rules: { 'orot-design/no-raw-rn-text-input': 'off' },
     },
     {
       // Legacy: NextVisitQuestionsTheme injects its own string colors (DESIGN.md).

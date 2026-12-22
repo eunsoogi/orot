@@ -3,11 +3,8 @@ import { registerOverviewNativeSceneFixture } from './testSupport/overviewNative
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { t } from '../../i18n';
-import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
-import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import {
   installProtection,
   now,
@@ -75,68 +72,5 @@ test.each(outcomes)('Possibility: a re-read %s', async outcome => {
     store.dispose();
     AppState.currentState = previous;
     fixture.close();
-  }
-});
-
-test.each(outcomes)('Health Summary: a re-read %s', async outcome => {
-  const f = await overviewHealthSummaryFixture();
-  const previous = AppState.currentState;
-  AppState.currentState = 'active';
-  installProtection(true);
-  let failing = false;
-  const openStorage = jest.fn(async () => {
-    if (failing) throw new Error('Synthetic SQLITE_IOERR');
-    return f.artifactStorage;
-  });
-  const store = createConversationSessions(
-    f.services.conversationSessionOptions!(),
-  );
-  function Card() {
-    return (
-      useOverviewHealthSummaryArtifact({
-        active: true,
-        store,
-        services: f.services,
-        openStorage,
-        onOpenSource: jest.fn(),
-        onLinkError: jest.fn(),
-      }) ?? null
-    );
-  }
-  let view: Awaited<ReturnType<typeof render>> | undefined;
-  try {
-    await store.synchronizeModel();
-    const seed = await render(<Card />);
-    await fireEvent.press(
-      await screen.findByTestId('overview-artifact-health-summary-create'),
-    );
-    expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-    await seed.unmount();
-    const calls = f.synthesize.mock.calls.length;
-    const saved = await count(f.database, 'symptom_summary_runs');
-    failing = true;
-    view = await render(<Card />);
-    const retry = 'overview-artifact-health-summary-retry';
-    const button = await screen.findByTestId(retry);
-    expect(button).toHaveTextContent(reread);
-    expect(screen.queryByTestId('health-summary-card')).toBeNull();
-    failing = outcome === 'fails again';
-    await fireEvent.press(button);
-    if (outcome === 'recovers') {
-      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-      expect(screen.queryByTestId(retry)).toBeNull();
-    } else {
-      expect(await screen.findByTestId(retry)).toBeVisible();
-      expect(screen.queryByTestId('health-summary-card')).toBeNull();
-      failing = false;
-    }
-    expect(openStorage.mock.calls.length).toBeGreaterThan(1);
-    expect(f.synthesize).toHaveBeenCalledTimes(calls);
-    expect(await count(f.database, 'symptom_summary_runs')).toBe(saved);
-  } finally {
-    await view?.unmount();
-    store.dispose();
-    AppState.currentState = previous;
-    f.close();
   }
 });

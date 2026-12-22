@@ -18,8 +18,16 @@ export function dailyReportFailureMessage(
       return t('dailyReport.failure.dayChanged');
     case 'provider_output_length':
       return t('ragConversation.failureOutputLength');
+    case 'provider_authentication':
+      return t('ragConversation.failureAuthentication');
+    case 'provider_rate_limited':
+      return t('ragConversation.failureRateLimited');
+    case 'provider_response_malformed':
+      return t('ragConversation.failureProviderResponseMalformed');
     case 'provider_refused':
       return t('ragConversation.failureProviderRefused');
+    case 'provider_catalog_refresh_required':
+      return t('ragConversation.failureProviderCatalogRefresh');
     case 'provider_unavailable':
     case 'partial_stream':
     case 'timeout':

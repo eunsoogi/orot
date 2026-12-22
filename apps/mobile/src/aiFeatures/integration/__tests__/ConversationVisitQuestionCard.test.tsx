@@ -73,7 +73,7 @@ test('saving a selected question updates only its owning conversation message', 
   expect(screen.queryByText('Synthetic outpatient visit')).toBeNull();
   expect(screen.queryByTestId('next-visit-appointment-time')).toBeNull();
   expect(screen.getByTestId('next-visit-question-0')).toBeVisible();
-  expect(screen.getByDisplayValue(candidate.questionText)).toBeVisible();
+  expect(screen.getByText(candidate.questionText)).toBeVisible();
   // Only saving is a filled primary action; regeneration stays a separate quiet action.
   expect(
     StyleSheet.flatten(

@@ -1,4 +1,7 @@
+import { fitsTaskReportInput } from './providerReportOutput';
 import type { LanguageModelRequest } from '@orot/model-runtime';
+import { nativeReportContext } from './nativeReportContext';
+import { fitsSelectedAnalysisContext } from './nativeContextTokens';
 import { fitsRoutedAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
 import { nativeToolMessagesForRequest, withNativeTools } from './nativeTools';
@@ -15,12 +18,13 @@ export async function buildOverflowPortableResult<T>(
   input: TaskResponderInput,
 ): Promise<LanguageModelRequest | undefined> {
   const { options } = context;
+  const sdkReport = nativeReportContext(options.provider, options.execution);
   const providerWindow = options.provider.capabilities.contextWindowTokens;
   if (
     !options.task.overflowPortableResultInstructions ||
     state.phase !== 'revised_response' ||
     state.budget.contextProfile !== 'analysis_8k' ||
-    nativeAnalysisWindow(options.execution, providerWindow) !== undefined ||
+    (!sdkReport && nativeAnalysisWindow(options.execution, providerWindow) !== undefined) ||
     offered.toolChoice === 'required' ||
     context.pendingNativeToolCallId ||
     context.signal.aborted ||
@@ -30,13 +34,21 @@ export async function buildOverflowPortableResult<T>(
   )
     return;
   const fits = (request: LanguageModelRequest) =>
-    fitsRoutedAnalysisContext(
-      request,
-      options.execution.remoteProcessing,
-      providerWindow,
-      state.budget.contextWindowTokens,
-    );
-  if (fits(offered)) return;
+    fitsTaskReportInput(options, request, state.budget.contextWindowTokens) ??
+    (sdkReport
+      ? fitsSelectedAnalysisContext(
+          options.provider,
+          options.execution,
+          request,
+          state.budget.contextWindowTokens,
+        )
+      : fitsRoutedAnalysisContext(
+          request,
+          options.execution.remoteProcessing,
+          providerWindow,
+          state.budget.contextWindowTokens,
+        ));
+  if (await fits(offered)) return;
   const receipts = nativeToolMessagesForRequest(context.nativeToolMessages).slice(-4);
   for (const index of [0, 2]) {
     const call = receipts[index];
@@ -62,5 +74,5 @@ export async function buildOverflowPortableResult<T>(
   );
   if (compact.status !== 'ready') return;
   const exact = withNativeTools(context, state, compact.request);
-  return fits(exact) ? exact : undefined;
+  return (await fits(exact)) ? exact : undefined;
 }

@@ -55,6 +55,8 @@ jobs:
       - name: Run unit and component tests
         env:
           UNIT_LANE: ${{ inputs.lane }}
+          # Collect lightweight per-test line and translation-key maps only on trusted main runs.
+          OROT_MOBILE_TEST_MAP_COLLECT: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '0' }}
         run: scripts/ci/run-test-suite.sh "$UNIT_LANE" artifacts/unit
 
       - name: Upload unit test logs and results

@@ -19,71 +19,55 @@ const food = (
     'kr-food-2099-01-01',
   );
 
-test('a protected photo lookup chooses close Korean words, reordered terms and a genuine recipe variant', async () => {
+test('resolver uses Food Search All order, falls back to similarity, and links without secondary vetoes', async () => {
   const search = jest.fn(async (query: string) => {
     if (query === '참치김밥')
       return [
         food('김밥', 'plain-roll'),
         food('김밥 (참치)', 'reordered-roll'),
       ];
-    if (query === '돼지고기 김치찌개')
-      return [food('김치찌개 돼지고기', 'reordered')];
-    if (query === '샐러드 치킨')
-      return [food('치킨 샐러드', 'variant'), food('샐러드 드레싱', 'sauce')];
-    if (query === '라떼')
+    if (query === '샐러드')
       return [
-        food('카페 라떼', 'generic-drink'),
-        food('바닐라 라떼 시럽', 'only-syrup'),
+        food('샐러드', 'brand', { manufacturer: '다른 업체' }),
+        food('샐러드 (소스별도)', 'generic'),
       ];
+    if (query === '오류메뉴') throw new Error('synthetic read error');
     return [];
   });
+  const searchSimilar = jest.fn(async (query: string) =>
+    query === '김빕' ? [food('김밥', 'one-jamo')] : [],
+  );
   const resolve = createMealMenuCatalogResolver(async () => ({
     search,
-    searchSimilar: async query =>
-      query === '김빕'
-        ? [food('김치', 'different-short'), food('김밥', 'one-jamo')]
-        : [],
+    searchSimilar,
   }));
   const rows = await resolve(
-    [
-      '김빕',
-      '참치김밥',
-      '돼지고기 김치찌개',
-      '샐러드',
-      '아이스 오트 바닐라 라떼',
-    ],
+    ['김빕', '참치김밥', '샐러드', '오류메뉴', '없는메뉴'],
     () => true,
-    { 샐러드: '샐러드 치킨' },
   );
   expect([...rows.entries()].map(([key, item]) => [key, item.foodRef])).toEqual(
     [
       ['김빕', expect.objectContaining({ code: 'one-jamo' })],
-      ['참치김밥', expect.objectContaining({ code: 'reordered-roll' })],
-      ['돼지고기김치찌개', expect.objectContaining({ code: 'reordered' })],
-      ['샐러드', expect.objectContaining({ code: 'variant' })],
-      [
-        '아이스오트바닐라라떼',
-        expect.objectContaining({ code: 'generic-drink' }),
-      ],
+      ['참치김밥', expect.objectContaining({ code: 'plain-roll' })],
+      ['샐러드', expect.objectContaining({ code: 'brand' })],
     ],
   );
+  expect(search).toHaveBeenCalledWith('참치김밥', { limit: 30 });
+  expect(searchSimilar).toHaveBeenCalledWith('김빕', {
+    kind: undefined,
+    limit: 30,
+    signal: undefined,
+    keyword: [],
+  });
 });
 
-test('closest generic food outranks an unknown manufacturer, and no unrelated candidate is linked', async () => {
+test('canonical-only mode matches only an exact retrievable display name', async () => {
   const resolve = createMealMenuCatalogResolver(async () => ({
-    search: async query =>
-      query === '샐러드'
-        ? [
-            food('샐러드', 'brand', { manufacturer: '다른 업체' }),
-            food('샐러드 (소스별도)', 'generic'),
-          ]
-        : [
-            food('양말쿠키', 'cookie'),
-            food('모양 말차', 'accidental-span'),
-            food('샐러드용 드레싱', 'dressing'),
-          ],
+    search: async () => [food('참치김밥', 'other'), food('김밥', 'exact')],
   }));
-  const rows = await resolve(['샐러드', '양말'], () => true);
-  expect(rows.get('샐러드')?.foodRef).toMatchObject({ code: 'generic' });
-  expect(rows.has('양말')).toBe(false);
+  const rows = await resolve(['김밥', '없는이름'], () => true, {
+    mode: 'canonical-only',
+  });
+  expect([...rows.keys()]).toEqual(['김밥']);
+  expect(rows.get('김밥')?.foodRef).toMatchObject({ code: 'exact' });
 });

@@ -17,6 +17,20 @@ xcodebuild -version
 # Release is the configuration that is installed on devices; generic iOS builds the arm64 device slice.
 # Release compilation conditions stay; optimizer, single-module Swift and dSYM work are dropped
 # because this check proves compilation, not the shipped binary. SKIP_BUNDLING skips Metro.
+extra_xcodebuild_args=()
+if [[ "${IOS_COMPILE_CACHE_MODE:-}" == 'xcode-cas' && -n "${IOS_COMPILE_CAS_PATH:-}" ]]; then
+  cas_path="$IOS_COMPILE_CAS_PATH"
+  if [[ "$cas_path" != /* ]]; then
+    cas_path="$PWD/$cas_path"
+  fi
+  mkdir -p "$cas_path"
+  extra_xcodebuild_args+=(
+    COMPILATION_CACHE_ENABLE_CACHING=YES
+    "COMPILATION_CACHE_CAS_PATH=$cas_path"
+    COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES
+  )
+fi
+
 SKIP_BUNDLING=1 xcodebuild build \
   -workspace apps/mobile/ios/OrotMobile.xcworkspace \
   -scheme OrotMobile \
@@ -24,6 +38,7 @@ SKIP_BUNDLING=1 xcodebuild build \
   -sdk iphoneos \
   -destination 'generic/platform=iOS' \
   -derivedDataPath "$derived_data" \
+  -showBuildTimingSummary \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_IDENTITY= \
@@ -31,7 +46,8 @@ SKIP_BUNDLING=1 xcodebuild build \
   SWIFT_COMPILATION_MODE=singlefile \
   GCC_OPTIMIZATION_LEVEL=0 \
   DEBUG_INFORMATION_FORMAT=dwarf \
-  COMPILER_INDEX_STORE_ENABLE=NO
+  COMPILER_INDEX_STORE_ENABLE=NO \
+  ${extra_xcodebuild_args[@]+"${extra_xcodebuild_args[@]}"}
 
 node scripts/ci/local-model-artifact-policy.mjs --app-bundle \
   "$derived_data/Build/Products/Release-iphoneos/Orot.app"

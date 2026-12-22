@@ -1,9 +1,14 @@
+import {
+  supportsProviderDefaultReportOutput,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
 import { t } from '../../i18n';
 import type {
   ConversationToolEvent,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { visitQuestionPromptFor } from './compactVisitQuestionPrompt';
+import { withInlineVisitFormRecovery } from './visitEmbeddedResultCitations';
 
 const retryReason =
   'Overview Visit requires record-backed clinician questions.';
@@ -15,19 +20,50 @@ function correctionFor(task: ReturnType<typeof visitQuestionPromptFor>) {
       : task.correctionInstructionForInvalidResult?.(reason);
 }
 
-/** Direct remote uses the existing approval and exact legacy result policy.
- * The stronger local recovery only belongs to the bounded local entry. */
+type VisitRecoveryInput = Readonly<{
+  directOverview?: boolean;
+  prepared?: { readonly overviewHealthContextTool?: EvidenceSearchTool };
+}>;
+
+/** Explicit false is the app-owned composer review. Standalone, Overview,
+ * and legacy guided/PCC jobs keep their existing terminal contract. */
 export function createOverviewVisitRecovery(
-  input: {
-    readonly directOverview?: boolean;
-    readonly prepared?: {
-      readonly overviewHealthContextTool?: EvidenceSearchTool;
-    };
-  },
+  input: VisitRecoveryInput,
   remote: boolean,
+  provider?: LanguageModelProvider,
+) {
+  const recovery = selectVisitRecovery(input, remote, provider);
+  if (
+    input.directOverview !== false ||
+    (remote && provider?.capabilities.nativeVisitToolGuidance)
+  )
+    return recovery;
+  return {
+    ...recovery,
+    task: (task: ReturnType<typeof visitQuestionPromptFor>) =>
+      withInlineVisitFormRecovery(recovery.task(task)),
+  };
+}
+
+/** Direct remote uses the existing approval and exact legacy result policy. */
+function selectVisitRecovery(
+  input: VisitRecoveryInput,
+  remote: boolean,
+  provider?: LanguageModelProvider,
 ) {
   const enabled = input.directOverview === true;
-  if (remote) return createLegacyOverviewVisitRecovery(enabled, false);
+  if (remote) {
+    const recovery = createLegacyOverviewVisitRecovery(enabled, false);
+    if (!provider || !supportsProviderDefaultReportOutput(provider))
+      return recovery;
+    return {
+      ...recovery,
+      task: (task: ReturnType<typeof visitQuestionPromptFor>) => ({
+        ...recovery.task(task),
+        providerDefaultReportOutput: true as const,
+      }),
+    };
+  }
   if (enabled && input.prepared?.overviewHealthContextTool === undefined)
     return createLegacyOverviewVisitRecovery(true, true);
   const local = createLocalOverviewVisitRecovery(enabled);
@@ -104,7 +140,7 @@ function createLegacyOverviewVisitRecovery(
         if (
           localRankedFallback &&
           event.status === 'completed' &&
-          event.toolName === 'visit-question-personal-record-search' &&
+          event.toolName === 'local-personal-records' &&
           event.inputSummary.sourceKind === 'personal_record' &&
           event.resultSummary?.referenceCount === 0 &&
           event.sources.length === 0

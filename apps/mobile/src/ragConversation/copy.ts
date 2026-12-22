@@ -1,5 +1,8 @@
 import { t } from '../i18n';
-import type { RagConversationFailureKind } from './service';
+import type {
+  RagConversationFailureKind,
+  RagConversationOutcome,
+} from './outcome';
 
 /** Resolves UI copy for the current render and localizes the citation label around its ID. */
 export function getRagConversationCopy() {
@@ -42,9 +45,12 @@ export function getRagConversationFailureCopy(
     provider_authentication: 'ragConversation.failureAuthentication',
     provider_rate_limited: 'ragConversation.failureRateLimited',
     provider_configuration: 'ragConversation.failureProviderConfiguration',
+    provider_catalog_refresh_required:
+      'ragConversation.failureProviderCatalogRefresh',
     provider_output_length: 'ragConversation.failureOutputLength',
     provider_refused: 'ragConversation.failureProviderRefused',
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
+    apple_model_not_ready: 'provider.apple.modelNotReady',
     provider_internal: 'ragConversation.unavailable',
     provider_answer_stalled: 'ragConversation.failureAnswerStalled',
     provider_context_limit: 'ragConversation.possibilityContextLimit',
@@ -70,4 +76,18 @@ export function getRagConversationFailureCopy(
     unavailable: 'ragConversation.unavailable',
   } as const satisfies Record<RagConversationFailureKind, string>;
   return t(keyByKind[kind]);
+}
+
+/** Tell the user what the save actually produced without discarding a valid reply. */
+export function completionNotice(
+  outcome: Extract<RagConversationOutcome, { status: 'answer' }>,
+  retentionUnavailable?: boolean,
+) {
+  if (outcome.possibilityConversationOnly)
+    return { error: t('ragConversation.failurePossibilityConversationOnly') };
+  return retentionUnavailable &&
+    !outcome.committedAnswerMemory &&
+    !outcome.alreadySavedAnswerMemory
+    ? { error: t('ragConversation.conversation.answerSaveSourceUnavailable') }
+    : {};
 }

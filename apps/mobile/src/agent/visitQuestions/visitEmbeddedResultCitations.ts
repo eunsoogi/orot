@@ -6,6 +6,7 @@ import {
 } from './clarificationSelection';
 import { externalVisitQuestionResultSchema } from './taskPrompt';
 import type { VisitQuestionTaskResult } from './taskContract';
+import { recoverCorrectedVisitForm } from './recoverCorrectedVisitForm';
 
 /** Collect IDs, not references or facts. The runtime binds every ID to the
  * exact current evidence; clinical and question validators still own acceptance. */
@@ -55,6 +56,23 @@ function embeddedVisitCitationIds(
   return [...citations];
 }
 
+/** Only the known native result shapes can recover a missing mirror. The
+ * provider still sees the same guided schema and prompt, and the graph still
+ * binds every derived reference before ordinary task validation. */
+function withVisitCitationReadCompatibility(
+  task: TaskResponderContract<VisitQuestionTaskResult>,
+): TaskResponderContract<VisitQuestionTaskResult> {
+  const selectedClarifications =
+    task.createResultSchema === createVisitSelectionResultSchema;
+  if (task.createResultSchema && !selectedClarifications) return task;
+  return {
+    ...task,
+    keepResultCitationWire: true,
+    embeddedResultCitationIds: value =>
+      embeddedVisitCitationIds(value, selectedClarifications),
+  };
+}
+
 function withoutRepeatedCitations(instruction: string) {
   return instruction
     .replace('{type:"result",value,citations}', '{type:"result",value}')
@@ -83,6 +101,9 @@ export function withExternalVisitResult(
   const { closedBoundedSystemPrompt, compactPortableResultInstructions } = task;
   return {
     ...task,
+    // Some external writers repeat only their first reference at the top.
+    // Keep every cited question, not the incomplete copy of its IDs.
+    acceptPartialEmbeddedCitationMirror: true,
     embeddedResultCitationIds: value =>
       embeddedVisitCitationIds(value, selectedClarifications),
     ...(selectedClarifications
@@ -100,4 +121,22 @@ export function withExternalVisitResult(
       ),
     }),
   };
+}
+
+/** Select the existing external codec or the receive-only native compatibility. */
+export function withVisitResultCodec(
+  task: TaskResponderContract<VisitQuestionTaskResult>,
+  kind: 'api' | 'legacy' | 'local',
+): TaskResponderContract<VisitQuestionTaskResult> {
+  if (kind === 'api') return withExternalVisitResult(task);
+  return kind === 'local' ? withVisitCitationReadCompatibility(task) : task;
+}
+
+/** Preserve the chosen codec. Only known Visit wires expose their embedded citation binder. */
+export function withInlineVisitFormRecovery(
+  task: TaskResponderContract<VisitQuestionTaskResult>,
+) {
+  return task.embeddedResultCitationIds
+    ? { ...task, recoverCorrectedSubset: recoverCorrectedVisitForm }
+    : task;
 }

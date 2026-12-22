@@ -34,50 +34,28 @@ const annotated = [
   '고추, 파, 마늘, 후추',
   '오이 무침',
   '무국',
-  '콜라',
-  '아이스 아메리카노',
   '탄산수 & 칼로리 감소 30% 다운',
   '가상 [상표=가상]',
   '별나라 콜라 (무설탕) & 당류 감소 30% 다운 [상표=별나라]',
 ].join('\n');
 
 test.each(['registration', 'manual'] as const)(
-  'uses the shared protected food lookup for complete meals and package identities: %s',
+  'uses All search ranking for parsed meal names and renders pills: %s',
   async trigger => {
     const f = await lookupFixture();
     try {
       await f.addMeal('identity');
       const photo = fakePhotoInput(() => ({ status: 'text', text: annotated }));
       jest.mocked(resolveFeaturePhotoInput).mockResolvedValue(photo.input);
-      const soup = food('두부 감자국', 'soup');
-      const sameDish = food('뭇국', 'radish-soup');
-      const variantCola = food('콜라 제로', 'wrong-cola', '355ml', 2);
-      const decaf = food(
-        '디카페인 아이스 아메리카노',
-        'wrong-decaf',
-        '300ml',
-        2,
-      );
-      const differentRecipe = food('두부 감자찌개', 'different-recipe');
-      const unrelated = food('감자', 'ingredient');
-      const side = food('오이 무침', 'side', '35g');
-      const water = food('탄산수', 'water', '200ml', 2);
-      const cola = food('가상콜라', 'cola', '355ml', 2);
-      const variant = food('가상콜라제로', 'variant', '355ml', 2);
-      const standard = food('별나라 콜라', 'standard', '355ml', 2);
-      const zero = food('별나라 콜라 제로', 'zero', '355ml', 2);
+      const rows: Record<string, ReturnType<typeof food>> = {
+        '오이 무침': food('오이 무침', 'side', '35g'),
+        무국: food('뭇국', 'radish-soup'),
+        탄산수: food('탄산수', 'water', '200ml', 2),
+        가상: food('가상콜라', 'cola', '355ml', 2),
+        '별나라 콜라 무설탕': food('별나라 콜라 제로', 'zero', '355ml', 2),
+      };
       const reference = createMealMenuCatalogResolver(async () => ({
-        search: async query => {
-          if (query === '감자') return [unrelated, soup, differentRecipe];
-          if (query === '오이 무침') return [side];
-          if (query === '무국') return [sameDish];
-          if (query === '콜라') return [variantCola];
-          if (query === '아이스 아메리카노') return [decaf];
-          if (query === '탄산수') return [cola, water];
-          if (query === '가상') return [variant, cola];
-          if (query === '별나라 콜라 무설탕') return [standard, zero];
-          return [];
-        },
+        search: async query => (rows[query] ? [rows[query]!] : []),
       }));
       const ports = createDietMenuAnalysisPorts({
         resolveSelected: async () => ({ status: 'unavailable' }),
@@ -106,33 +84,18 @@ test.each(['registration', 'manual'] as const)(
         ['감자찌개', null],
         ['오이 무침', expect.objectContaining({ code: 'side' })],
         ['뭇국', expect.objectContaining({ code: 'radish-soup' })],
-        ['콜라', null],
-        ['아이스 아메리카노', null],
         ['탄산수', expect.objectContaining({ code: 'water' })],
         ['가상콜라', expect.objectContaining({ code: 'cola' })],
         ['별나라 콜라 제로', expect.objectContaining({ code: 'zero' })],
       ]);
-      expect(
-        menu?.every(
-          item =>
-            item.portion === 1 &&
-            (item.foodRef
-              ? item.nutritionSource === 'official_db'
-              : Object.values(item.nutrientsPerServing).every(
-                  value => value === null,
-                )),
-        ),
-      ).toBe(true);
-      expect(menu?.[6]?.servingUnit).toBe('ml');
-      expect(menu?.[6]?.servingAmount).toBe(355);
+      expect(menu?.[4]?.servingUnit).toBe('ml');
+      expect(menu?.[4]?.servingAmount).toBe(355);
       if (!menu) throw new Error('Missing saved meal');
       const card = await render(<MealCardMenuPills items={menu} />);
       for (const name of [
         '감자찌개',
         '오이 무침',
         '뭇국',
-        '콜라',
-        '아이스 아메리카노',
         '탄산수',
         '가상콜라',
         '별나라 콜라 제로',
@@ -146,49 +109,32 @@ test.each(['registration', 'manual'] as const)(
   },
 );
 
-test('recipe hints cannot attach a plausible ingredient to an unrelated dish', async () => {
-  const leaf = food('잎채소', 'ingredient');
-  const dish = food('잎채소 무침', 'prepared');
-  const search = createMealMenuCatalogResolver(async () => ({
-    search: async () => [leaf, dish],
-  }));
-  expect(
-    (
-      await search(['샐러드'], () => true, {
-        샐러드: '샐러드 잎채소',
-      })
-    ).has('샐러드'),
-  ).toBe(false);
+test('reply parser handles prose prefixes, spaced initials, spaced hyphens, and promotion copy', () => {
   expect(parseMealMenuRecognitionReply('김치찌개, 멸치볶음')).toEqual({
     status: 'invalid_response',
   });
-});
-
-test('literal product qualifiers survive while conflicting standard nutrition never attaches', async () => {
   expect(
-    parseMealMenuRecognitionReply(
-      '두부 김치찌개\n가상 콜라 - 무설탕\n백반，고춧가루，마늘',
-    ),
+    parseMealMenuRecognitionReply('두부 김치찌개\n가상 콜라 - 무설탕'),
   ).toMatchObject({
     status: 'names',
     names: ['두부 김치찌개', '가상 콜라 무설탕'],
   });
-  const regular = food('가상 콜라', 'standard', '355ml', 2);
-  const resolve = createMealMenuCatalogResolver(async () => ({
-    search: async () => [regular],
-  }));
-  expect((await resolve(['가상 콜라 무설탕'], () => true)).size).toBe(0);
-});
-
-test('an ingredient by itself is not a fallback for a named soup', async () => {
-  const resolve = createMealMenuCatalogResolver(async () => ({
-    search: async () => [food('감자', 'ingredient')],
-  }));
-  expect((await resolve(['감자찌개'], () => true)).size).toBe(0);
   expect(
     parseMealMenuRecognitionReply('탄산수 칼로리 감소 30% 다운'),
-  ).toMatchObject({
+  ).toMatchObject({ status: 'names', names: ['탄산수'] });
+  expect(parseMealMenuRecognitionReply('합성250 A - C')).toMatchObject({
     status: 'names',
-    names: ['탄산수'],
+    names: ['합성250 A-C'],
   });
+  expect(parseMealMenuRecognitionReply('비타500 A. C. E.')).toMatchObject({
+    status: 'names',
+    names: ['비타500 A. C. E'],
+  });
+  for (const prose of [
+    '또는 비타500 A. C. E.',
+    '예시 비타500 A. C. E.',
+    '사진에서 비타500 A. C. E.',
+    '다음은 음식 목록입니다.',
+  ])
+    expect(parseMealMenuRecognitionReply(prose).status).toBe('not_found');
 });

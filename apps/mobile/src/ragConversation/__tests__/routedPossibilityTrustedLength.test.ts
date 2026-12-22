@@ -15,13 +15,12 @@ import { runRagConversationTurn } from '../service';
 import {
   limitedConsultedAnswer,
   record,
+  syntheticClaudeContextCatalog,
 } from '../testSupport/structuredPossibilityReportFixture';
-
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').sourcePresenceMock(),
 );
 afterEach(() => jest.restoreAllMocks());
-
 test.each([
   'complete',
   'complete-with-echo',
@@ -88,6 +87,7 @@ test.each([
             descriptor: apiKeyProviderDescriptor('anthropic-api')!,
             modelId,
             modelDisplayName: 'Synthetic context terminal',
+            ...syntheticClaudeContextCatalog(modelId),
             requestKey: async () => streamKey,
             transport: async () => {
               expect(authorize).toHaveBeenCalledTimes(sends + 1);

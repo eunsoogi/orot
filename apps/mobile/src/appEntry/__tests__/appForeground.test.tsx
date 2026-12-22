@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import {
   subscribeToAppStateChanges,
+  subscribeToMemoryWarnings,
   useAppForeground,
   useAppForegroundTransitions,
 } from '../appForeground';
@@ -139,4 +140,16 @@ test('the first event establishes a previously unknown state without replaying e
   expect(enter).toHaveBeenCalledTimes(1);
   expect(leave).toHaveBeenCalledTimes(1);
   await view.unmount();
+});
+
+test('memory warnings use their own native event and removal', () => {
+  const remove = jest.fn();
+  const add = jest.spyOn(AppState, 'addEventListener');
+  add.mockClear().mockReturnValue({ remove });
+  const trim = jest.fn();
+  const subscription = subscribeToMemoryWarnings(trim);
+  expect(add.mock.calls).toEqual([['memoryWarning', trim]]);
+  expect(trim).not.toHaveBeenCalled();
+  subscription.remove();
+  expect(remove).toHaveBeenCalledTimes(1);
 });

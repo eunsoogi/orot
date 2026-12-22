@@ -74,7 +74,7 @@ test.each([false, true])(
       toolCalls: [
         {
           id: 'overview-synthetic-read',
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '합성 수면 기록' },
         },
       ],
@@ -151,9 +151,7 @@ test.each([
     callId: 'synthetic-read',
     order: 0,
     toolName:
-      mode === 'wrong tool'
-        ? 'local-health-context'
-        : 'visit-question-personal-record-search',
+      mode === 'wrong tool' ? 'local-health-context' : 'local-personal-records',
     status: 'completed',
     inputSummary: { sourceKind: 'personal_record' },
     sources: [],

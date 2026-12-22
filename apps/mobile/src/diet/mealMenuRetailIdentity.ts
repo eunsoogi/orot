@@ -1,14 +1,14 @@
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 
 // Parenthesized flavor words can be part of the official printed name.
-export const printedLabelWords = (line: string) =>
+const printedLabelWords = (line: string) =>
   line.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
 
 const packageAmount = /\s*\d+(?:[.,]\d+)?\s*(?:ml|kg|g|l|밀리리터|그램)\s*$/iu;
 
 /** Interpret only a complete trailing package measure or a group containing
  * nothing else. A bracketed flavor/variant is still part of the title. */
-export function printedPackageMeasure(line: string) {
+function printedPackageMeasure(line: string) {
   const normalized = line.normalize('NFKC');
   const group = /\s*\(([^()]*)\)\s*$/u.exec(normalized);
   const measured = packageAmount.exec(group ? group[1]! : normalized);
@@ -19,14 +19,14 @@ export function printedPackageMeasure(line: string) {
     amount: measured[0].replace(/\s+/gu, '').toLowerCase(),
   };
 }
-export const withoutPrintedPackageWeight = (line: string) =>
+const withoutPrintedPackageWeight = (line: string) =>
   printedPackageMeasure(line)?.title ?? line.normalize('NFKC');
 
 // Grammatical postfixes, not a vocabulary of flavors. Keep these words in
 // the full official identity; ignore them only for form or index candidates.
 const flavorPostfix =
   /(?:\s*\([^()]*[맛향]\s*\)|\s+[\p{L}\p{N}]+\s*[맛향])\s*$/u;
-export const printedTitleHead = (label: string) =>
+const printedTitleHead = (label: string) =>
   withoutPrintedPackageWeight(label).replace(flavorPostfix, '').trimEnd();
 
 const packageCount =
@@ -45,7 +45,7 @@ function withoutPackageCount(title: string): string {
   return without === title ? title : without.replace(/\s+[x×]\s*$/iu, '');
 }
 
-export function withoutRetailPackageSyntax(title: string) {
+function withoutRetailPackageSyntax(title: string) {
   let head = title.trimEnd();
   for (let previous = ''; previous !== head;) {
     previous = head;
@@ -97,10 +97,6 @@ export function isPrintedMenuInitialism(
     bareSerialInitials.test(title.slice(prefix[0].length))
   );
 }
-
-/** One normalized typography for both the literal-title key and sign veto. */
-export const canonicalRetailTypography = (value: string) =>
-  value.normalize('NFKC').replace(/[‐‑−]/gu, '-');
 
 const jelly =
   /(?:젤리|jelly|gummies|gummy)(?:[\p{L}\p{N}]{0,10}(?:맛|향|flavou?r))?$/iu;

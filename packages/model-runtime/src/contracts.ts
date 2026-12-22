@@ -23,6 +23,7 @@ export type ProviderErrorCode =
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'
+  | 'provider_catalog_refresh_required'
   | 'rate_limited'
   | 'safety_refusal'
   | 'unsupported_capability'
@@ -139,12 +140,12 @@ export type LanguageModelStreamEvent =
   | { readonly type: 'text_snapshot'; readonly text: string }
   | { readonly type: 'tool_call'; readonly toolCall: ToolCall }
   | { readonly type: 'completed'; readonly response: LanguageModelResponse };
-
 export interface LanguageModelProvider {
   readonly kind: 'language-model';
   readonly id: ProviderId;
   readonly displayName: string;
   readonly capabilities: LanguageModelCapabilities;
+  readonly reportOutputMaximum?: (modelId: string) => number | null | undefined;
   /** Optional isolated public-query transport; model/account policy can still reject a request. */
   readonly searchPublicWeb?: PublicWebSearch;
   retireToolCallback?(

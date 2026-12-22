@@ -82,7 +82,7 @@ test.each([
           retainedHistory,
         },
         mode === 'specialized'
-          ? { intent: 'health-summary', entryKey: 'synthetic-summary' }
+          ? { intent: 'possibilities', entryKey: 'synthetic-possibility' }
           : mode === 'explicit literature'
             ? { intent: 'conversation', entryKey: 'synthetic-literature' }
             : undefined,

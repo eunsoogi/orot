@@ -1,15 +1,16 @@
 import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import {
   sleepQueryColumns,
-  sleepStageProjection,
   sleepStageConflictProof,
 } from './healthPatternSleepStages';
 import { sleepEpisodeBreakMilliseconds } from '../../routes/overview/overviewSleepEpisode';
-import { dateKey, dayFormatter, shiftDate } from './calendarDate';
 import {
-  healthPatternClockFormatter,
-  healthPatternClockMinute,
-} from './healthPatternClock';
+  maximumEpisodeMembers,
+  projectSleepNights,
+  type PatternSleepEpisode,
+  type SelectedSleepEpisode,
+  type SleepNightScope,
+} from './healthPatternSleepNights';
 import type { HealthContextDay, HealthContextWindow } from './types';
 
 const {
@@ -24,31 +25,8 @@ const {
   stageLabel,
 } = sleepQueryColumns;
 const maximumIntervals = 30_000;
-const maximumEpisodeMembers = 512;
 export const maximumSelectedSleepMembers = 2048;
-
-export type PatternSleepEpisode = Readonly<{
-  wakeDate: string;
-  bedtimeDate: string;
-  /** Local-only exact ordering witness, never offered to an analysis model. */
-  onsetKey: string;
-  bedtime: number;
-  wake: number;
-  asleepSeconds: number;
-  stageSeconds?: Readonly<{ deepSeconds: number; remSeconds: number }>;
-  /** Aggregate membership cardinality, never IDs or provider output. */
-  memberCount: number;
-}>;
-
-type SelectedSleepEpisode = PatternSleepEpisode &
-  Readonly<{
-    lineage?: Readonly<{
-      onset: number;
-      through: number;
-      sourceKey: string;
-      ids: readonly string[];
-    }>;
-  }>;
+export type { PatternSleepEpisode };
 
 /** Reuse the Overview episode separator and native HealthKit asleep namespace.
  * Build interval unions and episode envelopes in SQL. Nothing here fills gaps,
@@ -61,6 +39,22 @@ export function readHealthPatternSleepEpisodes(
   return readPatternSleepProjection(tx, days, window);
 }
 
+/** One aggregate read serves both night scopes. Only the meal comparison may
+ * use `mealNights`, which also holds nights that began after midnight. */
+export async function readHealthPatternSleepNights(
+  tx: SqlExecutor,
+  days: readonly HealthContextDay[],
+  window: HealthContextWindow,
+) {
+  const rows = await readSleepRows(tx, days, window);
+  const project = (nights: SleepNightScope): readonly PatternSleepEpisode[] =>
+    projectSleepNights(rows, days, window, false, nights);
+  return {
+    sleepEpisodes: project('overnight'),
+    mealNights: project('through-early-morning'),
+  };
+}
+
 /** Selection is the only path to contributor IDs. It runs the same cohort
  * predicates and returns IDs only for already observed selected outcome days. */
 export async function readPatternSleepProjection(
@@ -68,11 +62,19 @@ export async function readPatternSleepProjection(
   days: readonly HealthContextDay[],
   window: HealthContextWindow,
   selectedOutcomeDates?: ReadonlySet<string>,
+  nights: SleepNightScope = 'overnight',
 ): Promise<readonly SelectedSleepEpisode[]> {
-  const complete = new Set(
-    days.filter(day => !day.partial).map(day => day.date),
-  );
-  if (complete.size < 2) return [];
+  const rows = await readSleepRows(tx, days, window, selectedOutcomeDates);
+  return projectSleepNights(rows, days, window, !!selectedOutcomeDates, nights);
+}
+
+async function readSleepRows(
+  tx: SqlExecutor,
+  days: readonly HealthContextDay[],
+  window: HealthContextWindow,
+  selectedOutcomeDates?: ReadonlySet<string>,
+) {
+  if (days.filter(day => !day.partial).length < 2) return [];
   const fromMs = Date.parse(window.fromInclusive);
   const throughMs = Date.parse(window.toExclusive);
   const gap = sleepEpisodeBreakMilliseconds;
@@ -167,83 +169,5 @@ export async function readPatternSleepProjection(
       ...(selectedWindows ? [selectedWindows] : []),
     ],
   );
-  const civil = dayFormatter(window.timeZone);
-  const clock = healthPatternClockFormatter(window.timeZone);
-  const unique = new Map<string, SelectedSleepEpisode | undefined>();
-  for (const row of rows) {
-    const { onset_ms: onset, wake_ms: wake, asleep_ms: asleep } = row;
-    if (
-      typeof row.onset_key !== 'string' ||
-      typeof onset !== 'number' ||
-      typeof wake !== 'number' ||
-      typeof asleep !== 'number' ||
-      !Number.isSafeInteger(onset) ||
-      !Number.isSafeInteger(wake) ||
-      !Number.isSafeInteger(asleep) ||
-      asleep <= 0 ||
-      asleep > wake - onset ||
-      onset - gap <= fromMs ||
-      wake + gap >= throughMs
-    )
-      continue;
-    const bedtimeDate = dateKey(civil, onset);
-    const wakeDate = dateKey(civil, wake);
-    if (
-      wakeDate !== shiftDate(bedtimeDate, 1) ||
-      !complete.has(bedtimeDate) ||
-      !complete.has(wakeDate)
-    )
-      continue;
-    if (unique.has(wakeDate)) {
-      unique.set(wakeDate, undefined);
-      continue;
-    }
-    unique.set(wakeDate, undefined);
-    const memberCount = row.member_count;
-    if (
-      typeof memberCount !== 'number' ||
-      !Number.isSafeInteger(memberCount) ||
-      memberCount <= 0 ||
-      memberCount > maximumEpisodeMembers
-    )
-      continue;
-    let lineage: SelectedSleepEpisode['lineage'];
-    if (selectedOutcomeDates) {
-      if (
-        typeof row.member_sensor !== 'string' ||
-        typeof row.member_ids !== 'string'
-      )
-        continue;
-      const ids: unknown = JSON.parse(row.member_ids);
-      if (
-        !Array.isArray(ids) ||
-        !ids.length ||
-        ids.length !== memberCount ||
-        !ids.every(id => typeof id === 'string' && id.length > 0) ||
-        new Set(ids).size !== ids.length
-      )
-        continue;
-      lineage = {
-        onset,
-        through: wake,
-        sourceKey: row.member_sensor,
-        ids: ids.sort(),
-      };
-    }
-    const episode = {
-      wakeDate,
-      bedtimeDate,
-      onsetKey: row.onset_key,
-      bedtime:
-        (healthPatternClockMinute(clock, new Date(onset).toISOString()) + 720) %
-        1440,
-      wake: healthPatternClockMinute(clock, new Date(wake).toISOString()),
-      asleepSeconds: asleep / 1000,
-      ...sleepStageProjection(row),
-      memberCount,
-      ...(lineage ? { lineage } : {}),
-    };
-    unique.set(wakeDate, episode);
-  }
-  return [...unique.values()].flatMap(episode => (episode ? [episode] : []));
+  return rows;
 }

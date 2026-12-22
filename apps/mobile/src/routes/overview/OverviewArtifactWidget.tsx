@@ -1,12 +1,7 @@
-import { reportReadingLayout } from '../../layout/reportReadingLayout';
 import { useContext } from 'react';
-import {
-  OverviewReportDetailContext,
-  useOverviewInitialAnalysisPanel,
-} from './OverviewReportNavigation';
 import { OverviewReportArtifactFrame } from './OverviewReportArtifactFrame';
 import { OverviewReportInGridCard } from './OverviewReportGridCard';
-import type { ComponentProps, ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import type { ConversationIntent } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
@@ -23,13 +18,12 @@ import { AppText } from '../../layout/AppText';
 import { overviewArtifactStyles as styles } from './overviewArtifactStyles';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
-import { HealthSummaryCard } from '../../ragConversation/HealthSummaryCard';
-import { OverviewUnsavedHealthSummary } from './OverviewUnsavedHealthSummary';
-import { OverviewSummaryArtifact } from './OverviewDocumentNotices';
 
+/** Health Record Summary was removed from At a Glance; its slot is the
+ * Health Pattern Finder launcher, which is not an artifact widget. */
 export type OverviewArtifactIntent = Extract<
   ConversationIntent,
-  'visit-questions' | 'daily-report' | 'possibilities' | 'health-summary'
+  'visit-questions' | 'daily-report' | 'possibilities'
 >;
 
 type ReportContent = {
@@ -47,31 +41,13 @@ type Artifacts = {
   };
   readonly 'daily-report': ReportContent & { readonly reportDate?: string };
   readonly possibilities: ReportContent;
-  readonly 'health-summary': {
-    readonly summary: Omit<
-      ComponentProps<typeof HealthSummaryCard>,
-      'presentation' | 'testIDPrefix'
-    >;
-    readonly previous?: boolean;
-    readonly unrecoverable?: boolean;
-    readonly retryLatest?: () => void;
-    readonly documentNotices?: readonly string[];
-  };
 };
 
 type WidgetState<Intent extends OverviewArtifactIntent> =
   | {
       readonly status: 'empty' | 'loading' | 'error' | 'ineligible';
     }
-  | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] }
-  | (Intent extends 'health-summary'
-      ? Pick<
-          ComponentProps<typeof OverviewUnsavedHealthSummary>,
-          'reason' | 'saveRetry'
-        > & {
-          readonly status: 'unsaved';
-        }
-      : never);
+  | { readonly status: 'settled'; readonly artifact: Artifacts[Intent] };
 
 export type OverviewArtifactWidgetProps = {
   [Intent in OverviewArtifactIntent]: {
@@ -111,7 +87,7 @@ export function visitState(
     : { status };
 }
 
-function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
+function renderArtifact(props: OverviewArtifactWidgetProps) {
   if (props.state.status !== 'settled') return null;
   switch (props.intent) {
     case 'visit-questions':
@@ -124,14 +100,6 @@ function renderArtifact(props: OverviewArtifactWidgetProps, testID: string) {
           ) : null}
           {props.state.artifact.editor}
         </>
-      );
-    case 'health-summary':
-      return (
-        <OverviewSummaryArtifact
-          {...props.state.artifact}
-          displayOnly={props.displayOnly}
-          testID={testID}
-        />
       );
     case 'daily-report':
     case 'possibilities': {
@@ -151,16 +119,6 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
   const { intent, state, onCreate, disabled, actionBusy, displayOnly } = props;
   const testID = `overview-artifact-${intent}`;
   const contained = useContext(OverviewReportInGridCard);
-  const reportDetail = useContext(OverviewReportDetailContext);
-  const sharedDetail = reportDetail && intent === 'health-summary';
-  const initialAnalysis = useOverviewInitialAnalysisPanel(
-    intent === 'health-summary' &&
-      state.status === 'empty' &&
-      !props.notice &&
-      props.verifiedEmptyAnalysis === true &&
-      !displayOnly &&
-      (!disabled || actionBusy === true),
-  );
   useOverviewArtifactReceipt(intent, state.status);
   const ownsCreateAction =
     props.intent === 'visit-questions' &&
@@ -168,13 +126,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
     props.state.artifact.ownsCreateAction;
   return (
     <OverviewReportArtifactFrame
-      appearance={
-        initialAnalysis
-          ? 'initialAnalysisPanel'
-          : contained || sharedDetail
-            ? 'contained'
-            : 'widget'
-      }
+      appearance={contained ? 'contained' : 'widget'}
       testID={testID}
     >
       <OverviewArtifactHeading
@@ -182,18 +134,9 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         reportDate={overviewArtifactDate(props)}
       />
       {state.status === 'settled' ? (
-        <View
-          style={[styles.body, sharedDetail && reportReadingLayout.sections]}
-          testID={`${testID}-body`}
-        >
-          {renderArtifact(props, testID)}
+        <View style={styles.body} testID={`${testID}-body`}>
+          {renderArtifact(props)}
         </View>
-      ) : state.status === 'unsaved' ? (
-        <OverviewUnsavedHealthSummary
-          {...state}
-          testID={testID}
-          disabled={disabled}
-        />
       ) : state.status === 'empty' && props.notice && !displayOnly ? null : (
         <OverviewArtifactStatus
           intent={intent}
@@ -202,7 +145,6 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
           displayOnly={displayOnly}
           generationBusy={actionBusy}
           archiveEmptyVerified={props.verifiedEmptyAnalysis}
-          emphasizeEmpty={initialAnalysis}
           message={props.message}
           onRetry={props.onRetry}
         />
@@ -216,10 +158,7 @@ export function OverviewArtifactWidget(props: OverviewArtifactWidgetProps) {
         <OverviewArtifactCreateAction
           testID={`${testID}-create`}
           title={t(overviewArtifactCopy[intent].create)}
-          // Never start a new generation while replaying the previous write.
-          disabled={
-            disabled || (state.status === 'unsaved' && state.saveRetry?.busy)
-          }
+          disabled={disabled}
           busy={actionBusy}
           blocked={props.blocked}
           onPress={() => onCreate(intent)}

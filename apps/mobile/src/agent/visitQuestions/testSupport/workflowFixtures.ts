@@ -233,7 +233,7 @@ export function successfulOutputs(
       toolCalls: [
         {
           id: 'model-search-1',
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '최근 검사 결과' },
         },
       ],

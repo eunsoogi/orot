@@ -39,6 +39,7 @@ import {
 import {
   routedPossibilityAnalysisBaseVersion,
   routedPossibilityAnalysisVersion,
+  routedExternalReportOutputVersion,
   routedPossibilityPlanner,
   routedPortableResearchVersion,
   routedClosedNativePackingVersion,
@@ -100,6 +101,9 @@ export function withRoutedPossibilityAnalysisTask<T>(
   return {
     ...task,
     taskVersion: version,
+    ...(version === routedExternalReportOutputVersion && {
+      providerDefaultReportOutput: true as const,
+    }),
     ...routedPossibilityResponseSchema(task, version, packedNativeFinal),
     ...(planner !== routedPossibilityAnalysisVersion
       ? { portableResearchPlanner: true as const }

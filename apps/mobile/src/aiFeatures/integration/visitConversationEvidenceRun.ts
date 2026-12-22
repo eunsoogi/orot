@@ -18,6 +18,7 @@ import {
   VISIT_QUESTIONS_PHOTO_REVIEW_DAYS,
   photoReviewPeriod,
 } from '../../healthEvidence/conversationReviewLimits';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 export type VisitConversationEvidence = {
   /** Period tool for photo observations and meals, when either can be read. */
@@ -103,7 +104,7 @@ export async function runVisitWithConversationEvidence<T>(input: {
   // every tool read end at this same instant, never at a later clock.
   const started = (input.now ?? (() => new Date().toISOString()))();
   const now = () => started;
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = deviceTimeZone();
   const period = {
     ...photoReviewPeriod(VISIT_QUESTIONS_PHOTO_REVIEW_DAYS, started),
     timeZone,

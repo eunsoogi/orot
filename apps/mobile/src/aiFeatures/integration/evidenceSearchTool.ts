@@ -12,12 +12,10 @@ import type {
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import {
-  querySchema,
-  plainQuerySchema,
+  localQueryDefinition,
   queryInput,
 } from '../../conversationTools/evidenceSearchQuery';
 import { evidenceRagSearchQuery } from '../../healthEvidence/evidenceCandidateScope';
-import { MEDICAL_DOCUMENT_SEARCH_GUIDANCE } from '../../healthEvidence/medicalDocumentGuidance';
 import type { LocalE5RagService } from '../../rag/localE5RagService';
 import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -55,17 +53,7 @@ export function createLocalEvidenceSearchTool(input: {
     id: input.id,
     sourceKind: input.sourceKind,
     execution: 'local_read_only',
-    description:
-      input.sourceKind === 'personal_record'
-        ? 'Search local medication registrations and doses, health measurements, activity, sleep, symptoms, visits, transcripts and user-entered historical health notes. Transcripts or photos are not prerequisites. ' +
-          MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
-          (allowOverview
-            ? 'For a general health summary choose view=health_overview to retrieve bounded recent facts across health topics in one read. '
-            : '') +
-          'Otherwise specify the desired record types in query for relevance ranking. A partial result never establishes that omitted records do not exist.'
-        : 'Search current, reviewed local memory relevant to the question.',
-    inputSchema: allowOverview ? querySchema : plainQuerySchema,
-    parseInput: value => queryInput(value, allowOverview),
+    ...localQueryDefinition(input.sourceKind, allowOverview),
     async search(request) {
       const parsed = queryInput(request.input, allowOverview);
       if (!parsed) throw new Error('The local evidence query is invalid.');

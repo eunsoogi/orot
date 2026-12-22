@@ -1,5 +1,6 @@
 import type { JsonValue } from '@orot/model-runtime';
 import { hasUnsupportedQuestionFacts } from './questionFactValidation';
+import type { DatedEvidenceOwner } from './questionDatedEvidence';
 import { isKnownClarification } from './clarificationQuestions';
 import {
   appointmentDateFromContext,
@@ -24,6 +25,8 @@ import type {
 } from './taskContract';
 
 // Shared by validation reporting and the bounded correction prompt.
+export const VISIT_QUESTION_FORM_REASON =
+  'A visit question must end with a question mark.';
 export const UNSUPPORTED_QUESTION_FACTS_REASON =
   'A visit question contains an unsupported date or numeric value.';
 
@@ -31,6 +34,7 @@ export const UNSUPPORTED_QUESTION_FACTS_REASON =
 export function validateVisitQuestionTaskResult(
   value: JsonValue,
   input: VisitQuestionResponderInput,
+  datedEvidenceOwner?: DatedEvidenceOwner,
 ): VisitQuestionTaskValidation<VisitQuestionTaskResult> {
   const result = asObject(value);
   if (!result)
@@ -100,7 +104,12 @@ export function validateVisitQuestionTaskResult(
         reason: 'A question contains unsupported fields.',
       };
     }
-    const questionText = readNonEmptyKoreanText(question.questionText, 300);
+    // Full-width U+FF1F is the same interrogative punctuation in Korean text.
+    // Do not add punctuation or normalize interior text, units, or evidence IDs.
+    const questionText = readNonEmptyKoreanText(
+      question.questionText,
+      300,
+    )?.replace(/？$/u, '?');
     const rationale = readNonEmptyKoreanText(question.rationale, 400);
     if (!questionText) {
       return {
@@ -169,6 +178,7 @@ export function validateVisitQuestionTaskResult(
         `${questionText} ${rationale}`,
         exactCitations,
         appointmentDateFromContext(input.context),
+        datedEvidenceOwner,
       )
     ) {
       unsupportedFacts = true;
@@ -190,7 +200,7 @@ export function validateVisitQuestionTaskResult(
   if (missingQuestionMark) {
     return {
       status: 'invalid',
-      reason: 'A visit question must end with a question mark.',
+      reason: VISIT_QUESTION_FORM_REASON,
     };
   }
   return { status: 'valid', value: { status: 'suggestions', questions } };

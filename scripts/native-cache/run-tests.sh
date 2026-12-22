@@ -92,13 +92,19 @@ if [[ "$focused" == false ]]; then
       "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/$suite"
     "$work/$suite"
   done
+  # A screen reader statement handed over before an interrupt never starts (#4065).
+  mkdir "$work/statement-interrupt"
+  "${CXX:-c++}" "${flags[@]}" -DSQLITE_HAS_CODEC -I "$codec" "${includes[@]}" \
+    scripts/native-cache/statementInterrupt.test.cpp "$work/cipher-bridge.o" \
+    "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/statement-interrupt-test"
+  "$work/statement-interrupt-test" "$work/statement-interrupt"
   # Per-process reuse of the passphrase key derivation, on synthetic files only.
   mkdir "$work/derived-key"
   "${CC:-cc}" -O1 -Wall -Wextra -Werror -DSQLITE_HAS_CODEC -I "$codec" \
     scripts/native-cache/derivedKeyMemo.test.c "$work/sqlcipher.o" "${codec_link[@]}" \
     -o "$work/derived-key-memo"
   "$work/derived-key-memo" "$work/derived-key"
-  printf 'Native storage host suites: 9 passed (5 system SQLite, 3 installed SQLCipher, 1 canonical retirement)\n'
+  printf 'Native storage host suites: 10 passed (5 system SQLite, 4 installed SQLCipher, 1 canonical retirement)\n'
 fi
 if [[ "$platform" == Darwin ]]; then
   # Link the application factory with the pinned driver's real JSI bridge.

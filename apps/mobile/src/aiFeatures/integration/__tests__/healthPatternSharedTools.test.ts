@@ -1,0 +1,154 @@
+import { appDataReads } from '../../../conversationTools/appDataReads';
+import {
+  conversationToolDeclarations,
+  conversationToolIds,
+} from '../../../conversationTools/conversationToolDeclarations';
+import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
+import { conversationReadTargets } from '../../../conversationTools/conversationToolRequest';
+import { HEALTH_PATTERN_CATALOG } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import type { ComputedHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
+import { conversationGeneratedTools } from '../conversationGeneratedTools';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { toolsFor } from '../featureServiceExecution';
+import { healthPatternAnswerTask } from '../healthPatternAnswerTask';
+import {
+  createHealthPatternToolSource,
+  healthPatternTimeRange,
+} from '../healthPatternSharedTools';
+import { localData } from '../testSupport/featureServiceFixtures';
+import { selectedPatternServiceFixture } from '../testSupport/selectedPatternServiceFixture';
+import {
+  modelReply,
+  modelToolCall,
+  observedHealthPatternTools,
+  wireToolNames,
+} from '../testSupport/healthPatternToolsFixture';
+
+test('both steps take the shared declarations, IDs, inputs and handlers, without search tools', async () => {
+  const data = localData([]).data;
+  const registry = new LocalEvidenceReferenceRegistry();
+  const selected = {
+    provider: { id: 'synthetic', capabilities: { toolCalling: true } },
+    remoteProcessing: true,
+  };
+  const actual = await createHealthPatternToolSource(async () => data)({
+    selected,
+    registry,
+  });
+  // The same facts give another feature the same list (#3937 principle 2).
+  const disease = offerConversationTools({
+    feature: 'disease-possibility',
+    model: { toolCalling: true, onDevice: false },
+    contains: conversationReadTargets(data),
+    searchConsent: [],
+  });
+  expect(actual.offer.offered).toEqual(disease.offered);
+  const canonical = [
+    ...toolsFor(undefined, data, registry, 6, true, 'rag'),
+    ...conversationGeneratedTools(data, registry, undefined).tools,
+  ];
+  expect(actual.tools.map(tool => tool.id)).toEqual(
+    disease.select(canonical).map(tool => tool.id),
+  );
+  expect(actual.tools.length).toBeGreaterThan(0);
+  const declared = new Set<string>(
+    Object.values(conversationToolDeclarations).map(tool => tool.id),
+  );
+  for (const tool of actual.tools) {
+    expect(declared.has(tool.id)).toBe(true);
+    const shared = canonical.find(candidate => candidate.id === tool.id)!;
+    expect(tool).toMatchObject({
+      description: shared.description,
+      inputSchema: shared.inputSchema,
+      execution: shared.execution,
+      sourceKind: shared.sourceKind,
+    });
+  }
+  // No existing consent covers this feature and a search recipient.
+  for (const id of [conversationToolIds.web, conversationToolIds.literature]) {
+    expect(actual.offer.offers(id)).toBe(false);
+    expect(actual.offer.excluded).toContainEqual(
+      expect.objectContaining({ id, precondition: 'search-consent' }),
+    );
+  }
+  expect(
+    actual.tools.some(tool => tool.sourceKind === 'external_medical'),
+  ).toBe(false);
+  // A model without native tool calls gets the same list for guided reads.
+  const guided = await createHealthPatternToolSource(async () => data)({
+    selected: { ...selected, provider: { id: 'synthetic', capabilities: {} } },
+    registry,
+  });
+  expect(guided.offer.offered).toEqual(
+    offerConversationTools({
+      feature: 'disease-possibility',
+      model: { toolCalling: false, onDevice: false },
+      contains: conversationReadTargets(data),
+      searchConsent: [],
+    }).offered,
+  );
+});
+
+test('the answer step reads through a shared tool, inside the question period, and keeps the app numbers', async () => {
+  const observed = observedHealthPatternTools();
+  const f = selectedPatternServiceFixture(false, {
+    toolCalling: true,
+    tools: observed.source,
+  });
+  f.generate.mockResolvedValueOnce(
+    modelToolCall(appDataReads.personal, 'synthetic steps'),
+  );
+  f.prepare();
+  expect(observed.load).not.toHaveBeenCalled();
+  const result = await f.service.launch(f.question, {
+    signal: f.signal,
+    isCurrent: f.isCurrent,
+  });
+  expect(result).toMatchObject({
+    status: 'ready',
+    presentation: 'difference-first',
+    comparison: {
+      outcomeDifference: 3,
+      lower: { mean: 70, count: 4 },
+      upper: { mean: 73, count: 4 },
+    },
+  });
+  expect(f.generate).toHaveBeenCalledTimes(2);
+  const first = f.generate.mock.calls[0]?.[0];
+  expect(wireToolNames(first)).toEqual(observed.built[0]);
+  expect(wireToolNames(first)).toContain(appDataReads.personal);
+  expect(observed.scopes).not.toHaveLength(0);
+  for (const scope of observed.scopes)
+    expect(scope.timeRange).toEqual(healthPatternTimeRange(f.window));
+});
+
+test('the answer step rejects a number the app did not compute', async () => {
+  const f = selectedPatternServiceFixture(false, {
+    toolCalling: true,
+    tools: observedHealthPatternTools().source,
+  });
+  f.generate.mockResolvedValue(
+    modelReply({
+      type: 'result',
+      value: { presentation: 'difference-first', difference: 9 },
+      citations: ['e1'],
+    }),
+  );
+  f.prepare();
+  await expect(
+    f.service.launch(f.question, { signal: f.signal, isCurrent: f.isCurrent }),
+  ).resolves.toEqual({ status: 'failed' });
+  const task = healthPatternAnswerTask(HEALTH_PATTERN_CATALOG[0]!, {
+    status: 'difference',
+    lower: { mean: 70 },
+    upper: { mean: 73 },
+    outcomeDifference: 3,
+    worthwhileDifference: 0.5,
+  } as unknown as ComputedHealthPattern);
+  expect(
+    task.validateResult({ presentation: 'difference-first', mean: 71 }, {
+      request: '',
+      evidence: [],
+    } as never).status,
+  ).toBe('invalid');
+});

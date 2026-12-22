@@ -3,6 +3,7 @@ import type { StartupOverviewLoan } from '../../storage/startupOverviewProjectio
 import type { OverviewProjectionPublication } from '../../storage/overviewReadContinuity';
 import { observeOverviewReturnRead } from './overviewReturnReadDiagnostics';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 type Prepare = (
   now: Date,
@@ -17,9 +18,7 @@ type Task = {
 };
 
 function localWindowKey(date: Date) {
-  return (
-    date.toDateString() + '|' + Intl.DateTimeFormat().resolvedOptions().timeZone
-  );
+  return date.toDateString() + '|' + deviceTimeZone();
 }
 
 /** One projection per appearance entry. The initial focused consumer borrows

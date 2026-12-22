@@ -156,13 +156,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/navigation-page-icon-shape"
 "$orot_host_root/navigation-page-icon-shape"
 
-# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
-# the system material keeps only its blur (no fill, tint or color filter), missing,
-# unrecognized and nested blur filters are handled, and the app-rendered fallback
-# blurs synthetic content while an empty canvas keeps its exact color. The surface
-# waits for its window before choosing the fallback, the fallback leaves out its
-# title host and everything painted after it, and redraws at once on size and
-# appearance changes while idling at rest.
+# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
   -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
@@ -232,7 +226,25 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextExtractor.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextRecognition.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFilePicker.swift" \
   "$repository_root/scripts/tests/ConversationFilePickerHostRegression.swift" \
   -o "$orot_host_root/conversation-file-picker"
 "$orot_host_root/conversation-file-picker"
+
+# Shipping Claude and Gemini native stream transport against a loopback server with
+# synthetic bytes: a reply guarded by the lookup-answer watchdog is not cut by the
+# transport idle or total limit, and its transport timeout is reported as a stall.
+xcrun swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotMobile/HttpEventStream.swift" \
+  "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \
+  -o "$orot_host_root/http-event-stream"
+"$orot_host_root/http-event-stream"
+
+# FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
+xcrun swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotUITests/"FormScroll{Geometry,TopOcclusion}.swift \
+  "$repository_root/scripts/tests/FormScrollGeometryHostRegression.swift" \
+  -o "$orot_host_root/form-scroll-geometry"
+"$orot_host_root/form-scroll-geometry"

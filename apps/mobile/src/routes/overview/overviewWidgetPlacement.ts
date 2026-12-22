@@ -1,5 +1,7 @@
-import { packOverviewTiles } from './packOverviewTiles';
+import { packTwoColumnTiles } from '../../layout/packTwoColumnTiles';
 
+/** Place cards in their previewed order. One column stacks measured heights so a
+ * lifted card can leave the flow without moving its neighbors. */
 export function placeOverviewWidgets(
   heights: readonly number[],
   indices: readonly number[],
@@ -9,7 +11,7 @@ export function placeOverviewWidgets(
   columns: 1 | 2,
 ) {
   if (columns === 2)
-    return packOverviewTiles(
+    return packTwoColumnTiles(
       indices.map(index => heights[index]!),
       width,
       columnGap,

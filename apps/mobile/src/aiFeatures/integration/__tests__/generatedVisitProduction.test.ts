@@ -124,8 +124,9 @@ test.each(generatedVisitModes)(
         expect(requests).toHaveLength(3);
         expect(requests[0]?.tools?.map(tool => tool.name)).toEqual([
           ...(sixth ? ['local-health-context'] : []),
-          'visit-question-personal-record-search',
-          'visit-question-reviewed-memory-search',
+          'local-personal-records',
+          'local-reviewed-memory',
+          'local-medical-documents',
           'local-conversation-artifacts',
           'artifact-personal-source',
           'artifact-reviewed-memory-source',

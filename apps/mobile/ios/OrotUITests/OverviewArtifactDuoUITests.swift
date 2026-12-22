@@ -75,7 +75,9 @@ final class OverviewArtifactDuoUITests: OrotFailFastTestCase {
                 return
             }
             entry.tap()
-            let detail = UITestConditions.element(app, "overview-analysis-\(kind)")
+            // The former summary launcher opens Health Pattern Finder; Health Record Summary has no analysis view.
+            let detailID = kind == "health-summary" ? "overview-health-pattern" : "overview-analysis-\(kind)"
+            let detail = UITestConditions.element(app, detailID)
             XCTAssertTrue(detail.waitForAppearance())
             XCTAssertTrue(UITestConditions.element(app, "rag-conversation-input").isHittable)
             XCTAssertTrue(UITestConditions.element(app, "assistant-floating-profile-frame").exists)

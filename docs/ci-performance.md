@@ -16,6 +16,64 @@ The `iOS app compile` check from `ios-compile.yml` compiles the `OrotMobile` tar
 
 ONNX SwiftPM archives hit in every run. The cold pnpm cache cost little; Xcode compilation dominates and has no cross-run cache, so CocoaPods targets and the app are rebuilt on every selected run and a Swift error in the app is reported only after the Pods compile. With Release optimization the warm successful job missed the 15-minute target. The check keeps Release compilation conditions but compiles without the optimizer, whole-module Swift or dSYM generation, and its warm successful job took 11m42s. Optimizer-only failures remain outside this check. The Ubuntu selection and aggregate jobs take seconds; a pull request without native inputs allocates no Mac, as probe run [49432599234](https://github.com/eunsoogi/orot/actions/runs/49432599234) showed with the compile job skipped. Queue time before each job is not included.
 
+### Dependency compilation cache comparison (#4277)
+
+Repeated hosted runs on pinned `xcode-27` (`Xcode 27.2`, build `27B52`, `iphoneos` SDK `24B8118`, `arm64`) compared clean builds, Xcode compilation caching (`COMPILATION_CACHE_ENABLE_CACHING=YES` with isolated `COMPILATION_CACHE_CAS_PATH`), and narrowly pruned dependency build products (`dep-products`, excluding `OrotMobile.build`, `Orot.app`, `Index.noindex`, `Logs`, and `ModuleCache.noindex`) on the same representative app-only Swift edit (`apps/mobile/ios/OrotMobile/MealPhotoDayPreview.swift`) with unchanged dependencies.
+
+| Method / state | Hosted run | Source | Restore | Validate | Compile | Save / upload | Compile + transfer | Whole Mac job | Storage (compressed / disk) | Hit rate / compile tasks | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Clean control (`main`) | [50849382609](https://github.com/eunsoogi/orot/actions/runs/50849382609) | `1f6d2354a` | 0s | 0s | 10m50s | 0s | 10m50s | 14m10s | 0 MB | n/a | Passed |
+| Clean control (PR `off`) | [50877315517](https://github.com/eunsoogi/orot/actions/runs/50877315517) | `9e1d351b0` | 0s (skipped) | 0s (skipped) | 9m57s | 0s (skipped) | 9m57s | 12m47s | 0 MB | n/a (872 C, 804 Swift) | Passed |
+| Xcode CAS (cold) | [50859477753](https://github.com/eunsoogi/orot/actions/runs/50859477753) | `47fb140f8` | 1s (miss) | 1ms | 7m36s | 9s | 7m46s | 10m42s | 343 MB / 993 MB (1,724 files) | 0% (0 / 2,676) | Passed |
+| Xcode CAS (warm #1) | [50863100007](https://github.com/eunsoogi/orot/actions/runs/50863100007) | `d745978a8` | 9s | 28ms | 2m46s | 0s (skipped) | 2m56s | 6m08s | 343 MB / 993 MB | 98.3% (2,462 / 2,504) | Passed |
+| Xcode CAS (warm #2) | [50866478374](https://github.com/eunsoogi/orot/actions/runs/50866478374) | `2d7235b45` | 11s | 70ms | 3m29s | 0s (skipped) | 3m41s | 6m54s | 343 MB / 993 MB | 98.3% (2,462 / 2,504) | Passed |
+| Xcode CAS (warm + `#3839` error) | [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) | `9b8861e5e` | 10s | 62ms | 2m27s | 0s (skipped) | 2m38s | 5m51s | 343 MB / 993 MB | 99.5% (2,186 / 2,198) | Failed as intended |
+| Narrow `dep-products` (cold) | [50872046088](https://github.com/eunsoogi/orot/actions/runs/50872046088) | `37b870643` | 1s (miss) | 0ms | 9m54s | 24s | 10m19s | 14m54s | 455 MB / 1,665 MB (11,650 files) | n/a (872 C, 804 Swift) | Passed |
+| Narrow `dep-products` (warm #1) | [50875040265](https://github.com/eunsoogi/orot/actions/runs/50875040265) | `1d7813d09` | 14s | 266ms | 6m50s | 0s (skipped) | 7m05s | 10m06s | 455 MB / 1,665 MB | 311 C, 383 Swift recompiled | Rejected (>6m) |
+
+Decision and safety properties:
+
+- **Enabled winner**: Xcode compilation caching (`xcode-cas`) is enabled in `.github/workflows/ios-compile.yml`. Repeated warm runs completed compile plus transfer in 2m56s and 3m41s (under the 4-minute target, cutting compile+transfer by 65-71% vs the 9m57s-10m50s clean controls) with a 98.3% CAS hit rate and 343 MB compressed storage (3.4% of the 10 GB repository cache limit; total active cache stayed near 4.7 GB).
+- **Rejected method**: Narrowly cached dependency build products (`dep-products`) took 7m05s including transfer on a warm hit (above the 6-minute rejection bar) because fresh `pod install` timestamps still triggered recompilation of 311 C and 383 Swift tasks, and required 455 MB compressed / 11,650 files. `dep-products` is disabled in runtime policy.
+- **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored by exact key over OS/arch/macOS/Xcode build/SDK build, lockfiles, Pods/SwiftPM/vendor/codegen inputs, generated `Pods/Manifest.lock` + codegen outputs, and compile scripts/flags. Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. Full pre-release builds (`release.yml`, `ios-production-validation.yml`) remain independent.
+- **Disable switch**: Set repository variable `IOS_COMPILE_CACHE=off` (also accepts `false`, `0`, `disabled`, `none`, `clean`; unknown values fail safe to a clean build) to bypass restore, validation, CAS flags, and save without changing required check names or runner count.
+
+## Shared change detection and affected-file checks (#4279)
+
+`Code Quality`, `Unit Test`, `Policy Check` and `iOS Compile` share one change record per event, base and head. On an eligible pull request, formatting, four lint surfaces and policy tests check only affected inputs. The rules and their limits are in [code-quality.md](code-quality.md#변경-범위-선택).
+
+The comparison ran the same synthetic commits on `main` at `6030b10dd` (#4318) and on the candidate workflows (#4319). The candidate side used a temporary base branch. Its scope code accepted that branch as the default branch and did not wait for the first audited `main` run. Both sides started together on `ubuntu-24.04`, and no change selected a Mac. Runner time is the sum of job durations; elapsed time runs from the first workflow to the last job. Every value comes from the GitHub job records.
+
+| Measure | 2 paths, `main` | 2 paths, candidate | 13 paths, `main` | 13 paths, candidate | 13 paths repeat, `main` | 13 paths repeat, candidate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Commit | `f9a4c075c` | `c26d0d1e4` | `ce2bd0a87` | `62ca3ce2b` | `fbfe87cf7` | `d7c1a2f43` |
+| Jobs that used a runner | 16 | 16 | 16 | 16 | 16 | 16 |
+| Jobs that installed the workspace | 6 | 6 | 6 | 6 | 6 | 6 |
+| Total runner time | 39m01s | 37m53s | 41m35s | 32m38s | 39m06s | 31m57s |
+| Code Quality and Policy Check runner time | 10m09s | 5m08s | 10m41s | 4m48s | 9m41s | 4m36s |
+| Format check | 2m42s | 37s | 3m31s | 48s | 2m30s | 55s |
+| Lint / TypeScript | 1m42s | 47s | 1m53s | 1m01s | 1m33s | 49s |
+| CI, release, and quality gate tests | 3m44s | 1m44s | 3m21s | 1m02s | 3m44s | 1m07s |
+| Queue time, median / longest job | 1m56s / 6m04s | 1m31s / 6m03s | 5s / 1m19s | 29s / 1m27s | 2s / 1m39s | 6s / 52s |
+| Code Quality and Policy Check elapsed | 7m18s | 7m44s | 4m48s | 2m37s | 4m42s | 2m11s |
+| Pull request elapsed | 17m31s | 18m08s | 12m24s | 11m08s | 10m11s | 9m00s |
+
+In the 2-path run, two policy tests failed on the candidate side because the temporary branch setting contradicted their `main` fixtures. The setting was corrected before the other runs, which passed. The 13 paths include one deletion and one rename.
+
+- **Setup jobs** did not decrease. Required check names map to separate jobs, and combining them would let one cancelled job hide several checks.
+- **Pull request elapsed time** is set by the mobile Jest shards, which this change does not alter. Differences in elapsed and queue time between the two sides are not evidence of a speedup.
+- **Shared record**: in each candidate run, one job computed the comparison and the other three selection jobs and both narrowed quality jobs reused it. The comparison itself takes at most about 1.5s, so sharing gives one consistent answer rather than a measurable saving.
+- **Added cost**: `Policy test input audit` took 6m20s in [run 50957853689](https://github.com/eunsoogi/orot/actions/runs/50957853689). It runs daily and when `scripts/` or the input list changes, after the required policy check. The daily complete run of `Code Quality` and `Policy Check` is also new. Reading `main` results takes one run list and at least four job lists for each of the two workflows on an eligible pull request, and at most 41 requests per workflow. Starting from each of the 60 newest `main` runs on 2026-12-22, finding the newest result of every quality check needed at most 17 job lists. A check that needs more than 40 runs stays complete.
+
+Detection was compared before the switch:
+
+- One seeded commit contained a formatting error, two ESLint findings, a changed native view name that only a cross-file policy test checks, and a deleted policy test input. Both hosted sides failed `Format check`, `Lint / TypeScript` and the policy check with identical findings, including the same four failing policy tests.
+- Replaying the 225 failed format, lint and policy jobs from pull requests between 2026-12-02 and 2026-12-21 widened 113 to complete runs and caught 91 with affected inputs. The other 21 were all `ios-test-inventory.test.mjs` failures that already existed on each pull request's `main` base. `main` had skipped its policy tests on seven of those nine bases. `main` now always runs every policy test, and the pull request that adds such a test selects this policy test.
+- The first per-test audit traced 324 of 324 policy tests and found one undeclared input, which was then added.
+- Unfinished work does not pass. In [run 50965599387](https://github.com/eunsoogi/orot/actions/runs/50965599387) GitHub never assigned a Mac to the selected compile job, and the required `iOS app compile` check failed with `result=abandoned`.
+
+Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Shell` and `Lint / YAML`, because each reads other files or covers the whole repository. Ruby, JSON, XML and Properties stay complete because tool setup dominates their time. Set the repository variable `OROT_FULL_QUALITY_CHECKS=true` to restore complete checks everywhere without a code change.
+
 ## Paged-list visibility failure after successful producer builds
 
 [Run 38694960845](https://github.com/eunsoogi/orot/actions/runs/38694960845), attempt 1, tested PR head `8a915197b514e76ede0832f44e28a6833012f5ae` at merge checkout `424da66cb6cabe28568399c46c2218a3257745c1`. Both producers used pinned Xcode 27 build 27A266a, macOS 27.0.1 arm64 and iOS 27 build 24A434. This execution planned one Debug, one Release and one Speech cohort, with no additional focused observations.

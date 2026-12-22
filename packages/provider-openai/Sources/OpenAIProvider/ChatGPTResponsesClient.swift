@@ -78,12 +78,15 @@ public extension ChatGPTOAuthClient {
             for try await event in events {
                 try Task.checkCancellation()
                 switch event {
-                case .toolCall: throw ChatGPTResponsesError.invalidRequest
+                case let .toolCall(call):
+                    guard page.request.tools.contains(where: { $0.name == call.name }) else { throw ChatGPTResponsesError.invalidRequest }
                 case let .completed(result):
-                    guard result.toolCalls.isEmpty, result.webSearch == nil, await admitted()
+                    guard result.toolCalls.count <= 1,
+                          result.toolCalls.allSatisfy({ call in page.request.tools.contains { $0.name == call.name } }),
+                          result.webSearch == nil, await admitted()
                     else { throw ChatGPTResponsesError.invalidRequest }
                     try Task.checkCancellation()
-                    return ChatGPTResponsesResult(text: result.text, usage: result.usage)
+                    return ChatGPTResponsesResult(text: result.text, toolCalls: result.toolCalls, usage: result.usage)
                 default: continue
                 }
             }

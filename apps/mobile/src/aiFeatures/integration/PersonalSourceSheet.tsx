@@ -33,12 +33,14 @@ export function PersonalSourceSheet({
   children,
   close,
   visible = true,
+  title = t('ragConversation.tool.sourceKind.personalRecord'),
   onDismiss,
   testID = 'conversation-personal-source-sheet',
 }: {
   readonly children: ReactNode;
   readonly close: () => void;
   readonly visible?: boolean;
+  readonly title?: string;
   readonly onDismiss?: () => void;
   readonly testID?: string;
 }) {
@@ -63,6 +65,7 @@ export function PersonalSourceSheet({
           dismiss={dismiss}
           fullWindow={fullWindow}
           visible={visible}
+          title={title}
         >
           {children}
         </PersonalSourceSheetBody>
@@ -75,10 +78,12 @@ function PersonalSourceSheetBody({
   children,
   fullWindow,
   visible,
+  title,
 }: {
   readonly dismiss: () => void;
   readonly fullWindow: boolean;
   readonly visible: boolean;
+  readonly title: string;
   readonly children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -97,7 +102,7 @@ function PersonalSourceSheetBody({
   const label = navigationText.close.accessibilityLabel;
   const heading = (
     <PageHeading style={styles.heading} testID="ai-feature-source-heading">
-      {t('ragConversation.tool.sourceKind.personalRecord')}
+      {title}
     </PageHeading>
   );
   const close = (

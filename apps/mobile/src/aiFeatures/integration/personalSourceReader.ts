@@ -6,8 +6,7 @@ import type {
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
 
-/** Reads the exact cited row and known local provenance rows without returning identifiers to model text. */
-export function createPersonalSourceReader(input: {
+type PersonalSourceInput = {
   readonly record: LocalHealthEvidenceInventory['records'][number];
   readonly recordFingerprint: string;
   readonly sourceIds: readonly string[];
@@ -17,7 +16,20 @@ export function createPersonalSourceReader(input: {
   >;
   readonly repository: LocalHealthEvidenceRepository;
   readonly externalHealthKitIds: boolean;
-}): (signal: AbortSignal) => Promise<EvidenceSourceReadResult> {
+};
+
+/** `readSource` proves the exact cited row for new use. `openSaved` shows the
+ * person who tapped the link the same rows as they are now. */
+export const createPersonalSourceReaders = (input: PersonalSourceInput) => ({
+  readSource: createPersonalSourceReader(input, false),
+  openSaved: createPersonalSourceReader(input, true),
+});
+
+/** Reads the exact cited row and known local provenance rows without returning identifiers to model text. */
+function createPersonalSourceReader(
+  input: PersonalSourceInput,
+  allowChanged: boolean,
+): (signal: AbortSignal) => Promise<EvidenceSourceReadResult> {
   return async signal => {
     if (signal.aborted) return { status: 'unavailable' };
     const currentRecord = await input.repository.readRecord(
@@ -26,7 +38,7 @@ export function createPersonalSourceReader(input: {
       signal,
     );
     if (!currentRecord) return { status: 'missing' };
-    if (fingerprint(currentRecord) !== input.recordFingerprint)
+    if (!allowChanged && fingerprint(currentRecord) !== input.recordFingerprint)
       return { status: 'changed' };
 
     const records: LocalHealthEvidenceRecord[] = [
@@ -50,6 +62,7 @@ export function createPersonalSourceReader(input: {
         );
         if (isSelfReference) continue;
         if (candidates.length === 0 && input.externalHealthKitIds) continue;
+        if (allowChanged) continue;
         return { status: 'missing' };
       }
       if (dependencies.length !== 1) return { status: 'unavailable' };
@@ -60,8 +73,12 @@ export function createPersonalSourceReader(input: {
         sourceId,
         signal,
       );
+      if (!currentSource && allowChanged) continue;
       if (!currentSource) return { status: 'missing' };
-      if (fingerprint(currentSource) !== fingerprint(expected.record))
+      if (
+        !allowChanged &&
+        fingerprint(currentSource) !== fingerprint(expected.record)
+      )
         return { status: 'changed' };
       records.push({
         kind: expected.kind,

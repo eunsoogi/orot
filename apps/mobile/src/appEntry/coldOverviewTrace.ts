@@ -12,7 +12,6 @@ type Lane =
   | 'nextVisit'
   | 'workoutHeart'
   | 'savedReports'
-  | 'healthSummary'
   | 'possibility';
 type Stage =
   | 'owner'

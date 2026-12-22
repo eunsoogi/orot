@@ -96,7 +96,6 @@ export type RagConversationObserver = Pick<
     | null;
   readonly possibilityReceipt?: import('./composerOverviewPossibilityReceipt').ComposerOverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: import('../aiFeatures/integration/prepareOwnedVisitQuestionFact').PreparedVisitReceipt;
-  readonly overviewSummaryReceipt?: import('../conversationTools/overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
   readonly visitQuestionsBookmark?: import('./semanticReportBookmarkSender').BoundVisitQuestionsBookmark;
@@ -124,33 +123,41 @@ export type RagConversationObserver = Pick<
   readonly selectedMaterial?: {
     readonly signal: AbortSignal;
     isCurrent(): boolean;
-    holdRevision: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
+    holdRevision: import('../aiFeatures/integration/recordingRevisionHold').HoldRecordingRevision;
     identity(): SelectedMaterialIdentity;
     read(): Promise<
       (SelectedMaterialIdentity & { content: string }) | undefined
     >;
     confirm(
-      recipient: import('./conversationRecordingClarification').RecordingRecipient,
+      recipient: import('../aiFeatures/integration/recordingSelectionRecipient').RecordingRecipient,
       signal: AbortSignal,
     ): Promise<boolean>;
+  };
+  /** Exactly the rows a person ticked in the picker, each pinned to its content. */
+  readonly selectedHealthRecords?: Pick<
+    NonNullable<RagConversationObserver['selectedMaterial']>,
+    'signal' | 'isCurrent' | 'holdRevision' | 'confirm'
+  > & {
+    readonly records: readonly import('../healthEvidence/selectedHealthRecords').SelectedHealthRecord[];
+  };
+  readonly selectedLocalFile?: import('./conversationFileNativeModule').ConversationLocalFileText & {
+    readonly sourceId: string;
+    readonly signal: AbortSignal;
+    readonly isCurrent: () => boolean;
+    readonly protectedCurrent: () => Promise<boolean>;
+    readonly citationProtection?: (current: () => boolean) => Promise<boolean>;
+    readonly confirm?: never;
+    readonly holdRevision?: never;
   };
   readonly selectedRecordingTranscript?: {
     readonly confirm?: NonNullable<
       RagConversationObserver['selectedMaterial']
     >['confirm'];
     /** Live picker selection only. Recheck at each protected provider handoff. */
-    readonly holdRevision?: import('../aiFeatures/integration/selectedRecordingTimestampProof').HoldRecordingTime;
+    readonly holdRevision?: import('../aiFeatures/integration/recordingRevisionHold').HoldRecordingRevision;
     readonly sourceId: string;
     readonly signal: AbortSignal;
     readonly isCurrent: () => boolean;
-  };
-  /** Live composer only. Neither a saved bubble nor the model can mint this receipt. */
-  readonly recordingClarification?: {
-    stage(
-      recipient: import('./conversationRecordingClarification').RecordingRecipient,
-      originalQuestion?: string,
-    ): Promise<boolean>;
-    readonly reply?: import('./conversationRecordingClarification').RecordingClarificationReply;
   };
   readonly conversationScope?: string;
   readonly retentionSession?: { readonly id: string; readonly version: number };
@@ -177,8 +184,6 @@ export type RagConversationObserver = Pick<
   /** Durable request identity, distinct from a transient UI response number. */
   readonly retentionRequestId?: string;
   readonly retentionRequestCreatedAt?: string;
-  /** Current app-owned Summary button operation, never carried by voice or model proposals. */
-  readonly explicitHealthSummaryDiagnosticShortcut?: () => boolean;
   /** The continuous session binds dispatch to its already selected model, without granting consent. */
   readonly expectedConversationModel?: {
     readonly providerId: string;
@@ -200,13 +205,12 @@ export type RagConversationObserver = Pick<
     readonly id: string;
     readonly question: string;
   }[];
+  /** Call-end markers in this conversation that have saved captions. */
+  readonly retainedVoiceCallIds?: readonly string[];
   readonly artifactContinuation?: ArtifactContinuation | null;
   readonly onArtifactContinuation?: (
     value: ArtifactContinuation | null,
   ) => void;
-  /** Summary and conversation commits are independent; cancellation waits for the summary write. */
-  readonly onSummarySaveStart?: () => void;
-  readonly onSummarySaveSettled?: (committed: boolean) => void;
   /** Resolution means the atomic retention commit won even if cancellation arrived afterward. */
   readonly onRetentionCandidate?: (
     candidate: ConversationRetentionCandidate,

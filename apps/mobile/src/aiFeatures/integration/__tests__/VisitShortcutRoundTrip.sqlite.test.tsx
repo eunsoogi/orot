@@ -136,7 +136,7 @@ test('real Visit shortcut commits the same inline questions after reopening SQLi
     const heading = t('visitQuestions.inline.title');
     expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
     expect(screen.queryByText(heading)).toBeNull();
-    expect(screen.getByDisplayValue(questionText)).toBeVisible();
+    expect(screen.getByText(questionText)).toBeVisible();
     await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
 
     expect(screen.getByTestId('inline-visit-save')).toBeEnabled();

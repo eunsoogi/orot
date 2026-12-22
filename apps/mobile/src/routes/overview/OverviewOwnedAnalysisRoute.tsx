@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 import { OverviewReportNativeRoute } from './OverviewReportNativeRoute';
 import type { OverviewReportKind } from './OverviewReportNavigation';
-import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
+import type { OverviewSourceNavigation } from './overviewSourceNavigation';
 import { AppState } from 'react-native';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
@@ -19,18 +19,19 @@ type RouteProps = {
   readonly ownership: NavigationRouteOwnership;
   readonly isCurrent?: () => boolean;
   readonly services: AiFeatureServices;
-  readonly onOpenSource: SummarySourceNavigation['onOpenSource'];
+  readonly onOpenSource: OverviewSourceNavigation['onOpenSource'];
 };
 
-/** Only the live launcher changes. Saved archives keep their existing registrations. */
+/** The `health-summary` analysis route opens Health Pattern Finder. Health
+ * Record Summary was removed, so without that capability the route shows
+ * nothing rather than a summary. Saved summaries open from Records. */
 export function OverviewOwnedAnalysisRoute(props: RouteProps) {
   const { kind, services } = props;
   const capability = services.healthPatternRoute;
-  return kind === 'health-summary' && capability ? (
+  if (kind === 'possibilities') return <OverviewReportNativeRoute {...props} />;
+  return capability ? (
     <OverviewHealthPatternRoute {...props} capability={capability} />
-  ) : (
-    <OverviewReportNativeRoute {...props} />
-  );
+  ) : null;
 }
 
 /** Uses the existing unified analysis route and keeps covered presentation separate from action authority. */

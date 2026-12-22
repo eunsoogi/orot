@@ -123,7 +123,7 @@ export async function reviewLiveRegisteredRead(selection: Active, read: Read) {
     if (stoppedAfterProtection) return { status: stoppedAfterProtection };
     if (!available) return { status: 'locked' as const };
     if (!state.current()) return { status: 'expired' as const };
-    // The port separately checks the confirmed input before local handling.
+    // The port admits the read only for this exact request.
     return { status, current, request } as const;
   } catch {
     return {

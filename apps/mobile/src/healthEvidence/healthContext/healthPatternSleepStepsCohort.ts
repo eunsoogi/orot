@@ -12,7 +12,8 @@ import {
 } from './healthPatternStepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
 
-const sleep = [
+/** Every sleep measure a comparison can use, with its episode field. */
+export const patternSleepFields = [
   ['asleep-duration', 'asleepSeconds', 'lower_vs_upper_observed'],
   ['bedtime-clock', 'bedtime', 'earlier_vs_later_observed'],
   ['wake-clock', 'wake', 'earlier_vs_later_observed'],
@@ -39,7 +40,7 @@ export function selectedSleepStepsMetric(plan: HealthPatternPlan) {
     ) !== plan
   )
     return;
-  return sleep.find(row => row[0] === plan.exposure)?.[0];
+  return patternSleepFields.find(row => row[0] === plan.exposure)?.[0];
 }
 
 export function selectedStepsSleepMetric(plan: HealthPatternPlan) {
@@ -82,9 +83,9 @@ export function pairedBeforeBedStepDays(
   );
 }
 
-function measuredSleepValue(
+export function measuredSleepValue(
   episode: PatternSleepEpisode,
-  field: (typeof sleep)[number][1],
+  field: (typeof patternSleepFields)[number][1],
 ) {
   return field === 'deepSeconds' || field === 'remSeconds'
     ? episode.stageSeconds?.[field] || undefined
@@ -96,9 +97,9 @@ function measuredSleepValue(
 export function pairedSleepStepDays(
   episodes: readonly PatternSleepEpisode[],
   steps: Steps,
-  metric: (typeof sleep)[number][0],
+  metric: (typeof patternSleepFields)[number][0],
 ) {
-  const field = sleep.find(([name]) => metric === name)?.[1];
+  const field = patternSleepFields.find(([name]) => metric === name)?.[1];
   if (!field) return [];
   const pairs = episodes.flatMap(episode => {
     const day = steps.get(episode.wakeDate);
@@ -120,7 +121,7 @@ export function sleepStepsAvailability(summary: {
   readonly sleepEpisodes: readonly PatternSleepEpisode[];
   readonly stepMembership: Steps;
 }) {
-  const following = sleep.flatMap(([metric, , group]) =>
+  const following = patternSleepFields.flatMap(([metric, , group]) =>
     measuredAvailability(
       metric,
       'steps',

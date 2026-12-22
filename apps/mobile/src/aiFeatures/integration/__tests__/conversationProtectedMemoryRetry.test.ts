@@ -32,7 +32,6 @@ test('protected memory retry does not invent a prior target, send it, or produce
     loadData: open,
     selectedAi: generate,
     registry: new LocalEvidenceReferenceRegistry(),
-    diseaseRunner: jest.fn(),
     sendRagMessage: generate,
     loadSavedVisitQuestions: jest.fn(),
   });

@@ -1,4 +1,5 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import type { EvidenceCoverage } from '@orot/agent-runtime';
 import { observeVisitPreflight } from './visitPreflightDiagnostics';
 import {
@@ -180,13 +181,8 @@ async function generate(
           },
         }
       : {}),
-    async searchEvidence(query, maxEvidenceItems, sourceKind, signal) {
-      const result = await context.searchEvidence(
-        query,
-        maxEvidenceItems,
-        sourceKind,
-        signal,
-      );
+    async searchEvidence(...args) {
+      const result = await context.searchEvidence(...args);
       // Personal-search gaps and conflicts must reach the review beside its questions.
       collections.push(result);
       return result;
@@ -214,6 +210,7 @@ async function generate(
         includesMeals: value.includesMeals,
         selection: input.selectedAi.selection as ProviderSelection,
         providerOptions: [input.selectedAi.option],
+        nativeReportContext: selectedAppleReportContext(input.selectedAi),
         recipient: input.selectedAi.recipient,
         // Selection does not imply permission to transmit the resulting health context.
         confirmConsent: input.confirmConsent,

@@ -51,6 +51,8 @@ export const ragConversationKo = {
   'ragConversation.possibilityUnverifiedIntake':
     '인용한 기록에서 실제 복용 여부나 시각을 확인할 수 없어 분석을 표시하지 않았어요. 복용 기록을 확인한 뒤 다시 요청해 주세요.',
   'ragConversation.possibilityBoundSymptom': '사용자가 기록한 증상: “{quote}”',
+  'ragConversation.possibilityBoundSymptomRecorded':
+    '사용자가 남긴 증상 기록 1건을 확인했어요.',
   'ragConversation.possibilityBoundMeasurement':
     '기록된 측정값: {label} {amount} {unit}',
   'ragConversation.possibilityBoundVisitNote':
@@ -168,8 +170,6 @@ export const ragConversationKo = {
     '아직 일치하는 결과를 찾지 못했어요. 더 이전 결과를 계속 찾아볼 수 있어요.',
   'ragConversation.conversation.historicalArtifactNotice':
     '이전에 생성된 AI 결과를 찾았어요. 아래 출처에서 생성 시각, 불확실성과 현재 출처 상태를 확인해 주세요. 독립적으로 확인된 의료 사실은 아니에요.',
-  'ragConversation.conversation.healthSummary.generated':
-    '건강 기록을 요약했어요.',
   'ragConversation.conversation.savedSummaryUnavailable':
     '저장된 요약을 확인할 수 없어요.',
   'ragConversation.conversation.savedVisitQuestionsUnavailable':
@@ -179,8 +179,6 @@ export const ragConversationKo = {
   'ragConversation.conversation.retrySave': '답변 저장 다시 시도',
   'ragConversation.conversation.unsavedAnswersRemain':
     '저장하지 못한 답변이 남아 있어요.',
-  'ragConversation.conversation.recordingSelectorClarification':
-    '어느 녹음인지 확인할 수 있게 녹음 시각을 시간대와 함께 보내 주세요. 예: 2026-01-01T09:00:00+09:00',
   'ragConversation.conversation.answerSaveFailed': '답변을 저장하지 못했어요.',
   'ragConversation.conversation.answerSaveSourceUnavailable':
     '원본을 확인할 수 없어 답변을 저장하지 못했어요.',
@@ -216,11 +214,8 @@ export const ragConversationKo = {
   'ragConversation.conversation.healthSummary.sourceUnavailable':
     '원본을 확인하지 못해 저장하지 못했어요.',
   'ragConversation.conversation.healthSummary.saveFailed': '저장하지 못했어요.',
-  'ragConversation.conversation.healthSummary.retryFailed':
-    '요약을 다시 저장하지 못했어요.',
   'ragConversation.conversation.healthSummary.saveStatusUnknown':
     '저장 상태를 확인할 수 없어요.',
-  'ragConversation.conversation.healthSummary.retrySave': '저장 다시 시도',
   'ragConversation.mixed.directComparisonUnavailable':
     '기록과 문헌의 직접적인 비교는 확인하지 못했어요.',
   'ragConversation.mixed.recordComparisonUnavailable':

@@ -9,12 +9,15 @@ import {
 } from './testSupport/ownedPatternScreenFixture';
 
 test.each([
-  ['empty', 0, 320],
-  ['weight', 1, 320],
-  ['pressure', 2, 768],
+  ['empty', 0, 0, 320],
+  ['weight', 1, 1, 320],
+  ['pressure', 2, 2, 768],
+  // Weekday and weekend nights answer three different sleep questions.
+  ['sleep', 1, 3, 320],
+  ['weekday-sleep', 1, 1, 320],
 ] as const)(
   'only backed %s questions reach the selected service at every period',
-  async (mode, count, width) => {
+  async (mode, categoryCount, count, width) => {
     const display = jest
       .spyOn(require('react-native'), 'useWindowDimensions')
       .mockReturnValue({
@@ -41,8 +44,11 @@ test.each([
         const categories = new Set(
           available.map(healthPatternQuestionCategory),
         );
-        expect(categories.size).toBe(count);
+        expect(categories.size).toBe(categoryCount);
         expect(rows()).toHaveLength(count);
+        expect(
+          new Set(rows().map(row => row.props.accessibilityLabel)).size,
+        ).toBe(count);
         expect(f.generate).toHaveBeenCalledTimes(answered);
         const displayed = new Set<string>();
         for (let index = 0; index < count; index++) {
@@ -60,7 +66,9 @@ test.each([
           );
           expect(categories.has(category)).toBe(true);
           expect(question.insufficientData).toBeUndefined();
-          expect(result.status).toBe('no-meaningful-difference');
+          expect(result.status).toBe(
+            mode === 'weekday-sleep' ? 'ready' : 'no-meaningful-difference',
+          );
           expect(
             await screen.findByTestId('health-pattern-result'),
           ).toBeVisible();
@@ -71,7 +79,7 @@ test.each([
             answered,
           );
         }
-        expect(displayed.size).toBe(count);
+        expect(displayed.size).toBe(categoryCount);
         expect(f.recommend).not.toHaveBeenCalled();
       }
       if (!count) {

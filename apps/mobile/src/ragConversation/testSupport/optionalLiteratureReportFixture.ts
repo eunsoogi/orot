@@ -3,6 +3,7 @@ import type {
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
+import { bindFeatureEvidenceRevalidation } from '../../aiFeatures/integration/featureServiceExecution';
 import { requireSelectedAi } from '../../aiFeatures/integration/provider';
 import { readySelection } from '../../providers/selection/selectedAiProviderResolution';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
@@ -24,8 +25,13 @@ import {
 } from './structuredPossibilityReportFixture';
 import { optionalPossibilityLiteratureRequest } from '../literatureIntent';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
+import { syntheticBibliography } from './syntheticLiteraturePublication';
+
 export const literatureModes = [
   'unavailable',
+  'bibliography-only',
+  'stale-local-bibliography',
+  'withdrawn-bibliography',
   'unknown-error',
   'withdrawn',
   'stale-local',
@@ -39,20 +45,24 @@ export const literatureModes = [
 /** Script the selected model and query port; the graph, registry and archive are stock. */
 export async function optionalLiteratureReportFixture(
   mode: (typeof literatureModes)[number],
+  databasePath?: string,
 ) {
-  const f = await healthContextFixture();
+  const f = await healthContextFixture(undefined, databasePath);
   const base = fixture();
   let authorizationCurrent = true;
   const authorize = jest.fn(async () =>
     mode === 'denied' ? ('denied' as const) : ('authorized' as const),
   );
   const search = jest.fn(async () => {
-    if (mode === 'withdrawn') authorizationCurrent = false;
-    if (mode === 'stale-local')
+    if (mode === 'withdrawn' || mode === 'withdrawn-bibliography')
+      authorizationCurrent = false;
+    if (mode === 'stale-local' || mode === 'stale-local-bibliography')
       await f.repository.delete('health_observation', f.inside.id);
     if (mode === 'unknown-error')
       throw new Error('synthetic unknown external error');
-    return { status: 'unavailable' as const };
+    return mode.endsWith('bibliography') || mode === 'bibliography-only'
+      ? { status: 'available' as const, publications: [syntheticBibliography] }
+      : { status: 'unavailable' as const };
   });
   const { item, registry } = f;
   const question =
@@ -215,8 +225,10 @@ export async function optionalLiteratureReportFixture(
               executionLimits: 'unbounded',
             },
           },
-          revalidateEvidence: (references, revalidationSignal) =>
-            registry.revalidateEvidence(references, revalidationSignal),
+          revalidateEvidence: bindFeatureEvidenceRevalidation({
+            registry,
+            external,
+          }),
         },
       },
       { signal },

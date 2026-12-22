@@ -36,6 +36,7 @@ test('selects and edits a candidate without dropping the saved question', async 
   }
   await render(<Example />);
   await fireEvent.press(screen.getByTestId('inline-visit-select-1'));
+  await fireEvent.press(screen.getByTestId('next-visit-question-details-1'));
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-1'),
     '수정한 질문을 확인할까요?',
@@ -125,7 +126,7 @@ test('uses one save checkbox per question and keeps importance a separate edit a
   await fireEvent.press(screen.getByTestId('next-visit-question-priority-0'));
   expect(screen.getByTestId('inline-visit-select-0')).not.toBeChecked();
   await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
-  expect(screen.getByText('질문 1개 저장')).toBeTruthy();
+  expect(screen.getByText('선택한 질문 저장 (1)')).toBeTruthy();
   expect(screen.getByTestId('inline-visit-save')).not.toBeDisabled();
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
   expect(onSave).toHaveBeenCalledWith(
@@ -164,10 +165,10 @@ test('locks selection and edits during save while keeping source controls availa
   expect(screen.getByTestId('inline-visit-select-0')).toBeChecked();
   expect(source()).toBeEnabled();
   expect(
-    within(screen.getByTestId('next-visit-question-0')).queryByTestId(
+    within(screen.getByTestId('next-visit-question-0')).getByTestId(
       'next-visit-source-0-0',
     ),
-  ).toBeNull();
+  ).toBeEnabled();
   await fireEvent.press(source());
   expect(onOpenSource).toHaveBeenCalledWith(questions[0]!.citations[0]);
 });
@@ -193,7 +194,7 @@ test('omits the inline heading and generation details while keeping save failure
   );
   expect(screen.queryByText('새 질문')).toBeNull();
   expect(screen.queryByText('질문 1')).toBeNull();
-  expect(screen.getByDisplayValue(questions[0]!.questionText)).toBeTruthy();
+  expect(screen.getByText(questions[0]!.questionText)).toBeTruthy();
   expect(screen.queryByTestId('next-visit-caveats')).toBeNull();
   expect(
     screen.queryByTestId('next-visit-caveat-public_search_not_retained'),
@@ -203,7 +204,7 @@ test('omits the inline heading and generation details while keeping save failure
   expect(screen.queryByText('질문 생성 정보')).toBeNull();
 });
 
-test('shows two citations and shared overflow outside the Overview result card', async () => {
+test('shows two citations and shared overflow inside the unified Overview candidate card', async () => {
   const question = questions[0]!;
   const citations = [0, 1, 2].map(index => ({
     ...question.citations[0]!,

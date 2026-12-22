@@ -1,3 +1,6 @@
+import { isOnDeviceAnalysisSelection } from '../agent/execution/appDataModelAllowlist';
+import { dispatchLocalConversationFileSend } from './dispatchLocalConversationFileSend';
+import type { ConversationScreenProps } from './ConversationScreenProps';
 import { canDiscloseSelectedFile } from '../agent/execution/selectedFileConsentScope';
 import {
   createConversationSelectedFileSend,
@@ -14,7 +17,14 @@ import type { ConversationSessions } from './conversationSessionTypes';
 
 export type DispatchConversationFileResult =
   | ConversationSelectedFileOutcome
-  | { readonly status: 'missing_settings_consent' };
+  | {
+      readonly status:
+        | 'busy'
+        | 'missing_settings_consent'
+        | 'unreadable'
+        | 'no_evidence'
+        | 'insufficient';
+    };
 
 /**
  * Runs the production selected-file transfer pipeline for one staged draft:
@@ -31,6 +41,7 @@ export async function dispatchConversationFileSend(input: {
   readonly signal: AbortSignal;
   readonly isCurrent: () => boolean;
   readonly onConsumed: () => void;
+  readonly send?: ConversationScreenProps['onSend'];
   readonly ports?: typeof conversationSelectedFilePorts;
 }): Promise<DispatchConversationFileResult> {
   const {
@@ -49,12 +60,29 @@ export async function dispatchConversationFileSend(input: {
 
   const session = () =>
     store.getSnapshot().sessions.find(item => item.id === id);
-  const rawDraft = session()?.draft ?? '';
+  const tappedSession = session();
+  if (!tappedSession) return { status: 'cancelled' };
+  const rawDraft = tappedSession.draft;
+  const tappedDraft = Object.freeze({
+    text: rawDraft,
+    editRevision: tappedSession.draftEditRevision ?? 0,
+  });
   const prompt = rawDraft.trim();
   const question = prompt || selectedLabel;
 
   const authorization = await ports.authorization();
   if (!current()) return { status: 'cancelled' };
+  if (authorization && isOnDeviceAnalysisSelection(authorization.selected)) {
+    const witness = authorization.selected.onDeviceSelectionWitness;
+    if (!witness?.isCurrent() || !input.send) return { status: 'unavailable' };
+    return dispatchLocalConversationFileSend({
+      ...input,
+      draft: tappedDraft,
+      send: input.send,
+      currentRoute: () => authorization.current() && witness.isCurrent(),
+      subscribeRoute: authorization.subscribe,
+    });
+  }
   if (
     !authorization ||
     !directFilePort(authorization.selected.provider) ||
@@ -75,6 +103,7 @@ export async function dispatchConversationFileSend(input: {
     submitted: string,
     _history: readonly unknown[],
     storeSignal?: AbortSignal,
+    observer?: import('./service').RagConversationObserver,
   ) => {
     // Session preparation may have yielded after the user changed the question.
     if (submitted !== question) return { status: 'unavailable' as const };
@@ -105,15 +134,66 @@ export async function dispatchConversationFileSend(input: {
         };
       },
       confirm: ports.confirm,
+      ...(store.mediaTools
+        ? {
+            tools: (toolSignal: AbortSignal, toolTurns: boolean) =>
+              store.mediaTools!({
+                selected: authorization.selected,
+                signal: toolSignal,
+                toolTurns,
+              }),
+          }
+        : {}),
     });
     outcome = await run();
+    if (
+      outcome.status === 'answer' &&
+      outcome.mediaConsentCurrent?.() === false
+    )
+      outcome = { status: 'cancelled' };
     if (outcome.status === 'answer') {
+      const reply = outcome;
+      if (reply.mediaSources?.length && observer?.onRetentionCandidate) {
+        const mediaCurrent = () =>
+          stillCurrent() &&
+          authorization.current() &&
+          grant.current() &&
+          reply.mediaConsentCurrent?.() === true;
+        const abortSave = () => {
+          if (!storeSignal?.aborted) store.cancel(id);
+          return { status: 'unavailable' as const };
+        };
+        outcome = { status: 'cancelled' };
+        if (!mediaCurrent()) return abortSave();
+        try {
+          await observer.onRetentionCandidate(
+            {
+              question,
+              answer: reply.text,
+              providerId: authorization.selected.provider.id,
+              modelId: authorization.selected.modelId,
+              sources: reply.mediaSources,
+              citations: reply.mediaSources.map(source => source.reference),
+              mediaCurrent,
+            },
+            storeSignal ?? signal,
+          );
+        } catch {
+          return abortSave();
+        }
+        if (!mediaCurrent()) return abortSave();
+        outcome = reply;
+      }
       answered = true;
       onConsumed();
       return {
         status: 'answer' as const,
         answer: outcome.text,
-        citations: [],
+        ...(outcome.mediaConsentCurrent && {
+          mediaConsentCurrent: outcome.mediaConsentCurrent,
+        }),
+        // Sources of facts a tool returned, shown as in a typed turn.
+        citations: outcome.citations ?? [],
       };
     }
     if (outcome.status === 'unavailable') onConsumed();

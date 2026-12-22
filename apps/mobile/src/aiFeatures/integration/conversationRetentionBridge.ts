@@ -1,6 +1,9 @@
 import { routedPossibilityPhotos } from './routedPossibilityPhotoAttestation';
 import { withSavedSourceCount } from '../../ragConversation/evidenceSourceCount';
-import { conversationPossibilityRetention } from './conversationPossibilityRetention';
+import {
+  conversationPossibilityRetention,
+  possibilityCommit,
+} from './conversationPossibilityRetention';
 import { storeArchivedConversationRichText } from '../../ragConversation/archivedConversationRichTextLayout';
 import { storeArchivedConversationWeightedCards } from '../../ragConversation/archivedConversationWeightedCards';
 import { storePairedDetails } from '../../ragConversation/archivedPairedDetailsLayout';
@@ -119,7 +122,6 @@ export function createConversationRetentionBridge(input: {
           !input.entryContext?.dailyReport &&
           (!input.entryContext ||
             input.entryContext.intent === 'conversation') &&
-          !outcome.healthSummary &&
           !outcome.visitQuestions &&
           citations.length === 0
             ? ((!captured.sources.length &&
@@ -166,6 +168,7 @@ export function createConversationRetentionBridge(input: {
             !input.submittedInput &&
               input.entryContext?.intent === 'possibilities',
             retainedPhotos,
+            input.entryContext?.typedPossibilityReport,
           ),
           ...(archivedA2UILayout ? { archivedA2UILayout } : {}),
           ...(input.submittedInput
@@ -220,11 +223,7 @@ export function createConversationRetentionBridge(input: {
         // The saved distinct source count is display-only for the first answer.
         const saved = withSavedSourceCount(outcome, candidate.citations);
         return {
-          outcome: candidate.possibilityOriginal
-            ? { ...saved, committedPossibilityOriginal: true }
-            : candidate.possibilityOverviewOriginal
-              ? { ...saved, committedOverviewPossibilityOriginal: true }
-              : saved,
+          outcome: { ...saved, ...possibilityCommit(candidate) },
           retained: true,
         };
       } catch (error) {

@@ -67,7 +67,7 @@ export const visitQuestionsKo = {
   'visitQuestions.inline.emptySelection': '저장할 질문을 선택해 주세요.',
   'visitQuestions.inline.actions.saving': '저장 중',
   'visitQuestions.inline.actions.save': '선택한 질문 저장',
-  'visitQuestions.inline.actions.saveCount': '질문 {count}개 저장',
+  'visitQuestions.inline.actions.saveCount': '선택한 질문 저장 ({count})',
   'visitQuestions.saved.count': '{count}개',
   'visitQuestions.saved.emptyForVisit': '이 진료에 저장된 질문이 없어요.',
   'visitQuestions.conversation.restorationNotice':

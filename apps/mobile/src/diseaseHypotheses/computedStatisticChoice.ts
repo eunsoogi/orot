@@ -1,6 +1,4 @@
-import { formatLocaleDateTime } from '../i18n/dateDisplay';
 import { t } from '../i18n';
-import type { JsonObject } from '@orot/model-runtime';
 import { healthContextDays } from '../healthEvidence/healthContext/window';
 
 export type ComputedFact = Record<string, unknown>;
@@ -11,32 +9,9 @@ export const finiteFact = (value: unknown): value is number =>
 
 export interface StatisticChoice {
   readonly key: string;
-  readonly description: string;
   readonly texts: Readonly<Record<string, string>>;
   /** Equal source facts can share their label without changing the required selectors. */
   readonly displayGroup?: { readonly label: string; readonly member: string };
-}
-
-/** Selectors carry no model-authored amounts or claims. Every accepted choice binds
- * to a precomputed source value; missing/extra keys never become a partial result. */
-export function statisticChoiceSchema(
-  choices: readonly StatisticChoice[],
-): JsonObject {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: choices.map(choice => choice.key),
-    properties: Object.fromEntries(
-      choices.map(choice => [
-        choice.key,
-        {
-          type: 'string',
-          enum: Object.keys(choice.texts),
-          description: choice.description,
-        },
-      ]),
-    ),
-  };
 }
 
 export function renderStatisticChoices(
@@ -78,23 +53,6 @@ export function renderStatisticChoices(
     texts.push(line);
   }
   return texts.join('\n');
-}
-
-/** Source occurrence times use its explicit calendar zone; absent zones are visibly UTC. */
-export function statisticSourceTime(
-  value: unknown,
-  source: ComputedFact,
-): string | undefined {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return;
-  const zone =
-    factObject(source.period) && typeof source.period.timeZone === 'string'
-      ? source.period.timeZone
-      : 'UTC';
-  try {
-    return `${formatLocaleDateTime(new Date(value), 'ko-KR', { timeZone: zone })} (${zone})`;
-  } catch {
-    return `${new Date(value).toISOString()} (UTC)`;
-  }
 }
 
 /** The exclusive endpoint is not another recorded day. Calendar labels use the

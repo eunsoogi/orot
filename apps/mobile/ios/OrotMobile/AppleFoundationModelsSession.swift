@@ -85,7 +85,7 @@ import Foundation
             }
         #endif
 
-        static func generate(_ payload: NSDictionary, requestId: String,
+        static func generate(_ payload: NSDictionary, requestId: String, pageOwner: Data? = nil,
                              admission: (@MainActor (Bool) -> Bool)? = nil) async throws -> [String: Any]
         {
             guard let request = payload as? [String: Any], let prompt = request["prompt"] as? String,
@@ -113,11 +113,14 @@ import Foundation
             }
             #if !(OROT_TESTS && targetEnvironment(simulator))
                 if usesNativeTools(request) {
-                    guard admission == nil else {
-                        throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected pages cannot use tools.", nil)
+                    if let admission {
+                        guard pageOwner != nil, await admission(true) else { throw CancellationError() }
                     }
-                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId, protectionEpoch: { OrotAppleProtectionEpoch() }) { generation in
-                        try await AppleNativeToolSession.respond(request, generation: generation, snapshot: nil)
+                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId, pageOwner: pageOwner, protectionEpoch: { OrotAppleProtectionEpoch() }) { generation in
+                        if let admission, await !admission(false) {
+                            throw CancellationError()
+                        }
+                        return try await AppleNativeToolSession.respond(request, generation: generation, snapshot: nil)
                     }
                 }
             #endif
@@ -242,9 +245,3 @@ import Foundation
         }
     }
 #endif
-
-public extension AppleFoundationModelsModule {
-    @objc func dailyProtectionEpoch() -> NSString {
-        OrotAppleProtectionEpoch() as NSString
-    }
-}

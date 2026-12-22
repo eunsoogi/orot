@@ -47,17 +47,20 @@ function acceptsReadArguments(declaration: Declaration) {
 }
 
 /** The read result body: the called tool, its disclosed items and whether
- * the stock read or this projection left part of the result out. */
+ * the stock read or this projection left part of the result out. Only an
+ * empty, incomplete result can also say that its source was unavailable. */
 function acceptsReadResult(name: string) {
   return (serialized: string) => {
     const value: unknown = JSON.parse(serialized);
     if (
       jsonByteLength(value) > 8192 ||
       !record(value) ||
-      Object.keys(value).length !== 3 ||
       value.tool !== name ||
       typeof value.complete !== 'boolean' ||
       !Array.isArray(value.items) ||
+      Object.keys(value).length !== (value.unavailable === true ? 4 : 3) ||
+      (value.unavailable === true &&
+        (value.complete || value.items.length > 0)) ||
       value.items.length > liveReadResultItemLimit
     )
       return false;
@@ -98,7 +101,7 @@ const readDescriptors: StockLiveToolDescriptor[] =
     },
   }));
 
-/** The common-tools-v4 catalog: health first, then the eight reads. */
+/** The common-tools-v4 catalog: health first, then the reads. */
 export const liveConversationReadCatalog = createStockLiveToolCatalog(
   'canonical-conversation-reads-v4',
   [liveStockHealthDescriptor, ...readDescriptors],

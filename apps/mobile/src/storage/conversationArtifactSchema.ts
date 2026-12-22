@@ -1,3 +1,4 @@
+import { setupConversationTimelineIndexes } from './conversationTimelineQuery';
 import { setupReportDocumentNotices } from './reportDocumentNotices';
 import {
   conversationArtifactDescendants,
@@ -5,8 +6,10 @@ import {
 } from './conversationParentMutationTriggers';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
+import { setupSavedReportSourceEdits } from './savedReportSourceEdits';
 import {
   setupConversationSourceWithdrawals,
+  setupMarkedSummaryAnswers,
   withdrawCitedSources,
 } from './conversationSourceWithdrawals';
 import { installAuthoredMemoryRetirementCleanup } from './authoredMemoryRetirementSchema';
@@ -20,7 +23,6 @@ import {
   indexedMarkerPeriodTables,
   markerPeriodContributorMatches,
 } from './markerPeriodContributors';
-import { memoryContentChangedPredicate } from './memoryContentChange';
 import { setupVisitQuestionGeneratedSourceGuards } from './visitQuestionGeneratedSources';
 import { generatedSummaryDescendants } from './generatedArtifactDescendants';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
@@ -81,6 +83,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_tool_events (session_id TEXT NOT NULL, message_id TEXT NOT NULL, created_at TEXT NOT NULL, run_id TEXT NOT NULL, call_id TEXT NOT NULL, event_json TEXT NOT NULL, PRIMARY KEY (session_id, run_id, call_id))',
   );
+  await setupConversationTimelineIndexes(tx);
   // Install the call retirement guard with the owning schema, not during source reads.
   await setupToolPeriodPolicy(tx);
   await tx.execute(
@@ -142,8 +145,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_invalid_summaries (id TEXT PRIMARY KEY NOT NULL)',
   );
-  await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_summary_invalidated AFTER INSERT ON conversation_invalid_summaries BEGIN
-    DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = 'generated_summary' AND record_id = NEW.id); END`);
+  await setupSavedReportSourceEdits(tx);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_summary_removed AFTER DELETE ON symptom_summary_runs BEGIN
     INSERT INTO conversation_invalid_summaries (id) SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id = OLD.id);
     DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = 'generated_summary' AND record_id = OLD.id); END`);
@@ -167,24 +169,8 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     DELETE FROM conversation_artifact_sources WHERE artifact_id = OLD.id;
     DELETE FROM conversation_artifact_periods WHERE artifact_id = OLD.id; END`);
   await setupConversationSourceWithdrawals(tx);
+  await setupMarkedSummaryAnswers(tx);
   await setupConversationRecordGuards(tx);
-  for (const [kind, table] of [
-    ['manual_history', 'manual_history_entries'],
-    ['reviewed_memory', 'agent_memory_records'],
-  ] as const) {
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
-      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id`)} END`,
-    );
-  }
-  // Vector or ranking changes leave source content unchanged; text or metadata changes invalidate it permanently.
-  await replaceTriggerDefinition(
-    tx,
-    `CREATE TRIGGER conversation_memory_changed AFTER UPDATE ON agent_memory_records
-    WHEN ${memoryContentChangedPredicate()} BEGIN
-    ${withdrawCitedSources(`s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id`)} END`,
-  );
   const indexedPeriods = await indexedMarkerPeriodTables(tx);
   const edges = 'conversation_artifact_sources';
   for (const table of [

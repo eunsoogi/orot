@@ -83,11 +83,11 @@ test.each([false, true])(
     const quick = immediateConversationChoices(
       store,
       1,
-      { healthSummary: choose },
+      { possibilities: choose },
       sendAnswer,
       undefined,
       () => live,
-    )!.healthSummary!;
+    )!.possibilities!;
     quick();
     expect(order).toEqual([]);
     live = true;

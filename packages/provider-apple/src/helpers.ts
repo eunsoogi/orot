@@ -1,12 +1,14 @@
 import type {
   LanguageModelInputPart,
   LanguageModelRequest,
+  LanguageModelResponse,
   ProviderError,
 } from '@orot/model-runtime';
 import type {
   AppleAvailabilityStatus,
   AppleGenerationOptions,
   AppleModelAvailability,
+  AppleNativeStreamPacket,
 } from './types';
 
 export function validateRequest(request: LanguageModelRequest): ProviderError | undefined {
@@ -55,23 +57,45 @@ export function unavailableFailure(status: AppleAvailabilityStatus): ProviderErr
   };
 }
 
+type NativeError = {
+  code?: unknown;
+  message?: unknown;
+  status?: unknown;
+  userInfo?: { status?: unknown };
+};
+const nativeStatus = (value: NativeError | undefined) => value?.status ?? value?.userInfo?.status;
+const localAnalysisNotReady = new WeakSet<ProviderError>();
+
+/** The app's owned local analysis may distinguish a confirmed zero without
+ * changing the error code, exposing bridge metadata, or interpreting SDK prose. */
+export function isAppleAnalysisContextNotReady(error: ProviderError): boolean {
+  return localAnalysisNotReady.has(error);
+}
+
+export function nativeBridgeFailure(error: unknown, localAnalysis?: number): ProviderError {
+  const failure = nativeFailure(error);
+  if (
+    typeof localAnalysis === 'number' &&
+    Number.isSafeInteger(localAnalysis) &&
+    localAnalysis >= 1 &&
+    localAnalysis <= 8192 &&
+    failure.code === 'context_limit' &&
+    nativeStatus(error as NativeError | undefined) === 'modelNotReady'
+  )
+    localAnalysisNotReady.add(failure);
+  return failure;
+}
+
 export function nativeFailure(error: unknown): ProviderError {
-  const value = error as {
-    code?: unknown;
-    message?: unknown;
-    status?: unknown;
-    userInfo?: { status?: unknown };
-  };
+  const value = error as NativeError | undefined;
   const code = typeof value?.code === 'string' ? value.code : '';
   const message =
     typeof value?.message === 'string' ? value.message : 'Apple model request failed.';
-  const status = value?.status ?? value?.userInfo?.status;
+  const status = nativeStatus(value);
   if (code === 'APPLE_MODEL_UNAVAILABLE' && isAvailabilityStatus(status)) {
     return unavailableFailure(status);
   }
   // The native tag, not the SDK's free-form details, proves this failure.
-  if (code === 'LOOKUP_ANSWER_STALLED')
-    return { code: 'response_stalled', message: 'The answer stalled.', retryable: false };
   if (code === 'CONTEXT_LIMIT_EXCEEDED') {
     return {
       code: 'context_limit',
@@ -114,4 +138,27 @@ function isAvailabilityStatus(value: unknown): value is AppleAvailabilityStatus 
     value === 'entitlementRequired' ||
     value === 'quotaExceeded'
   );
+}
+
+/** Decode the terminal packet at the Apple adapter boundary, before workflow projection. */
+export function nativeStreamPacket(
+  packet: AppleNativeStreamPacket,
+  localAnalysis?: number,
+): {
+  readonly text?: string;
+  readonly response?: LanguageModelResponse;
+  readonly failure?: ProviderError;
+} {
+  if (packet.type === 'snapshot') return { text: packet.text };
+  if (packet.type === 'completed') return { response: packet.response };
+  if (packet.type === 'cancelled') {
+    return {
+      failure: {
+        code: 'internal_error',
+        message: 'Apple Foundation Models cancelled the stream.',
+        retryable: false,
+      },
+    };
+  }
+  return { failure: nativeBridgeFailure(packet, localAnalysis) };
 }

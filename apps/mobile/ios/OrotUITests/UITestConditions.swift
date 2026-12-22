@@ -34,6 +34,11 @@ enum UITestConditions {
         return wait(for: [condition], cancelled: cancelled) == .completed
     }
 
+    /// Wait for SpringBoard to return the app to foreground before reading live AX geometry.
+    static func waitForForeground(_ app: XCUIApplication) {
+        XCTAssertEqual(wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)]), .completed)
+    }
+
     /// One snapshot keeps slow reads and lets callers report a known terminal failure immediately.
     static func value(_ element: XCUIElement, equals expected: String, rejectingLabelPrefix: String? = nil, cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) {
         var lastObservation: (label: String, value: String?)?
@@ -236,9 +241,9 @@ enum UITestConditions {
     }
 }
 
+@MainActor
 extension XCUIElement {
     /// Shares the completion-based existence policy with callers using a fluent element query.
-    @MainActor
     func waitForAppearance() -> Bool {
         UITestConditions.exists(self)
     }

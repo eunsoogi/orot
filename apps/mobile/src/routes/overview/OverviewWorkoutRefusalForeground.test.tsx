@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/overviewDatabase';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
@@ -102,7 +102,7 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
   },
 );
 
-test.each(['settled', 'busy'] as const)(
+test.each(['settled', 'busy', 'busy-retry'] as const)(
   'retains the ordinary chart and settles the current workout across returns [%s]',
   async initial => {
     const lane = await setup();
@@ -138,16 +138,17 @@ test.each(['settled', 'busy'] as const)(
       });
       return 'published';
     });
-    if (initial === 'busy')
+    const busy = initial !== 'settled';
+    if (busy)
       lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => ({
         ...resultFor(q),
         status: 'unavailable',
         reason: 'busy',
       }));
-    const expectedReads = 1;
+    let expectedReads = 1;
     const view = await render(panel(true));
     try {
-      if (initial === 'busy') {
+      if (busy) {
         expect(
           await screen.findByTestId('overview-workout-heart-rate-result'),
         ).toHaveTextContent(transient);
@@ -162,7 +163,7 @@ test.each(['settled', 'busy'] as const)(
         app.move('active');
         lane.transition('active');
       });
-      const expectedWorkout = initial === 'busy' ? transient : '120 BPM';
+      let expectedWorkout = busy ? transient : '120 BPM';
       expect(
         screen.getByTestId('overview-workout-heart-rate-result'),
       ).toHaveTextContent(expectedWorkout);
@@ -171,6 +172,17 @@ test.each(['settled', 'busy'] as const)(
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         expectedReads,
       );
+      // The return keeps the one offered Retry; only pressing it reads again.
+      expect(
+        screen.queryAllByTestId('overview-metric-load-retry'),
+      ).toHaveLength(busy ? 1 : 0);
+      if (initial === 'busy-retry') {
+        await fireEvent.press(retryButton()!);
+        expect(await screen.findByText('120 BPM')).toBeVisible();
+        expect(retryButton()).toBeNull();
+        expectedWorkout = '120 BPM';
+        expectedReads = 2;
+      }
 
       await view.rerender(panel(false));
       await view.rerender(panel(true));

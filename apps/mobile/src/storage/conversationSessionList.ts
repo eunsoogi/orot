@@ -2,6 +2,17 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationArtifactTitles } from './conversationSessionTitles';
+import { treatmentSessionPrefix } from './treatmentSessionIdentity';
+
+/** A session History may list, for `conversation_artifact_sessions s` joined
+ * to the current generation. The activity index stores only these sessions,
+ * so its row count is the number of listed conversations. */
+export const listableConversationSession = `s.hidden = 0 AND typeof(s.id) = 'text' AND length(s.id) > 0
+       AND s.id NOT LIKE '${treatmentSessionPrefix}%'
+       AND typeof(s.version) = 'integer' AND s.version BETWEEN 0 AND 9007199254740991`;
+const listableSessions = `SELECT s.id FROM conversation_artifact_sessions s
+       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+       WHERE ${listableConversationSession}`;
 
 /** Every row that can make a session visible in History, with its time.
  * `scope` limits each source to a set of session ids (an SQL list operand).
@@ -53,6 +64,11 @@ const questionIdColumns: Partial<
   conversation_completions: ['request_id', 'message_id'],
 };
 
+const totalTriggers = [
+  'conversation_session_list_total_insert',
+  'conversation_session_list_total_delete',
+] as const;
+
 function triggerDefinitions() {
   const triggers: string[] = [];
   const short = (table: string) => table.replace(/^conversation_/u, '');
@@ -80,7 +96,23 @@ function triggerDefinitions() {
     `CREATE TRIGGER conversation_session_list_session_delete AFTER DELETE ON conversation_artifact_sessions BEGIN ${mark('OLD.id')} END`,
     `CREATE TRIGGER conversation_session_list_generation_update AFTER UPDATE ON conversation_artifact_generation BEGIN ${markWhere('SELECT id AS session_id FROM conversation_artifact_sessions')} END`,
   );
+  // Keep the listed total beside the index, so the first page never counts it.
+  triggers.push(
+    `CREATE TRIGGER ${totalTriggers[0]} AFTER INSERT ON conversation_session_list BEGIN UPDATE conversation_session_list_total SET listed = listed + 1 WHERE singleton = 1; END`,
+    `CREATE TRIGGER ${totalTriggers[1]} AFTER DELETE ON conversation_session_list BEGIN UPDATE conversation_session_list_total SET listed = listed - 1 WHERE singleton = 1; END`,
+  );
   return triggers;
+}
+
+/** Bring the index and its total in line once, for a new or earlier file. An
+ * earlier index also held sessions History does not list. */
+async function installSessionTotal(tx: SqlExecutor) {
+  await tx.execute(
+    `DELETE FROM conversation_session_list WHERE session_id NOT IN (${listableSessions})`,
+  );
+  await tx.execute(
+    'INSERT OR REPLACE INTO conversation_session_list_total (singleton, listed) SELECT 1, count(*) FROM conversation_session_list',
+  );
 }
 
 /** A per-session History record: last activity only, never private text.
@@ -88,11 +120,23 @@ function triggerDefinitions() {
  * Every write that can change a session's eligibility or time marks it pending
  * in the same statement. History reads settled records from the time index and
  * computes pending sessions from their rows, so the list equals the aggregate
- * at every commit. Each listing settles one bounded batch in its own short
- * transaction; an interrupted batch leaves its sessions pending and repeats. */
-export async function setupConversationSessionList(tx: SqlExecutor) {
+ * at every commit. Installation settles one bounded batch and background
+ * maintenance settles later writes (`useRecentOrdinaryIndexMaintenance`), so
+ * the live query covers only recently used sessions and listing never writes. */
+export async function setupConversationSessionList(
+  tx: SqlExecutor,
+  options?: { settleOnInstall: boolean },
+) {
   const existing = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_session_list'",
+  );
+  const counted = await tx.execute(
+    "SELECT count(*) AS n FROM sqlite_master WHERE name IN ('conversation_session_list_total', ?, ?)",
+    [...totalTriggers],
+  );
+  const install = !existing.rows.length || counted.rows[0]?.n !== 3;
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS conversation_session_list_total (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), listed INTEGER NOT NULL)',
   );
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_session_list_pending (session_id TEXT PRIMARY KEY NOT NULL) WITHOUT ROWID',
@@ -110,10 +154,13 @@ export async function setupConversationSessionList(tx: SqlExecutor) {
     );
   for (const sql of triggerDefinitions())
     await replaceTriggerDefinition(tx, sql);
+  if (install) await installSessionTotal(tx);
   await setupConversationArtifactTitles(tx);
+  if (install && options?.settleOnInstall)
+    await settlePendingSessions(tx, settleBatch);
 }
 
-// Large enough that a typical history settles in one listing after an upgrade,
+// Large enough that a typical history settles in one setup after an upgrade,
 // small enough to keep each write transaction short.
 const settleBatch = 500;
 
@@ -124,32 +171,52 @@ export async function settleConversationSessionList(
 ) {
   let remaining = false;
   await database.transaction(async tx => {
-    const pending = await tx.execute(
-      'SELECT session_id FROM conversation_session_list_pending ORDER BY session_id LIMIT ?',
-      [limit + 1],
-    );
-    remaining = pending.rows.length > limit;
-    const ids = JSON.stringify(
-      pending.rows.slice(0, limit).map(row => row.session_id),
-    );
-    if (ids === '[]') return;
-    const scope = '(SELECT value FROM json_each(?))';
-    await tx.execute(
-      `DELETE FROM conversation_session_list WHERE session_id IN ${scope}`,
-      [ids],
-    );
-    const params = Array.from({ length: 7 }, () => ids);
-    await tx.execute(
-      `INSERT INTO conversation_session_list (session_id, updated_at)
-       SELECT a.session_id, MAX(a.created_at) FROM (${conversationSessionActivity(scope)}) a
-       WHERE ${canonicalActivityTime('a.created_at')}
-       GROUP BY a.session_id`,
-      params,
-    );
-    await tx.execute(
-      `DELETE FROM conversation_session_list_pending WHERE session_id IN ${scope}`,
-      [ids],
-    );
+    remaining = await settlePendingSessions(tx, limit);
   });
   return remaining;
+}
+
+async function settlePendingSessions(tx: SqlExecutor, limit: number) {
+  const pending = await tx.execute(
+    'SELECT session_id FROM conversation_session_list_pending ORDER BY session_id LIMIT ?',
+    [limit + 1],
+  );
+  const remaining = pending.rows.length > limit;
+  // Nothing to settle writes nothing, so idle maintenance stays read-only.
+  const ids = JSON.stringify(
+    pending.rows.slice(0, limit).map(row => row.session_id),
+  );
+  if (ids === '[]') return false;
+  const scope = '(SELECT value FROM json_each(?))';
+  await tx.execute(
+    `DELETE FROM conversation_session_list WHERE session_id IN ${scope}`,
+    [ids],
+  );
+  const params = Array.from({ length: 8 }, () => ids);
+  await tx.execute(
+    `INSERT INTO conversation_session_list (session_id, updated_at)
+       SELECT a.session_id, MAX(a.created_at) FROM (${conversationSessionActivity(scope)}) a
+       WHERE ${canonicalActivityTime('a.created_at')}
+         AND a.session_id IN (${listableSessions} AND s.id IN ${scope})
+       GROUP BY a.session_id`,
+    params,
+  );
+  await tx.execute(
+    `DELETE FROM conversation_session_list_pending WHERE session_id IN ${scope}`,
+    [ids],
+  );
+  return remaining;
+}
+
+export const conversationSessionListPending =
+  'conversation_session_list_pending';
+/** One short background step; true once no written session is left. */
+export async function advanceConversationSessionList(
+  tx: SqlExecutor,
+  current: () => boolean,
+) {
+  const remaining = await settlePendingSessions(tx, 64);
+  // The owner can retire while the step runs; roll its batch back.
+  if (!current()) throw new Error('Conversation list owner changed.');
+  return !remaining;
 }

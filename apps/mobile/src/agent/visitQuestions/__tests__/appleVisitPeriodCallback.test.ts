@@ -14,6 +14,12 @@ import {
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
+test('Visit uses the shared bounded health definition before native adaptation', () => {
+  expect(healthContextToolDefinition('visit')).toEqual(
+    healthContextToolDefinition('disease'),
+  );
+});
+
 test.each(appleVisitPeriodCases)(
   'Visit native period callback: %s',
   async (_name, apple, args, parsedPeriod) => {

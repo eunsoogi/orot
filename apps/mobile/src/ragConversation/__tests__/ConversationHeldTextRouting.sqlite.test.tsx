@@ -130,7 +130,6 @@ test.each([
       }),
       selectedAi: async () => selected,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
       sendRagMessage: ordinary,
       loadSavedVisitQuestions: jest.fn(),
     });
@@ -208,6 +207,7 @@ test.each([
               name: 'propose_conversation_template',
               arguments: {
                 intent: mode === 'typed' ? 'visit-questions' : 'ordinary',
+                urgency: 'not-urgent',
               },
             },
           ],
