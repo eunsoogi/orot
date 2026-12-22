@@ -60,6 +60,14 @@ final class HostVoiceWire: RealtimeVoiceSocketTask {
         waiting.forEach { $0(nil) }
     }
 
+    /// Confirm the oldest open writes one at a time and keep the later ones open.
+    func confirmWrites(_ count: Int) {
+        for _ in 0 ..< count where !held.isEmpty {
+            held.removeFirst()(nil)
+            Self.drain()
+        }
+    }
+
     func deliver(_ event: [String: Any]) {
         guard let receive = input, let bytes = try? JSONSerialization.data(withJSONObject: event) else { return }
         input = nil
@@ -209,6 +217,19 @@ final class HostVoiceCall {
         transport.settleBridge(callId: "call", challenge: challenge, exact: output) { accepted = $0 }
         HostVoiceWire.drain()
         return accepted
+    }
+
+    func mute() {
+        try? call.pause("call")
+        HostVoiceWire.drain()
+    }
+
+    /// Lift the mute and let the service acknowledge exactly that command.
+    func unmute() {
+        call.resume("call") { _ in }
+        HostVoiceWire.drain()
+        let command = wire.frames.last { $0["type"] as? String == "session.input_audio.unmute" }?["event_id"] as? String
+        wire.deliver(["type": "session.input_audio.unmuted", "event_id": event(), "client_event_id": command ?? ""])
     }
 
     func stop() {
