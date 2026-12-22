@@ -1,11 +1,12 @@
 import { t } from '../../i18n';
 import { useEffect, useRef } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { providerSettingsStyles } from '../../layout/providerSettingsPresentation';
 import { appColors } from '../../layout/appColors';
 import { providerSelectionText as copy } from './text';
 import type { ChatGPTAccountSetup } from './types';
+import { presentConfirmation } from '../../ui/confirmDialog';
 
 /** Confirmation captures its target but rechecks live state before credential removal. */
 export function AccountConnectionActions({
@@ -51,7 +52,7 @@ export function AccountConnectionActions({
         latest.onSignOut(id);
       }
     };
-    Alert.alert(
+    presentConfirmation(
       copy.chatGPTSignOutAccount(index + 1),
       t('modelSettings.logoutConfirmation'),
       [
