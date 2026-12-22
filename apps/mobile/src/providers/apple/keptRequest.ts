@@ -13,6 +13,7 @@ import {
   responseExample,
   responseFormatLines,
   withoutLongLists,
+  withoutUnused,
   withShortTexts,
 } from './responseFormatText';
 import type { AppleNativeRequest } from './schema';
@@ -52,6 +53,7 @@ const formatChange =
  * and what is new. The recorded request stays the complete one. */
 export function keptAnswer(
   request: LanguageModelRequest,
+  unusedReplyFields: readonly string[] = [],
 ): KeptAnswer | undefined {
   const prefix = request.conversationPrefix;
   if (!prefix || !request.responseFormat || request.toolChoice === 'required')
@@ -83,7 +85,7 @@ export function keptAnswer(
       return {
         ...wire,
         nativeResponseSchema: answerOrLookup(
-          schema,
+          withoutUnused(schema, unusedReplyFields),
           request.toolChoice === 'none' ? [] : wire.nativeTools,
         ),
         // The prompt already has the lookup and its result as text.

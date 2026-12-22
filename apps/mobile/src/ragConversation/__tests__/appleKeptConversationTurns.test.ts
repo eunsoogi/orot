@@ -65,6 +65,11 @@ test('the app keeps one session over a conversation and every small request of a
         sessions.add(answer.kept!.session);
         expect(answer.kept!.history).toHaveLength(scenario.liveTurn! - 1);
         expect(answer.prompt).toContain(scenario.question);
+        // None of these messages holds a sentence the app could remember, so the
+        // answer cannot spend time on that field.
+        expect(JSON.stringify(answer.nativeResponseSchema)).not.toContain(
+          'authoredMemorySpan',
+        );
         if (scenario.liveTurn! > 1)
           expect(payloads.filter(wire => wire.keptAside)).toHaveLength(3);
       }

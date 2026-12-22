@@ -104,7 +104,17 @@ import Foundation
             do {
                 return try await attempt(watched: snapshot != nil)
             } catch is AppleStreamSilence.Expired {
+                try await waitUntilIdle()
                 return try await attempt(watched: false)
+            }
+        }
+
+        /// The SDK can report a stopped answer before its session accepts the next request.
+        private func waitUntilIdle(_ limit: Duration = .seconds(3)) async throws {
+            let end = ContinuousClock.now + limit
+            while session.isResponding {
+                guard ContinuousClock.now < end else { throw Self.unavailable() }
+                try await Task.sleep(for: .milliseconds(20))
             }
         }
 

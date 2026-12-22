@@ -164,6 +164,28 @@ test('evidence that overflows the session is read in a smaller one', async () =>
   expect(lean!.prompt).toBe(full!.prompt);
 });
 
+test('a session that stays busy after a stopped answer is replaced once', async () => {
+  const kept = await afterFirstTurn();
+  const busy = failure('KEPT_SESSION_UNAVAILABLE');
+  const request = conversationRequest([first], second.question);
+  // Part of the stopped answer was already shown; the new one replaces it.
+  const shown = ['{"text":"part"}'];
+  const packets = await kept.stream(request, shown, busy, reply(second.answer));
+  expect(packets.at(-1)).toMatchObject({
+    type: 'completed',
+    response: { structuredOutput: { text: second.answer } },
+  });
+  expect(kept.sessions()).toEqual(['session-1', 'session-1', 'session-2']);
+  // A second failure ends the request, so the app is never left waiting.
+  const failed = await kept.stream(
+    conversationRequest([first, second], 'third question'),
+    shown,
+    busy,
+    busy,
+  );
+  expect(failed.at(-1)).toMatchObject({ type: 'error', code: busy.code });
+});
+
 test('another conversation never reads this one', async () => {
   const kept = await afterFirstTurn();
   kept.select('conversation-2');

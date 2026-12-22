@@ -107,7 +107,12 @@ export function keptConversation() {
   let snapshots: readonly string[] = [];
   async function* stream(wire: AppleNativeRequest) {
     for (const text of snapshots) yield { type: 'snapshot' as const, text };
-    yield { type: 'completed' as const, response: await generate(wire) };
+    try {
+      yield { type: 'completed' as const, response: await generate(wire) };
+    } catch (error) {
+      const { code, message } = error as { code: string; message: string };
+      yield { type: 'error' as const, code, message };
+    }
   }
   const bridge = keepAppleConversation(
     {
@@ -121,6 +126,13 @@ export function keptConversation() {
     { generate, stream, release },
     () => `session-${++ids}`,
   );
+  const script = (outcomes: readonly (LanguageModelResponse | Error)[]) => {
+    for (const outcome of outcomes)
+      next.push(async () => {
+        if (outcome instanceof Error) throw outcome;
+        return outcome;
+      });
+  };
   return {
     bridge,
     wires,
@@ -132,11 +144,7 @@ export function keptConversation() {
       request: LanguageModelRequest,
       ...outcomes: (LanguageModelResponse | Error)[]
     ) {
-      for (const outcome of outcomes)
-        next.push(async () => {
-          if (outcome instanceof Error) throw outcome;
-          return outcome;
-        });
+      script(outcomes);
       return bridge.generate(request, 'request', undefined, {
         id: conversation,
       });
@@ -149,10 +157,10 @@ export function keptConversation() {
     async stream(
       request: LanguageModelRequest,
       texts: readonly string[],
-      outcome: LanguageModelResponse,
+      ...outcomes: (LanguageModelResponse | Error)[]
     ) {
       snapshots = texts;
-      next.push(async () => outcome);
+      script(outcomes);
       const received = [];
       const invocation = { id: conversation };
       for await (const packet of bridge.stream(
@@ -167,9 +175,7 @@ export function keptConversation() {
       return received;
     },
     /** The next native reply, for a request made through `bridge`. */
-    script(outcome: LanguageModelResponse) {
-      next.push(async () => outcome);
-    },
+    script: (outcome: LanguageModelResponse) => script([outcome]),
     sessions: () => wires.map(wire => wire.kept?.session ?? wire.keptAside),
     /** Every word the native session was given for one request. */
     read: (index: number) => JSON.stringify(wires[index]),

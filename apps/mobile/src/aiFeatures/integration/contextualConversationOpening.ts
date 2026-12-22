@@ -73,7 +73,7 @@ export function startContextualConversationOpening(input: {
       provider: forLiveConversation(
         input.selected.provider,
         input.observer.retentionSession,
-        true,
+        { aside: true },
       ),
       ...(input.reportOutput === true
         ? {

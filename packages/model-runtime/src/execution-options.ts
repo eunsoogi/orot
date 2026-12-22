@@ -10,6 +10,9 @@ export interface ConversationInvocation {
   /** A small request beside the turn, such as a template choice. It has no earlier
    * dialogue, and its reply never becomes part of the conversation. */
   readonly aside?: true;
+  /** Optional reply fields whose value this turn's validation would always discard.
+   * An adapter may leave them out of guided output. */
+  readonly unusedReplyFields?: readonly string[];
 }
 
 export interface LiveConversationOwner {

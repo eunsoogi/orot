@@ -64,7 +64,7 @@ export function keepAppleConversation(
 
   function answer(
     request: LanguageModelRequest,
-    conversation: string,
+    conversation: AppleConversationInvocation,
     window?: number,
     lean = false,
   ): KeptAttempt | undefined {
@@ -76,21 +76,29 @@ export function keepAppleConversation(
     return attempt;
   }
 
-  /** Large evidence can overflow a session that also holds the instructions of
-   * small tasks. One rebuild without them asks the same question again. */
-  const overflowed = ({ canShrink }: KeptAttempt, code: string) =>
-    canShrink && code === 'CONTEXT_LIMIT_EXCEEDED';
+  /** Ask the same question once more in a new, smaller session. Large evidence can
+   * overflow one that also holds the instructions of small tasks, and a stopped
+   * answer can leave the session busy. */
+  const needsNewSession = (
+    { canShrink }: KeptAttempt,
+    code: string,
+    shown = false,
+  ) =>
+    code === 'KEPT_SESSION_UNAVAILABLE' ||
+    (canShrink && !shown && code === 'CONTEXT_LIMIT_EXCEEDED');
 
   function release() {
     kept.drop();
     native.release();
   }
 
-  /** False when the caller should ask once more in a smaller session. */
+  /** False when the caller should ask once more in a smaller session, which a
+   * `last` attempt never asks for. */
   async function* streamed(
     attempt: KeptAttempt,
     requestId: string,
     cancel?: () => void,
+    last = false,
   ): AsyncGenerator<AppleNativeStreamPacket, boolean> {
     let outcome: LanguageModelResponse | 'stopped' | undefined = 'stopped';
     let shown = false;
@@ -114,8 +122,8 @@ export function keepAppleConversation(
           if (packet.type === 'error') outcome = undefined;
           if (
             packet.type === 'error' &&
-            !shown &&
-            overflowed(attempt, packet.code)
+            !last &&
+            needsNewSession(attempt, packet.code, shown)
           )
             return false;
           yield packet;
@@ -144,7 +152,7 @@ export function keepAppleConversation(
           (await aside(request, requestId, conversation)) ?? (await plain())
         );
       for (const lean of [false, true]) {
-        const attempt = answer(request, conversation.id, window, lean);
+        const attempt = answer(request, conversation, window, lean);
         if (!attempt) break;
         try {
           const response = readLookup(
@@ -156,7 +164,7 @@ export function keepAppleConversation(
         } catch (error) {
           const code = codeOf(error);
           attempt.settle(code.endsWith('CANCELLED') ? 'stopped' : undefined);
-          if (!overflowed(attempt, code)) throw error;
+          if (lean || !needsNewSession(attempt, code)) throw error;
         }
       }
       return plain();
@@ -170,11 +178,11 @@ export function keepAppleConversation(
         if (!response) return yield* plain();
         return yield { type: 'completed', response };
       }
-      const attempt = answer(request, conversation.id, window);
+      const attempt = answer(request, conversation, window);
       if (!attempt) return yield* plain();
       if (yield* streamed(attempt, requestId, cancel)) return;
-      const smaller = answer(request, conversation.id, window, true)!;
-      yield* streamed(smaller, requestId, cancel);
+      const smaller = answer(request, conversation, window, true)!;
+      yield* streamed(smaller, requestId, cancel, true);
     },
     releaseConversation: release,
   };

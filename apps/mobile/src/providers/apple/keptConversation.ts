@@ -1,4 +1,5 @@
 import type {
+  ConversationInvocation,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
@@ -67,11 +68,11 @@ export function createKeptConversation(newSession: () => string) {
     },
     answer(
       request: LanguageModelRequest,
-      conversation: string,
+      { id: conversation, unusedReplyFields }: ConversationInvocation,
       /** Rebuild with only what an answer needs, after the window was full. */
       lean = false,
     ): KeptAttempt | undefined {
-      const parts = keptAnswer(request);
+      const parts = keptAnswer(request, unusedReplyFields);
       const lookup = request.messages.some(m => m.role === 'tool');
       if (!parts) {
         // Such as a correction: its reply never enters the kept session.

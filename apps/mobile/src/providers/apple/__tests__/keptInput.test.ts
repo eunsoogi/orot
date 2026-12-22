@@ -3,6 +3,7 @@ import {
   responseFormatLines,
   withoutLongLists,
   withShortTexts,
+  withoutUnused,
 } from '../responseFormatText';
 import type { AppleNativeSchema } from '../schema-types';
 
@@ -74,6 +75,10 @@ test('the format text is short and bounds only what is not the answer', () => {
     ],
   };
   const short = withShortTexts(withoutLongLists(schema));
+  // Only an optional field can be unused; the reply itself always stays.
+  expect(withoutUnused(short, ['note', 'answer'])).toMatchObject({
+    properties: [{ name: 'answer' }, { name: 'layout' }],
+  });
   expect(short).toMatchObject({
     properties: [
       { schema: { kind: 'string' } },

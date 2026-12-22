@@ -28,6 +28,29 @@ export function withoutLongLists(schema: AppleNativeSchema): AppleNativeSchema {
   };
 }
 
+/** Leave out optional fields that this turn cannot use. The local model otherwise
+ * often fills them, and every extra token delays the answer. */
+export function withoutUnused(
+  schema: AppleNativeSchema,
+  unused: readonly string[],
+): AppleNativeSchema {
+  if (schema.kind === 'union')
+    return {
+      ...schema,
+      choices: schema.choices.map(choice => withoutUnused(choice, unused)),
+    };
+  if (schema.kind !== 'object') return schema;
+  return {
+    ...schema,
+    properties: schema.properties
+      .filter(({ name, optional }) => !(optional && unused.includes(name)))
+      .map(property => ({
+        ...property,
+        schema: withoutUnused(property.schema, unused),
+      })),
+  };
+}
+
 /** Bound the texts a reply does not show as its answer: optional fields and, with
  * `all`, lookup arguments. The local model can otherwise extend one of them until
  * the window is full. The required answer text keeps its own length. */

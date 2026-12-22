@@ -1,4 +1,7 @@
-import { validateReplyPreferenceSpan } from '../authoredReplyPreferenceSpan';
+import {
+  unusedMemoryFields,
+  validateReplyPreferenceSpan,
+} from '../authoredReplyPreferenceSpan';
 import { conversationTaskV25 as ragConversationTask } from '../task';
 import { restoreConversationTask } from '../conversationTaskVersions';
 
@@ -46,6 +49,17 @@ test('only the new ordinary contract asks the model to choose an exact authored 
     status: 'valid',
     value: { ...answer, replyPreferenceSpan: authored },
   });
+});
+
+test('the memory field is unused only when no sentence could be kept', () => {
+  expect(unusedMemoryFields(current)).toEqual([]);
+  expect(unusedMemoryFields('고마워요. 매일 일기를 써요.')).toEqual([]);
+  for (const message of [
+    '오늘도 고마워요. 좋은 저녁 보내세요.',
+    'Do not remember this. ' + authored,
+    authored,
+  ])
+    expect(unusedMemoryFields(message)).toEqual(['authoredMemorySpan']);
 });
 
 test.each([

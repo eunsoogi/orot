@@ -65,6 +65,18 @@ export function validateAuthoredRoutineSpan(
     : undefined;
 }
 
+/** The memory field of a live reply is useful only when a sentence of the current
+ * message passes one of the two fences above; validation drops everything else. */
+export function unusedMemoryFields(current: string): readonly string[] {
+  return authoredMemorySegments(current).some(
+    segment =>
+      validateReplyPreferenceSpan(current, segment) ||
+      validateAuthoredRoutineSpan(current, segment),
+  )
+    ? []
+    : ['authoredMemorySpan'];
+}
+
 function eligible(
   input: TaskResponderInput,
   allowAuthoredPossibilities: boolean,
