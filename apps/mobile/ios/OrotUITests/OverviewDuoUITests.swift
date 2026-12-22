@@ -228,7 +228,8 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             } else {
                 // The inline Visit action can request inference. Reveal it, but test Back via read-only History.
                 XCTAssertNotNil(FormUITestConditions.reveal(action, in: app, scroll: homeScroll,
-                                                            towardTop: true, requireHittable: false, keyboardMayBeVisible: false))
+                                                            towardTop: true, requireHittable: false, maximumScrollFraction: 0.7,
+                                                            keyboardMayBeVisible: false))
                 let history = UITestConditions.element(app, "conversation-composer-history")
                 XCTAssertTrue(history.exists && history.isHittable)
                 history.tap()

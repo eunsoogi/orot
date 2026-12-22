@@ -98,25 +98,32 @@ test('research built on research, and on a kept summary, stays as well', () =>
   ));
 
 test.each([
-  ['the result', 'DELETE FROM research_artifacts WHERE id = 1'],
+  [
+    'the result',
+    'DELETE FROM research_artifacts WHERE id = 1',
+    ['report', 'chat', 'built-summary'] as const,
+  ],
   [
     'its conversation',
     "DELETE FROM conversation_artifact_sessions WHERE id = 'selected'",
+    ['built-summary'] as const,
   ],
-  ['all data', ''],
-])('deleting %s still removes kept research and its reports', (_, sql) =>
-  withSavedReports(
-    async f => {
-      await saveResearch(f);
-      await deleteInApp(f);
-    },
-    async opened => {
-      await expectShown(opened);
-      if (sql) await opened.database.execute(sql);
-      else await opened.repository.deleteAllLocalData();
-      await expectRemoved(opened);
-    },
-  ),
+  ['all data', '', [] as const],
+])(
+  'deleting %s still removes kept research, not what was built elsewhere',
+  (_, sql, kept) =>
+    withSavedReports(
+      async f => {
+        await saveResearch(f);
+        await deleteInApp(f);
+      },
+      async opened => {
+        await expectShown(opened);
+        if (sql) await opened.database.execute(sql);
+        else await opened.repository.deleteAllLocalData();
+        await expectRemoved(opened, kept);
+      },
+    ),
 );
 
 test('a deletion that has only started stops running work and closes nothing', () =>
@@ -155,7 +162,10 @@ test('research deleted by the earlier rule is not brought back', () =>
       await saveResearch(f);
       await f.db.execute(`DROP TRIGGER ${name}`);
       await f.db.execute(
+        // That build removed what was built on the research along with it.
         `CREATE TRIGGER ${name} AFTER DELETE ON health_observations BEGIN
+        DELETE FROM conversation_artifacts WHERE id IN ('report', 'chat');
+        DELETE FROM symptom_summary_runs WHERE id = 'built-summary';
         DELETE FROM research_artifacts WHERE id IN (SELECT artifact_id FROM research_artifact_sources WHERE record_id = OLD.id); END`,
       );
       await deleteInApp(f);

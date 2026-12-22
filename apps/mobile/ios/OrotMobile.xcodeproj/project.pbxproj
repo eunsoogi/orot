@@ -564,6 +564,8 @@
 		E19800000000000000000001 /* ExportDismissalGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19800000000000000000003 /* ExportDismissalGeometry.swift */; };
 		E19800000000000000000002 /* ExportDismissalGeometryRegression.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19800000000000000000004 /* ExportDismissalGeometryRegression.swift */; };
 		A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */; };
+		AF7DF4E9BC7B79466124E2A1 /* OverviewSleepCardUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF7DF4E9BC7B79466124E2A2 /* OverviewSleepCardUITestConditions.swift */; };
+		C27E51B09A3D4F6E8810D7A1 /* AccessibilityReadingOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27E51B09A3D4F6E8810D7A2 /* AccessibilityReadingOrder.swift */; };
 		12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */; };
 		C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */; };
 		FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */; };
@@ -940,6 +942,8 @@
 		193AB495711C4DDBB8F3E62D /* NavigationWindowGeometryUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationWindowGeometryUITestConditions.swift; sourceTree = "<group>"; };
 		CA48CD63B8574397A72A3267 /* NavigationGeometryReservedRegionMatcher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationGeometryReservedRegionMatcher.swift; sourceTree = "<group>"; };
 		A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewMetricGeometryConditions.swift; sourceTree = "<group>"; };
+		AF7DF4E9BC7B79466124E2A2 /* OverviewSleepCardUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewSleepCardUITestConditions.swift; sourceTree = "<group>"; };
+		C27E51B09A3D4F6E8810D7A2 /* AccessibilityReadingOrder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccessibilityReadingOrder.swift; sourceTree = "<group>"; };
 		12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewArtifactDuoUITests.swift; sourceTree = "<group>"; };
 		C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewUpgradeColdLaunchUITests.swift; sourceTree = "<group>"; };
 		FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewDuoUITests.swift; sourceTree = "<group>"; };
@@ -1916,6 +1920,8 @@
 				0C20146D22E149099440AF51 /* OverviewWidgetDragUITestConditions.swift */,
 				1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */,
 				A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */,
+				AF7DF4E9BC7B79466124E2A2 /* OverviewSleepCardUITestConditions.swift */,
+				C27E51B09A3D4F6E8810D7A2 /* AccessibilityReadingOrder.swift */,
 				D4687A5C9F8E4A2B913C7602 /* OverviewMetricScrollGeometry.swift */,
 				D3FBD4A586A2465C82F30711 /* OverviewMetricScrollUITestConditions.swift */,
 				0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */,
@@ -2781,6 +2787,8 @@
 				F317BE9946364EEDAA916815 /* OverviewWidgetDragUITestConditions.swift in Sources */,
 				195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */,
 				A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */,
+				AF7DF4E9BC7B79466124E2A1 /* OverviewSleepCardUITestConditions.swift in Sources */,
+				C27E51B09A3D4F6E8810D7A1 /* AccessibilityReadingOrder.swift in Sources */,
 				F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */,
 				7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */,
 				62B49085F1DB7E53E1921644 /* ConversationSourceReturnUITests.swift in Sources */,

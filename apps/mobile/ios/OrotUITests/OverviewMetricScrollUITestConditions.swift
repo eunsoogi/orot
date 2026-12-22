@@ -3,7 +3,41 @@ import XCTest
 /// Keep Home's metric-card reveal separate from activation and checkbox state changes.
 @MainActor
 enum OverviewMetricScrollUITestConditions {
-    /// Reveal a noninteractive accessibility card with the Home scroll instead of tapping through navigation.
+    /// A card is a plain container without an accessible element of its own, and an empty reading leaves nothing under
+    /// its centre. Touch reaches its heading summary and reorder grip, which stay together at the top of every card.
+    private static func touchTargets(of card: XCUIElement, in app: XCUIApplication) -> [XCUIElement] {
+        let identifiers = card.identifier == "overview-heart-panel"
+            ? ["overview-widget-drag-heartRate"]
+            : ["overview-metric-summary-sleep", "overview-widget-drag-sleep"]
+        return identifiers.map { UITestConditions.element(app, $0) }
+    }
+
+    /// Containment proves placement only; also require each touch target to win native hit testing inside its card.
+    private static func assertTouchTargets(of card: XCUIElement, in app: XCUIApplication, viewport: CGRect) {
+        let cardFrame = card.frame
+        let targets = touchTargets(of: card, in: app)
+        let reachable = targets.allSatisfy {
+            $0.exists && $0.isHittable && cardFrame.insetBy(dx: -1, dy: -1).contains($0.frame)
+        }
+        let overlays = ["conversation-floating-composer-overlay", "assistant-floating-identity", "navigation-action-bar-overlay"]
+        let state = ([card] + targets + overlays.map { UITestConditions.element(app, $0) }).map {
+            $0.exists ? "\($0.identifier) frame=\($0.frame) hittable=\($0.isHittable)" : "missing"
+        }.joined(separator: "\n")
+        XCTContext.runActivity(named: "Home card hit testing: \(card.identifier)") { activity in
+            let details = XCTAttachment(string: "viewport=\(viewport)\n\(state)")
+            details.name = "\(card.identifier)-hit-testing"
+            details.lifetime = .keepAlways
+            activity.add(details)
+            guard !reachable else { return }
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "\(card.identifier)-not-hittable"
+            screenshot.lifetime = .keepAlways
+            activity.add(screenshot)
+        }
+        XCTAssertTrue(reachable, state)
+    }
+
+    /// Reveal a Home card with the Home scroll instead of tapping through navigation, then require its touch targets.
     static func revealCard(
         _ card: XCUIElement,
         in app: XCUIApplication,
@@ -15,7 +49,8 @@ enum OverviewMetricScrollUITestConditions {
         XCTAssertTrue(UITestConditions.exists(scrollView))
         let containmentTolerance: CGFloat = 0.001
 
-        for attempt in 0 ... 8 {
+        // Largest text and landscape leave a short viewport above the composer, so use the shared form reveal's budget.
+        for attempt in 0 ... 16 {
             let applicationFrame = app.frame
             let window = app.windows.firstMatch
             guard window.exists else {
@@ -30,18 +65,16 @@ enum OverviewMetricScrollUITestConditions {
             let routeFrame = homeScroll.frame
             let scrollFrame = scrollView.frame
             let navigationFrame = navigationOcclusion.frame
-            guard let viewport = OverviewMetricScrollGeometry.unobscuredViewport(
+            // Home also floats the conversation composer above the tab bar; reuse the form boundary that excludes it.
+            let usableFrame = OverviewMetricScrollGeometry.unobscuredViewport(
                 application: applicationFrame,
                 window: windowFrame,
                 route: routeFrame,
                 scroll: scrollFrame,
                 navigationOcclusion: navigationFrame,
-            ),
-                let geometry = FormScrollGeometry(
-                    application: applicationFrame,
-                    scroll: viewport,
-                    keyboard: nil,
-                )
+            ).map { FormUITestConditions.unobstructedScrollFrame($0, target: card.exists ? card.frame : nil, in: app) }
+            guard let usableFrame,
+                  let geometry = FormScrollGeometry(application: applicationFrame, scroll: usableFrame, keyboard: nil)
             else {
                 XCTFail(
                     "The Home metric has no finite unobscured viewport: app=\(applicationFrame), " +
@@ -54,24 +87,27 @@ enum OverviewMetricScrollUITestConditions {
                 XCTFail("The Home metric card is missing: \(card.identifier)")
                 return
             }
-            let target = card.frame
-            guard FormScrollGeometry.valid(target) else {
+            let cardFrame = card.frame
+            guard FormScrollGeometry.valid(cardFrame) else {
                 XCTFail("The Home metric card has no finite frame: \(card.identifier)")
                 return
             }
+            // Keep full-card containment when it fits. A taller card must show all of its touch targets instead.
+            let exceedsViewportHeight = cardFrame.height > geometry.viewport.height + containmentTolerance
+            let target = exceedsViewportHeight
+                ? touchTargets(of: card, in: app).filter(\.exists).map(\.frame).reduce(CGRect.null) { $0.union($1) }
+                : cardFrame
+            guard FormScrollGeometry.valid(target) else {
+                XCTFail("The Home metric card has no measured touch target: \(card.identifier)")
+                return
+            }
             if OverviewMetricScrollGeometry.contains(target, in: geometry.viewport) {
+                assertTouchTargets(of: card, in: app, viewport: geometry.viewport)
                 return
             }
-            // Keep full-card containment when it fits; taller cards remain reachable through sequential scrolling.
-            let fitsHorizontally = target.minX >= geometry.viewport.minX - containmentTolerance &&
-                target.maxX <= geometry.viewport.maxX + containmentTolerance
-            let exceedsViewportHeight = target.height > geometry.viewport.height + containmentTolerance
-            if fitsHorizontally, exceedsViewportHeight, geometry.viewport.intersects(target), card.isHittable {
-                return
-            }
-            guard attempt < 8 else { break }
+            guard attempt < 16 else { break }
 
-            guard let horizontalPosition = geometry.horizontalPosition(outside: target) else {
+            guard let horizontalPosition = geometry.horizontalPosition(outside: cardFrame) else {
                 XCTFail("The Home metric has no measured scroll corridor outside \(card.identifier)")
                 return
             }
@@ -80,6 +116,7 @@ enum OverviewMetricScrollUITestConditions {
                 target: target,
                 towardTop: towardTop,
                 horizontalPosition: horizontalPosition,
+                maximumScrollFraction: 0.7,
             ) else {
                 XCTFail("The Home metric produced invalid measured scroll coordinates")
                 return
@@ -92,6 +129,7 @@ enum OverviewMetricScrollUITestConditions {
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
         }
 
+        assertTouchTargets(of: card, in: app, viewport: .null)
         XCTFail("The Home metric card did not become reachable inside its unobscured scroll viewport: \(card.identifier)")
     }
 
@@ -106,8 +144,7 @@ enum OverviewMetricScrollUITestConditions {
             let card = UITestConditions.element(app, identifier)
             XCTAssertTrue(card.waitForAppearance())
             revealCard(card, in: app, homeScroll: homeScroll, navigationOcclusion: navigation.toolbar)
-            XCTAssertTrue(card.exists && card.isHittable, identifier)
-            OverviewMetricGeometryConditions.captureCard(card, in: app, testCase: testCase)
+            OverviewSleepCardUITestConditions.captureCard(card, in: app, testCase: testCase)
             if navigation.toolbar.frame.height > navigation.toolbar.frame.width {
                 XCTAssertLessThanOrEqual(card.frame.maxX, navigation.toolbar.frame.minX + 1, identifier)
             }

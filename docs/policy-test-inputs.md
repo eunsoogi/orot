@@ -8,6 +8,7 @@
 
 | 테스트 | 입력 |
 | --- | --- |
+| `scripts/ci/tests/accessibility-reading-order.test.mjs` | `apps/mobile/ios/OrotUITests/AccessibilityReadingOrder.swift`, `apps/mobile/ios/OrotUITests/ConversationVisitPreparationUITests.swift` |
 | `scripts/ci/tests/ai-feature-disease-probe-entry.test.mjs` | `apps/mobile/e2e/aiFeatureVisitQuestionsProbeEntry.tsx`, `apps/mobile/e2e/aiFeatureVisitQuestionsSyntheticEvidence.ts` |
 | `scripts/ci/tests/app-switcher-real-screen.test.mjs` | `apps/mobile/ios/Navigation/**`, `apps/mobile/ios/OrotMobile/**` |
 | `scripts/ci/tests/appointment-viewport-geometry.test.mjs` | `apps/mobile/ios/OrotUITests/AppointmentViewportGeometry.swift` |
