@@ -16,8 +16,6 @@ export async function checkAppleTurnCounts(
   packing = native.counting(),
 ) {
   const { calls } = native.counting();
-  /** What each kept session read first, by session id. */
-  const bases = new Map<string, string>();
   for (const generation of generations) {
     const { usage } = generation;
     if (
@@ -39,8 +37,7 @@ export async function checkAppleTurnCounts(
       // A kept session receives only new input. Building it, or using it after
       // another model use, adds one request that reads the response format. No
       // request repeats the schema.
-      if (kept) bases.set(kept.session, kept.base);
-      const base = bases.get(kept?.session ?? keptAside!);
+      const base = native.keptBase(kept?.session ?? keptAside!);
       const sent = [prompt, ...(base ? [keptBasePrompt(base)] : [])];
       const counts = await counter.countPieces(
         sent.map(text => ({ kind: 'prompt', text })),

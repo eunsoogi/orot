@@ -222,6 +222,10 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
   return {
     module,
     source: (id: string) => sources.get(id),
+    /** What a kept session read first, also when an earlier turn built it. */
+    keptBase: (session: string) =>
+      [...sources.values()].find(({ wire }) => wire.kept?.session === session)
+        ?.wire.kept?.base,
     counting: () => ({ ...counting }),
     /** Bridge requests since the last call, in issue order. Their sources stay
      * only when the inputs are counted later. */
