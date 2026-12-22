@@ -1,8 +1,14 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
+const windows = {
+  녹음: 'conversation-recording-picker',
+  '생성된 자료': 'conversation-materials-window',
+  '건강 기록': 'conversation-health-window',
+} as const;
+
 /** The + menu releases its own modal before the selected reference sheet opens. */
 export async function openSource(
-  name: '녹음' | '생성된 자료',
+  name: keyof typeof windows,
   dismissPicker = false,
 ) {
   await fireEvent.press(screen.getByRole('button', { name: '첨부 항목 선택' }));
@@ -13,10 +19,7 @@ export async function openSource(
     await dismiss();
     await dismiss();
   });
-  const window =
-    name === '녹음'
-      ? 'conversation-recording-picker'
-      : 'conversation-materials-window';
+  const window = windows[name];
   const modal = await screen.findByTestId(window + '-sheet');
   expect(modal).toHaveProp('presentationStyle', 'pageSheet');
   expect(modal).toHaveProp('allowSwipeDismissal', true);

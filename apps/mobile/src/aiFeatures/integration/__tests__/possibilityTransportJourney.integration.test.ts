@@ -29,6 +29,7 @@ test.each([
   ['revised-tool-invalid-schema', 'synthetic-model-a'],
   ['revised-tool-transport', 'synthetic-model-a'],
   ['revised-tool-selection-changed', 'synthetic-model-b'],
+  ['revised-tool-unfinished-call', 'synthetic-model-a'],
   ['transport-final', 'synthetic-model-a'],
   ['native-malformed-final', 'synthetic-model-a'],
 ] as const)(
@@ -156,6 +157,19 @@ test.each([
         expect(failure).not.toHaveBeenCalled();
         return;
       }
+      if (mode === 'revised-tool-unfinished-call') {
+        assertPossibilityTransportFailure(result, false, report);
+        // The streamed call was only a preview: its tool never read the memory,
+        // no output returned to the model, and nothing was saved.
+        expect(data.loadMemoryRecords).not.toHaveBeenCalled();
+        expect(bridge.started).toHaveLength(3);
+        expect(JSON.stringify(bridge.started)).not.toMatch(
+          /function_call_output|기억 내용 1/,
+        );
+        expect(retain).not.toHaveBeenCalled();
+        expect(await artifacts.read('request')).toBeNull();
+        return;
+      }
       if (mode === 'transport-final' || mode === 'native-malformed-final') {
         assertPossibilityTransportFailure(
           result,
@@ -188,6 +202,7 @@ test.each([
         expect(bridge.started.map(({ request }) => request.model)).toEqual(
           Array(4).fill(modelId),
         );
+        expect(data.loadMemoryRecords).toHaveBeenCalledTimes(1);
         memory.assertScoped(bridge.started, f.authorize.mock.calls);
         expect(f.authorize).toHaveBeenCalled();
         expect(search).toHaveBeenCalledTimes(1);
