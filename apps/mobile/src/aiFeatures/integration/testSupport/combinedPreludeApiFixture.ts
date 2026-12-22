@@ -20,7 +20,12 @@ export function combinedPreludeApiFixture(
     claude ? 'anthropic-api' : 'gemini-api',
   )!;
   const name = 'propose_conversation_template';
-  const args = { intent: 'ordinary', opening, openingLayout: 'plain' };
+  const args = {
+    intent: 'ordinary',
+    urgency: 'not-urgent',
+    opening,
+    openingLayout: 'plain',
+  };
   const id = 'synthetic-tool';
   // The mounted composer can opt into a distinct main transport response.
   const final =

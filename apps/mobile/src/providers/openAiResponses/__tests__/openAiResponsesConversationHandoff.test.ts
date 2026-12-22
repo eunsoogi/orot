@@ -55,20 +55,20 @@ it('forwards exactly one authorized handoff before headers or visible output', a
   const allow = deferred<void>();
   const entered = deferred<void>();
   const release = deferred<void>();
-  const worker = create(
-    async function* (_request, _signal, onTransportDispatch) {
-      trace.push('start');
-      onTransportDispatch?.();
-      entered.resolve();
-      await release.promise;
-      yield { type: 'open' };
-      yield created;
-      yield delta;
-      yield completed;
-      yield { type: 'end' };
-    },
-  );
+  const worker = create(async function* (_request, _signal, options) {
+    trace.push('start');
+    expect(options?.watchedAnswer).toBe(true);
+    options?.onTransportDispatch?.();
+    entered.resolve();
+    await release.promise;
+    yield { type: 'open' };
+    yield created;
+    yield delta;
+    yield completed;
+    yield { type: 'end' };
+  });
   const pending = worker.generate(streamRequest, {
+    callSignal: new AbortController().signal,
     nativeHandoffFence: async () => {
       requested.resolve();
       await allow.promise;
@@ -132,8 +132,8 @@ it.each(['account', 'catalog'] as const)(
     const onTransportDispatch = jest.fn();
     const onResponseStarted = jest.fn();
     const worker = create(
-      async function* (_request, _signal, onDispatch) {
-        onDispatch?.();
+      async function* (_request, _signal, options) {
+        options?.onTransportDispatch?.();
         entered.resolve();
         await release.promise;
         yield { type: 'open' };

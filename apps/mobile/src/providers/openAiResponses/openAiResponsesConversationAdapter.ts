@@ -52,7 +52,7 @@ export function createOpenAiResponsesConversationProvider(
     const guarded: ApiHttpStreamTransport = async function* (
       outbound,
       signal,
-      onTransportDispatch,
+      options,
     ) {
       // Optional higher-level authorization is rechecked immediately before
       // native start. Keep the fence until the transport acknowledges launch.
@@ -63,11 +63,7 @@ export function createOpenAiResponsesConversationProvider(
           throw new ApiConnectionError('cancelled');
         // Forward observation to native start, not to fence acquisition or
         // the first packet. The inner adapter owns that dispatch boundary.
-        for await (const packet of streamTransport(
-          outbound,
-          signal,
-          onTransportDispatch,
-        )) {
+        for await (const packet of streamTransport(outbound, signal, options)) {
           fence?.dispose();
           fence = undefined;
           if (!isCurrent()) throw new ApiConnectionError('cancelled');

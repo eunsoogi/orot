@@ -49,6 +49,7 @@ export function mountableOpeningAppleProvider({
               name: 'propose_conversation_template',
               arguments: {
                 intent: 'ordinary',
+                urgency: 'not-urgent',
                 opening,
                 openingLayout: 'plain',
               },
