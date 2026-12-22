@@ -45,7 +45,8 @@ const mainOffers: Record<string, string> = {
   'composer plain': composer,
   'composer with search consent': `${reads} web literature ordinaryMemory statedMemory currentStatement`,
   'composer literature only': `${unnamed} literature ordinaryMemory statedMemory currentStatement`,
-  'composer prior statement': `${reads} ordinaryMemory priorStatement currentStatement`,
+  // An earlier statement no longer hides the history save on one model only.
+  'composer prior statement': `${reads} ordinaryMemory statedMemory priorStatement currentStatement`,
   'composer answer to save': `${composer} answer`,
   'composer daily report on screen': `${composer} dailyReport`,
   'composer health summary on screen': `${composer} healthSummary`,
@@ -73,7 +74,7 @@ const asKeys = (ids: readonly string[]) =>
     .sort((a, b) => order.indexOf(a) - order.indexOf(b))
     .join(' ');
 
-test('text and voice requests are offered the same tools as on main', async () => {
+test('text and voice requests are offered the reviewed tools', async () => {
   const offers = { ...(await textConversationOffers()), ...voiceCallOffers() };
   expect(Object.keys(offers).sort()).toEqual(Object.keys(mainOffers).sort());
   for (const [request, ids] of Object.entries(offers)) {
