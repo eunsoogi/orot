@@ -1,5 +1,4 @@
 import type { SqlExecutor } from '@orot/storage';
-import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
 import { assertConversationSourcesNotRemoved } from './conversationArtifactDependencies';
 import type { selectArchivedCitation } from './selectArchivedCitation';
 
@@ -16,7 +15,7 @@ export async function assertArchivedCitationOpens(
     ('savedReportDisplay' in source && source.savedReportDisplay === true);
   if (
     savedReport &&
-    !isPeriodSummarySource(source) &&
+    !('kind' in source && source.kind === 'health_context_period') &&
     'records' in source &&
     source.records.length
   )
