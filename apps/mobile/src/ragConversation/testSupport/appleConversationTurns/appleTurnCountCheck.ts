@@ -32,13 +32,14 @@ export async function checkAppleTurnCounts(
       : undefined;
     if (!source) throw new Error('Missing source for an SDK generation.');
     const actual = generation.nativeTokens;
-    const { kept, keptAside, prompt } = source.wire;
-    if (kept || keptAside) {
+    if (source.wire.kept || source.wire.keptAside) {
       // A kept session receives only new input. Building it, or using it after
       // another model use, adds one request that reads the response format. No
       // request repeats the schema.
-      const base = native.keptBase(kept?.session ?? keptAside!);
-      const sent = [prompt, ...(base ? [keptBasePrompt(base)] : [])];
+      const sent = source.wires.flatMap(({ kept, keptAside, prompt }) => {
+        const base = native.keptBase(kept?.session ?? keptAside!);
+        return [prompt, ...(base ? [keptBasePrompt(base)] : [])];
+      });
       const counts = await counter.countPieces(
         sent.map(text => ({ kind: 'prompt', text })),
       );

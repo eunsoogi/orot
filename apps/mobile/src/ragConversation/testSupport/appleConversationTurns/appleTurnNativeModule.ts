@@ -131,7 +131,11 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
   const requests: BridgeRequestRecord[] = [];
   const sources = new Map<
     string,
-    { request: LanguageModelRequest; wire: AppleNativeRequest }
+    {
+      request: LanguageModelRequest;
+      wire: AppleNativeRequest;
+      wires: readonly AppleNativeRequest[];
+    }
   >();
   const countStats = () => ({ calls: 0, pieces: 0, failed: 0 });
   let counting = countStats();
@@ -146,7 +150,9 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
       rejected.push(requestId);
       throw new HandWrittenRequestError();
     }
-    sources.set(requestId, { request: source, wire: request });
+    // The app may ask one request again, in another session or with other tools.
+    const wires = [...(sources.get(requestId)?.wires ?? []), request];
+    sources.set(requestId, { request: source, wire: request, wires });
     const record: BridgeRequestRecord = {
       requestId,
       method,
@@ -224,8 +230,9 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
     source: (id: string) => sources.get(id),
     /** What a kept session read first, also when an earlier turn built it. */
     keptBase: (session: string) =>
-      [...sources.values()].find(({ wire }) => wire.kept?.session === session)
-        ?.wire.kept?.base,
+      [...sources.values()]
+        .flatMap(({ wires }) => wires)
+        .find(({ kept }) => kept?.session === session)?.kept?.base,
     counting: () => ({ ...counting }),
     /** Bridge requests since the last call, in issue order. Their sources stay
      * only when the inputs are counted later. */
