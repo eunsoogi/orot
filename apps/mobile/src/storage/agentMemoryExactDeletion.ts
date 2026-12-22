@@ -23,6 +23,7 @@ import {
   writeExactAgentMemoryDeletion,
 } from './agentMemoryDeletionMarkers';
 import { eraseRetiredAgentMemory } from './agentMemoryTextErasure';
+import { eraseRetiredMemoryRecovery } from './retiredMemoryRecovery';
 import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 
 export function isExactDeletableAgentMemory(
@@ -130,6 +131,8 @@ export async function deleteExactAgentMemory(
         );
         if (deleted.rowsAffected !== 1)
           throw new Error('Saved Memory revision did not delete exactly once.');
+        // A running answer that read the row can still save it after this.
+        await eraseRetiredMemoryRecovery(tx, id);
         requireCurrent();
       } else {
         // The row stays, so the text goes from it in this same transaction.

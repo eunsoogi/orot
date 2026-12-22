@@ -48,7 +48,8 @@ import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
  * moves, so a first write must not be what creates a table. Each owner keeps
  * its own idempotent setup for databases opened without this startup; add a
  * new owner's setup here as well. This installs definitions only: no record,
- * request, consent or resume row is read or written.
+ * request, consent or resume row is read or written. The one exception is the
+ * first installation of setupRetiredMemoryRecovery: it marks requests to empty.
  *
  * Run it last in the startup schema transaction. Several triggers are only
  * installed on tables that already exist, and later entries watch tables of
