@@ -58,7 +58,8 @@ enum AppSymbolSizingTestAssertions {
                     ["id": "page:\(id)", "label": id, "accessibilityLabel": id, "testID": id, "systemImageName": "plus",
                      "clearChrome": true, "primary": primary, "destructive": destructive, "disabled": disabled] as [String: Any]
                 } as NSArray
-                surface.layoutIfNeeded()
+                // Rail buttons live in a window-level host, so the surface alone does not lay them out.
+                (view.window ?? surface).layoutIfNeeded()
             }
             render(disabled: false)
             let buttons = surface.contextualButtons
