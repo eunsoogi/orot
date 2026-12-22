@@ -227,3 +227,20 @@ test('a status region that really changed applies once the sheet is gone', async
     await owner.close();
   }
 });
+
+test('add and share reach the native dock without accent colour', async () => {
+  const accents = () =>
+    dock()
+      .props.actions.filter((action: { primary?: boolean }) => action.primary)
+      .map((action: { id: string }) => action.id);
+  const { owner } = await selectMeal(258);
+  try {
+    expect(placement().order).toEqual(everyAction);
+    expect(accents()).toEqual([]);
+    await fireEvent.press(screen.getByTestId('diet-export-cancel'));
+    expect(placement().order[0]).toBe('page:diet-add');
+    expect(accents()).toEqual([]);
+  } finally {
+    await owner.close();
+  }
+});

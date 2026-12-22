@@ -60,7 +60,7 @@ export function homeExportActions(
       accessibilityHint: t('diet.export.executeHint'),
       testID: 'diet-export-execute',
       systemImageName: 'square.and.arrow.up',
-      emphasis: 'primary',
+      emphasis: 'secondary',
       disabled: photos === 0 || exporting || deleting,
       busy: exporting,
       onPress: rail.onExport,

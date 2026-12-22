@@ -46,7 +46,7 @@ export function useDietHomeSidebar({
     testID: 'diet-add',
     systemImageName: 'plus',
     navigationPriority: 'primary',
-    emphasis: 'primary',
+    emphasis: 'secondary',
     disabled: addBusy,
     busy: addBusy,
     onPress: onAdd,
