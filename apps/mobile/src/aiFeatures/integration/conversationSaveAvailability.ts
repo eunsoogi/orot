@@ -1,4 +1,3 @@
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import {
@@ -85,8 +84,8 @@ export function visitQuestionsBookmarkAvailable(
 }
 
 /** The current typed statement can be remembered: the request is retained,
- * the save can be confirmed (or a standing approval with a terminal owner
- * replaces the confirmation), and the model that answers is still current. */
+ * the save can be confirmed (or a standing approval replaces the
+ * confirmation), and the model that answers is still current. */
 export function authoredMemoryAvailable(input: {
   data: AiFeatureLocalData;
   observer?: Observer;
@@ -94,26 +93,15 @@ export function authoredMemoryAvailable(input: {
   terminal?: { owner: ModelOwner; runId: string };
 }): boolean {
   const { data, observer, standing, terminal } = input;
-  const model = observer?.expectedConversationModel;
-  const proof = observer?.templateProposalOwner;
-  const onDeviceOwner =
-    observer?.protectedLocalInput === true &&
-    isOnDeviceAppDataProvider(model?.providerId) &&
-    model &&
-    proof?.providerId === model.providerId &&
-    proof.modelId === model.modelId
-      ? proof
-      : undefined;
   return Boolean(
     observer?.inputOrigin === 'composer' &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     observer.retentionRequestId &&
     observer.retentionSession &&
-    (standing ? terminal : observer.confirmHistorySave) &&
-    (terminal
-      ? terminal.owner.current() && data.confirmAuthoredMemoryTerminal
-      : model?.isCurrent || onDeviceOwner?.current()) &&
+    (standing || observer.confirmHistorySave) &&
+    terminal?.owner.current() &&
+    data.confirmAuthoredMemoryTerminal &&
     data.saveConversationHistory,
   );
 }

@@ -16,8 +16,7 @@ const statements: string[] = [
   ids.priorStatement,
 ];
 
-/** The statement saves one plain typed request is offered on this model. An
- * earlier statement replaces the history save on the on-device model. */
+/** The statement saves one plain typed request is offered on this model. */
 async function offered(
   providerId: string,
   change: {
@@ -48,9 +47,13 @@ async function offered(
   return actions.filter(id => statements.includes(id)).sort();
 }
 
-const others = ['chatgpt-plan:synthetic', 'synthetic-tools'];
+const models = [
+  selection.providerId,
+  'chatgpt-plan:synthetic',
+  'synthetic-tools',
+];
 
-test.each(others)(
+test.each(models)(
   'offers all four saves of the user’s words with %s',
   async providerId => {
     expect(await offered(providerId, { priorStatement: true })).toEqual(
@@ -62,16 +65,6 @@ test.each(others)(
     );
   },
 );
-
-test('the on-device model is offered what it had', async () => {
-  const { providerId } = selection;
-  expect(await offered(providerId)).toEqual(
-    [ids.ordinaryMemory, ids.statedMemory, ids.currentStatement].sort(),
-  );
-  expect(await offered(providerId, { priorStatement: true })).toEqual(
-    [ids.ordinaryMemory, ids.priorStatement, ids.currentStatement].sort(),
-  );
-});
 
 test('the owner must prove the selected model, and the model must call tools', async () => {
   const request = { priorStatement: true };

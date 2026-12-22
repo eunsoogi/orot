@@ -3,28 +3,17 @@ import type { SelectedAiResolution } from './provider';
 
 type Owner = NonNullable<RagConversationObserver['templateProposalOwner']>;
 
-/** The selected model may propose saving the user's own words, whichever
- * provider it is. The exact-text, confirmation and storage checks decide. A
- * call proves its owner with its own transcript instead. */
-export function userStatementOwner(
-  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
-  observer?: RagConversationObserver,
-): Owner | undefined {
-  return observer?.expectedVoiceSelection
-    ? undefined
-    : generatedResultOwner(selected, observer);
-}
-
 /** The app's proof that the selected account, model, foreground, protected
- * store and retained request are still current. */
-export function generatedResultOwner(
+ * store and retained request are still current. Any selected model that can
+ * call tools may propose a save, wherever it runs; the exact-text,
+ * confirmation and storage checks decide. */
+export function conversationSaveOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
   const proof = observer?.templateProposalOwner;
   if (
     !selected.provider.capabilities.toolCalling ||
-    observer?.protectedLocalInput ||
     (observer?.expectedVoiceSelection &&
       (observer.liveSaveCurrent?.() === false ||
         observer.expectedVoiceSelection.providerId !== selected.provider.id ||

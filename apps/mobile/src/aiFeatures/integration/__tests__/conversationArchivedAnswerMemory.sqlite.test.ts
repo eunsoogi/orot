@@ -7,7 +7,7 @@ import type { ConversationExecutionEvent } from '../../../ragConversation/conver
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import type { ConversationSession } from '../../../ragConversation/conversationSessionTypes';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { conversationMutationExecution } from '../conversationMutationExecution';
+import { prepareConversationMutation } from '../prepareConversationMutation';
 import type { AiFeatureLocalData } from '../localData';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 const sessionId = 'owned-restored-conversation';
@@ -46,49 +46,52 @@ function restored(newer?: { partial?: true; directPhoto?: true }) {
   } as unknown as ConversationSession;
 }
 const modelId = 'fixture-model';
-function actionSelection(
+async function actionSelection(
   observer: RagConversationObserver,
   data: Pick<AiFeatureLocalData, 'openConversationArtifactStorage'>,
   providerId = APPLE_PROVIDER_ID,
   remoteProcessing = false,
   withProof = true,
 ) {
-  const result = conversationMutationExecution({
-    baseExecution: { execution: operation },
-    data,
-    selected: {
-      modelId,
-      provider: { id: providerId, capabilities: { toolCalling: true } },
-      remoteProcessing,
-    },
-    registry: { resolve: () => undefined },
-    question,
-    history: {
-      priorTurns: [],
-      references: [],
-      historicalDialogueParents: [{ id: olderId, createdAt: at }],
-    },
-    remoteAnswerMemory: true,
-    observer: {
-      inputOrigin: 'composer',
-      retentionSession: owner,
-      retentionRequestId: requestId,
-      retainedHistory: [
-        { id: olderId, question: 'Unrelated prompt-only row.' },
-      ],
-      expectedConversationModel: { providerId, modelId },
-      templateProposalOwner: withProof
-        ? {
-            providerId,
-            modelId,
-            current: () => true,
-            recheck: async () => true,
-            watch: () => () => {},
-          }
-        : undefined,
-      ...observer,
-    },
-  } as unknown as Parameters<typeof conversationMutationExecution>[0]);
+  const provider = { id: providerId, capabilities: { toolCalling: true } };
+  const result = await prepareConversationMutation(
+    new AbortController().signal,
+    {
+      baseExecution: { execution: operation, provider },
+      data,
+      selected: {
+        modelId,
+        provider,
+        remoteProcessing,
+      },
+      registry: { resolve: () => undefined },
+      question,
+      history: {
+        priorTurns: [],
+        references: [],
+        historicalDialogueParents: [{ id: olderId, createdAt: at }],
+      },
+      observer: {
+        inputOrigin: 'composer',
+        retentionSession: owner,
+        retentionRequestId: requestId,
+        retainedHistory: [
+          { id: olderId, question: 'Unrelated prompt-only row.' },
+        ],
+        expectedConversationModel: { providerId, modelId },
+        templateProposalOwner: withProof
+          ? {
+              providerId,
+              modelId,
+              current: () => true,
+              recheck: async () => true,
+              watch: () => () => {},
+            }
+          : undefined,
+        ...observer,
+      },
+    } as unknown as Parameters<typeof prepareConversationMutation>[1],
+  );
   if (!('actions' in result.execution))
     throw new Error('Expected ordinary conversation.');
   return { ...result, execution: result.execution };
@@ -99,48 +102,53 @@ test.each([
   'photo',
   'replacement lease',
   'pending selection',
-  'remote subscription',
-  'PCC',
   'missing native proof',
-] as const)('never substitutes an older prompt-only target after %s', mode => {
-  const snapshot = restored({
-    partial: mode === 'partial' ? true : undefined,
-    directPhoto: mode === 'photo' ? true : undefined,
-  });
-  let latest = snapshot;
-  let lease = owner;
-  const archive = archivedConversationAnswerTarget({
-    session: snapshot,
-    find: () => latest,
-    lease: () => lease,
-    current: () => true,
-  });
-  if (mode === 'replacement lease') lease = { ...owner, version: 1 };
-  if (mode === 'pending selection')
-    latest = { ...snapshot, modelSelectionPending: true };
-  const data = { openConversationArtifactStorage: jest.fn() };
-  const remote = mode === 'remote subscription' || mode === 'PCC';
-  const provider =
-    mode === 'PCC'
-      ? APPLE_PCC_PROVIDER_ID
-      : remote
-        ? 'chatgpt-plan:fixture'
-        : APPLE_PROVIDER_ID;
-  const confirmHistorySave = async () => true;
-  const offers = (archivedAnswerMemoryTarget: typeof archive) =>
-    actionSelection(
-      { archivedAnswerMemoryTarget, confirmHistorySave },
-      data,
-      provider,
-      remote,
-      mode !== 'missing native proof',
-    ).execution.actions.some(tool => tool.id === toolId);
-  expect(offers(archive)).toBe(false);
-  if (mode === 'remote subscription') expect(offers(undefined)).toBe(true);
-});
-test.each(['save', 'source reproof', 'lock during consent'] as const)(
-  'keeps a nonmatching contextual request on its Apple on-device archive: %s',
+] as const)(
+  'never substitutes an older prompt-only target after %s',
   async mode => {
+    const snapshot = restored({
+      partial: mode === 'partial' ? true : undefined,
+      directPhoto: mode === 'photo' ? true : undefined,
+    });
+    let latest = snapshot;
+    let lease = owner;
+    const archive = archivedConversationAnswerTarget({
+      session: snapshot,
+      find: () => latest,
+      lease: () => lease,
+      current: () => true,
+    });
+    if (mode === 'replacement lease') lease = { ...owner, version: 1 };
+    if (mode === 'pending selection')
+      latest = { ...snapshot, modelSelectionPending: true };
+    const data = { openConversationArtifactStorage: jest.fn() };
+    const { execution } = await actionSelection(
+      {
+        archivedAnswerMemoryTarget: archive,
+        confirmHistorySave: async () => true,
+      },
+      data,
+      APPLE_PROVIDER_ID,
+      false,
+      mode !== 'missing native proof',
+    );
+    expect(execution.actions.some(tool => tool.id === toolId)).toBe(false);
+  },
+);
+const models = [
+  APPLE_PROVIDER_ID,
+  APPLE_PCC_PROVIDER_ID,
+  'chatgpt-plan:fixture',
+];
+test.each(
+  models.flatMap(id =>
+    (['save', 'source reproof', 'lock during consent'] as const).map(
+      mode => [id, mode] as const,
+    ),
+  ),
+)(
+  'keeps a nonmatching contextual request on its archive with %s: %s',
+  async (providerId, mode) => {
     expect(hasConversationMemoryCommand(question)).toBe(false);
     const f = await healthContextFixture();
     const abort = new AbortController();
@@ -205,7 +213,12 @@ test.each(['save', 'source reproof', 'lock during consent'] as const)(
       );
       const data = { openConversationArtifactStorage: async () => storage };
       const observer = { archivedAnswerMemoryTarget, confirmHistorySave };
-      const action = actionSelection(observer, data);
+      const action = await actionSelection(
+        observer,
+        data,
+        providerId,
+        providerId !== APPLE_PROVIDER_ID,
+      );
       try {
         const tool = action.execution.actions.find(item => item.id === toolId);
         if (!tool) throw new Error('Expected the local archived answer tool.');

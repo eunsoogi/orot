@@ -124,18 +124,19 @@ test.each(['chatgpt-plan:synthetic', 'synthetic-tools'])(
         });
       const actions = (execution: ReturnType<typeof compose>['execution']) =>
         'actions' in execution ? execution.actions : [];
-      expect(
-        actions(compose(false).execution).some(action => action.id === toolId),
-      ).toBe(false);
-      expect(
-        actions(
-          compose({
-            intent: 'conversation',
-            entryKey: 'typed',
-            appointmentId: 'other',
-          }).execution,
-        ).some(action => action.id === toolId),
-      ).toBe(false);
+      // The entry a turn came from never decided the save for the on-device
+      // model, so it does not for another model either.
+      for (const entry of [
+        false,
+        {
+          intent: 'conversation' as const,
+          entryKey: 'typed',
+          appointmentId: 'other',
+        },
+      ])
+        expect(
+          actions(compose(entry).execution).some(({ id }) => id === toolId),
+        ).toBe(true);
       const mutation = compose({
         intent: 'conversation',
         entryKey: 'mounted-conversation',
@@ -185,7 +186,9 @@ test.each(['chatgpt-plan:synthetic', 'synthetic-tools'])(
         checkpoint: { terminal: true, committedAction: true },
       });
       expect(await storage.listSavedConversationAnswers()).toHaveLength(1);
-      const sendRagMessage = jest.fn();
+      const sendRagMessage = jest.fn(async () => ({
+        status: 'no_evidence' as const,
+      }));
       const selectedAi = jest.fn(async () => selection);
       const route = createConversationSummaryIntegration({
         consent,
@@ -196,18 +199,15 @@ test.each(['chatgpt-plan:synthetic', 'synthetic-tools'])(
         sendRagMessage,
         loadSavedVisitQuestions: jest.fn(),
       });
-      const protectedReply = await route.sendRagMessage(
-        '그래 그럼 기억해줘',
-        [],
-        signal,
-        observer,
+      const command = '그래 그럼 기억해줘';
+      expect(await route.sendRagMessage(command, [], signal, observer)).toEqual(
+        { status: 'no_evidence' },
       );
-      expect(protectedReply).toEqual({
-        status: 'failure',
-        kind: 'protected_memory_not_saved',
-        discardUnverifiedDraft: true,
+      expect(sendRagMessage).toHaveBeenCalledWith(command, [], signal, {
+        ...observer,
+        memoryCommand: true,
+        suppressContextualOpening: true,
       });
-      expect(sendRagMessage).not.toHaveBeenCalled();
       expect(selectedAi).not.toHaveBeenCalled();
       expect(generate).toHaveBeenCalledTimes(1);
       expect(confirm).toHaveBeenCalledTimes(1);

@@ -1,8 +1,7 @@
 import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { testOnDeviceProvider } from '../../../providers/testSupport/testOnDeviceProvider';
 import { createManualHistoryRepository } from '@orot/storage';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
+import { confirmAuthoredMemoryTerminal } from '../../../storage/conversationAuthoredMemoryTerminal';
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { conversationAuthoredMemoryAction } from '../conversationAuthoredMemoryAction';
 import type { AiFeatureLocalData } from '../localData';
@@ -10,6 +9,7 @@ import type { AiFeatureLocalData } from '../localData';
 const statement = '라일락 프로젝트의 데모는 매주 금요일이에요.';
 const question = `${statement} 앞으로도 이 일정을 잊지 않았으면 해요.`;
 const proposal = { statement };
+const operation = { operationRunId: 'authored-run', operationKey: 'tool-1' };
 
 async function fixture({
   allow = true,
@@ -43,24 +43,51 @@ async function fixture({
     inputOrigin: 'composer' as const,
     retentionSession: { id: 'session', version },
     retentionRequestId: 'request',
-    expectedConversationModel: {
-      providerId: 'apple',
-      modelId: 'synthetic',
-      isCurrent: () => current,
-    },
     confirmHistorySave,
   };
   const data = {
     saveConversationHistory: save,
+    confirmAuthoredMemoryTerminal: (
+      input: Parameters<typeof confirmAuthoredMemoryTerminal>[1],
+      signal: AbortSignal,
+    ) => confirmAuthoredMemoryTerminal(f.database, input, signal),
   } as unknown as AiFeatureLocalData;
-  const boundary = () =>
-    conversationAuthoredMemoryAction({ data, observer, question });
+  let notify: () => void = () => {};
+  const unwatch = jest.fn();
+  const terminal = {
+    runId: operation.operationRunId,
+    owner: {
+      providerId: 'synthetic-tools',
+      modelId: 'synthetic',
+      current: () => current,
+      recheck: async () => current,
+      watch(listener: () => void) {
+        notify = listener;
+        return unwatch;
+      },
+    },
+  };
+  const boundary = (
+    automatic?: Parameters<
+      typeof conversationAuthoredMemoryAction
+    >[0]['automatic'],
+  ) =>
+    conversationAuthoredMemoryAction({
+      data,
+      observer,
+      question,
+      terminal,
+      automatic,
+    });
   return {
     ...f,
     confirmHistorySave,
     save,
     observer,
     data,
+    terminal,
+    unwatch,
+    notify: () => notify(),
     boundary,
     retire: () => {
       current = false;
@@ -69,12 +96,8 @@ async function fixture({
   };
 }
 
-function invocation(signal: AbortSignal, input: unknown = proposal) {
-  return { input, signal } as Parameters<
-    ReturnType<
-      typeof conversationAuthoredMemoryAction
-    >['actions'][number]['execute']
-  >[0];
+function invocation(signal: AbortSignal, input = proposal) {
+  return { input, signal, ...operation };
 }
 
 it('uses one exact reviewed authored statement and never returns the note as evidence', async () => {
@@ -83,16 +106,26 @@ it('uses one exact reviewed authored statement and never returns the note as evi
     const {
       actions: [tool],
       receipt,
+      confirmTerminal,
     } = f.boundary();
     const signal = new AbortController().signal;
     expect(tool.parseInput(proposal)).toEqual(proposal);
-    expect(await tool.authorize?.(proposal, signal)).toBe(true);
+    expect(await tool.authorize(proposal, signal, operation)).toBe(true);
     expect(f.confirmHistorySave).toHaveBeenCalledWith(statement, signal);
     await expect(tool.execute(invocation(signal))).resolves.toEqual({
       items: [],
       coverage: [],
       conflicts: [],
     });
+    // The write alone proves nothing until the stored entry is read back.
+    expect(receipt()).toBe('not_saved');
+    expect(
+      await confirmTerminal?.({
+        ...invocation(signal),
+        toolId: tool.id,
+        toolVersion: tool.version,
+      }),
+    ).toMatchObject({ committed: true });
     expect(receipt()).toBe('saved');
     expect((await f.notes.list()).map(note => note.details)).toEqual([
       statement,
@@ -120,7 +153,9 @@ it.each(['decline', 'stale', 'changed', 'retired', 'substituted'] as const)(
         receipt,
       } = f.boundary();
       const signal = new AbortController().signal;
-      expect(await tool.authorize?.(proposal, signal)).toBe(mode !== 'decline');
+      expect(await tool.authorize(proposal, signal, operation)).toBe(
+        mode !== 'decline',
+      );
       if (mode === 'retired') f.retire();
       const value =
         mode === 'substituted'
@@ -146,6 +181,7 @@ it('offers no canned-shortcut action and refuses fabricated, repeated, quoted or
         data: f.data,
         observer: { ...f.observer, inputOrigin },
         question: text,
+        terminal: f.terminal,
       }).actions;
     expect(actionsFor(question, 'shortcut')).toEqual([]);
     expect(
@@ -176,71 +212,49 @@ it('offers no canned-shortcut action and refuses fabricated, repeated, quoted or
 });
 
 it.each([
-  'valid',
-  'valid-control-label',
-  'wrong-owner',
-  'inactive-return',
-  'unlisted-on-device-provider',
-] as const)(
-  'strict on-device explicit composer uses only its bound local owner: %s',
-  async mode => {
-    const original =
-      mode === 'valid-control-label' ? `기억해줘: ${statement}` : question;
-    const succeeds = mode === 'valid' || mode === 'valid-control-label';
-    const unlisted = mode === 'unlisted-on-device-provider';
-    const refused = unlisted || mode === 'wrong-owner';
-    const providerId = unlisted ? testOnDeviceProvider().id : APPLE_PROVIDER_ID;
-    const f = await fixture({ persisted: original });
-    try {
-      let retire: () => void = () => {};
-      const unwatch = jest.fn();
-      if (mode === 'inactive-return')
-        f.confirmHistorySave.mockImplementationOnce(async () => {
-          retire();
-          return true;
-        });
-      const signal = new AbortController().signal;
-      const { actions, receipt } = conversationAuthoredMemoryAction({
-        data: f.data,
-        question: original,
-        observer: {
-          ...f.observer,
-          protectedLocalInput: true,
-          expectedConversationModel: {
-            providerId,
-            modelId: 'synthetic',
-          },
-          templateProposalOwner: {
-            providerId,
-            modelId: mode === 'wrong-owner' ? 'other' : 'synthetic',
-            current: () => true,
-            recheck: async () => true,
-            watch(listener) {
-              retire = listener;
-              return unwatch;
-            },
-          },
-        },
+  ['the model changes and returns', 'retire'],
+  ['another run approves', 'other-run'],
+] as const)('refuses the save when %s', async (_case, mode) => {
+  const f = await fixture();
+  try {
+    if (mode === 'retire')
+      f.confirmHistorySave.mockImplementationOnce(async () => {
+        f.notify();
+        return true;
       });
-      if (refused) {
-        expect(actions).toEqual([]);
-        expect(f.confirmHistorySave).not.toHaveBeenCalled();
-      } else {
-        const [tool] = actions;
-        expect(tool.parseInput({ statement: '그래 그럼' })).toBeUndefined();
-        expect(await tool.authorize(proposal, signal)).toBe(succeeds);
-        if (succeeds) {
-          expect(f.confirmHistorySave).toHaveBeenCalledWith(statement, signal);
-          await tool.execute(invocation(signal));
-        }
-        expect(unwatch).toHaveBeenCalledTimes(1);
-      }
-      expect(receipt()).toBe(
-        succeeds ? 'saved' : refused ? 'not_attempted' : 'not_saved',
+    const { actions, receipt } = f.boundary();
+    const [tool] = actions;
+    const signal = new AbortController().signal;
+    expect(
+      await tool.authorize(proposal, signal, {
+        ...operation,
+        ...(mode === 'other-run' ? { operationRunId: 'another-run' } : {}),
+      }),
+    ).toBe(false);
+    if (mode === 'retire') expect(f.unwatch).toHaveBeenCalledTimes(1);
+    else expect(f.confirmHistorySave).not.toHaveBeenCalled();
+    expect(receipt()).not.toBe('saved');
+    expect(await f.notes.list()).toEqual([]);
+  } finally {
+    f.close();
+  }
+});
+
+it.each([true, false])(
+  'an explicit request is confirmed only when it is not saved automatically: %s',
+  async allowed => {
+    const f = await fixture();
+    try {
+      const automatic = jest.fn(async () =>
+        allowed ? ({ current: () => true } as never) : undefined,
       );
-      expect((await f.notes.list()).map(note => note.details)).toEqual(
-        succeeds ? [statement] : [],
+      const { actions } = f.boundary(automatic);
+      const signal = new AbortController().signal;
+      expect(await actions[0].authorize(proposal, signal, operation)).toBe(
+        true,
       );
+      expect(automatic).toHaveBeenCalledWith(statement, signal);
+      expect(f.confirmHistorySave).toHaveBeenCalledTimes(allowed ? 0 : 1);
     } finally {
       f.close();
     }

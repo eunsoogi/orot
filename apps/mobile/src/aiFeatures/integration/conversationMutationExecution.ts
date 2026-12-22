@@ -39,7 +39,6 @@ export function conversationMutationExecution(input: {
   observer?: RagConversationObserver;
   question: string;
   history: FreshConversationHistory;
-  remoteAnswerMemory?: boolean;
   standingAuthoredNote?: boolean;
   visitQuestionsLinkAdmission?: CapturedVisitQuestionsLinkAdmission;
   remoteMemory?: boolean | ConversationEntryContext;
@@ -70,8 +69,8 @@ export function conversationMutationExecution(input: {
     );
   let offer = decide();
   const ordinaryMemorySidecar =
-    offer.offers(ids.ordinaryMemory) && runId && lanes.ordinaryModelOwner
-      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.ordinaryModelOwner)
+    offer.offers(ids.ordinaryMemory) && runId && lanes.owner
+      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.owner)
       : undefined;
   // Installing the owner watch can fail after the readiness check. Do
   // not retry the binding or drop the action outside the common decision.
@@ -206,10 +205,10 @@ export function conversationMutationExecution(input: {
           reportBookmark?.committed() || visitBookmark?.committed(),
         ),
       });
+      if (receipt !== 'not_attempted') return receipt;
       // The reserved no-transfer route never proves a local mutation.
-      return observer?.protectedLocalInput && receipt === 'not_attempted'
-        ? 'authored-not-saved'
-        : receipt;
+      if (observer?.protectedLocalInput) return 'authored-not-saved';
+      return observer?.memoryCommand ? 'command-not-saved' : receipt;
     },
   };
 }

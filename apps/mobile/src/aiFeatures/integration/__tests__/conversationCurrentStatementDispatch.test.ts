@@ -100,6 +100,7 @@ function setup(
       selected,
       data: {
         saveConversationHistory: save,
+        confirmAuthoredMemoryTerminal: save,
         recoverConversationHistoryResult: jest.fn(),
         openConversationArtifactStorage: reads,
       } as unknown as Mutation['data'],
@@ -153,10 +154,14 @@ function setup(
     save,
   };
 }
-test.each(reportKind)(
-  'a same-turn reminder cannot select the %s original or earlier user input',
-  async kind => {
-    const f = setup(kind);
+test.each(
+  [APPLE_PROVIDER_ID, 'synthetic-tools'].flatMap(providerId =>
+    reportKind.map(kind => [providerId, kind] as const),
+  ),
+)(
+  'on %s a same-turn reminder cannot select the %s original or earlier user input',
+  async (providerId, kind) => {
+    const f = setup(kind, providerId);
     await f.sendRagMessage(
       cue,
       [{ role: 'assistant', content: 'Previous synthetic reply' }],
@@ -168,7 +173,7 @@ test.each(reportKind)(
       [],
       signal,
       expect.objectContaining({
-        protectedLocalInput: true,
+        memoryCommand: true,
         reportBookmark: undefined,
         possibilityBookmark: undefined,
         archivedAnswerMemoryTarget: null,
@@ -184,12 +189,15 @@ test.each(reportKind)(
     expect(
       actions[0]?.parseInput({ statement: 'An older synthetic note.' }),
     ).toBeUndefined();
-    await expect(actions[0]?.authorize({ statement }, signal)).resolves.toBe(
-      false,
-    );
+    await expect(
+      actions[0]?.authorize({ statement }, signal, {
+        operationRunId: 'current-request',
+        operationKey: 'tool-1',
+      }),
+    ).resolves.toBe(false);
     expect(f.confirm).toHaveBeenCalledWith(statement, signal);
     expect(
-      [f.select, f.consent, f.reads, f.sidecar, f.standing, f.save].flatMap(
+      [f.select, f.consent, f.reads, f.sidecar, f.save].flatMap(
         method => method.mock.calls,
       ),
     ).toEqual([]);
@@ -205,20 +213,8 @@ test('legacy source grammar retains ordinary report action assembly', () => {
     ]),
   );
 });
-test('the new cue cannot dispatch to a remote owner or to a late changed selection', async () => {
+test('input kept on this device never resolves to a remote model', async () => {
   const f = setup('selected-summary', 'chatgpt-plan:synthetic');
-  await expect(
-    f.sendRagMessage(cue, [], signal, f.observer),
-  ).resolves.toMatchObject({
-    status: 'failure',
-    kind: 'protected_memory_not_saved',
-  });
-  expect([
-    ...f.forward.mock.calls,
-    ...f.select.mock.calls,
-    ...f.consent.mock.calls,
-  ]).toEqual([]);
-  expect(composedActions(f.compose(cue))).toEqual([]);
   await expect(
     resolveConversationSelection(
       { protectedLocalInput: true },

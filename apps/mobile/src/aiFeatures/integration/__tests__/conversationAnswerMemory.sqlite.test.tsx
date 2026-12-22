@@ -187,6 +187,7 @@ test('a mounted composer renders only the selected local tool commit receipt', a
   };
   const authorize = jest.fn(async () => 'authorized' as const);
   const externalSearch = jest.fn();
+  const model = { providerId: apple.provider.id, modelId: apple.modelId };
   const send = createRagConversationService({
     selectedAi: async () => ({
       status: 'ready',
@@ -218,8 +219,15 @@ test('a mounted composer renders only the selected local tool commit receipt', a
         ...observer,
         inputOrigin: 'composer',
         confirmHistorySave: f.confirm,
-        protectedLocalInput: true,
+        memoryCommand: true,
         suppressContextualOpening: true,
+        expectedConversationModel: model,
+        templateProposalOwner: {
+          ...model,
+          current: () => true,
+          recheck: async () => true,
+          watch: () => () => {},
+        },
       }),
   });
   try {

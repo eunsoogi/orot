@@ -47,7 +47,8 @@ function spokenSource(lines: readonly string[], proposed: string) {
 export async function runLiveSpokenSave(
   input: Input,
 ): Promise<LiveStoredSaveResult> {
-  const { graph, conversation, confirm, uncertain } = input;
+  const { graph, conversation, confirm } = input;
+  const { uncertain } = input.saves;
   const { call, data, lines } = input.save;
   const { workflow, signal, utterance } = graph;
   const settled = (outcome: LiveSaveOutcome) =>

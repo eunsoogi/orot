@@ -5,7 +5,7 @@ import {
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
-import { userStatementOwner } from '../conversationAnswerMemoryProviderOwner';
+import { conversationSaveOwner } from '../conversationAnswerMemoryProviderOwner';
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
@@ -75,7 +75,7 @@ it.each([...unlisted, planId])(
       observer: RagConversationObserver = {
         templateProposalOwner: owner(selected.provider.id),
       },
-    ) => userStatementOwner(selected, observer);
+    ) => conversationSaveOwner(selected, observer);
     const selected = remoteSelection(providerId);
     const proof = owner(providerId);
     expect(offer(selected)).toMatchObject({ providerId, modelId });
@@ -92,10 +92,9 @@ it.each([...unlisted, planId])(
       }),
     ).toBeUndefined();
     for (const observer of [
-      { templateProposalOwner: proof, protectedLocalInput: true },
       {
         templateProposalOwner: proof,
-        expectedVoiceSelection: { providerId, modelId },
+        expectedVoiceSelection: { providerId, modelId: 'other-model' },
       },
       { templateProposalOwner: owner('chatgpt-plan:other-client:other') },
       { templateProposalOwner: { ...proof, modelId: 'other-model' } },

@@ -94,12 +94,15 @@ export function createConversationSummaryIntegration(input: {
           } as const;
         return input.sendRagMessage(...args);
       }
-      const protectedLocalInput =
+      const typed =
         originalObserver?.inputOrigin === 'composer' &&
-        !originalObserver.photoInput &&
-        ((originalObserver.protectedLocalInput === true &&
-          originalObserver.reportBookmark?.kind === 'daily-report') ||
-          intent.hasConversationMemoryCommand(question));
+        !originalObserver.photoInput;
+      const protectedLocalInput =
+        typed &&
+        originalObserver.protectedLocalInput === true &&
+        originalObserver.reportBookmark?.kind === 'daily-report';
+      const memoryCommand =
+        typed && intent.hasConversationMemoryCommand(question);
       if (
         protectedLocalInput &&
         !isOnDeviceAppDataProvider(
@@ -113,7 +116,7 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      const reminder = protectedLocalInput
+      const reminder = memoryCommand
         ? intent.currentStatementReminder(question)
         : undefined;
       if (reminder) {
@@ -131,13 +134,13 @@ export function createConversationSummaryIntegration(input: {
           possibilityBookmark: undefined,
           retainedHistory: undefined,
           archivedAnswerMemoryTarget: null,
-          protectedLocalInput: true,
+          memoryCommand: true,
           suppressContextualOpening: true,
         });
       }
       const scopedMemory = await rememberHealthSummarySection({
         question,
-        protectedRequest: protectedLocalInput,
+        protectedRequest: protectedLocalInput || memoryCommand,
         observer: originalObserver,
         signal: operationSignal,
         loadData: input.loadData,
@@ -155,6 +158,12 @@ export function createConversationSummaryIntegration(input: {
         return input.sendRagMessage(question, history, signal, {
           ...observer,
           protectedLocalInput: true,
+          suppressContextualOpening: true,
+        });
+      if (memoryCommand)
+        return input.sendRagMessage(question, history, signal, {
+          ...observer,
+          memoryCommand: true,
           suppressContextualOpening: true,
         });
       let context = original;
