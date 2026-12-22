@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { t } from '../src/i18n';
@@ -10,8 +8,14 @@ import {
   theme,
 } from '../src/nextVisitQuestions/testSupport/fixtures';
 
+// The app's TypeScript project has no Node types; declare only what this Jest test reads.
+declare const __dirname: string;
+const { readFileSync } = require('node:fs') as {
+  readFileSync(path: string, encoding: 'utf8'): string;
+};
+
 const nativeTest = (name: string) =>
-  readFileSync(join(__dirname, '../ios/OrotUITests', name), 'utf8');
+  readFileSync(`${__dirname}/../ios/OrotUITests/${name}`, 'utf8');
 
 test('the rendered-priority check expects the exact copy the review card paints', () => {
   const expected = /XCTAssertEqual\(rendered.*"([^"]+)"\)/.exec(
