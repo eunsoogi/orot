@@ -49,22 +49,19 @@ const railWindow = (side: 'left' | 'right', height: number) => {
 };
 const foldedDuo: NavigationGeometryPayload = { ...ordinary, hasHinge: true };
 
-/** Visits 0, 1, 2, 1, 2, 1 and 1 review actions and records every position. */
+/** Saves one set of candidates, rejects the next, and records every position. */
 async function walkReview(
   width: number,
   height: number,
   geometry: NavigationGeometryPayload | undefined,
-  compactChrome = true,
 ) {
   const size = { width, height, scale: 3, fontScale: 1 };
   Dimensions.set({ window: size, screen: size });
+  const decide = jest.spyOn(reviewService, 'decide');
   const controller = createNavigationController<'root' | 'review'>('root');
   controller.push('review');
   await render(
-    <NavigationRouteAdapter
-      controller={controller}
-      compactChrome={compactChrome}
-    >
+    <NavigationRouteAdapter controller={controller} compactChrome>
       {({ route, ownership }) =>
         route.name === 'review' ? (
           <RecordingReviewRoute
@@ -105,10 +102,22 @@ async function walkReview(
   await record('saving');
   await settleReview('decide', { status: 'saved', recordIds: ['saved'] });
   await record('saved');
+  await fireEvent.press(screen.getByTestId('encounter-start'));
+  await record('running a third time');
+  await settleReview('start', { status: 'pending', pending });
+  await record('new candidates');
+  await fireEvent.press(screen.getByTestId('encounter-deny'));
+  await record('rejecting');
+  await settleReview('decide', { status: 'denied' });
+  await record('rejected');
+  expect(decide.mock.calls.map(([, { decision }]) => decision)).toEqual([
+    'approve',
+    'deny',
+  ]);
   return steps;
 }
 
-const reviewCounts = [0, 1, 1, 2, 1, 2, 1, 1];
+const reviewCounts = [0, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1];
 
 test.each<
   [string, number, number, NavigationGeometryPayload | undefined, number]
