@@ -119,11 +119,8 @@ test('the Overview Conversation home opens the unified attachment sheet and pres
     expect(screen.getByRole('button', { name: '사진' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '녹음' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '생성된 자료' })).toBeEnabled();
-    for (const name of ['파일', '건강 기록']) {
-      expect(
-        screen.getByRole('button', { name: new RegExp('^' + name) }),
-      ).toBeDisabled();
-    }
+    expect(screen.getByRole('button', { name: '건강 기록' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^파일/ })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: '취소' }));
     await act(async () => {
       await dismissCancel();
@@ -193,8 +190,7 @@ test('Overview stages only the current file after the sheet has closed', async (
     const sheet = screen.getByTestId('conversation-attachment-sheet');
     const dismiss = sheet.props.onDismiss;
     expect(screen.getByRole('button', { name: '사진' })).toBeEnabled();
-    const health = screen.getByRole('button', { name: /^건강 기록/ });
-    expect(health).toBeDisabled();
+    expect(screen.getByRole('button', { name: '건강 기록' })).toBeEnabled();
     await press('파일');
     expect(pickFile).toHaveBeenCalledTimes(count - 1);
     await act(async () => {

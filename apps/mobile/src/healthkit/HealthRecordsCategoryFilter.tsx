@@ -16,6 +16,7 @@ export type HealthRecordFilter = 'all' | HealthRecordCategory;
 
 /** Keep the Records rail and horizontal overflow outside the shared selector. */
 export function HealthRecordsCategoryFilter({
+  categories = healthRecordCategories(),
   selected,
   onSelect,
   rightBleed = 0,
@@ -23,13 +24,12 @@ export function HealthRecordsCategoryFilter({
 }: {
   readonly rightBleed?: number;
   readonly touchClearance?: number;
+  /** Omit for every category; a picker offers only the ones it can use. */
+  readonly categories?: readonly HealthRecordCategory[];
   readonly selected: HealthRecordFilter;
   readonly onSelect: (category: HealthRecordFilter) => void;
 }) {
-  const options: readonly HealthRecordFilter[] = [
-    'all',
-    ...healthRecordCategories(),
-  ];
+  const options: readonly HealthRecordFilter[] = ['all', ...categories];
   return (
     <NavigationEdgeMenuScrollView
       contentContainerStyle={styles.content}
