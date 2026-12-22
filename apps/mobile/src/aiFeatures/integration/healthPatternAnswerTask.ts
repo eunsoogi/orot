@@ -1,12 +1,17 @@
 import {
+  bindNativeReportContext,
   runMultiAgentWorkflow,
   type TaskResponderContract,
+  type TaskResponderInput,
   type MultiAgentWorkflowOptions,
   type EvidenceReference,
+  type WorkflowResultPublication,
 } from '@orot/agent-runtime';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
 import { executionOptions } from './featureServiceExecution';
 import { operationRunId } from './featureRunIdentity';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
+import { reportOutputLengthProvider } from '../../providers/reportOutputLengthProvider';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import type { ComputedHealthPattern } from '../../healthEvidence/healthContext/healthPatternComparison';
@@ -52,29 +57,54 @@ export function healthPatternAnswerTask(
           threshold: result.worthwhileDifference,
         },
   );
+  const presentationOf = (value: unknown) => {
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value) ||
+      Object.keys(value).length !== 1
+    )
+      return undefined;
+    const key = (value as { presentation?: unknown }).presentation;
+    return choices.find(candidate => candidate === key);
+  };
+  const checkedIds = (input: TaskResponderInput) =>
+    input.evidence.items.map(item => item.evidenceId);
   return {
     taskType: 'health_pattern_answer',
-    taskVersion: '2',
+    taskVersion: '3',
     systemPrompt:
-      'Select one allowed descriptive presentation based on the app-computed observations. Offered tools read only the selected period. Return only the presentation identifier and cite every supplied or read evidence identifier. No additional facts, diagnosis, causation, advice, numbers, or free text.',
+      'Select one allowed descriptive presentation based on the app-computed observations. Offered tools read only the selected period. Return only the presentation identifier. The app attaches checked sources. No additional facts, diagnosis, causation, advice, numbers, or free text.',
     resultSchema: {
       type: 'object',
       additionalProperties: false,
       properties: { presentation: { type: 'string', enum: choices } },
       required: ['presentation'],
     },
-    requireAllEvidenceCitations: true,
-    constrainCitationIds: true,
+    providerDefaultReportOutput: true,
+    nativeEvidenceProgress: 'until_unchanged',
+    // The app already owns the exact comparison and its original source rows.
+    // Its shared graph binds only this run's checked comparison and tool receipts.
+    embeddedResultCitationIds(value, input) {
+      return input && presentationOf(value) ? checkedIds(input) : undefined;
+    },
+    citationsCoverResult(_value, citations, input) {
+      if (!input) return false;
+      const expected = checkedIds(input);
+      const ids = new Set(expected);
+      return (
+        ids.size > 0 &&
+        ids.size === expected.length &&
+        citations.length === ids.size &&
+        citations.every(citation => ids.has(citation.evidenceId))
+      );
+    },
     createMessages() {
       return [{ role: 'user', content: JSON.stringify({ facts, choices }) }];
     },
     validateResult(value) {
-      const key =
-        value && typeof value === 'object' && !Array.isArray(value)
-          ? (value as { presentation?: unknown }).presentation
-          : undefined;
-      const choice = choices.find(candidate => candidate === key);
-      return choice && value && Object.keys(value).length === 1
+      const choice = presentationOf(value);
+      return choice
         ? { status: 'valid', value: choice }
         : {
             status: 'invalid',
@@ -99,6 +129,7 @@ export async function runHealthPatternPresentation(input: {
   signal: AbortSignal;
   actionCurrent(): boolean;
   selectedCurrent(): Promise<boolean>;
+  publish?: WorkflowResultPublication<PatternPresentation>['publishValidatedResult'];
 }) {
   const {
     selected,
@@ -147,11 +178,15 @@ export async function runHealthPatternPresentation(input: {
     consentPurpose: 'symptom_summary',
     timeRange,
   });
+  const native = actionCurrent()
+    ? selectedAppleReportContext(selected)
+    : undefined;
+  if (native) bindNativeReportContext(base.execution, native);
   return runMultiAgentWorkflow(
     {
       ...base,
       provider: guardConversationHistoryProvider(
-        base.provider,
+        reportOutputLengthProvider(base.provider, selected.remoteProcessing),
         async () =>
           actionCurrent() && (await selectedCurrent()) && actionCurrent(),
       ),
@@ -179,5 +214,6 @@ export async function runHealthPatternPresentation(input: {
         actionCurrent(),
     },
     { signal: operationSignal },
+    { publishValidatedResult: input.publish },
   );
 }

@@ -1,3 +1,4 @@
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import {
   DoseEventSchema,
@@ -92,7 +93,7 @@ test('summaries replace raw points, preserve narrative/dose facts, and cite ever
       return {
         ok: true,
         value: {
-          text: JSON.stringify({
+          text: encodeDailyGraphResult({
             indexes: [index],
             analysis: [
               {

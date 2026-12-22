@@ -1,9 +1,11 @@
 import { UNSUPPORTED_QUESTION_FACTS_REASON } from './taskValidation';
-import type {
-  EvidenceBatch,
-  TaskResponderContract,
-  TaskResponderInput,
+import {
+  mayDeriveResultCitations,
+  type EvidenceBatch,
+  type TaskResponderContract,
+  type TaskResponderInput,
 } from '@orot/agent-runtime';
+import { withoutRepeatedCitations } from './visitEmbeddedResultCitations';
 import { knownVisitRepeatGuidance } from './knownVisitRepeat';
 import { overviewVisitAgendaMessages } from './overviewVisitAgendaMessages';
 import type { VisitQuestionTaskResult } from './taskContract';
@@ -31,7 +33,6 @@ const closedAgendaPolicy = [
     NO_SUPPORTED_OVERVIEW_VISIT_TOPIC +
     ' and citations=[]. Do not ask the user for a goal.',
 ].join(' ');
-
 function qualitativeSystemPrompt(prompt: string, complete: boolean) {
   return [
     completeOverviewVisitPrompt(prompt, complete)
@@ -122,6 +123,9 @@ export function withOverviewRecordGuidance(
   seed: EvidenceBatch,
   hasKnownRepeat?: () => boolean,
 ): VisitTask {
+  const guidance = mayDeriveResultCitations(task)
+    ? withoutRepeatedCitations
+    : (instruction: string) => instruction;
   const closedAgenda = (input: TaskResponderInput) =>
     input.research?.canRequestEvidence === false &&
     input.evidence.items.length === seed.items.length &&
@@ -140,7 +144,8 @@ export function withOverviewRecordGuidance(
       ...messages,
       {
         role: 'user' as const,
-        content: instruction + (known ? ' ' + knownVisitRepeatGuidance : ''),
+        content:
+          guidance(instruction) + (known ? ' ' + knownVisitRepeatGuidance : ''),
       },
     ];
   };
@@ -154,7 +159,7 @@ export function withOverviewRecordGuidance(
         : qualitativeSystemPrompt(prompt, mode === 'complete');
     },
     closedBoundedSystemPrompt: input => {
-      if (closedAgenda(input)) return closedAgendaPolicy;
+      if (closedAgenda(input)) return guidance(closedAgendaPolicy);
       const prompt = task.closedBoundedSystemPrompt?.(input);
       const mode = visitSeedMode(input, seed);
       return prompt === undefined || !mode
@@ -162,7 +167,7 @@ export function withOverviewRecordGuidance(
         : qualitativeSystemPrompt(prompt, mode === 'complete');
     },
     scopedFinalSystemPrompt: input => {
-      if (closedAgenda(input)) return closedAgendaPolicy;
+      if (closedAgenda(input)) return guidance(closedAgendaPolicy);
       const prompt = task.scopedFinalSystemPrompt?.(input);
       const mode = visitSeedMode(input, seed);
       return mode
@@ -195,11 +200,13 @@ export function withOverviewRecordGuidance(
     },
     correctionInstructionForInvalidResult(reason) {
       const scoped = completeOverviewVisitRelevanceCorrection(reason);
-      if (scoped) return scoped;
+      if (scoped) return guidance(scoped);
       if (reason === 'A rationale or priority is invalid.')
         return 'Rewrite with a short Korean rationale (at most 400 characters) and literal routine or important priority. Keep exact current citations and clinical safety.';
       if (reason === UNSUPPORTED_QUESTION_FACTS_REASON)
-        return 'Rewrite the entire response with no dates, measurements, counts, numeric values, or units in questionText or rationale. Name the actual cited observation in words and ask a useful clinician question without asserting a trend, severity or cause. Keep the same available aliases, exact envelope citation union, Korean question form, and all coverage and safety constraints. Do not invent a replacement fact.';
+        return guidance(
+          'Rewrite the entire response with no dates, measurements, counts, numeric values, or units in questionText or rationale. Name the actual cited observation in words and ask a useful clinician question without asserting a trend, severity or cause. Keep the same available aliases, exact envelope citation union, Korean question form, and all coverage and safety constraints. Do not invent a replacement fact.',
+        );
       if (reason !== 'A question text is invalid.')
         return task.correctionInstructionForInvalidResult?.(reason);
       return (

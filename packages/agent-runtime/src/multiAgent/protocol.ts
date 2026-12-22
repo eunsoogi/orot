@@ -12,7 +12,7 @@ import { JsonOutputParser } from '@langchain/core/output_parsers';
 import type { JsonObject } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
 import { guidedSchema } from './guidedSchema';
-import { mayDeriveResultCitations, taskCitationSchema } from './citationSchema';
+import { mayDeriveResultCitations, taskCitationWire } from './citationSchema';
 import { formatResearcherPrompt } from './prompts';
 
 export type TaskRoleOutput<TResult> =
@@ -93,12 +93,7 @@ export function taskResponseSchema<TResult>(
               ? contract.createResultSchema(input, jsonPrompt)
               : contract.resultSchema,
           ),
-          citations: taskCitationSchema(
-            ids,
-            contract.requireAllEvidenceCitations,
-            contract.constrainCitationIds,
-            embedded,
-          ),
+          ...taskCitationWire(contract, ids, embedded),
         },
       },
     ],

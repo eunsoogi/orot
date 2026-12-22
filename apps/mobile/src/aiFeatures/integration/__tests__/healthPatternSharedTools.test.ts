@@ -122,6 +122,21 @@ test('the answer step reads through a shared tool, inside the question period, a
     expect(scope.timeRange).toEqual(healthPatternTimeRange(f.window));
 });
 
+test('the terminal cannot replace checked sources with an injected citation', async () => {
+  const f = selectedPatternServiceFixture(false);
+  f.generate.mockResolvedValue(
+    modelReply({
+      type: 'result',
+      value: { presentation: 'difference-first' },
+      citations: ['other-owner-receipt'],
+    }),
+  );
+  f.prepare();
+  await expect(
+    f.service.launch(f.question, { signal: f.signal, isCurrent: f.isCurrent }),
+  ).resolves.toEqual({ status: 'failed' });
+});
+
 test('the answer step rejects a number the app did not compute', async () => {
   const f = selectedPatternServiceFixture(false, {
     toolCalling: true,

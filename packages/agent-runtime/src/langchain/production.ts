@@ -29,6 +29,7 @@ export async function invokeProductionRequest(
   ) => void,
   analysisContextWindow?: number,
   watchLookupAnswer?: true,
+  onStreamTextObserved?: () => void,
 ): Promise<LanguageModelResponse> {
   let response: LanguageModelResponse | undefined;
   const observed: LanguageModelProvider = {
@@ -88,6 +89,19 @@ export async function invokeProductionRequest(
                 if (result.ok) {
                   const event = result.value;
                   if (event.type === 'completed') response = event.response;
+                  // Observe only the presence of actual text before terminal failure.
+                  // Structured deltas stay private, and no text leaves this callback.
+                  if (
+                    !signal?.aborted &&
+                    (event.type === 'text_delta' || event.type === 'text_snapshot') &&
+                    event.text.length > 0
+                  ) {
+                    try {
+                      onStreamTextObserved?.();
+                    } catch {
+                      /* Failure observation cannot change provider behavior. */
+                    }
+                  }
                   // Keep general LangChain previews buffered. Only a closed, ephemeral
                   // projection is allowed to observe owned native text before completion.
                   if (

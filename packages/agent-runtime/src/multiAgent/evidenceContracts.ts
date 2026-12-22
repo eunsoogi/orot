@@ -58,6 +58,8 @@ export interface EvidenceCoverage {
 }
 
 export interface EvidenceBatch {
+  /** Checked local selection metadata, never a citation or persisted evidence. */
+  readonly readMetadata?: JsonObject;
   readonly items: readonly EvidenceItem[];
   readonly coverage: readonly EvidenceCoverage[];
   readonly conflicts: readonly string[];
@@ -212,6 +214,8 @@ export interface EvidenceSearchTool {
   readonly id: string;
   readonly sourceKind: EvidenceSourceKind;
   readonly execution: 'local_read_only' | 'external_read_only';
+  /** Invocation-local availability of a concrete, owned read; never a model quota. */
+  isAvailable?(): boolean;
   /** Host-only classification for a saved permission check that cannot ask a person. */
   readonly approvalWait?: 'checkpoint-only';
   /** Trusted external adapters may perform exactly one delegated provider request.

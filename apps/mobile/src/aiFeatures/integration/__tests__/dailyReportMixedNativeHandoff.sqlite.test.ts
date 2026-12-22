@@ -16,7 +16,6 @@ import { createDailyReportService } from '../dailyReportService';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
   dailyQuoteRangeReply,
-  expectDailyMixedInertReceipt,
   openingDailyMixedIndexes,
 } from '../testSupport/dailyDocumentQuoteExchange';
 import {
@@ -125,33 +124,27 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
               reportObservation.concept,
             ));
             return distinct
-              ? readCall(ordinaryId, ordinaryTool, { topics: ['measurements'] })
+              ? readCall(ordinaryId, ordinaryTool, {
+                  topics: ['measurements'],
+                })
               : readCall(documentId, documentTool, {
                   query: 'Synthetic Daily document',
                 });
           }
           case 2:
             expect(wire.nativeToolCalls.map(c => c.id)).toEqual([ordinaryId]);
-            expect(wire.nativeToolResults).toEqual([
+            expect(wire.nativeToolResults).toMatchObject([
               {
                 toolCallId: ordinaryId,
                 result: {
-                  items: [
-                    expect.objectContaining({
-                      index: observationIndex,
-                      kind: 'health_observation',
-                      sourceCount: 1,
-                      text: expect.stringContaining(
-                        '[local identifier withheld]',
-                      ),
-                    }),
-                  ],
+                  evidenceIds: [expect.any(String)],
+                  coverage: [expect.objectContaining({ returnedCount: 1 })],
                 },
               },
             ]);
+            expect(wire.prompt).toContain('[local identifier withheld]');
             observationResult = wire.nativeToolResults[0]?.result;
             expect(wire.toolNames).toContain(documentTool);
-            expect(wire.toolNames).not.toContain(ordinaryTool);
             expect(wire.prompt).not.toContain(quote);
             expect(wire.prompt).not.toContain(reportObservation.id);
             return readCall(documentId, documentTool, {
@@ -175,13 +168,18 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
             expect(wire.nativeResponseSchema?.kind).toBe('object');
             expect(wire.nativeToolCalls).toEqual([]);
             expect(wire.nativeToolResults).toEqual([]);
-            expect(wire.toolNames).not.toContain(documentTool);
-            expectDailyMixedInertReceipt(
-              request,
-              distinct
-                ? { name: ordinaryTool, index: 0, result: observationResult }
-                : undefined,
-            );
+            if (distinct) {
+              const inert = request.messages.filter(
+                message =>
+                  message.role === 'user' &&
+                  typeof message.content === 'string' &&
+                  message.content.includes('approvedEarlierReceipt'),
+              );
+              expect(JSON.stringify(inert)).toContain(ordinaryTool);
+              expect(JSON.stringify(inert)).toContain(
+                JSON.stringify(observationResult).replaceAll('"', '\\"'),
+              );
+            }
             expect(wire.prompt).toContain('exactExcerptQuotes');
             expect(wire.prompt).toContain(quote);
             expect(wire.prompt).not.toContain(preview);
@@ -189,7 +187,10 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
             expect(wire.prompt).not.toContain(documentId);
             return {
               ...terminal,
-              structuredOutput: { indexes: [observationIndex, documentIndex] },
+              structuredOutput: {
+                type: 'result',
+                value: { indexes: [observationIndex, documentIndex] },
+              },
             };
           }
           default:

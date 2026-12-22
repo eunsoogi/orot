@@ -39,7 +39,8 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
     secondSearch.toolCalls[0]!.id = 'model-search-2';
     const malformed = JSON.parse(valid!) as { citations: unknown };
     malformed.citations = 'evidence-2';
-    const corrected = JSON.parse(valid!) as { citations: unknown };
+    const corrected = JSON.parse(valid!) as { citations?: unknown };
+    if (correction === 'valid') delete corrected.citations;
     if (correction === 'malformed') corrected.citations = 'evidence-2';
     if (correction === 'unknown') corrected.citations = ['unknown-evidence'];
     const controller = new AbortController();
@@ -87,7 +88,7 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
       );
       expect(requests).toHaveLength(4);
       expect(JSON.stringify(requests[3])).toContain(
-        'array of exact current evidenceId',
+        'only inside each supported question',
       );
       expect(JSON.stringify(requests[3])).not.toContain('private-source-');
     }

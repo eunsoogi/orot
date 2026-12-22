@@ -1,76 +1,16 @@
-import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
-import type { RuntimeContext } from '../src/multiAgent/runtimeContext';
-import type { WorkflowState } from '../src/multiAgent/state';
-import { consumeNativeToolCall } from '../src/multiAgent/nativeTools';
 import { callModelWithEvidenceFreshness } from '../src/multiAgent/modelCallFreshness';
 import { toLangChainMessages } from '../src/langchain/messages';
+import { canonicalJson } from '../src/multiAgent/protocol';
 import { preparePrivateOperationContext } from '../src/multiAgent/workflowPrivateContext';
 import { operationJournalFixture } from './workflow-operation-journal-fixture';
-import { boundedSearchFixture } from './multiAgent-standard-search-fixtures';
+import { fixture, response, rejected } from './nativeReadCorrectionFixture';
 
 jest.mock('../src/multiAgent/modelCallFreshness', () => ({
   callModelWithEvidenceFreshness: jest.fn(),
 }));
 
 const call = jest.mocked(callModelWithEvidenceFreshness);
-const original: LanguageModelRequest = {
-  messages: [
-    { role: 'system', content: 'private prior messages' },
-    { role: 'user', content: 'private evidence and instructions' },
-  ],
-  responseFormat: { name: 'private_result', schema: { type: 'object' } },
-};
-const response = (
-  query: string,
-  id = 'second',
-  name = 'search_records',
-): LanguageModelResponse => ({
-  text: 'untrusted preview',
-  finishReason: 'tool_calls',
-  toolCalls: [{ name, id, arguments: { query } }],
-});
-const rejected = response('   ', 'first');
 beforeEach(() => call.mockReset());
-
-function fixture(remote = false, denied = false) {
-  const run = boundedSearchFixture(true);
-  const { execution, provider } = run.options;
-  const controller = new AbortController();
-  const onNativeToolDenial = jest.fn();
-  const onTaskStreamEvent = jest.fn();
-  const check = jest.fn((input) => input.query === 'same');
-  const tool = { ...run.options.tools[0]!, nativeArgumentCorrection: () => check };
-  const context: RuntimeContext<{ summary: string }> = {
-    options: {
-      ...run.options,
-      request: 'Read the synthetic entry.',
-      onNativeToolDenial,
-      execution: {
-        ...execution,
-        remoteProcessing: remote,
-        allowedScope: denied ? { sourceKinds: ['external_medical'] } : execution.allowedScope,
-      },
-      provider: {
-        ...provider,
-        capabilities: { ...provider.capabilities, processing: remote ? 'remote' : 'on-device' },
-      },
-      tools: [tool],
-    },
-    signal: controller.signal,
-    timedOut: () => false,
-    onTaskStreamEvent,
-    currentEvidence: run.options.initialEvidence,
-  };
-  const state = {
-    modelCalls: 1,
-    toolCalls: 0,
-    evidenceReferences: [],
-    budget: execution.budget,
-  } as unknown as WorkflowState;
-  const consume = (reply = rejected, changes: Partial<WorkflowState> = {}) =>
-    consumeNativeToolCall(context, { ...state, ...changes }, reply, false, original);
-  return { consume, context, controller, check, state, onNativeToolDenial, onTaskStreamEvent };
-}
 
 test.each([false, true])(
   'one correction uses one slot and no preview (remote = %s)',
@@ -200,3 +140,63 @@ test.each([true, false])(
     expect(call).toHaveBeenCalledTimes(used ? 0 : 1);
   },
 );
+
+test('protected authorization resume restores a checked read terminal without opening competing tools', async () => {
+  const { journal, records } = operationJournalFixture();
+  const { context, state } = fixture();
+  const options = {
+    ...context.options,
+    task: { ...context.options.task, nativeEvidenceProgress: 'until_unchanged' as const },
+    operationJournal: journal,
+  };
+  const observation = canonicalJson([
+    options.tools[0]!.id,
+    [],
+    [
+      {
+        sourceKind: options.tools[0]!.sourceKind,
+        searchedSourceIds: [],
+        gaps: [],
+        truncated: false,
+        resultLimit: 1,
+        returnedCount: 0,
+        ...(options.execution.allowedScope.timeRange
+          ? { requestedTimeRange: options.execution.allowedScope.timeRange }
+          : {}),
+      },
+    ],
+    [],
+  ]);
+  const paused = {
+    ...context,
+    options,
+    finalizeAfterUnchangedRead: true as const,
+    lastCheckedNativeObservation: observation,
+    checkedNativeObservations: new Set([observation]),
+    nativeToolMessages: toLangChainMessages([
+      { role: 'assistant', content: '', toolCalls: response('same', 'terminal-read').toolCalls },
+      {
+        role: 'tool',
+        toolCallId: 'terminal-read',
+        result: {
+          status: 'unchanged',
+          reason: 'The checked evidence and coverage did not advance.',
+        },
+      },
+    ]),
+  };
+  const boundary = { ...state, toolCalls: 2, phase: 'revised_response' as const };
+  expect(await preparePrivateOperationContext(paused, boundary, 'final')).toBe(true);
+  const resumed = fixture();
+  expect(
+    await preparePrivateOperationContext(
+      Object.assign(resumed.context, { options }),
+      { ...boundary, awaitingAuthorization: 'final' },
+      'final',
+    ),
+  ).toBe(true);
+  expect(resumed.context.finalizeAfterUnchangedRead).toBe(true);
+  expect(resumed.context.lastCheckedNativeObservation).toBe(observation);
+  expect(resumed.context.checkedNativeObservations).toEqual(new Set([observation]));
+  expect(records.get('final:context')?.input).toContain('"terminal-read"');
+});

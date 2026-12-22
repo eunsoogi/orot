@@ -151,7 +151,7 @@ retain their own authorization and lifecycle.
 | Selected files                              | `sendConversationSelectedFile.ts` uses `providers/directFilePort.ts` for a supported API-key instance. The file has its own grant and current-owner check. A port with `toolTurns` gets the typed turn's tools from `conversationMediaToolTurn.ts`. | `sendConversationSelectedFileApprovalOwnership.test.ts` rechecks changes during approval and the original read. `conversationMediaToolSends.test.ts` covers a tool turn.                                              |
 | Manual and opted-in automatic meal analysis | `diet/mealMenuRecognitionSend.ts` shares `runImageAnalysisWorkflow` and `ImageInputChatModel` with the bound meal route.                                                                                                                            | `providerImageCapability.sqlite.test.ts` and `mealPhotoAdapterSubmission.sqlite.test.ts` check the new adapter, unsupported and unbound choices, meal consent and storage.                                            |
 | Visit Questions                             | `agent/visitQuestions/workflow.ts` uses the selected graph responder and evidence tools. The adapter controls wire guidance.                                                                                                                        | `workflow.test.ts` observes two calls, renewed consent and restored citations. `workflowNativeTokenCount.test.ts` checks admission before dispatch.                                                                   |
-| Daily Summary                               | `dailyReportGenerationRun.ts` runs the three Daily nodes below. The selected chat model owns the wire and the local document requires the exact app instance.                                                                                       | `dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts` count reads, calls and saves.                                                                                                            |
+| Daily Summary                               | `dailyReportTaskRun.ts` runs the shared evidence graph. The selected chat model owns the wire and the local document requires the exact app instance.                                                                                               | `dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts` count reads, calls and saves.                                                                                                            |
 | Disease Possibility                         | `diseaseHypotheses/task.ts` runs `runMultiAgentWorkflow`. The feature validates evidence and owns the saved lineage.                                                                                                                                | `generatedDiseaseWorkflow.test.ts` observes three calls, history lookup, source deletion and unavailable model assets.                                                                                                |
 | Calendar classification and Decisions       | `medicalAppointments/classificationWorkflow.ts` uses the graph responder. `providers/calendarDecisions` resolves the saved pair and maps the structured request to the OpenAI API transport.                                                        | `calendarClassificationProviderPort.test.ts` and `calendarDecisionsAdapter.test.ts` cover a test provider, the existing adapter and renewal before dispatch.                                                          |
 | Recording, titles, recap and section memory | `selectedRecordingProvider.ts` requests a native fence. `recapCompletion.ts` uses `transcriptRecapPort`. Titles and section memory retain their separate write policies.                                                                            | `nativeHandoffFence.test.ts`, `recordingTitleGeneration.sqlite.test.ts`, `recapProviderRoute.test.ts` and `SemanticHealthSummarySection.sqlite.test.tsx` check handoff, stale owners and saves.                       |
@@ -290,17 +290,15 @@ files are handled separately (#4186).
 
 ## Daily Summary, recap and section memory
 
-The Daily service uses `runDailyReportWorkflow` from `@orot/agent-runtime`.
-The graph carries only a phase. Each invocation keeps its selected model,
-snapshots, consent, witnesses and result in its own closures. The existing
-service starts Calendar preparation and any overlapping work before the graph.
-There is no checkpoint, second history, retry or provider search.
-
-| LangGraph node  | Existing feature work                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `prepare_daily` | Consume the selected model and initial snapshot once, project the facts, then honor the existing warm pause and resumption.       |
-| `analyze_daily` | Open the selected request, check consent, reprove the evidence and run the model. Reject ungrounded indexes and malformed output. |
-| `publish_daily` | Recheck the exact dispatched snapshot, owner and revision, validate the candidate, save it once and check publication ownership.  |
+The Daily service uses `runMultiAgentWorkflow` from `@orot/agent-runtime`,
+the same execution graph as the other analysis features. The service selects
+and prepares the admitted snapshot before entering the graph. The existing
+reader re-proves the exact records, Calendar and supplements for each required
+boundary. The runtime settles native calls against checked evidence and links
+the final selected indexes to the app-owned original sources. The single
+atomic publication runs under the live terminal authority after the existing
+opening settles and the latest source reproof succeeds. There is no separate
+Daily graph, checkpoint, second conversation history or provider search.
 
 A failed preparation or analysis ends the graph. The selected provider must
 still be available, match the selection and accept text. A mismatch confined

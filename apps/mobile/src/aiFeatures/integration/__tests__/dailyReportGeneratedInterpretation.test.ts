@@ -1,3 +1,4 @@
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarFixture,
@@ -61,7 +62,7 @@ test('generated synthesis uses the exact consented payload and retained sources,
       return {
         ok: true,
         value: {
-          text: JSON.stringify({
+          text: encodeDailyGraphResult({
             indexes: [guidanceIndex],
             analysis: [
               {
@@ -165,7 +166,7 @@ test('a severe interval pressure keeps reviewed urgent guidance and never displa
     generate.mockResolvedValue({
       ok: true,
       value: {
-        text: JSON.stringify({
+        text: encodeDailyGraphResult({
           indexes: [0],
           analysis: [
             {

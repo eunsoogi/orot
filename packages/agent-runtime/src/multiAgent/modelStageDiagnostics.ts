@@ -1,3 +1,6 @@
+import type { TelemetryEvent, TelemetryOperation, TelemetrySink } from '@orot/model-runtime';
+import type { ProviderCallOutcome } from './modelCall';
+
 /** Observation boundaries, not provider-success or physical cancellation acknowledgments. */
 type PromptCacheStage =
   | 'chatgpt_prompt_cache_unknown'
@@ -45,5 +48,34 @@ export async function observeModelStage<T>(
   } finally {
     // Completed means this observed wait ended, including denial, failure or cancellation.
     reportModelStage(observer, stage, 'completed');
+  }
+}
+
+/** Record only the closed operation outcome and elapsed duration, never request content. */
+export function recordModelCallTelemetry(
+  sink: TelemetrySink | undefined,
+  operation: TelemetryOperation,
+  startedAt: number,
+  result: ProviderCallOutcome,
+): void {
+  if (!sink) return;
+  const event: TelemetryEvent = {
+    operation,
+    outcome:
+      result.status === 'response'
+        ? 'success'
+        : result.status === 'cancelled'
+          ? 'cancelled'
+          : 'error',
+    durationMs: Math.max(0, Date.now() - startedAt),
+    ...(result.status === 'unavailable' ? { errorCode: result.errorCode } : {}),
+  };
+  try {
+    const pending = sink.record(event);
+    if (pending && typeof pending.then === 'function') {
+      Promise.resolve(pending).catch(() => undefined);
+    }
+  } catch {
+    // A sink is best-effort and never receives or logs the request itself.
   }
 }

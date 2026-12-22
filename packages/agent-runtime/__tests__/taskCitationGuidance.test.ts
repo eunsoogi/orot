@@ -85,14 +85,28 @@ test('a partial mirror is opt-in and never contributes an additional citation', 
   ).toBeUndefined();
 });
 
-test('native decoding retains its writer schema and only supplies an absent mirror', () => {
+test('derived citations disappear from the writer schema without weakening the legacy decoder', () => {
   const exactNested = ['current', 'second'];
   const native = {
     ...task,
-    keepResultCitationWire: true as const,
     embeddedResultCitationIds: () => exactNested,
   };
-  expect(taskResponseSchema(native, input, true)).toEqual(taskResponseSchema(task, input, true));
+  const schema = JSON.parse(JSON.stringify(taskResponseSchema(native, input, true)));
+  expect(schema.required).toEqual(['type', 'value']);
+  expect(Object.keys(schema.properties)).toEqual(['type', 'value']);
+  const compatible = JSON.parse(
+    JSON.stringify(
+      taskResponseSchema({ ...native, acceptPartialEmbeddedCitationMirror: true }, input, true),
+    ),
+  );
+  expect(compatible.required).toEqual(['type', 'value']);
+  expect(compatible.properties.citations).toBeDefined();
+  const exhaustive = JSON.parse(
+    JSON.stringify(
+      taskResponseSchema({ ...native, requireAllEvidenceCitations: true }, input, true),
+    ),
+  );
+  expect(exhaustive.required).toEqual(['type', 'value', 'citations']);
   const decode = embeddedResultCitationDecoder(native)!;
   const withoutMirror = { type: 'result', value: 'Synthetic' };
   expect(decode(withoutMirror)).toEqual({

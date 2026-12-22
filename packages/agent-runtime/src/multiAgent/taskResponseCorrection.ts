@@ -180,6 +180,7 @@ export function finishModelFailure<TResult>(
       status: 'unavailable',
       reason: 'The selected model could not complete the request.',
       providerErrorCode: outcome.errorCode,
+      ...(outcome.partialStream ? { partialStream: true } : {}),
     };
   }
   return completeState();

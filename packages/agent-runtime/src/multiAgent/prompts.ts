@@ -96,7 +96,7 @@ export function taskResultInstruction<TResult>(
   compact: boolean,
 ): string {
   if (mayDeriveResultCitations(contract))
-    return 'Return type=result and a schema-valid value. The app collects source IDs from the value; do not repeat them.';
+    return 'Return type=result and a schema-valid value. The app attaches checked sources; do not include an outer citations field.';
   return compact
     ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
     : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.';

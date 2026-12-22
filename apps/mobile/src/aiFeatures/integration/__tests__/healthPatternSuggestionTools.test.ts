@@ -1,7 +1,9 @@
 import type {
   LanguageModelProvider,
   LanguageModelRequest,
+  LanguageModelResponse,
 } from '@orot/model-runtime';
+import { providerSuccess } from '@orot/model-runtime';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
   HEALTH_PATTERN_CATALOG,
@@ -178,4 +180,47 @@ test('the suggestion step uses a shared read in the selected period and still re
     [f.novel.id, f.eligible.id].sort(),
   );
   expect(plans.map(plan => plan.id)).not.toContain(f.ineligible.id);
+});
+
+test('recommendations do not stop after three model calls or request an artificial 384 token maximum', async () => {
+  const fixture = suggestionFixture(localData([memoryRecord(1)]).data);
+  fixture.generate.mockReset();
+  for (let index = 0; index < 4; index++)
+    fixture.generate.mockResolvedValueOnce(
+      providerSuccess<LanguageModelResponse>({
+        text: '',
+        toolCalls: [
+          {
+            id: 'suggest-read-' + index,
+            name: appDataReads.memory,
+            arguments: { query: '기억 ' + index },
+          },
+        ],
+        finishReason: 'tool_calls',
+      }),
+    );
+  fixture.generate.mockResolvedValueOnce(
+    modelReply({
+      type: 'result',
+      value: {
+        plans: [
+          {
+            exposure: fixture.novel.exposure,
+            outcome: fixture.novel.outcome,
+            alignment: fixture.novel.alignment,
+            group: fixture.novel.group,
+          },
+        ],
+      },
+      citations: [],
+    }),
+  );
+  const result = await fixture.recommend();
+  expect(fixture.generate).toHaveBeenCalledTimes(5);
+  expect(
+    fixture.generate.mock.calls.every(
+      ([request]) => request.maxOutputTokens !== 384,
+    ),
+  ).toBe(true);
+  expect(result.map(plan => plan.id)).toContain(fixture.novel.id);
 });

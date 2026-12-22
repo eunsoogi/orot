@@ -6,11 +6,11 @@ import type {
 
 const dailySelections = new WeakSet<LanguageModelRequest>();
 
-/** Mark only the live Daily final request without changing its approved JSON. */
-export function bindDailyReportTerminalSelection(
+/** Only the owned shared graph's exact selected remote adapter marks this terminal. */
+export function bindDailyReportTaskTerminalSelection(
   request: LanguageModelRequest,
 ) {
-  if (request.responseFormat?.name !== 'DailyReportResult') return request;
+  if (request.responseFormat?.name !== 'task_response') return request;
   const bound = { ...request };
   dailySelections.add(bound);
   return bound;
@@ -27,14 +27,21 @@ export function withoutNullDailyReportAnalysis(
   request: LanguageModelRequest,
   selection: JsonValue,
 ): JsonValue {
-  if (
-    !dailySelections.has(request) ||
-    !isJsonRecord(selection) ||
-    !Object.hasOwn(selection, 'analysis') ||
-    selection.analysis !== null
-  )
+  if (!dailySelections.has(request) || !isJsonRecord(selection))
     return selection;
-  const value = { ...selection };
-  delete value.analysis;
-  return value;
+  const normalize = (value: JsonValue): JsonValue => {
+    if (
+      !isJsonRecord(value) ||
+      !Object.hasOwn(value, 'analysis') ||
+      value.analysis !== null
+    )
+      return value;
+    const result = { ...value };
+    delete result.analysis;
+    return result;
+  };
+  if (selection.type !== 'result' || !Object.hasOwn(selection, 'value'))
+    return selection;
+  const value = normalize(selection.value!);
+  return value === selection.value ? selection : { ...selection, value };
 }

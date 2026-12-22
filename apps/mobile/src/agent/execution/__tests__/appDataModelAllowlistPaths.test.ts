@@ -1,9 +1,15 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { createRecordRepository } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { classifyHealthSummaryMemory } from '../../../aiFeatures/integration/classifyHealthSummaryMemory';
 import { conversationVisitQuestionsBookmarkAction } from '../../../aiFeatures/integration/conversationVisitQuestionsBookmarkAction';
-import { bindDailyReportLocalDocumentTool } from '../../../aiFeatures/integration/dailyReportLocalDocumentTool';
+import { createDailyReportService } from '../../../aiFeatures/integration/dailyReportService';
+import {
+  reportObservation,
+  reportRequest,
+} from '../../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import type { requireSelectedAi } from '../../../aiFeatures/integration/provider';
 import { rememberHealthSummarySection } from '../../../aiFeatures/integration/rememberHealthSummarySection';
 import { appleFoundationModelsProvider } from '../../../providers/apple';
@@ -11,9 +17,9 @@ import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selectio
 import { testOnDeviceProvider } from '../../../providers/testSupport/testOnDeviceProvider';
 
 /**
- * Each on-device app-data path refuses a provider that only declares on-device
- * processing: no model dispatch, no confirmation, no storage access. The Apple
- * controls change only the provider and show the refusal comes from the allowlist.
+ * App-data privileges cannot be acquired by declaring on-device processing.
+ * Each path refuses its privileged operation; the ordinary Daily writer can
+ * still produce a report without opening the supplemental document owner.
  */
 type Selected = ReturnType<typeof requireSelectedAi>;
 
@@ -123,20 +129,52 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
     expect(offer(APPLE_PROVIDER_ID)).toHaveLength(1);
   });
 
-  it('the local Daily document opens no native owner', () => {
-    const open = jest.fn();
-    const bound = bindDailyReportLocalDocumentTool({
-      selected: onDeviceSelection(testOnDeviceProvider()),
-      runId: 'synthetic-run',
-      snapshot: {} as never,
-      factSourceIndexes: [[0]],
-      day: {} as never,
-      data: { findIdentifiers: jest.fn() } as never,
-      current: () => true,
-      reprove: jest.fn(),
-      open,
-    });
-    expect(bound).toBeUndefined();
-    expect(open).not.toHaveBeenCalled();
-  });
+  it.each([false, true])(
+    'the shared Daily path requests a document owner only for Apple (%s)',
+    async allow => {
+      await withMigratedDatabase(async ({ database }) => {
+        await createRecordRepository(database).put(
+          'health_observation',
+          reportObservation,
+        );
+        const provider: LanguageModelProvider = allow
+          ? appleFoundationModelsProvider
+          : testOnDeviceProvider();
+        const generate = jest.spyOn(provider, 'generate').mockResolvedValue({
+          ok: true,
+          value: {
+            text: '{"type":"result","value":{"indexes":[0]}}',
+            toolCalls: [],
+            finishReason: 'complete',
+          },
+        });
+        const open = jest.fn(() => undefined);
+        const authorize = jest.fn(async () => 'renewal_required' as const);
+        try {
+          const result = await createDailyReportService({
+            database,
+            now: () => '2035-01-01T12:00:00Z',
+            createRunId: () => 'daily-allowlist',
+            resolveSelected: async () => onDeviceSelection(provider),
+            consent: { authorize },
+            openNativeDailyDocumentOwner: open,
+          })(reportRequest());
+          expect(result.status).toBe('completed');
+          expect(open).toHaveBeenCalledTimes(allow ? 1 : 0);
+          if (allow)
+            expect(open).toHaveBeenCalledWith(
+              expect.objectContaining({
+                runId: 'daily-allowlist',
+                selected: expect.objectContaining({ provider }),
+              }),
+            );
+          expect(generate).toHaveBeenCalledTimes(1);
+          expect(generate.mock.calls[0]?.[0].tools ?? []).toEqual([]);
+          expect(authorize).not.toHaveBeenCalled();
+        } finally {
+          generate.mockRestore();
+        }
+      });
+    },
+  );
 });

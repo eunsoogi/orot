@@ -1,3 +1,4 @@
+import { bindResultPublication } from './workflowResultPublication';
 import { stagedResponderDecoderArgs } from './stagedResponderDecoder';
 import { attachStagedConsultedSources } from './stagedConsultedFinal';
 import { validateTaskResponseResult } from './validateTaskResponseResult';
@@ -178,7 +179,7 @@ export async function consumeResponderResponse<TResult>(
   if (
     validation.status === 'valid' &&
     context.options.task.citationsCoverResult &&
-    !context.options.task.citationsCoverResult(validation.value, citations)
+    !context.options.task.citationsCoverResult(validation.value, citations, input)
   ) {
     const uncovered = 'The citation list did not include every evidence reference in the result.';
     if (!correctionAttempted) {
@@ -211,6 +212,7 @@ export async function consumeResponderResponse<TResult>(
     }
   }
   if (!partial) attachStagedConsultedSources(input, validation.value, citations);
+  bindResultPublication(context, response);
   context.outcome = {
     status: 'result',
     value: validation.value,

@@ -139,8 +139,8 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         let finishedProviderCalls = 0;
         f.generate.mockImplementation(async (...args) => {
           const answer = await original.apply(f.model, args);
-          // This real mounted request spends one call on intent, then one on report output.
-          armed ||= ++finishedProviderCalls === 2;
+          // The common workflow receives an explicit report request; no separate intent inference.
+          armed ||= ++finishedProviderCalls === 1;
           return answer;
         });
         const execute = f.database.execute.bind(f.database);
@@ -189,7 +189,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
       expect(opened).toHaveBeenCalledWith(refreshed);
       const modes = resolve.mock.calls.map(args => args[4]);
       expect(modes).toEqual(['presentation', 'saved-source']);
-      expect(modelCalls).toBe(2);
+      expect(modelCalls).toBe(1);
       expect(unsettledReads).toBe(fault === 'clean' ? 0 : 1);
       const items = await get();
       expect(items).toHaveLength(1);

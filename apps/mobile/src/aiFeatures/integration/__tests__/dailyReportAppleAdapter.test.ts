@@ -2,7 +2,11 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { anthropicRequestBody } from '../../../providers/apiKey/anthropicRequestBody';
 import { geminiRequestBody } from '../../../providers/apiKey/geminiRequestBody';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
-import { buildDailyReportModelRequest } from '../dailyReportModelRequest';
+import { buildTaskRequest } from '../../../../../../packages/agent-runtime/src/multiAgent/requests';
+import { analysisWorkflowBudget } from '../../../agent/evidenceWorkflowBudget';
+import { createDailyReportTask } from '../dailyReportTask';
+import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
+import type { TaskResponderInput } from '@orot/agent-runtime';
 import { HealthObservationSchema } from '@orot/domain';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { createRecordRepository } from '@orot/storage';
@@ -31,14 +35,15 @@ test.each([false, true])(
       const bridge = new FakeNativeBridge();
       const response = {
         text: '',
-        structuredOutput: { indexes: [invalid ? 9999 : 0] },
+        structuredOutput: {
+          type: 'result',
+          value: { indexes: [invalid ? 9999 : 0] },
+        },
         toolCalls: [],
         finishReason: 'complete' as const,
       };
-      bridge.packets = [
-        { type: 'snapshot', text: response.text },
-        { type: 'completed', response },
-      ];
+      bridge.generated = response;
+      const stream = jest.spyOn(bridge, 'stream');
       const provider = new AppleFoundationModelsProvider(bridge);
       const selection: SelectedAiResolution = {
         status: 'ready',
@@ -68,6 +73,8 @@ test.each([false, true])(
         mode: { kind: 'reuse_or_generate' },
         signal: new AbortController().signal,
       });
+      expect(bridge.generateCount).toBe(1);
+      expect(stream).not.toHaveBeenCalled();
       if (invalid) {
         expect(result).toMatchObject({
           status: 'failed',
@@ -77,45 +84,88 @@ test.each([false, true])(
       }
       expect(result.status).toBe('completed');
       if (result.status !== 'completed')
-        throw new Error('Synthetic Apple stream failed');
+        throw new Error('Synthetic Apple generation failed');
       expect(result.report.observations[0]?.text).toContain('72 회/분');
     });
   },
 );
 
-test('one Daily response contract flows through structured adapters and the legacy prompt', () => {
-  const facts = [{ text: 'synthetic evidence' }];
-  const request = buildDailyReportModelRequest({
-    facts,
-    selected: { provider: { capabilities: { structuredOutput: true } } },
+test('the shared Daily result contract reaches native schemas and the prompt-only adapter', async () => {
+  const task = createDailyReportTask({
+    reportContext: {
+      localDate: '2035-01-01',
+      timeZone: 'UTC',
+      generationCutoff: '2035-01-01T12:00:00Z',
+    },
+    facts: () => [
+      { fact: { text: 'synthetic evidence' }, evidenceIds: ['e0'] },
+    ],
+    allowAnalysis: () => true,
   });
-  const legacy = buildDailyReportModelRequest({
-    facts,
-    selected: { provider: { capabilities: { structuredOutput: false } } },
+  const input: TaskResponderInput = {
+    request: 'Generate the Daily report.',
+    evidence: { items: [], coverage: [], conflicts: [] },
+    research: {
+      canRequestEvidence: false,
+      candidateTools: [],
+      allowedScope: { sourceKinds: ['personal_record'] },
+      remainingModelCalls: null,
+      remainingToolCalls: null,
+      remainingResearchCycles: null,
+    },
+  };
+  const budget = analysisWorkflowBudget({});
+  const build = (structuredOutput: boolean) =>
+    buildTaskRequest(
+      new InMemoryFakeLanguageModelProvider({
+        capabilities: { structuredOutput },
+      }),
+      task,
+      input,
+      budget,
+    );
+  const structured = await build(true);
+  const legacy = await build(false);
+  if (structured.status !== 'ready' || legacy.status !== 'ready')
+    throw new Error('Missing shared Daily request');
+  const { request } = structured;
+  const format = request.responseFormat;
+  expect(format?.name).toBe('task_response');
+  expect(legacy.request.responseFormat).toBeUndefined();
+  const instruction = legacy.request.messages.at(-1);
+  if (instruction?.role !== 'user' || typeof instruction.content !== 'string')
+    throw new Error('Missing prompt-only contract');
+  expect(JSON.parse(instruction.content).responseSchema).toMatchObject({
+    properties: { value: expect.objectContaining({ required: ['indexes'] }) },
   });
-  expect(legacy.messages).toEqual(request.messages);
-  expect(legacy.responseFormat).toBeUndefined();
-  expect(request.responseFormat?.schema.properties).toHaveProperty('indexes');
+  expect(legacy.request.messages.slice(1, -1)).toEqual(
+    request.messages.slice(1),
+  );
   expect(serializeAppleRequest(request).nativeResponseSchema?.kind).toBe(
     'object',
   );
   expect(geminiRequestBody(request).generationConfig).toMatchObject({
-    responseJsonSchema: request.responseFormat?.schema,
+    responseJsonSchema: format?.schema,
   });
   expect(
     anthropicRequestBody('synthetic', request).output_config,
   ).toMatchObject({
     format: {
       schema: {
-        required: ['indexes'],
+        required: ['type', 'value'],
         properties: {
-          indexes: { type: 'array' },
-          analysis: {
-            items: {
-              anyOf: [
-                { properties: { kind: { enum: ['interpretation'] } } },
-                { properties: { kind: { enum: ['action'] } } },
-              ],
+          value: {
+            required: ['indexes'],
+            properties: {
+              indexes: { type: 'array' },
+              analysis: {
+                items: {
+                  anyOf: [
+                    { properties: { kind: { enum: ['interpretation'] } } },
+                    { properties: { kind: { enum: ['action'] } } },
+                  ],
+                },
+              },
             },
           },
         },

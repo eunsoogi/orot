@@ -27,6 +27,7 @@ export function deferEvidenceAdapter<TResult>(
 export async function revalidateCurrentEvidence<TResult>(
   context: RuntimeContext<TResult>,
   providerStop: 'not_started' | 'underlying_call_unconfirmed',
+  boundary?: 'publication',
 ): Promise<boolean> {
   const { options, signal } = context;
   const retained = ownedConsultedResearchReferences(context);
@@ -40,7 +41,9 @@ export async function revalidateCurrentEvidence<TResult>(
   }
 
   const revalidation = deferEvidenceAdapter(signal, () =>
-    options.revalidateEvidence(references, signal),
+    boundary
+      ? options.revalidateEvidence(references, signal, boundary)
+      : options.revalidateEvidence(references, signal),
   );
   const result = await observeModelStage(options.onModelStage, 'evidence_check', () =>
     observeUntilAbort(revalidation, signal),
@@ -62,6 +65,12 @@ export async function callModelWithEvidenceFreshness<TResult>(
   decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options } = context;
+  const prior = context.nativeLocalReadAuthority;
+  const priorCurrent = () => prior?.current() !== false;
+  if (!priorCurrent())
+    return context.signal.aborted
+      ? { status: 'cancelled', providerStop: 'not_started' }
+      : { status: 'consent_required' };
   const ensureCurrent = (providerStop: 'not_started' | 'underlying_call_unconfirmed') =>
     revalidateCurrentEvidence(context, providerStop);
 
@@ -92,15 +101,17 @@ export async function callModelWithEvidenceFreshness<TResult>(
       return photo !== undefined && isExecutionConsentCurrent(options.photoInput.consent, photo);
     },
     authorize: async (outbound) => {
+      if (!priorCurrent()) return 'renewal_required';
       const decision = await observeModelStage(options.onModelStage, 'consent_wait', () =>
         options.consent.authorize(outbound),
       );
+      if (!priorCurrent()) return 'renewal_required';
       if (decision !== 'authorized') return decision;
       if (!(await ensureCurrent('not_started'))) {
         staleAfterConsent = true;
         return 'renewal_required';
       }
-      return decision;
+      return priorCurrent() ? decision : 'renewal_required';
     },
   };
 

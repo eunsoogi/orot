@@ -41,7 +41,7 @@ const terminal = (indexes: readonly number[]): LanguageModelResponse => ({
   text: '',
   finishReason: 'complete',
   toolCalls: [],
-  structuredOutput: { indexes: [...indexes] },
+  structuredOutput: { type: 'result', value: { indexes: [...indexes] } },
 });
 
 test.each(custodyCases)(
@@ -82,7 +82,7 @@ test.each(custodyCases)(
           expect(wire.prompt).not.toContain(secondPreview);
           expect(wire.prompt).not.toContain(secondPage);
           if (active === priorId || stageNames.length === 1) {
-            expect(stage).toBe('DailyReportResult');
+            expect(stage).toBe('task_response');
             expect(wire.nativeToolCalls).toEqual([]);
             expect(wire.nativeToolResults).toEqual([]);
             expect(wire.toolNames).toContain(documentTool);
@@ -125,7 +125,7 @@ test.each(custodyCases)(
             return dailyQuoteRangeReply(request, quote, terminal([]));
           }
           expect(stageNames).toHaveLength(3);
-          expect(stage).toBe('DailyReportResult');
+          expect(stage).toBe('task_response');
           expect(wire.nativeToolCalls).toEqual([]);
           expect(wire.nativeToolResults).toEqual([]);
           expect(wire.prompt).not.toContain(prefix);
@@ -177,12 +177,8 @@ test.each(custodyCases)(
       });
       expect(stageNames).toEqual(
         quoted
-          ? [
-              'DailyReportResult',
-              'DailyDocumentQuoteRanges',
-              'DailyReportResult',
-            ]
-          : ['DailyReportResult'],
+          ? ['task_response', 'DailyDocumentQuoteRanges', 'task_response']
+          : ['task_response'],
       );
       expect(generate).toHaveBeenCalledTimes(stageNames.length);
       expect(stream).not.toHaveBeenCalled();

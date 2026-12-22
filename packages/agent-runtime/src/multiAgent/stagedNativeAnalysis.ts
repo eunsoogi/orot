@@ -87,6 +87,12 @@ export async function runStagedNativeAnalysis<TResult>(
     (consulted?.researched ? consulted.input : input).evidence.items.length &&
     !missingNativeEvidenceKind(context),
   );
+  // The previous exact producer has drained above. Do not select another
+  // tool when a checked observation found neither new evidence nor coverage.
+  if (!recovery && context.finalizeAfterUnchangedRead)
+    return hasEvidence
+      ? finish(state)
+      : fail('needs_clarification', 'No current evidence can support the final result.');
   const canFinalize = closed && hasEvidence;
   if (
     auditedPolicy?.attemptFromOwnedInitialSeed &&

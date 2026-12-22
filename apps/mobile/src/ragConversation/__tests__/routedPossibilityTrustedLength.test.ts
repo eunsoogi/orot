@@ -112,8 +112,8 @@ test.each([
                               value: {
                                 answerKind: 'grounded',
                                 answer: limitedConsultedAnswer,
+                                supportingEvidenceIds: [record.evidenceId],
                               },
-                              citations: [record.evidenceId],
                             }),
                           },
                         ],
@@ -156,8 +156,8 @@ test.each([
                             ...(mode === 'extra-field-with-echo'
                               ? { unsupported: true }
                               : {}),
+                            supportingEvidenceIds: [record.evidenceId],
                           },
-                          citations: [record.evidenceId],
                         }),
                       },
                     ];

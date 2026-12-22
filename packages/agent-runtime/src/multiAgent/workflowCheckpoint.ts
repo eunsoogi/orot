@@ -1,3 +1,4 @@
+import { settleValidatedPublication } from './workflowResultPublication';
 import { bindDeferredRecoveryEvidence } from './pendingActionRecoveryOptions';
 import type {
   MultiAgentCheckpointState,
@@ -12,7 +13,6 @@ import type { RuntimeContext } from './runtimeContext';
 import { checkpointFromState, nonResumableCheckpoint } from './state';
 import type { WorkflowState } from './state';
 import { failureResult, publicResult, restoreRunEvidence, resumeState } from './workflowSupport';
-
 export type PersistedGraphResume<TResult> =
   | { status: 'fresh' }
   | { status: 'cancelled' }
@@ -23,71 +23,7 @@ export type PersistedGraphResume<TResult> =
       evidence: MultiAgentWorkflowOptions<TResult>['initialEvidence'];
     };
 
-const checkpointThreadTails = new Map<string, Promise<void>>();
-
-export type CheckpointThreadLockResult<TResult> =
-  { status: 'completed'; value: TResult } | { status: 'aborted' };
-
-/** Serializes graph runs by thread so concurrent callers cannot dispatch the same saved operation. */
-export async function withCheckpointThreadLock<TResult>(
-  threadId: string,
-  signal: AbortSignal,
-  operation: () => Promise<TResult>,
-): Promise<CheckpointThreadLockResult<TResult>> {
-  const previous = checkpointThreadTails.get(threadId);
-  let release!: () => void;
-  const current = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  checkpointThreadTails.set(threadId, current);
-  let released = false;
-  const releaseCurrent = () => {
-    if (released) return;
-    released = true;
-    release();
-    if (checkpointThreadTails.get(threadId) === current) checkpointThreadTails.delete(threadId);
-  };
-
-  if (previous && !(await waitForCheckpointThreadTurn(previous, signal))) {
-    // Keep this queue slot until its predecessor finishes, even though its caller has returned.
-    previous.then(releaseCurrent, releaseCurrent);
-    return { status: 'aborted' };
-  }
-  if (signal.aborted) {
-    if (previous) previous.then(releaseCurrent, releaseCurrent);
-    else releaseCurrent();
-    return { status: 'aborted' };
-  }
-
-  try {
-    return { status: 'completed', value: await operation() };
-  } finally {
-    releaseCurrent();
-  }
-}
-
-async function waitForCheckpointThreadTurn(
-  previous: Promise<void>,
-  signal: AbortSignal,
-): Promise<boolean> {
-  if (signal.aborted) return false;
-  return new Promise<boolean>((resolve) => {
-    let settled = false;
-    const finish = (canProceed: boolean) => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', onAbort);
-      resolve(canProceed && !signal.aborted);
-    };
-    const onAbort = () => finish(false);
-    signal.addEventListener('abort', onAbort, { once: true });
-    previous.then(
-      () => finish(true),
-      () => finish(true),
-    );
-    if (signal.aborted) finish(false);
-  });
-}
+export { withCheckpointThreadLock, type CheckpointThreadLockResult } from './checkpointThreadLock';
 
 /** Refuses caller-supplied selectors that could make inspection and invocation read different snapshots. */
 export function hasExplicitCheckpointSelector(config: MultiAgentInvocation['config']): boolean {
@@ -101,8 +37,12 @@ export function withDeferredEvidenceAdapters<TResult>(
 ): MultiAgentWorkflowOptions<TResult> {
   return bindDeferredRecoveryEvidence(options, {
     ...options,
-    revalidateEvidence: (references, signal) =>
-      deferEvidenceAdapter(signal, () => options.revalidateEvidence(references, signal)),
+    revalidateEvidence: (references, signal, boundary) =>
+      deferEvidenceAdapter(signal, () =>
+        boundary
+          ? options.revalidateEvidence(references, signal, boundary)
+          : options.revalidateEvidence(references, signal),
+      ),
     restoreEvidenceBatches: options.restoreEvidenceBatches
       ? (references, signal) =>
           deferEvidenceAdapter(signal, () => options.restoreEvidenceBatches!(references, signal))
@@ -193,7 +133,6 @@ async function preservePendingCancellation<TResult>(
   if (timer) clearTimeout(timer);
   canceled(context, 'underlying_call_unconfirmed');
 }
-
 /** Completes a durable graph call and rechecks published evidence after its final checkpoint. */
 export async function invokeWorkflowGraph<TResult>(
   invoke: (input: WorkflowState | null) => Promise<WorkflowState>,
@@ -227,9 +166,12 @@ export async function invokeWorkflowGraph<TResult>(
   if (!context.outcome)
     stop(context, 'The workflow ended without a validated result.', 'invalid_output');
   const finalOutcome = context.outcome!;
+  const ownedPublication =
+    finalOutcome.status === 'result' && context.publication?.publishValidatedResult;
   if (
-    finalOutcome.status === 'result' ||
-    (finalOutcome.status === 'needs_clarification' && typeof finalOutcome.message === 'string')
+    !ownedPublication &&
+    (finalOutcome.status === 'result' ||
+      (finalOutcome.status === 'needs_clarification' && typeof finalOutcome.message === 'string'))
   ) {
     await revalidateCurrentEvidence(context, 'underlying_call_unconfirmed');
     if (
@@ -242,6 +184,9 @@ export async function invokeWorkflowGraph<TResult>(
     if (verifiedOutcome.status !== finalOutcome.status)
       return failureResult(verifiedOutcome, nonResumableCheckpoint(finalState));
   }
+  await settleValidatedPublication(context, () =>
+    revalidateCurrentEvidence(context, 'underlying_call_unconfirmed', 'publication'),
+  );
   return publicResult(
     context.outcome!,
     context.currentEvidence.coverage,

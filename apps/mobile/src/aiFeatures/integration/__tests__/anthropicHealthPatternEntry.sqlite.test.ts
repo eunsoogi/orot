@@ -11,6 +11,7 @@ import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/setti
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { seedDensePatternObservations } from '../../../routes/overview/testSupport/seedDensePatternObservations';
 import { prepareReportDatabase } from '../testSupport/dailyReportFailureStageFixtures';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { prepareSyntheticReportWire } from '../testSupport/anthropicReportSurfaceWire';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../testSupport/featureServiceFixtures';
@@ -108,15 +109,15 @@ test.each(['recommend', 'selected', 'sparse', 'denied', 'metadata'] as const)(
                   ],
                 }
               : { presentation: 'difference-first' },
-          citations: mode === 'recommend' ? [] : ['e1'],
+          ...(mode === 'recommend' ? { citations: [] } : {}),
         }),
       );
-      const authorize = jest.fn(async () =>
+      const consent = dailyTestConsent(async () =>
         mode === 'denied'
           ? ('renewal_required' as const)
           : ('authorized' as const),
       );
-      const consent = { authorize };
+      const { authorize } = consent;
       markSettingsOnlyExecutionConsent(consent);
       const services = createAiFeatureServices(consent, {
         loadLocalData: async () => localData([]).data,
@@ -218,6 +219,12 @@ test.each(['recommend', 'selected', 'sparse', 'denied', 'metadata'] as const)(
       expect(messages.map(wire => JSON.parse(wire.body!).model)).toEqual(
         mode === 'selected' || mode === 'recommend' ? [modelId] : [],
       );
+      if (mode === 'selected') {
+        expect(JSON.parse(messages[0]!.body!).max_tokens).toBe(18_765);
+        expect(messages[0]!.body!).not.toContain(
+          'Return every supplied evidenceId',
+        );
+      }
       expect(authorize).toHaveBeenCalledTimes(
         mode === 'sparse' || mode === 'metadata' ? 0 : 1,
       );

@@ -162,6 +162,9 @@ test.each(modes)(
         expect(JSON.stringify(requests[1]?.messages)).toContain(
           'with no dates, measurements, counts, numeric values, or units in questionText or rationale',
         );
+        expect(JSON.stringify(requests[1]?.messages)).not.toContain(
+          'exact envelope citation union',
+        );
       }
       for (const request of requests) {
         const schema = JSON.stringify(request.responseFormat?.schema);

@@ -1,5 +1,5 @@
 import type { JsonObject } from '@orot/model-runtime';
-import type { TaskResponderContract } from './contracts';
+import type { TaskResponderContract, TaskResponderInput } from './contracts';
 
 /** Exhaustive classification cites every item; ordinary answers cite only evidence they actually use. */
 export function taskCitationSchema(
@@ -29,20 +29,37 @@ export function taskCitationSchema(
   };
 }
 
-function hasEmbeddedResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
-  return Boolean(task.embeddedResultCitationIds && !task.requireAllEvidenceCitations);
+/** Keep the legacy optional mirror only for exact, explicit codec compatibility. */
+export function taskCitationWire<TResult>(
+  task: TaskResponderContract<TResult>,
+  ids: readonly string[],
+  derived: boolean,
+): JsonObject {
+  return derived && !task.acceptPartialEmbeddedCitationMirror
+    ? {}
+    : {
+        citations: taskCitationSchema(
+          ids,
+          task.requireAllEvidenceCitations,
+          task.constrainCitationIds,
+          derived,
+        ),
+      };
 }
 
-/** A completed ordinary task may omit a mirror from its advertised result wire. */
+/** Ordinary results can derive their citations; exhaustive tasks cannot opt in. */
 export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
-  return !task.keepResultCitationWire && hasEmbeddedResultCitations(task);
+  return Boolean(task.embeddedResultCitationIds && !task.requireAllEvidenceCitations);
 }
 
 /** Interpret only an absent mirror on the exact result envelope. The normal
  * parser, current-batch reference binder, and task validator still run.
  * Explicit opt-in also permits a supplied subset of those exact nested IDs. */
-export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContract<TResult>) {
-  if (!hasEmbeddedResultCitations(task)) return undefined;
+export function embeddedResultCitationDecoder<TResult>(
+  task: TaskResponderContract<TResult>,
+  input?: TaskResponderInput,
+) {
+  if (!mayDeriveResultCitations(task)) return undefined;
   return (value: unknown) => {
     if (
       !value ||
@@ -61,7 +78,7 @@ export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContra
     const result = value as { type: unknown; value: unknown; citations?: unknown };
     if (result.type !== 'result') return value;
     try {
-      const citations = task.embeddedResultCitationIds?.(result.value);
+      const citations = task.embeddedResultCitationIds?.(result.value, input);
       if (citations === undefined) return value;
       if (hasMirror) {
         const mirror = result.citations;

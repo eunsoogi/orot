@@ -3,6 +3,10 @@ import { CURRENT_SCHEMA_VERSION } from '@orot/storage';
 import { noteOverviewSchemaVersion } from './overviewReadTrace';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import {
+  installAgentMemorySchema,
+  markCanonicalAgentMemorySchemaCommitted,
+} from './agentMemorySchema';
+import {
   isRecordRepositoryForDatabase,
   type RecordRepository,
   type SqlDatabase,
@@ -49,6 +53,7 @@ export async function completeCanonicalLocalStorageSetup(
   assertCurrent();
   await database.transaction(async transaction => {
     assertCurrent();
+    await installAgentMemorySchema(transaction);
     await setupVisitQuestionPeriods(transaction);
     await installAuthoredMemoryRetirement(transaction);
     await installRecentAgentMemoryTapSchema(transaction);
@@ -112,6 +117,7 @@ export async function completeCanonicalLocalStorageSetup(
     noteOverviewSchemaVersion(database, CURRENT_SCHEMA_VERSION, () => [
       agentMemoryDatabaseFacade(database),
     ]);
+    markCanonicalAgentMemorySchemaCommitted(database);
     return bindProtectedLocalRepositories(
       repository,
       database,

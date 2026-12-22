@@ -156,7 +156,7 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
     {
       id: appDataReads.health,
       name: appDataReads.health,
-      description: health.description,
+      description: `${health.description} For Daily, omit both days and window to use the prepared day, or give just one. Overlap returns each whole fact, not a narrower total.`,
       inputSchema: health.inputSchema,
     },
     {

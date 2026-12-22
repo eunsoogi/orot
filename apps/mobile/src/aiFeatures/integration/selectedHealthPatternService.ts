@@ -1,20 +1,24 @@
-import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
-import { MAX_SELECTED_HEALTH_PATTERN_REFERENCES } from '../../healthEvidence/healthContext/healthPatternEligibility';
+import type {
+  LiveResultAuthority,
+  MultiAgentWorkflowOptions,
+} from '@orot/agent-runtime';
+import { healthPatternDisplayFacts } from '../../healthEvidence/healthContext/healthPatternComparison';
 import {
-  compareHealthPattern,
-  healthPatternDisplayFacts,
-} from '../../healthEvidence/healthContext/healthPatternComparison';
-import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
+  selectedPatternComparisonEvidence,
+  validSelectedPatternWindow,
+} from './selectedHealthPatternEvidence';
 import { createHealthPatternResultReceipts } from './healthPatternResultReceipts';
 import { createLinkedAbortController } from './linkedAbortController';
-import { runHealthPatternPresentation } from './healthPatternAnswerTask';
+import {
+  runHealthPatternPresentation,
+  type PatternPresentation,
+} from './healthPatternAnswerTask';
 import type { HealthPatternToolSource } from './healthPatternSharedTools';
 export type {
   HealthPatternQuestionOwner,
   SelectedHealthPatternOutcome,
 } from './selectedHealthPatternTypes';
 import {
-  referenceOnly,
   selectionIdentity,
   type PatternAiSelector,
   type Selection,
@@ -61,17 +65,7 @@ export function createSelectedHealthPatternService({
         consumed.has(owner.question)
       )
         return false;
-      try {
-        const { from, to } = validateHealthContextWindow(owner.window);
-        if (
-          to - from > 57 * 86_400_000 ||
-          owner.window.doseHistory ||
-          owner.window.typedHeartRateCategory
-        )
-          return false;
-      } catch {
-        return false;
-      }
+      if (!validSelectedPatternWindow(owner.window)) return false;
       prepared.set(
         owner.question,
         Object.freeze({
@@ -84,7 +78,14 @@ export function createSelectedHealthPatternService({
     },
     async launch(
       question: Question,
-      input: Selection,
+      input: Selection & {
+        publish?(
+          result: PatternResult,
+          authority: LiveResultAuthority,
+        ): Promise<
+          'published' | 'consent_required' | 'stale_evidence' | 'unavailable'
+        >;
+      },
     ): Promise<SelectedHealthPatternOutcome> {
       const owner = prepared.get(question);
       const current = () =>
@@ -147,38 +148,14 @@ export function createSelectedHealthPatternService({
         });
         if (!actionCurrent()) return cancelled;
         if (details.status !== 'ready') return details;
-        const {
-          registry,
-          exposure,
-          outcome,
-          reproveScope,
-          reproveSourceOwner,
-        } = details;
-        if (exposure.scope !== scope || outcome.scope !== scope)
-          return noComparison;
-        const result = compareHealthPattern(question.plan, exposure, outcome);
-        if (!('planId' in result)) return noComparison;
-        const pairs =
-          result.status === 'observed'
-            ? result.observed.pairs
-            : [...result.lower.pairs, ...result.upper.pairs];
-        const all = pairs.flatMap(row =>
-          [...row.exposureReferences, ...row.outcomeReferences].map(
-            referenceOnly,
-          ),
+        const compared = selectedPatternComparisonEvidence(
+          question.plan,
+          scope,
+          details,
         );
-        const references = [
-          ...new Map(
-            all.map(reference => [stableJson(reference), reference]),
-          ).values(),
-        ];
-        if (
-          !references.length ||
-          (result.status === 'observed' && references.length < pairs.length) ||
-          references.length > MAX_SELECTED_HEALTH_PATTERN_REFERENCES ||
-          !references.every(ref => registry.resolve(ref))
-        )
-          return noComparison;
+        if (!compared) return noComparison;
+        const { result, references } = compared;
+        const { registry, reproveScope, reproveSourceOwner } = details;
         const reprove = async (signal: AbortSignal) =>
           !signal.aborted &&
           (await selectedCurrent()) &&
@@ -187,6 +164,35 @@ export function createSelectedHealthPatternService({
           actionCurrent();
         if (!(await reprove(launchSignal))) return cancelled;
 
+        // Build the app-owned presentation and original reference receipt once,
+        // after the graph has validated the actual writer. A production turn
+        // publishes it while that same grant is still live.
+        const makeResult = (presentation: PatternPresentation) => {
+          const ready: PatternResult = Object.freeze({
+            status:
+              result.status === 'no_meaningful_difference'
+                ? 'no-meaningful-difference'
+                : 'ready',
+            question,
+            window: owner.window,
+            presentation,
+            references: Object.freeze(references),
+            comparison: healthPatternDisplayFacts(result),
+          });
+          receipts.register(ready, {
+            registry,
+            reproveSourceOwner,
+            reproveScope: async signal =>
+              selectionCurrent() &&
+              (await reproveScope(signal)) &&
+              selectionCurrent(),
+            providerId: selected.provider.id,
+            modelId: selected.modelId,
+          });
+          return ready;
+        };
+        let published: PatternResult | undefined;
+        const publish = input.publish;
         const response = await runHealthPatternPresentation({
           selected,
           consent,
@@ -200,6 +206,16 @@ export function createSelectedHealthPatternService({
           actionCurrent,
           selectedCurrent: async () =>
             (await selectedCurrent()) && (await reproveScope(launchSignal)),
+          publish: publish
+            ? async ({ value }, authority) => {
+                if (!actionCurrent()) return 'stale_evidence';
+                if (!authority.isCurrent()) return 'consent_required';
+                const ready = makeResult(value);
+                const publication = await publish(ready, authority);
+                if (publication === 'published') published = ready;
+                return publication;
+              }
+            : undefined,
         });
         if (!actionCurrent()) return cancelled;
         if (response.status === 'cancelled') return cancelled;
@@ -207,29 +223,10 @@ export function createSelectedHealthPatternService({
           return response.status === 'consent_required'
             ? { status: 'denied' }
             : safeFailure;
-        if (!(await reprove(launchSignal))) return cancelled;
-        const ready: PatternResult = Object.freeze({
-          status:
-            result.status === 'no_meaningful_difference'
-              ? 'no-meaningful-difference'
-              : 'ready',
-          question,
-          window: owner.window,
-          presentation: response.value,
-          references: Object.freeze(references),
-          comparison: healthPatternDisplayFacts(result),
-        });
-        receipts.register(ready, {
-          registry,
-          reproveSourceOwner,
-          reproveScope: async signal =>
-            selectionCurrent() &&
-            (await reproveScope(signal)) &&
-            selectionCurrent(),
-          providerId: selected.provider.id,
-          modelId: selected.modelId,
-        });
-        return ready;
+        if (!publish && !(await reprove(launchSignal))) return cancelled;
+        return publish
+          ? (published ?? safeFailure)
+          : makeResult(response.value);
       } catch (error) {
         if (!actionCurrent()) return cancelled;
         return error instanceof AiProviderSelectionError

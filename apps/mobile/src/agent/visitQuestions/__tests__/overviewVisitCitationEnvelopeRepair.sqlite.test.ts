@@ -101,7 +101,7 @@ test.each(cases)(
         if (behavior === 'unknown second') {
           return complete({ ...result, citations: ['unoffered-fixture-id'] });
         }
-        return complete(correct);
+        return complete(result);
       });
       try {
         const option = tx.options[0]!;
@@ -115,7 +115,7 @@ test.each(cases)(
             async countPieces(pieces) {
               return pieces.map(piece => {
                 if (piece.kind !== 'prompt' || !('text' in piece)) return 8;
-                if (!piece.text.includes('array of exact current evidenceId'))
+                if (!piece.text.includes('only inside each supported question'))
                   return 8;
                 repairCounted = true;
                 preservesQuestionOffer = piece.text.includes('evidence-1');
