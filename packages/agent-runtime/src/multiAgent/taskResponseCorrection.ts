@@ -27,6 +27,7 @@ export async function runTaskCorrection<TResult>(
   input: TaskResponderInput,
   instruction: string,
   precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'] | undefined,
+  onAnswer: (response: Extract<ModelCallOutcome, { status: 'response' }>['response']) => void,
 ): Promise<Partial<WorkflowState>> {
   const consulted = hasStagedConsultedProof(input);
   const previous =
@@ -117,6 +118,7 @@ export async function runTaskCorrection<TResult>(
       modelCalls: correctionState.modelCalls,
     };
   }
+  onAnswer(correctionOutcome.response);
   return {
     ...(await consumeResponderResponse(
       context,

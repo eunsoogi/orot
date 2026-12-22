@@ -13,6 +13,9 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly providerDefaultReportOutput?: true;
   /** Report continuation may corroborate exact current evidence while adding new evidence. */
   readonly nativeEvidenceProgress?: 'until_unchanged';
+  /** An app-owned report may be corrected again while each answer fails for a new
+   * reason. A repeated reason or answer is no progress and ends the run. */
+  readonly correctUntilUnchanged?: true;
   /** The selected native transport owns an automatic callback even when its
    * initial material is metadata only. Final factual results still need
    * current admitted evidence; this controls tool-choice, not acceptance. */

@@ -16,6 +16,15 @@ import type { WorkflowState } from './state';
 import { finishModelFailure } from './taskResponseCorrection';
 import { hasToolCallIdentity } from './nativeToolMessages';
 
+/** One correction per run, or per completed read for an app-owned report. The
+ * retry payload is fixed, so asking again without a new read repeats a request. */
+function admitsArgumentCorrection<T>(context: RuntimeContext<T>, state: WorkflowState) {
+  if (!context.nativeArgumentCorrectionUsed) return true;
+  // A restored run knows only that a correction was used, not after which read.
+  const reads = (context.nativeArgumentCorrectionReads ??= state.toolCalls);
+  return context.options.task.correctUntilUnchanged === true && state.toolCalls > reads;
+}
+
 /** A rejected local read is not evidence. Retry with the original user request and
  * a fixed reason, never the rejected payload, provider prose or other actions. */
 export async function correctNativeRead<T>(
@@ -34,7 +43,7 @@ export async function correctNativeRead<T>(
   if (!call || tool.execution !== 'local_read_only' || context.options.photoInput) return;
   if (
     !build ||
-    context.nativeArgumentCorrectionUsed ||
+    !admitsArgumentCorrection(context, state) ||
     state.modelCalls + 2 > executionLimit(state.budget, 'maxModelCalls') ||
     state.toolCalls >= executionLimit(state.budget, 'maxToolCalls') ||
     !evidenceSearchCapacity(state.budget, state.evidenceReferences.length) ||
@@ -53,6 +62,7 @@ export async function correctNativeRead<T>(
   }
   if (!accept) return;
   context.nativeArgumentCorrectionUsed = true;
+  context.nativeArgumentCorrectionReads = state.toolCalls;
   reportNativeToolDenial(context, 'arguments_rejected');
   if (context.signal.aborted) {
     canceled(context);

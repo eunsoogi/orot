@@ -1,6 +1,6 @@
 import { executionLimit } from './executionLimits';
 import { steeringFinalBoundary } from './steeringFinalBoundary';
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
@@ -21,7 +21,7 @@ import { shouldStageOverflowingNativeRevision } from './stagedNativeRevisionBudg
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
 
-/** Applies task validation and, when explicitly requested, one bounded correction call. */
+/** Applies task validation and, when explicitly requested, its correction calls. */
 export async function consumeTaskModelResponse<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -178,7 +178,7 @@ export async function consumeTaskModelResponse<TResult>(
   });
 }
 
-/** Common final validation and one-shot task correction, after any mandatory lookup handoff. */
+/** Common final validation and task correction, after any mandatory lookup handoff. */
 async function consumeInitialOutcome<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -200,7 +200,30 @@ async function consumeInitialOutcome<TResult>(
     );
     if (toolCall) return toolCall;
   }
-  const result = await consumeResponderResponse(context, state, outcome.response, input, revised);
+  // Every app route corrects through this loop; other callers never admit one.
+  context.correctedRejections = new Set();
+  try {
+    return await correctUntilSettled(
+      context,
+      state,
+      outcome.response,
+      input,
+      await consumeResponderResponse(context, state, outcome.response, input, revised),
+    );
+  } finally {
+    context.correctedRejections = undefined;
+  }
+}
+
+/** Each pass answers one admitted rejection. The admission, not a call count,
+ * bounds the loop: a repeated rejection or answer schedules nothing. */
+async function correctUntilSettled<TResult>(
+  context: RuntimeContext<TResult>,
+  state: WorkflowState,
+  rejected: LanguageModelResponse,
+  input: TaskResponderInput,
+  result: Partial<WorkflowState>,
+): Promise<Partial<WorkflowState>> {
   const correctionInstruction = context.responseCorrectionInstruction;
   const omitRejectedResponse = context.responseCorrectionOmitRejectedResponse;
   context.responseCorrectionInstruction = undefined;
@@ -215,15 +238,25 @@ async function consumeInitialOutcome<TResult>(
     return { ...completeState(), modelCalls: state.modelCalls };
   }
 
+  let answer: LanguageModelResponse | undefined;
   // Mark the attempt, not a network send: nested stages show whether consent
   // blocked dispatch and how much time belonged to the provider or local checks.
-  return observeModelStage(context.options.onModelStage, 'response_correction', () =>
-    runTaskCorrection(
-      context,
-      state,
-      input,
-      correctionInstruction,
-      omitRejectedResponse ? undefined : outcome.response,
-    ),
+  const corrected = await observeModelStage(
+    context.options.onModelStage,
+    'response_correction',
+    () =>
+      runTaskCorrection(
+        context,
+        state,
+        input,
+        correctionInstruction,
+        omitRejectedResponse ? undefined : rejected,
+        (response) => {
+          answer = response;
+        },
+      ),
   );
+  if (!answer) return corrected;
+  const next = { ...state, modelCalls: corrected.modelCalls ?? state.modelCalls + 1 };
+  return correctUntilSettled(context, next, answer, input, corrected);
 }

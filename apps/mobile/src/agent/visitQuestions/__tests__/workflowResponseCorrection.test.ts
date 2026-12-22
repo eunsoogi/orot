@@ -59,7 +59,7 @@ describe('visit-question response correction', () => {
     expect(JSON.stringify(requests[1])).not.toContain('private-source-');
   });
 
-  it('stops after one correction when the regenerated response is still invalid', async () => {
+  it('stops when the corrected response fails for the same reason', async () => {
     const prepared = preparedContext();
     const { provider, requests } = makeProvider([
       singleSuggestionOutput(
@@ -79,6 +79,31 @@ describe('visit-question response correction', () => {
 
     expect(result.status).toBe('rejected_output');
     expect(requests).toHaveLength(2);
+  });
+
+  it('keeps correcting while each answer fails for a new reason', async () => {
+    const accepted = '수면 변화와 관련해 어떤 점을 살펴보면 좋을까요?';
+    const { provider, requests } = makeProvider([
+      singleSuggestionOutput(
+        '수면 패턴의 변화를 더 구체적으로 확인해야 합니다.',
+      ),
+      singleSuggestionOutput('수면이 987시간 줄어든 점을 어떻게 볼까요?'),
+      singleSuggestionOutput('수면 기록이 정확한지 어떻게 확인할까요?'),
+      singleSuggestionOutput(accepted),
+    ]);
+    const { selection, option } = selectedOption(provider, 'on-device');
+
+    const result = await runVisitQuestionWorkflow({
+      prepared: preparedContext(),
+      selection,
+      providerOptions: [option],
+    });
+
+    expect(requests).toHaveLength(4);
+    expect(result).toMatchObject({
+      status: 'ready',
+      questions: [{ questionText: accepted }],
+    });
   });
 
   it('stops after a failed correction following a research call', async () => {

@@ -1,4 +1,7 @@
-import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import type {
+  EvidenceSearchTool,
+  ExecutionConsentPort,
+} from '@orot/agent-runtime';
 import type { ReportModelFact } from '../dailyReportModelAnalysis';
 import type { SelectedAiResolution } from '../provider';
 import { prepareDailyReportTaskEvidence } from '../dailyReportTaskEvidence';
@@ -12,6 +15,9 @@ export async function runDailyGraphFixture(input: {
   consent: ExecutionConsentPort;
   revalidate?(): Promise<boolean>;
   allowAnalysis?: boolean;
+  tools?(
+    evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>,
+  ): readonly EvidenceSearchTool[];
 }) {
   const record = {
     source: 'health_observation',
@@ -41,7 +47,7 @@ export async function runDailyGraphFixture(input: {
       generationCutoff: '2035-01-01T12:00:00Z',
     },
     evidence,
-    tools: [],
+    tools: input.tools?.(evidence) ?? [],
     consent: input.consent,
     signal: input.signal,
     allowAnalysis: () => input.allowAnalysis ?? true,

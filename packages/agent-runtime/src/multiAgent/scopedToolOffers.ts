@@ -42,6 +42,7 @@ export function withNativeTools<TResult>(
   state: WorkflowState,
   request: LanguageModelRequest,
   requireEvidence = false,
+  closeReads = false,
 ): LanguageModelRequest {
   if (
     !context.options.provider.capabilities.toolCalling ||
@@ -56,6 +57,7 @@ export function withNativeTools<TResult>(
     ...mutations,
   ];
   const available =
+    !closeReads &&
     !context.finalizeAfterUnchangedRead &&
     offeredTools.length > 0 &&
     state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&

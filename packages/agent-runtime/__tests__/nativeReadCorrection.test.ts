@@ -200,3 +200,20 @@ test('protected authorization resume restores a checked read terminal without op
   expect(resumed.context.checkedNativeObservations).toEqual(new Set([observation]));
   expect(records.get('final:context')?.input).toContain('"terminal-read"');
 });
+
+test('an app-owned report corrects a later lookup only after another completed read', async () => {
+  const run = fixture();
+  Object.assign(run.context.options.task, { correctUntilUnchanged: true });
+  call.mockResolvedValueOnce({ status: 'response', response: response('same') });
+  await expect(run.consume()).resolves.toMatchObject({ phase: 'evidence_search' });
+  // Nothing was read since the correction: the same request must not be sent again.
+  await expect(run.consume(response('', 'third'))).resolves.toMatchObject({ terminal: true });
+  expect(call).toHaveBeenCalledTimes(1);
+  run.context.outcome = undefined;
+  call.mockResolvedValueOnce({ status: 'response', response: response('same', 'fifth') });
+  const budget = { ...run.state.budget, executionLimits: 'unbounded' as const };
+  await expect(
+    run.consume(response('', 'fourth'), { toolCalls: 1, budget }),
+  ).resolves.toMatchObject({ phase: 'evidence_search' });
+  expect(call).toHaveBeenCalledTimes(2);
+});

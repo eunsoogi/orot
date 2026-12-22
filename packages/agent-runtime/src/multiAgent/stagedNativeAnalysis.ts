@@ -181,10 +181,15 @@ export async function runStagedNativeAnalysis<TResult>(
     state,
     closed ? canFinalize : undefined,
   );
-  if (!choice) return fail('invalid_output', 'The read selection was invalid.');
+  const next = { ...state, modelCalls: state.modelCalls + 1 };
+  if (!choice)
+    // An unreadable choice selects no read. It cannot discard checked evidence;
+    // the validated final writer still decides whether that supports a result.
+    return !recovery && hasEvidence
+      ? finish(next)
+      : fail('invalid_output', 'The read selection was invalid.');
   if (choice.decision === 'needs_another_read')
     return fail('needs_clarification', 'More evidence is needed but no bounded read was selected.');
-  const next = { ...state, modelCalls: state.modelCalls + 1 };
   if (next.modelCalls > executionLimit(state.budget, 'maxModelCalls'))
     return fail('budget_exceeded', 'The model call budget was exhausted.');
   if (choice.tool) {

@@ -1,6 +1,7 @@
 import { bindResultPublication } from './workflowResultPublication';
 import { stagedResponderDecoderArgs } from './stagedResponderDecoder';
 import { attachStagedConsultedSources } from './stagedConsultedFinal';
+import { admitsResponseCorrection } from './responseCorrectionState';
 import { validateTaskResponseResult } from './validateTaskResponseResult';
 import { executionLimit } from './executionLimits';
 import { reportCoverageDiagnostics } from './coverageDiagnostics';
@@ -55,12 +56,14 @@ export async function consumeResponderResponse<TResult>(
     context.options.decodedPropertyProbe,
     ...stagedResponderDecoderArgs(context, input, correctionCap),
   );
+  const admitsCorrection = (rejection: string) =>
+    admitsResponseCorrection(context, response, rejection, correctionAttempted);
   if (!decoded) {
-    if (!correctionAttempted) {
+    if (admitsCorrection(reason!)) {
       try {
         const instruction = context.options.task.correctionInstructionForInvalidEnvelope?.(reason!);
         if (instruction?.trim()) {
-          // The same one-shot correction path rechecks budget, freshness and final validation.
+          // The same correction path rechecks budget, freshness and final validation.
           context.responseCorrectionInstruction = instruction.trim();
           if (omitsAuditedCitationEnvelopeEcho(context, input, reason))
             context.responseCorrectionOmitRejectedResponse = true;
@@ -147,22 +150,17 @@ export async function consumeResponderResponse<TResult>(
   }
   const bound = citationReferences(decoded.citations, input.evidence);
   if (!bound) {
-    if (!correctionAttempted) {
+    const foreign = 'The result cited evidence outside the current validated evidence set.';
+    if (admitsCorrection(foreign)) {
       try {
-        const instruction = context.options.task.correctionInstructionForInvalidEnvelope?.(
-          'The result cited evidence outside the current validated evidence set.',
-        );
+        const instruction = context.options.task.correctionInstructionForInvalidEnvelope?.(foreign);
         if (instruction?.trim()) {
           context.responseCorrectionInstruction = instruction.trim();
           return completeState();
         }
       } catch {}
     }
-    stop(
-      context,
-      'The result cited evidence outside the current validated evidence set.',
-      'invalid_output',
-    );
+    stop(context, foreign, 'invalid_output');
     return completeState();
   }
   const checked = validateTaskResponseResult(
@@ -170,7 +168,7 @@ export async function consumeResponderResponse<TResult>(
     decoded.value as JsonValue,
     input,
     bound,
-    correctionAttempted,
+    admitsCorrection,
   );
   if (!checked) return completeState();
   const { validation, citations } = checked;
@@ -180,7 +178,7 @@ export async function consumeResponderResponse<TResult>(
     !context.options.task.citationsCoverResult(validation.value, citations, input)
   ) {
     const uncovered = 'The citation list did not include every evidence reference in the result.';
-    if (!correctionAttempted) {
+    if (admitsCorrection(uncovered)) {
       try {
         const instruction =
           context.options.task.correctionInstructionForInvalidEnvelope?.(uncovered);

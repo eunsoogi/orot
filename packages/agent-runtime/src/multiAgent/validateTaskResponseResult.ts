@@ -50,7 +50,7 @@ export function validateTaskResponseResult<TResult>(
   value: JsonValue,
   input: TaskResponderInput,
   citations: EvidenceReference[],
-  correctionAttempted: boolean,
+  admitsCorrection: (reason: string) => boolean,
 ) {
   const validation = validate(context, value, input, citations);
   if (validation.status !== 'invalid') return { validation, citations };
@@ -62,7 +62,7 @@ export function validateTaskResponseResult<TResult>(
       return { validation: approved, citations: candidate.citations };
   }
   if (
-    !correctionAttempted &&
+    admitsCorrection(validation.reason) &&
     scheduleInvalidResultCorrection(context, validation.reason, citations.length)
   )
     return;

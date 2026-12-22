@@ -76,6 +76,8 @@ export interface RuntimeContext<TResult> {
   checkedNativeObservations?: Set<string>;
   finalizeAfterUnchangedRead?: true;
   nativeArgumentCorrectionUsed?: boolean;
+  /** Completed reads when the last argument correction was sent. */
+  nativeArgumentCorrectionReads?: number;
   /** A scope-locked lookup cannot consume a queued change to the user's task. */
   readonly correctingNativeRead?: true;
   outcome?: PrivateOutcome<TResult>;
@@ -83,6 +85,8 @@ export interface RuntimeContext<TResult> {
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;
   responseCorrectionOmitRejectedResponse?: true;
+  /** Rejections already corrected in this answer; present only while corrections can run. */
+  correctedRejections?: Set<string>;
 }
 
 /** Progress observers are optional UI affordances and cannot alter workflow success or failure. */

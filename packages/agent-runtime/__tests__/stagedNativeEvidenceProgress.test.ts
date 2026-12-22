@@ -8,7 +8,7 @@ import type { AppleFoundationModelsNativeBridge } from '../../provider-apple/src
 import { DEFAULT_MULTI_AGENT_BUDGET, runMultiAgentWorkflow, type EvidenceSearchTool } from '../src';
 import { coverage, item, output, task, toolId } from './auditedLocalStagedCompletionInputs';
 
-test.each(['current', 'stale', 'deadline', 'selective'] as const)(
+test.each(['current', 'stale', 'deadline', 'selective', 'unreadable'] as const)(
   'the bounded native writer follows the exact last checked drain (%s)',
   async (mode) => {
     const calls: LanguageModelRequest[] = [];
@@ -30,7 +30,10 @@ test.each(['current', 'stale', 'deadline', 'selective'] as const)(
       calls.push(request);
       if (request.responseFormat?.name === 'staged_read_selection') {
         order.push('scout');
-        return output({ choice: ++scouts <= 2 ? 'read:' + toolId : 'ready_to_finalize' });
+        scouts++;
+        // An unreadable choice after a checked read still reaches the writer.
+        if (mode === 'unreadable' && scouts === 2) return output({ choice: 'unknown' });
+        return output({ choice: scouts <= 2 ? 'read:' + toolId : 'ready_to_finalize' });
       }
       if (request.toolChoice === 'required') {
         const callId = 'read-' + ++reads;
@@ -152,6 +155,11 @@ test.each(['current', 'stale', 'deadline', 'selective'] as const)(
         },
       },
     });
+    if (mode === 'unreadable') {
+      await expect(pending).resolves.toMatchObject({ status: 'result', value: 'bounded' });
+      expect(order).toEqual(['scout', 'read-1', 'search:1', 'drain:read-1', 'scout', 'writer']);
+      return;
+    }
     const observed = await Promise.race([
       entered.then(() => 'drain'),
       pending.then((result) => result.status),

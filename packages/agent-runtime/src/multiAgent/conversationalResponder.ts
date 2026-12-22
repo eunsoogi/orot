@@ -8,6 +8,7 @@ import { isEvidenceIndependentResult } from './evidenceIndependentResult';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { callLookupAnswer, isLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
+import { fitOverflowingNativeReads } from './fitOverflowingNativeReads';
 import { reportProgress, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -48,7 +49,12 @@ export async function callConversationalResponder<TResult>(
           return 'repair_citation_envelope';
       }
     : undefined;
-  const offered = withNativeTools(context, state, request);
+  const offered = await fitOverflowingNativeReads(
+    context,
+    state,
+    request,
+    withNativeTools(context, state, request),
+  );
   const lookup = compactRequiredEvidenceLookup(context, state, offered, input);
   const compact = lookup
     ? undefined
