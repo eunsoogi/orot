@@ -1,3 +1,7 @@
+import {
+  ensureSavedReportSourceEdits,
+  reportSourceEdited,
+} from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
 import type { VisitQuestion } from '@orot/domain';
 import {
@@ -35,8 +39,24 @@ export async function visitGeneratedSourcesAvailable(
       );
     } catch (error) {
       if (!(error instanceof GeneratedVisitSourceInvalidError)) throw error;
+      // Out of date, not quarantined: the saved question keeps its text, and
+      // reusing this source still runs the full check that failed here.
+      if (await sourceEdited(tx, source)) continue;
       return false;
     }
   }
   return true;
+}
+
+async function sourceEdited(
+  tx: SqlExecutor,
+  { kind, id }: NonNullable<VisitQuestion['generatedArtifactSources']>[number],
+) {
+  if (kind === 'generated_research') return false;
+  await ensureSavedReportSourceEdits(tx);
+  const { rows } = await tx.execute(
+    `SELECT 1 WHERE ${reportSourceEdited(kind, '?')}`,
+    [id],
+  );
+  return rows.length > 0;
 }

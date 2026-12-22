@@ -1,3 +1,4 @@
+import { recordReportSourceEdits } from './savedReportSourceEdits';
 import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
@@ -67,8 +68,13 @@ export async function retireDailyReportRun(tx: SqlExecutor, runId: string) {
 }
 
 /** Generic freshness or succession fences live reuse and descendants. It is
- * not proof of an explicit display withdrawal. */
+ * not proof of an explicit display withdrawal, so it first records that the
+ * exact saved text stays readable. */
 export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
+  await tx.execute(
+    recordReportSourceEdits('generated_summary', 'SELECT ? AS id'),
+    [runId],
+  );
   await tx.execute(
     'INSERT INTO conversation_invalid_summaries (id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id = ?)',
     [runId, runId],

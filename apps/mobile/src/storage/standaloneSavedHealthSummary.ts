@@ -1,3 +1,4 @@
+import { reportSourceEdited } from './savedReportSourceEdits';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
@@ -15,7 +16,7 @@ export async function readStandaloneSavedHealthSummaryRow(
        LEFT JOIN standalone_summary_body_receipts b ON b.summary_id = r.id
        WHERE r.id = ? AND r.created_at = ? AND (${visibleSummary})
          AND NOT EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = r.id)
-         AND (i.id IS NULL OR b.source_revision = 1)`,
+         AND (i.id IS NULL OR b.source_revision = 1 OR ${reportSourceEdited('generated_summary', 'r.id')})`,
     [identity.id, identity.createdAt],
   );
   const serialized = rows[0]?.result_json;
@@ -30,7 +31,8 @@ export async function readStandaloneSavedHealthSummaryRow(
 }
 
 /** A standalone archive selection is an exact committed row, not access to
- * current evidence. Ambiguous legacy invalidations never authorize its body. */
+ * current evidence. An observed in-place source edit keeps the body; an
+ * ambiguous legacy invalidation never authorizes it. */
 export async function readStandaloneSavedHealthSummary(
   database: SqlDatabase,
   identity: Pick<SavedSymptomSummary, 'id' | 'createdAt'>,

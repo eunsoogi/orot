@@ -1,49 +1,26 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { DiseaseHypothesisAnalysis } from '../../diseaseHypotheses/types';
-import type {
-  SavedSymptomSummary,
-  SymptomSummaryStorage,
-} from '../../diseaseHypotheses/savedSummaries';
+import type { SymptomSummaryStorage } from '../../diseaseHypotheses/savedSummaries';
 import { hasCompleteSummaryLineage } from '../../diseaseHypotheses/savedSummaries';
-import type {
-  ArtifactDiscovery,
-  ArtifactMetadata,
-} from '../../healthEvidence/artifactDiscovery';
+import type { ArtifactDiscovery } from '../../healthEvidence/artifactDiscovery';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { summaryKeptForDisplayOnly } from '../../storage/savedReportSourceEdits';
 import { fingerprint } from './evidenceUtils';
+import { openSavedSummaryParent } from './openSavedGeneratedParent';
+import {
+  savedSummaryMetadata,
+  type SavedSummaryMetadata,
+} from './savedSummaryMetadata';
 import { restoreSymptomSummary } from './symptomSummarySources';
 import { revalidateSummaryArtifacts } from '../../storage/summaryArtifactRevalidation';
 import { retainedResearchSearchText } from './retainedResearchSearch';
 import { readDailyReportArtifact } from './dailyReportArtifactDiscovery';
 
-type SummaryMetadata = ArtifactMetadata & {
-  readonly type: 'symptom_summary' | 'disease_possibilities' | 'daily_report';
-  readonly inputLineage: 'complete' | 'unknown';
-};
-
 type SummaryDiscovery = ArtifactDiscovery<
-  SummaryMetadata,
+  SavedSummaryMetadata,
   DiseaseHypothesisAnalysis
 >;
-
-function metadata(saved: SavedSymptomSummary): SummaryMetadata {
-  const summary = saved.analysis.presentation === 'symptom_summary';
-  return {
-    type: summary ? 'symptom_summary' : 'disease_possibilities',
-    id: saved.id,
-    originFeature: summary ? 'symptom_summary' : 'disease_hypotheses',
-    originSession: null,
-    createdAt: saved.createdAt,
-    eventTime: null,
-    revision: fingerprint(saved),
-    providerId: saved.providerId,
-    modelId: saved.modelId,
-    completion: 'complete',
-    review: 'unreviewed',
-    inputLineage: saved.inputLineage ?? 'unknown',
-  };
-}
 
 function checkCancelled(signal?: AbortSignal) {
   if (signal?.aborted) throw new Error('Artifact discovery was cancelled.');
@@ -65,8 +42,10 @@ export function createSummaryArtifactDiscovery(input: {
     items: readonly { id: string; revision: string }[],
     signal: AbortSignal,
   ): Promise<boolean>;
+  openSaved(id: string): ReturnType<typeof openSavedSummaryParent>;
 } {
   return {
+    openSaved: id => openSavedSummaryParent(input.database, id),
     async revalidatePage(items, signal) {
       if (signal.aborted) return false;
       const valid = await revalidateSummaryArtifacts(input.database, items);
@@ -86,7 +65,7 @@ export function createSummaryArtifactDiscovery(input: {
       await input.storage.list();
       const result = await input.database.execute(
         `SELECT id, EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = run.id) AS daily FROM symptom_summary_runs AS run
-         WHERE (? IS NULL OR id < ?)
+         WHERE (? IS NULL OR id < ?) AND NOT ${summaryKeptForDisplayOnly('run.id')}
            AND (NOT EXISTS (SELECT 1 FROM daily_report_revisions d WHERE d.run_id = run.id)
              OR EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.active_run_id = run.id AND h.deleted = 0))
          ORDER BY id DESC LIMIT ?`,
@@ -94,7 +73,7 @@ export function createSummaryArtifactDiscovery(input: {
       );
       checkCancelled(signal);
       const rows = result.rows.slice(0, limit);
-      const items: SummaryMetadata[] = [];
+      const items: SavedSummaryMetadata[] = [];
       let unavailableCount = 0;
       let unknownLineageCount = 0;
       const needle = query.trim().normalize('NFKC').toLowerCase();
@@ -135,7 +114,7 @@ export function createSummaryArtifactDiscovery(input: {
           if (needle) {
             unavailableCount += 1;
             unknownLineageCount += 1;
-          } else items.push(metadata(saved));
+          } else items.push(savedSummaryMetadata(saved));
           continue;
         }
         const content = saved.analysis.hypotheses
@@ -159,7 +138,7 @@ export function createSummaryArtifactDiscovery(input: {
             ]))
           )
             unavailableCount += 1;
-          else items.push(metadata(saved));
+          else items.push(savedSummaryMetadata(saved));
         }
       }
       checkCancelled(signal);
@@ -173,6 +152,12 @@ export function createSummaryArtifactDiscovery(input: {
     },
     async read(id, signal, mode) {
       checkCancelled(signal);
+      await input.storage.list();
+      const shownOnly = await input.database.execute(
+        `SELECT 1 WHERE ${summaryKeptForDisplayOnly('?1')}`,
+        [id],
+      );
+      if (shownOnly.rows.length) return null;
       const daily = await input.database.execute(
         'SELECT run_id FROM daily_report_revisions WHERE run_id = ?',
         [id],
@@ -202,7 +187,7 @@ export function createSummaryArtifactDiscovery(input: {
         (content.savedSummary?.status === 'saved' &&
           content.savedSummary.sourceChanged);
       return {
-        metadata: metadata(saved),
+        metadata: savedSummaryMetadata(saved),
         content,
         sources: saved.sources.map(source => source.reference),
         // External references are retained, but restoration does not establish current availability.

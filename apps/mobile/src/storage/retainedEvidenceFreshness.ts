@@ -1,11 +1,12 @@
+import { reportSourceEdited } from './savedReportSourceEdits';
 import { assertPlannedPeriodNotRemoved } from './boundPeriodRemovalPlan';
 import { legacySummaryPeriodAvailable } from './legacySummaryPeriodQuarantine';
 import { type SqlExecutor, type ManualHistoryRepository } from '@orot/storage';
-import type { SavedSummarySource } from '../diseaseHypotheses/savedSummaries';
-import { isPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
-import type {
-  SavedGeneratedConversationSource,
-  SavedGeneratedSummarySource,
+import {
+  isPeriodSummarySource,
+  type SavedGeneratedConversationSource,
+  type SavedGeneratedSummarySource,
+  type SavedSummarySource,
 } from '../diseaseHypotheses/savedSummaries';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
@@ -28,14 +29,7 @@ interface Ancestry {
   visited: number;
 }
 
-async function assertGeneratedSummaryCurrent(
-  tx: SqlExecutor,
-  source: SavedGeneratedSummarySource,
-  manualHistory: ManualHistoryRepository,
-  ancestry: Ancestry,
-  validatePeriod?: ReadOnlyPeriodValidation,
-) {
-  const key = `summary:${source.id}`;
+function enterAncestor(ancestry: Ancestry, key: string) {
   if (
     ancestry.path.has(key) ||
     ancestry.path.size >= 16 ||
@@ -45,6 +39,17 @@ async function assertGeneratedSummaryCurrent(
       'Generated artifact ancestry is cyclic or too large.',
     );
   ancestry.path.add(key);
+}
+
+async function assertGeneratedSummaryCurrent(
+  tx: SqlExecutor,
+  source: SavedGeneratedSummarySource,
+  manualHistory: ManualHistoryRepository,
+  ancestry: Ancestry,
+  validatePeriod?: ReadOnlyPeriodValidation,
+) {
+  const key = `summary:${source.id}`;
+  enterAncestor(ancestry, key);
   try {
     if (
       (source.reference.locator as { type?: unknown }).type === 'daily_report'
@@ -108,15 +113,7 @@ async function assertGeneratedConversationCurrent(
   validatePeriod?: ReadOnlyPeriodValidation,
 ) {
   const key = `conversation:${source.id}`;
-  if (
-    ancestry.path.has(key) ||
-    ancestry.path.size >= 16 ||
-    ++ancestry.visited > 128
-  )
-    throw new RetainedSourceInvalidError(
-      'Generated artifact ancestry is cyclic or too large.',
-    );
-  ancestry.path.add(key);
+  enterAncestor(ancestry, key);
   try {
     if (isSelectedPatternLocator(source.reference.locator))
       return await assertSelectedPatternAttachment(
@@ -131,6 +128,7 @@ async function assertGeneratedConversationCurrent(
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
        WHERE a.id = ?
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id)
+       AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`,
       [source.id],
     );
@@ -203,15 +201,7 @@ export async function assertRetainedEvidenceCurrent(
     }
     if ('kind' in source && source.kind === 'generated_research') {
       const key = `research:${source.id}`;
-      if (
-        ancestry.path.has(key) ||
-        ancestry.path.size >= 16 ||
-        ++ancestry.visited > 128
-      )
-        throw new RetainedSourceInvalidError(
-          'Generated artifact ancestry is cyclic or too large.',
-        );
-      ancestry.path.add(key);
+      enterAncestor(ancestry, key);
       try {
         const item = await readResearchArtifact(tx, source.id);
         const type =

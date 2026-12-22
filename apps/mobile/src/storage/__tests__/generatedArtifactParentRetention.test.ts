@@ -170,10 +170,13 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
           ['parent-summary'],
         );
       }
-      expect(await records.get('visit_question', questionId)).toBeNull();
-      expect(
-        await records.get('visit_question', 'synthetic-question-2'),
-      ).toBeNull();
+      // A corrected source leaves the saved questions as they are. Every
+      // action, including that one, still stops the memory made from them.
+      for (const id of [questionId, 'synthetic-question-2']) {
+        const kept = await records.get('visit_question', id);
+        if (action === 'correct') expect(kept).not.toBeNull();
+        else expect(kept).toBeNull();
+      }
       expect(
         (
           await connection.database.execute(
