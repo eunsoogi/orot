@@ -5,6 +5,10 @@ export const voiceConversationKo = {
   'ragConversation.voice.muted': '마이크가 꺼져 있어요.',
   'ragConversation.voice.resume': '다시 듣기',
   'ragConversation.voice.interrupt': '답변 중단하고 말하기',
+  'ragConversation.voice.unsavedTitle': '기억에 저장하지 않았어요.',
+  'ragConversation.voice.unsavedMessage':
+    '확인하는 동안 통화나 저장할 내용이 바뀌었어요. 필요하면 다시 요청해 주세요.',
+  'ragConversation.voice.unsavedClose': '확인',
   'ragConversation.voice.endCall': '음성 대화 종료',
   'ragConversation.voice.showObservedCaptions': '저장된 자막 보기',
   'ragConversation.voice.hideObservedCaptions': '자막 닫기',

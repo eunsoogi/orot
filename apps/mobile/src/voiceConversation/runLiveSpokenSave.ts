@@ -13,6 +13,7 @@ import { t } from '../i18n';
 import { spokenStatement } from '../manualHistory/spokenStatement';
 import { declinesStatementRetention } from '../memory/userStatementMemory';
 import { createStandingAuthoredMemoryAdmission } from '../ragConversation/standingAuthoredMemoryAdmission';
+import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import type { StandingAuthoredMemoryApproval } from '../storage/standingAuthoredMemoryApproval';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
@@ -84,6 +85,7 @@ export async function runLiveSpokenSave(
       store.treatment.isActive(sessionId) === true,
     confirm,
     protectedDataAvailable: input.protectedDataAvailable,
+    lease: () => store.treatment.lease(sessionId),
   });
   const automatic = declared.name === ids.ordinaryMemory;
   let standing: StandingAuthoredMemoryApproval | undefined;
@@ -144,7 +146,10 @@ export async function runLiveSpokenSave(
           },
         },
         operation,
-      );
+      ).catch(error => {
+        if (error instanceof UnwrittenSaveError) dispatched = false;
+        throw error;
+      });
       saved = Boolean(id);
       return { items: [], coverage: [], conflicts: [] };
     },

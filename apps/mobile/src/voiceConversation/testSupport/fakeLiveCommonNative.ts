@@ -132,7 +132,11 @@ export function mockOwnedToolVisibility(
 ) {
   const phases = new Set<(phase: AppStateStatus) => void>();
   const listeners = new Set<
-    (event: { kind: 'protectedData'; available: boolean }) => void
+    (
+      event:
+        | { kind: 'protectedData'; available: boolean }
+        | { kind: 'phase' | 'foreground' },
+    ) => void
   >();
   let available = true;
   protection.mockReset().mockImplementation(async () => available);
@@ -156,6 +160,9 @@ export function mockOwnedToolVisibility(
     transition(phase: AppStateStatus) {
       AppState.currentState = phase;
       for (const listener of [...phases]) listener(phase);
+      // The shipping adapter reports the same change to its own listeners.
+      for (const listener of [...listeners])
+        listener({ kind: phase === 'active' ? 'foreground' : 'phase' });
     },
     lock() {
       available = false;

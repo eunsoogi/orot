@@ -67,6 +67,8 @@ export function liveCommonConversationRun(
   ownerCurrent: () => boolean,
   confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
   conversation?: LiveConversation,
+  /** A save stored nothing and its result never reached the call. */
+  reportUnsaved?: () => void,
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -168,6 +170,7 @@ export function liveCommonConversationRun(
           !operation.signal.aborted &&
           ownerCurrent() &&
           port.current();
+        let unsaved = false;
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
             return;
@@ -188,6 +191,8 @@ export function liveCommonConversationRun(
                 confirm,
                 protectedDataAvailable,
               );
+          unsaved =
+            result?.status === 'stored_save' && result.outcome === 'not_saved';
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||
@@ -234,9 +239,13 @@ export function liveCommonConversationRun(
           if (delivered && next?.turn.queuedCurrent?.() === true)
             start(next.turn, next.admitted);
         };
+        const finish = (delivered: boolean) => {
+          complete(delivered);
+          if (unsaved && !delivered) reportUnsaved?.();
+        };
         execute().then(
-          value => complete(value === true),
-          () => complete(false),
+          value => finish(value === true),
+          () => finish(false),
         );
       };
       fromNative = saves.closeWith(port.subscribe(callId, start));
