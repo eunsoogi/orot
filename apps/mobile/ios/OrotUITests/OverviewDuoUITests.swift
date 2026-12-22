@@ -63,12 +63,12 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             try verifyReadingClearance(app)
             app.terminate()
         }
-        app.launchArguments = overviewArguments("UICTContentSizeCategoryLarge")
-        var layout: (width: CGFloat, paired: Bool)?
+        app.launchArguments = overviewArguments("UICTContentSizeCategoryLarge", rotation: true) + ["-OROT_TEST_OVERVIEW_WIDGET_OBSERVATION", "YES"]
+        var layout: OverviewWidgetDragUITestConditions.Layout?
         for _ in 0 ..< 2 {
             app.launch()
             try RoutesAppearanceUITestConditions.prepare(app)
-            layout = try checkWidgetSlots(app, prior: layout)
+            layout = try OverviewWidgetDragUITestConditions.checkWidgetSlots(app, prior: layout, fixtureLanguage: Self.fixtureLanguage, testCase: self)
             app.terminate()
             XCTAssertEqual(app.state, .notRunning)
         }
@@ -132,51 +132,6 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try verifyOverviewPanelsAndNavigationLane(app)
-    }
-
-    /// First-two slots use the admitted grid, not a diagonal or a wrapped approximation.
-    private static func cardPrecedes(_ first: CGRect, _ second: CGRect, grid: CGRect, paired: Bool, rightToLeft: Bool) -> Bool {
-        let width = paired ? (grid.width - 14) / 2 : grid.width, (leading, trailing) = paired && rightToLeft ? (second, first) : (first, second)
-        let start = CGRect(x: grid.minX, y: grid.minY, width: width, height: leading.height), end = CGRect(x: paired ? grid.maxX - width : grid.minX, y: paired ? grid.minY : grid.minY + leading.height + 16, width: width, height: trailing.height)
-        return FormScrollGeometry.valid(grid) && max(first.maxY, second.maxY) <= grid.maxY + 1 &&
-            FormScrollGeometry.stableStageFrame(leading, start) && FormScrollGeometry.stableStageFrame(trailing, end)
-    }
-
-    @MainActor
-    private func checkWidgetSlots(_ app: XCUIApplication, prior: (width: CGFloat, paired: Bool)?) throws -> (width: CGFloat, paired: Bool) {
-        let nodes = app.descendants(matching: .any)
-        let heartQuery = nodes.matching(identifier: "overview-heart-panel"), sleepQuery = nodes.matching(identifier: "overview-metric-sleep")
-        let grid = UITestConditions.element(app, "overview-metric-grid")
-        let rtl = NSParagraphStyle.defaultWritingDirection(forLanguage: Self.fixtureLanguage) == .rightToLeft
-        let layout = try prior ?? dragHeartCardBeforeSleep(app, heart: heartQuery.firstMatch, sleep: sleepQuery.firstMatch, grid: grid)
-        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            guard grid.exists, heartQuery.count == 1, sleepQuery.count == 1 else { return false }
-            let measured = grid.frame
-            return abs(measured.width - layout.width) <= 1 &&
-                Self.cardPrecedes(heartQuery.firstMatch.frame, sleepQuery.firstMatch.frame, grid: measured, paired: layout.paired, rightToLeft: rtl)
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, "Heart keeps the leading slot after drop and relaunch")
-        return layout
-    }
-
-    @MainActor
-    private func dragHeartCardBeforeSleep(_ app: XCUIApplication, heart: XCUIElement, sleep: XCUIElement, grid: XCUIElement) throws -> (width: CGFloat, paired: Bool) {
-        let scroll = UITestConditions.element(app, "navigation-route-scroll")
-        let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
-        XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "overview-widget-drag-")).count, 0)
-        OverviewMetricScrollUITestConditions.revealCard(heart, in: app, homeScroll: scroll, navigationOcclusion: navigation.toolbar)
-        OverviewMetricGeometryConditions.verify(app, testCase: self)
-        let layout: (width: CGFloat, paired: Bool) = (grid.frame.width, abs(sleep.frame.minY - heart.frame.minY) <= 1)
-        let frame = app.frame, origin = app.coordinate(withNormalizedOffset: .zero), reading = scroll.scrollViews.firstMatch.frame.intersection(UITestConditions.element(app, "navigation-content-region").frame)
-        let visible = CGRect(x: reading.minX + 16, y: reading.minY + 20, width: reading.width - 32, height: min(reading.maxY, UITestConditions.element(app, "conversation-floating-composer-overlay").frame.minY) - reading.minY - 34)
-        let from = heart.frame.intersection(visible), to = sleep.frame.intersection(visible)
-        XCTAssertGreaterThan(min(from.width, from.height, to.width, to.height), 36, "A body-to-body drag needs both visible cards")
-        let pickup = origin.withOffset(CGVector(dx: from.minX + from.width * 0.30 - frame.minX, dy: from.minY + 22 - frame.minY))
-        let drop = origin.withOffset(CGVector(dx: to.midX - frame.minX, dy: to.midY - frame.minY))
-        XCTContext.runActivity(named: "Whole widget body: hold, continuous drag, dwell and release") { _ in
-            pickup.press(forDuration: 0.65, thenDragTo: drop, withVelocity: .slow, thenHoldForDuration: 0.50)
-        }
-        return layout
     }
 
     @MainActor
