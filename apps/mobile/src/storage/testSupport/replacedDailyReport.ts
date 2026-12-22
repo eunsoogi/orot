@@ -34,7 +34,7 @@ export async function replacedDay(database: SqlDatabase, unproven = false) {
       },
     }),
   ).toEqual({ status: 'saved' });
-  return { store, identity: candidate.context.identity };
+  return { store, candidate, identity: candidate.context.identity };
 }
 export const savedRuns = async (database: SqlDatabase) =>
   (await database.execute('SELECT * FROM symptom_summary_runs ORDER BY id'))

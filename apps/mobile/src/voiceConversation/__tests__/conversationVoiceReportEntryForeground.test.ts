@@ -31,15 +31,16 @@ test.each(['active', 'background'] as const)(
     };
     const store = {
       getSnapshot: () => ({ activeId: 1, sessions: [session] }),
+      photoDrafts: { get: () => ({ status: 'empty' }) },
       selectionEpoch: () => 0,
       setEntryPrompt: jest.fn(),
       sendOwnedPrompt: (
         _id: number,
-        text: string,
+        { spokenQuestion }: { spokenQuestion: string },
         sender: ConversationSender,
       ) => ({
         cancel: jest.fn(),
-        completion: sender(text, [], signal.signal).then(() => ({
+        completion: sender(spokenQuestion, [], signal.signal).then(() => ({
           status: 'completed',
           answer: 'ordinary',
         })),

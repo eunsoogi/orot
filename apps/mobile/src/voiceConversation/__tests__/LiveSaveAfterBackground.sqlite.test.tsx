@@ -1,5 +1,12 @@
 import { liveSpokenSaveCall } from '../testSupport/liveSpokenSaveCall';
 import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
+import {
+  questionAndAnswer,
+  savedTexts,
+  spoken,
+  withCall,
+  type Call as HeardCall,
+} from '../testSupport/spokenAnswerCall';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { DeviceEventEmitter } from 'react-native';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
@@ -123,6 +130,38 @@ test.each(['lease', 'storage'] as const)(
       expect(await call.saved()).toHaveLength(1);
     });
   },
+);
+
+const heardOutcomes: Record<
+  string,
+  readonly [change: (call: HeardCall) => unknown, saved: readonly string[]]
+> = {
+  'the same conversation': [() => undefined, [spoken]],
+  'another saved lease': [
+    call => call.setLease({ ...call.original.session, version: 1 }),
+    [],
+  ],
+};
+
+test.each(Object.keys(heardOutcomes))(
+  'an answer heard on the call is decided after the return: %s',
+  reason =>
+    withCall(async (call, captions) => {
+      const [change, saved] = heardOutcomes[reason]!;
+      await questionAndAnswer(captions);
+      await call.ask('first');
+      const shown = await screen.findByText(spoken);
+      await leaveForBackground(call);
+      await approve();
+      expect(call.results()).toEqual([]);
+      expect(await savedTexts(call)).toEqual([]);
+      await change(call);
+      await returnFromBackground(call);
+      expect(screen.getByText(spoken)).toBe(shown);
+      await approve();
+      await settles(call, ids.answer, saved.length ? 'saved' : 'not_saved');
+      expect(await savedTexts(call)).toEqual(saved);
+    }),
 );
 
 const endings: Record<string, (call: Spoken) => Promise<unknown>> = {

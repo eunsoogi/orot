@@ -19,6 +19,7 @@ import {
 import type { LiveCallSaves } from './liveCallSaves';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import { runLiveHeardAnswerSave } from './runLiveHeardAnswerSave';
 
 /** One admitted save call and the store the app opened for it. */
 export type LiveStoredSave = Readonly<{
@@ -33,19 +34,13 @@ export type LiveStoredSaveResult = Readonly<{
 }>;
 
 /** The stored original this tool can save, from the displayed conversation
- * alone. The model's arguments never choose it. Once the assistant has spoken,
- * "this answer" means that speech, so an older stored answer is not a target. */
-function storedOriginal(
-  toolId: string,
-  observer: RagConversationObserver,
-  assistantSpoke: boolean,
-) {
+ * alone. The model's arguments never choose it. */
+function storedOriginal(toolId: string, observer: RagConversationObserver) {
   const { reportBookmark: report, archivedAnswerMemoryTarget: archived } =
     observer;
   const daily = report?.kind === 'daily-report';
   switch (toolId) {
     case ids.answer:
-      if (assistantSpoke) return;
       return archived === undefined
         ? observer.retainedHistory?.at(-1)?.id
         : archived?.id;
@@ -66,8 +61,8 @@ const receipts = new Set<string>([
   'generated-report',
 ]);
 
-/** Save the stored original a call refers to, through the same action, proof
- * and terminal receipt as a typed request. The app resolves the original, the
+/** Save the original a call refers to: the answer just heard, or a stored one
+ * through the same action, proof and terminal receipt as a typed request. The app resolves the original, the
  * user approves it on screen, and every path reports what really happened. */
 export async function runLiveStoredSave(input: {
   readonly graph: OwnedLiveGraphToolOptions<GroundedRagAnswer>;
@@ -83,6 +78,15 @@ export async function runLiveStoredSave(input: {
   const { workflow, signal } = graph;
   const settled = (outcome: LiveSaveOutcome) =>
     ({ status: 'stored_save', call, outcome }) as const;
+  // Every save reads the request, so the words around it never count as an
+  // answer. Only the answer save can mean what was just heard.
+  const answer = await saves.answerAtRequest();
+  if (call.name === ids.answer && answer.kind !== 'stored')
+    return settled(
+      answer.kind === 'heard'
+        ? await runLiveHeardAnswerSave({ ...input, answer })
+        : 'nothing_to_save',
+    );
   const lease = conversation?.store.savedReportLease(conversation.sessionId);
   if (!conversation || !confirm) return settled('not_saved');
   if (!lease) return settled('nothing_to_save');
@@ -124,7 +128,7 @@ export async function runLiveStoredSave(input: {
       approval.current,
     );
     const { observer } = targets;
-    const id = storedOriginal(call.name, observer, saves.assistantSpoke());
+    const id = storedOriginal(call.name, observer);
     if (!id)
       return settled(approval.current() ? 'nothing_to_save' : 'not_saved');
     original = JSON.stringify([call.name, id]);

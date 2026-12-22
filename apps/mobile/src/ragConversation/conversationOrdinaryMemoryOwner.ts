@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import type { RagConversationObserver } from './service';
 import {
   beginOrdinaryConversationMemoryTask,
@@ -47,7 +48,7 @@ export function createConversationOrdinaryMemoryOwner(
       id: number,
       question: string,
       admissionSignal: AbortSignal,
-      ordinary: boolean | 'quick-choice',
+      ordinary: boolean | 'quick-choice' | 'spoken',
     ) {
       // A new send replaces only an undisplayed proposal. The previous
       // displayed completion still owns its existing detached settlement.
@@ -135,8 +136,10 @@ export function createConversationOrdinaryMemoryOwner(
           task
             .finish(
               () =>
-                awaitingGrant.get(id) === task ||
-                displayed.get(id)?.has(task) === true,
+                // A voice turn may outlive the foreground; its save may not.
+                (ordinary !== 'spoken' || AppState.currentState === 'active') &&
+                (awaitingGrant.get(id) === task ||
+                  displayed.get(id)?.has(task) === true),
               () => {
                 if (awaitingGrant.get(id) !== task) return false;
                 awaitingGrant.delete(id);

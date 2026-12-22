@@ -29,6 +29,9 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
     closeLiveCall: jest.fn(async () => ({})),
     stopRealtimeCall: jest.fn(async () => {}),
     interruptRealtimeOutput: jest.fn(),
+    readLiveCallCaptions: jest.fn(
+      async (_id: string): Promise<unknown> => null,
+    ),
     pauseRealtimeCall: jest.fn(),
     resumeRealtimeCall: jest.fn(),
     addListener: jest.fn(),
