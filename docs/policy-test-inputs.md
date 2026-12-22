@@ -244,7 +244,7 @@
 | `scripts/ci/tests/nutrition-reference-download.test.mjs` | `apps/mobile/src/nutritionReference/foodSearchName.ts` |
 | `scripts/ci/tests/nutrition-reference-refine.test.mjs` | `apps/mobile/src/nutritionReference/foodSearchName.ts` |
 | `scripts/ci/tests/nutrition-reference-search.test.mjs` | `apps/mobile/src/nutritionReference/**` |
-| `scripts/ci/tests/nutrition-reference-xcode.test.mjs` | `apps/mobile/src/nutritionReference/foodSearchName.ts` |
+| `scripts/ci/tests/nutrition-reference-xcode.test.mjs` | `apps/mobile/src/nutritionReference/foodSearchName.ts`, `apps/mobile/src/nutritionReference/nutritionReferenceManifest.json` |
 | `scripts/ci/tests/oauth-test-context.test.mjs` | `tools` |
 | `scripts/ci/tests/oauth-test-products.test.mjs` | `always` |
 | `scripts/ci/tests/oauth-test-results.test.mjs` | `tools` |
@@ -316,6 +316,9 @@
 | `scripts/quality/tests/orot-design-style-context.test.mjs` | `tools` |
 | `scripts/quality/tests/orot-design-token-rules.test.mjs` | `tools` |
 | `scripts/quality/tests/platform-partitions.test.mjs` | `always` |
+| `scripts/quality/tests/shared-date-rules.test.mjs` | `tools` |
+| `scripts/quality/tests/shared-module-rules.test.mjs` | `tools` |
+| `scripts/quality/tests/shared-module-scope.test.mjs` | `apps/mobile/src/**` |
 | `scripts/quality/tests/ui-copy-aliases.test.mjs` | `tools` |
 | `scripts/quality/tests/ui-copy-audit.test.mjs` | `always` |
 | `scripts/quality/tests/ui-copy-spreads.test.mjs` | `tools` |
