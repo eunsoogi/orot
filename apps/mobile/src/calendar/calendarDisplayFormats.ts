@@ -1,5 +1,6 @@
 import { dateDisplayFormatter } from '../i18n/dateDisplay';
 import { nativeCalendarDisplayLanguage } from './calendarNativeModule';
+import { supportedDateLocales } from '../i18n/civilTime';
 
 const fallback = 'ko-KR';
 const civil = { calendar: 'gregory', timeZone: 'UTC' } as const;
@@ -9,7 +10,7 @@ let lastFormats: ReturnType<typeof formatters> | undefined;
 function displayLocale(language: unknown) {
   if (typeof language !== 'string' || language.length > 128) return fallback;
   try {
-    return Intl.DateTimeFormat.supportedLocalesOf(language)[0] ?? fallback;
+    return supportedDateLocales(language)[0] ?? fallback;
   } catch {
     return fallback;
   }

@@ -1,4 +1,4 @@
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, type AlertButton, type AlertOptions } from 'react-native';
 
 type Confirmation = {
   title: string;
@@ -10,6 +10,25 @@ type Confirmation = {
   signal?: AbortSignal;
   onExplicitDecline?: () => void;
 };
+
+type CancelButton = AlertButton & { readonly style: 'cancel' };
+
+/**
+ * Ask once and act inside the button's own callback. Use this when the action, its ownership
+ * check or a retired guard must run synchronously on the press: awaiting `confirmDialog`
+ * instead would move that work to a later microtask. The native alert receives exactly these
+ * buttons and options, so dismissal stays the caller's choice.
+ */
+export function presentConfirmation(
+  title: string,
+  message: string | undefined,
+  [cancel, confirm]: readonly [cancel: CancelButton, confirm: AlertButton],
+  options?: AlertOptions,
+): void {
+  // Leave the argument out instead of passing undefined, as a direct call would.
+  if (options) Alert.alert(title, message, [cancel, confirm], options);
+  else Alert.alert(title, message, [cancel, confirm]);
+}
 
 /** An aborted or dismissed prompt cannot later authorize an action. Native
  * presentation is left alone on abort; subsequent button events are ignored. */

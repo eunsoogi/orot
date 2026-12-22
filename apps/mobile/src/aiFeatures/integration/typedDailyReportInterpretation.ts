@@ -8,6 +8,7 @@ import {
 } from './dailyReportFacts';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { formatTime, t } from '../../i18n';
+import { civilTimeFormatter } from '../../i18n/civilTime';
 
 type Interval = { readonly start: string; readonly end: string };
 const valid = (value: string) => Number.isFinite(Date.parse(value));
@@ -15,7 +16,7 @@ const valid = (value: string) => Number.isFinite(Date.parse(value));
 function temporalClaim(point: string, workout: Interval, zone: string) {
   try {
     const clock = (time: string) => formatTime(new Date(time), zone);
-    const offsetClock = new Intl.DateTimeFormat('en-GB', {
+    const offsetClock = civilTimeFormatter('en-GB', {
       timeZone: zone,
       hour: '2-digit',
       minute: '2-digit',

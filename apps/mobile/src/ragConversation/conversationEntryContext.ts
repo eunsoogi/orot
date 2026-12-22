@@ -2,6 +2,7 @@ import { conversationPhotoContextLines } from '../healthEvidence/conversationEvi
 import { possibilityTemplateInstruction } from './conversationReportTemplate';
 import type { JsonValue } from '@orot/model-runtime';
 import type { EvidenceItem } from '@orot/agent-runtime';
+import { deviceTimeZone } from '../i18n/civilTime';
 
 // 'health-summary' stays readable so a saved run of an earlier version keeps
 // its exact model input; no current entry can select it.
@@ -37,7 +38,7 @@ export function conversationTaskInput(
     question,
     entryContext,
     ...(answerTemplate ? { answerTemplate } : {}),
-    displayTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    displayTimeZone: deviceTimeZone(),
     ...(photoContext
       ? {
           // Dated, untrusted lines without evidence IDs: never citable.

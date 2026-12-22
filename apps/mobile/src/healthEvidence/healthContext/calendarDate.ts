@@ -1,4 +1,5 @@
 import { isoCalendarDateKeyFromParts } from '@orot/domain';
+import { civilTimeFormatter } from '../../i18n/civilTime';
 
 const dayMilliseconds = 86_400_000;
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -18,7 +19,7 @@ export function dayFormatter(timeZone: string): Intl.DateTimeFormat {
     formatters.set(timeZone, cached);
     return cached;
   }
-  const formatter = new Intl.DateTimeFormat('en-CA', {
+  const formatter = civilTimeFormatter('en-CA', {
     timeZone,
     calendar: 'gregory',
     era: 'short',

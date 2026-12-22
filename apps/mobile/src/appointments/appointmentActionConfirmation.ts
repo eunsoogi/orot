@@ -1,14 +1,14 @@
-import { Alert } from 'react-native';
 import type { Appointment } from '@orot/storage';
 import { t } from '../i18n';
 import { appointmentClinicName } from './appointmentsPresentation';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 /** Opens native destructive confirmation and runs cancellation only after explicit confirmation. */
 export function requestAppointmentCancellationConfirmation(
   appointment: Appointment,
   onConfirm: () => void,
 ): void {
-  Alert.alert(
+  presentConfirmation(
     t('appointments.cancelConfirmation.title'),
     t('appointments.cancelConfirmation.message', {
       clinic: appointmentClinicName(appointment),

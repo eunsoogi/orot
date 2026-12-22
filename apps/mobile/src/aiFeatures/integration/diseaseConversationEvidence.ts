@@ -18,6 +18,7 @@ import {
   DISEASE_POSSIBILITY_PHOTO_REVIEW_DAYS,
   photoReviewPeriod,
 } from '../../healthEvidence/conversationReviewLimits';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 export const DISEASE_REQUEST =
   '현재 앱 기록에서 검토할 수 있는 질환 가능성을 찾아 주세요. 확진하지 말고, 지지·반대 근거와 불확실성 및 더 필요한 자료를 모두 밝혀 주세요.';
@@ -140,7 +141,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
     target: { kind: 'possibilities', mode: 'new' },
     period: {
       ...period,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timeZone: deviceTimeZone(),
     },
     budget: DISEASE_POSSIBILITY_PHOTO_BUDGET,
     selected,
