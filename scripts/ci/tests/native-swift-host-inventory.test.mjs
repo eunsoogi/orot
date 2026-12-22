@@ -70,7 +70,12 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.deepEqual(release.host_regressions.permissions, { contents: 'read' });
   assert.equal(release.host_regressions.if, undefined);
   assert.equal(release.host_regressions['continue-on-error'], undefined);
-  assert.deepEqual(release.publish.needs, ['verify', 'host_regressions', 'unit_suite', 'ios_compile']);
+  assert.deepEqual(release.publish.needs, [
+    'verify',
+    'host_regressions',
+    'unit_suite',
+    'ios_compile',
+  ]);
 
   const e2eHost = workflow('.github/workflows/e2e-test.yml').jobs.host_regressions;
   assert.equal(e2eHost.uses, './.github/workflows/ios-swift-host-regressions.yml');

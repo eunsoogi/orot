@@ -74,8 +74,7 @@ export function scanInputs(source) {
   const { tokens } = scanRegion(source);
   let opaque = parsed.unknownReason;
   const literals = new Set();
-  const names = ({ type, value }) =>
-    type === 'identifier' || type === 'string' || type === 'template';
+  const names = ({ type }) => type === 'identifier' || type === 'string' || type === 'template';
   if (
     tokens.some(
       (token) => names(token) && PROGRAM_MODULE.test(token.value) && token.type !== 'identifier',

@@ -42,7 +42,7 @@ Decision and safety properties:
 
 Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).
 
-`collect-mobile-qualification.mjs` read every completed `Unit Test` run from 2026-12-21 17:33 UTC to 2026-12-22 06:30 UTC:
+`collect-mobile-qualification.mjs` read every completed `Unit Test` run from 2026-12-21 17:33 UTC to 2026-12-22 05:00 UTC:
 
 | Measure | Result | Required |
 | --- | ---: | ---: |
