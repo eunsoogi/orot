@@ -60,7 +60,7 @@ export async function setupVisitQuestionGeneratedSourceGuards(tx: SqlExecutor) {
     `CREATE TRIGGER visit_question_generated_source_edited AFTER INSERT ON ${SAVED_REPORT_SOURCE_EDITS} WHEN NEW.closed = 1 BEGIN
     INSERT INTO agent_memory_removed_sources (source_id)
       SELECT DISTINCT 'generated-artifact:' || source_kind || ':' || source_id
-      FROM (${sourceRows('generated_summary', 'NEW.report_id')} UNION ${sourceRows('generated_conversation', 'NEW.report_id')})
+      FROM (${sourceRows('generated_summary', 'NEW.report_id')} UNION ${sourceRows('generated_conversation', 'NEW.report_id')} UNION ${sourceRows('generated_research', 'NEW.report_id')})
       WHERE source_kind = NEW.report_kind AND NOT EXISTS (SELECT 1 FROM agent_memory_removed_sources known
         WHERE known.source_id = 'generated-artifact:' || source_kind || ':' || source_id); END`,
   );
