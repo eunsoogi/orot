@@ -17,7 +17,10 @@ import {
 } from './savedReportSourceEdits';
 import { generatedSummaryDescendants } from './generatedArtifactDescendants';
 import { setupStandaloneSummaryBodyReceipts } from './standaloneSummaryBodyReceipts';
-import { completeSummaryDeletion } from './summaryDeletionPolicy';
+import {
+  completeSummaries,
+  completeSummaryDeletion,
+} from './summaryDeletionPolicy';
 import { setupSummaryCatalogRevisions } from './summaryCatalogRevisions';
 
 // Outer UPSERT conflict handling overrides OR IGNORE inside triggers; filter duplicates explicitly.
@@ -45,8 +48,8 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
     ${mark('SELECT OLD.id AS id')} END`);
   // Compute all summary descendants in one statement even when recursive triggers are disabled.
   const descendants = generatedSummaryDescendants('generated_summary');
-  // An in-place source edit keeps the saved text of the whole chain and only
-  // passes the closing marker on. Every other marker still removes the chain.
+  // An edited or deleted record keeps the saved text of the whole chain and
+  // only passes the closing marker on. Every other marker still removes the chain.
   const marked = generatedSummaryDescendants('generated_summary', 'NEW.id');
   const edited = reportSourceEdited('generated_summary', 'NEW.id');
   await replaceTriggerDefinition(
@@ -73,9 +76,15 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
       `UPDATE ON ${table}
       WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')}`,
       `record_kind = '${kind}' AND record_id = OLD.id`,
-      'OLD.id IS NEW.id',
     );
   }
+  // The deletion of a symptom first commits this fence, then removes the row.
+  await markOnSourceEdit(
+    tx,
+    'summary_parent_symptom_fenced',
+    'INSERT ON legacy_symptom_deleted',
+    `summary_id IN (${completeSummaries("SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'symptom_entry' AND record_id = NEW.id")})`,
+  );
   await markOnSourceEdit(
     tx,
     'summary_parent_memory_changed',
@@ -96,7 +105,6 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
     `UPDATE ON manual_history_entries
     WHEN OLD.id IS NOT NEW.id OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')}`,
     "record_kind = 'manual_history' AND record_id = OLD.id",
-    'OLD.id IS NEW.id',
   );
   // A Summary's period changing (an added, edited or corrected row that
   // only falls inside it) no longer invalidates results built on it.
@@ -117,8 +125,9 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
     );
 }
 
-/** Mark the summaries that cite an edited source. Only an edit that kept the
- * cited row (`sameRow`) also earns the receipt that keeps them readable. */
+/** Mark the summaries that cite an edited source, with the receipt that keeps
+ * them readable. A memory earns it only while its own row stays (`sameRow`),
+ * because a removed memory still removes them. */
 async function markOnSourceEdit(
   tx: SqlExecutor,
   name: string,

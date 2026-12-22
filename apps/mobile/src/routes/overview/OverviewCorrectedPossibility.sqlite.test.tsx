@@ -14,7 +14,7 @@ import {
 
 registerOverviewNativeSceneFixture();
 
-test('the saved Possibility card reopens the committed body after a record correction', async () => {
+test('the saved Possibility card reopens the committed body after a record correction and deletion', async () => {
   const fixture = await setup();
   const phase = AppState.currentState;
   AppState.currentState = 'active';
@@ -75,11 +75,11 @@ test('the saved Possibility card reopens the committed body after a record corre
     unmount = undefined;
     await fixture.repository.delete('health_observation', corrected.id);
     ({ unmount } = await render(<Screen store={store} send={send} />));
-    await screen.findByText(
-      /저장된 질병 가능성 보고서가 없어요|질병 가능성 보고서를 불러오지 못했어요/,
-    );
-    expect(screen.queryByText(sections[0]!)).toBeNull();
-    expect(await storage.readSavedPossibilityDetail(original)).toBeNull();
+    // Deleting the record keeps the same card, with no empty or error notice.
+    expect(await screen.findByText(sections[0]!)).toBeVisible();
+    expect(await storage.readSavedPossibilityDetail(original)).toMatchObject({
+      savedArtifact: { answer },
+    });
     expect(send).not.toHaveBeenCalled();
   } finally {
     await unmount?.();

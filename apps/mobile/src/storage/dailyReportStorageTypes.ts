@@ -61,6 +61,9 @@ export type DailyReportLookup = (
       runId: string;
       revision: number;
       lineage: DailyReportLineage[];
+      /** Only a tapped link gets this: a cited record is gone, and the saved
+       * report still lists its links. The report is closed to every new use. */
+      recordRemoved?: true;
     })
 ) & {
   /** Exact database for a saved or verified-empty Overview presentation. */

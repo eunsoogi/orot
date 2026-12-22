@@ -74,16 +74,17 @@ test.each(parents)(
 );
 
 test.each(parents)(
-  'removing the source still removes a report built on a %s',
+  'removing the source keeps a report built on a %s',
   (...parent) =>
     withSavedReports(
       async f => {
         await saveChild(f, parent);
-        await edit(f);
         await f.repository.delete('health_observation', f.inside.id);
       },
       async opened => {
-        expect(await opened.conversation('child')).toBeNull();
+        expect(await opened.conversation('child')).not.toBeNull();
+        // Kept for display only, as after an edit.
+        expect(await opened.storage.read('child').catch(() => null)).toBeNull();
       },
     ),
 );

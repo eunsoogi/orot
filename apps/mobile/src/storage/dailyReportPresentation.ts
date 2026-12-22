@@ -2,7 +2,7 @@ import { rememberSavedReport } from './savedReportIdentity';
 import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 import { reportOverviewRead } from './overviewReadDiagnostics';
 import type { SqlDatabase } from '@orot/storage';
-import { selectActiveReport } from './dailyReportStorageLookup';
+import { selectActiveReport } from './activeDailyReport';
 import type { DailyReportLookup } from './dailyReportStorageTypes';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 
