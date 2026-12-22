@@ -212,9 +212,8 @@ test.each([
         });
       expect(payloads).toHaveLength(1);
       expect(result.status).not.toBe('completed');
-      const heads = (await readAtomicReportPersistence(database, 'direct'))
-        .heads;
-      expect(heads).toEqual([]);
+      const saved = await readAtomicReportPersistence(database, 'direct');
+      expect(saved.heads).toEqual([]);
       expect((await storage.lookup(identity)).status).toBe('missing');
       return;
     }

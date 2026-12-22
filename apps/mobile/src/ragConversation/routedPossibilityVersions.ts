@@ -83,6 +83,9 @@ export function routedScoutFlags<T>(
   },
 ) {
   return {
+    // Every routed report reads and corrects while that adds something new.
+    nativeEvidenceProgress: 'until_unchanged' as const,
+    correctUntilUnchanged: true as const,
     ...(owned &&
       ownedPossibilityFinalGuidance(
         owned.task,

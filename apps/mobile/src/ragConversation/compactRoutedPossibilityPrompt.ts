@@ -101,8 +101,6 @@ export function withRoutedPossibilityAnalysisTask<T>(
   return {
     ...task,
     taskVersion: version,
-    correctUntilUnchanged: true as const,
-    nativeEvidenceProgress: 'until_unchanged' as const,
     ...(version === routedExternalReportOutputVersion && {
       providerDefaultReportOutput: true as const,
     }),
