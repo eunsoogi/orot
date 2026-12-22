@@ -16,6 +16,7 @@ import { ragConversationFailure } from './ragConversationFailure';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
+import { spokenPossibilityFollowup } from './conversationEntryLanes';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
 import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
@@ -64,9 +65,7 @@ export function createRagConversationService(
           targetData: target.data,
           registry,
           signal,
-          onData: () => {
-            stage = 'data';
-          },
+          onData: () => (stage = 'data'),
         });
         if (early) return early;
       }
@@ -94,6 +93,7 @@ export function createRagConversationService(
           messages: previousMessages,
           session: observer?.retentionSession,
           retainedHistory: observer?.retainedHistory,
+          retainedVoiceCallIds: observer?.retainedVoiceCallIds,
           data,
           registry,
           signal,
@@ -183,6 +183,7 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entry ?? true),
       });
+      if (mutation.missingTarget) return mutation.missingTarget;
       const main = overviewRunner(deps, selected, signal, {
         observer,
         entryContext: entry,
@@ -198,6 +199,7 @@ export function createRagConversationService(
           photoEvidence,
           entryContext: entry,
           inputOrigin: observer?.inputOrigin,
+          authoredCurrentRequest: spokenPossibilityFollowup(entry, observer),
           analysisSelection: selected,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,
@@ -236,7 +238,6 @@ export function createRagConversationService(
         retention,
         signal,
         reportIsCurrent: report?.isCurrent,
-        recordingSelection: selected,
       });
     } catch (error) {
       return ragConversationFailure(error, signal, stage);

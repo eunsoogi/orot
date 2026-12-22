@@ -32,7 +32,7 @@ const embedder = {
 };
 
 describe('transcript-only question source deletion', () => {
-  it('removes a question and its memory while retaining unrelated records', async () => {
+  it('removes the memory of a question and keeps the question the person reviewed', async () => {
     const database = createDatabase();
     const repository = await openEncryptedStorage(options(database));
     const source = await repository.sourceRecords.create(
@@ -112,7 +112,7 @@ describe('transcript-only question source deletion', () => {
       });
       await expect(
         repository.get('visit_question', question.id),
-      ).resolves.toBeNull();
+      ).resolves.toEqual(question);
       await expect(
         repository.get('encounter', unrelated.id),
       ).resolves.not.toBeNull();

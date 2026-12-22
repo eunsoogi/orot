@@ -1,3 +1,4 @@
+import { closeSummaryStatements } from '../../storage/conversationSourceWithdrawals';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { withoutSavedReportChecks } from '../../storage/testSupport/withoutSavedReportChecks';
 import { createGeneratedReportReader } from '../readers';
@@ -46,10 +47,8 @@ test('a saved Disease Possibility detail and bookmark open with no source restor
     expect((await bookmark())?.paragraphs).toEqual(first?.paragraphs);
 
     // A source change marked after saving: shown as saved, with no notice.
-    await f.db.execute(
-      'INSERT OR IGNORE INTO conversation_invalid_summaries VALUES (?)',
-      [id],
-    );
+    for (const statement of closeSummaryStatements(`SELECT '${id}' AS id`))
+      await f.db.execute(statement);
     // The list read again keeps the row available, with its bookmark action.
     const relisted = (await reader.list()).find(item => item.id === id)!;
     expect(relisted.unavailable).toBe(false);

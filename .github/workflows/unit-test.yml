@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Run the complete suite daily because a qualified pull request may run only affected tests.
+  schedule: [{ cron: '0 17 * * *' }]
 
 permissions:
   contents: read
@@ -15,7 +17,7 @@ permissions:
 # Isolate main commits because push events can be delivered out of order.
 # Keep per-PR supersession and same-commit deduplication.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -35,6 +37,9 @@ jobs:
       typecheck: ${{ steps.select.outputs.typecheck }}
       unit_tests: ${{ steps.select.outputs.unit_tests }}
       host_regressions: ${{ steps.select.outputs.host_regressions }}
+      mobile_mode: ${{ steps.mobile.outputs.mobile_mode }}
+      # Reruns of failed jobs keep the attempt that made the plan.
+      mobile_plan: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,6 +50,8 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version-file: .nvmrc
+      - uses: ./.github/actions/change-record
+        with: { compute: 'true' }
       - name: Select checks for changed paths
         id: select
         env:
@@ -52,6 +59,22 @@ jobs:
           FORCE_SWIFT_HOST: ${{ vars.OROT_FORCE_SWIFT_HOST }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/select-changed-paths.mjs
+      # The complete suite is the default. Only a tracked, qualifying report can permit less.
+      - name: Plan mobile tests
+        id: mobile
+        if: ${{ steps.select.outputs.unit_tests == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OROT_FULL_MOBILE_TESTS: ${{ vars.OROT_FULL_MOBILE_TESTS }}
+        run: node scripts/ci/run-mobile-selection.mjs plan artifacts/mobile-plan
+      - name: Publish the disposition of every mobile test
+        if: ${{ steps.select.outputs.unit_tests == 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/mobile-plan/
+          if-no-files-found: error
+          retention-days: 30
 
   # Keep typecheck and unit results separate; policy contracts run in Policy Check.
   typecheck:
@@ -128,17 +151,19 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-1
+      # A selected run uses this one job; the other two shards stay unallocated.
+      mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
   mobile_shard_2:
     needs: selection
-    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' }}
+    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-2
 
   mobile_shard_3:
     needs: selection
-    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' }}
+    if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-3
@@ -165,16 +190,33 @@ jobs:
           SELECTION_RESULT: ${{ needs.selection.result }}
           SELECTION_COMPLETE: ${{ needs.selection.outputs.selection_complete }}
           UNIT_SELECTED: ${{ needs.selection.outputs.unit_tests }}
+          MOBILE_MODE: ${{ needs.selection.outputs.mobile_mode }}
           MOBILE_SHARD_1: ${{ needs.mobile_shard_1.result }}
           MOBILE_SHARD_2: ${{ needs.mobile_shard_2.result }}
           MOBILE_SHARD_3: ${{ needs.mobile_shard_3.result }}
           UNIT_PACKAGES: ${{ needs.unit_packages.result }}
         run: bash scripts/ci/require-unit-lanes.sh
+      - name: Set up Node.js
+        if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version-file: .nvmrc }
+      - name: Download the plan
+        if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: '${{ needs.selection.outputs.mobile_plan }}', path: artifacts/mobile-plan }
+      - name: Download the selected results
+        if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: '${{ needs.mobile_shard_1.outputs.results }}', path: artifacts/mobile-lane }
+      - name: Require a result for every mobile test
+        if: ${{ needs.selection.outputs.mobile_mode == 'selected' }}
+        run: node scripts/ci/run-mobile-selection.mjs verify artifacts/mobile-plan/plan.json artifacts/mobile-lane
 
-  # Shadow-only pilot: publishes per-test maps on main and paired PR comparisons without skipping tests.
+  # Publishes per-test maps on main, paired PR comparisons and the audit of complete main runs.
   mobile_shadow_pilot:
     needs: [selection, mobile_shard_1, mobile_shard_2, mobile_shard_3]
-    if: ${{ always() && needs.selection.result == 'success' && needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    if: ${{ always() && needs.selection.result == 'success' && needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}
+    permissions: { contents: read, actions: read }
     uses: ./.github/workflows/mobile-shadow-pilot.yml
     with:
       shards_succeeded: ${{ needs.mobile_shard_1.result == 'success' && needs.mobile_shard_2.result == 'success' && needs.mobile_shard_3.result == 'success' }}
@@ -182,7 +224,8 @@ jobs:
   # Pure Swift unit regressions use a Mac runner, not a separate test level.
   host_regressions:
     needs: selection
-    if: ${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}
+    # The nightly E2E run already covers this suite daily.
+    if: ${{ !cancelled() && github.event_name != 'schedule' && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}
     name: Swift host regressions
     runs-on: xcode-27
     timeout-minutes: 15

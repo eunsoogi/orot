@@ -66,6 +66,8 @@ export type RagConversationOutcome =
       /** Only the host’s committed local answer bookmark can set this receipt. */
       readonly committedAnswerMemory?: true;
       readonly alreadySavedAnswerMemory?: true;
+      /** The user named a stored original to save and there is none. */
+      readonly missingSaveTarget?: true;
       readonly a2uiPresentation?: import('./conversationA2UI').ConversationA2UINode;
       readonly a2uiLocalDraft?: import('./conversationA2UILocalDraft').ConversationA2UILocalDraft;
       readonly dailyReport?: import('./conversationDisplayMessage').DisplayMessage['dailyReport'];
@@ -83,7 +85,7 @@ export type RagConversationOutcome =
     }
   | {
       readonly status: 'insufficient';
-      readonly guidance?: 'visit_goal' | 'recording_selector';
+      readonly guidance?: 'visit_goal';
       readonly visitNoSupportedTopic?: never;
     }
   | {
@@ -187,8 +189,6 @@ export function failureFromWorkflow(
           answer: t('ragConversation.possibilityClinicalClarification'),
           citations: [],
         };
-      if (result.clarification === 'recording_selector_required')
-        return { status: 'insufficient', guidance: 'recording_selector' };
       return result.message === 'No current evidence is available.'
         ? { status: 'no_evidence' }
         : { status: 'insufficient' };

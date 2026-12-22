@@ -12,7 +12,7 @@ final class RealtimeVoiceCall {
     let tools = RealtimeVoiceToolLease()
     let systemCall: VoiceSystemCallPort?
     let connectedDuration = VoiceConnectedDuration()
-    var observedCaptions = LiveObservedCaptionBuffer()
+    let observedCaptions = LiveCallCaptions()
     var systemCallOwner: UUID?
     var systemCallPending = false
     var systemCallActive = false

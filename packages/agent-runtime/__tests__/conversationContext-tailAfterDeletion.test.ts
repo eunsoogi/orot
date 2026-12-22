@@ -60,3 +60,27 @@ test.each(positions)(
     expectLatestFourVerbatim(result, store);
   },
 );
+
+test('transcript parts give way when the latest four alone exceed the budget; typed turns do not', async () => {
+  const typed = syntheticTurns(4);
+  const parts = typed.map((turn) => ({ ...turn, transcriptPart: true as const }));
+  const budgetBytes = JSON.stringify({ turns: parts.slice(-2) }).length;
+  const run = (turns: typeof typed) =>
+    prepareConversationContext(
+      syntheticPorts(syntheticStore(turns), { budgetBytes }).ports,
+      signal(),
+    );
+  expect(await run(parts)).toMatchObject({
+    status: 'fallback',
+    omittedOlderTurns: true,
+    context: { turns: parts.slice(-2) },
+  });
+  expect(await run(typed)).toMatchObject({
+    omittedOlderTurns: false,
+    context: { turns: typed },
+  });
+  // Once a typed turn follows, it stays even when the parts before it must go.
+  const [last] = syntheticTurns(1, 5);
+  const crowded = [...parts, { ...last!, answer: 'a'.repeat(budgetBytes) }];
+  expect(await run(crowded)).toMatchObject({ context: { turns: crowded.slice(-1) } });
+});

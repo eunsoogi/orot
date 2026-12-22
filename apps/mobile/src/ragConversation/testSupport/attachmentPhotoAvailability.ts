@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { conversationDirectPhotoPorts } from '../conversationDirectPhotoPorts';
 
-const references = ['files', 'recordings', 'materials'];
+const references = ['files', 'recordings', 'materials', 'health'];
 const button = (name: string) => screen.getByRole('button', { name });
 
 /** Use the real picker callback so no unrelated parent render can mask a stale menu. */
@@ -47,5 +47,4 @@ export async function removePhotoAndCheckMenu() {
       '아직 사용할 수 없어요.',
     );
   }
-  expect(screen.getByTestId('attachment-choice-health')).toBeDisabled();
 }

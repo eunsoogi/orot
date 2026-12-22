@@ -1,4 +1,5 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
+import { nextTurn } from './workInTurns';
 
 /** Read the complete caller-selected scope in transport pages within its existing
  * transaction. Page size limits each native transfer, never the resulting scope. */
@@ -21,7 +22,7 @@ export async function readSelectedEvidenceRows(
     rows.push(...page.rows);
     if (page.rows.length < pageSize) return { rows };
     // Yield to Stop/navigation between pages even when the database port resolves synchronously.
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    await nextTurn();
   }
 }
 

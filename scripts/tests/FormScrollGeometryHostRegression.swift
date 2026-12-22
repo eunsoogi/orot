@@ -109,5 +109,54 @@ enum FormScrollGeometryHostRegression {
         expect(!FormScrollGeometry.containsNavigationControl(CGRect(x: 116, y: 798, width: 54, height: 43), in: backdrop), "navigation control shorter than 44pt is rejected")
         expect(!FormScrollGeometry.containsNavigationControl(.zero, in: backdrop), "zero control frame is rejected")
         expect(!FormScrollGeometry.containsNavigationControl(overviewTab, in: .zero), "zero backdrop frame is rejected")
+        verifyFloatingIdentity()
+    }
+
+    /// Frames observed on a 402 x 874 point screen after Overview scrolled its heart panel above the composer.
+    private static func verifyFloatingIdentity() {
+        let identity = CGRect(x: 153, y: 62, width: 96, height: 100)
+        let retry = CGRect(x: 20, y: 100.33, width: 362, height: 48)
+        let controls = [CGRect(x: 116, y: 798, width: 54, height: 52), CGRect(x: 0, y: 718, width: 402, height: 156)]
+        for origin in [CGPoint.zero, CGPoint(x: 11, y: 23)] {
+            func moved(_ rect: CGRect) -> CGRect {
+                rect.offsetBy(dx: origin.x, dy: origin.y)
+            }
+            let app = moved(CGRect(x: 0, y: 0, width: 402, height: 874))
+            let base = FormScrollGeometry.unobstructedScrollFrame(moved(CGRect(x: 0, y: 62, width: 402, height: 812)), target: moved(retry), controls: controls.map(moved))
+            func usable(_ target: CGRect, belongs: Bool = false) -> CGRect {
+                FormScrollGeometry.scrollFrame(base, below: moved(identity), for: target, targetBelongsToIdentity: belongs)
+            }
+            func geometry(_ target: CGRect) -> FormScrollGeometry {
+                guard let result = FormScrollGeometry(application: app, scroll: usable(target), keyboard: nil) else { fatalError("expected valid identity geometry") }
+                return result
+            }
+            expect(moved(identity).contains(CGPoint(x: moved(retry).midX, y: moved(retry).midY)), "identity covers the Retry tap point (origin=\(origin))")
+            expect(FormScrollGeometry(application: app, scroll: base, keyboard: nil)?.contains(moved(retry)) == true, "bottom exclusions alone treat the covered Retry as revealed (origin=\(origin))")
+            expect(!geometry(moved(retry)).contains(moved(retry)), "Retry under the identity is not revealed (origin=\(origin))")
+
+            // UIKit consumes about ten points of a drag before content moves.
+            var target = moved(retry)
+            var drags = 0
+            while !geometry(target).contains(target), drags < 16 {
+                guard let drag = geometry(target).gesture(target: target, towardTop: false, horizontalPosition: 0.5) else { fatalError("expected identity gesture") }
+                expect(drag.end.dy > drag.start.dy, "covered target moves down the screen (origin=\(origin), drag=\(drags + 1))")
+                let start = CGPoint(x: drag.start.dx + app.minX, y: drag.start.dy + app.minY)
+                expect(!moved(identity).contains(start), "drag starts outside the identity (origin=\(origin), drag=\(drags + 1))")
+                target.origin.y += drag.end.dy - drag.start.dy - 10
+                drags += 1
+            }
+            expect(drags <= 3 && target.minY >= moved(identity).maxY, "Retry clears the identity within the gesture budget (origin=\(origin), drags=\(drags))")
+            expect(usable(target) == base, "a cleared target gets the full viewport back (origin=\(origin))")
+
+            expect(usable(moved(CGRect(x: 169, y: 70, width: 64, height: 44)), belongs: true) == base, "identity does not occlude itself or its descendants (origin=\(origin))")
+            expect(usable(moved(CGRect(x: 20, y: 100, width: 133, height: 48))) == base, "target beside the identity keeps the viewport (origin=\(origin))")
+            expect(usable(moved(CGRect(x: 249, y: 100, width: 133, height: 48))) == base, "target on the other side keeps the viewport (origin=\(origin))")
+            expect(usable(moved(CGRect(x: 20, y: 162, width: 362, height: 48))) == base, "target touching the lower edge is not covered (origin=\(origin))")
+            expect(usable(moved(CGRect(x: 20, y: 62, width: 362, height: 556))).minY == moved(identity).maxY, "target that just fits underneath is moved (origin=\(origin))")
+            expect(usable(moved(CGRect(x: 20, y: 62, width: 362, height: 600))) == base, "target too tall to fit underneath keeps its reachable viewport (origin=\(origin))")
+            for absent in [CGRect.zero, .null, .infinite, CGRect(x: CGFloat.nan, y: 62, width: 96, height: 100)] {
+                expect(FormScrollGeometry.scrollFrame(base, below: absent, for: moved(retry), targetBelongsToIdentity: false) == base, "absent identity \(absent) changes nothing (origin=\(origin))")
+            }
+        }
     }
 }

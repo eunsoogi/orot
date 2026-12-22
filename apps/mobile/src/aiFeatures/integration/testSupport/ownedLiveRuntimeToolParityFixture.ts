@@ -37,12 +37,12 @@ export function fixture(selector: boolean) {
     ...localData([]).data,
     readHealthContext: noIO,
     summaryArtifactDiscovery: noIO,
+    findSavedRecordings: selector ? noIO : undefined,
     saveConversationHistory: noIO,
   };
   const observer: RagConversationObserver = {
     inputOrigin: 'composer',
     protectedLocalInput: true,
-    ...(selector ? { recordingClarification: { stage: noIO } } : {}),
   };
   const registry = new LocalEvidenceReferenceRegistry();
   const researchInputs = createResearchInputTracker(

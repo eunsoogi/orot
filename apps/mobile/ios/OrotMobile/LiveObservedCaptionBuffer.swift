@@ -1,6 +1,6 @@
 import Foundation
 
-/// Transport-observed fragments only; even an acknowledged close isn't final utterance evidence.
+/// Every caption fragment received for one exact call, kept in arrival order.
 struct LiveObservedCaptionBuffer {
     struct Owner: Equatable {
         let call: String
@@ -8,33 +8,51 @@ struct LiveObservedCaptionBuffer {
         let epoch: UUID
     }
 
-    private var owner: Owner?
-    private var seen = Set<String>()
-    private var lines: [[String: Any]] = []
-    private var units = 0
-    private var display = LiveCaptionDisplay()
-
-    mutating func displayEvent(_ event: [String: Any], owner incoming: Owner) -> [String: Any]? {
-        display.append(event, owner: incoming)
+    /// Safety bounds, not expected call sizes. They only keep a malformed event flood from
+    /// filling memory or one database row, and match the JavaScript caption parser.
+    struct Limits {
+        var units = 1_000_000
+        var lines = 20000
     }
 
+    private let limits: Limits
+    private var owner: Owner?
+    private var seen = Set<String>()
+    private var lines: [(role: String, text: String)] = []
+    private var units = 0
+    private var truncated = false
+
+    init(limits: Limits = Limits()) {
+        self.limits = limits
+    }
+
+    /// Consecutive fragments of one speaker become one line without changing a character.
+    /// At a bound the text stops before the whole fragment, and the receipt says so.
     mutating func append(_ event: [String: Any], owner incoming: Owner) {
-        guard owner == nil || owner == incoming, lines.count < 48,
+        guard owner == nil || owner == incoming, !truncated,
               let type = event["type"] as? String,
               let eventID = event["event_id"] as? String, !eventID.isEmpty,
               eventID.utf8.count <= 128, !seen.contains(eventID),
-              let delta = event["delta"] as? String, !delta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              delta.utf16.count <= 2000, units + delta.utf16.count <= 8000 else { return }
+              let delta = event["delta"] as? String, !delta.isEmpty else { return }
         let role: String
         switch type {
         case "session.input_transcript.delta": role = "user"
         case "session.output_transcript.delta": role = "assistant"
         default: return
         }
+        let continues = lines.last?.role == role
+        guard units + delta.utf16.count <= limits.units, continues || lines.count < limits.lines else {
+            truncated = true
+            return
+        }
         owner = incoming
         seen.insert(eventID)
         units += delta.utf16.count
-        lines.append(["order": lines.count + 1, "role": role, "text": delta])
+        if continues {
+            lines[lines.count - 1].text += delta
+        } else {
+            lines.append((role, delta))
+        }
     }
 
     static func acknowledged(_ event: [String: Any], sessionID: String, command: String) -> Bool {
@@ -47,12 +65,83 @@ struct LiveObservedCaptionBuffer {
     }
 
     mutating func take(_ expected: Owner?) -> [String: Any]? {
-        defer { self = Self() }
-        guard let owner, owner == expected, !lines.isEmpty else { return nil }
-        let result: [String: Any] = ["callId": owner.call, "status": "observed_incomplete", "lines": lines]
-        guard let encoded = try? JSONSerialization.data(withJSONObject: result),
-              encoded.count <= 24000 else { return nil }
+        defer { self = Self(limits: limits) }
+        guard owner == expected else { return nil }
+        return receipt()
+    }
+
+    /// The text of a call that is still open, in the shape its close receipt will have.
+    func observed(_ call: String) -> [String: Any]? {
+        owner?.call == call ? receipt() : nil
+    }
+
+    private func receipt() -> [String: Any]? {
+        guard let owner,
+              lines.contains(where: { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { return nil }
+        var result: [String: Any] = [
+            "callId": owner.call, "status": "observed_incomplete",
+            "lines": lines.enumerated().map { ["order": $0.offset + 1, "role": $0.element.role, "text": $0.element.text] as [String: Any] },
+        ]
+        if truncated {
+            result["truncated"] = true
+        }
         return result
+    }
+}
+
+/// The captions of the current call and, once it ends for any reason, a one-shot receipt for
+/// that exact call. Mute, an app switch, a failed connection or a retried stop never lose them.
+final class LiveCallCaptions {
+    private var current = LiveObservedCaptionBuffer()
+    private var display = LiveCaptionDisplay()
+    private(set) var closed: Closed?
+
+    final class Closed {
+        let owner: LiveObservedCaptionBuffer.Owner
+        private var buffer: LiveObservedCaptionBuffer
+
+        fileprivate init(owner: LiveObservedCaptionBuffer.Owner, buffer: LiveObservedCaptionBuffer) {
+            self.owner = owner
+            self.buffer = buffer
+        }
+
+        /// Final fragments can arrive between the close command and its confirmation.
+        func append(_ event: [String: Any]) {
+            buffer.append(event, owner: owner)
+        }
+
+        func take() -> [String: Any]? {
+            buffer.take(owner)
+        }
+    }
+
+    func begin() {
+        current = LiveObservedCaptionBuffer(); display = LiveCaptionDisplay(); closed = nil
+    }
+
+    func append(_ event: [String: Any], owner: LiveObservedCaptionBuffer.Owner) {
+        current.append(event, owner: owner)
+    }
+
+    func displayEvent(_ event: [String: Any], owner: LiveObservedCaptionBuffer.Owner) -> [String: Any]? {
+        display.append(event, owner: owner)
+    }
+
+    /// A stop retried after a failed audio release has no owner left and keeps the first receipt.
+    func close(_ owner: LiveObservedCaptionBuffer.Owner?) {
+        guard let owner else { return }
+        closed = Closed(owner: owner, buffer: current)
+        current = LiveObservedCaptionBuffer(); display = LiveCaptionDisplay()
+    }
+
+    /// Reading an open call leaves its record, and the receipt of its ending, unchanged.
+    func observed(_ call: String) -> [String: Any]? {
+        current.observed(call)
+    }
+
+    func take(_ call: String) -> [String: Any]? {
+        closed?.owner.call == call ? closed?.take() : nil
     }
 }
 

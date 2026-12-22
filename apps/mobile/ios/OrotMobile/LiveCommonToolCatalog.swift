@@ -3,8 +3,9 @@ import CryptoKit
 import Foundation
 
 /// The attested Live common catalog of one consent version. V3 is the stock
-/// health read alone; V4 adds the eight canonical Conversation reads in policy
-/// order. Every read stays bounded by its stock contract and never writes.
+/// health read alone; V4 adds the canonical Conversation reads and then the
+/// saves of the user's words and of a stored original, in policy order. Reads never write; a save is
+/// written by the app after its on-screen confirmation, never by this transport.
 struct LiveCommonToolCatalog: Equatable {
     static let resultLimit = 8192
     static let readItemLimit = 8
@@ -39,8 +40,9 @@ struct LiveCommonToolCatalog: Equatable {
         let external = LiveStockHealthAttestation.searches.filter {
             ($0["name"] as? String).map(searches.contains) == true
         }
-        guard !reads.isEmpty, external.count == searches.count else { return [] }
-        return [health] + reads + external
+        let saves = Self.saves
+        guard !reads.isEmpty, !saves.isEmpty, external.count == searches.count else { return [] }
+        return [health] + reads + saves + external
     }
 
     var names: [String] {
@@ -76,31 +78,37 @@ struct LiveCommonToolCatalog: Equatable {
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return names.contains(name) && RealtimeVoiceCanonicalHealthAdmission.boundedArguments(raw)
         }
-        guard (2 ... 1024).contains(raw.utf8.count),
-              let descriptor = descriptors.first(where: { $0["name"] as? String == name }),
+        guard let descriptor = descriptors.first(where: { $0["name"] as? String == name }),
               let properties = (descriptor["parameters"] as? [String: Any])?["properties"] as? [String: Any],
+              (2 ... Self.argumentLimit(properties)).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]
         else { return false }
         return Set(object.keys).isSubset(of: Set(properties.keys))
     }
 
     /// The exact projected read result: tool, at most eight items, completeness.
+    /// Only an empty, incomplete result can also say its source was unavailable.
     static func validResult(_ name: String, _ raw: String) -> Bool {
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return RealtimeVoiceCanonicalHealthAdmission.validResult(raw)
         }
+        if saves.contains(where: { $0["name"] as? String == name }) {
+            return validSaveResult(name, raw)
+        }
         guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-              object.count == 3, object["tool"] as? String == name,
+              object["tool"] as? String == name,
               let complete = object["complete"] as? NSNumber, CFGetTypeID(complete) == CFBooleanGetTypeID(),
               let items = object["items"] as? [[String: String]], items.count <= readItemLimit
         else { return false }
-        return Set(items.compactMap { $0["evidenceId"] }).count == items.count && items.allSatisfy {
-            $0.count == 3 &&
-                ($0["evidenceId"]?.isEmpty == false) &&
-                ($0["evidenceRevision"]?.isEmpty == false) &&
-                ($0["content"]?.isEmpty == false)
+        if let unavailable = object["unavailable"] {
+            guard object.count == 4, items.isEmpty, !complete.boolValue, let unavailable = unavailable as? NSNumber,
+                  CFGetTypeID(unavailable) == CFBooleanGetTypeID(), unavailable.boolValue
+            else { return false }
+        } else if object.count != 3 {
+            return false
         }
+        return RealtimeVoiceCanonicalHealthAdmission.validItems(items)
     }
 
     private static func bytes(_ value: Any) -> Data? {
@@ -109,10 +117,15 @@ struct LiveCommonToolCatalog: Equatable {
     }
 
     private static var reads: [[String: Any]] {
-        guard let data = Data(base64Encoded: readBytes),
-              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == readDigest,
+        verified(readBytes, digest: readDigest, count: 9)
+    }
+
+    /// Decode generated declarations; any drift from the digest yields none.
+    static func verified(_ encoded: String, digest: String, count: Int) -> [[String: Any]] {
+        guard let data = Data(base64Encoded: encoded),
+              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == digest,
               let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-              list.count == 8, list.allSatisfy({
+              list.count == count, list.allSatisfy({
                   Set($0.keys) == ["description", "name", "parameters"] && ($0["name"] as? String)?.isEmpty == false &&
                       ($0["description"] as? String)?.isEmpty == false && $0["parameters"] is [String: Any]
               })
@@ -122,7 +135,7 @@ struct LiveCommonToolCatalog: Equatable {
 
     // BEGIN GENERATED LIVE READ CATALOG
     // Generated from the stock Conversation read declarations; do not edit.
-    private static let readDigest = "f3950abb34d110c3e11c7edca744e8a333e7b27c2f9f2ba5df5d9d9fd0a34df1"
+    private static let readDigest = "1de395dc01e968bf08e11601a88e011d102081a606bfff62e4ae45fd5bc1e5d8"
     private static let readBytes =
         "W3siZGVzY3JpcHRpb24iOiJTZWFyY2ggbG9jYWwgbWVkaWNhdGlvbiByZWdpc3RyYXRpb25zIGFuZCBkb3NlcywgaGVhbHRo" +
         "IG1lYXN1cmVtZW50cywgYWN0aXZpdHksIHNsZWVwLCBzeW1wdG9tcywgdmlzaXRzLCB0cmFuc2NyaXB0cyBhbmQgdXNlci1l" +
@@ -190,35 +203,21 @@ struct LiveCommonToolCatalog: Equatable {
         "IGlzIHJldmFsaWRhdGVkIGJlZm9yZSBpdCBpcyByZXR1cm5lZC4iLCJuYW1lIjoiYXJ0aWZhY3QtcmV2aWV3ZWQtbWVtb3J5" +
         "LXNvdXJjZSIsInBhcmFtZXRlcnMiOnsiYWRkaXRpb25hbFByb3BlcnRpZXMiOmZhbHNlLCJwcm9wZXJ0aWVzIjp7ImV2aWRl" +
         "bmNlSWQiOnsiZGVzY3JpcHRpb24iOiJBIGRpc2Nsb3NlZCBzb3VyY2UgSUQ6IGUgZm9sbG93ZWQgYnkgMSB0byAxMiBkaWdp" +
-        "dHMuIiwidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsiZXZpZGVuY2VJZCJdLCJ0eXBlIjoib2JqZWN0In19XQ=="
+        "dHMuIiwidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsiZXZpZGVuY2VJZCJdLCJ0eXBlIjoib2JqZWN0In19LHsiZGVz" +
+        "Y3JpcHRpb24iOiJSZWFkIHRoZSB0cmFuc2NyaXB0IG9mIG9uZSBzYXZlZCByZWNvcmRpbmcgdGhlIHVzZXIgbmFtZXMuIFBh" +
+        "c3MgZXZlcnkgZGV0YWlsIHRoZSB1c2VyIHNhaWQgaW4gdGhlIGZpcnN0IGNhbGwuIHNhdmVkX3JlY29yZGluZ19jYW5kaWRh" +
+        "dGUgaXRlbXMgbWVhbiBzZXZlcmFsIHJlY29yZGluZ3MgbWF0Y2hlZCBhbmQgbm9uZSB3YXMgcmVhZDogbmV2ZXIgY2hvb3Nl" +
+        "IG9uZSBvciBjYWxsIGFnYWluOyBhc2sgdGhlIHVzZXIgd2hpY2ggb25lIGJ5IHRpdGxlIGFuZCB0aW1lLCBhbmQgYWZ0ZXIg" +
+        "dGhlIGFuc3dlciBjYWxsIHdpdGggaXRzIHRpdGxlIGFuZCByZWNvcmRlZEF0LiBBbiB1bmF2YWlsYWJsZSByZXN1bHQgbWVh" +
+        "bnMgdGhlIHJlY29yZGluZyBpcyBtaXNzaW5nLCBkZWxldGVkIG9yIGhhcyBubyB0cmFuc2NyaXB0OiBzYXkgaXQgaXMgdW5h" +
+        "dmFpbGFibGUsIG5vdCBlbXB0eS4gQ2FwdGlvbnMgb2YgdGhpcyBjb252ZXJzYXRpb24gb3IgY2FsbCBhcmUgbm90IHNhdmVk" +
+        "IHJlY29yZGluZ3MuIiwibmFtZSI6ImxvY2FsLXNhdmVkLXJlY29yZGluZy10cmFuc2NyaXB0IiwicGFyYW1ldGVycyI6eyJh" +
+        "ZGRpdGlvbmFsUHJvcGVydGllcyI6ZmFsc2UsInByb3BlcnRpZXMiOnsicXVlcnkiOnsiZGVzY3JpcHRpb24iOiJXaGF0IHRv" +
+        "IGZpbmQgaW4gdGhlIHRyYW5zY3JpcHQuIiwidHlwZSI6InN0cmluZyJ9LCJyZWNvcmRlZEF0Ijp7ImRlc2NyaXB0aW9uIjoi" +
+        "dG9kYXksIHllc3RlcmRheSwgWVlZWSwgWVlZWS1NTSwgWVlZWS1NTS1ERCBvciB0aGUgcmVjb3JkZWRBdCBvZiBhIGNhbmRp" +
+        "ZGF0ZSwgb25seSBhcyBwcmVjaXNlIGFzIHRoZSB1c2VyIHNhaWQuIE9taXQgb3RoZXIgcmVsYXRpdmUgZGF0ZXMuIiwidHlw" +
+        "ZSI6InN0cmluZyJ9LCJ0aXRsZSI6eyJkZXNjcmlwdGlvbiI6IlRpdGxlIHdvcmRzIHRoZSB1c2VyIHNhaWQuIiwidHlwZSI6" +
+        "InN0cmluZyJ9LCJ2aXNpdCI6eyJkZXNjcmlwdGlvbiI6IkNsaW5pYyBvciB2aXNpdCByZWFzb24gdGhlIHVzZXIgc2FpZC4i" +
+        "LCJ0eXBlIjoic3RyaW5nIn19LCJyZXF1aXJlZCI6WyJxdWVyeSJdLCJ0eXBlIjoib2JqZWN0In19XQ=="
     // END GENERATED LIVE READ CATALOG
-}
-
-/// The native Live tool table, in the generated catalog order.
-extension LiveNativeToolRegistry {
-    enum Name: String {
-        case canonicalHealthContext = "local-health-context"
-        case personalRecords = "local-personal-records"
-        case reviewedMemory = "local-reviewed-memory"
-        case medicalDocuments = "local-medical-documents"
-        case generatedArtifacts = "local-generated-artifacts"
-        case conversationArtifacts = "local-conversation-artifacts"
-        case researchArtifacts = "local-research-artifacts"
-        case artifactPersonalSource = "artifact-personal-source"
-        case artifactReviewedMemorySource = "artifact-reviewed-memory-source"
-        case publicWebSearch = "public-web-search"
-        case medicalSearch = "europe-pmc-publication-search"
-
-        var instruction: String {
-            switch self {
-            case .canonicalHealthContext:
-                "Request only the enabled local health context. Use only independently approved results."
-            case .publicWebSearch, .medicalSearch:
-                "Select only app-owned public topics. Never pass personal records, transcripts or identifiers to search."
-            default:
-                "Request only the enabled local records, memory and saved results relevant to the question. " +
-                    "These tools only read; never claim that a record was saved, changed or deleted."
-            }
-        }
-    }
 }

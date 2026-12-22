@@ -111,7 +111,12 @@ test('workflow wires disable switch and keeps pre-release builds independent', (
   const compileWf = readFileSync('.github/workflows/ios-compile.yml', 'utf8');
   const releaseWf = readFileSync('.github/workflows/release.yml', 'utf8');
   const prodWf = readFileSync('.github/workflows/ios-production-validation.yml', 'utf8');
-  assert.match(compileWf, /IOS_COMPILE_CACHE:\s*\$\{\{\s*vars\.IOS_COMPILE_CACHE\s*\}\}/);
+  // Daily, manual and release compiles turn the cache off whatever the repository variable says.
+  assert.ok(
+    compileWf.includes(
+      `IOS_COMPILE_CACHE: \${{ !contains(fromJSON('["pull_request","push"]'), github.event_name) && 'off' || vars.IOS_COMPILE_CACHE }}`,
+    ),
+  );
   assert.doesNotMatch(releaseWf, /ios-compile-cache|CompilationCache/);
   assert.doesNotMatch(prodWf, /ios-compile-cache|CompilationCache/);
 });

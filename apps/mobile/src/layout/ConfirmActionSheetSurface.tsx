@@ -43,16 +43,7 @@ export type ConfirmActionSheetAction = {
   readonly testID: string;
 };
 
-type Props = {
-  readonly children: ReactNode;
-  readonly backgroundColor?: ColorValue;
-  readonly centeredContent?: boolean;
-  readonly centeredScroll?: ModalCenteredScrollMeasurement;
-  readonly cancel: ConfirmActionSheetAction;
-  readonly onCancel: () => void;
-  readonly dockTestID: string;
-  readonly windowTestID: string;
-} & (
+export type ConfirmActionSheetConfirmation =
   | {
       readonly confirm: ConfirmActionSheetAction;
       readonly confirmDisabled: boolean;
@@ -62,8 +53,18 @@ type Props = {
       readonly confirm?: never;
       readonly confirmDisabled?: never;
       readonly onConfirm?: never;
-    }
-);
+    };
+
+type Props = {
+  readonly children: ReactNode;
+  readonly backgroundColor?: ColorValue;
+  readonly centeredContent?: boolean;
+  readonly centeredScroll?: ModalCenteredScrollMeasurement;
+  readonly cancel: ConfirmActionSheetAction;
+  readonly onCancel: () => void;
+  readonly dockTestID: string;
+  readonly windowTestID: string;
+} & ConfirmActionSheetConfirmation;
 
 /** Titleless sheets share one measured side rail or a separate top action lane. */
 export function ConfirmActionSheetSurface(props: Props) {

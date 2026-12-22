@@ -1,14 +1,6 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { createComposerOverviewPossibilityReceipt } from './composerOverviewPossibilityReceipt';
 import { createComposerPreparedVisitReceipt } from './composerPreparedVisitReceipt';
 import { archivedConversationAnswerTarget } from './archivedConversationAnswerTarget';
-import { recordingClarificationForLiveTurn } from './conversationRecordingClarification';
-import { currentRecordingProtection } from './conversationRecordingPickerPage';
-import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
-import { conversationExecutionNative } from './conversationExecutionNative';
 import { stageDailyReportMemory } from './conversationDailyReportMemoryJobs';
 import { AppState } from 'react-native';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
@@ -22,7 +14,7 @@ import {
   conversationPreviewObserver,
   type createConversationRequestPreview,
 } from './conversationRequestPreview';
-import { retainedHistoryTurns } from './conversationHistoryPayload';
+import { retainedHistoryTurns, savedCalls } from './conversationHistoryPayload';
 import { requestIdentityObserver } from './conversationRequestIdentity';
 import type {
   ConversationSession,
@@ -83,47 +75,6 @@ export function liveConversationObservers(
   activity.setLayoutCurrent(ownsReportSelection);
   const execution = owner.lifetime.executionObserver(controller);
   const saveLocalClarification = retained?.completeLocalClarification;
-  const recordingScope = owner.conversationScope(id);
-  const recordingLease = owner.retention?.activeLease(id);
-  const recordingClarification = recordingClarificationForLiveTurn(owner, id, {
-    question: request.question,
-    key: recordingLease
-      ? JSON.stringify([
-          recordingScope,
-          recordingLease.id,
-          recordingLease.version,
-          reportSelection,
-        ])
-      : undefined,
-    current: () =>
-      current() &&
-      !controller.signal.aborted &&
-      ownsReportSelection() &&
-      AppState.currentState === 'active' &&
-      !photoInput &&
-      !session.entryIntent &&
-      !session.dailyReport &&
-      owner.conversationScope(id) === recordingScope &&
-      owner.retention?.activeLease(id)?.id === recordingLease?.id &&
-      owner.retention?.activeLease(id)?.version === recordingLease?.version,
-    protectedCurrent: currentRecordingProtection,
-    subscribeInvalidation(invalidate) {
-      const app = subscribeToAppStateChanges(state => {
-        if (state !== 'active') invalidate();
-      });
-      const native = conversationExecutionNative()?.subscribe(event => {
-        if (event.kind === 'protectedData' && !event.available) invalidate();
-      });
-      const clear = subscribeLocalDataClear(invalidate);
-      const deleteSource = subscribeLocalSourceDeletion(invalidate);
-      return () => {
-        app.remove();
-        native?.();
-        clear();
-        deleteSource();
-      };
-    },
-  });
   const retainedHistory = retainedHistoryTurns(
     session.messages,
     request.question,
@@ -163,7 +114,6 @@ export function liveConversationObservers(
   return {
     ...(possibilityReceipt ? { possibilityReceipt } : {}),
     ...(preparedVisitReceipt ? { preparedVisitReceipt } : {}),
-    recordingClarification,
     ...(retained && recovery
       ? (memory?.wrap(retained, recovery) ?? recovery)
       : {}),
@@ -237,6 +187,7 @@ export function liveConversationObservers(
       priorRetainedAnswerId: retainedHistory.at(-1)?.id,
     }),
     retainedHistory,
+    retainedVoiceCallIds: savedCalls(session.taskCards),
     ...requestIdentityObserver(owner.retention, retained, id),
     artifactContinuation: session.artifactContinuation ?? null,
     onArtifactContinuation(value) {

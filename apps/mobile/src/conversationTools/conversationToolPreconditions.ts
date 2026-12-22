@@ -39,7 +39,12 @@ export const conversationToolPreconditions = Object.freeze({
   /** The request text is the user's own words: not a canned shortcut prompt
    * and not a selected recording standing in for the request. */
   'user-authored-request': 'request-lacks-target',
-  /** The request asks about a saved recording and can ask which one. */
+  /** The user can ask to save an original the app stored: in their own typed
+   * words, or during a call, where approving the exact original on screen
+   * stands in for finalized words. */
+  'generated-save-request': 'request-lacks-target',
+  /** The user can name a saved recording in this request, typed or during a
+   * call, and it can be looked up; or the request is bound to one. */
   'recording-in-request': 'request-lacks-target',
   /** The request is not narrowed to one statement the user cued to
    * remember. A cued request binds only that statement, so it has no target
@@ -68,7 +73,7 @@ export const conversationToolPreconditions = Object.freeze({
    * to bookmark. */
   'possibility-report-to-bookmark': 'request-lacks-target',
   /** Saved Visit Questions of this conversation are on screen with a current
-   * link admission and on-device model owner. */
+   * link admission and current model owner. */
   'visit-questions-to-bookmark': 'request-lacks-target',
 } as const satisfies Record<string, ConversationToolExclusionReason>);
 

@@ -51,7 +51,7 @@ export const reviewedScreenObservers = {
   // Test products only. Read displayed content before and after a return; change no view or data.
   'ios/OrotMobile/RouteResponsivenessObserver.swift': 'scene scene',
   // Transport OS phase and lock events separately. Wait only for missing startup state.
-  'src/appEntry/appForeground.ts': 'app phase phase',
+  'src/appEntry/appForeground.ts': 'app app phase phase',
   'src/ragConversation/conversationExecutionNative.ts': 'bridge phase phase',
   'src/storage/nativeProtectedData.ts': 'bridge phase',
   // Admit a new protected action or resume only interrupted reads. Never clear settled data.
@@ -121,7 +121,7 @@ export const reviewedScreenObservers = {
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.
   'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
-  'src/diet/useRecentDietDays.ts': 'app',
+  'src/diet/useRecentDietDays.ts': 'memory',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
   // Abort only an unfinished read of the currently selected attachment.
   'src/ragConversation/ConversationLocalFileSources.tsx': 'execution',
@@ -147,7 +147,6 @@ export const reviewedScreenObservers = {
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
   'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
-  'src/ragConversation/conversationLiveObservers.ts': 'execution phase',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
@@ -192,4 +191,6 @@ export const reviewedScreenObservers = {
   // Disarm stale Live decisions and protected tool work. No approval on return.
   'src/voiceConversation/LiveActionConfirmation.tsx': 'phase',
   'src/voiceConversation/liveCommonConversationStartup.ts': 'execution',
+  // Expire the pending write only. The call and displayed decision stay visible.
+  'src/voiceConversation/liveSaveConfirmation.ts': 'phase',
 };

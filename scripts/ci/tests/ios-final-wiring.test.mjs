@@ -95,7 +95,7 @@ test('full integration execution preserves profile observations and every regist
   // Daily reminder, Records history, and the native workout chart each add an observation.
   // Chart recovery stays in Debug; the rail and Date anchor cases stay in Core integration.
   // The owned medical viewer layout adds three content-free native placement cases.
-  assert.equal(scheduled.length, 337);
+  assert.equal(scheduled.length, 343);
   for (const identifier of [
     'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
     'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
@@ -109,7 +109,7 @@ test('full integration execution preserves profile observations and every regist
   ])
     assert.equal(scheduled.filter((value) => value === identifier).length, 1);
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 329);
+  assert.equal(identifiers.size, 335);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);

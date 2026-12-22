@@ -1,5 +1,4 @@
 import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
-import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
@@ -19,12 +18,7 @@ import {
   selectedOption,
 } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 
-test.each([
-  'disease',
-  'disease-apple',
-  'disease-apple-assets-lost',
-  'summary',
-] as const)(
+test.each(['disease', 'disease-apple', 'disease-apple-assets-lost'] as const)(
   '%s workflow searches a prior answer and saves its actual generated lineage',
   async mode => {
     const connection = await openMigratedMemoryDatabase();
@@ -117,10 +111,7 @@ test.each([
         }),
         JSON.stringify({
           type: 'result',
-          value:
-            mode === 'summary'
-              ? { sections: [section] }
-              : { hypotheses: [section] },
+          value: { hypotheses: [section] },
           citations: [alias],
         }),
       ];
@@ -162,10 +153,7 @@ test.each([
         externalQueryConsent: { authorize: async () => 'authorized' },
       });
       const route = observeConversationGraph();
-      const outcome =
-        mode === 'summary'
-          ? await services.summarizeSymptoms!()
-          : await services.generateDiseaseHypotheses();
+      const outcome = await services.generateDiseaseHypotheses();
       route.expectRoute(
         ['prepareResponder', 'invokeResponder'],
         'orot-native',
@@ -214,18 +202,6 @@ test.each([
       expect(JSON.stringify(requests)).not.toContain('private-turn');
       expect(JSON.stringify(requests)).not.toContain('other-turn');
       expect(requests).toHaveLength(3);
-      if (mode === 'summary') {
-        const writer = requests[2]!;
-        expect(fitsAnalysisContext(writer, 8192, 8192)).toBe(false);
-        expect(
-          writer.messages
-            .filter(message => message.role === 'tool')
-            .map(message => message.role === 'tool' && message.toolCallId),
-        ).toEqual(['records', 'search']);
-        expect(writer.tools?.map(tool => tool.name)).toContain(
-          'local-conversation-artifacts',
-        );
-      }
       if (isApple) {
         expect(
           requests.some(request =>
@@ -241,7 +217,7 @@ test.each([
       await conversations.deleteSession(
         cited?.sourceId === 'private-turn' ? 'other-session' : 'session',
       );
-      expect(await storage.read(saved!.id)).toBeNull();
+      expect(await storage.read(saved!.id)).toEqual(saved);
     } finally {
       jest.restoreAllMocks();
       connection.close();

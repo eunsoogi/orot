@@ -2,11 +2,12 @@ import {
   runLiveConversationTurn,
   type LiveMutation,
 } from './runLiveConversationTurn';
+import { runLiveSave, type LiveSave } from './runLiveSave';
+import type { LiveStoredSaveResult } from './runLiveStoredSave';
+import type { LiveConversation } from './liveGeneratedTargets';
+import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
-import {
-  type runOwnedLiveGraphTool,
-  type OwnedLiveGraphToolOptions,
-} from '@orot/agent-runtime';
+import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from '../ragConversation/task';
 import {
   isLiveCommonPolicy,
@@ -14,10 +15,10 @@ import {
 } from '../voiceSettings/liveResponsesSettingsIdentity';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
-type Result = NonNullable<
-  Awaited<ReturnType<typeof runOwnedLiveGraphTool<GroundedRagAnswer>>>
->;
-type Turn = Pick<
+type Result =
+  | NonNullable<Awaited<ReturnType<typeof runLiveConversationTurn>>>
+  | LiveStoredSaveResult;
+export type LiveCommonTurn = Pick<
   Graph,
   | 'workflow'
   | 'owner'
@@ -27,6 +28,7 @@ type Turn = Pick<
   | 'permitsExternalRead'
 > & {
   readonly mutation?: LiveMutation;
+  readonly save?: LiveSave;
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
   readonly blockedRead?: () => string | undefined;
@@ -45,7 +47,7 @@ export interface LiveCommonConversationPort {
   current(): boolean;
   cancelCurrent?(): void;
   protectedDataAvailable(): Promise<boolean>;
-  subscribe(callId: string, accept: (turn: Turn) => void): () => void;
+  subscribe(callId: string, accept: (turn: LiveCommonTurn) => void): () => void;
   prepareSettlement(
     result: SettlementResult,
     signal: AbortSignal,
@@ -64,6 +66,7 @@ export function liveCommonConversationRun(
   resolvePort: () => LiveCommonConversationPort | undefined,
   ownerCurrent: () => boolean,
   confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
+  conversation?: LiveConversation,
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -71,7 +74,7 @@ export function liveCommonConversationRun(
   let subscribedPort: LiveCommonConversationPort | undefined;
   let task: AbortController | undefined;
   let waiting: AbortController | undefined;
-  let pending: { turn: Turn; admitted: () => void } | undefined;
+  let pending: { turn: LiveCommonTurn; admitted: () => void } | undefined;
   const admittedDelegations = new Set<string>();
   const cancelCurrent = () => {
     subscribedPort?.cancelCurrent?.();
@@ -107,8 +110,9 @@ export function liveCommonConversationRun(
       subscribedPort = port;
       const attachOwner = {};
       active = attachOwner;
+      const saves = observeLiveCallSaves(callId, conversation);
       let sessionId: string | undefined;
-      const start = (turn: Turn, admitted?: () => void) => {
+      const start = (turn: LiveCommonTurn, admitted?: () => void) => {
         if (
           active !== attachOwner ||
           id !== callId ||
@@ -167,16 +171,23 @@ export function liveCommonConversationRun(
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
             return;
-          const result = await runLiveConversationTurn(
-            {
-              ...turn,
-              signal: operation.signal,
-              current,
-            },
-            turn.mutation,
-            confirm,
-            () => port.protectedDataAvailable(),
-          );
+          const graph = { ...turn, signal: operation.signal, current };
+          const protectedDataAvailable = () => port.protectedDataAvailable();
+          const result = turn.save
+            ? await runLiveSave({
+                graph,
+                save: turn.save,
+                confirm,
+                conversation,
+                protectedDataAvailable,
+                saves,
+              })
+            : await runLiveConversationTurn(
+                graph,
+                turn.mutation,
+                confirm,
+                protectedDataAvailable,
+              );
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||
@@ -228,7 +239,7 @@ export function liveCommonConversationRun(
           () => complete(false),
         );
       };
-      fromNative = port.subscribe(callId, start);
+      fromNative = saves.closeWith(port.subscribe(callId, start));
     },
   };
 }

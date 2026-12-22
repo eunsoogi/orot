@@ -143,7 +143,7 @@ test('a display read with no saved report is empty, with no strict lookup', asyn
   }
 });
 
-test('a display read after the cited record is deleted withdraws the report', async () => {
+test('a display read after the cited record is deleted keeps the saved report', async () => {
   const f = await savedReport();
   try {
     await createRecordRepository(f.database).delete(
@@ -157,7 +157,7 @@ test('a display read after the cited record is deleted withdraws the report', as
         'overview-presentation',
       ),
     );
-    expect(result.status).not.toBe('saved');
+    expect(result.status).toBe('saved');
   } finally {
     f.close();
   }
