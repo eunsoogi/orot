@@ -61,12 +61,14 @@ async function readOwnedArchivedSummaries(
   );
   // Do not start summary migration or a legacy recheck merely to draw chat.
   if (!schema.rows.length) return results;
+  // An unverified period means that records in it changed or went, so the text
+  // stays on display as an out-of-date summary, which starts no new use.
   const { rows } = await tx.execute(
     `SELECT r.id, r.result_json,
      ${schema.rows[0]?.versioned === 1 ? `COALESCE((SELECT revision FROM ${summaryCatalogRevisions} WHERE summary_id=r.id),0)` : 'NULL'} AS revision,
-     EXISTS (SELECT 1 FROM conversation_invalid_summaries x WHERE x.id = r.id) AS source_changed
+     (p.status <> 'current' OR EXISTS (SELECT 1 FROM conversation_invalid_summaries x WHERE x.id = r.id)) AS source_changed
      FROM symptom_summary_runs r
-     JOIN summary_period_policy p ON p.summary_id = r.id AND p.status = 'current'
+     JOIN summary_period_policy p ON p.summary_id = r.id
      JOIN json_each(?) i ON i.value = r.id
      WHERE ${visibleSummary}`,
     [
