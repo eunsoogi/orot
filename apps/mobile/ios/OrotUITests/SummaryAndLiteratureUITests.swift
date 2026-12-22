@@ -24,7 +24,7 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
                 try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             }
             node(app, "summary-visual-save").tap()
-            XCTAssertTrue(UITestConditions.exists(node(app, "summary-visual-save-saved")))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "summary-visual-save-saved"), in: app))
             node(app, "summary-visual-open").tap()
             let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "합성 요약 모델")).firstMatch
             XCTAssertTrue(UITestConditions.exists(row))
@@ -155,7 +155,7 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
         app.terminate()
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        XCTAssertTrue(UITestConditions.exists(node(app, "summary-visual-picker")))
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "summary-visual-picker"), in: app))
         node(app, "summary-visual-literature").tap()
         query(app, "long synthetic")
         let search = node(app, "external-evidence-search")
@@ -213,7 +213,7 @@ final class SummaryAndLiteratureUITests: OrotFailFastTestCase {
     private func launch(_ app: XCUIApplication) {
         app.launchArguments = ["-OROT_TEST_SCENARIO", "summary-visual", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + AppearanceUITestConditions.observationArguments
         app.launch()
-        XCTAssertTrue(UITestConditions.exists(node(app, "summary-visual-picker")))
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "summary-visual-picker"), in: app))
     }
 
     @MainActor
