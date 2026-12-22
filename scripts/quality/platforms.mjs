@@ -10,6 +10,7 @@ export function parseQualityArguments(args) {
   let foundPlatform = false;
   let surface = null;
   let foundSurface = false;
+  let affected = false;
   const remaining = [];
 
   for (let index = 0; index < forwardedArgs.length; index += 1) {
@@ -21,6 +22,10 @@ export function parseQualityArguments(args) {
       if (!surface || surface.startsWith('--')) {
         throw new Error('--surface requires a value; use --surface <configured-quality-surface>');
       }
+      continue;
+    }
+    if (forwardedArgs[index] === '--affected') {
+      affected = true;
       continue;
     }
     if (forwardedArgs[index] !== '--platform') {
@@ -35,13 +40,14 @@ export function parseQualityArguments(args) {
       throw new Error('Use --platform all or --platform linux');
     }
   }
-  return { platform, surface, remaining };
+  return { platform, surface, affected, remaining };
 }
 
 export function parsePlatformArgument(args) {
   // Setup installs one runner toolchain; lint-only surface selection must not narrow its pins.
-  const { platform, surface, remaining } = parseQualityArguments(args);
+  const { platform, surface, affected, remaining } = parseQualityArguments(args);
   if (surface) throw new Error('--surface is available only for a lint invocation');
+  if (affected) throw new Error('--affected is available only for a lint or format check');
   return { platform, remaining };
 }
 
