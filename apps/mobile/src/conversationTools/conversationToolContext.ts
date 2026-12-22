@@ -19,7 +19,6 @@ export type ConversationToolContext = Pick<
   readonly protectedLocalInput?: true;
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;
-  readonly recordingClarification?: unknown;
   readonly photoInput?: unknown;
   readonly expectedVoiceSelection?: unknown;
   readonly expectedConversationModel?: {
