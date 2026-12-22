@@ -6,6 +6,7 @@ import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { dailyMealNutritionDisplayOnly } from './dailyReportMealNutrition';
+import { dailyReportArtifactTitle } from './savedSummaryMetadata';
 import { fingerprint, stableJson } from './evidenceUtils';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
@@ -133,7 +134,7 @@ export async function readDailyReportArtifact(input: {
     content: {
       hypotheses: [
         {
-          title: `Daily report ${saved.context.identity.localDate} (${saved.context.identity.timeZone})`,
+          title: dailyReportArtifactTitle(saved.context.identity),
           summary: [
             // This body may later be passed to a model under the existing
             // saved-artifact scope, which never acquired a grant for nutrition.

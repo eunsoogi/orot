@@ -1,3 +1,4 @@
+import { reportSourceEdited } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
 import { voiceCallMarkerSql } from './voiceCallPromptTurns';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
@@ -49,6 +50,7 @@ export async function assertHistoricalDialogueParentsCurrent(
        WHERE a.session_id = ? AND a.id = json_extract(p.value, '$.id')
        AND a.created_at = json_extract(p.value, '$.createdAt')
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id)
+       AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)
      ) AND NOT EXISTS (
        SELECT 1 FROM conversation_voice_end_markers m

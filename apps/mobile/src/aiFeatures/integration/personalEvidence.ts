@@ -4,8 +4,7 @@ import { registerLivePersonalLocation } from './verifiedBoundToolRead';
 import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { ReviewState } from '@orot/domain';
 import type { RecordKind } from '@orot/storage';
-import { STRUCTURED_RECORD_KINDS } from '@orot/rag';
-import type { EvidenceChunk } from '@orot/rag';
+import { STRUCTURED_RECORD_KINDS, type EvidenceChunk } from '@orot/rag';
 import type {
   LocalHealthEvidenceRecord,
   LocalHealthEvidenceRepository,
@@ -14,7 +13,7 @@ import type { ReadValidationChunks } from './evidenceValidationContext';
 import { personalChunkReproof } from './personalChunkReproof';
 import { currentPersonalEvidenceRecord } from './currentPersonalEvidenceRecord';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { createPersonalSourceReader } from './personalSourceReader';
+import { createPersonalSourceReaders } from './personalSourceReader';
 import { fingerprint, stableJson } from './evidenceUtils';
 import type { StaleEvidenceArtifact } from './localData';
 import { healthSourceSemantics } from './healthSourceSemantics';
@@ -137,7 +136,7 @@ export function buildPersonalEvidence(input: {
     const content =
       (persisted?.text ?? `${entry.kind}: ${stableJson(payload(record))}`) +
       (semantics ? `\nsourceSemantics: ${stableJson(semantics)}` : '');
-    const readSource = createPersonalSourceReader({
+    const personalSource = createPersonalSourceReaders({
       record: entry,
       recordFingerprint,
       sourceIds: sourceIdsToValidate,
@@ -149,7 +148,7 @@ export function buildPersonalEvidence(input: {
       entry,
       input.records,
       input.repository,
-      readSource,
+      personalSource.readSource,
       input.loadCurrentStaleArtifacts,
     );
     const { item, chunk } = input.registry.addSearchPair(
@@ -157,6 +156,7 @@ export function buildPersonalEvidence(input: {
         reference,
         content,
         readSource: doseSource.readSource,
+        openSaved: personalSource.openSaved,
         validate: personalChunkReproof(
           input,
           entry,
