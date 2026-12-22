@@ -7,13 +7,9 @@ import { GeneratedMaterialPickerBody } from './GeneratedMaterialPickerBody';
 import { generatedMaterialTitle } from './savedAttachmentLabel';
 import { t } from '../i18n';
 import { loadRecentSourceStorage } from '../routes/recentSourceStorage';
-import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
 import { generatedMaterialSelection } from './generatedMaterialSelection';
 import { currentRecordingProtection } from './conversationRecordingPickerPage';
-import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
+import { useReferencePickerLifecycle } from './useReferencePickerLifecycle';
 import type { ConversationSessions } from './conversationSessionTypes';
 
 type Catalog = NonNullable<
@@ -44,7 +40,6 @@ export function useGeneratedMaterialPicker(
   entry.current = isEntryCurrent;
   const revision = useRef(modelRevision);
   revision.current = modelRevision;
-  const root = useRootConversationVisibilitySubscription();
   const clear = useCallback(() => {
     active.current?.sending?.abort();
     active.current?.catalog?.remove();
@@ -86,32 +81,24 @@ export function useGeneratedMaterialPicker(
     [current, clear],
   );
   useLayoutEffect(() => observe(), [modelRevision, observe]);
-  useLayoutEffect(() => {
-    if (!enabled) return;
-    const stops = [
-      store.subscribe(observe),
-      store.directPhotoDrafts.interrupt(clear, () => {
-        const ticket = active.current;
-        if (!ticket?.catalog || ticket.sending) clear();
-        else if (ticket.picking) {
-          ticket.catalog.remove();
-          ticket.picking = undefined;
-          setPage(ticket.catalog);
-        }
-      }),
-      store.directPhotoDrafts.subscribe(observe),
-      store.photoDrafts.subscribe(observe),
-      subscribeLocalDataClear(clear),
-      subscribeLocalSourceDeletion(() => observe(true)),
-      root?.(visible => {
-        if (!visible) clear();
-      }),
-    ];
-    return () => {
-      stops.forEach(stop => stop?.());
-      clear();
-    };
-  }, [store, observe, enabled, clear, root]);
+  const suspend = useCallback(() => {
+    const ticket = active.current;
+    if (!ticket?.catalog || ticket.sending) clear();
+    else if (ticket.picking) {
+      ticket.catalog.remove();
+      ticket.picking = undefined;
+      setPage(ticket.catalog);
+    }
+  }, [clear]);
+  const deleted = useCallback(() => observe(true), [observe]);
+  useReferencePickerLifecycle({
+    store,
+    enabled,
+    observe,
+    clear,
+    suspend,
+    deleted,
+  });
   const open = async () => {
     if (!current() || active.current) return;
     const ticket: Ticket = { modelRevision: revision.current };

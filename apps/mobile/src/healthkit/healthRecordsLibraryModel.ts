@@ -190,7 +190,8 @@ function sortObservations(
   });
 }
 
-function subtractCalendarMonths(date: Date, months: number): Date {
+/** Counts in UTC fields and clamps to the last day of a shorter month. */
+export function subtractCalendarMonths(date: Date, months: number): Date {
   const target = new Date(date);
   const day = target.getUTCDate();
   target.setUTCDate(1);
