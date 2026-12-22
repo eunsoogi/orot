@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ReadingOrderView } from '../layout/ReadingOrderView';
+import { View } from 'react-native';
 import type { NextVisitQuestionsTheme } from './types';
 
 /** Live edit controls and verified archived question rows share one inline template. */
@@ -11,11 +11,8 @@ export function VisitQuestionTemplate({
   readonly children: ReactNode;
 }) {
   return (
-    <ReadingOrderView
-      testID="inline-visit-review"
-      style={{ gap: theme.tokens.spacing.sm }}
-    >
+    <View testID="inline-visit-review" style={{ gap: theme.tokens.spacing.sm }}>
       {children}
-    </ReadingOrderView>
+    </View>
   );
 }

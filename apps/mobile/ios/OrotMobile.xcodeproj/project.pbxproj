@@ -18,7 +18,6 @@
 		AABB00000000000000000003 /* HealthScrollIndicatorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */; };
 		A49300000000000000000005 /* ConversationKeyboardTestTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */; };
 		3E3AB846279546FA949978C2 /* ScheduleAnchorCommitMarker.mm in Sources */ = {isa = PBXBuildFile; fileRef = 3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */; };
-		A04573C3FFCE8C407981FE72 /* ReadingOrderComponent.mm in Sources */ = {isa = PBXBuildFile; fileRef = A04573C3FFCE8C407981FE71 /* ReadingOrderComponent.mm */; };
 		978EEBD082DD4A17BA4A41D0 /* ScheduleTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */; };
 		D103952CF6D64458A4FB3235 /* ScheduleTimelineRangeReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */; };
 		EAE507560F8641D793DD8AA9 /* ScheduleTimelineReadAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = B835BAB4A5754F76AF99A2FD /* ScheduleTimelineReadAuthority.swift */; };
@@ -564,6 +563,7 @@
 		E19800000000000000000002 /* ExportDismissalGeometryRegression.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19800000000000000000004 /* ExportDismissalGeometryRegression.swift */; };
 		A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */; };
 		AF7DF4E9BC7B79466124E2A1 /* OverviewSleepCardUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF7DF4E9BC7B79466124E2A2 /* OverviewSleepCardUITestConditions.swift */; };
+		C27E51B09A3D4F6E8810D7A1 /* AccessibilityReadingOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = C27E51B09A3D4F6E8810D7A2 /* AccessibilityReadingOrder.swift */; };
 		12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */; };
 		C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */; };
 		FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */; };
@@ -673,7 +673,6 @@
 		AABB00000000000000000004 /* HealthScrollIndicatorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthScrollIndicatorUITests.swift; sourceTree = "<group>"; };
 		A49300000000000000000006 /* ConversationKeyboardTestTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationKeyboardTestTrace.swift; path = OrotMobile/ConversationKeyboardTestTrace.swift; sourceTree = "<group>"; };
 		3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = ScheduleAnchorCommitMarker.mm; path = Navigation/ScheduleAnchorCommitMarker.mm; sourceTree = "<group>"; };
-		A04573C3FFCE8C407981FE71 /* ReadingOrderComponent.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = ReadingOrderComponent.mm; path = Navigation/ReadingOrderComponent.mm; sourceTree = "<group>"; };
 		E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineView.swift; path = Navigation/ScheduleTimelineView.swift; sourceTree = "<group>"; };
 		5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineRangeReader.swift; path = OrotMobile/ScheduleTimelineRangeReader.swift; sourceTree = "<group>"; };
 		B835BAB4A5754F76AF99A2FD /* ScheduleTimelineReadAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineReadAuthority.swift; path = Navigation/ScheduleTimelineReadAuthority.swift; sourceTree = "<group>"; };
@@ -939,6 +938,7 @@
 		CA48CD63B8574397A72A3267 /* NavigationGeometryReservedRegionMatcher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationGeometryReservedRegionMatcher.swift; sourceTree = "<group>"; };
 		A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewMetricGeometryConditions.swift; sourceTree = "<group>"; };
 		AF7DF4E9BC7B79466124E2A2 /* OverviewSleepCardUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewSleepCardUITestConditions.swift; sourceTree = "<group>"; };
+		C27E51B09A3D4F6E8810D7A2 /* AccessibilityReadingOrder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccessibilityReadingOrder.swift; sourceTree = "<group>"; };
 		12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewArtifactDuoUITests.swift; sourceTree = "<group>"; };
 		C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewUpgradeColdLaunchUITests.swift; sourceTree = "<group>"; };
 		FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewDuoUITests.swift; sourceTree = "<group>"; };
@@ -1652,7 +1652,6 @@
 				A708929395F2D9B2A1A5BFED /* NativeCacheTestTrace.h */,
 				AC540315FC86070B3EED130F /* NativeCacheOwnerFixture.mm */,
 				3E3AB846279546FA949978C1 /* ScheduleAnchorCommitMarker.mm */,
-				A04573C3FFCE8C407981FE71 /* ReadingOrderComponent.mm */,
 				E0E4AC607A06434591327A8B /* ScheduleTimelineView.swift */,
 				5A01E808EFE84E368E1BAF37 /* ScheduleTimelineRangeReader.swift */,
 				B835BAB4A5754F76AF99A2FD /* ScheduleTimelineReadAuthority.swift */,
@@ -1913,6 +1912,7 @@
 				1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */,
 				A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */,
 				AF7DF4E9BC7B79466124E2A2 /* OverviewSleepCardUITestConditions.swift */,
+				C27E51B09A3D4F6E8810D7A2 /* AccessibilityReadingOrder.swift */,
 				D4687A5C9F8E4A2B913C7602 /* OverviewMetricScrollGeometry.swift */,
 				D3FBD4A586A2465C82F30711 /* OverviewMetricScrollUITestConditions.swift */,
 				0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */,
@@ -2719,7 +2719,6 @@
 				A989C53E0100000000000031 /* TestControlReplyFixture.swift in Sources */,
 				115BE8D311B5487645581E58 /* NativeCacheOwnerFixture.mm in Sources */,
 				3E3AB846279546FA949978C2 /* ScheduleAnchorCommitMarker.mm in Sources */,
-				A04573C3FFCE8C407981FE72 /* ReadingOrderComponent.mm in Sources */,
 				978EEBD082DD4A17BA4A41D0 /* ScheduleTimelineView.swift in Sources */,
 				D103952CF6D64458A4FB3235 /* ScheduleTimelineRangeReader.swift in Sources */,
 				EAE507560F8641D793DD8AA9 /* ScheduleTimelineReadAuthority.swift in Sources */,
@@ -2777,6 +2776,7 @@
 				195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */,
 				A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */,
 				AF7DF4E9BC7B79466124E2A1 /* OverviewSleepCardUITestConditions.swift in Sources */,
+				C27E51B09A3D4F6E8810D7A1 /* AccessibilityReadingOrder.swift in Sources */,
 				F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */,
 				7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */,
 				62B49085F1DB7E53E1921644 /* ConversationSourceReturnUITests.swift in Sources */,

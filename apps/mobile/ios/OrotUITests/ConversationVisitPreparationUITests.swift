@@ -164,11 +164,11 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
             "inline-visit-select-0",
             "inline-visit-save",
         ]
-        // Opening the card leaves its long question above the screen, where native enumeration listed it last.
-        // Record that state, then require the order where a reader starts: with the question on screen.
-        _ = accessibilityOrder(expectedAccessibilityOrder, in: app, stage: "after-edit")
+        // Opening the card leaves its long question above the screen; the order must hold there and with the question on screen.
+        let orderAfterEdit = try accessibilityOrder(expectedAccessibilityOrder, of: review, in: app, stage: "after-edit")
+        XCTAssertEqual(orderAfterEdit, expectedAccessibilityOrder)
         XCTAssertNotNil(reveal(question, in: app, history: history, towardTop: true))
-        let observedAccessibilityOrder = accessibilityOrder(expectedAccessibilityOrder, in: app, stage: "question-revealed")
+        let observedAccessibilityOrder = try accessibilityOrder(expectedAccessibilityOrder, of: review, in: app, stage: "question-revealed")
         XCTAssertEqual(observedAccessibilityOrder, expectedAccessibilityOrder)
         // Record one native sample so an invalid AX frame is distinct from real row placement.
         let (questionFrame, priorityFrame) = (question.frame, priority.frame)
@@ -201,10 +201,9 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
 
     /// Read the prepared block's interactive sequence and keep each frame, so list order can be compared with screen order.
     @MainActor
-    private func accessibilityOrder(_ identifiers: [String], in app: XCUIApplication, stage: String) -> [String] {
-        let elements = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier IN %@", identifiers)).allElementsBoundByIndex
-        let observed = elements.map { (identifier: $0.identifier, frame: $0.frame) }
+    private func accessibilityOrder(_ identifiers: [String], of review: XCUIElement, in app: XCUIApplication, stage: String) throws -> [String] {
+        let observed = try AccessibilityReadingOrder.elements(in: review.snapshot(), matching: identifiers)
+            .map { (identifier: $0.identifier, frame: $0.frame) }
         let details = XCTAttachment(string: observed.map { "\($0.identifier) \($0.frame)" }.joined(separator: "\n"))
         details.name = "visit-preparation-accessibility-order-\(stage)"
         details.lifetime = .keepAlways

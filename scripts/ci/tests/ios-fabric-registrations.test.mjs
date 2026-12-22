@@ -84,16 +84,6 @@ test('requires the exact app-owned native timeline even before activation', () =
   }
 });
 
-test('requires the app-owned reading order container', () => {
-  assert.throws(
-    () =>
-      fabricRegistrationReceipt(
-        provider(mapping.filter((line) => !line.includes('OrotReadingOrder'))),
-      ),
-    /required Fabric registration: OrotReadingOrder/,
-  );
-});
-
 test('rejects comment, inactive preprocessor and alternate method decoys', () => {
   const actual = provider(mapping);
   const empty = provider([]);
