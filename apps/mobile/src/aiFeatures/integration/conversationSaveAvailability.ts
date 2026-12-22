@@ -22,6 +22,14 @@ import type { AiFeatureLocalData } from './localData';
 type Observer = RagConversationObserver;
 type ModelOwner = NonNullable<Observer['templateProposalOwner']>;
 
+/** The user asked for a stored original: typed, or on a call that confirms
+ * the exact original on screen. */
+export function generatedSaveRequest(observer: Observer): boolean {
+  return observer.liveSaveCurrent
+    ? observer.liveSaveCurrent() && !!observer.confirmHistorySave
+    : observer.inputOrigin === 'composer';
+}
+
 /** A Daily Report, health summary or possibility report on screen that
  * belongs to this retained conversation and can be confirmed. */
 export function reportBookmarkAvailable(
@@ -34,20 +42,20 @@ export function reportBookmarkAvailable(
   const owner = observer?.retentionSession;
   return Boolean(
     observer &&
-    bookmark &&
+    bookmark?.current() &&
     observer.confirmHistorySave &&
     owner &&
     owner.id === bookmark.lease.id &&
     owner.version === bookmark.lease.version &&
-    observer.inputOrigin === 'composer' &&
+    generatedSaveRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    (!possibility || (runId && !observer.expectedVoiceSelection)),
+    (!possibility || runId),
   );
 }
 
 /** Visit Questions on screen with a current link admission and a current
- * on-device model owner for this retained conversation. */
+ * model owner for this retained conversation. */
 export function visitQuestionsBookmarkAvailable(
   observer: Observer | undefined,
   runId: string | undefined,
@@ -65,12 +73,10 @@ export function visitQuestionsBookmarkAvailable(
     modelOwner &&
     owner.id === bookmark.lease.id &&
     owner.version === bookmark.lease.version &&
-    observer.inputOrigin === 'composer' &&
+    generatedSaveRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    !observer.expectedVoiceSelection &&
     !observer.protectedLocalInput &&
-    isOnDeviceAppDataProvider(modelOwner.providerId) &&
     modelOwner.current() &&
     admission.scope === 'visit-questions-link' &&
     admission.isCurrent() &&
@@ -122,7 +128,8 @@ export function answerMemoryAvailable(
   const { observer } = input;
   const { target, eligible } = answerMemorySelection(input);
   return Boolean(
-    observer?.inputOrigin === 'composer' &&
+    observer &&
+    generatedSaveRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     observer.retentionSession &&

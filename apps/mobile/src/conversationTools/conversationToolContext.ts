@@ -17,6 +17,9 @@ export type ConversationToolContext = Pick<
   readonly possibilityReceipt?: OverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: PreparedVisitReceipt;
   readonly protectedLocalInput?: true;
+  /** The user typed a request to remember something. It goes to the selected
+   * model like any other message, but starts no search. */
+  readonly memoryCommand?: true;
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;
   readonly photoInput?: unknown;

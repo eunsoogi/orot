@@ -8,8 +8,10 @@ import {
   chatHealthDescriptorBytes,
   expectedNativeFile,
   expectedReadFile,
+  expectedSaveFile,
   liveDescriptorBytes,
   liveReadCatalogBytes,
+  liveSaveCatalogBytes,
   liveSearchCatalogBytes,
   liveNativeCatalog,
 } from '../live-stock-health-attestation.mjs';
@@ -56,6 +58,26 @@ test('the v4 read catalog is the exact regenerated declaration list, in policy o
   );
   for (const read of reads)
     assert.deepEqual(Object.keys(read).sort(), ['description', 'name', 'parameters']);
+});
+
+test('the save catalog is the exact regenerated list of stored-original saves', () => {
+  const result = expectedSaveFile(root);
+  assert.equal(result.current, result.expected);
+  assert.deepEqual(
+    JSON.parse(liveSaveCatalogBytes(root)).map(({ name }) => name),
+    [
+      'remember-conversation-answer',
+      'remember-daily-report',
+      'remember-possibilities-report',
+      'remember-health-summary',
+      'remember-visit-questions',
+    ],
+  );
+  const project = readFileSync(
+    join(root, 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj'),
+    'utf8',
+  );
+  assert.match(project, /generatedSaveDeclarations\.ts[^]*?LiveCommonSaveCatalog\.swift/);
 });
 
 test('a stock schema edit invalidates the checked native artifact until regeneration', () => {
@@ -115,12 +137,13 @@ test('a stock schema edit invalidates the checked native artifact until regenera
 
 test('the native registry names exactly the generated catalog, in order', () => {
   const registry = readFileSync(
-    join(root, 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift'),
+    join(root, 'apps/mobile/ios/OrotMobile/LiveCommonSaveCatalog.swift'),
     'utf8',
   );
   const names = [...registry.matchAll(/^\s+case \w+ = "([a-z0-9-]+)"$/gmu)].map(([, name]) => name);
   assert.deepEqual(names, [
     ...liveNativeCatalog.map(({ id }) => id),
+    ...JSON.parse(liveSaveCatalogBytes(root)).map(({ name }) => name),
     ...JSON.parse(liveSearchCatalogBytes(root)).map(({ name }) => name),
   ]);
   for (const entry of liveNativeCatalog)
