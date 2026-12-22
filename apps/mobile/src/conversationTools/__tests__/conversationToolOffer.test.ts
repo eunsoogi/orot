@@ -57,7 +57,8 @@ const mainOffers: Record<string, string> = {
   'composer selected recording': `${unnamed} statedMemory`,
   'composer current statement cue': `${reads} currentStatement`,
   'shortcut plain': `${unnamed} statedMemory`,
-  'app-finalized voice utterance': `${reads} statedMemory currentStatement answer dailyReport`,
+  // A spoken request is offered the saves a typed one is.
+  'app-finalized voice utterance': `${unnamed} ordinaryMemory statedMemory priorStatement currentStatement answer dailyReport`,
   'voice v3 call': 'health',
   'voice v4 call': `${reads} ${saves}`,
   'voice v5 call without search consent': `${reads} ${saves}`,

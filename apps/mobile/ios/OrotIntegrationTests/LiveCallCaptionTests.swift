@@ -66,16 +66,24 @@ extension RealtimeVoiceLifecycleTests {
             XCTAssertEqual(shown, 1, ending)
             var closed: [String: Any]?
             var expected = "안녕"
+            // Reading the open call includes what the display missed and changes no receipt.
+            let assertReadable = {
+                XCTAssertEqual(self.texts(call.observedCaptions.observed("live-1-1")), [expected], ending)
+                XCTAssertNil(call.observedCaptions.observed("live-1-2"), ending)
+            }
+            assertReadable()
             switch ending {
             case "muted":
                 try call.pause("live-1-1")
                 socket.received?(delta(2, "하세요"))
                 expected += "하세요"
+                assertReadable()
                 try call.stop("live-1-1", graceful: true, observedClose: { closed = $0 })
             case "background":
                 isForeground = false
                 socket.received?(delta(2, "하세요"))
                 expected += "하세요"
+                assertReadable()
                 try call.stop("live-1-1")
             case "failed":
                 socket.failed?()
@@ -89,6 +97,7 @@ extension RealtimeVoiceLifecycleTests {
             }
             // Mute and an app switch limit only the live display, never the saved text.
             XCTAssertEqual(shown, 1, ending)
+            XCTAssertNil(call.observedCaptions.observed("live-1-1"), ending)
             XCTAssertNil(call.observedCaptions.take("live-1-2"), ending)
             let saved = closed ?? call.observedCaptions.take("live-1-1")
             XCTAssertEqual(texts(saved), [expected], ending)

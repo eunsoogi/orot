@@ -12,6 +12,7 @@ import { retainedHistoryTurns } from '../../../ragConversation/conversationHisto
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { captureGeneratedBookmarks } from '../../../ragConversation/semanticReportBookmarkSender';
 import { runRagConversationTurn } from '../../../ragConversation/service';
+import { speakOverConversation } from '../../../voiceConversation/testSupport/speakOverConversation';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createRagConversationService } from '../ragConversationService';
@@ -20,7 +21,7 @@ import { apple, localData } from './featureServiceFixtures';
 
 const question = 'Could you keep the preceding one for next time?';
 
-/** A typed request through the shipping integration and service, with a
+/** A typed or spoken request through the shipping integration and service, with a
  * synthetic model that only names the save and its opaque target. */
 export async function typedGeneratedSave(
   tool: GeneratedSaveToolId,
@@ -35,6 +36,7 @@ export async function typedGeneratedSave(
       retireRun: () => void,
     ) => unknown;
     approve?: boolean;
+    spoken?: true;
     /** The proof an already mounted conversation gave this send. */
     owner?: RagConversationObserver['templateProposalOwner'];
   } = {},
@@ -62,9 +64,9 @@ export async function typedGeneratedSave(
       options.meanwhile?.(original, view, () => {
         ownsRun = false;
       });
-    // The visit questions link asks nothing on a typed request; its original
+    // The visit questions link asks nothing on a typed request; there its original
     // changes while the model answers instead of during the confirmation.
-    const asks = tool !== 'remember-visit-questions';
+    const asks = options.spoken || tool !== 'remember-visit-questions';
     const generate = jest.fn(async () => {
       if (!asks) await meanwhile();
       return providerSuccess({
@@ -97,7 +99,7 @@ export async function typedGeneratedSave(
     });
     const { signal } = new AbortController();
     const base: RagConversationObserver = {
-      inputOrigin: 'composer',
+      ...(options.spoken ? {} : { inputOrigin: 'composer' as const }),
       suppressContextualOpening: true,
       retentionSession: session,
       retentionRequestId: request.id,
@@ -116,7 +118,6 @@ export async function typedGeneratedSave(
             },
       confirmHistorySave: confirm,
     };
-    const capture = captureGeneratedBookmarks(view.store, 1, undefined);
     const consent = { authorize: async () => 'authorized' as const };
     const onDevice = providerId === apple.provider.id;
     const registry = new LocalEvidenceReferenceRegistry();
@@ -142,7 +143,7 @@ export async function typedGeneratedSave(
       ...localData([]).data,
       openConversationArtifactStorage: async () => storage,
     });
-    const outcome = await createConversationSummaryIntegration({
+    const { sendRagMessage } = createConversationSummaryIntegration({
       consent,
       dependencies: {},
       loadData: loadLocalData,
@@ -159,15 +160,27 @@ export async function typedGeneratedSave(
         createOperationRunId: () => 'synthetic-typed-save',
         ragRunner: runRagConversationTurn,
       }),
-    }).sendRagMessage(
-      request.question,
-      [],
-      signal,
-      capture?.bind(base, signal) ?? base,
-    );
-    capture?.close();
+    });
+    const type = async () => {
+      const capture = captureGeneratedBookmarks(view.store, 1, undefined);
+      const observer = capture?.bind(base, signal) ?? base;
+      const { question: words } = request;
+      const outcome = await sendRagMessage(words, [], signal, observer);
+      capture?.close();
+      return { outcome, answer: undefined };
+    };
+    const result = options.spoken
+      ? await speakOverConversation({
+          store: view.store,
+          words: request.question,
+          model,
+          observer: base,
+          signal,
+          onSend: sendRagMessage,
+        })
+      : await type();
     return {
-      outcome,
+      ...result,
       confirm,
       generate,
       id: original.id,
