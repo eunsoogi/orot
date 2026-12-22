@@ -7,6 +7,7 @@ import {
   acceptsGeneratedSaveTarget,
   generatedSaveDeclaration,
 } from '../../conversationTools/generatedSaveDeclarations';
+import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { visitQuestionsBookmarkAvailable } from './conversationSaveAvailability';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
@@ -152,10 +153,14 @@ export function conversationVisitQuestionsBookmarkAction(
           grant.operation.operationRunId !== operationRunId ||
           grant.operation.operationKey !== operationKey
         )
-          throw new Error('The original visit questions are unavailable.');
+          throw new UnwrittenSaveError(
+            'The original visit questions are unavailable.',
+          );
         const storage = await openSavedGeneratedReportReferences();
         if (!current(signal))
-          throw new Error('The original visit questions are unavailable.');
+          throw new UnwrittenSaveError(
+            'The original visit questions are unavailable.',
+          );
         const receipt = await storage.bookmarkAutomaticVisitQuestions({
           artifactId: bookmark.artifactId,
           displayed: bookmark.displayed,
@@ -164,7 +169,12 @@ export function conversationVisitQuestionsBookmarkAction(
           admission,
           confirmProtected: bookmark.confirmProtected,
         });
-        if (!receipt || !current(signal))
+        if (!receipt)
+          throw new UnwrittenSaveError(
+            'The original visit questions are unavailable.',
+          );
+        // The link is committed here, so a lost owner leaves the result unknown.
+        if (!current(signal))
           throw new Error('The original visit questions are unavailable.');
         pending = { signal, operation: grant.operation, receipt };
         return { items: [], coverage: [], conflicts: [] };

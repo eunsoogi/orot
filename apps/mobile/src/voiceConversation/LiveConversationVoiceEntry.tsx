@@ -26,7 +26,8 @@ export function LiveConversationVoiceEntry(
   },
 ) {
   const { transport, onStatusChange } = props;
-  const { confirm, decision } = useLiveActionConfirmation();
+  const { confirm, decision, notice, reportUnsaved, closeNotice } =
+    useLiveActionConfirmation();
   const commonRun = useRef<ReturnType<
     typeof bindLiveCommonConversationStartup
   > | null>(null);
@@ -55,6 +56,7 @@ export function LiveConversationVoiceEntry(
       current() && permission.current() && catalogCurrent?.() !== false;
     const common = bindLiveCommonConversationStartup({
       confirm,
+      reportUnsaved,
       injected: props.liveCommonTools,
       conversation: { store: props.store, sessionId: props.sessionId },
       readState: () => owner.current?.getState(),
@@ -157,6 +159,7 @@ export function LiveConversationVoiceEntry(
     transport,
     permission,
     confirm,
+    reportUnsaved,
   ]);
   useEffect(() => {
     owner.current?.revalidate();
@@ -195,6 +198,7 @@ export function LiveConversationVoiceEntry(
         return;
       }
       setTranscripts([]);
+      closeNotice();
       setVisible(true);
       session.start();
     } finally {
@@ -219,7 +223,7 @@ export function LiveConversationVoiceEntry(
   }, [status, onStatusChange]);
   return (
     <RealtimeVoiceSurface
-      decision={decision}
+      decision={decision ?? notice}
       visible={visible}
       state={state}
       status={status}

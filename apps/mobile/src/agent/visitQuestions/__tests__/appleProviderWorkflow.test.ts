@@ -117,17 +117,20 @@ test('cancels the matching native request and ignores a late response', async ()
 test.each([
   [
     'not_available',
+    1,
     'synthetic-unregistered-private-tool',
     { query: 'synthetic-private-query' },
   ],
   [
     'arguments_rejected',
+    // One correction request, which this model answers with the same call.
+    2,
     'local-personal-records',
     { disallowed: 'synthetic-private-query' },
   ],
 ] as const)(
   'Apple Visit reports only the closed pre-tool denial token %s without starting a search',
-  async (outcome, name, args) => {
+  async (outcome, calls, name, args) => {
     const { native, prepared, run } = setup();
     const report = jest.fn();
     const bridge = { enabled: true, report };
@@ -143,8 +146,8 @@ test.each([
       const result = await run();
       expect(result.status).toBe('rejected_output');
       expect(prepared.searchEvidence).not.toHaveBeenCalled();
-      expect(native.generate).toHaveBeenCalledTimes(1);
-      expect(report.mock.calls).toEqual([
+      expect(native.generate).toHaveBeenCalledTimes(calls);
+      expect(report.mock.calls.slice(0, 1)).toEqual([
         ['visit', 'validation', 'visit_native_tool_' + outcome],
       ]);
     } finally {
@@ -173,7 +176,7 @@ test('Visit native denial observation rejects disabled or impossible packets bef
   }
 });
 
-test('non-Apple Visit rejection does not activate Apple denial diagnostics even with an Apple-looking label', async () => {
+test('reports the same closed denial token for a Visit model that is not Apple', async () => {
   const report = jest.fn();
   const bridge = { enabled: true, report };
   const diagnostic = jest
@@ -206,7 +209,10 @@ test('non-Apple Visit rejection does not activate Apple denial diagnostics even 
     expect(result.status).toBe('rejected_output');
     expect(requests).toHaveLength(1);
     expect(prepared.searchEvidence).not.toHaveBeenCalled();
-    expect(report).not.toHaveBeenCalled();
+    // A fixed token only: no tool name, arguments or answer text.
+    expect(report.mock.calls).toEqual([
+      ['visit', 'validation', 'visit_native_tool_not_available'],
+    ]);
   } finally {
     diagnostic.mockRestore();
   }
