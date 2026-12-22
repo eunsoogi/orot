@@ -1,3 +1,4 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
 import {
   isPeriodSummarySource,
   type SavedGeneratedResearchSource,
@@ -73,19 +74,36 @@ async function openSavedResearch(
     return (await discovery.readUnavailableMetadata?.(source.id))
       ? { ...unavailable, reason: 'unverifiable_legacy_period' }
       : { status: 'missing' };
-  const links = saved.content.inputSources.map(input =>
-    referenceOnly(
-      registry.add({
-        reference: input.reference,
-        content: '',
-        readSource: async () => unavailable,
-        validate: async () => false,
-        openSaved: async current =>
-          (await openSavedSource(input, data, registry, current)) ??
-          unavailable,
-      }),
-    ),
-  );
+  const links: EvidenceReference[] = [];
+  for (const input of saved.content.inputSources) {
+    // Research that this result was built on brings its own links along, so
+    // that they also stay the same. A saved result never cites itself.
+    const research =
+      'kind' in input && input.kind === 'generated_research'
+        ? input
+        : undefined;
+    const inner =
+      research && (await openSavedResearch(research, data, registry, signal));
+    const open = async (current: AbortSignal) =>
+      research && inner
+        ? (await discovery.openSaved(research.id))
+          ? inner
+          : ({ status: 'missing' } as const)
+        : ((await openSavedSource(input, data, registry, current)) ??
+          unavailable);
+    links.push(
+      referenceOnly(
+        registry.add({
+          reference: input.reference,
+          content: '',
+          readSource: async () => unavailable,
+          validate: async () => false,
+          openSaved: open,
+        }),
+      ),
+    );
+  }
+  if (signal.aborted) return unavailable;
   return {
     status: 'available',
     document: {

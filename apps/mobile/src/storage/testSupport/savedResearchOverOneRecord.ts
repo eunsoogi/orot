@@ -1,3 +1,4 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
@@ -113,10 +114,16 @@ export async function expectShown(opened: Opened) {
   expect(opened.unopened).not.toHaveBeenCalled();
 }
 
-/** The link to the cited record, inside the opened research result. */
-export async function openRecordLink(opened: Opened) {
-  const parent = await opened.tapFirstSource('report');
+/** The link to the cited source, inside the opened research result or inside
+ * the research that `from` links to. */
+export async function openRecordLink(
+  opened: Opened,
+  from?: EvidenceReference,
+  id = 'report',
+) {
+  const parent = await opened.tapFirstSource(id, from);
   if (parent?.status !== 'available' || !('sources' in parent.document))
     throw new Error('The saved research did not open.');
-  return opened.tapFirstSource('report', parent.document.sources[1]);
+  const link = parent.document.sources[1];
+  return { link, source: await opened.tapFirstSource(id, link) };
 }

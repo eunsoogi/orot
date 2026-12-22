@@ -1,7 +1,10 @@
 import '../../../test-support/mocks/conversationExecution';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
-import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
+import {
+  savedAnswer,
+  withSavedReports,
+} from '../testSupport/savedReportsOverOneRecord';
 import {
   expectShown,
   generated,
@@ -41,7 +44,7 @@ test.each(Object.entries(edits))(
           'health_observation',
           'inside',
         );
-        expect(await openRecordLink(opened)).toMatchObject({
+        expect((await openRecordLink(opened)).source).toMatchObject({
           status: 'available',
           document: { records: [{ record }] },
         });
@@ -101,11 +104,52 @@ test('a result built on an edited summary stays closed and readable', () =>
     },
     async opened => {
       await expectShown(opened);
-      expect(await openRecordLink(opened)).toMatchObject({
+      expect((await openRecordLink(opened)).source).toMatchObject({
         status: 'available',
         document: { metadata: { id: 'health-summary' } },
       });
       expect(await opened.research.read(1)).toBeNull();
+    },
+  ));
+
+test('research built on edited research opens down to the current record', () =>
+  withSavedReports(
+    async f => {
+      const { research, source } = await saveResearch(f);
+      await research.append(
+        [{ ...result([source]), requestKey: 'outer' }],
+        await research.currentGeneration(),
+        undefined,
+        session,
+      );
+      const outer = generated(
+        'generated_research',
+        'research-2',
+        'research_web_explanation',
+        await research.read(2),
+      );
+      await f.save('outer', {
+        answer: savedAnswer,
+        entryIntent: 'possibilities',
+        sources: [outer],
+        citations: [outer.reference],
+      });
+      await derived(f);
+    },
+    async opened => {
+      await expectShown(opened);
+      expect(await opened.research.read(2)).toBeNull();
+      const inner = await openRecordLink(opened, undefined, 'outer');
+      expect(inner.source).toMatchObject({
+        status: 'available',
+        document: { metadata: { id: 'research-1' } },
+      });
+      expect(
+        (await openRecordLink(opened, inner.link, 'outer')).source,
+      ).toMatchObject({
+        status: 'available',
+        document: { records: [{ record: { id: 'inside' } }] },
+      });
     },
   ));
 
@@ -127,7 +171,9 @@ test('only a removed record is reported as missing', () =>
       expect(await opened.tapFirstSource('report')).toMatchObject({
         status: 'available',
       });
-      expect(await openRecordLink(opened)).toEqual({ status: 'missing' });
+      expect((await openRecordLink(opened)).source).toEqual({
+        status: 'missing',
+      });
     },
   ));
 
