@@ -87,9 +87,7 @@ export function describeConversationToolRequest(input: {
     ...input.saveTargets,
     'finalized-user-request': !storedTarget,
     'user-authored-request': own,
-    'generated-save-request': storedTarget
-      ? storedTarget()
-      : own && observer?.inputOrigin === 'composer',
+    'generated-save-request': storedTarget ? storedTarget() : own,
     'recording-in-request':
       input.savedRecordings &&
       !input.literatureOnly &&
