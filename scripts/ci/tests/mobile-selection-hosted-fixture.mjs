@@ -35,7 +35,7 @@ export const prediction = (tests) => ({
 });
 
 /** Simulate the Actions API for one repository, with run IDs in commit order on main. */
-export function hosted() {
+export function hosted({ change: respond = (value) => value } = {}) {
   const runs = [];
   const pulls = [];
   const files = new Map();
@@ -67,21 +67,19 @@ export function hosted() {
       const name = url.searchParams.get('name');
       return { artifacts: files.has(`${id}/${name}`) ? [{ name, expired: false }] : [] };
     }
-    if (url.pathname.endsWith('/jobs'))
-      return {
-        jobs: Object.entries(runs.find((run) => run.id === id).jobs).map(([name, conclusion]) => ({
-          name,
-          conclusion,
-        })),
-      };
+    if (url.pathname.endsWith('/jobs')) {
+      const { jobs } = runs.find((run) => run.id === id);
+      const list = Object.entries(jobs).map(([name, conclusion]) => ({ name, conclusion }));
+      return respond({ total_count: list.length, jobs: list }, path);
+    }
     if (url.pathname.endsWith('/pulls')) return pulls;
     const branch = url.searchParams.get('branch');
     const head = url.searchParams.get('head_sha');
-    return {
-      workflow_runs: runs.filter((run) =>
-        head ? run.head_sha === head : run.head_branch === branch,
-      ),
-    };
+    const listed = runs.filter((run) =>
+      head ? run.head_sha === head : run.head_branch === branch,
+    );
+    const page = listed.slice(0, Number(url.searchParams.get('per_page')));
+    return respond({ total_count: listed.length, workflow_runs: page }, path);
   };
   const evidence = createEvidenceReader({
     repository: REPOSITORY,
@@ -89,7 +87,7 @@ export function hosted() {
     download: (id, name) => files.get(`${id}/${name}`),
     isAncestor: (older, newer) => newer === MERGE || Number(`0x${older}`) <= Number(`0x${newer}`),
   });
-  return { add, evidence, files, pulls };
+  return { add, evidence, files, pulls, runs };
 }
 
 /** Run one complete main validation the way the audit command does. */
@@ -106,7 +104,7 @@ export async function mainRun(
   } = {},
 ) {
   const revision = sha(number);
-  const history = await readMainHistory(github.evidence);
+  const history = await readMainHistory(github.evidence, { auditing: true });
   const comparison = findMissedFailures({
     prediction: prediction(predicted),
     results,
@@ -117,6 +115,7 @@ export async function mainRun(
   const state = nextHealthState({
     previous: history.states,
     unaudited: history.unaudited,
+    historyComplete: history.complete || number === 1,
     comparison,
     qualification,
     revision,

@@ -167,10 +167,11 @@ export async function audit(
   const comparison = findMissedFailures({ prediction, results, revision, runId, pullRequestPlan });
   // An earlier attempt of this run may already hold a miss that this attempt cannot see.
   const own = await evidence.artifact({ id: runId }, HEALTH_ARTIFACT, 'health.json');
-  const history = await readMainHistory(evidence, runId);
+  const history = await readMainHistory(evidence, { excludedRunId: runId, auditing: true });
   const state = nextHealthState({
     previous: own ? [own, ...history.states] : history.states,
     unaudited: history.unaudited,
+    historyComplete: history.complete || Boolean(own),
     comparison,
     qualification: active,
     revision,

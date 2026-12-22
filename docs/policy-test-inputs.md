@@ -229,6 +229,7 @@
 | `scripts/ci/tests/mobile-jest-discovery.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-selection-commands.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-selection-evidence.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-history.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-selection-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-selection-plan.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-selection-qualification.test.mjs` | `tools` |

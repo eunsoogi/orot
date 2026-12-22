@@ -1,9 +1,9 @@
+import { MAX_RUNS_READ, mayContradict } from './main-check-health.mjs';
 import { evaluateMainHostRecovery } from './swift-host-recovery.mjs';
 
 const SCHEMA_VERSION = 1;
 export const HEALTH_ARTIFACT = 'ci-mobile-selection-health';
-const LISTED_RUNS = 40;
-const MOBILE_RUNS = 10;
+const RUNS_READ_TOGETHER = 4;
 const SELECTION_JOB = 'Select Unit Test scope';
 const MAIN_JOB = /^mobile_shard_\d+ \/ |\/ Mobile shadow selection pilot$/;
 
@@ -47,6 +47,7 @@ function openMisses(states, qualification) {
 export function nextHealthState({
   previous,
   unaudited = [],
+  historyComplete = true,
   comparison,
   qualification,
   revision,
@@ -54,7 +55,8 @@ export function nextHealthState({
 }) {
   const states = previous.filter(validState);
   const misses = openMisses(states, qualification);
-  const lost = previous.length !== states.length || (qualification && !states.length);
+  const lost =
+    previous.length !== states.length || (qualification && !(states.length && historyComplete));
   if (lost) misses.push({ sha: revision, test: '*', kind: 'history-unavailable', runId });
   // Nobody compared these failures, so any of them may be one that selection would have missed.
   const unread = qualification
@@ -104,23 +106,45 @@ export function mainRunObservation(run, jobs) {
   return observed(audited ? 'success' : 'not-audited', false);
 }
 
-/** Read main's newest mobile results without skipping a run that could contradict them. */
-export async function readMainHistory(evidence, excludedRunId) {
-  const history = { observations: [], states: [], unaudited: [] };
-  for (const run of await evidence.mainRuns(LISTED_RUNS, { excludedRunId, unfinished: true })) {
-    if (history.observations.length === MOBILE_RUNS) break;
+/**
+ * Walk back from main's newest run until no unread run could contradict what was read. Skipped jobs
+ * never close such a gap. `complete` is false when the search ends before it can prove that.
+ */
+export async function readMainHistory(evidence, { excludedRunId, auditing = false } = {}) {
+  const history = { observations: [], states: [], unaudited: [], complete: false };
+  let unread = (await evidence.mainRuns()).filter((run) => run.id !== Number(excludedRunId));
+  // An audit is recorded once and must not lose a miss, so it may read the whole list.
+  const limit = auditing ? unread.length : MAX_RUNS_READ;
+  let anchor = null;
+  const contains = (newer, older) => older === newer || evidence.isAncestor(older, newer);
+  const needed = () => unread.filter((run) => !anchor || mayContradict(run, anchor, contains));
+  const read = async (run) => {
     const observation = mainRunObservation(run, await evidence.jobs(run));
-    if (!observation) continue;
-    history.observations.push(observation);
-    const state = await evidence.artifact(run, HEALTH_ARTIFACT, 'health.json');
-    if (state) history.states.push(state);
-    else if (observation.mobileFailed) history.unaudited.push({ sha: run.head_sha, runId: run.id });
+    const state = observation && (await evidence.artifact(run, HEALTH_ARTIFACT, 'health.json'));
+    return { run, observation, state };
+  };
+  for (let count = 0; count < limit;) {
+    const batch = needed().slice(0, Math.min(RUNS_READ_TOGETHER, limit - count));
+    if (!batch.length) break;
+    unread = unread.filter((run) => !batch.includes(run));
+    count += batch.length;
+    for (const { run, observation, state } of await Promise.all(batch.map(read))) {
+      if (!observation) continue;
+      history.observations.push(observation);
+      if (state) history.states.push(state);
+      else if (observation.mobileFailed)
+        history.unaudited.push({ sha: run.head_sha, runId: run.id });
+      // A record carries every miss that was visible when its run started. Selection needs a pass too.
+      if (!anchor && state && (auditing || observation.conclusion === 'success'))
+        anchor = { headSha: run.head_sha, completedAt: run.created_at };
+    }
   }
+  history.complete = anchor !== null && needed().length === 0;
   return history;
 }
 
 /** Allow selection only while main passes and its records hold no uncorrected missed failure. */
-export function selectionHealth({ observations, states, qualification, isAncestor }) {
+export function selectionHealth({ observations, states, complete, qualification, isAncestor }) {
   if (!states.length || !states.every(validState))
     return { healthy: false, reason: 'main-history-unavailable' };
   const [miss] = openMisses(states, qualification);
@@ -136,5 +160,8 @@ export function selectionHealth({ observations, states, qualification, isAncesto
     if (!main.healthy)
       return { healthy: false, reason: `main-${main.reason} sha=${main.failedSha ?? 'unknown'}` };
   }
-  return { healthy: true, reason: 'healthy' };
+  // An unread run may hold a failure, so a pass alone is not proof.
+  return complete
+    ? { healthy: true, reason: 'healthy' }
+    : { healthy: false, reason: 'main-history-has-unread-runs' };
 }

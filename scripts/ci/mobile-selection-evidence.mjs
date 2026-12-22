@@ -2,14 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  createGithubFetcher,
-  gitIsAncestor,
-  isTrustedMainHostRun,
-} from './swift-host-recovery.mjs';
+import { listMainRuns, MAX_RUNS_READ } from './main-check-health.mjs';
+import { createGithubFetcher, gitIsAncestor } from './swift-host-recovery.mjs';
 
 const WORKFLOW = '.github/workflows/unit-test.yml';
-const MAIN_EVENTS = Object.freeze({ [WORKFLOW]: ['push', 'schedule', 'workflow_dispatch'] });
 const MAX_PASS_AGE_MS = 24 * 3600 * 1000;
 export const PASS_SCHEMA_VERSION = 1;
 
@@ -80,27 +76,22 @@ export function createEvidenceReader({
     return found ? download(run.id, name, file) : null;
   };
 
-  const mainRuns = async (limit, { excludedRunId, unfinished = false } = {}) => {
-    const status = unfinished ? '' : '&status=completed';
-    const runs = await listRuns(`branch=main${status}&per_page=${limit}`);
-    // A fork can name its branch main, but its pull request events are not main's results.
-    return runs.filter(
-      (run) =>
-        run.id !== Number(excludedRunId) &&
-        isTrustedMainHostRun({ ...run, status: 'completed' }, repository, MAIN_EVENTS),
-    );
-  };
+  const mainRuns = () => listMainRuns('unit-test.yml', repository, readJson);
 
   return {
     artifact,
     mainRuns,
     isAncestor,
-    jobs: async (run) =>
-      (await readJson(`${api}/runs/${run.id}/jobs?per_page=100&filter=latest`)).jobs,
+    async jobs(run) {
+      const list = await readJson(`${api}/runs/${run.id}/jobs?per_page=100&filter=latest`);
+      if (list.jobs.length !== list.total_count) throw new Error('job list is incomplete');
+      return list.jobs;
+    },
 
     /** Find the newest map that main built before `revision`. */
     async mainMap(revision, { strict = false } = {}) {
-      for (const run of await mainRuns(30)) {
+      const finished = (await mainRuns()).filter(({ status }) => status === 'completed');
+      for (const run of finished.slice(0, MAX_RUNS_READ)) {
         if (run.event !== 'push' || (strict && run.head_sha === revision)) continue;
         if (!isAncestor(run.head_sha, revision)) continue;
         const name = `ci-mobile-test-map-${run.id}-${run.run_attempt}`;

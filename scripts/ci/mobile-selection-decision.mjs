@@ -52,9 +52,9 @@ export async function decidePlan({
     if (changes.mode !== 'affected')
       return planMobileTests({ tests, completeReason: changes.reason });
     const source = evidence();
-    const { observations, states } = await readMainHistory(source);
+    const history = await readMainHistory(source);
     const { isAncestor } = source;
-    const health = selectionHealth({ observations, states, qualification, isAncestor });
+    const health = selectionHealth({ ...history, qualification, isAncestor });
     if (!health.healthy) return planMobileTests({ tests, completeReason: health.reason });
     const { number, base, head } = payload.pull_request;
     const map = await source.mainMap(base.sha);
