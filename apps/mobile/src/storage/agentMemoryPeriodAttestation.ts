@@ -24,6 +24,16 @@ export function memoryPeriodIds(record: PersistedMemoryRecord): string[] {
       )
     : [];
 }
+/** Attestations are written only with a new memory; an empty table attests none. */
+export async function setupMemoryPeriodAttestation(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS memory_period_attestation(memory_id TEXT NOT NULL,revision TEXT NOT NULL,parents_json TEXT NOT NULL,PRIMARY KEY(memory_id,revision))',
+  );
+  await tx.execute(
+    'CREATE TRIGGER IF NOT EXISTS memory_period_attestation_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_period_attestation WHERE memory_id=OLD.id; END',
+  );
+}
+
 /** Only a new or already-attested reviewed identity may attest exact persisted current questions.
  * A shared period hash or a later current parent must never upgrade existing legacy text. */
 export async function attestNewMemoryPeriods(
@@ -93,12 +103,7 @@ export async function attestNewMemoryPeriods(
       covered.add(healthPeriodDependencyId(source));
   }
   if (!periods.every(id => covered.has(id))) return;
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS memory_period_attestation(memory_id TEXT NOT NULL,revision TEXT NOT NULL,parents_json TEXT NOT NULL,PRIMARY KEY(memory_id,revision))',
-  );
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS memory_period_attestation_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_period_attestation WHERE memory_id=OLD.id; END',
-  );
+  await setupMemoryPeriodAttestation(tx);
   await tx.execute(
     'INSERT OR IGNORE INTO memory_period_attestation VALUES (?,?,?)',
     [record.id, reviewedMemoryRevision(record), JSON.stringify(parents)],

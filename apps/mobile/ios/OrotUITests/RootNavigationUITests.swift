@@ -132,6 +132,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-OROT_TEST_PROFILE", "core", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launch()
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         XCTAssertNoThrow(try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"]))
         return app

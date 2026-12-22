@@ -125,6 +125,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let homeScroll = UITestConditions.element(app, "navigation-route-scroll")

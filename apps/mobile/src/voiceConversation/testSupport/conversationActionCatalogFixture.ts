@@ -1,3 +1,4 @@
+import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { conversationAnswerMemoryAction } from '../../aiFeatures/integration/conversationAnswerMemoryAction';
 import { conversationAuthoredMemoryAction } from '../../aiFeatures/integration/conversationAuthoredMemoryAction';
@@ -11,7 +12,18 @@ import type { RagConversationObserver } from '../../ragConversation/service';
 
 /** Every action the text Conversation builders can offer. Synthetic owners
  * only open each builder's gate; no action is authorized or run. */
-export function conversationActionCatalog(): string[] {
+export const conversationActionCatalog = (): string[] =>
+  conversationActions().map(action => action.id);
+
+/** The same actions in the declaration form a call registers. */
+export const conversationActionDefinitions = () =>
+  conversationActions().map(({ id, description, inputSchema }) => ({
+    name: id,
+    description,
+    inputSchema: nativeToolParameterSchema(inputSchema),
+  }));
+
+function conversationActions() {
   const yes = () => true;
   const noIO = jest.fn();
   const session = { id: 'session', version: 0 };
@@ -30,6 +42,7 @@ export function conversationActionCatalog(): string[] {
     saveConversationHistory: noIO,
     recoverConversationHistoryResult: noIO,
     openConversationArtifactStorage: noIO,
+    confirmAuthoredMemoryTerminal: noIO,
   } as never;
   const bookmark = (extra: Partial<RagConversationObserver>) =>
     conversationHealthSummaryBookmarkAction({ ...observer, ...extra }, 'run')
@@ -61,8 +74,12 @@ export function conversationActionCatalog(): string[] {
       } as never,
       runId: 'run',
     })?.action,
-    ...conversationAuthoredMemoryAction({ data, observer, question: prior })
-      .actions,
+    ...conversationAuthoredMemoryAction({
+      data,
+      observer,
+      question: prior,
+      terminal: { owner: observer.templateProposalOwner!, runId: 'run' },
+    }).actions,
     ...conversationAnswerMemoryAction({
       data,
       observer,
@@ -78,5 +95,5 @@ export function conversationActionCatalog(): string[] {
       'run',
       { scope: 'visit-questions-link', isCurrent: yes } as never,
     ).actions,
-  ].flatMap(action => (action ? [action.id] : []));
+  ].flatMap(action => (action ? [action] : []));
 }

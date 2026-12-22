@@ -50,3 +50,21 @@ export async function markResearchPeriodPolicy(
     [id, available ? 'current' : 'quarantined'],
   );
 }
+
+/** Metadata only, to explain why a quarantined result cannot be opened. */
+export async function readQuarantinedResearch(tx: SqlExecutor, id: number) {
+  const row = (
+    await tx.execute(
+      "SELECT a.id,json_extract(a.snapshot_json,'$.createdAt') AS created_at FROM research_artifacts a JOIN research_period_policy p ON p.artifact_id=a.id WHERE a.id=? AND p.status='quarantined'",
+      [id],
+    )
+  ).rows[0];
+  return row
+    ? {
+        id: Number(row.id),
+        createdAt: String(row.created_at),
+        reason: 'unverifiable_legacy_period' as const,
+        recovery: 'regenerate' as const,
+      }
+    : null;
+}

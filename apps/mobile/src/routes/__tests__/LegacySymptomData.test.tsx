@@ -41,7 +41,7 @@ const entry = {
   reviewState: { status: 'unreviewed' as const },
 };
 
-test('legacy source remains readable and confirmed deletion invalidates linked saved summary', async () => {
+test('legacy source remains readable and confirmed deletion keeps the linked saved summary for display', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   try {
@@ -93,22 +93,15 @@ test('legacy source remains readable and confirmed deletion invalidates linked s
     await waitFor(async () =>
       expect(await repository.get('symptom_entry', entry.id)).toBeNull(),
     );
+    const summaryIds = async (sql: string) =>
+      (await database.execute(sql)).rows.map(row => row.id);
     expect(
-      (
-        await database.execute(
-          'SELECT id FROM symptom_summary_runs WHERE id = ?',
-          ['saved'],
-        )
-      ).rows,
-    ).toHaveLength(0);
+      await summaryIds('SELECT id FROM symptom_summary_runs ORDER BY id'),
+    ).toEqual(['other', 'saved']);
+    // Only the summary that cited the symptom is closed to new use.
     expect(
-      (
-        await database.execute(
-          'SELECT id FROM symptom_summary_runs WHERE id = ?',
-          ['other'],
-        )
-      ).rows,
-    ).toHaveLength(1);
+      await summaryIds('SELECT id FROM conversation_invalid_summaries'),
+    ).toEqual(['saved']);
     expect(
       (
         await database.execute(

@@ -7,7 +7,7 @@ enum RoutesAppearanceUITestConditions {
     static func prepare(_ app: XCUIApplication) throws {
         let conversation = UITestConditions.element(app, "rag-conversation-screen")
         let onboarding = UITestConditions.element(app, "assistant-appearance-scroll")
-        FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [conversation, onboarding])
+        guard FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [conversation, onboarding]) else { throw PreparationFailure.interrupted }
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             conversation.exists || onboarding.exists
         }, object: nil)
@@ -46,10 +46,7 @@ enum FirstRunOnboardingUITestConditions {
     @discardableResult
     static func passWelcome(_ app: XCUIApplication, untilAnyOf markers: [XCUIElement]) -> Bool {
         let start = UITestConditions.element(app, "onboarding-welcome-start")
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            start.exists || markers.contains { $0.exists }
-        }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else { return false }
+        guard FixtureSetupUITestConditions.wait(in: app, until: { start.exists || markers.contains { $0.exists } }) else { return false }
         if !markers.contains(where: \.exists), start.exists {
             tapAfterScrolling(start, in: app, scrollID: "onboarding-welcome-scroll")
         }
@@ -62,10 +59,7 @@ enum FirstRunOnboardingUITestConditions {
     /// After the assistant step, taps Later if Record Sync appears before `marker`.
     static func skipRecordSync(_ app: XCUIApplication, before marker: XCUIElement) {
         let later = UITestConditions.element(app, "onboarding-sync-later")
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            later.exists || marker.exists
-        }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed, later.exists else { return }
+        guard FixtureSetupUITestConditions.wait(in: app, until: { later.exists || marker.exists }), later.exists else { return }
         tapAfterScrolling(later, in: app, scrollID: "onboarding-sync-scroll")
     }
 

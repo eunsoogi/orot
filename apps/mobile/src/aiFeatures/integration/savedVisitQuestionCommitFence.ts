@@ -1,5 +1,8 @@
 import type { VisitQuestion } from '@orot/domain';
-import type { RecordRepository } from '@orot/storage';
+import {
+  visitRecordOutlivedSource,
+  type RecordRepository,
+} from '@orot/storage';
 import {
   hasStaleVisitQuestionEvidence,
   readCurrentTranscriptInvalidations,
@@ -82,12 +85,14 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
 }
 
 /** Reject questions that rest on a transcript or an earlier AI result whose
- * source was corrected after they were saved. */
+ * source was corrected after they were saved, or on a deleted source. */
 export async function assertCurrentEvidence(
   records: RecordRepository,
   rows: readonly VisitQuestion[],
 ) {
   await assertCurrentTranscript(records, rows);
+  if (await restsOnDeletedSource(records, rows))
+    throw new SavedVisitQuestionsReadError('missing_citation_source');
   const sources = rows.flatMap(row => row.generatedArtifactSources ?? []);
   if (
     sources.length &&
@@ -97,6 +102,17 @@ export async function assertCurrentEvidence(
   )
     throw new SavedVisitQuestionsReadError('changed_generated_source');
 }
+
+const restsOnDeletedSource = (
+  records: RecordRepository,
+  rows: readonly VisitQuestion[],
+) =>
+  records.transaction(async (_writer, tx) => {
+    for (const row of rows)
+      if (tx && (await visitRecordOutlivedSource(tx, 'visit_question', row.id)))
+        return true;
+    return false;
+  });
 
 async function assertCurrentTranscript(
   records: RecordRepository,

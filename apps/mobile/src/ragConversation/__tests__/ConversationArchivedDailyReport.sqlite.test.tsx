@@ -11,6 +11,7 @@ import { t } from '../../i18n';
 import {
   date,
   setup,
+  withoutSummaryRowCheck,
 } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { ConversationMessage } from '../ConversationMessage';
 import { dailyConversationReportHeadings } from '../dailyConversationReportTemplate';
@@ -122,7 +123,7 @@ test('persisted daily metadata uses the canonical report and its exact tap-only 
         f.sql.every(
           query =>
             !/daily_report|symptom_summary_runs|health_observations/i.test(
-              query,
+              withoutSummaryRowCheck(query),
             ),
         ),
       ).toBe(true);

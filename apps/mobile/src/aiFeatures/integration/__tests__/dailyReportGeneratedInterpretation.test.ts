@@ -140,7 +140,7 @@ test('generated synthesis uses the exact consented payload and retained sources,
     ).toHaveLength(2);
     await repository.delete('health_observation', 'synthetic');
     expect((await storage.lookup(result.context.identity)).status).toBe(
-      'deleted',
+      'stale',
     );
   });
 });

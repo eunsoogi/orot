@@ -65,7 +65,7 @@ describe('식단 목록', () => {
           testID: 'diet-add',
           systemImageName: 'plus',
           accessibilityLabel: '새 식단 사진 추가',
-          emphasis: 'primary',
+          emphasis: 'secondary',
           navigationPriority: 'primary',
         }),
       );

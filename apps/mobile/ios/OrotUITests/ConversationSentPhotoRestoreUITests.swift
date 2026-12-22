@@ -64,12 +64,10 @@ import XCTest
                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
             if let pendingSession {
-                app.launchArguments += [
-                    "-OROT_TEST_PENDING_PHOTO_SESSION", pendingSession.uuidString,
-                    "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL",
-                ]
+                app.launchArguments += ["-OROT_TEST_PENDING_PHOTO_SESSION", pendingSession.uuidString, "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXL"]
             }
             app.launch()
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         }
 
         func approveSend(_ app: XCUIApplication, tapSetup: (@MainActor (XCUIApplication, String, String) throws -> Void)? = nil) throws {

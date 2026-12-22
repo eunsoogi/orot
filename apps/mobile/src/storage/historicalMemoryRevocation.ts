@@ -166,7 +166,7 @@ async function conversationRevoked(
     return true;
   if (!tables.has('conversation_artifact_sources')) return false;
   // Reuse the historical reader’s exact transitive Hide/delete rules, never
-  // today's source verification. Incomplete revocation metadata fails closed.
+  // today's source verification. A memory is a new use of the answer. Incomplete revocation metadata fails closed.
   if (
     [
       'conversation_invalid_summaries',
@@ -181,7 +181,7 @@ async function conversationRevoked(
     ].some(table => !tables.has(table))
   )
     return true;
-  return (await suppressExplicitlyRemovedHistory(tx, [id])).length !== 0;
+  return (await suppressExplicitlyRemovedHistory(tx, [id], true)).length !== 0;
 }
 
 async function found(tx: SqlExecutor, sql: string, binds: (number | string)[]) {
