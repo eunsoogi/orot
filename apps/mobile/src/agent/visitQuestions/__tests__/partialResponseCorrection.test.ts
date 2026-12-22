@@ -1,15 +1,11 @@
-import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import type {
   ApiHttpRequest,
   ApiHttpStreamTransport,
 } from '../../../providers/apiKey/apiKeyProviderTypes';
-import {
-  streamFrame,
-  streamKey,
-} from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
+import { streamFrame } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
-import { localVoiceModel } from '../../../voiceSettings/voiceModels';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
@@ -18,20 +14,7 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
-beforeEach(() => {
-  mockKeychain.items.clear();
-  mockKeychain.items.set('com.orot.mobile.voice-settings.v1', {
-    account: 'voice-settings',
-    password: JSON.stringify({
-      mode: 'local',
-      model: localVoiceModel,
-      apiKey: streamKey,
-      credentialEpoch: 'a'.repeat(64),
-    }),
-  });
-});
-
-afterEach(() => mockKeychain.items.clear());
+connectResponsesAccount();
 
 const scenarios = [
   ['unrelated-gap', 'ready', 2, undefined, true],

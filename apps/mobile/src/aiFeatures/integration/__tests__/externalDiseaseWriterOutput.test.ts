@@ -91,6 +91,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
               id: 'owned-disease-read',
               arguments: { query: '심박수' },
             },
+            omitsTerminalStatus: !closedCorrection,
           },
           {
             text: closedCorrection
