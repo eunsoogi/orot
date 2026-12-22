@@ -11,7 +11,6 @@ import {
   expectOpen,
   receipts,
 } from '../testSupport/olderClosedReports';
-import { leavePeriodsUnverified } from '../testSupport/olderReportFormat';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
 
 test.each(closures)(
@@ -88,14 +87,12 @@ test('a result that the person deleted is not brought back, before or after open
     },
   ));
 
-test('a result with unknown inputs stays private', () =>
+test('a closed result whose row was rewritten or replaced stays closed', () =>
   withSavedReports(
     async f => {
       await closeInOlderBuild(f);
-      await leavePeriodsUnverified(f.db);
-      await f.db.execute('DROP TRIGGER summary_parent_revision_changed');
       await f.db.execute(
-        "UPDATE symptom_summary_runs SET result_json = json_remove(result_json, '$.inputLineage')",
+        "UPDATE symptom_summary_runs SET result_json = json_set(result_json, '$.modelName', 'Rewritten')",
       );
     },
     async opened => {

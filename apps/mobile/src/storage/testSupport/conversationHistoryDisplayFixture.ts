@@ -29,7 +29,11 @@ export async function setup(
     sql.push(query);
     if (
       /\b(?:health_observations|source_records|symptom_summary_runs|research_artifacts|transcript_artifact_staleness)\b/i.test(
-        query,
+        // Whether a summary parent still has a row is removal metadata.
+        query.replaceAll(
+          'SELECT 1 FROM symptom_summary_runs kept WHERE kept.id = record_id',
+          '',
+        ),
       ) ||
       // The one constant-size deletion epoch fences approved openings, not current facts.
       /\bhealth_context_generation\b/i.test(

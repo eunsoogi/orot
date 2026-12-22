@@ -5,7 +5,10 @@ import {
   openedOlderClosure,
   openOlderReportClosures,
 } from './olderReportClosures';
-import { replaceTriggerDefinition } from './triggerDefinition';
+import {
+  replaceTriggerDefinition,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 
 type SavedReportKind =
   'generated_summary' | 'generated_conversation' | 'generated_research';
@@ -85,8 +88,8 @@ export const summaryKeptForDisplayOnly = (id: string) =>
 
 /** The bookmarked originals in `items` that stay on display only: a Visit
  * Questions report closed by an edited or deleted source, and a report whose
- * saved run outlived a deleted record, rests on closed research or was closed
- * by an earlier build. They open from their saved links, but must not be
+ * saved run outlived a deleted record, rests on closed research, was closed by
+ * an earlier build or has inputs that cannot be verified. They open from their saved links, but must not be
  * attached to a new question. */
 export async function bookmarksKeptForDisplayOnly(
   sql: SqlExecutor,
@@ -137,7 +140,7 @@ export const recordReportSourceEdits = (
 export async function setupSavedReportSourceEdits(tx: SqlExecutor) {
   await ensureSavedReportSourceEdits(tx);
   const { rows } = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('symptom_summary_runs', 'conversation_artifacts', 'research_artifacts', 'conversation_invalid_summaries')",
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('symptom_summary_runs', 'conversation_artifacts', 'research_artifacts')",
   );
   const present = new Set(rows.map(row => row.name));
   for (const [owner, kind, name, changed, prefix] of [
@@ -180,12 +183,7 @@ export async function setupSavedReportSourceEdits(tx: SqlExecutor) {
         DELETE FROM ${table} WHERE report_kind = '${kind}' AND report_id IN (${ids}); END`,
       );
   }
-  // Explicit retirement of a Daily run rewrites its marker, which no edit does.
-  if (present.has('conversation_invalid_summaries'))
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER saved_report_edits_retired AFTER UPDATE ON conversation_invalid_summaries BEGIN
-      DELETE FROM ${table} WHERE report_kind = 'generated_summary' AND report_id IN (OLD.id, NEW.id); END`,
-    );
+  // An earlier build closed a Daily run for display by rewriting its marker.
+  await retireTriggerDefinitions(tx, ['saved_report_edits_retired']);
   await openOlderReportClosures(tx, table);
 }

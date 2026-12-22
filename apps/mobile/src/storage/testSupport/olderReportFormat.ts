@@ -27,6 +27,7 @@ export async function restoreOlderReportFormat(
   for (const table of [
     'saved_report_source_edits',
     'older_saved_report_closures_opened',
+    'older_saved_report_closures_opened_v2',
   ])
     await db.execute(`DROP TABLE IF EXISTS ${table}`);
   await db.execute(`CREATE TRIGGER summary_generated_parent_invalidated AFTER INSERT ON conversation_invalid_summaries BEGIN
