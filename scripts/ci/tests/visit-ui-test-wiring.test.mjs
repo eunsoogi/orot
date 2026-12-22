@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const root = new URL('../../../', import.meta.url);
@@ -36,5 +36,40 @@ test('the Overview metric reveal also excludes the floating composer', () => {
     uiTest('OverviewMetricScrollUITestConditions.swift').includes(
       'FormUITestConditions.unobstructedScrollFrame($0, target:',
     ),
+  );
+});
+
+test('native tests look for the edit menu in the only language the app declares', () => {
+  // UIKit follows CFBundleLocalizations, so an English launch argument never yields an English edit menu.
+  const plist = source('apps/mobile/ios/OrotMobile/Info.plist');
+  assert.match(
+    plist,
+    /<key>CFBundleLocalizations<\/key>\s*<array>\s*<string>ko<\/string>\s*<\/array>/u,
+  );
+  const directory = new URL('apps/mobile/ios/OrotUITests/', root);
+  const swift = readdirSync(directory).filter((name) => name.endsWith('.swift'));
+  assert.deepEqual(
+    swift.filter((name) => uiTest(name).includes('menuItems["Select All"]')),
+    [],
+  );
+  assert.ok(
+    uiTest('AppointmentTextSelectionUITests.swift').includes('selectAllTitle = "전체 선택"'),
+  );
+});
+
+test('the Overview metric reveal requires native hit testing of targets the product makes accessible', () => {
+  const reveal = uiTest('OverviewMetricScrollUITestConditions.swift');
+  assert.ok(reveal.includes('$0.exists && $0.isHittable && cardFrame'));
+  for (const identifier of ['overview-metric-summary-sleep', 'overview-widget-drag-sleep']) {
+    assert.ok(reveal.includes(`"${identifier}"`), identifier);
+  }
+  const overview = (name) => source(`apps/mobile/src/routes/overview/${name}`);
+  assert.match(
+    overview('OverviewMetricStatusCard.tsx'),
+    /testID=\{`overview-metric-summary-\$\{metric\}`\}[^>]*\baccessible\b/u,
+  );
+  assert.match(
+    overview('OverviewWidgetReorderGrip.tsx'),
+    /<View\s+accessible\s[\s\S]*?testID=\{`overview-widget-drag-\$\{choice\}`\}/u,
   );
 });

@@ -8,7 +8,7 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    func testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard() {
+    func testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "conversation-visual",
@@ -164,13 +164,12 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
             "inline-visit-select-0",
             "inline-visit-save",
         ]
-        // Filter one native snapshot to the prepared block's interactive sequence instead of dumping the full hierarchy.
-        let observedAccessibilityOrder = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier IN %@", expectedAccessibilityOrder))
-            .allElementsBoundByIndex
-            .map(\.identifier)
-        XCTAssertEqual(observedAccessibilityOrder, expectedAccessibilityOrder)
+        // Opening the card leaves its long question above the screen, where native enumeration listed it last.
+        // Record that state, then require the order where a reader starts: with the question on screen.
+        _ = accessibilityOrder(expectedAccessibilityOrder, in: app, stage: "after-edit")
         XCTAssertNotNil(reveal(question, in: app, history: history, towardTop: true))
+        let observedAccessibilityOrder = accessibilityOrder(expectedAccessibilityOrder, in: app, stage: "question-revealed")
+        XCTAssertEqual(observedAccessibilityOrder, expectedAccessibilityOrder)
         // Record one native sample so an invalid AX frame is distinct from real row placement.
         let (questionFrame, priorityFrame) = (question.frame, priority.frame)
         let (editFrame, selectionFrame, saveFrame) = (edit.frame, selection.frame, save.frame)
@@ -183,15 +182,36 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
 
         revealAndTap(question, in: app, history: history, towardTop: true)
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
+        RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-focused-at-accessibility-xxxl", testCase: self)
         // The complete long question is taller than the space above the keyboard; its editor must stay on screen.
         XCTAssertTrue(question.frame.intersects(history.frame), question.debugDescription)
         let focused = app.textViews.matching(NSPredicate(format: "identifier == %@ AND hasKeyboardFocus == true", "next-visit-question-text-0"))
         XCTAssertTrue(focused.firstMatch.exists, question.debugDescription)
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         XCTAssertTrue(input.exists && input.isHittable)
-        XCTAssertLessThanOrEqual(history.frame.maxY, composer.frame.minY + 1)
+        // The composer floats over the transcript unless VoiceOver docks it. Require a readable part of the focused
+        // editor in the measured space above both the composer and the keyboard, not separate container frames.
+        let editorAboveComposer = try XCTUnwrap(reveal(question, in: app, history: history, towardTop: true))
+        XCTAssertGreaterThanOrEqual(editorAboveComposer.height, 44)
+        XCTAssertLessThanOrEqual(editorAboveComposer.maxY, composer.frame.minY + 1)
+        XCTAssertTrue(focused.firstMatch.exists, "Scrolling the focused editor must not end editing")
         XCTAssertLessThanOrEqual(composer.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
         RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-keyboard-at-accessibility-xxxl", testCase: self)
+    }
+
+    /// Read the prepared block's interactive sequence and keep each frame, so list order can be compared with screen order.
+    @MainActor
+    private func accessibilityOrder(_ identifiers: [String], in app: XCUIApplication, stage: String) -> [String] {
+        let elements = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", identifiers)).allElementsBoundByIndex
+        let observed = elements.map { (identifier: $0.identifier, frame: $0.frame) }
+        let details = XCTAttachment(string: observed.map { "\($0.identifier) \($0.frame)" }.joined(separator: "\n"))
+        details.name = "visit-preparation-accessibility-order-\(stage)"
+        details.lifetime = .keepAlways
+        add(details)
+        print("OROT_VISIT_ACCESSIBILITY_ORDER stage=\(stage) \(observed)")
+        RecordingFixtureUITestConditions.capture(app, "visit-preparation-order-\(stage)", testCase: self)
+        return observed.map(\.identifier)
     }
 
     /// Bring a control, or the leading 44 points of one taller than the transcript, above the floating composer.

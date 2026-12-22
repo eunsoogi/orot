@@ -167,6 +167,9 @@ private struct InputObservation: CustomStringConvertible {
 
 @MainActor
 enum AppointmentTextSelectionUITestConditions {
+    /// UIKit words its edit menu in the language Info.plist declares, whatever language the launch arguments request.
+    private static let selectAllTitle = "전체 선택"
+
     /// The appointment path activates the system Select All action before replacing text.
     static func selectAll(
         _ input: XCUIElement,
@@ -174,12 +177,30 @@ enum AppointmentTextSelectionUITestConditions {
         measure: (_ step: String, _ operation: () -> Void) -> Void,
     ) -> Bool {
         measure("select-existing") { input.press(forDuration: 1) }
-        let selectAll = app.menuItems["Select All"]
-        guard selectAll.exists, selectAll.isHittable else {
+        let selectAll = app.menuItems[selectAllTitle]
+        // The menu animates in after the press ends. A bounded wait still leaves time to record a menu that never appears.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            selectAll.exists && selectAll.isHittable
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else {
+            attachMenuState(app)
             XCTFail("Select All missing")
             return false
         }
         measure("select-all") { selectAll.tap() }
         return true
+    }
+
+    /// Record the screen and the offered menu before the failure ends the test. Callers use synthetic text only.
+    private static func attachMenuState(_ app: XCUIApplication) {
+        let items = app.menuItems.allElementsBoundByIndex
+            .map { "label=\($0.label) frame=\($0.frame) hittable=\($0.isHittable)" }
+        XCTContext.runActivity(named: "Edit menu without Select All: \(items)") { activity in
+            for attachment in [XCTAttachment(screenshot: app.screenshot()), XCTAttachment(string: app.debugDescription)] {
+                attachment.name = "edit-menu-without-select-all"
+                attachment.lifetime = .keepAlways
+                activity.add(attachment)
+            }
+        }
     }
 }

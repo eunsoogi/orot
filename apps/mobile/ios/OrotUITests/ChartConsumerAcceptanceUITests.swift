@@ -133,7 +133,6 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         OverviewMetricScrollUITestConditions.revealCard(
             card, in: app, homeScroll: homeScroll, navigationOcclusion: navigation.toolbar,
         )
-        XCTAssertTrue(card.exists && card.isHittable, card.debugDescription)
         OverviewMetricGeometryConditions.captureCard(card, in: app, testCase: self)
         // No sleep value: the card keeps one readable status sentence at XXXL and draws no empty plot.
         let status = UITestConditions.element(app, "overview-metric-status-sleep-message")
