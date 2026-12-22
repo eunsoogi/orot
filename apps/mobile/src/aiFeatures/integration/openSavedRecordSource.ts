@@ -14,7 +14,7 @@ export async function openSavedRecordSource(
   source: SavedRecordSummarySource,
   data: Pick<
     AiFeatureLocalData,
-    'repository' | 'loadMemoryRecords' | 'manualHistory'
+    'repository' | 'loadMemoryRecords' | 'manualHistory' | 'readMealTimeSource'
   >,
   signal: AbortSignal,
 ): Promise<EvidenceSourceReadResult> {
@@ -42,6 +42,12 @@ export async function openSavedRecordSource(
           }
         : { status: 'missing' };
     }
+    if (kind === 'meal_record')
+      return (
+        (await data.readMealTimeSource?.({ id }, signal)) ?? {
+          status: 'unavailable',
+        }
+      );
     const record = await data.repository.readRecord(kind, id, signal);
     if (record) records.push({ kind, record } as LocalHealthEvidenceRecord);
     // A removed supporting row leaves the cited one open.

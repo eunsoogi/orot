@@ -1,8 +1,14 @@
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { commitMealDeletion, markMealDeleted } from '@orot/storage';
+import {
+  commitMealDeletion,
+  readMeal,
+  markMealDeleted,
+  updateMeal,
+} from '@orot/storage';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import { openSavedRecordSource } from '../../aiFeatures/integration/openSavedRecordSource';
 import { readRetainedRecordSource } from '../../aiFeatures/integration/readRetainedRecordSource';
 import {
   privateMenuName,
@@ -160,6 +166,26 @@ test('a meal question opens in the shared card, its pills open the meal and the 
       status: 'available',
       document: { source: { id: 'meal-0' } },
     });
+
+    // Moving the meal closes the saved evidence to new use, while the person's
+    // own link still opens the meal as it is now.
+    const moved = (await readMeal(f.db.database, 'meal-0'))!.meal;
+    const occurredAt = new Date(
+      Date.parse(moved.occurredAt) + 60_000,
+    ).toISOString();
+    await updateMeal(f.db.database, { ...moved, occurredAt });
+    await expect(openSaved()).resolves.toEqual({ status: 'changed' });
+    await expect(
+      openSavedRecordSource(
+        first,
+        createLocalEvidenceData(f.db.database) as AiFeatureLocalData,
+        new AbortController().signal,
+      ),
+    ).resolves.toMatchObject({
+      status: 'available',
+      document: { source: { id: 'meal-0', occurredAt } },
+    });
+    await reopen();
 
     // Deleting a cited meal withdraws that citation; the saved result stays.
     await markMealDeleted(f.db.database, 'meal-0', new Date().toISOString());
