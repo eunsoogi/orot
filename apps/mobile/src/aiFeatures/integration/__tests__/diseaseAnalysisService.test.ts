@@ -13,7 +13,7 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 
-test('selects a factual-summary contract only for the explicit summary action and keeps record reads lazy', async () => {
+test('offers the shared Conversation tools to Disease Possibility and keeps record reads lazy', async () => {
   const source = localData([]);
   const diseaseRunner = jest
     .fn<
@@ -35,31 +35,14 @@ test('selects a factual-summary contract only for the explicit summary action an
     loadLocalData: async () => source.data,
     diseaseRunner,
   });
-  await services.summarizeSymptoms!();
+  expect(services).not.toHaveProperty('summarizeSymptoms');
+  await services.generateDiseaseHypotheses();
+  expect(diseaseRunner.mock.calls[0]).toHaveLength(5);
   expect(diseaseRunner.mock.calls[0]?.[4]?.taskType).toBe(
-    'symptom_record_summary',
+    diseaseHypothesisTask.taskType,
   );
-  expect(diseaseRunner.mock.calls[0]?.[4]?.finalResultPartition?.by).toBe(
-    'source_kind',
-  );
-  expect(diseaseRunner.mock.calls[0]?.[0].initialEvidence?.items).toEqual([]);
   expect(source.data.readCandidates).not.toHaveBeenCalled();
   expect(source.data.loadCurrentChunks).not.toHaveBeenCalled();
-  expect(
-    diseaseRunner.mock.calls[0]?.[0].tools.find(
-      tool => tool.id === 'local-personal-records',
-    )?.inputSchema,
-  ).toHaveProperty('properties.view');
-  expect(
-    diseaseRunner.mock.calls[0]?.[0].tools.some(
-      tool => tool.sourceKind === 'external_medical',
-    ),
-  ).toBe(false);
-  expect(
-    diseaseRunner.mock.calls[0]?.[0].execution.allowedScope.sourceKinds,
-  ).toContain('external_medical');
-  await services.generateDiseaseHypotheses();
-  expect(diseaseRunner.mock.calls[1]).toHaveLength(5);
   const sharedPersonal = toolsFor(
     undefined,
     source.data,
@@ -70,13 +53,13 @@ test('selects a factual-summary contract only for the explicit summary action an
   ).find(tool => tool.id === 'local-personal-records');
   expect(sharedPersonal).toBeDefined();
   expect(
-    diseaseRunner.mock.calls[1]?.[0].tools.find(
+    diseaseRunner.mock.calls[0]?.[0].tools.find(
       tool => tool.id === 'local-personal-records',
     )?.inputSchema,
   ).toEqual(sharedPersonal?.inputSchema);
 });
 
-test('routes both accepted symptom actions through the same durable save boundary', async () => {
+test('routes Disease Possibility through the durable save boundary with the search limit', async () => {
   const result = await runMultiAgentWorkflow({
     ...workflowOptions(),
     task: diseaseHypothesisTask,
@@ -109,22 +92,20 @@ test('routes both accepted symptom actions through the same durable save boundar
       loadLocalData: async () => source.data,
       diseaseRunner: jest.fn(async () => outcome),
     });
-    const summary = await services.summarizeSymptoms!();
     const analysis = await services.generateDiseaseHypotheses();
-    expect(save).toHaveBeenCalledTimes(2);
-    expect(summary).toBe(save.mock.calls[0]?.[0]);
-    expect(analysis).toBe(save.mock.calls[1]?.[0]);
-    expect(summary.status).toBe('workflow');
-    if (summary.status !== 'workflow' || summary.result.status !== 'result')
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(analysis).toBe(save.mock.calls[0]?.[0]);
+    expect(analysis.status).toBe('workflow');
+    if (analysis.status !== 'workflow' || analysis.result.status !== 'result')
       throw new Error('Expected a saved result');
-    expect(summary.result.value.hypotheses[0]?.summary).toBe(
+    expect(analysis.result.value.hypotheses[0]?.summary).toBe(
       result.status === 'result'
         ? result.value.hypotheses[0]?.summary
         : undefined,
     );
-    expect(summary.result.value.hypotheses[0]?.missingData.join(' ')).toContain(
-      '공개 웹검색을 사용할 수 없어',
-    );
+    expect(
+      analysis.result.value.hypotheses[0]?.missingData.join(' '),
+    ).toContain('공개 웹검색을 사용할 수 없어');
   } finally {
     factory.mockRestore();
   }
