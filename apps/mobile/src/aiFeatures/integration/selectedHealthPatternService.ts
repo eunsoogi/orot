@@ -1,10 +1,10 @@
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
-import { MAX_SELECTED_HEALTH_PATTERN_REFERENCES } from '../../healthEvidence/healthContext/healthPatternEligibility';
 import {
   compareHealthPattern,
   healthPatternDisplayFacts,
 } from '../../healthEvidence/healthContext/healthPatternComparison';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
+import { citedPatternReferences } from './citedPatternReferences';
 import { createHealthPatternResultReceipts } from './healthPatternResultReceipts';
 import { createLinkedAbortController } from './linkedAbortController';
 import { runHealthPatternPresentation } from './healthPatternAnswerTask';
@@ -14,7 +14,6 @@ export type {
   SelectedHealthPatternOutcome,
 } from './selectedHealthPatternTypes';
 import {
-  referenceOnly,
   selectionIdentity,
   type PatternAiSelector,
   type Selection,
@@ -162,20 +161,11 @@ export function createSelectedHealthPatternService({
           result.status === 'observed'
             ? result.observed.pairs
             : [...result.lower.pairs, ...result.upper.pairs];
-        const all = pairs.flatMap(row =>
-          [...row.exposureReferences, ...row.outcomeReferences].map(
-            referenceOnly,
-          ),
-        );
-        const references = [
-          ...new Map(
-            all.map(reference => [stableJson(reference), reference]),
-          ).values(),
-        ];
+        const references = await citedPatternReferences(pairs, actionCurrent);
+        if (!actionCurrent()) return cancelled;
         if (
-          !references.length ||
+          !references?.length ||
           (result.status === 'observed' && references.length < pairs.length) ||
-          references.length > MAX_SELECTED_HEALTH_PATTERN_REFERENCES ||
           !references.every(ref => registry.resolve(ref))
         )
           return noComparison;

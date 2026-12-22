@@ -10,12 +10,13 @@ import {
   type SelectedEpisode,
   type SleepOperand,
 } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { projectSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepSeries';
 import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import { registerSelectedPatternMemberGroup } from './selectedPatternMemberEvidence';
-import type { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import type { SelectedPatternEvidence } from './selectedPatternObservationRegistry';
 
 /** One openable receipt for a complete night, used when citing every sleep
  * record would exceed the shared reference budget. */
@@ -32,7 +33,7 @@ export function selectedSleepNightReceipt({
   owner: ProtectedPatternOwner;
   scope: SleepOperand['scope'];
   operand: SleepOperand;
-  evidence: NonNullable<ReturnType<typeof buildSelectedPatternRegistry>>;
+  evidence: SelectedPatternEvidence;
   snapshot: Readonly<{
     reproveSourceOwner(signal: AbortSignal): Promise<boolean>;
     reproveScope(signal: AbortSignal): Promise<boolean>;
@@ -91,4 +92,19 @@ export function selectedSleepNightReceipt({
         );
       },
     });
+}
+
+/** Cite each sleep record on its own, and let a result with too many of them
+ * cite a night once. Only that result issues the night's receipt. */
+export function projectSelectedPatternSleepEvidence(
+  input: Parameters<typeof selectedSleepNightReceipt>[0],
+) {
+  return projectSelectedPatternSleepOperand(
+    input.operand,
+    input.scope,
+    input.evidence.references,
+    input.evidence.current,
+    undefined,
+    selectedSleepNightReceipt(input),
+  );
 }
