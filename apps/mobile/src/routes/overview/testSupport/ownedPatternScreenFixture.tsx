@@ -9,6 +9,7 @@ import {
   providerSuccess,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
+import type { ConsentDecision } from '@orot/agent-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { AiFeatureFlow } from '../../../aiFeatures/integration/AiFeatureFlow';
 import type { AiFeatureRouteName } from '../../../aiFeatures/integration/aiFeatureNavigation';
@@ -80,9 +81,9 @@ export function ownedPatternScreenFixture() {
   const scene = installDensePatternProtectedScene();
   const provider: LanguageModelProvider = reportProvider();
   const selection = selectedReportProvider(provider);
-  const selectedAi = jest.fn(async () => ({
+  const selectedAi = jest.fn(async (): Promise<typeof selection> => ({
     ...selection,
-    onDeviceSelectionWitness: { isCurrent: live, subscribe: () => () => {} },
+    onDeviceSelectionWitness: owner,
   }));
   const generate = jest
     .spyOn(provider, 'generate')
@@ -95,7 +96,7 @@ export function ownedPatternScreenFixture() {
           : 'difference-first';
       return modelResult({ presentation }, ['e1']);
     });
-  const authorize = jest.fn(async () => 'authorized' as const);
+  const authorize = jest.fn(async (): Promise<ConsentDecision> => 'authorized');
   const consent = { authorize };
   const features = createHealthPatternFeatures(
     consent,
@@ -236,7 +237,6 @@ export function ownedPatternScreenFixture() {
       ));
       const store = await binding.promise;
       await act(() => store.synchronizeModel());
-
       await other();
       return storage;
     },
