@@ -72,7 +72,7 @@ enum DailyReminderHistoryRetryObservation {
 
     static func assertBeforeDelivery(_ app: XCUIApplication, fixture: Mode, testCase: XCTestCase) throws -> Snapshot {
         let marker = UITestConditions.element(app, "daily-reminder-history-observation")
-        XCTAssertTrue(UITestConditions.exists(marker), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(marker, in: app))
         let before = try XCTUnwrap(snapshot(marker))
         XCTAssertEqual(before.sends, 0, marker.label)
         if fixture == .ready {

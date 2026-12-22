@@ -7,7 +7,10 @@ import {
 } from '../../../agent/execution/consentRevision';
 import { directPhotoPermission } from '../../../agent/execution/directPhotoConsentScope';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
-import { isExactSelectedFilePermission } from '../../../agent/execution/selectedFileConsentScope';
+import {
+  isExactSelectedFilePermission,
+  selectedFilePermissions,
+} from '../../../agent/execution/selectedFileConsentScope';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
 import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
@@ -188,6 +191,45 @@ test('an existing grant without selected-file scope reopens unified consent and 
       );
       expect(await authorize(selected, signal)).toBeTruthy();
       expect(http.requests).toHaveLength(0);
+    } finally {
+      await view.unmount();
+    }
+  } finally {
+    fixture.sql.close();
+  }
+});
+
+test('a model without document input asks for the extracted text and never the original', async () => {
+  const fixture = openSavedWebSettingsFixture();
+  const signal = new AbortController().signal;
+  try {
+    const authorize = createSelectedFileSettingsAuthorization();
+    const selected = {
+      ...fixture.execution.selected,
+      recipient: fixture.recipient,
+    };
+    expect(await authorize(selected, signal)).toBeNull();
+    const view = await render(fixture.selectionView(false));
+    try {
+      await fireEvent.press(view.getByTestId('provider-option-0'));
+      await waitFor(() =>
+        expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
+      );
+      await fireEvent.press(view.getByTestId('provider-selection-confirm'));
+      const scope = await view.findByTestId('inference-disclosure-scope');
+      expect(scope).toHaveTextContent(/이 기기가 뽑은 본문과 입력한 질문/);
+      expect(scope).toHaveTextContent(/파일 원본은 보내지 않아요/);
+      await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+      await waitFor(() => expect(fixture.commit).toHaveBeenCalledTimes(1));
+      const stored = await fixture.reloaded.read('conversation');
+      expect(stored?.permissions.filter(isExactSelectedFilePermission)).toEqual(
+        [selectedFilePermissions.extracted_text],
+      );
+      expect(await authorize(selected, signal)).toMatchObject({
+        transfer: 'extracted_text',
+      });
+      await fixture.authority.revoke();
+      expect(await authorize(selected, signal)).toBeNull();
     } finally {
       await view.unmount();
     }

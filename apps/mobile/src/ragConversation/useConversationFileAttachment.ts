@@ -190,12 +190,8 @@ export function useConversationFileAttachment(input: {
         },
       });
       if (!owns()) return;
-      if (result.status === 'unsupported_model') {
-        setError(t('ragConversation.file.unsupportedModel'));
-      } else if (result.status === 'missing_settings_consent') {
+      if (result.status === 'missing_settings_consent') {
         setError(t('ragConversation.file.settingsConsentRequired'));
-      } else if (result.status === 'unsupported_format') {
-        setError(t('ragConversation.file.unsupportedFormat'));
       } else if (result.status === 'size_exceeded') {
         setError(t('ragConversation.file.invalidSize'));
       } else if (result.status === 'route_changed') {
