@@ -148,11 +148,13 @@ export function createSelectedHealthPatternService({
         });
         if (!actionCurrent()) return cancelled;
         if (details.status !== 'ready') return details;
-        const compared = selectedPatternComparisonEvidence(
+        const compared = await selectedPatternComparisonEvidence(
           question.plan,
           scope,
           details,
+          actionCurrent,
         );
+        if (!actionCurrent()) return cancelled;
         if (!compared) return noComparison;
         const { result, references } = compared;
         const { registry, reproveScope, reproveSourceOwner } = details;

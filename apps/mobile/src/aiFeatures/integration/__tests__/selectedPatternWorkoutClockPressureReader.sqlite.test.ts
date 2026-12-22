@@ -191,20 +191,20 @@ test('first and last workout clocks each group exact next-day paired pressure by
     });
     await pressure(3, 'diastolic');
     // 11 genuine sessions + one chosen BP reference on each of six days:
-    // 72 references. A known over-cap cohort is not partially recommended.
+    // 72 references. They are cited per day, so the question stays offered.
     for (let date = 2; date <= 7; date++) {
       for (let slot = 0; slot < 9; slot++) {
         const start = 11 * 60 + 30 + 15 * slot;
         const clock = (minute: number) =>
           hh(Math.floor(minute / 60)) + ':' + hh(minute % 60);
         await workout(
-          'test-cap-' + date + '-' + slot,
+          'test-crowded-' + date + '-' + slot,
           at(date, clock(start)),
           at(date, clock(start + 12)),
         );
       }
     }
-    const capped = await readCommittedHealthPatternRecommendations(
+    const crowded = await readCommittedHealthPatternRecommendations(
       createHealthContextReader(f.database),
       {
         window,
@@ -214,19 +214,18 @@ test('first and last workout clocks each group exact next-day paired pressure by
         canSelectAdditionalPlan: supportsSelectedHealthPatternPlan,
       },
     );
-    if (capped.status !== 'ready')
-      throw Error('Expected valid over-cap aggregate.');
-    const overCap = await read(plans[0]!, scope, issued);
-    if (overCap.status !== 'ready')
+    if (crowded.status !== 'ready') throw Error('Expected valid aggregate.');
+    const everyRecord = await read(plans[0]!, scope, issued);
+    if (everyRecord.status !== 'ready')
       throw Error('Expected actual scoped contributors.');
     const references = [
-      ...overCap.exposure.observations,
-      ...overCap.outcome.observations,
+      ...everyRecord.exposure.observations,
+      ...everyRecord.outcome.observations,
     ].flatMap(point => point.references);
     expect(references).toHaveLength(72);
     expect(
-      plans.some(plan => eligibleHealthPatternPlans(capped).includes(plan)),
-    ).toBe(false);
+      plans.every(plan => eligibleHealthPatternPlans(crowded).includes(plan)),
+    ).toBe(true);
     live = false;
     await expect(read(plans[0]!, scope, issued)).resolves.toEqual({
       status: 'denied',

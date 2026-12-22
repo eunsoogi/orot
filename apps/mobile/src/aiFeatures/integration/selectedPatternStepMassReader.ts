@@ -96,7 +96,7 @@ export function createSelectedPatternStepMassReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { steps, aligned, source } = snapshot.value;
-    const sourceEvidence = buildSelectedPatternRegistry(
+    const sourceEvidence = await buildSelectedPatternRegistry(
       database,
       [
         ...steps.records,
@@ -105,7 +105,7 @@ export function createSelectedPatternStepMassReader(
           record: row.selectedSingleRecord!,
         })),
       ],
-      input.signal,
+      input,
     );
     if (!sourceEvidence) return nonComparable;
     if (
@@ -114,12 +114,11 @@ export function createSelectedPatternStepMassReader(
     )
       return { status: 'denied' };
     const { registry, references } = sourceEvidence;
-    const aliases = projectSelectedPatternStepEvidence(
+    const aliases = await projectSelectedPatternStepEvidence(
       database,
       steps,
       scope,
-      registry,
-      references,
+      sourceEvidence,
       snapshot,
     );
     if (!aliases) return nonComparable;
