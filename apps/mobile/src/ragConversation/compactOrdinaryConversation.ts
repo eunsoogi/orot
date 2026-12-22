@@ -238,13 +238,10 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
     options.entryIntent === 'conversation' &&
     options.authoredCurrentRequest === true;
   const { provider } = options.workflow;
-  // Stream ordering does not opt an adapter into a smaller history budget.
+  // Only the adapter's own declaration opts into the smaller prompt. Stream
+  // ordering and where the model runs do not.
+  const small = compact && provider?.capabilities.compactConversationPrompt;
   if (canStreamOrderedResult(provider))
-    return compact && provider.capabilities.compactConversationPrompt
-      ? orderedCompactEvidenceLookupTask
-      : orderedEvidenceLookupTask;
-  // Retain the historical dialogue policy for adapters without incremental JSON.
-  return compact && options.workflow.execution?.remoteProcessing === false
-    ? freshCompactOrdinaryConversationTask
-    : freshConversationTask;
+    return small ? orderedCompactEvidenceLookupTask : orderedEvidenceLookupTask;
+  return small ? freshCompactOrdinaryConversationTask : freshConversationTask;
 }

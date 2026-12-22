@@ -16,10 +16,13 @@ import {
   isPeriodSummarySource,
   type SavedSummarySource,
 } from '../diseaseHypotheses/savedSummaries';
+import { reportSourceEdited } from './savedReportSourceEdits';
 import { assertRetainedEvidenceCurrent } from './retainedEvidenceFreshness';
 import { setupResearchInputGuards } from './researchInputGuards';
-import { readResearchArtifact } from './researchArtifactCodec';
-import { decodeResearchArtifact } from './researchArtifactCodec';
+import {
+  decodeResearchArtifact,
+  readResearchArtifact,
+} from './researchArtifactCodec';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 
 export async function researchGeneration(tx: SqlExecutor): Promise<number> {
@@ -58,7 +61,8 @@ export async function rebuildResearchSearch(
   let cursor = 0;
   for (;;) {
     const result = await tx.execute(
-      'SELECT id, snapshot_json FROM research_artifacts WHERE id > ? ORDER BY id LIMIT 100',
+      `SELECT id, snapshot_json, ${reportSourceEdited('generated_research', "'research-' || id")} AS edited
+       FROM research_artifacts WHERE id > ? ORDER BY id LIMIT 100`,
       [cursor],
     );
     if (!result.rows.length) break;
@@ -67,8 +71,11 @@ export async function rebuildResearchSearch(
         throw new Error('Invalid research identity.');
       const item = decodeResearchArtifact(row.id, row.snapshot_json);
       let current = item;
-      if (item && !(await legacyResearchPeriodAvailable(tx, item))) {
-        // Preserve removal cascades without admitting quarantined content as reusable evidence.
+      if (
+        item &&
+        (row.edited || !(await legacyResearchPeriodAvailable(tx, item)))
+      ) {
+        // Preserve removal cascades without admitting quarantined or out-of-date content as reusable evidence.
         await indexResearchInputs(tx, item.id, item.inputSources);
         cursor = row.id;
         continue;

@@ -115,28 +115,6 @@ test('a later record and a newer report leave the older ones as saved', () =>
     },
   ));
 
-test('a removed source is reported as missing, and its reports are not rebuilt', () =>
-  withSavedReports(
-    async f => {
-      await edits['a new origin']!(f);
-      await f.repository.delete('health_observation', f.inside.id);
-      // Adding the same ID again is a new record, not the cited one.
-      await f.repository.put('health_observation', f.inside);
-      await f.repository.delete('health_observation', f.inside.id);
-    },
-    async opened => {
-      for (const id of ['typed', 'visit'])
-        expect(await opened.conversation(id)).toBeNull();
-      for (const id of ['typed', 'standalone-possibility', 'health-summary'])
-        expect(await opened.records(id)).toBe('not listed');
-      // Records tells an edit from a deletion; Conversation keeps the answer.
-      expect(await opened.records('legacy')).toBe('no body');
-      expect(await opened.tapFirstSource('legacy')).toEqual({
-        status: 'missing',
-      });
-    },
-  ));
-
 test('deleting the report itself removes it after an edit kept it', () =>
   withSavedReports(edits['a new origin']!, async opened => {
     // The two statements that the report deletion service runs.

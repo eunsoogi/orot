@@ -12,12 +12,19 @@ final class NavigationGeometryView: UIView {
     private var hingeProbe: UIInteraction?
     private var windowObservationID: String?
     private let keyboard: NavigationDockedKeyboard
+    private let systemSheet = NavigationSystemSheetObservation()
 
     /// Observe public hinge identity and the actual mounted controls, without inspecting route contents.
     private func observeWindowGeometry() {
         NotificationCenter.default.addObserver(self, selector: #selector(navigationFrameChanged),
                                                name: Notification.Name("OrotNavigationSurfaceGeometryDidChange"), object: nil)
         keyboard.changed = { [weak self] in self?.publishGeometryIfNeeded() }
+        systemSheet.ended = { [weak self] in
+            // Ask UIKit for current regions again; it need not lay this sensor out after a sheet.
+            self?.setNeedsUpdateConstraints()
+            self?.setNeedsLayout()
+            self?.publishGeometryIfNeeded()
+        }
         if #available(iOS 27.1, *) {
             registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge, action: #selector(setNeedsLayout))
         }
@@ -152,6 +159,9 @@ final class NavigationGeometryView: UIView {
             "reservedRegions": reservedRegionEntries,
         ]
         payload["windowObservationID"] = windowObservationID.map { $0 as Any }
+        if systemSheet.isPresented(in: window) {
+            payload["systemSheetPresented"] = true
+        }
         if reservedRegionsSupported {
             if let hasHinge {
                 payload["hasHinge"] = hasHinge
@@ -235,16 +245,5 @@ final class NavigationGeometryView: UIView {
             "bottom": Double(insets.bottom),
             "left": Double(insets.left),
         ]
-    }
-}
-
-@objc(NavigationGeometryViewManager)
-final class NavigationGeometryViewManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool {
-        true
-    }
-
-    override func view() -> UIView! {
-        NavigationGeometryView(frame: .zero)
     }
 }

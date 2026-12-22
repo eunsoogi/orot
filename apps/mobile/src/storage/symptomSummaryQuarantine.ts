@@ -9,14 +9,22 @@ import {
   referencesDeletedSymptom,
 } from './agentMemorySymptomQuarantine';
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
+import { completeSummaryDeletion } from './summaryDeletionPolicy';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 
-/** Exact direct denial shared by the archive guard and Recent metadata writers. */
-export const visibleDirectSummarySources = `NOT EXISTS (
+/** Exact direct denial shared by the archive guard and Recent metadata writers.
+ * Deleting a cited symptom keeps a saved result with known inputs on display,
+ * as for any other record. Its closing marker and the freshness checks stop
+ * new use. A result with unknown inputs stays private. */
+const directSources = (knownInputs: string) => `(NOT EXISTS (
   SELECT 1 FROM symptom_summary_sources s
   JOIN legacy_symptom_deleted d ON s.record_kind = 'symptom_entry' AND d.id = s.record_id
   WHERE s.summary_id = r.id
-)`;
+) OR ${knownInputs})`;
+export const visibleDirectSummarySources = directSources(`EXISTS (
+  SELECT 1 FROM symptom_summary_runs kept WHERE kept.id = r.id
+    AND ${completeSummaryDeletion.replaceAll('result_json', 'kept.result_json')}
+)`);
 
 const summarySymptomKey = (alias: string) =>
   localQueryTimestampKeyExpression(
@@ -74,8 +82,12 @@ export const indexedReviewedSummarySources = readReviewedSummarySources(
   safeReviewedMemoryBody('m.record_json'),
 );
 
-/** Pending deletion never grants access to retained prose. */
+/** A pending deletion of a period's symptom or of a memory's source hides the
+ * prose. A cited symptom keeps it for display; see visibleDirectSummarySources. */
 export const visibleSummary = `${visibleDirectSummarySources} AND ${visibleReviewedSummarySources} AND ${visiblePeriodSummarySources}`;
+/** The same rule over the Recent index, whose rows already recorded whether
+ * the inputs are known, so the page never reads a saved body. */
+export const visibleIndexedSummary = `${directSources('r.history_ok = 1')} AND ${visibleReviewedSummarySources} AND ${visiblePeriodSummarySources}`;
 
 /** Revalidate before writing so a completed model response cannot cross the fence. */
 export async function assertSummarySourceAvailable(
