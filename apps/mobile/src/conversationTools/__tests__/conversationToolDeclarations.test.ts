@@ -151,21 +151,28 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
   const { recordingTranscript, answer } = conversationToolDeclarations;
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
-    recordingTranscript: { ...recordingTranscript, requires: [] },
-    answer: { ...answer, kind: 'read', requires: ['answer-to-save'] },
+    recordingTranscript: {
+      ...recordingTranscript,
+      requires: ['answer-to-save'],
+    },
+    answer: { ...answer, kind: 'read', requires: [] },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
-  expect(row(recordingTranscript.id)?.live).toBe('available');
   // The builder's reason picks the state; its name never reaches the row.
-  expect(row(answer.id)).toMatchObject({ kind: 'read', live: 'pending' });
-  expect(changed.registered).toContain(recordingTranscript.id);
-  expect(base.registered).not.toContain(recordingTranscript.id);
-  expect(liveToolPolicyFrom(declarations).policy[answer.id]).toEqual({
+  expect(row(recordingTranscript.id)?.live).toBe('pending');
+  expect(row(answer.id)).toMatchObject({ kind: 'read', live: 'available' });
+  expect(changed.registered).toContain(answer.id);
+  expect(base.registered).not.toContain(answer.id);
+  expect(changed.registered).not.toContain(recordingTranscript.id);
+  expect(base.registered).toContain(recordingTranscript.id);
+  expect(
+    liveToolPolicyFrom(declarations).policy[recordingTranscript.id],
+  ).toEqual({
     kind: 'read',
     live: 'answer-to-save',
   });
-  expect(changed.catalog.livePending).toBe(base.catalog.livePending - 1);
+  expect(changed.catalog.livePending).toBe(base.catalog.livePending);
 });
 
 test('a declaration without a Settings group does not compile', () => {

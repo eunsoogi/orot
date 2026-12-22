@@ -1,6 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
-import type { HoldRecordingTime } from '../aiFeatures/integration/selectedRecordingTimestampProof';
+import type { HoldRecordingRevision } from '../aiFeatures/integration/recordingRevisionHold';
 import {
   readSelectedHealthRecords,
   type SelectedHealthRecord,
@@ -20,7 +20,7 @@ export type PinnedHealthRecords = Readonly<{
   records: readonly SelectedHealthRecord[];
   /** True once a chosen row or one of its sources changed or was removed. */
   retired(): boolean;
-  hold: HoldRecordingTime;
+  hold: HoldRecordingRevision;
 }>;
 
 /** Binds the exact chosen rows and their sources. The first hold records the
@@ -33,7 +33,7 @@ export function pinHealthRecords(
 ): PinnedHealthRecords {
   let sources: string | undefined;
   let retired = false;
-  const hold: HoldRecordingTime = async () => {
+  const hold: HoldRecordingRevision = async () => {
     if (!records.length || records.length > maximumSelectedHealthRecords)
       return;
     for (let attempt = 0; attempt < attempts && !retired; attempt++) {
