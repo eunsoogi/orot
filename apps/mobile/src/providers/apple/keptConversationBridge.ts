@@ -7,11 +7,8 @@ import type {
   AppleFoundationModelsNativeBridge,
   AppleNativeStreamPacket,
 } from '@orot/provider-apple';
-import {
-  createKeptConversation,
-  type KeptAttempt,
-  type KeptRetry,
-} from './keptConversation';
+import { createKeptConversation, type KeptAttempt } from './keptConversation';
+import type { KeptRetry } from './keptRequest';
 import { keptAside } from './keptAside';
 import { isAnswerText, readLookup, repeatsLookup } from './keptLookup';
 import type { AppleNativeRequest } from './schema';

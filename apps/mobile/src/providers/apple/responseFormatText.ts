@@ -38,22 +38,27 @@ function leadingSentences(text: string) {
   return `${plainFirst} ${text.slice(0, end < 0 ? BRIEF_GUIDANCE : end + 1)}`;
 }
 
-/** The same reply with its optional layout list empty. It is only for asking again
- * after an answer that began a layout and then wrote nothing more. The app shows
- * the text alone for every layout that is not complete, whichever model wrote it. */
+/** The same reply without its layout list, which the app accepts as text alone. It
+ * is only for asking again after an answer that wrote nothing more where that list
+ * begins. The app shows the text alone for every layout that is not complete,
+ * whichever model wrote it. */
 export function withoutLayout(schema: AppleNativeSchema): AppleNativeSchema {
   if (schema.kind === 'union')
     return { ...schema, choices: schema.choices.map(withoutLayout) };
   if (schema.kind !== 'object') return schema;
   return {
     ...schema,
-    properties: schema.properties.map(property =>
-      property.schema.kind === 'array' &&
-      !property.schema.minimumElements &&
-      (property.description?.length ?? 0) > LONG_GUIDANCE
-        ? { ...property, schema: { ...property.schema, maximumElements: 0 } }
-        : { ...property, schema: withoutLayout(property.schema) },
-    ),
+    properties: schema.properties
+      .filter(
+        property =>
+          property.schema.kind !== 'array' ||
+          property.schema.minimumElements ||
+          (property.description?.length ?? 0) <= LONG_GUIDANCE,
+      )
+      .map(property => ({
+        ...property,
+        schema: withoutLayout(property.schema),
+      })),
   };
 }
 

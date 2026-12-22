@@ -97,10 +97,6 @@ test('the format text is short and leaves every reply field open', () => {
   expect(layout!.length).toBeLessThan(1_100);
   // Only the second try, after an answer that began a layout and stopped, is text.
   expect(withoutLayout(schema)).toMatchObject({
-    properties: [
-      { schema: { kind: 'string' } },
-      { schema: { kind: 'string' } },
-      { schema: { kind: 'array', maximumElements: 0 } },
-    ],
+    properties: [{ name: 'answer' }, { name: 'note' }],
   });
 });

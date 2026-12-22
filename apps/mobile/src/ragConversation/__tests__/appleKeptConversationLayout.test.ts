@@ -26,8 +26,12 @@ const layout = JSON.stringify({
     ],
   },
 });
-const reply = (a2uiFrames: readonly string[]): LanguageModelResponse => {
-  const value = { answerKind: 'conversation', answer, a2uiFrames };
+const reply = (a2uiFrames?: readonly string[]): LanguageModelResponse => {
+  const value = {
+    answerKind: 'conversation',
+    answer,
+    ...(a2uiFrames && { a2uiFrames }),
+  };
   const structuredOutput = { type: 'result', value, citations: [] };
   return {
     text: JSON.stringify(structuredOutput),
@@ -107,6 +111,7 @@ async function shown(provider: LanguageModelProvider) {
 test.each([
   ['a valid layout', [layout], true],
   ['an unfinished layout', ['☐ 천만에요.', '{'], false],
+  ['a second try, which has no layout', undefined, false],
 ] as const)(
   'a kept session and a cloud model show the same for %s',
   async (_name, frames, presented) => {

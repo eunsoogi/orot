@@ -4,7 +4,12 @@ import type {
   LanguageModelResponse,
 } from '@orot/model-runtime';
 import { asideText, type KeptAside } from './keptAside';
-import { keptAnswer, type KeptBase } from './keptRequest';
+import {
+  hasEvidence,
+  keptAnswer,
+  type KeptBase,
+  type KeptRetry,
+} from './keptRequest';
 import type { AppleNativeRequest } from './schema';
 
 interface Kept {
@@ -20,14 +25,11 @@ interface Kept {
   reply: ReadonlySet<string>;
 }
 
-/** Why one question is asked a second time. */
-export type KeptRetry = 'smaller' | 'other';
-
 export interface KeptAttempt {
   readonly wire: AppleNativeRequest;
   readonly session: string;
   readonly rebuilt: boolean;
-  /** The session also holds small-task instructions, which can make room. */
+  /** Leaving out small-task instructions or tool declarations can make room. */
   readonly canShrink: boolean;
   settle(outcome?: LanguageModelResponse | 'stopped'): void;
 }
@@ -77,9 +79,9 @@ export function createKeptConversation(newSession: () => string) {
        * that its reply repeated. */
       again?: KeptRetry,
     ): KeptAttempt | undefined {
-      const parts = keptAnswer(request, unusedReplyFields, again === 'other');
+      const parts = keptAnswer(request, unusedReplyFields, again);
       const lean = again === 'smaller';
-      const lookup = request.messages.some(m => m.role === 'tool');
+      const lookup = hasEvidence(request);
       if (!parts) {
         // Such as a correction: its reply never enters the kept session.
         drop();
@@ -120,7 +122,7 @@ export function createKeptConversation(newSession: () => string) {
       return {
         session,
         rebuilt: !continued,
-        canShrink: base.asides.length > 0,
+        canShrink: base.asides.length > 0 || lookup,
         wire: continued ?? parts.wire(session, base)!,
         settle(response) {
           if (kept !== current) return;

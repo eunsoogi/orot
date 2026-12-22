@@ -140,6 +140,36 @@ describe('rebuilds from the saved conversation', () => {
     expect(kept.sessions()).toEqual(['session-1', 'session-1', 'session-2']);
   });
 
+  test('after evidence that needs the room of the tool declarations', async () => {
+    const kept = await afterFirstTurn();
+    const request = conversationRequest([first], second.question);
+    const call = { id: '1', name: 'read_records', arguments: { query: 'x' } };
+    const response = await kept.send(
+      {
+        ...request,
+        messages: [
+          ...request.messages,
+          { role: 'assistant', content: '', toolCalls: [call] },
+          { role: 'tool', toolCallId: '1', result: { facts: ['much'] } },
+        ],
+      },
+      failure('CONTEXT_LIMIT_EXCEEDED'),
+      reply(second.answer),
+    );
+    expect(response).toEqual(reply(second.answer));
+    const smaller = kept.wires[2]!;
+    expect(smaller.nativeTools).toEqual([]);
+    expect(smaller.prompt).toContain('much');
+    expect(smaller.kept!.history).toEqual([JSON.stringify(first)]);
+    // The next turn may look things up again.
+    await kept.send(
+      conversationRequest([first, second], 'third question'),
+      reply('third answer'),
+    );
+    expect(kept.wires[3]!.nativeTools).toHaveLength(1);
+    expect(kept.sessions()[3]).toBe('session-4');
+  });
+
   test('when a summary replaced the earliest turns', async () => {
     const kept = await afterFirstTurn();
     await kept.send(

@@ -27,6 +27,13 @@ export interface KeptBase {
   readonly asides: readonly string[];
 }
 
+/** Why one question is asked a second time. `smaller` follows a full window and
+ * `other` a reply that only repeated a lookup. */
+export type KeptRetry = 'smaller' | 'other';
+
+export const hasEvidence = ({ messages }: LanguageModelRequest) =>
+  messages.some(message => message.role === 'tool');
+
 export interface KeptAnswer {
   /** Saved earlier exchanges in append order, exactly as the request has them. */
   readonly history: readonly string[];
@@ -52,11 +59,16 @@ const formatChange =
 /** Split one complete Conversation request into what its session already read
  * and what is new. The recorded request stays the complete one. */
 export function keptAnswer(
-  request: LanguageModelRequest,
+  complete: LanguageModelRequest,
   unusedReplyFields: readonly string[] = [],
-  /** Asked again because the reply only repeated a lookup. */
-  afterRepeat = false,
+  again?: KeptRetry,
 ): KeptAnswer | undefined {
+  // Evidence that filled the window fits without the tool declarations. The
+  // next turn reads them again, because this session's identity has none.
+  const request =
+    again === 'smaller' && hasEvidence(complete)
+      ? { ...complete, tools: undefined, toolChoice: undefined }
+      : complete;
   const prefix = request.conversationPrefix;
   if (!prefix || !request.responseFormat || request.toolChoice === 'required')
     return;
@@ -86,7 +98,7 @@ export function keptAnswer(
       const tools =
         request.toolChoice === 'none'
           ? []
-          : afterRepeat
+          : again === 'other'
             ? otherTools(wire.nativeTools, request)
             : wire.nativeTools;
       const replySchema = (answer: AppleNativeSchema) =>
