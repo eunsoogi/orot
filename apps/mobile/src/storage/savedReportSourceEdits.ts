@@ -1,15 +1,16 @@
-import type { SqlExecutor } from '@orot/storage';
+import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 type SavedReportKind = 'generated_summary' | 'generated_conversation';
 
 const table = 'saved_report_source_edits';
 
-/** Positive receipts: this exact retained report is only out of date. Its
- * source was edited in place, or a newer Daily Summary replaced it as the
- * active one, while its own row stayed. An invalid-summary marker alone cannot
- * say this, because deletion and rewriting leave the same marker, so a marker
- * without a receipt keeps every earlier rule and older markers never gain one.
+/** Positive receipts: this exact retained report is only out of date. A record
+ * it cites was edited or deleted (by the person or by Apple Health sync), or a
+ * newer Daily Summary replaced it as the active one, while its own row stayed.
+ * An invalid-summary marker alone cannot say this, because deleting and
+ * rewriting the report leave the same marker, so a marker without a receipt
+ * keeps every earlier rule and older markers never gain one.
  *
  * A receipt only keeps the saved text on display. `closed` rows stay out of
  * every model, tool and reuse read, as when an edit still removed the report.
@@ -32,13 +33,35 @@ export const reportSourceEdited = (
 ) => `EXISTS (SELECT 1 FROM ${table} receipt
     WHERE receipt.report_kind = '${kind}' AND receipt.report_id = ${id}${closedOnly ? ' AND receipt.closed = 1' : ''})`;
 
-/** SQL condition: summary `id` was built on another AI result or a memory that
- * was edited or replaced. Such a summary used to be deleted, so it stays out
- * of every catalog that a tool can search or read. */
+/** SQL condition: the record that the citation `built` names is gone. A symptom
+ * counts as gone from the moment its deletion is fenced. */
+const citedRecordGone = `CASE built.record_kind ${Object.entries({
+  ...Object.fromEntries(
+    Object.entries(STORAGE_TABLES).map(([kind, records]) => [
+      kind,
+      records.table,
+    ]),
+  ),
+  manual_history: 'manual_history_entries',
+})
+  .map(
+    ([kind, records]) =>
+      `WHEN '${kind}' THEN NOT EXISTS (SELECT 1 FROM ${records} cited WHERE cited.id = built.record_id${
+        kind === 'symptom_entry'
+          ? ' AND NOT EXISTS (SELECT 1 FROM legacy_symptom_deleted fenced WHERE fenced.id = cited.id)'
+          : ''
+      })`,
+  )
+  .join(' ')} ELSE 0 END`;
+
+/** SQL condition: summary `id` cites a record that was deleted, or was built on
+ * another AI result or a memory that is out of date. Such a summary used to be
+ * deleted, so it stays out of every catalog that a tool can search or read. */
 export const summaryKeptForDisplayOnly = (id: string) =>
   `(${reportSourceEdited('generated_summary', id)} AND EXISTS (
     SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = ${id} AND (
       built.record_kind = 'reviewed_memory'
+      OR ${citedRecordGone}
       OR built.record_kind = 'generated_summary' AND EXISTS (SELECT 1 FROM conversation_invalid_summaries parent WHERE parent.id = built.record_id)
       OR built.record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'built.record_id', true)})))`;
 

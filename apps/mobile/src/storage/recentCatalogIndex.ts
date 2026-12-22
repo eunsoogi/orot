@@ -14,8 +14,6 @@ export type RecentCatalogIndex = Readonly<{
     table: string;
     id: string;
     triggerKey?: string;
-    /** The exact related IDs become unavailable on an insert. */
-    denyOnInsert?: boolean;
     /** Refresh a bounded eligibility field without re-decoding the source body. */
     updateCached?: {
       field: string;
@@ -64,9 +62,7 @@ function declareTriggers(index: RecentCatalogIndex) {
             ? updateCached('OLD', true) + updateCached('NEW')
             : updateCached('OLD')
         : operation === 'INSERT'
-          ? owner.denyOnInsert
-            ? `DELETE FROM ${table} WHERE ${targetPredicate(match.column, 'NEW')};`
-            : refresh('NEW')
+          ? refresh('NEW')
           : operation === 'UPDATE'
             ? remove + (baseOwner ? '' : refresh('OLD')) + refresh('NEW')
             : remove + (baseOwner ? '' : refresh('OLD'));

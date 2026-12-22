@@ -109,15 +109,14 @@ async function saveDailyAnswer(f: Fixture) {
 }
 
 /** The real archive path after a cited record of a saved Daily Summary
- * answer is deleted (#3158): the open chat redraws from the saved display,
- * and a reopened chat reads it again through a new store. Neither ever
- * brings back the grouped report button; with no citation left, no source
- * control is shown at all. */
+ * answer is deleted: the open chat redraws from the saved display, and a
+ * reopened chat reads it again through a new store. Both show the answer as
+ * before; a link says that its record is gone only when it is opened. */
 test.each([
-  ['last citation withdrawn', 2],
-  ['one citation withdrawn', 1],
+  ['every cited record deleted', 2],
+  ['one cited record deleted', 1],
 ] as const)(
-  'a Daily Summary answer (%s) never brings back the grouped report button',
+  'a Daily Summary answer (%s) keeps its text and its grouped sources',
   async (_case, deleted) => {
     const f = await setup();
     try {
@@ -148,8 +147,6 @@ test.each([
         );
         const prefix = `rag-conversation-message-${message.id}`;
         const shown = {
-          // The message shape QA observed: count 0, no saved citations and
-          // no archive target once the last citation is withdrawn.
           shape: {
             count: message.savedCitationSourceCount,
             citations: message.savedCitations?.length,
@@ -164,23 +161,16 @@ test.each([
         return shown;
       };
       const open = async () => f.storage as never;
-      expect(await show(open)).toEqual({
+      const expected = {
         shape: { count: 2, citations: 2, target: true },
         grouped: true,
         labels: [],
-      });
+      };
+      expect(await show(open)).toEqual(expected);
 
       await f.repository.delete('health_observation', secondId!);
       if (deleted === 2)
         await f.repository.delete('health_observation', firstId!);
-      const expected = {
-        shape:
-          deleted === 2
-            ? { count: 0, citations: undefined, target: false }
-            : { count: 0, citations: 1, target: true },
-        grouped: false,
-        labels: deleted === 2 ? [] : [expect.any(String)],
-      };
       // The open chat redraws from the saved display after the deletion.
       expect(await show(open)).toEqual(expected);
       // Reopening reads the same saved rows through a new store.

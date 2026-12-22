@@ -45,6 +45,13 @@ export function createSummaryArtifactDiscovery(input: {
   /** Display of a tapped parent; readers for new use may omit it. */
   openSaved?(id: string): ReturnType<typeof openSavedSummaryParent>;
 } {
+  const shownOnly = async (id: string) =>
+    (
+      await input.database.execute(
+        `SELECT 1 WHERE ${summaryKeptForDisplayOnly('?1')}`,
+        [id],
+      )
+    ).rows.length > 0;
   return {
     openSaved: id => openSavedSummaryParent(input.database, id),
     async revalidatePage(items, signal) {
@@ -154,11 +161,7 @@ export function createSummaryArtifactDiscovery(input: {
     async read(id, signal, mode) {
       checkCancelled(signal);
       await input.storage.list();
-      const shownOnly = await input.database.execute(
-        `SELECT 1 WHERE ${summaryKeptForDisplayOnly('?1')}`,
-        [id],
-      );
-      if (shownOnly.rows.length) return null;
+      if (await shownOnly(id)) return null;
       const daily = await input.database.execute(
         'SELECT run_id FROM daily_report_revisions WHERE run_id = ?',
         [id],
@@ -177,10 +180,10 @@ export function createSummaryArtifactDiscovery(input: {
         mode,
       );
       checkCancelled(signal);
-      // Source deletion can remove the artifact while its dependencies are being read.
+      // The artifact can be removed, or closed by a source deletion, while its dependencies are being read.
       const latest = await input.storage.readWithStatus(id);
       checkCancelled(signal);
-      if (!latest || 'status' in latest) return null;
+      if (!latest || 'status' in latest || (await shownOnly(id))) return null;
       if (fingerprint(latest.summary) !== fingerprint(saved))
         throw new Error('A saved artifact changed during detail read.');
       const changed =
