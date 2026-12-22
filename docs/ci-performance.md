@@ -70,6 +70,7 @@ Detection was compared before the switch:
 - One seeded commit contained a formatting error, two ESLint findings, a changed native view name that only a cross-file policy test checks, and a deleted policy test input. Both hosted sides failed `Format check`, `Lint / TypeScript` and the policy check with identical findings, including the same four failing policy tests.
 - Replaying the 225 failed format, lint and policy jobs from pull requests between 2026-12-02 and 2026-12-21 widened 113 to complete runs and caught 91 with affected inputs. The other 21 were all `ios-test-inventory.test.mjs` failures that already existed on each pull request's `main` base. `main` had skipped its policy tests on seven of those nine bases. `main` now always runs every policy test, and the pull request that adds such a test selects this policy test.
 - The first per-test audit traced 324 of 324 policy tests and found one undeclared input, which was then added.
+- Unfinished work does not pass. In [run 50965599387](https://github.com/eunsoogi/orot/actions/runs/50965599387) GitHub never assigned a Mac to the selected compile job, and the required `iOS app compile` check failed with `result=abandoned`.
 
 Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Shell` and `Lint / YAML`, because each reads other files or covers the whole repository. Ruby, JSON, XML and Properties stay complete because tool setup dominates their time. Set the repository variable `OROT_FULL_QUALITY_CHECKS=true` to restore complete checks everywhere without a code change.
 
