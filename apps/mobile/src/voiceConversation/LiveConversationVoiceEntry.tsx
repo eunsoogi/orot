@@ -24,7 +24,7 @@ export function LiveConversationVoiceEntry(
     readonly onStatusChange?: (value: string) => void;
   },
 ) {
-  const { transport } = props;
+  const { transport, onStatusChange } = props;
   const { confirm, decision } = useLiveActionConfirmation();
   const commonRun = useRef<ReturnType<
     typeof bindLiveCommonConversationStartup
@@ -55,6 +55,7 @@ export function LiveConversationVoiceEntry(
     const common = bindLiveCommonConversationStartup({
       confirm,
       injected: props.liveCommonTools,
+      conversation: { store: props.store, sessionId: props.sessionId },
       readState: () => owner.current?.getState(),
       ownsSystemCall: id => {
         const session = owner.current;
@@ -217,7 +218,6 @@ export function LiveConversationVoiceEntry(
     setVisible(false);
     setTranscripts([]);
   };
-  const { onStatusChange } = props;
   // Live turn detection advances after a pause; the modal has no finish control.
   const status = voiceStatus(props.photoPending, false, false, state, {
     manualFinish: false,

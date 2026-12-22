@@ -63,12 +63,13 @@ export function isValidHealthContextPeriodSource(
   );
 }
 
-/** Recognize canonical storage record kinds plus reviewed memories and manual history. */
+/** Recognize canonical storage record kinds plus reviewed memories, manual history and meal times. */
 export function isSupportedArtifactRecordKind(kind: unknown): boolean {
   return (
     typeof kind === 'string' &&
     (isRecordKind(kind) ||
       kind === 'reviewed_memory' ||
-      kind === 'manual_history')
+      kind === 'manual_history' ||
+      kind === 'meal_record')
   );
 }

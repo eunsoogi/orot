@@ -14,9 +14,9 @@ import type { SelectedAiResolution } from '../provider';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 
 /**
- * The remote answer-memory list admits only the ChatGPT plan's native owner. A
- * test-only remote adapter and every API-key vendor get no memory action and no
- * saved answer, while every other condition of that gate stays as before.
+ * The plan owner list still decides who may write a note about the user. Saving
+ * a stored answer does not depend on it: every tool-calling model whose current
+ * owner is proven is offered the save, and offering it writes nothing.
  */
 type Ready = Extract<SelectedAiResolution, { status: 'ready' }>;
 const planId = 'chatgpt-plan:synthetic-client:synthetic-model';
@@ -68,7 +68,7 @@ const unlisted = [
   ...apiKeyProviders.map(descriptor => descriptor.id),
 ];
 
-it('keeps every other condition of the remote answer-memory gate', () => {
+it('keeps the plan owner gate of authored notes', () => {
   const offer = (
     selected: Ready,
     observer: RagConversationObserver = {
@@ -101,7 +101,7 @@ it('keeps every other condition of the remote answer-memory gate', () => {
 });
 
 it.each([...unlisted, planId])(
-  'offers a remote answer-memory write only to the plan owner: %s',
+  'offers the stored-answer save to a proven tool-calling owner: %s',
   async providerId => {
     const box = await healthContextFixture();
     try {
@@ -177,9 +177,7 @@ it.each([...unlisted, planId])(
       });
       const actions =
         'actions' in mutation.execution ? mutation.execution.actions : [];
-      expect(actions.some(action => action.id === toolId)).toBe(
-        providerId === planId,
-      );
+      expect(actions.some(action => action.id === toolId)).toBe(true);
       expect(await storage.listSavedConversationAnswers()).toHaveLength(0);
       expect(confirm).not.toHaveBeenCalled();
       expect(selected.provider.generate).not.toHaveBeenCalled();

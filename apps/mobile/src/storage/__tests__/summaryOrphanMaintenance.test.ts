@@ -1,10 +1,12 @@
-import { STORAGE_TABLES } from '@orot/storage';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { setupUserStatementMemoryGuards } from '../userStatementMemoryGuards';
 
-/** Compare the former sequential audit with the production batch on real SQLite.
+const missingRecord =
+  /SELECT s\.summary_id FROM symptom_summary_sources s WHERE s\.record_kind = '\w+' AND NOT EXISTS \(SELECT 1 FROM \w+ source WHERE source\.id = s\.record_id\)/gu;
+
+/** Compare an audit per source kind with the production batch on real SQLite.
  * Late restored rows deliberately bypass normal writers, not privacy checks. */
 async function scenario(
   sequential: boolean,
@@ -35,13 +37,20 @@ async function scenario(
         [id, saved.createdAt, saved.modelName, JSON.stringify(saved)],
       );
     };
-    for (const id of ['orphan', 'child', 'memory-child', 'unrelated'])
+    for (const id of [
+      'orphan',
+      'child',
+      'memory-child',
+      'memory-orphan',
+      'unrelated',
+    ])
       await insert(id);
     await insert('legacy', false);
     for (const row of [
       ['orphan', 'health_observation', 'missing'],
       ['child', 'generated_summary', 'orphan'],
       ['memory-child', 'reviewed_memory', memoryId],
+      ['memory-orphan', 'reviewed_memory', 'missing'],
       ['legacy', 'health_observation', 'missing'],
       ['unrelated', 'health_observation', f.inside.id],
     ])
@@ -95,29 +104,14 @@ async function scenario(
       transaction(async tx => {
         const execute = tx.execute.bind(tx);
         tx.execute = async (sql, args = []) => {
-          if (
-            sql.startsWith('DELETE FROM symptom_summary_runs WHERE CASE') &&
-            sql.includes('source.id = s.record_id')
-          ) {
-            expect(sql).toContain(' UNION ');
+          const kinds = sql.match(missingRecord);
+          if (kinds) {
             if (sequential) {
-              const tables = {
-                ...Object.fromEntries(
-                  Object.entries(STORAGE_TABLES).map(([kind, v]) => [
-                    kind,
-                    v.table,
-                  ]),
-                ),
-                manual_history: 'manual_history_entries',
-                reviewed_memory: 'agent_memory_records',
-              };
-              const prefix = sql.slice(0, sql.indexOf(' AND id IN ('));
-              for (const [kind, table] of Object.entries(tables)) {
+              const batch = kinds.join(' UNION ');
+              expect(sql).toContain(batch);
+              for (const kind of kinds) {
                 cleanup++;
-                await execute(
-                  `${prefix} AND id IN (SELECT s.summary_id FROM symptom_summary_sources s WHERE s.record_kind = ? AND NOT EXISTS (SELECT 1 FROM ${table} source WHERE source.id = s.record_id))`,
-                  [kind],
-                );
+                await execute(sql.replace(batch, kind), args);
               }
               return { rows: [] };
             }
@@ -161,10 +155,16 @@ async function scenario(
         'SELECT * FROM summary_period_policy ORDER BY summary_id',
       )
     ).rows;
-    for (const id of ['orphan', 'child', 'memory-child'])
-      expect(rows.some(row => row.id === id)).toBe(fail);
-    expect(rows.some(row => row.id === 'legacy')).toBe(true);
-    expect(rows.some(row => row.id === 'unrelated')).toBe(true);
+    // A missing record keeps the result and the summaries built on it. The
+    // uncommitted turn goes, and with it the memory of what it said; only a
+    // missing reviewed memory still removes a summary.
+    expect(rows.map(row => row.id)).toEqual([
+      'child',
+      'legacy',
+      ...(fail ? ['memory-child', 'memory-orphan'] : []),
+      'orphan',
+      'unrelated',
+    ]);
     expect(memory.some(row => row.id === memoryId)).toBe(fail);
     expect(turns.some(row => row.id === 'turn')).toBe(fail);
     const sources = (
@@ -182,8 +182,11 @@ async function scenario(
         'SELECT * FROM daily_report_heads ORDER BY identity_key',
       )
     ).rows;
-    expect(daily[0].deleted).toBe(fail ? 0 : 1);
-    expect(daily[0].active_run_id).toBe(fail ? 'orphan' : null);
+    expect(invalid.map(row => row.id)).toEqual(
+      fail ? [] : ['child', 'memory-child', 'memory-orphan', 'orphan'],
+    );
+    expect(daily[0].deleted).toBe(0);
+    expect(daily[0].active_run_id).toBe('orphan');
     return { rows, memory, turns, policies, sources, invalid, daily, cleanup };
   } finally {
     f.close();
@@ -204,7 +207,7 @@ test.each([
       ...baseline,
       cleanup: undefined,
     });
-    expect(baseline.cleanup).toBe(15);
-    expect(candidate.cleanup).toBe(1);
+    expect(baseline.cleanup).toBe(29);
+    expect(candidate.cleanup).toBe(3);
   },
 );

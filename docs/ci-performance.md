@@ -62,7 +62,19 @@ Run 50680515940 had 22 cancelled test jobs, and 19 of them left no log. The othe
 | Isolation | `xcodebuild` ran for 9m22s before the app host started, and the first case then failed. |
 | Health observations | The UI runner started 4m45s after its test session, and the first case then failed. |
 
-Candidate run [50998862173](https://github.com/eunsoogi/orot/actions/runs/50998862173) then ran one Recording evidence case with stage limits. The test step ended as a failure, but only 50 seconds after the 20-minute limit. Attachment export used 3m16s of the cancellation period although its own limit was 15 seconds, so cleanup was still running when GitHub ended the job and no log was uploaded. Failed and cancelled test steps therefore upload their evidence first. The reason why the stop was late is not known from that run. Its Release `xcodebuild` took 12m00s, which is one sample and does not establish a saving.
+Candidate run [50998862173](https://github.com/eunsoogi/orot/actions/runs/50998862173) then ran one Recording evidence case with stage limits. The test step ended as a failure, but only 50 seconds after the 20-minute limit. Attachment export used 3m16s of the cancellation period although its own limit was 15 seconds, so cleanup was still running when GitHub ended the job and no log was uploaded. Failed and cancelled test steps therefore upload their evidence first. The reason why the stop was late is not known from that run.
+
+Run [51015666720](https://github.com/eunsoogi/orot/actions/runs/51015666720), attempt 4, used that upload order and still left no log. App preparation started 2m45s into the job and ended 4m30s after the limit. The early upload began 20 seconds before GitHub ended the job. Both runs show that evidence cannot wait until the test has stopped.
+
+The focused test job now uploads small checkpoints while it runs. Their times come from earlier jobs:
+
+- **5 minutes:** in 13 earlier jobs without the Speech runtime, Simulator boot ended between 1m43s and 5m32s, and one of them was still booting at 5 minutes. Both failed runs were in app preparation at that time.
+- **10 minutes:** one failed run had started its test case 1m37s earlier, and the other was still in app preparation.
+- **15 minutes:** this is the last checkpoint because an unfinished test is stopped at 17 minutes. Uploads after the tests took at most 11 seconds in 14 completed jobs.
+
+On a development Mac, 62 seconds of recording used 0.30 seconds of CPU time including its commands, about 0.5% of one core, and 53 MB of memory. A checkpoint used 8 KB. A sample is taken every 20 seconds and `ps` runs in every third one. The cost on a hosted runner is not measured yet; each sample records its own duration.
+
+Release `xcodebuild` took 720, 783 and 880 seconds in three hosted builds after the change, compared with 874, 841 and 830 seconds before it. The ranges overlap and the source revisions differ, so this shows no saving.
 
 So a wait without an end and slow test startup are two separate causes. The UI waits have no time limit of their own. In Recording evidence the fixture had already reported a failed setup, but the wait only accepts `ready`. The fixture does not log its error. Isolation and Local model in the same run logged `Canonical database open failed`, the failure tracked in #4308, so the same cause is likely but not observed directly. Why `recording-review-scroll` was missing is unknown. In the first two jobs, the median free memory during the UI case was 66 MB and 68 MB, with up to 2.1 GB in the compressor. That shows memory pressure but does not prove that it caused the slow startup. The 19 jobs without a log stay unexplained.
 
@@ -101,6 +113,26 @@ Detection was compared before the switch:
 - Unfinished work does not pass. In [run 50965599387](https://github.com/eunsoogi/orot/actions/runs/50965599387) GitHub never assigned a Mac to the selected compile job, and the required `iOS app compile` check failed with `result=abandoned`.
 
 Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Shell` and `Lint / YAML`, because each reads other files or covers the whole repository. Ruby, JSON, XML and Properties stay complete because tool setup dominates their time. Set the repository variable `OROT_FULL_QUALITY_CHECKS=true` to restore complete checks everywhere without a code change.
+
+## Selected mobile tests and same-PR reuse (#4278)
+
+Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).
+
+**Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures.
+
+**Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse has no estimate, because no run has proposed it.
+
+**Added scheduled cost**, estimated from GitHub job records of 2026-12-19 to 2026-12-22:
+
+| Added run | Linux per run | Mac per run | Basis |
+| --- | ---: | ---: | --- |
+| Daily complete `Unit Test` | about 33 min | 0 | Median of 40 successful `main` runs (longest 43 min) |
+| Daily clean `iOS Compile` | under 1 min | about 12 min | Median of 94 compiles without a cache (longest 15.5 min) |
+| Each `Release` run, both checks | about 33 min | about 12 min | Same medians |
+
+The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparison, `iOS Compile` alone used 131 to 643 Mac minutes a day in that period, and the two nightly E2E runs that started 34 Mac jobs used 649 and 681. The larger risk is allocation: 11 of 249 compile jobs never received a Mac, seven of them on 2026-12-22, when the wait was 20 minutes or more for one job in ten. A daily compile without a Mac fails on `main` but blocks no pull request. The same failure in `Release` blocks publication until it is rerun. The nightly E2E build targets the Simulator, so it does not replace this device compile.
+
+**Reuse inputs.** Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
 
 ## Paged-list visibility failure after successful producer builds
 

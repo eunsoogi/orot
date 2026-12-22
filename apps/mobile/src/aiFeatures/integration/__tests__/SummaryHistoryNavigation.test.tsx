@@ -119,7 +119,6 @@ test('keeps history in a measured region and restores saved content and provenan
     conversationSessionOptions: () => ({}),
     summaryHistory: history,
     generateDiseaseHypotheses: generate,
-    summarizeSymptoms: generate,
   } as unknown as AiFeatureServices);
   const onBack = jest.fn();
   const view = await render(

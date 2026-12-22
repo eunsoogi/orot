@@ -28,6 +28,7 @@ import {
   referencesAnySource,
 } from './agentMemoryStorageRecords';
 import { removedDerivedResults } from '../healthkit/removedDerivedResults';
+import { markMemoryRemovedWithSource } from './memoryRemovedWithSource';
 import { writeAgentMemoryDeletionMarkers } from './agentMemoryDeletionMarkers';
 import {
   scopedMemoryCascadeFences,
@@ -151,6 +152,13 @@ export async function commitAgentMemoryWrites(
               referencesAnySource(record, removedSourceIds) ||
               referencesAnySource(record, invalidatedSourceIds)
             ) {
+              // Only a source removal has a scoped cascade. Its memories go as
+              // part of the record, which the saved reports outlive.
+              if (
+                scopedCascade &&
+                referencesAnySource(record, removedSourceIdsToAdd)
+              )
+                await markMemoryRemovedWithSource(transaction, record.id);
               const deleted = await transaction.execute(
                 'DELETE FROM agent_memory_records WHERE id = ?',
                 [record.id],

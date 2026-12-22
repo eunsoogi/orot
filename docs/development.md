@@ -291,6 +291,7 @@ GitHub가 제공하는 임시 macOS 러너에서는 checkout 직후, 도구 설�
 - 끝나지 않는 XCTest는 작업 시작 후 17분에 `SIGINT`로 멈춥니다. Xcode가 결과 묶음을 저장할 시간을 주며, 멈춘 실행은 종료 코드와 관계없이 124로 실패합니다.
 - 시간 초과와 취소는 통과로 처리하지 않습니다. 취소 신호가 명령까지 전달되도록 workflow에서는 `exec`로 실행합니다.
 - 테스트 단계가 실패하거나 취소되면 첨부 추출과 Simulator 정리보다 먼저 로그, 단계별 시간, 결과 묶음을 `*-unfinished-*` artifact로 올립니다. 러너가 멈칫하면 뒤 단계가 남은 시간을 모두 쓸 수 있기 때문입니다.
+- Focused 테스트 작업(`ios-focused.yml`의 `execution`)은 checkout 직후부터 `ios-progress-evidence`를 GitHub Actions의 `background` 스텝으로 실행합니다. 작업 시작 후 5분, 10분, 15분에 단계별 시간, 로그 끝부분, 메모리·디스크·부하, 상위 프로세스 이름과 사용량, 앱 설치 기록, Simulator 상태를 작은 artifact로 올립니다. 명령 인자, 환경 변수, 결과 묶음은 넣지 않습니다. 테스트는 앞에서 그대로 실행되므로 종료 코드가 바로 판정에 쓰이고, 기록이나 업로드 실패는 판정을 바꾸지 않습니다. GitHub는 composite action 안의 `background`를 허용하지 않으므로 cohort 작업에는 아직 적용하지 않았습니다.
 - 단계별 시작·종료와 중단을 시작한 시각은 `stages.jsonl`에 바로 기록합니다. `stage-times.json`과 실행 요약은 checkout, 설정, 빌드, 패키징, 다운로드, Simulator 부팅, 앱 준비, 각 테스트의 시간과 끝나지 않은 테스트 이름을 보여 줍니다.
 - 빌드 작업은 대상별 시간을 확인할 수 있는 Xcode 빌드 기록(`*.xcactivitylog`)도 보존합니다.
 
@@ -408,6 +409,24 @@ PR의 정적 분석, 타입 검사, 단위 테스트는 계속 실행하지만 E
 Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지만 PR branch protection 필수 상태는 아닙니다. 현재 PR 필수 검사 16개는 Code Quality, Unit Test, Policy Check에 속합니다. Full receipt는 현재 cohort plan의 모든 관측, OAuth 실행, 별도 Keychain authentication 결과와 Face ID 입력 근거가 성공했을 때만 생성됩니다.
 
 `Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 `main`의 매일 03:00 KST schedule과 수동 `workflow_dispatch`만 사용하며 PR이나 push에서는 시작하지 않습니다. PR에서 E2E 필수 상태를 기다리지 않고, release workflow는 exact target SHA의 성공한 nightly E2E receipt를 요구합니다.
+
+### 선택된 모바일 테스트
+
+`Unit Test`는 모바일 테스트 전체를 세 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.
+
+- **자격 기록**: `scripts/ci/mobile-selection-qualification.json`에 완료된 비교 200회 이상, 놓친 실패 0건, 수집 비용 2배 이하와 보고서 링크가 있어야 합니다. 현재 이 파일은 없으므로 항상 전체를 실행합니다. 비교마다 남는 `selectorVersion`이 [현재 선택기](../scripts/ci/mobile-selector-version.mjs)와 같아야 셉니다. 선택기 파일이 바뀌면 0회부터 다시 셉니다.
+- **재사용**: 같은 PR의 24시간 안에 성공한 실행에서 통과했고 전체 입력이 같은 테스트만 다시 실행하지 않습니다. 선택과 별도로, 같은 `reuseVersion`으로 재사용을 실제로 제안한 비교 200회가 필요합니다.
+- **전체 실행**: fork, 기본 브랜치가 아닌 base, 실행 전체의 재시도, 비교나 지도가 없거나 오래된 경우, 지도가 설명하지 못하는 변경은 전체를 실행합니다. 변경 경로는 다른 workflow와 [공유하는 비교](code-quality.md#비교-결과-공유)로 확인합니다. 설정, 잠금 파일, 공용 준비 코드, fixture, 소스의 추가·삭제·이름 변경이 여기에 속합니다.
+- **항상 실행**: 새 테스트, 바뀐 테스트, 파일을 직접 읽는 테스트와 지도에 실행 기록이 없는 테스트는 재사용하거나 건너뛰지 않습니다.
+- **수동 전환**: 저장소 변수 `OROT_FULL_MOBILE_TESTS`가 비어 있거나 `false`가 아니면 모든 PR이 전체를 실행합니다.
+
+`main` push와 매일 17:00 UTC 실행은 항상 전체 테스트를 실행하고, 이전 `main` 지도로 예측한 테스트와 결과를 비교합니다. 예측하지 못한 실패는 커밋과 테스트 이름을 `ci-mobile-selection-health`에 기록합니다. 이후 실행이 성공해도 기록은 이어지며, 자격 기록의 `corrections`에 해당 실패와 고친 근거를 적어야 풀립니다. 최근 `main` 실행 100건의 목록에서 최신 실행부터 읽으며, 최신 통과와 모순될 수 있는 실행을 모두 읽지 못하면 전체를 실행합니다. 이 기준은 [공용 main 기록 확인](../scripts/ci/main-run-history.mjs)과 같고, 모바일 테스트를 건너뛴 실행은 통과로 세지 않습니다. 기록이 끊기거나 `main`의 모바일 테스트가 실패한 상태에서도 전체를 실행합니다. `iOS Compile`도 같은 시각에 캐시와 이전 결과 없이 컴파일합니다.
+
+수집된 비교는 다음 명령으로 확인합니다. 이 명령은 GitHub를 읽기만 하며 선택 실행을 켜지 않습니다.
+
+```sh
+node scripts/ci/collect-mobile-qualification.mjs --since 2026-12-22T09:52:00Z
+```
 
 검토한 같은 저장소의 열린 Draft PR은 `E2E Test`의 candidate 모드를 수동으로 실행할 수 있습니다. 예를 들어 Backup 전체 상태 그룹은 다음과 같이 후보 브랜치와 그 시점의 전체 head SHA를 지정합니다.
 

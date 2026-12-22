@@ -15,12 +15,11 @@ import { registerSavedGeneratedSources } from './savedVisitQuestionGeneratedSour
 import { savedConversationCitations } from './savedVisitQuestionConversationSources';
 import { registerSavedVisitPeriod } from './savedVisitQuestionHealthContext';
 import { readSavedGeneratedAccess } from './savedVisitGeneratedAccess';
-import { fenceSavedVisitQuestionRead } from './savedVisitQuestionCommitFence';
-import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import {
-  hasStaleVisitQuestionEvidence,
-  readCurrentTranscriptInvalidations,
-} from './transcriptInvalidations';
+  assertCurrentEvidence,
+  fenceSavedVisitQuestionRead,
+} from './savedVisitQuestionCommitFence';
+import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import {
   isValidSavedVisitQuestion,
   latestSavedVisitQuestionInstant,
@@ -44,9 +43,9 @@ export type {
   SavedVisitQuestionsLoadState,
 } from './savedVisitQuestionTypes';
 
-/** Shows reviewed questions as saved. Source links are opened and checked
- * only on demand; only stored access, deletion and stale-transcript markers
- * apply here. */
+/** Shows reviewed questions as saved. Source links are opened only on demand;
+ * only stored access and deletion apply here. A corrected transcript changes
+ * no saved text, so it stops only callers that need current evidence. */
 export async function restoreSavedVisitQuestions(input: {
   readonly appointmentId: string;
   readonly records: RecordRepository;
@@ -55,6 +54,8 @@ export async function restoreSavedVisitQuestions(input: {
   readonly readHealthContext?: HealthContextReader;
   readonly data?: AiFeatureLocalData;
   readonly currentReadOnly?: () => boolean;
+  /** For model tools: reject a list whose sources were corrected later. */
+  readonly currentEvidenceOnly?: true;
 }): Promise<RestoredSavedVisitQuestions> {
   const appointmentId = input.appointmentId.trim();
   if (!appointmentId)
@@ -76,14 +77,8 @@ async function restoreFenced(
     input.records,
     appointmentId,
   );
-  const staleBeforeRestore = await readCurrentTranscriptInvalidations(
-    input.records,
-  );
-  if (
-    scoped.some(row => hasStaleVisitQuestionEvidence(staleBeforeRestore, row))
-  ) {
-    throw new SavedVisitQuestionsReadError('stale_artifact');
-  }
+  if (input.currentEvidenceOnly)
+    await assertCurrentEvidence(input.records, scoped);
   const valid = scoped.filter(isValidSavedVisitQuestion);
   if (valid.length !== scoped.length)
     throw new SavedVisitQuestionsReadError('invalid_question');
@@ -218,6 +213,7 @@ export async function loadSavedVisitQuestionState(input: {
   readonly readHealthContext?: HealthContextReader;
   readonly data?: AiFeatureLocalData;
   readonly currentReadOnly?: () => boolean;
+  readonly currentEvidenceOnly?: true;
 }): Promise<SavedVisitQuestionsLoadState> {
   const appointmentId = input.appointmentId.trim();
   const trace = traceOverviewCard(
