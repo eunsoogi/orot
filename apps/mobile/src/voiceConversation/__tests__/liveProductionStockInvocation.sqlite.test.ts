@@ -55,6 +55,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
       sessionId: 'native-session',
       delegationId: 'owned-delegation',
       responseId: 'completed-response',
+      socketEpoch: 'native-socket',
     };
     const call = {
       ...owner,

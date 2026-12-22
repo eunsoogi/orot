@@ -49,12 +49,10 @@ test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
       const sessionId = 'composed-quick-choice';
       const tool = 'save-ordinary-conversation-memory';
       const output = 'I’ll keep my replies concise.';
-      const { provider, requests } = ordinaryMemoryPlanFixture(
-        tool,
-        output,
-        mode,
-        { statement: preference },
-      );
+      const plan = ordinaryMemoryPlanFixture(tool, output, mode, {
+        statement: preference,
+      });
+      const { provider, requests } = plan;
       const model = { providerId: provider.id, modelId: authoredPlanModel };
       const owner = testOrdinaryMemoryOwner();
       const lease = await storage.continuousSession(

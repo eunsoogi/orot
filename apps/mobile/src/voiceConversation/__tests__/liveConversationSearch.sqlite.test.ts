@@ -25,7 +25,6 @@ jest.mock('../../voiceSettings/liveResponsesSettings');
 const [web, medical] = searchGatedLiveConversationTools;
 const v5 = {
   ...witness,
-  backendModel: 'gpt-6-sol',
   policy: 'common-tools-v5',
 } as const;
 
@@ -73,6 +72,7 @@ const owner = {
   sessionId: 'session',
   delegationId: 'turn',
   responseId: 'response',
+  socketEpoch: 'socket',
 };
 
 test.each([

@@ -55,10 +55,8 @@ test.each([
   'the selected model resolves a prior user statement without a filler fallback: %s',
   async outcome => {
     const other = outcome === 'saved with another model';
-    const model = {
-      providerId: other ? 'synthetic-tools' : APPLE_PROVIDER_ID,
-      modelId: apple.modelId,
-    };
+    const providerId = other ? 'synthetic-tools' : APPLE_PROVIDER_ID;
+    const model = { providerId, modelId: apple.modelId };
     const f = await healthContextFixture();
     const sessions = createConversationSessions();
     try {
@@ -70,8 +68,7 @@ test.each([
       await storage.startRequest(old);
       await storage.append({
         ...old,
-        providerId: model.providerId,
-        modelId: model.modelId,
+        ...model,
         status: 'complete',
         answer: assistant,
         sources: [],
@@ -105,11 +102,9 @@ test.each([
       }
       await storage.startRequest({ ...request, question: authoredQuestion });
       const generate = jest.fn(async (value: LanguageModelRequest) => {
-        expect(
-          value.tools?.some(
-            tool => tool.name === 'remember-prior-user-statement',
-          ),
-        ).toBe(true);
+        expect(value.tools?.map(tool => tool.name)).toContain(
+          'remember-prior-user-statement',
+        );
         expect(JSON.stringify(value)).not.toContain(old.id);
         return providerSuccess<LanguageModelResponse>({
           text: 'Model cannot assert a successful save.',
@@ -139,7 +134,7 @@ test.each([
         option: apple,
         provider: {
           ...apple.provider,
-          id: model.providerId,
+          id: providerId,
           generate,
           capabilities: {
             ...apple.provider.capabilities,
