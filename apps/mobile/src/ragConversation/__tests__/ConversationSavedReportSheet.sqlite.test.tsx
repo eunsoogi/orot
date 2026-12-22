@@ -87,13 +87,13 @@ test.each(['release', 'dismiss', 'replace', 'delete'] as const)(
       // Gate the actual discovery read, so SQLite still decides whether the source is current.
       data.summaryArtifactDiscovery = async () => ({
         ...discovery,
-        async read(runId, signal) {
+        async read(runId, signal, mode) {
           if (!signal)
             throw new Error('A protected read requires cancellation.');
           await new Promise<void>(release =>
             held.set(runId, { signal, release }),
           );
-          return signal.aborted ? null : discovery.read(runId, signal);
+          return signal.aborted ? null : discovery.read(runId, signal, mode);
         },
       });
       const resolve = jest.fn(
@@ -213,7 +213,7 @@ test.each(['release', 'dismiss', 'replace', 'delete'] as const)(
         expect(screen.queryByText(sourceLabel)).toBeNull();
         await release(second, 1);
       }
-      if (action === 'release' || second) {
+      if (action !== 'dismiss') {
         expect(screen.getByText(sourceLabel)).toBeVisible();
         expect(screen.queryByTestId(loading)).toBeNull();
       } else {
@@ -221,9 +221,17 @@ test.each(['release', 'dismiss', 'replace', 'delete'] as const)(
         expect(screen.queryByText(sourceLabel)).toBeNull();
       }
       if (action === 'delete') {
-        expect(await resolve.mock.results[0]!.value).toEqual({
-          status: 'deleted',
-        });
+        // The list stays, and only the deleted record's own link is missing.
+        const listed = await resolve.mock.results[0]!.value;
+        if (listed.status !== 'current') throw new Error('Missing sources.');
+        expect(listed.sources).toHaveLength(1);
+        expect(
+          await f.registry.readSource(
+            listed.sources[0]!,
+            new AbortController().signal,
+            'saved-source',
+          ),
+        ).toEqual({ status: 'missing' });
         // The display-only archive stays readable when the original is gone.
         expect(screen.getByText('Synthetic report first')).toBeVisible();
       }

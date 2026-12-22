@@ -201,7 +201,7 @@ test.each(['quiet', 'conflict'] as const)(
       expect(generate).toHaveBeenCalledTimes(1);
       await repo.delete('health_observation', 'sleep');
       expect((await storage.lookup(result.context.identity)).status).toBe(
-        'deleted',
+        'stale',
       );
     });
   },

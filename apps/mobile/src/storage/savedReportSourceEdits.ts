@@ -1,15 +1,17 @@
-import type { SqlExecutor } from '@orot/storage';
+import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import { memoryRemovedWithSource } from './memoryRemovedWithSource';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 type SavedReportKind = 'generated_summary' | 'generated_conversation';
 
 const table = 'saved_report_source_edits';
 
-/** Positive receipts: this exact retained report is only out of date. Its
- * source was edited in place, or a newer Daily Summary replaced it as the
- * active one, while its own row stayed. An invalid-summary marker alone cannot
- * say this, because deletion and rewriting leave the same marker, so a marker
- * without a receipt keeps every earlier rule and older markers never gain one.
+/** Positive receipts: this exact retained report is only out of date. A record
+ * it cites was edited or deleted (by the person or by Apple Health sync), or a
+ * newer Daily Summary replaced it as the active one, while its own row stayed.
+ * An invalid-summary marker alone cannot say this, because deleting and
+ * rewriting the report leave the same marker, so a marker without a receipt
+ * keeps every earlier rule and older markers never gain one.
  *
  * A receipt only keeps the saved text on display. `closed` rows stay out of
  * every model, tool and reuse read, as when an edit still removed the report.
@@ -32,15 +34,73 @@ export const reportSourceEdited = (
 ) => `EXISTS (SELECT 1 FROM ${table} receipt
     WHERE receipt.report_kind = '${kind}' AND receipt.report_id = ${id}${closedOnly ? ' AND receipt.closed = 1' : ''})`;
 
-/** SQL condition: summary `id` was built on another AI result or a memory that
- * was edited or replaced. Such a summary used to be deleted, so it stays out
- * of every catalog that a tool can search or read. */
+/** SQL condition: the record that the citation `built` names is gone. A symptom
+ * counts as gone from the moment its deletion is fenced, and a memory only
+ * when it went with its record. */
+const citedRecordGone = `CASE built.record_kind ${Object.entries({
+  ...Object.fromEntries(
+    Object.entries(STORAGE_TABLES).map(([kind, records]) => [
+      kind,
+      records.table,
+    ]),
+  ),
+  manual_history: 'manual_history_entries',
+})
+  .map(
+    ([kind, records]) =>
+      `WHEN '${kind}' THEN NOT EXISTS (SELECT 1 FROM ${records} cited WHERE cited.id = built.record_id${
+        kind === 'symptom_entry'
+          ? ' AND NOT EXISTS (SELECT 1 FROM legacy_symptom_deleted fenced WHERE fenced.id = cited.id)'
+          : ''
+      })`,
+  )
+  .join(
+    ' ',
+  )} WHEN 'reviewed_memory' THEN ${memoryRemovedWithSource('built.record_id')} ELSE 0 END`;
+
+/** SQL condition: summary `id` is kept although a record it cites is gone. */
+export const summaryOutlivedRecord = (id: string) =>
+  `(${reportSourceEdited('generated_summary', id)} AND EXISTS (
+    SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = ${id} AND ${citedRecordGone}))`;
+
+/** SQL condition: summary `id` cites a record that was deleted, or was built on
+ * another AI result or a memory that is out of date. Such a summary used to be
+ * deleted, so it stays out of every catalog that a tool can search or read. */
 export const summaryKeptForDisplayOnly = (id: string) =>
   `(${reportSourceEdited('generated_summary', id)} AND EXISTS (
     SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = ${id} AND (
       built.record_kind = 'reviewed_memory'
+      OR ${citedRecordGone}
       OR built.record_kind = 'generated_summary' AND EXISTS (SELECT 1 FROM conversation_invalid_summaries parent WHERE parent.id = built.record_id)
       OR built.record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'built.record_id', true)})))`;
+
+/** The bookmarked originals in `items` that stay on display only: a Visit
+ * Questions report closed by an edited or deleted source, and a report whose
+ * saved run outlived a deleted record. They open from their saved links, but
+ * must not be attached to a new question. */
+export async function bookmarksKeptForDisplayOnly(
+  sql: SqlExecutor,
+  items: readonly Readonly<{ kind: string; id: string }>[],
+): Promise<ReadonlySet<string>> {
+  // Without the receipt table nothing was ever kept past its source.
+  const { rows: tables } = await sql.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [table],
+  );
+  if (!items.length || !tables.length) return new Set();
+  // A bookmarked answer names its saved run only inside its own body. The
+  // leading SELECT keeps this a read for the protected read epoch.
+  const { rows } = await sql.execute(
+    `SELECT pin.id FROM (SELECT item.kind, item.id,
+        CASE WHEN json_valid(a.result_json) THEN coalesce(json_extract(a.result_json, '$.dailyReport.runId'), json_extract(a.result_json, '$.healthSummary.summaryId')) END AS run
+      FROM (SELECT json_extract(value, '$.kind') AS kind, json_extract(value, '$.id') AS id FROM json_each(?)) item
+      LEFT JOIN conversation_artifacts a ON a.id = item.id) pin
+     WHERE (pin.kind = 'visit_questions' AND ${reportSourceEdited('generated_conversation', 'pin.id', true)})
+       OR ${summaryOutlivedRecord('coalesce(pin.run, pin.id)')}`,
+    [JSON.stringify(items.map(({ kind, id }) => ({ kind, id })))],
+  );
+  return new Set(rows.map(row => String(row.id)));
+}
 
 /** Trigger statement: record receipts for the `id` column of `select`. An
  * enclosing UPSERT overrides OR IGNORE, so existing rows are skipped by hand. */
