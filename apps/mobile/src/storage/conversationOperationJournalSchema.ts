@@ -8,7 +8,9 @@ import {
 } from './conversationWorkflowCatalogSql';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readRetentionSchemaCookie } from './canonicalRetentionSchema';
+import { memoryErasureGuard } from './memoryContentChange';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
+import { replaceTriggerDefinition } from './triggerDefinition';
 
 const installed = new WeakMap<object, number>();
 
@@ -75,8 +77,11 @@ export async function installConversationOperationJournal(sql: SqlExecutor) {
     if (!existingSources.has(table)) continue;
     for (const event of journalSourceEvents(table)) {
       const trigger = `journal_source_${table}_${event}`;
-      if (existingSourceTriggers.has(trigger)) continue;
-      await sql.execute(journalSourceInvalidationSql(table, event, trigger));
+      const definition = journalSourceInvalidationSql(table, event, trigger);
+      if (!existingSourceTriggers.has(trigger)) await sql.execute(definition);
+      // An earlier build installed this trigger without its guard.
+      else if (memoryErasureGuard(table, event))
+        await replaceTriggerDefinition(sql, definition);
     }
   }
 }

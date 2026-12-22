@@ -1,4 +1,5 @@
 import { STORAGE_TABLES } from '@orot/storage';
+import { memoryErasureGuard } from './memoryContentChange';
 
 export const operationJournalTableSql = `CREATE TABLE IF NOT EXISTS conversation_operation_journal (
       request_id TEXT NOT NULL, run_id TEXT NOT NULL, operation_id TEXT NOT NULL,
@@ -20,7 +21,7 @@ export const journalSourceInvalidationSql = (
   event: string,
   trigger: string,
 ) => `CREATE TRIGGER IF NOT EXISTS ${trigger}
-        AFTER ${event} ON ${table} BEGIN
+        AFTER ${event} ON ${table} ${memoryErasureGuard(table, event)}BEGIN
         UPDATE conversation_journal_epoch SET value = value + 1 WHERE id = 1;
         UPDATE conversation_operation_journal
         SET status = 'invalidated', input = NULL, refs = NULL, result = NULL, claim = NULL; END`;
