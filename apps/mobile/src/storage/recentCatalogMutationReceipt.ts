@@ -46,6 +46,12 @@ type Watched = (typeof watched)[number];
 const names = (table: Watched) =>
   operations.map(operation => `${journal}_${table}_${operation.toLowerCase()}`);
 const plan = watched.map(table => ({ table, triggers: names(table) }));
+/** Every trigger an existing watched table must own, one row each. */
+const required = JSON.stringify(
+  plan.flatMap(({ table, triggers }) =>
+    triggers.map(trigger => ({ table, trigger })),
+  ),
+);
 
 function relevant(table: Watched, row: 'OLD' | 'NEW') {
   if (table === 'symptom_entries')
@@ -106,7 +112,8 @@ export async function setupRecentCatalogMutationReceipt(tx: SqlExecutor) {
 }
 
 /** A missing/changed schema is unknown, never a claim that the catalog
- * survived. Both snapshots must be inside the exact HealthKit transaction. */
+ * survived. Both snapshots must be inside the exact HealthKit transaction, so
+ * this lists the schema once per kind instead of once per expected trigger. */
 export async function readRecentCatalogMutationReceipt(
   sql: SqlExecutor | undefined,
 ) {
@@ -117,15 +124,11 @@ export async function readRecentCatalogMutationReceipt(
         `SELECT revision,schema_version FROM ${journal} CROSS JOIN pragma_schema_version
       WHERE singleton=1 AND NOT EXISTS (
         SELECT 1 FROM json_each(?) p
-        JOIN sqlite_master owned ON owned.type='table' AND owned.name=json_extract(p.value,'$.table')
-        WHERE EXISTS (
-          SELECT 1 FROM json_each(p.value,'$.triggers') expected
-          WHERE NOT EXISTS (SELECT 1 FROM sqlite_master installed
-            WHERE installed.type='trigger' AND installed.name=expected.value
-              AND installed.tbl_name=owned.name)
-        )
+        WHERE json_extract(p.value,'$.table') IN (SELECT name FROM sqlite_master WHERE type='table')
+          AND (json_extract(p.value,'$.trigger'),json_extract(p.value,'$.table')) NOT IN (
+            SELECT name,tbl_name FROM sqlite_master WHERE type='trigger')
       )`,
-        [JSON.stringify(plan)],
+        [required],
       )
     ).rows;
     if (

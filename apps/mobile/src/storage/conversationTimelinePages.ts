@@ -1,7 +1,6 @@
-import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
 import type { SqlDatabase } from '@orot/storage';
 import type { ConversationHistoryCursor } from '../ragConversation/conversationHistoryPage';
-import { treatmentArtifactPredicate } from './treatmentSessionIdentity';
+import { conversationTimelineSql } from './conversationTimelineQuery';
 
 /** Select only timeline metadata. Bodies and source validation are limited to the chosen page. */
 export function conversationTimelinePages(
@@ -49,40 +48,15 @@ export function conversationTimelinePages(
       const epoch = lease.rows[0]?.opening_epoch;
       // A completed artifact and its tool events form one turn. Requests take precedence over
       // tool timestamps to match the existing restoration order; cards occupy their own key space.
-      const result = await tx.execute(
-        `SELECT * FROM (WITH candidates AS (
-        SELECT a.id, a.created_at, 'turn' AS kind, 1 AS priority FROM conversation_artifacts a WHERE a.session_id = ? AND NOT (${treatmentArtifactPredicate})
-        ${displayOnly ? "UNION ALL SELECT id, created_at, 'turn', 1 FROM conversation_direct_photo_replies WHERE session_id = ?" : ''}
-        ${displayOnly ? `UNION ALL SELECT q.id, q.created_at, 'turn', 4 FROM conversation_removed_material_questions q WHERE q.session_id=? AND ${removedMaterialQuestionCurrent}` : ''}
-        UNION ALL SELECT message_id, MAX(created_at), 'turn', 2 FROM conversation_tool_events WHERE session_id = ? GROUP BY message_id
-        UNION ALL SELECT id, created_at, 'turn', 3 FROM conversation_requests WHERE session_id = ? AND session_version = ? AND (status = 'interrupted' OR (? = 1 AND status = 'completed' AND local_outcome_json IS NOT NULL))
-        UNION ALL SELECT id, created_at, 'task', 2 FROM conversation_task_cards WHERE session_id = ?
-        UNION ALL SELECT id, created_at, 'task', 3 FROM conversation_voice_end_markers WHERE session_id = ?
-        UNION ALL SELECT 'treatment:' || a.id, a.created_at, 'task', 1 FROM conversation_artifacts a WHERE a.session_id = ? AND (${treatmentArtifactPredicate})
-      ), chosen AS (
-        SELECT id, created_at, kind, ROW_NUMBER() OVER (PARTITION BY id, kind ORDER BY priority DESC) AS rank FROM candidates
-      ) SELECT id, created_at, kind FROM chosen WHERE rank = 1
-        AND (? IS NULL OR created_at < ? OR (created_at = ? AND (id < ? OR (id = ? AND kind < ?))))
-        ORDER BY created_at DESC, id DESC, kind DESC LIMIT ?)`,
-        [
-          sessionId,
-          ...(displayOnly ? [sessionId, sessionId] : []),
-          sessionId,
-          sessionId,
-          version,
-          Number(displayOnly),
-          sessionId,
-          sessionId,
-          sessionId,
-          cursor?.createdAt ?? null,
-          cursor?.createdAt ?? null,
-          cursor?.createdAt ?? null,
-          cursor?.id ?? null,
-          cursor?.id ?? null,
-          cursor?.kind ?? null,
-          limit + 1,
-        ],
-      );
+      const result = await tx.execute(conversationTimelineSql(displayOnly), [
+        sessionId,
+        version,
+        Number(displayOnly),
+        cursor?.createdAt ?? null,
+        cursor?.id ?? null,
+        cursor?.kind ?? null,
+        limit + 1,
+      ]);
       const items: ConversationHistoryCursor[] = result.rows
         .slice(0, limit)
         .map(row => {
