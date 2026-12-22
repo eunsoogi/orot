@@ -79,6 +79,7 @@ export async function rememberInApp(
     providerId,
     statement: input.statement,
     call: input.call,
+    holdCall: true,
     onAsk: () => {
       if (input.leaves) app.move('background');
     },
@@ -207,6 +208,7 @@ export async function rememberInApp(
     const heard = session()?.messages.at(-1)?.content;
     const request = async () => {
       alert.mockClear();
+      renewCall();
       const { answer, settled } = await send(input.words);
       const asked = alert.mock.calls.map(([, message]) => message);
       if (asked.length) {
@@ -217,10 +219,7 @@ export async function rememberInApp(
       return { asked, answer: await answer() };
     };
     let result = await request();
-    if (input.again) {
-      renewCall();
-      result = await request();
-    }
+    if (input.again) result = await request();
     await act(async () => {
       await Promise.all(settlements);
     });
