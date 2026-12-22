@@ -74,10 +74,10 @@ test.each(Object.entries(edits))(
     }),
 );
 
-test('older markers stay closed', () =>
+test('a marker that this build leaves without a receipt stays closed', () =>
   withSavedReports(
     async f => {
-      // An earlier build left this marker without recording why.
+      // As a retired result has it: earlier builds' markers were opened before.
       await f.db.execute(
         "INSERT INTO conversation_invalid_summaries VALUES ('health-summary')",
       );

@@ -5,7 +5,6 @@ import { readOnce } from '../../storage/readOnce';
 import { savedReportAccessWithdrawn } from '../../storage/savedReportDisplayAccess';
 import { reportSourceEdited } from '../../storage/savedReportSourceEdits';
 import { decodeSavedSymptomSummary } from '../../storage/symptomSummaryStorageCodec';
-import { visibleSummary } from '../../storage/symptomSummaryQuarantine';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { fingerprint } from './evidenceUtils';
 import {
@@ -92,7 +91,7 @@ export async function openSavedSummaryParent(
         await tx.execute(
           `SELECT r.result_json, d.identity_key FROM symptom_summary_runs r
            LEFT JOIN daily_report_revisions d ON d.run_id = r.id
-           WHERE r.id = ? AND (${visibleSummary})
+           WHERE r.id = ?
              AND (d.run_id IS NULL OR EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.identity_key = d.identity_key AND h.deleted = 0))
              AND (NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)
                OR ${reportSourceEdited('generated_summary', 'r.id')})`,

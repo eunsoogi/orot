@@ -5,12 +5,16 @@ import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAn
  * conversation or saved research result it was built on is hidden, removed
  * or explicitly deleted, and returns when a Hide is undone. Only durable
  * removal metadata and session visibility are read: no source body, revision,
- * snapshot or period aggregate is checked on display. */
+ * snapshot or period aggregate is checked on display. `forNewUse` is the
+ * stricter rule for a saved report that a new question would use. */
 export async function savedReportAccessWithdrawn(
   tx: SqlExecutor,
   artifactId: string,
+  forNewUse = false,
 ) {
-  if ((await suppressExplicitlyRemovedHistory(tx, [artifactId])).length)
+  if (
+    (await suppressExplicitlyRemovedHistory(tx, [artifactId], forNewUse)).length
+  )
     return true;
   const ancestry = `WITH RECURSIVE ownership(artifact_id) AS (
       SELECT ?
@@ -30,13 +34,13 @@ export async function savedReportAccessWithdrawn(
   return researchAccessWithdrawn(tx, research);
 }
 
-/** Check the same durable display fence in batches, without loading report bodies. */
+/** Check the same durable fence for new use in batches, without loading report bodies. */
 export async function savedReportAccessWithdrawnBatch(
   tx: SqlExecutor,
   artifactIds: readonly string[],
 ) {
   const removed = new Set(
-    await suppressExplicitlyRemovedHistory(tx, artifactIds),
+    await suppressExplicitlyRemovedHistory(tx, artifactIds, true),
   );
   const remaining = artifactIds.filter(id => !removed.has(id));
   if (!remaining.length) return removed;
