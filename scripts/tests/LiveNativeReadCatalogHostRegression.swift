@@ -1,6 +1,6 @@
 import Foundation
 
-/// The v4 conversation read catalog: exact order, attestation, admission,
+/// The v4 conversation catalog: exact order, attestation, admission,
 /// arguments and result shape. V3 never reaches a read.
 @MainActor
 extension LiveNativeToolRegistryHostRegression {
@@ -11,7 +11,7 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(LiveCommonToolCatalog.v3.names == ["local-health-context"], "v3 stays health only")
         let names = ["local-health-context", "local-personal-records", "local-reviewed-memory", "local-medical-documents",
                      "local-generated-artifacts", "local-conversation-artifacts", "local-research-artifacts",
-                     "artifact-personal-source", "artifact-reviewed-memory-source", "local-saved-recording-transcript"]
+                     "artifact-personal-source", "artifact-reviewed-memory-source", "local-saved-recording-transcript"] + saveNames
         precondition(v4.names == names, "generated v4 catalog order")
         precondition(v4.attests(v4.descriptors), "exact v4 descriptors attest")
         var changed = v4.descriptors

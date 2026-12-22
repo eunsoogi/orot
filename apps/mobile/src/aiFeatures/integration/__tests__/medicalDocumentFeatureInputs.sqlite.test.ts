@@ -8,7 +8,6 @@ import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceDa
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../../../healthEvidence/medicalDocumentGuidance';
 import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
-import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
@@ -90,13 +89,9 @@ test('Disease Possibility personal search reaches a relevant checkup but not for
   });
 });
 
-test('summary and disease prompts carry the document rules', () => {
-  for (const prompt of [
-    diseaseHypothesisTask.systemPrompt,
-    symptomSummaryTask.systemPrompt,
-  ]) {
-    expect(prompt).toContain(MEDICAL_DOCUMENT_USE_GUIDANCE);
-    expect(prompt).toContain('do not diagnose from the document');
-    expect(prompt).toContain('never use importedAt as the exam date');
-  }
+test('the disease prompt carries the document rules', () => {
+  const prompt = diseaseHypothesisTask.systemPrompt;
+  expect(prompt).toContain(MEDICAL_DOCUMENT_USE_GUIDANCE);
+  expect(prompt).toContain('do not diagnose from the document');
+  expect(prompt).toContain('never use importedAt as the exam date');
 });

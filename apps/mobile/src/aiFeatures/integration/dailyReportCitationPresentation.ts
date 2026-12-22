@@ -53,10 +53,12 @@ export async function dailyReportCitationPresentation(
       if (signal.aborted) return undefined;
       if (!rowsByIndex.has(index)) {
         const read = await registry.readSource(sources[index]!, signal);
-        if (read.status !== 'available') return undefined;
+        // A removed or edited record keeps its own link, outside a statistic.
+        if (read.status === 'unavailable') return undefined;
         rowsByIndex.set(
           index,
-          read.document.sourceKind === 'personal_record' &&
+          read.status === 'available' &&
+            read.document.sourceKind === 'personal_record' &&
             read.document.records.length === 1
             ? (read.document.records[0] ?? null)
             : null,

@@ -10,6 +10,8 @@ import {
 /** The request fields both the text and the voice utterance observers carry;
  * structural so neither route's observer type is imported here. */
 type RequestObserver = ConversationToolContext & {
+  /** Set only while a call saves one stored original. */
+  readonly liveSaveCurrent?: () => boolean;
   readonly selectedRecordingTranscript?: unknown;
 };
 
@@ -41,6 +43,7 @@ export type ConversationSaveTargetFact = Exclude<
   | ReadTargets[number]
   | 'finalized-user-request'
   | 'user-authored-request'
+  | 'generated-save-request'
   | 'recording-in-request'
 >;
 
@@ -76,10 +79,13 @@ export function describeConversationToolRequest(input: {
   const own =
     observer?.inputOrigin === 'composer' &&
     !observer.selectedRecordingTranscript;
+  // A call that saves a stored original carries no finalized words.
+  const storedTarget = observer?.liveSaveCurrent;
   const facts: Partial<Record<ConversationRequestContent, unknown>> = {
     ...input.saveTargets,
-    'finalized-user-request': true,
+    'finalized-user-request': !storedTarget,
     'user-authored-request': own,
+    'generated-save-request': storedTarget ? storedTarget() : own,
     'recording-in-request':
       input.savedRecordings &&
       !input.literatureOnly &&
@@ -87,7 +93,7 @@ export function describeConversationToolRequest(input: {
       !observer?.selectedRecordingTranscript,
   };
   return {
-    feature: 'conversation',
+    feature: storedTarget ? 'voice-call' : 'conversation',
     model: {
       toolCalling: selected?.provider.capabilities.toolCalling === true,
       onDevice: selected !== undefined && isOnDeviceAppDataSelection(selected),

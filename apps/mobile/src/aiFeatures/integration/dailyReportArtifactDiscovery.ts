@@ -8,8 +8,35 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { dailyMealNutritionDisplayOnly } from './dailyReportMealNutrition';
 import { dailyReportArtifactTitle } from './savedSummaryMetadata';
 import { fingerprint, stableJson } from './evidenceUtils';
+import { openSavedRecordSource } from './openSavedRecordSource';
+import { readRetainedRecordSource } from './readRetainedRecordSource';
 import { restoreRetainedSources } from './restoreRetainedSources';
+import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
+
+function savedRecordLinks(
+  sources: readonly SavedRecordSummarySource[],
+  {
+    registry,
+    data,
+  }: { registry: LocalEvidenceReferenceRegistry; data: AiFeatureLocalData },
+) {
+  return new Map(
+    sources.map(source => {
+      const readSource = (signal: AbortSignal) =>
+        readRetainedRecordSource(source, data, signal, false);
+      const link = registry.add({
+        reference: source.reference,
+        content: '',
+        readSource,
+        validate: async signal =>
+          (await readSource(signal)).status === 'available',
+        openSaved: signal => openSavedRecordSource(source, data, signal),
+      });
+      return [stableJson(source.reference), referenceOnly(link)];
+    }),
+  );
+}
 
 /** Read only the active, current revision; old runs never become search results. */
 export async function readDailyReportArtifact(input: {
@@ -61,11 +88,11 @@ export async function readDailyReportArtifact(input: {
     },
     records: [{ kind: item.kind, id: item.localId, revision: item.revision }],
   }));
-  const restored = await restoreRetainedSources(
-    sources,
-    input.registry,
-    input.data,
-  );
+  // A report that outlived a cited record is only read for a tapped link: each
+  // link opens its record as it is now, and only a removed one is missing.
+  const restored = saved.recordRemoved
+    ? { mapping: savedRecordLinks(sources, input), sourceChanged: false }
+    : await restoreRetainedSources(sources, input.registry, input.data);
   if (restored.sourceChanged || input.signal?.aborted) return null;
   const bySource = new Map(
     saved.lineage.map((item, index) => [

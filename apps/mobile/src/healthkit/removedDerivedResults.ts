@@ -31,8 +31,9 @@ type Snapshot =
   { runs: Set<string> | undefined; mark: number | undefined } | undefined;
 
 /** Storage triggers remove Summary runs and saved reports (with research
- * results and every report derived from them) when a cited or counted row
- * is deleted, edited, or newly added inside a saved period. Inside one
+ * results and every report derived from them) when a reviewed memory or AI
+ * result that they cite goes. A cited record removes only research results and
+ * what they support; other saved reports outlive it. Inside one
  * commit, snapshot both before its first record write and compare after.
  * `summaryIds` and `artifactIds` are undefined (unknown) when SQL is
  * unavailable or a read failed. The existing HealthKit mode rechecks a table

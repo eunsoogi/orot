@@ -61,15 +61,10 @@ export function permitsRegisteredLiveTool(
   };
 }
 
-/** Overlay app IDs only after registration was matched to the prepared tools. */
-export function ownedLiveTurnCatalog(
-  prepared: readonly Definition[],
-  registered: Registration,
-) {
-  return prepared.map((tool, index) => ({
-    ...registered[index]!,
-    canonicalId: tool.id,
-  }));
+/** The whole registered catalog under its app IDs, for native attestation. The
+ * caller matches the registration to its own prepared tools first. */
+export function ownedLiveTurnCatalog(registered: Registration) {
+  return registered.map(tool => ({ ...tool, canonicalId: tool.name }));
 }
 
 export function canonicalLiveCommonRegistration(

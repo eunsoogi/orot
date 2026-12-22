@@ -17,6 +17,7 @@ import {
   reviewedMemoryFollowsSymptom,
   visiblePeriodSummarySources,
 } from './symptomSummaryQuarantine';
+import { retireTriggerDefinitions } from './triggerDefinition';
 import {
   currentDailySummary,
   summaryBody,
@@ -24,8 +25,8 @@ import {
   summaryPresentation,
 } from '../generatedReports/summaryCatalogProjection';
 
-export const recentSummaryTable = 'recent_summary_catalog_v4';
-export const recentSummaryFill = 'recent_summary_catalog_fill_v4';
+export const recentSummaryTable = 'recent_summary_catalog_v5';
+export const recentSummaryFill = 'recent_summary_catalog_fill_v5';
 const columns =
   'id,created_at,rank,presentation,body_ok,history_ok,reviewed_ok';
 const validClock =
@@ -122,12 +123,11 @@ const index: RecentCatalogIndex = {
           WHERE record_kind='reviewed_memory' AND record_id=${memory}`,
       },
     },
-    // Denial only: reverse only the existing exact typed source edge, never
-    // infer uncited inputs or materialize any protected access decision.
+    // Reverse only the existing exact typed source edge, never infer uncited
+    // inputs. The refresh keeps or drops each row by the denials above.
     {
       table: 'legacy_symptom_deleted',
       id: 'id',
-      denyOnInsert: true,
       target: {
         column: 'id',
         source: 'r.id',
@@ -152,7 +152,23 @@ export async function installRecentSummaryIndex(tx: SqlExecutor) {
   const { rows } = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('symptom_summary_runs','summary_period_policy','daily_report_revisions','daily_report_heads','legacy_symptom_deleted','symptom_summary_sources','symptom_summary_periods','symptom_entries','agent_memory_records')",
   );
-  if (rows.length === 9) await installRecentCatalogIndex(tx, index);
+  if (rows.length !== 9) return;
+  await retirePriorIndex(tx);
+  await installRecentCatalogIndex(tx, index);
+}
+
+/** An earlier build's index denied results that cite a deleted symptom. It is
+ * only a cache of row metadata, so its writers and rows go once. */
+async function retirePriorIndex(tx: SqlExecutor) {
+  const prior = (name: string) => name.replace('_v5', '_v4');
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+    [prior(recentSummaryTable)],
+  );
+  if (!rows.length) return;
+  await retireTriggerDefinitions(tx, recentSummaryTriggers.map(prior));
+  for (const table of [recentSummaryTable, recentSummaryFill])
+    await tx.execute(`DROP TABLE IF EXISTS ${prior(table)}`);
 }
 export const advanceRecentSummaryIndex = (
   tx: SqlExecutor,

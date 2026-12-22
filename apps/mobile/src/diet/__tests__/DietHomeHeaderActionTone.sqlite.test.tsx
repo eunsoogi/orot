@@ -101,6 +101,7 @@ test('header Add and Share stay neutral, and only Delete has the warning tone in
   expect(remove()).toBeDisabled();
   expect(tones()).toEqual(selectionTones);
   const before = placement();
+  expect(before.buttons.map(([id]) => id)).toEqual(Object.keys(selectionTones));
   for (const [, style] of before.buttons)
     expect(style).toMatchObject({ width: 44, height: 44 });
 

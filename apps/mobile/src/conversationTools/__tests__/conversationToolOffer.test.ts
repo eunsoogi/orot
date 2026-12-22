@@ -32,11 +32,13 @@ const reads =
   'health records memory documents summaries conversations research recordSource memorySource recordingTranscript';
 // A shortcut names no recording, and a picked one is read by its own route.
 const unnamed = reads.replace(' recordingTranscript', '');
+const saves = 'answer dailyReport possibilities healthSummary visitQuestions';
 const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 
 // What the merge base offered for prepared synthetic requests, as copy keys
 // in declaration order. #3938 moves where the decision is made, not the
-// result: a change here changes what a text or voice request is offered.
+// result: a change here changes what a text or voice request is offered. A call
+// registers the saves of a stored original before any request.
 // prettier-ignore
 const mainOffers: Record<string, string> = {
   'composer plain': composer,
@@ -55,10 +57,10 @@ const mainOffers: Record<string, string> = {
   'shortcut plain': `${unnamed} statedMemory`,
   'app-finalized voice utterance': `${reads} statedMemory currentStatement answer dailyReport`,
   'voice v3 call': 'health',
-  'voice v4 call': reads,
-  'voice v5 call without search consent': reads,
-  'voice v5 call with web search consent': `${reads} web`,
-  'voice v5 call with both search consents': `${reads} web literature`,
+  'voice v4 call': `${reads} ${saves}`,
+  'voice v5 call without search consent': `${reads} ${saves}`,
+  'voice v5 call with web search consent': `${reads} web ${saves}`,
+  'voice v5 call with both search consents': `${reads} web literature ${saves}`,
   'voice call bound reads': reads,
   'voice call bound reads with a composer-like observer': reads,
 };
@@ -137,8 +139,9 @@ test('the feature never changes the result; only request facts do', () => {
     feature: 'voice-call',
   });
   expect(voice.offered).toEqual(offerConversationTools(everything).offered);
-  // A voice call registers before any request, so it lacks every save target.
-  // The user names a recording while the call runs, so that read is offered.
+  // A voice call registers before any request, so it lacks every fact about
+  // the user's words. The user names a recording, and a save resolves its
+  // stored original, while the call runs, so both are offered.
   const call = offerConversationTools(voiceCallToolRequest());
   const lacking = call.excluded.filter(
     item => item.reason === 'request-lacks-target',
@@ -154,11 +157,6 @@ test('the feature never changes the result; only request facts do', () => {
     'statedMemory',
     'priorStatement',
     'currentStatement',
-    'answer',
-    'dailyReport',
-    'possibilities',
-    'healthSummary',
-    'visitQuestions',
   ]);
   // Search consent is read per recipient and never widened.
   expect(call.offers('public-web-search')).toBe(false);
@@ -207,7 +205,7 @@ test('a route cannot add a tool the declarations lack or the request misses', ()
   expect(
     offer.select([
       { id: 'route-only-search' },
-      { id: 'remember-daily-report' },
+      { id: 'remember-current-user-statement' },
     ]),
   ).toEqual([]);
 });
