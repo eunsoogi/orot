@@ -1,4 +1,7 @@
-import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
+import {
+  singleSuggestionOutput,
+  suggestionOutput,
+} from '../testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
@@ -15,8 +18,8 @@ describe('visit-question response correction', () => {
     const acceptedText =
       '수면 패턴의 변화와 관련해 어떤 점을 관찰하고 기록하면 좋을까요?';
     const { provider, requests } = makeProvider([
-      suggestionOutput(rejectedText),
-      suggestionOutput(acceptedText),
+      singleSuggestionOutput(rejectedText),
+      singleSuggestionOutput(acceptedText),
     ]);
     const { selection, option } = selectedOption(provider, 'on-device');
 
@@ -31,9 +34,14 @@ describe('visit-question response correction', () => {
     expect(result.questions[0]?.questionText).toBe(acceptedText);
     expect(requests).toHaveLength(2);
     const userMessages = (index: number) =>
-      requests[index]!.messages.filter(message => message.role === 'user');
+      requests[index]!.messages.flatMap(message =>
+        message.role === 'user' ? [message.content] : [],
+      );
     // The evidence and its citation list stay identical. The correction no longer offers tools.
-    expect(userMessages(1).slice(0, 2)).toEqual(userMessages(0).slice(0, 2));
+    expect(userMessages(1)[0]).toEqual(userMessages(0)[0]);
+    expect(userMessages(1)[1]).toEqual(
+      String(userMessages(0)[1]).replace(' Use native tools for evidence.', ''),
+    );
     expect(requests[1]?.tools).toBeUndefined();
     expect(JSON.stringify(userMessages(1).at(-1))).toContain(
       'Korean interrogative',
@@ -46,7 +54,7 @@ describe('visit-question response correction', () => {
       message => message.role === 'assistant',
     );
     expect(JSON.parse(previousAnswer!.content as string)).toEqual(
-      JSON.parse(suggestionOutput(rejectedText)),
+      JSON.parse(singleSuggestionOutput(rejectedText)),
     );
     expect(JSON.stringify(requests[1])).not.toContain('private-source-');
   });
@@ -54,8 +62,12 @@ describe('visit-question response correction', () => {
   it('stops after one correction when the regenerated response is still invalid', async () => {
     const prepared = preparedContext();
     const { provider, requests } = makeProvider([
-      suggestionOutput('수면 패턴의 변화를 더 구체적으로 확인해야 합니다.'),
-      suggestionOutput('수면 기록은 진료에서 더 구체적으로 확인해야 합니다.'),
+      singleSuggestionOutput(
+        '수면 패턴의 변화를 더 구체적으로 확인해야 합니다.',
+      ),
+      singleSuggestionOutput(
+        '수면 기록은 진료에서 더 구체적으로 확인해야 합니다.',
+      ),
     ]);
     const { selection, option } = selectedOption(provider, 'on-device');
 
@@ -78,8 +90,9 @@ describe('visit-question response correction', () => {
     const finalResponse = JSON.parse(outputs[1]!) as {
       value: { questions: { questionText: string }[] };
     };
-    finalResponse.value.questions[0]!.questionText =
-      '수면 패턴의 변화를 더 구체적으로 확인해야 합니다.';
+    for (const question of finalResponse.value.questions)
+      question.questionText =
+        '수면 패턴의 변화를 더 구체적으로 확인해야 합니다.';
     outputs[1] = JSON.stringify(finalResponse);
     outputs[2] = JSON.stringify(finalResponse);
     const { provider, requests } = makeProvider(outputs);
@@ -164,7 +177,9 @@ describe('visit-question response correction', () => {
     const controller = new AbortController();
     const { provider, requests } = makeProvider(
       [
-        suggestionOutput('수면 패턴의 변화를 더 구체적으로 확인해야 합니다.'),
+        singleSuggestionOutput(
+          '수면 패턴의 변화를 더 구체적으로 확인해야 합니다.',
+        ),
         suggestionOutput('수면 변화와 관련해 어떤 점을 관찰하면 좋을까요?'),
       ],
       (_request, callIndex) => {

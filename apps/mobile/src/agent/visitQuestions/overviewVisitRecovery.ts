@@ -8,7 +8,6 @@ import type {
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { visitQuestionPromptFor } from './compactVisitQuestionPrompt';
-import { withInlineVisitFormRecovery } from './visitEmbeddedResultCitations';
 
 const retryReason =
   'Overview Visit requires record-backed clinician questions.';
@@ -25,28 +24,8 @@ type VisitRecoveryInput = Readonly<{
   prepared?: { readonly overviewHealthContextTool?: EvidenceSearchTool };
 }>;
 
-/** Explicit false is the app-owned composer review. Standalone, Overview,
- * and legacy guided/PCC jobs keep their existing terminal contract. */
+/** Direct remote uses the existing approval and exact result policy. */
 export function createOverviewVisitRecovery(
-  input: VisitRecoveryInput,
-  remote: boolean,
-  provider?: LanguageModelProvider,
-) {
-  const recovery = selectVisitRecovery(input, remote, provider);
-  if (
-    input.directOverview !== false ||
-    (remote && provider?.capabilities.nativeVisitToolGuidance)
-  )
-    return recovery;
-  return {
-    ...recovery,
-    task: (task: ReturnType<typeof visitQuestionPromptFor>) =>
-      withInlineVisitFormRecovery(recovery.task(task)),
-  };
-}
-
-/** Direct remote uses the existing approval and exact legacy result policy. */
-function selectVisitRecovery(
   input: VisitRecoveryInput,
   remote: boolean,
   provider?: LanguageModelProvider,

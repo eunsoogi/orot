@@ -160,7 +160,7 @@ test.each(modes)(
           'task_quantity_value',
         );
         expect(JSON.stringify(requests[1]?.messages)).toContain(
-          'with no dates, measurements, counts, numeric values, or units in questionText or rationale',
+          'Omit the unsupported date, number or unit',
         );
         expect(JSON.stringify(requests[1]?.messages)).not.toContain(
           'exact envelope citation union',
@@ -179,7 +179,7 @@ test.each(modes)(
         const wire = JSON.stringify(request.messages);
         expect(wire).toContain('at least one distinct confirmed_fact');
         expect(wire).toContain(
-          'write questionText and rationale without numbers',
+          'Use an exact date or value with its full unit only if useful',
         );
         expect(wire).toContain(
           'one short, natural Korean question written in Hangul',

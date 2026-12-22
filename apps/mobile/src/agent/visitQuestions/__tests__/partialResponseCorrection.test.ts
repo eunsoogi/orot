@@ -24,7 +24,7 @@ const scenarios = [
   ['valid-optional-clarification', 'ready', 2, 64_000, true],
   ['foreign', 'rejected_output', 2, 64_000, true],
   ['unsafe', 'rejected_output', 2, 64_000, true],
-  ['unsupported-value', 'rejected_output', 3, 64_000, true],
+  ['unsupported-value', 'ready', 2, 64_000, true],
   ['stale', 'refresh_required', 2, 64_000, true],
   ['declined', 'consent_required', 0, 64_000, true],
 ] as const;
@@ -154,7 +154,15 @@ test.each(scenarios)(
       expect(JSON.stringify(finalRequest.input)).toContain('responseSchema');
     }
     expect(confirmConsent).toHaveBeenCalledTimes(2);
-    expect(result.questions).toHaveLength(3);
+    expect(result.questions).toHaveLength(mode === 'unsupported-value' ? 2 : 3);
+    if (mode === 'unsupported-value') {
+      expect(result.questions.map(question => question.questionText)).toEqual(
+        final.value.questions
+          .slice(1)
+          .map((question: { questionText: string }) => question.questionText),
+      );
+      expect(JSON.stringify(result.questions)).not.toContain('343 mmHg');
+    }
     for (const question of result.questions) {
       if (question.kind === 'clarification') {
         expect(mode).toBe('valid-optional-clarification');

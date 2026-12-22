@@ -6,7 +6,7 @@ import {
 } from './clarificationSelection';
 import { externalVisitQuestionResultSchema } from './taskPrompt';
 import type { VisitQuestionTaskResult } from './taskContract';
-import { recoverCorrectedVisitForm } from './recoverCorrectedVisitForm';
+import { recoverVisitQuestionSubset } from './recoverVisitQuestionSubset';
 
 /** Collect IDs, not references or facts. The runtime binds every ID to the
  * exact current evidence; clinical and question validators still own acceptance. */
@@ -100,11 +100,16 @@ export function withVisitResultCodec(
     correctionInstructionForInvalidEnvelope,
     correctionInstructionForInvalidResult,
   } = task;
+  const selectCitationIds = (value: unknown) =>
+    embeddedVisitCitationIds(value, selectedClarifications);
   return {
     ...task,
     systemPrompt: withoutRepeatedCitations(task.systemPrompt),
-    embeddedResultCitationIds: value =>
-      embeddedVisitCitationIds(value, selectedClarifications),
+    embeddedResultCitationIds: selectCitationIds,
+    recoverCorrectedSubset: recoverVisitQuestionSubset(
+      task.validateResult,
+      selectCitationIds,
+    ),
     ...(kind === 'api' && {
       acceptPartialEmbeddedCitationMirror: true,
       ...(selectedClarifications
@@ -135,13 +140,4 @@ export function withVisitResultCodec(
       },
     }),
   };
-}
-
-/** Preserve the chosen codec. Only known Visit wires expose their embedded citation binder. */
-export function withInlineVisitFormRecovery(
-  task: TaskResponderContract<VisitQuestionTaskResult>,
-) {
-  return task.embeddedResultCitationIds
-    ? { ...task, recoverCorrectedSubset: recoverCorrectedVisitForm }
-    : task;
 }

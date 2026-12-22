@@ -49,7 +49,7 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
     input?: TaskResponderInput,
   ): boolean;
   /** A typed task may prove a reduced result using only citations bound from the intact response.
-   * Used only after the existing correction returns the same recoverable task failure. */
+   * The subset is independently validated before correction or publication. */
   recoverCorrectedSubset?(
     value: JsonValue,
     input: TaskResponderInput,

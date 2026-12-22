@@ -25,7 +25,6 @@ export async function consumeResponderResponse<TResult>(
   input: TaskResponderInput,
   revised: boolean,
   correctionAttempted = false,
-  correctionMayRecover?: true,
 ): Promise<Partial<WorkflowState>> {
   if (context.signal.aborted) {
     context.outcome = context.timedOut()
@@ -172,7 +171,6 @@ export async function consumeResponderResponse<TResult>(
     input,
     bound,
     correctionAttempted,
-    correctionMayRecover,
   );
   if (!checked) return completeState();
   const { validation, citations } = checked;

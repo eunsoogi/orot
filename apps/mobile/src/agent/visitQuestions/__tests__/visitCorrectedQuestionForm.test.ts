@@ -52,7 +52,7 @@ describe.each(externalReportVendors)(
   '%s exact selected API Visit correction',
   vendor => {
     it.each(['omitted', 'strict-subset', 'complete'] as const)(
-      'keeps only the good item after one correction with a permitted %s mirror',
+      'keeps only the good item without another request with a permitted %s mirror',
       async mirror => {
         const prepared = preparedContext();
         const raw = answer(
@@ -96,8 +96,8 @@ describe.each(externalReportVendors)(
           consent: { authorize: outbound.authorize },
         });
         expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
-        expect(observations).toHaveLength(3);
-        expect(outbound.authorized).toHaveLength(3);
+        expect(observations).toHaveLength(2);
+        expect(outbound.authorized).toHaveLength(2);
         if (result.status !== 'ready') throw new Error(result.status);
         expect(result.questions.map(question => question.questionText)).toEqual(
           [good],
@@ -114,7 +114,7 @@ describe.each(['on-device', 'selected-context-remote'] as const)(
   '%s Visit correction authority',
   boundary => {
     const cases = [
-      ['repeated form', answer(mixed, [a, b]), 'ready', 3],
+      ['mixed form', answer(mixed, [a, b]), 'ready', 2],
       [
         'valid correction wins',
         answer(
@@ -161,8 +161,8 @@ describe.each(['on-device', 'selected-context-remote'] as const)(
           ],
           [a, b],
         ),
-        'rejected_output',
-        3,
+        'ready',
+        2,
       ],
       [
         'unsafe clinical content',
@@ -184,7 +184,9 @@ describe.each(['on-device', 'selected-context-remote'] as const)(
         prepared.supplementalEvidence,
       );
       const prior =
-        mode === 'valid correction wins' ? answer(mixed, [a, b]) : final;
+        mode === 'valid correction wins'
+          ? answer([[malformed, a]], [a])
+          : final;
       const { provider, requests } = makeProvider([read!, prior, final]);
       const { selection, option } = selectedOption(provider, boundary);
       const result = await runVisitQuestionWorkflow({
