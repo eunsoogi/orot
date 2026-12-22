@@ -46,6 +46,7 @@ export function textData() {
   return {
     ...localData([]).data,
     readHealthContext: noIO,
+    findSavedRecordings: noIO,
     summaryArtifactDiscovery: noIO,
     conversationArtifactDiscovery: noIO,
     researchArtifactDiscovery: noIO,
@@ -137,15 +138,6 @@ export const textRequests: Record<
     observer: composer(),
     search: true,
     literatureOnly: true,
-  },
-  'composer recording request': {
-    observer: composer({ recordingClarification: { stage: noIO } } as never),
-  },
-  'shortcut recording request': {
-    observer: composer({
-      inputOrigin: 'shortcut',
-      recordingClarification: { stage: noIO },
-    } as never),
   },
   'composer prior statement': { observer: composer(), priorStatement: true },
   'composer answer to save': {

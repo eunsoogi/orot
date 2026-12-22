@@ -11,7 +11,7 @@ import {
 } from './recordingSelectionRecipient';
 import type { SelectedLocalFile } from './selectedLocalFileTool';
 import { guardSelectedRecordingProvider } from './selectedRecordingProvider';
-import type { HoldRecordingTime } from './selectedRecordingTimestampProof';
+import type { HoldRecordingRevision } from './recordingRevisionHold';
 import { resolveConversationSelection } from './conversationVoiceSelection';
 
 /** Bind the selected source and originally authorized owner at native handoff. */
@@ -20,7 +20,7 @@ export function resolveSelectedAttachmentProvider(input: {
   readonly file?: SelectedLocalFile;
   readonly current: () => boolean;
   readonly selectedAi: RagConversationServiceDependencies['selectedAi'];
-  readonly holdTimestamp?: HoldRecordingTime;
+  readonly holdRevision?: HoldRecordingRevision;
   readonly needsConfirmation: boolean;
   readonly verifyParent: () => Promise<boolean>;
 }) {
@@ -29,7 +29,7 @@ export function resolveSelectedAttachmentProvider(input: {
     file,
     current,
     selectedAi,
-    holdTimestamp,
+    holdRevision,
     needsConfirmation,
     verifyParent,
   } = input;
@@ -46,7 +46,7 @@ export function resolveSelectedAttachmentProvider(input: {
       file?.protectedCurrent ?? currentRecordingProtection,
       () =>
         current() &&
-        ((!file && !holdTimestamp) ||
+        ((!file && !holdRevision) ||
           !isOnDeviceAppDataProvider(resolved.provider.id) ||
           resolved.onDeviceSelectionWitness?.isCurrent() === true),
       file
@@ -59,7 +59,7 @@ export function resolveSelectedAttachmentProvider(input: {
                   dispose() {},
                 }
               : undefined
-        : needsConfirmation && holdTimestamp
+        : needsConfirmation && holdRevision
           ? async () => {
               if (!(await verifyParent())) return;
               const latest = await selectedAi();
@@ -72,9 +72,9 @@ export function resolveSelectedAttachmentProvider(input: {
                 !current()
               )
                 return;
-              return holdTimestamp?.();
+              return holdRevision?.();
             }
-          : holdTimestamp,
+          : holdRevision,
     );
     return { ...resolved, provider, option: { ...resolved.option, provider } };
   });
