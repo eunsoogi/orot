@@ -54,6 +54,11 @@ const citedRecordGone = `CASE built.record_kind ${Object.entries({
   )
   .join(' ')} ELSE 0 END`;
 
+/** SQL condition: summary `id` is kept although a record it cites is gone. */
+export const summaryOutlivedRecord = (id: string) =>
+  `(${reportSourceEdited('generated_summary', id)} AND EXISTS (
+    SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = ${id} AND ${citedRecordGone}))`;
+
 /** SQL condition: summary `id` cites a record that was deleted, or was built on
  * another AI result or a memory that is out of date. Such a summary used to be
  * deleted, so it stays out of every catalog that a tool can search or read. */

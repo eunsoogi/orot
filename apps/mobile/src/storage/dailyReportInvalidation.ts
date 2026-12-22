@@ -1,4 +1,7 @@
-import { recordReportSourceEdits } from './savedReportSourceEdits';
+import {
+  recordReportSourceEdits,
+  summaryOutlivedRecord,
+} from './savedReportSourceEdits';
 import type { ManualHistoryRepository, SqlExecutor } from '@orot/storage';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import { assertRetainedRecordsCurrent } from './retainedRecordFreshness';
@@ -29,6 +32,18 @@ export async function dailyReportSourcesChanged(
       ? ('deleted' as const)
       : ('stale' as const);
   }
+}
+
+/** Whether the saved run is kept only because a record it cites is gone. */
+export async function dailyReportOutlivedRecord(
+  tx: SqlExecutor,
+  runId: string,
+) {
+  const { rows } = await tx.execute(
+    `SELECT 1 WHERE ${summaryOutlivedRecord('?1')}`,
+    [runId],
+  );
+  return rows.length > 0;
 }
 
 /** Preserve the distinction between a superseded run and a removed run on retry. */

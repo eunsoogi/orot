@@ -161,13 +161,16 @@ export function createSummaryArtifactDiscovery(input: {
     async read(id, signal, mode) {
       checkCancelled(signal);
       await input.storage.list();
-      if (await shownOnly(id)) return null;
       const daily = await input.database.execute(
         'SELECT run_id FROM daily_report_revisions WHERE run_id = ?',
         [id],
       );
-      if (daily.rows.length)
+      // A tapped link still lists the sources of a kept Daily Summary.
+      if (daily.rows.length && mode)
         return readDailyReportArtifact({ ...input, id, signal, mode });
+      if (await shownOnly(id)) return null;
+      if (daily.rows.length)
+        return readDailyReportArtifact({ ...input, id, signal });
       const saved = await input.storage.read(id);
       if (!saved) return null;
       // Older rows retained citations only; their uncited deleted inputs cannot be revalidated.

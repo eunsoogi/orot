@@ -63,6 +63,10 @@ test('retains possibilities, contrary sources and uncertainty after closing and 
       entry.kind,
       entry.record.id,
     );
-    expect(await store.read(value.id)).toBeNull();
+    // The saved text outlives its record and is marked as out of date.
+    expect(await store.readWithStatus(value.id)).toEqual({
+      summary: value,
+      sourceChanged: true,
+    });
   });
 });
