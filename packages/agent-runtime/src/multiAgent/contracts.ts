@@ -6,7 +6,7 @@ import type { TaskContractBase } from './taskContractBase';
 import type { EvidenceRestoration } from './evidenceRestoration';
 import type { TaskResultValidator } from './taskResultValidation';
 export type { TaskClarificationValue, TaskResultValidation } from './taskResultValidation';
-import type { MultiAgentPhase } from './actionContracts';
+import type { ToolsWithoutTargetOption } from './toolsWithoutTarget';
 export type { MultiAgentPhase } from './actionContracts';
 import type {
   JsonObject,
@@ -150,7 +150,7 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   validateResult: TaskResultValidator<TResult, TaskResponderInput>;
 }
 export interface MultiAgentWorkflowOptions<TResult = JsonValue>
-  extends EvidenceRestoration, LocalActionRecoveryLifecycle {
+  extends EvidenceRestoration, LocalActionRecoveryLifecycle, ToolsWithoutTargetOption {
   readonly execution: MultiAgentExecutionIdentity;
   readonly provider: LanguageModelProvider;
   /** Optional closed codes and content-free timings; excluded from task and checkpoint identity. */
@@ -199,7 +199,7 @@ export interface MultiAgentCheckpointState {
   readonly modelId: string;
   readonly allowedScope: AllowedEvidenceScope;
   readonly budget: MultiAgentBudget;
-  readonly phase: MultiAgentPhase;
+  readonly phase: import('./actionContracts').MultiAgentPhase;
   readonly modelCalls: number;
   readonly toolCalls: number;
   readonly researchCycles: number;

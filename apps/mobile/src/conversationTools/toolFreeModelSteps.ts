@@ -1,8 +1,9 @@
 /**
  * Model steps without an offered tool pool. An internal selector can use a
  * single private function as its output format. It cannot offer that function
- * to a Conversation turn. A feature that has not migrated yet is never a
- * helper just because the app supplied its whole input.
+ * to a Conversation turn. This is the only list of steps without tools: any
+ * other step that writes a feature's answer or result must offer the pool,
+ * even when the app supplied its whole input.
  */
 type OutputUse =
   | 'choose-next-step'
@@ -96,9 +97,3 @@ export const toolFreeModelSteps: readonly IntentionalStep[] = Object.freeze([
     decision: ownerDecision,
   },
 ]);
-
-/** Each owner removes its entry as the feature starts using tools. This
- * list may shrink only. */
-export const modelStepsAwaitingTools: readonly (ToolFreeStep & {
-  readonly issue: number;
-})[] = Object.freeze([]);

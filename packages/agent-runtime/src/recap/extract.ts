@@ -47,6 +47,8 @@ export interface RecapExtractionOptions {
   /** The shared tools the caller's builder offered this step (#3968). A tool
    * result can help read the transcript; every answer still quotes the chunk. */
   tools?: readonly EvidenceSearchTool[];
+  /** Offered tools with nothing to act on; a call gets the declared result. */
+  toolsWithoutTarget?: readonly import('../multiAgent/toolsWithoutTarget').ToolWithoutTarget[];
 }
 
 /** Consent is for exact outbound data only. Validated uncertainty is returned for automatic saving, without content approval. */
@@ -100,11 +102,15 @@ export async function extractTranscriptRecap(
   };
   let questions: RecapQuestionResult[] = [];
   const offered = options.tools ?? [];
+  const { toolsWithoutTarget = [] } = options;
   // Only a model that calls tools natively receives them. The definitions are
   // the shared ones, converted the same way as in every workflow request.
   const toolDefinitions =
     provider.capabilities.toolCalling === true
-      ? conversationToolDefinitionsForProvider(offered, provider.capabilities)
+      ? conversationToolDefinitionsForProvider(
+          [...offered, ...toolsWithoutTarget],
+          provider.capabilities,
+        )
       : [];
   let modelCalls = 0;
   // A short, per-extraction nonce binds each response to the snapshot held locally.
@@ -120,6 +126,7 @@ export async function extractTranscriptRecap(
     const remainingChunks = chunkCount - chunkIndex - 1;
     const turn: RecapToolTurn = recapToolTurn({
       tools: offered,
+      toolsWithoutTarget,
       definitions: toolDefinitions,
       execution,
       chunkIndex,

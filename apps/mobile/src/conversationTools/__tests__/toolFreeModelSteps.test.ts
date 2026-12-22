@@ -1,7 +1,4 @@
-import {
-  modelStepsAwaitingTools,
-  toolFreeModelSteps,
-} from '../toolFreeModelSteps';
+import * as stepLists from '../toolFreeModelSteps';
 import { maintainedSourceFiles } from '../../../test-support/maintainedSourceFiles';
 import { toolFreeStepSites } from '../../../test-support/toolFreeModelStepSources';
 
@@ -18,6 +15,7 @@ const { relative, resolve, dirname } = require('node:path') as {
   resolve(...paths: string[]): string;
 };
 
+const { toolFreeModelSteps } = stepLists;
 const repo = resolve(__dirname, '../../../../..');
 const mobile = 'apps/mobile/src/';
 const integration = mobile + 'aiFeatures/integration/';
@@ -38,10 +36,11 @@ function sources() {
 }
 
 test('every tool-free feature step is listed exactly once, with no stale entries', () => {
-  const listed = [...toolFreeModelSteps, ...modelStepsAwaitingTools];
-  const modules = listed.map(entry => entry.module);
+  const modules = toolFreeModelSteps.map(entry => entry.module);
   expect(new Set(modules).size).toBe(modules.length);
-  expect(new Set(listed.map(entry => entry.step)).size).toBe(listed.length);
+  expect(new Set(toolFreeModelSteps.map(entry => entry.step)).size).toBe(
+    toolFreeModelSteps.length,
+  );
   const actual = sources().flatMap(path => {
     const file = relative(repo, path);
     return toolFreeStepSites(file, readFileSync(path, 'utf8'), specifier => {
@@ -52,23 +51,20 @@ test('every tool-free feature step is listed exactly once, with no stale entries
   expect(actual.sort()).toEqual(modules.sort());
 });
 
-// A step may leave this list when it gains tools. New feature outputs
-// cannot opt out of the shared pool by registering another issue.
-const originalOwners = new Map([
-  [integration + 'healthPatternAnswerTask.ts', 3960],
-  [integration + 'healthPatternRecommendations.ts', 3960],
-  [mobile + 'agent/encounter/extraction.ts', 3968],
-  [runtime + 'recap/extract.ts', 3968],
-  [integration + 'sendConversationPhotoImage.ts', 3970],
-  [integration + 'sendConversationSelectedFile.ts', 3970],
-  [integration + 'dailyReportModel.ts', 3942],
-]);
+// These steps write a feature's answer or result and once ran without tools.
+// None of them may return as a helper.
+const featureResultModules = [
+  integration + 'healthPatternAnswerTask.ts',
+  integration + 'healthPatternRecommendations.ts',
+  mobile + 'agent/encounter/extraction.ts',
+  runtime + 'recap/extract.ts',
+  integration + 'sendConversationPhotoImage.ts',
+  integration + 'sendConversationSelectedFile.ts',
+  integration + 'dailyReportModel.ts',
+];
 
-test('the migration list can only shrink and each step retains its owner', () => {
-  for (const entry of modelStepsAwaitingTools) {
-    expect(Number.isInteger(entry.issue)).toBe(true);
-    expect(originalOwners.get(entry.module)).toBe(entry.issue);
-  }
+test('no second list lets a feature step run without tools', () => {
+  expect(Object.keys(stepLists)).toEqual(['toolFreeModelSteps']);
 });
 
 test('each internal step has a reviewed use for its output', () => {
@@ -96,7 +92,7 @@ test('each internal step has a reviewed use for its output', () => {
 test('only the two named user decisions allow a feature result without tools', () => {
   const exceptions = [];
   for (const helper of toolFreeModelSteps) {
-    expect(originalOwners.has(helper.module)).toBe(false);
+    expect(featureResultModules).not.toContain(helper.module);
     expect(helper.reason.trim()).not.toBe('');
     if (helper.use === 'owner-exception') {
       expect(helper.decision).toBe(

@@ -32,6 +32,8 @@ export interface ConversationMediaTools {
   ) => Promise<MediaSources>;
   readonly offer: ConversationToolOffer;
   readonly tools: readonly EvidenceSearchTool[];
+  /** Offered tools with nothing to act on in this turn. */
+  readonly toolsWithoutTarget?: MultiAgentWorkflowOptions['toolsWithoutTarget'];
   readonly execution: Execution['execution'];
   readonly consent: MultiAgentWorkflowOptions['consent'];
   readonly revalidateEvidence: Execution['revalidateEvidence'];
