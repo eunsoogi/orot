@@ -23,8 +23,7 @@ export function conversationWorkflowContext(
     !options.targetVisitEvidence &&
     !options.dailyReportEvidence?.length &&
     options.question === conversationIntentRequests.possibilities &&
-    execution?.remoteProcessing === false &&
-    execution.budget.contextProfile === 'analysis_8k' &&
+    execution?.budget.contextProfile === 'analysis_8k' &&
     execution.budget.contextWindowTokens === 4096 &&
     Number.isSafeInteger(providerWindow) &&
     Math.min(providerWindow, execution.budget.contextWindowTokens) === 4096 &&

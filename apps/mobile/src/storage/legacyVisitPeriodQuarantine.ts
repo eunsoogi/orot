@@ -11,8 +11,9 @@ import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../healthEvidence/healthContext/scope';
 
-/** Policy belongs to the exact persisted question, never to a caller-supplied period source. */
-async function setup(tx: SqlExecutor) {
+/** Policy belongs to the exact persisted question, never to a caller-supplied period source.
+ * Startup installs it so that checking the first question changes no schema. */
+export async function setupVisitPeriodPolicy(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS visit_period_policy (question_id TEXT NOT NULL, revision TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(question_id,revision))',
   );
@@ -29,7 +30,7 @@ export async function markCurrentVisitPeriod(
   tx: SqlExecutor,
   question: VisitQuestion,
 ) {
-  await setup(tx);
+  await setupVisitPeriodPolicy(tx);
   await tx.execute(
     "INSERT OR IGNORE INTO visit_period_policy VALUES (?,?,'current')",
     [question.id, fingerprint(question)],
@@ -42,7 +43,7 @@ export async function legacyVisitPeriodAvailable(
   tx: SqlExecutor,
   question: VisitQuestion,
 ) {
-  await setup(tx);
+  await setupVisitPeriodPolicy(tx);
   for (const source of question.healthContextSources ?? [])
     await appendVisitQuestionPeriod(tx, question.id, source);
   const revision = fingerprint(question);

@@ -237,8 +237,6 @@ export async function runVisitQuestionWorkflow(input: {
         result,
         aliases,
         prepared: input.prepared,
-        presetRequest: input.directOverview ? input.request : undefined,
-        remoteProcessing,
       }))
     );
   } catch (error) {
