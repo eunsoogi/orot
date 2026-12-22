@@ -7,7 +7,10 @@ import {
   type LiveStoredSave,
   type LiveStoredSaveResult,
 } from './runLiveStoredSave';
-import type { LiveConversation } from './liveGeneratedTargets';
+import {
+  newestStoredAnswer,
+  type LiveConversation,
+} from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
@@ -113,7 +116,9 @@ export function liveCommonConversationRun(
       subscribedPort = port;
       const attachOwner = {};
       active = attachOwner;
-      const saves = observeLiveCallSaves(callId);
+      const saves = observeLiveCallSaves(callId, () =>
+        newestStoredAnswer(conversation),
+      );
       let sessionId: string | undefined;
       const start = (turn: LiveCommonTurn, admitted?: () => void) => {
         if (

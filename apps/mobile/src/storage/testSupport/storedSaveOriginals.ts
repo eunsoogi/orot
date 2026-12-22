@@ -9,6 +9,7 @@ import {
   artifactId as visitId,
 } from '../../memory/testSupport/savedVisitQuestionFixture';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+import { conversationTreatmentOwnership } from '../../ragConversation/conversationTreatmentOwnership';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { visitQuestionsLinkMemoryDeviceOwner } from '../ordinaryConversationMemoryDeviceOwner';
@@ -191,9 +192,20 @@ export function displayedOriginal(original: StoredSaveOriginal) {
     draftEditRevision: 0,
     messages: original.messages,
   };
+  type Options = Parameters<typeof conversationTreatmentOwnership>;
+  const getSnapshot = () => ({ activeId: 1, sessions: [session] });
+  // Like the shipping retention, a first save gives a new conversation its lease.
+  const retention = {
+    activeLease: () => lease,
+    beginSession: async () => (lease ??= original.session),
+  };
   return {
     store: {
-      getSnapshot: () => ({ activeId: 1, sessions: [session] }),
+      getSnapshot,
+      treatment: conversationTreatmentOwnership(
+        { retention } as unknown as Options[0],
+        getSnapshot as unknown as Options[1],
+      ),
       photoDrafts: { get: () => ({ status: 'empty' }) },
       savedReportLease: () => lease,
       subscribe: () => () => {},

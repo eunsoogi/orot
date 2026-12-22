@@ -47,6 +47,29 @@ extension RealtimeVoiceLifecycleTests {
         }
     }
 
+    func testReadingAnOpenCallKeepsItsRecordAndItsEndingReceipt() async throws {
+        let audio = Audio(), socket = Socket()
+        var isForeground = true
+        let ownership = AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in })
+        let call = RealtimeVoiceCall(audio: audio, socket: socket, ownership: ownership,
+                                     permission: { $0(true) }, foreground: { isForeground }, emit: { _, _ in })
+        await opening(call, socket: socket, id: "live-1-1")
+        socket.received?(started())
+        XCTAssertNil(call.observedCaptions.observed("live-1-1"))
+        socket.received?(delta(1, "질문"))
+        isForeground = false
+        // The display never receives this answer, but the call's own record does.
+        socket.received?(delta(2, "  합성 ", user: false))
+        socket.received?(delta(3, "답변\n", user: false))
+        XCTAssertEqual(texts(call.observedCaptions.observed("live-1-1")), ["질문", "  합성 답변\n"])
+        XCTAssertNil(call.observedCaptions.observed("live-1-2"))
+        socket.received?(delta(4, "저장해 줘"))
+        XCTAssertEqual(texts(call.observedCaptions.observed("live-1-1"))?.count, 3)
+        try call.stop("live-1-1")
+        XCTAssertNil(call.observedCaptions.observed("live-1-1"))
+        XCTAssertEqual(texts(call.observedCaptions.take("live-1-1")), ["질문", "  합성 답변\n", "저장해 줘"])
+    }
+
     func testEveryCallEndingReturnsItsCaptionsOnce() async throws {
         for ending in ["graceful", "muted", "background", "failed", "retried"] {
             let audio = Audio(), socket = Socket()
