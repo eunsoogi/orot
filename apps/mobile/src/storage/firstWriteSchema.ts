@@ -29,7 +29,10 @@ import { setupLegacySymptomPending } from './legacySymptomPendingSchema';
 import { setupNonPeriodVisitMemoryAttestation } from './nonPeriodVisitMemoryAttestation';
 import { setupMemoryEnrollments } from './ordinaryConversationMemoryEnrollment';
 import { setupAuthoredVisitAnswerCapture } from './preserveAuthoredVisitAnswers';
-import { installRagEmbeddingSchema } from './ragEmbeddingDeletionStorage';
+import {
+  installRagEmbeddingIndexes,
+  installRagEmbeddingTables,
+} from './ragEmbeddingDeletionStorage';
 import { prepareVectorRevisions } from './ragVectorStoreRevision';
 import { setupSavedConversationPossibilities } from './savedConversationPossibilityReference';
 import { setupSavedVisitQuestionReferences } from './savedVisitQuestionReferences';
@@ -66,7 +69,8 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupNonPeriodVisitMemoryAttestation,
     setupUserStatementMemoryGuards,
     ensureStatementMemoryJobs,
-    installRagEmbeddingSchema,
+    installRagEmbeddingTables,
+    installRagEmbeddingIndexes,
     prepareVectorRevisions,
     // Conversation display, receipts and bookmarks.
     setupConversationActiveModel,

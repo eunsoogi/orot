@@ -15,7 +15,8 @@ import {
   assertRagEvidenceNotRemoved,
   clearRagEvidence,
   deleteRagEvidence,
-  installRagEmbeddingSchema,
+  installRagEmbeddingIndexes,
+  installRagEmbeddingTables,
   findRemovedRagEvidence,
   upsertRagEmbeddingSources,
 } from './ragEmbeddingDeletionStorage';
@@ -219,8 +220,8 @@ export class SqlCipherRagEmbeddingStorage implements LocalEmbeddingVectorStore {
 
   private async ensureSchema(): Promise<void> {
     if (!this.schemaReady) {
-      this.schemaReady = this.database
-        .transaction(installRagEmbeddingSchema)
+      this.schemaReady = installRagEmbeddingTables(this.database)
+        .then(() => this.database.transaction(installRagEmbeddingIndexes))
         .catch(error => {
           this.schemaReady = null;
           throw error;

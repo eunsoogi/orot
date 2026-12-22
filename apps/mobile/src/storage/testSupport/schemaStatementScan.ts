@@ -75,8 +75,11 @@ export function schemaStatements(path: string, source: string) {
         if (ts.isIdentifier(name) && initializer && isText(initializer))
           constants.set(name.text, initializer);
   const found: SchemaStatement[] = [];
-  const visit = (node: ts.Node) => {
-    if (!isText(node)) return ts.forEachChild(node, visit);
+  const visit = (node: ts.Node): void => {
+    if (!isText(node)) {
+      ts.forEachChild(node, visit);
+      return;
+    }
     const sql = text(node, constants);
     const starts = [...sql.matchAll(creation)];
     starts.forEach((start, index) => {
