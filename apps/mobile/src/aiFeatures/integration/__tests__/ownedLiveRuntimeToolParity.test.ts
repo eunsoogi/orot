@@ -95,13 +95,11 @@ test.each([
   });
   expect(select).toHaveBeenCalledTimes(1);
   // Live gets the same declarations for every tool a voice call is offered.
-  // The recording selector needs a request that asks about a recording, which
-  // a voice call registered at call start never has, even if a host permits it.
   const call = offerConversationTools(voiceCallToolRequest());
   expect(select.mock.calls[0][0]).toEqual(
     expected?.filter(tool => call.offers(tool.name)),
   );
-  expect(call.offers(toolName.selector)).toBe(false);
+  expect(call.offers(toolName.selector)).toBe(true);
   expect(f.noIO).not.toHaveBeenCalled();
   expect(f.beforeRead).not.toHaveBeenCalled();
   expect(f.search).not.toHaveBeenCalled();

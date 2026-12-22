@@ -9,7 +9,7 @@ import {
 } from './selectedLocalFileTool';
 import { selectedAttachmentTool } from './selectedAttachmentTool';
 import { selectedMaterialTool } from './selectedMaterialTool';
-import type { SelectedAttachment } from './selectedRecordingReply';
+import type { SelectedAttachment } from './isolateSelectedSourceTurn';
 
 /** The only reader a model may call in an attachment turn, plus the evidence
  * that is already in the first request for files and health records. */
