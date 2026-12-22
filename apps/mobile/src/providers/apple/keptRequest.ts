@@ -8,7 +8,7 @@ import {
   turnInput,
   type StandingInput,
 } from './keptInput';
-import { answerOrLookup, lookupRule } from './keptLookup';
+import { answerOrLookup, lookupRule, usefulTools } from './keptLookup';
 import {
   responseExample,
   responseFormatLines,
@@ -86,7 +86,9 @@ export function keptAnswer(
         ...wire,
         nativeResponseSchema: answerOrLookup(
           withoutUnused(schema, unusedReplyFields),
-          request.toolChoice === 'none' ? [] : wire.nativeTools,
+          request.toolChoice === 'none'
+            ? []
+            : usefulTools(wire.nativeTools, request.messages),
         ),
         // The prompt already has the lookup and its result as text.
         nativeToolCalls: [],

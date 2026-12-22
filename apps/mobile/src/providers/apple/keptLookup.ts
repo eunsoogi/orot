@@ -1,4 +1,5 @@
 import type {
+  LanguageModelRequest,
   LanguageModelResponse,
   ToolCall,
   ToolDefinition,
@@ -14,6 +15,32 @@ type NativeTools = AppleNativeRequest['nativeTools'];
  * argument schemas and the runtime's own validation stay the same. */
 export const lookupRule =
   'type: "result" or "lookup". Use "result" for greetings, thanks, feelings, plans, small talk and everything the current evidence already answers. Use "lookup" only when the question asks for records, measurements, medicines, schedules or publications that the current evidence does not hold: {"type":"lookup","tool":"<tool name>","arguments":{...}}. The app runs that tool and asks the same question again with its result. Never repeat a lookup that already returned, and never state such facts from memory.';
+
+/** Tools this turn may still use. The local model can repeat one lookup, with the
+ * same arguments and the same empty result, until the turn's budget is spent. A
+ * second identical call therefore ends that tool for the turn. Another call with
+ * other arguments, such as a corrected one, stays possible. */
+export function usefulTools(
+  tools: NativeTools,
+  messages: LanguageModelRequest['messages'],
+): NativeTools {
+  const calls = messages.flatMap(message =>
+    message.role === 'assistant'
+      ? (message.toolCalls ?? []).map(call => ({
+          name: call.name,
+          key: JSON.stringify([call.name, call.arguments]),
+        }))
+      : [],
+  );
+  const repeated = new Set(
+    calls
+      .filter(({ key }, index) =>
+        calls.slice(0, index).some(earlier => earlier.key === key),
+      )
+      .map(({ name }) => name),
+  );
+  return tools.filter(({ name }) => !repeated.has(name));
+}
 
 /** The answer schema, or one lookup with exactly one tool's arguments. */
 export function answerOrLookup(

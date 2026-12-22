@@ -88,6 +88,33 @@ test('looks evidence up in the same session, which then forgets it', async () =>
   expect(kept.read(3)).not.toContain('synthetic evidence');
 });
 
+test('a lookup repeated with the same arguments is not offered again', async () => {
+  const kept = await afterFirstTurn();
+  const ask = (...queries: string[]) => {
+    const request = conversationRequest([first], second.question);
+    const calls = queries.flatMap((query, index) => [
+      {
+        role: 'assistant' as const,
+        content: '',
+        toolCalls: [{ ...call, id: `${index}`, arguments: { query } }],
+      },
+      { role: 'tool' as const, toolCallId: `${index}`, result: { facts: [] } },
+    ]);
+    const messages = [...request.messages, ...calls];
+    return kept.send({ ...request, messages }, lookup);
+  };
+  await ask();
+  await ask('x');
+  await ask('x', 'corrected');
+  await ask('x', 'corrected', 'x');
+  const offered = kept.wires
+    .slice(1)
+    .map(wire => JSON.stringify(wire.nativeResponseSchema).includes(call.name));
+  expect(offered).toEqual([true, true, true, false]);
+  // The session itself is unchanged, so it still reuses what it has read.
+  expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
+});
+
 test('an answer the app stopped can still look its evidence up', async () => {
   const kept = await afterFirstTurn();
   const stopped = conversationRequest([first], second.question);
