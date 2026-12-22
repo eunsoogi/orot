@@ -92,9 +92,19 @@ enum NavigationActionTone {
     /// An unavailable action keeps its hue and only loses opacity; the button itself never changes.
     static func contentColor(for action: NavigationActionDescriptor, title: Bool = false) -> UIColor {
         let normal: UIColor = title && action.clearChrome ? .label : foregroundColor(for: action)
-        guard action.appearsUnavailable else { return normal }
         // White belongs to the prominent fill, which UIKit replaces while the button is disabled.
-        let base: UIColor = isProminent(action) && !action.clearChrome ? .label : normal
+        let whiteOnFill = action.appearsUnavailable && isProminent(action) && !action.clearChrome
+        return muted(whiteOnFill ? .label : normal, for: action)
+    }
+
+    /// Back, Home and the root tabs share the page actions' muted look. Only the accent marks
+    /// the selected tab here; its indicator is a separate view that never changes with this state.
+    static func navigationContentColor(for action: NavigationActionDescriptor) -> UIColor {
+        muted(action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label, for: action)
+    }
+
+    private static func muted(_ base: UIColor, for action: NavigationActionDescriptor) -> UIColor {
+        guard action.appearsUnavailable else { return base }
         let neutral = base == .label
         return UIColor { traits in
             let opacity = neutral && traits.accessibilityContrast != .high ? disabledNeutralOpacity : disabledTintedOpacity
