@@ -21,7 +21,6 @@ import type { ProviderSelectionStore } from '../src/providers/selection/types';
 import type { SelectedAiResolverOptions } from '../src/aiFeatures/integration/provider';
 import { homeAppointmentTimingFixture } from './homeAppointmentTimingFixture';
 import { homeConversationVisitFixture } from './homeConversationVisitFixture';
-import { prepareHomeFixture } from './homeFixtureSetup';
 import { overviewRecordings } from './overviewFixture';
 
 const settingsManager = NativeModules?.SettingsManager;
@@ -178,7 +177,10 @@ function MedicalAppointmentNavigationProbeEntry() {
   useEffect(() => {
     if (!homeAppointments.length) return;
     const setup = new AbortController();
-    prepareHomeFixture(setup.signal, setSeedState);
+    // Load storage only for the Home fixture; other cases keep it out of this entry.
+    import('./homeFixtureSetup')
+      .then(home => home.prepareHomeFixture(setup.signal, setSeedState))
+      .catch(() => setSeedState('failed; stage=module-load'));
     return () => setup.abort();
   }, []);
   // Test-only direct entry preserves legacy edit/guard coverage after removal of its public classification action.

@@ -149,10 +149,13 @@ test('an answer from an earlier build opens for display only', () =>
     },
   ));
 
-test('an answer whose parent result the person deleted is not brought back', () =>
+test('an answer whose parent result an earlier build removed is not brought back', () =>
   withSavedReports(
     async f => {
       await saveBuiltAnswer(f);
+      // An earlier build recorded no receipt with that removal.
+      await f.db.execute('DROP TRIGGER conversation_summary_removed');
+      await f.db.execute('DROP TRIGGER summary_generated_parent_removed');
       await f.db.execute(
         "DELETE FROM symptom_summary_runs WHERE id = 'health-summary'",
       );

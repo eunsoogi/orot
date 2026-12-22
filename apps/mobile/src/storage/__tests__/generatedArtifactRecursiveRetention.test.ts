@@ -26,7 +26,7 @@ test.each([
   [0, 'conversation-invalid'],
   [1, 'conversation-invalid'],
 ] as const)(
-  'recursive trigger setting %i removes descendants of %s',
+  'recursive trigger setting %i settles descendants of %s',
   async (recursive, root) => {
     await withMigratedDatabase(async connection => {
       await connection.database.execute(
@@ -66,7 +66,8 @@ test.each([
         revalidateEvidence: async () => true,
       });
       const questionId = 'synthetic-question-1';
-      expect(await records.get('visit_question', questionId)).not.toBeNull();
+      const question = await records.get('visit_question', questionId);
+      expect(question).not.toBeNull();
       if (root === 'conversation')
         await conversations.deleteSession('parent-session');
       else if (root === 'summary-update')
@@ -94,6 +95,25 @@ test.each([
           'DELETE FROM symptom_summary_runs WHERE id = ?',
           ['child-summary'],
         );
+      if (root === 'conversation' || root === 'summary') {
+        // A deleted result leaves the whole chain as it was saved, closed to
+        // new use. These turns were never committed, so nothing can show them.
+        for (const id of [
+          ...(root === 'conversation' ? ['child-summary'] : []),
+          'grandchild-summary',
+          'third-summary',
+          'fourth-summary',
+        ])
+          expect(await summaries.readWithStatus(id)).toMatchObject({
+            sourceChanged: true,
+          });
+        expect(await records.get('visit_question', questionId)).toEqual(
+          question,
+        );
+        for (const id of ['second-turn', 'third-turn'])
+          expect(await conversations.read(id)).toBeNull();
+        return;
+      }
       if (root !== 'summary-update' && root !== 'summary-invalid')
         expect(await summaries.read('child-summary')).toBeNull();
       expect(await summaries.read('grandchild-summary')).toBeNull();
