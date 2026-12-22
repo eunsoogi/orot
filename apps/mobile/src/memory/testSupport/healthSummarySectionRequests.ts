@@ -69,10 +69,19 @@ export function replaceSelectionBeforeSection(
   authorize: ReturnType<typeof conversationModelConsent>['authorize'],
   sectionText: string,
 ) {
+  beforeSectionPermission(authorize, sectionText, replaceSelection);
+}
+
+/** Something changes after the request was classified, just before the app asks
+ * whether the text of the summary may be sent. */
+export function beforeSectionPermission(
+  authorize: ReturnType<typeof conversationModelConsent>['authorize'],
+  sectionText: string,
+  change: () => unknown,
+) {
   const permit = authorize.getMockImplementation()!;
   authorize.mockImplementation(async request => {
-    if (JSON.stringify(request.payload).includes(sectionText))
-      await replaceSelection();
+    if (JSON.stringify(request.payload).includes(sectionText)) await change();
     return permit(request);
   });
 }

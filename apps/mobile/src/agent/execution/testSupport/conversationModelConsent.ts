@@ -9,8 +9,9 @@ import { SETTINGS_CONSENT_CATALOG_VERSION } from '../settingsConsentCatalog';
 export function conversationModelConsent(
   model: { readonly providerId: string; readonly modelId: string },
   recipient: string,
-  covers: 'saved-results' | 'records-only' | 'nothing',
+  initial: 'saved-results' | 'records-only' | 'nothing',
 ) {
+  let covers = initial;
   const identity = {
     ...model,
     recipient,
@@ -43,5 +44,9 @@ export function conversationModelConsent(
     (request: OutboundProcessingRequest): ReturnType<typeof port.authorize> =>
       port.authorize(request),
   );
-  return { ...port, authorize };
+  /** The person turns the permission off in Settings. */
+  const withdraw = () => {
+    covers = 'nothing';
+  };
+  return { ...port, authorize, withdraw };
 }

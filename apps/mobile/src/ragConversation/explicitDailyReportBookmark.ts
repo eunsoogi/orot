@@ -25,12 +25,12 @@ type DailyTarget = Readonly<{
   date: string;
 }>;
 
-export function currentReportBookmarkOwner(owner: ReportBookmarkOwner) {
-  const { sessions, activeId } = owner.store.getSnapshot();
-  const session = sessions.find(row => row.id === owner.id);
-  return AppState.currentState === 'active' &&
-    (!owner.current || owner.current()) &&
-    owner.id === activeId &&
+/** The conversation the request was typed in, while it can still be saved from.
+ * Whether the app is in front does not matter here. */
+function selectedSession({ store, id }: ReportBookmarkOwner) {
+  const { sessions, activeId } = store.getSnapshot();
+  const session = sessions.find(row => row.id === id);
+  return id === activeId &&
     session &&
     !session.quarantined &&
     !session.restoring &&
@@ -41,10 +41,16 @@ export function currentReportBookmarkOwner(owner: ReportBookmarkOwner) {
     : undefined;
 }
 
-function candidates(owner: ReportBookmarkOwner) {
-  const session = currentReportBookmarkOwner(owner);
+/** A new request starts only from the conversation in front. */
+export function currentReportBookmarkOwner(owner: ReportBookmarkOwner) {
+  return AppState.currentState === 'active' &&
+    (!owner.current || owner.current())
+    ? selectedSession(owner)
+    : undefined;
+}
+
+function candidates(session: NonNullable<ReturnType<typeof selectedSession>>) {
   const targets = new Map<string, DailyTarget>();
-  if (!session) return [];
   for (const { row } of visibleSavedHistoryDisplay(session) ?? []) {
     if (row.kind === 'answer' && !row.partial && row.dailyReport)
       targets.set(row.dailyReport.runId, {
@@ -94,7 +100,7 @@ export function handleExplicitDailyReportBookmark(
   const session = currentReportBookmarkOwner(owner);
   if (!session || session.busy || session.preparingSend) return true;
   const lease = store.savedReportLease(id);
-  const selected = namedDaily ? candidates(owner) : [];
+  const selected = namedDaily ? candidates(session) : [];
   const adjacent = namedDaily ? undefined : latestReportArtifact(store, id);
   const possibility =
     !namedDaily &&
@@ -111,27 +117,20 @@ export function handleExplicitDailyReportBookmark(
       ),
     );
   const confirmation = new AbortController();
-  let asking = false;
   const capture = captureReportBookmarkOwner({
     store,
     sessionId: id,
     current: owner.current,
-    // The question stays on screen while the app is away, so its buttons
-    // still work after the return. Nothing is written in the meantime.
-    parkDisplay: () => asking,
+    // Leaving or locking the app changes neither the question on screen nor
+    // the report the person chose, so it never retires the request.
+    parkDisplay: () => true,
     onLost: () => confirmation.abort(),
   });
-  const confirmDaily = async () => {
-    asking = true;
-    try {
-      return await confirmHistorySave(
-        t('savedMemory.generatedReportDaily'),
-        confirmation.signal,
-      );
-    } finally {
-      asking = false;
-    }
-  };
+  const confirmDaily = () =>
+    confirmHistorySave(
+      t('savedMemory.generatedReportDaily'),
+      confirmation.signal,
+    );
   const save = async (target: {
     readonly artifactId: string;
     readonly kind?: 'daily-report' | 'conversation-possibility';
@@ -140,7 +139,7 @@ export function handleExplicitDailyReportBookmark(
     readonly picked?: true;
   }) => {
     const current = () => {
-      const active = currentReportBookmarkOwner(owner);
+      const active = selectedSession(owner);
       const now = store.savedReportLease(id);
       return Boolean(
         capture.current() &&
@@ -152,7 +151,7 @@ export function handleExplicitDailyReportBookmark(
         !active.preparingSend &&
         active.draft === originalDraft &&
         (target.runId
-          ? candidates(owner).some(
+          ? candidates(active).some(
               row =>
                 row.runId === target.runId &&
                 row.artifactId === target.artifactId,
