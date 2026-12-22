@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import {
   ConfirmActionSheetSurface,
   type ConfirmActionSheetAction,
+  type ConfirmActionSheetConfirmation,
 } from '../layout/ConfirmActionSheetSurface';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
@@ -13,6 +14,7 @@ import { NavigationAnchoredSheetGrabber } from '../navigation/NavigationSheetGra
 export function ConversationReferencePickerSheet({
   close,
   cancel,
+  confirm,
   dockTestID,
   windowTestID,
   visible = true,
@@ -21,6 +23,11 @@ export function ConversationReferencePickerSheet({
 }: {
   readonly close: () => void;
   readonly cancel: Pick<ConfirmActionSheetAction, 'id' | 'testID'>;
+  /** Only for pickers that attach several rows at once. */
+  readonly confirm?: ConfirmActionSheetAction & {
+    readonly disabled: boolean;
+    readonly onPress: () => void;
+  };
   readonly dockTestID: string;
   readonly windowTestID: string;
   readonly visible?: boolean;
@@ -41,6 +48,13 @@ export function ConversationReferencePickerSheet({
     active.current = false;
     close();
   }, [close]);
+  const confirmation: ConfirmActionSheetConfirmation = confirm
+    ? {
+        confirm,
+        confirmDisabled: confirm.disabled,
+        onConfirm: confirm.onPress,
+      }
+    : {};
   return (
     <NavigationModal
       visible={visible}
@@ -56,6 +70,7 @@ export function ConversationReferencePickerSheet({
         backgroundColor={appColors.surface}
         cancel={{ ...cancel, label: t('ragConversation.recording.close') }}
         onCancel={closeCurrent}
+        {...confirmation}
         dockTestID={dockTestID}
         windowTestID={windowTestID}
       >

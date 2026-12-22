@@ -22,6 +22,7 @@ import {
   readSelectedStaleArtifacts,
 } from './currentEvidenceChunks';
 import type { EvidenceRecordIdentity } from './currentEvidenceChunks';
+import { readSelectedHealthRecords } from './selectedHealthRecords';
 import { readDailyReportSnapshot } from './healthContext/dailyReportSnapshot';
 import {
   createHealthContextReader,
@@ -29,6 +30,15 @@ import {
 } from './healthContext/reader';
 
 export interface LocalEvidenceData {
+  /** Exact ticked rows; optional so other evidence owners need no new port. */
+  readonly readSelectedHealthRecords?: (
+    ...args: Parameters<typeof readSelectedHealthRecords> extends [
+      unknown,
+      ...infer A,
+    ]
+      ? A
+      : never
+  ) => ReturnType<typeof readSelectedHealthRecords>;
   readonly readTypedHeartRateEvidence?: ReturnType<
     typeof createTypedHeartRateEvidenceReader
   >;
@@ -139,6 +149,8 @@ export function createLocalEvidenceData(
   };
   return {
     manualHistory,
+    readSelectedHealthRecords: (selected, signal) =>
+      readSelectedHealthRecords(database, selected, signal),
     readTypedHeartRateEvidence: createTypedHeartRateEvidenceReader(database),
     readDailyReportSnapshot: (calendar, scope, signal) =>
       readDailyReportSnapshot(database, calendar, scope, signal),

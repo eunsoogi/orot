@@ -14,8 +14,15 @@ export function conversationAttachmentTrayHeight(compact: boolean) {
   return (compact ? thumbnail.compact : thumbnail.normal) + stripPadding;
 }
 
+const documentIcons = {
+  file: 'doc',
+  material: 'doc',
+  recording: 'waveform',
+  health: 'heart',
+} as const;
+
 export type ComposerDocumentAttachment = Readonly<{
-  kind: 'file' | 'material' | 'recording';
+  kind: keyof typeof documentIcons;
   title: string;
   removeLabel: string;
   onRemove: () => void;
@@ -53,7 +60,7 @@ export function ConversationAttachmentTray({
         >
           <View style={styles.metadata}>
             <AppSymbol
-              name={document.kind === 'recording' ? 'waveform' : 'doc'}
+              name={documentIcons[document.kind]}
               color={appColors.secondary}
               size={compact ? 15 : 20}
             />

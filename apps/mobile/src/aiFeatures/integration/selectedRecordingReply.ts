@@ -14,6 +14,31 @@ import type { RecordingClarificationReply } from '../../ragConversation/conversa
 import type { HoldRecordingTime } from './selectedRecordingTimestampProof';
 import { openSelectedRecordingTimeAdmission } from './selectedRecordingTimestampProof';
 
+export type SelectedAttachment = NonNullable<
+  RagConversationObserver[
+    | 'selectedRecordingTranscript'
+    | 'selectedMaterial'
+    | 'selectedLocalFile'
+    | 'selectedHealthRecords']
+>;
+
+/** One turn carries one explicit attachment, and only from a composer Send. */
+function selectedAttachment(
+  observer: RagConversationObserver | undefined,
+  ordinaryComposer: boolean,
+): SelectedAttachment | 'refused' | undefined {
+  const picked = [
+    observer?.selectedMaterial,
+    observer?.selectedLocalFile,
+    observer?.selectedHealthRecords,
+  ].filter(value => value !== undefined);
+  const recording = observer?.selectedRecordingTranscript;
+  if (!picked.length) return recording;
+  return picked.length > 1 || recording || !ordinaryComposer
+    ? 'refused'
+    : picked[0];
+}
+
 /** Open one locally matched recording only within the same attended send. */
 export async function bindSelectedRecordingReply(
   reply: RecordingClarificationReply,
@@ -88,19 +113,15 @@ export function isolateSelectedRecordingTurnWith(
   >[0],
 ): typeof ordinary {
   return async (question, previous, signal, observer, entry) => {
-    if (
-      (observer?.selectedMaterial || observer?.selectedLocalFile) &&
-      (observer.selectedRecordingTranscript ||
-        (observer.selectedMaterial && observer.selectedLocalFile) ||
-        observer.inputOrigin !== 'composer' ||
-        entry?.dailyReport ||
-        (entry && entry.intent !== 'conversation'))
-    )
+    const picked = selectedAttachment(
+      observer,
+      observer?.inputOrigin === 'composer' &&
+        !entry?.dailyReport &&
+        (!entry || entry.intent === 'conversation'),
+    );
+    if (picked === 'refused')
       return { status: 'failure', kind: 'validation_failed' };
-    let attachment =
-      observer?.selectedMaterial ??
-      observer?.selectedLocalFile ??
-      observer?.selectedRecordingTranscript;
+    let attachment = picked;
     const reply = recordingReply(observer, entry);
     if ((!attachment && !reply) || !observer)
       return ordinary(question, previous, signal, observer, entry);
