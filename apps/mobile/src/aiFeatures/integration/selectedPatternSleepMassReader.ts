@@ -12,7 +12,10 @@ import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
 import { projectSelectedPatternSleepEvidence } from './selectedPatternSleepNightReceipt';
 
 const notComparable = { status: 'non-comparable' } as const;
@@ -75,13 +78,7 @@ export function createSelectedPatternSleepMassReader(
     const { sleep, mass } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [
-        ...sleep.records,
-        ...mass.points.map(({ record }) => ({
-          kind: 'health_observation' as const,
-          record,
-        })),
-      ],
+      [...sleep.records, measuredRecords(...mass.points)],
       input,
     );
     if (!evidence) return notComparable;

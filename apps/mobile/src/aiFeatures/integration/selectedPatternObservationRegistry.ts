@@ -24,6 +24,12 @@ type Observed = Extract<
   { kind: 'health_observation' }
 >;
 
+/** The exact record behind each measured point. */
+export const measuredRecords = (
+  points: readonly Readonly<{ record: Observed['record'] }>[],
+): Observed[] =>
+  points.map(({ record }) => ({ kind: 'health_observation', record }));
+
 /** Issue stock local evidence aliases from already selected exact observations.
  * The current-chunk projection accepts only those original IDs on reproof. */
 export async function buildSelectedPatternRegistry(

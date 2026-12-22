@@ -1,15 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { compareTimestamps, type HealthObservation } from '@orot/domain';
-import {
-  localQueryTimestampKey,
-  parseRecord,
-  type SqlExecutor,
-} from '@orot/storage';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
+import type { HealthObservation } from '@orot/domain';
+import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import { workInTurns } from '../workInTurns';
 import { quantitySensorSourceSql } from './quantitySensorSourceSql';
 import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readSelectedPatternRecords } from './selectedPatternRecords';
 import { readSelectedHealthPatternStepDays } from './healthPatternStepAggregate';
 import { healthContextDays } from './window';
 import {
@@ -60,49 +55,21 @@ export async function readSelectedPatternStepOperand(
     selected.some(day => day.sensor !== sourceKey)
   )
     return;
-  const { rows } = await readSelectedEvidenceRows(
+  const records = await readSelectedPatternRecords(
     tx,
-    `SELECT r.id,r.effective_at,r.payload_json,${quantitySensorSourceSql} AS source_key FROM health_observations r
-     JOIN json_each(?) member ON member.value=r.id
-     WHERE ${currentEvidenceCondition('health_observation')}
-       AND length(CAST(r.payload_json AS BLOB))<=16384
-     ORDER BY r.id`,
-    [JSON.stringify(ids)],
+    ids,
     signal,
+    (record, row) =>
+      row.source_key === sourceKey &&
+      record.concept.toLowerCase() === 'step_count' &&
+      record.observationKind === 'measurement' &&
+      record.value.kind === 'quantity' &&
+      record.value.unit === 'count' &&
+      Number.isSafeInteger(record.value.amount) &&
+      record.value.amount >= 0,
+    `${quantitySensorSourceSql} AS source_key`,
   );
-  if (signal.aborted || rows.length !== ids.length) return;
-  const records = new Map<string, HealthObservation>();
-  const parsed = await workInTurns(
-    rows,
-    () => !signal.aborted,
-    row => {
-      if (
-        typeof row.id !== 'string' ||
-        !admitted.delete(row.id) ||
-        row.source_key !== sourceKey ||
-        typeof row.effective_at !== 'string' ||
-        typeof row.payload_json !== 'string'
-      )
-        return false;
-      const record = parseRecord(
-        'health_observation',
-        JSON.parse(row.payload_json),
-      );
-      if (
-        record.id !== row.id ||
-        compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
-        record.concept.toLowerCase() !== 'step_count' ||
-        record.observationKind !== 'measurement' ||
-        record.value.kind !== 'quantity' ||
-        record.value.unit !== 'count' ||
-        !Number.isSafeInteger(record.value.amount) ||
-        record.value.amount < 0
-      )
-        return false;
-      records.set(record.id, record);
-    },
-  );
-  if (!parsed) return;
+  if (!records) return;
   const days: Day[] = [];
   for (const day of selected) {
     const members = day.contributors?.map(id => records.get(id));

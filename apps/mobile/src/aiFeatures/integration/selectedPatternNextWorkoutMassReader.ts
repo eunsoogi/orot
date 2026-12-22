@@ -15,7 +15,10 @@ import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
 import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const notComparable = { status: 'non-comparable' } as const;
@@ -81,13 +84,7 @@ export function createSelectedPatternNextWorkoutMassReader(
     const { workout, mass } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [
-        ...workout.records,
-        ...mass.points.map(({ record }) => ({
-          kind: 'health_observation' as const,
-          record,
-        })),
-      ],
+      [...workout.records, measuredRecords(...mass.points)],
       input,
     );
     if (!evidence) return notComparable;

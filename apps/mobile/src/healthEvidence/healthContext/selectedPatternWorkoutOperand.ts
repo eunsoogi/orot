@@ -1,18 +1,13 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { compareTimestamps, type HealthObservation } from '@orot/domain';
-import {
-  localQueryTimestampKey,
-  parseRecord,
-  type SqlExecutor,
-} from '@orot/storage';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
+import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import { workInTurns } from '../workInTurns';
 import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from './healthPatternPairing';
 import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readSelectedPatternRecords } from './selectedPatternRecords';
 import {
   readPatternWorkoutProjection,
   type PatternWorkoutDay,
@@ -80,49 +75,20 @@ export async function readSelectedPatternWorkoutOperand(
     ids.length !== expected.size
   )
     return;
-  const { rows } = await readSelectedEvidenceRows(
+  const originals = await readSelectedPatternRecords(
     tx,
-    `SELECT r.id, r.effective_at, r.payload_json FROM health_observations r
-     JOIN json_each(?) member ON member.value = r.id
-     WHERE ${currentEvidenceCondition('health_observation')}
-       AND length(CAST(r.payload_json AS BLOB)) <= 16384
-     ORDER BY r.id`,
-    [JSON.stringify(ids)],
+    ids,
     signal,
+    record =>
+      !!record.endedAt &&
+      !!record.workout &&
+      record.concept === 'workout_duration' &&
+      record.value.kind === 'quantity' &&
+      record.value.unit === 'min' &&
+      record.provenance.source?.system === 'healthkit' &&
+      record.provenance.origin === 'imported',
   );
-  if (signal.aborted || rows.length !== ids.length) return;
-  const originals = new Map<string, HealthObservation>();
-  const parsed = await workInTurns(
-    rows,
-    () => !signal.aborted,
-    row => {
-      if (
-        typeof row.id !== 'string' ||
-        !expected.delete(row.id) ||
-        typeof row.effective_at !== 'string' ||
-        typeof row.payload_json !== 'string'
-      )
-        return false;
-      const record = parseRecord(
-        'health_observation',
-        JSON.parse(row.payload_json),
-      );
-      if (
-        record.id !== row.id ||
-        compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
-        !record.endedAt ||
-        !record.workout ||
-        record.concept !== 'workout_duration' ||
-        record.value.kind !== 'quantity' ||
-        record.value.unit !== 'min' ||
-        record.provenance.source?.system !== 'healthkit' ||
-        record.provenance.origin !== 'imported'
-      )
-        return false;
-      originals.set(record.id, record);
-    },
-  );
-  if (!parsed) return;
+  if (!originals) return;
   let sourceKey: string | undefined;
   const days: SelectedWorkoutOperand['days'][number][] = [];
   const complete = await workInTurns(

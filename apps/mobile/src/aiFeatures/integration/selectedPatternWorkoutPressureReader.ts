@@ -19,7 +19,10 @@ import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
 import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
@@ -118,13 +121,7 @@ export function createSelectedPatternWorkoutPressureReader(
     const { workout, sourceKey, matched } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [
-        ...workout.records,
-        ...matched.map(({ record }) => ({
-          kind: 'health_observation' as const,
-          record,
-        })),
-      ],
+      [...workout.records, measuredRecords(...matched)],
       input,
     );
     if (!evidence) return nonComparable;

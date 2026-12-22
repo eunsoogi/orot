@@ -1,15 +1,14 @@
 import { proveSelectedSleepStageDurations } from './healthPatternSleepStages';
 import { compareTimestamps, type HealthObservation } from '@orot/domain';
-import { parseRecord, type SqlExecutor } from '@orot/storage';
+import type { SqlExecutor } from '@orot/storage';
 import {
   overviewSleepStage,
   selectLatestSleepEpisode,
 } from '../../routes/overview/overviewSleepEpisode';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
 import { workInTurns } from '../workInTurns';
 import type { HealthPatternSeries } from './healthPatternPairing';
 import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readSelectedPatternRecords } from './selectedPatternRecords';
 import { readPatternSleepProjection } from './healthPatternSleepAggregate';
 import type { SleepNightScope } from './healthPatternSleepNights';
 import { healthContextDays, validateHealthContextWindow } from './window';
@@ -78,59 +77,29 @@ export async function readSelectedPatternSleepOperand(
     !candidates.every(episode => episode.lineage?.sourceKey === sourceKey)
   )
     return;
-  const { rows } = await readSelectedEvidenceRows(
-    tx,
-    `SELECT r.id, r.effective_at, r.payload_json FROM health_observations r
-     JOIN json_each(?) member ON member.value = r.id
-     WHERE ${currentEvidenceCondition('health_observation')}
-       AND length(CAST(r.payload_json AS BLOB)) <= 16384
-     ORDER BY r.id`,
-    [JSON.stringify(ids)],
-    signal,
-  );
-  if (signal.aborted || rows.length !== ids.length) return;
-  const byId = new Map<string, HealthObservation>();
-  const parsed = await workInTurns(
-    rows,
-    () => !signal.aborted,
-    row => {
-      if (
-        typeof row.id !== 'string' ||
-        !expected.delete(row.id) ||
-        typeof row.effective_at !== 'string' ||
-        typeof row.payload_json !== 'string'
-      )
-        return false;
-      const record = parseRecord(
-        'health_observation',
-        JSON.parse(row.payload_json),
-      );
-      const source = record.provenance.source;
-      if (
-        record.id !== row.id ||
-        compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
-        !record.endedAt ||
-        (record.observationKind !== 'other' &&
-          record.observationKind !== 'measurement') ||
-        (record.concept !== 'HKCategoryTypeIdentifierSleepAnalysis' &&
-          record.concept !== 'sleep') ||
-        record.value.kind !== 'text' ||
-        source?.system !== 'healthkit' ||
-        JSON.stringify([
-          source.sourceIdentifier ?? null,
-          source.productType ?? null,
-          source.device?.model ?? null,
-          source.device?.manufacturer ?? null,
-          record.provenance.origin,
-        ]) !== sourceKey
-      )
-        return false;
-      const stage = overviewSleepStage(record.value.text);
-      if (!stage || stage === 'awake') return false;
-      byId.set(record.id, record);
-    },
-  );
-  if (!parsed) return;
+  const byId = await readSelectedPatternRecords(tx, ids, signal, record => {
+    const source = record.provenance.source;
+    if (
+      !record.endedAt ||
+      (record.observationKind !== 'other' &&
+        record.observationKind !== 'measurement') ||
+      (record.concept !== 'HKCategoryTypeIdentifierSleepAnalysis' &&
+        record.concept !== 'sleep') ||
+      record.value.kind !== 'text' ||
+      source?.system !== 'healthkit' ||
+      JSON.stringify([
+        source.sourceIdentifier ?? null,
+        source.productType ?? null,
+        source.device?.model ?? null,
+        source.device?.manufacturer ?? null,
+        record.provenance.origin,
+      ]) !== sourceKey
+    )
+      return false;
+    const stage = overviewSleepStage(record.value.text);
+    return !!stage && stage !== 'awake';
+  });
+  if (!byId) return;
   const episodes: SelectedEpisode[] = [];
   const complete = await workInTurns(
     candidates,
