@@ -1,9 +1,9 @@
 import {
   parseArtifactView,
-  viewParameter,
   completeConversationArtifactView,
   rejectsGeneratedArtifactViewScope,
 } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import { bindGeneratedArtifactViewRequest } from './generatedArtifactViewRequest';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { readPreparedVisitToolSource } from './preparedVisitToolSource';

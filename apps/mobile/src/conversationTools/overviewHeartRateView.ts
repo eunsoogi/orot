@@ -1,6 +1,7 @@
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
-import { artifactViewCoverage, viewParameter } from './artifactViewBuilder';
+import { artifactViewCoverage } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import { appDataReads } from './appDataReads';
 import type { ConversationToolPreparationOwner } from './conversationToolContext';
 import {

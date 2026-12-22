@@ -1,10 +1,10 @@
 import {
   parseArtifactView,
-  viewParameter,
   artifactViewCoverage,
   generatedArtifactViewReference,
   rejectsGeneratedArtifactViewRequest,
 } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';

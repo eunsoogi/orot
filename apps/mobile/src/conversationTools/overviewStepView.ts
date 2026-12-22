@@ -1,8 +1,5 @@
-import {
-  parseArtifactView,
-  viewParameter,
-  artifactViewCoverage,
-} from './artifactViewBuilder';
+import { parseArtifactView, artifactViewCoverage } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import {
   isOverviewComparisonKind,
   overviewComparisonMetrics,

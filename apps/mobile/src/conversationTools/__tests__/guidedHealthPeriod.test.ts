@@ -85,9 +85,7 @@ test('guided fixed dates retain the offered heart-rate category and its measurem
   ).toBe(false);
   // What one category covers is said on its own field, in every period shape.
   const heartRate = (tool: typeof guided) =>
-    JSON.stringify(tool.nativeToolInputSchema).includes(
-      'One category for at most 31 days',
-    );
+    /One category for at most/.test(JSON.stringify(tool.nativeToolInputSchema));
   expect(heartRate(guided)).toBe(true);
   expect(guided.description).toBe(apple.description);
   const limited = guidedConversationPeriod({

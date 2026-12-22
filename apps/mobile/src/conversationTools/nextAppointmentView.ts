@@ -1,8 +1,5 @@
-import {
-  parseArtifactView,
-  viewParameter,
-  artifactViewBatch,
-} from './artifactViewBuilder';
+import { parseArtifactView, artifactViewBatch } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';

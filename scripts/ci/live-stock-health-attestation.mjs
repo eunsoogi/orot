@@ -51,6 +51,8 @@ function load(rootPath, file, dependencies = {}) {
   vm.runInNewContext(outputText, {
     exports,
     require(name) {
+      // Each stock declaration takes its description from the shared ones.
+      if (name === './conversationToolDeclarations') return load(rootPath, declarations);
       if (!Object.hasOwn(dependencies, name))
         throw new Error('Unexpected descriptor dependency: ' + name);
       return dependencies[name];
@@ -58,11 +60,6 @@ function load(rootPath, file, dependencies = {}) {
   });
   return exports;
 }
-
-/** The shared descriptions that each stock declaration takes its text from. */
-const described = (rootPath) => ({
-  './conversationToolDeclarations': load(rootPath, declarations),
-});
 
 /** A common-tools-v4 read: the wire declaration that a Jest drift
  * test proves equal to the stock Conversation tool. Parameters are wire form. */
@@ -72,11 +69,9 @@ function readEntry([id, sourceKind]) {
     sourceKind,
     execution: 'local_read_only',
     definition(rootPath) {
-      const declaration = load(
-        rootPath,
-        reads,
-        described(rootPath),
-      ).conversationReadDeclarations.find(({ name }) => name === id);
+      const declaration = load(rootPath, reads).conversationReadDeclarations.find(
+        ({ name }) => name === id,
+      );
       return (
         declaration && {
           id: declaration.name,
@@ -102,8 +97,7 @@ export const liveNativeCatalog = Object.freeze([
     execution: 'local_read_only',
     definition: (rootPath) =>
       load(rootPath, stock, {
-        ...described(rootPath),
-        './appDataReads': load(rootPath, catalog, described(rootPath)),
+        './appDataReads': load(rootPath, catalog),
         '../healthEvidence/healthContext/numericRequest': load(rootPath, numeric),
         '../healthEvidence/healthContext/types': load(rootPath, topics),
       }).healthContextToolDefinition('rag'),
@@ -159,7 +153,7 @@ export function liveReadCatalogBytes(rootPath) {
  * the text actions use. */
 export function liveSaveCatalogBytes(rootPath) {
   const { guidedSchema } = load(rootPath, guide);
-  const spoken = load(rootPath, statements, described(rootPath)).statementSaveDeclarations.map(
+  const spoken = load(rootPath, statements).statementSaveDeclarations.map(
     ({ name, description, inputSchema }) => ({
       name,
       description,
@@ -167,10 +161,7 @@ export function liveSaveCatalogBytes(rootPath) {
     }),
   );
   return Buffer.from(
-    sortedJson([
-      ...spoken,
-      ...load(rootPath, saves, described(rootPath)).generatedSaveDeclarations,
-    ]),
+    sortedJson([...spoken, ...load(rootPath, saves).generatedSaveDeclarations]),
     'utf8',
   );
 }
