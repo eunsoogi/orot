@@ -67,7 +67,7 @@ test('interrupted multi-batch backfill across all four index families resumes wi
       }
       // Reset fill markers to simulate pre-existing rows before backfill.
       for (const [table, fill] of [
-        ['recent_summary_catalog_v5', 'recent_summary_catalog_fill_v5'],
+        ['recent_summary_catalog_v6', 'recent_summary_catalog_fill_v6'],
         [
           'recent_conversation_catalog_v2',
           'recent_conversation_catalog_fill_v2',
