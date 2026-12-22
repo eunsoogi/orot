@@ -206,6 +206,8 @@ export type RagConversationObserver = Pick<
     readonly id: string;
     readonly question: string;
   }[];
+  /** Call-end markers in this conversation that have saved captions. */
+  readonly retainedVoiceCallIds?: readonly string[];
   readonly artifactContinuation?: ArtifactContinuation | null;
   readonly onArtifactContinuation?: (
     value: ArtifactContinuation | null,

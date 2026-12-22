@@ -22,7 +22,7 @@ import {
   conversationPreviewObserver,
   type createConversationRequestPreview,
 } from './conversationRequestPreview';
-import { retainedHistoryTurns } from './conversationHistoryPayload';
+import { retainedHistoryTurns, savedCalls } from './conversationHistoryPayload';
 import { requestIdentityObserver } from './conversationRequestIdentity';
 import type {
   ConversationSession,
@@ -237,6 +237,7 @@ export function liveConversationObservers(
       priorRetainedAnswerId: retainedHistory.at(-1)?.id,
     }),
     retainedHistory,
+    retainedVoiceCallIds: savedCalls(session.taskCards),
     ...requestIdentityObserver(owner.retention, retained, id),
     artifactContinuation: session.artifactContinuation ?? null,
     onArtifactContinuation(value) {

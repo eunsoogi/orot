@@ -71,10 +71,11 @@ function nativeOwnedVoice(
           : module.stopRealtimeCall(id),
       previous?.receive &&
         (result => {
-          const close =
-            live && graceful ? splitLiveVoiceClose(result, id) : undefined;
+          // Every ending returns the captions received so far, not only a
+          // confirmed close. The witness below still decides whether to save.
+          const close = live ? splitLiveVoiceClose(result, id) : undefined;
           const authorized = previous.captionsCurrent();
-          if (live && graceful)
+          if (live)
             traceVoiceCaptionClose(
               'bridge_packet',
               !close?.captions
