@@ -51,8 +51,10 @@ final class PageActionPlaces {
     func sample(_ name: String, landscape: Bool = false, until ready: (Sample) -> Bool) throws -> Sample {
         let deadline = Date(timeIntervalSinceNow: 20)
         var previous: Sample?
+        var window = CGRect.null
         while Date() < deadline {
             let current = try read()
+            window = current.window
             if current.landscape == landscape, current.frame(delete) != nil, ready(current) {
                 if let previous, Self.same(previous, current) {
                     samples.append((name, current))
@@ -65,7 +67,7 @@ final class PageActionPlaces {
             }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
-        XCTFail("The page actions did not settle in \(name): \(app.debugDescription)")
+        XCTFail("The page actions did not settle in \(name), window \(window.size), landscape wanted: \(landscape). \(app.debugDescription)")
         throw NSError(domain: "PageActionPlaces", code: 1)
     }
 
@@ -145,5 +147,68 @@ final class PageActionPlaces {
         attachment.name = "page-action-places"
         attachment.lifetime = .keepAlways
         testCase.add(attachment)
+    }
+}
+
+/// Opens an iPhone Duo and proves each layout by the window that the app really has.
+/// A new Simulator starts closed, and its outer display keeps a portrait window.
+@MainActor
+enum OpenDuoUITestConditions {
+    /// The outer display is 466 points wide and the inner display is 669 points wide.
+    static let innerShortSide: CGFloat = 650
+
+    /// Call before launch. The hinge and the orientation go back after the test.
+    static func open(testCase: XCTestCase) {
+        testCase.addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .portrait
+        // XCUIHinge is new in Xcode 27.3, the first release with this compiler.
+        #if compiler(>=6.4.4)
+            guard let hinge = XCUIDevice.shared.hinge else { return }
+            let original = hinge.angle
+            testCase.addTeardownBlock { @MainActor in XCUIDevice.shared.hinge?.angle = original }
+            hinge.angle = .pi
+        #endif
+    }
+
+    static func rotate(_ app: XCUIApplication, landscape: Bool) throws {
+        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+        try requireWindow(app, landscape: landscape)
+    }
+
+    /// Never accepts the hinge angle or the requested orientation in place of the window.
+    static func requireWindow(_ app: XCUIApplication, landscape: Bool) throws {
+        let deadline = Date(timeIntervalSinceNow: 20)
+        var window = CGSize.zero
+        repeat {
+            window = app.frame.size
+            if isInner(window), (window.width > window.height) == landscape {
+                return
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        } while Date() < deadline
+        let wanted = landscape ? "landscape" : "portrait"
+        let cause = isInner(window) ? "The Duo is open but its window did not rotate" : "The Duo is not open"
+        XCTFail("\(cause). Wanted a \(wanted) window with a short side of at least \(innerShortSide), got \(window). " +
+            "Requested orientation \(XCUIDevice.shared.orientation.rawValue), hinge: \(hingeState)")
+        throw NSError(domain: "OpenDuo", code: 1)
+    }
+
+    static func assertInnerWindows(_ places: PageActionPlaces) {
+        for (name, sample) in places.samples {
+            XCTAssertTrue(isInner(sample.window.size), "The Duo was not open in \(name): \(sample.window.size)")
+        }
+        XCTAssertEqual(Set(places.samples.map(\.sample.landscape)), [false, true], "Both layouts need a measured window")
+    }
+
+    private static func isInner(_ window: CGSize) -> Bool {
+        min(window.width, window.height) >= innerShortSide
+    }
+
+    private static var hingeState: String {
+        #if compiler(>=6.4.4)
+            XCUIDevice.shared.hinge.map { "\($0.angle) radians" } ?? "this device has no hinge"
+        #else
+            "this Xcode cannot open it, use Xcode 27.3 or later or an open Duo"
+        #endif
     }
 }

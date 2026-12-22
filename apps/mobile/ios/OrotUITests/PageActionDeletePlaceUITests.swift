@@ -37,25 +37,27 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
     func testDeleteKeepsItsPlaceOnDuoAcrossRotation() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        OpenDuoUITestConditions.open(testCase: self)
         defer { UITestConditions.terminateStandaloneApp(app) }
-        XCUIDevice.shared.orientation = .portrait
         let review = recording(app, launch: ["-OROT_PAGE_ACTIONS", "recording"])
+        try OpenDuoUITestConditions.requireWindow(app, landscape: false)
         try sampleReview(review, "loading", [])
         // The review stays loading through the rotation, so both layouts show 0, 1 and 2 actions.
-        XCUIDevice.shared.orientation = .landscapeLeft
+        try OpenDuoUITestConditions.rotate(app, landscape: true)
         try walkReview(review, loading: true, landscape: true)
-        XCUIDevice.shared.orientation = .portrait
+        try OpenDuoUITestConditions.rotate(app, landscape: false)
         try walkReview(review, loading: false)
         review.assertSteadyDelete(testCase: self)
+        OpenDuoUITestConditions.assertInnerWindows(review)
 
         let diet = try selectMeal(app)
         try toggleUndo(diet)
-        XCUIDevice.shared.orientation = .landscapeLeft
+        try OpenDuoUITestConditions.rotate(app, landscape: true)
         try toggleUndo(diet, landscape: true)
-        XCUIDevice.shared.orientation = .portrait
+        try OpenDuoUITestConditions.rotate(app, landscape: false)
         try sampleSelection(diet, "selection again", undo: false)
         diet.assertSteadyDelete(testCase: self)
+        OpenDuoUITestConditions.assertInnerWindows(diet)
     }
 
     /// Speech from the system service, apart from the tree order that the other tests read.
