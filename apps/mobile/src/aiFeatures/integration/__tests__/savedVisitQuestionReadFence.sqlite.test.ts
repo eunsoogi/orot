@@ -40,7 +40,7 @@ function segment(recordingSourceId: string): TranscriptEvidenceSegment {
   };
 }
 
-test('a transcript correction committed during a saved read withdraws the question it invalidated', async () => {
+test('a transcript correction committed during a read for new use withdraws the question it invalidated', async () => {
   await withMigratedDatabase(async opened => {
     const guarded = guardedNativeDatabase(opened.database);
     const records = bindTranscriptCorrectionVisibility(
@@ -55,6 +55,7 @@ test('a transcript correction committed during a saved read withdraws the questi
     let correct = true;
     const result = await loadSavedVisitQuestionState({
       appointmentId: 'a',
+      currentEvidenceOnly: true,
       registry: new LocalEvidenceReferenceRegistry(),
       sourceReader: createLocalHealthEvidenceRepository(opened.database),
       records: {
@@ -155,6 +156,7 @@ test.each([
       let reads = 0;
       const result = await loadSavedVisitQuestionState({
         appointmentId: 'a',
+        currentEvidenceOnly: true,
         registry: new LocalEvidenceReferenceRegistry(),
         sourceReader: createLocalHealthEvidenceRepository(opened.database),
         records: {

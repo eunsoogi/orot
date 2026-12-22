@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SELECTOR_SOURCES, resolveSelectorVersion } from '../mobile-selector-version.mjs';
 import {
   REQUIRED_QUALIFYING_PAIRED_RUNS,
   compareShadowWithAuthoritative,
@@ -123,9 +124,11 @@ test('incomplete shard comparisons are excluded and 200-run gate enforces zero m
   assert.equal(incompleteReport.comparisonStatus, 'incomplete');
   assert.equal(incompleteReport.qualifying, false);
 
+  const selectorVersion = resolveSelectorVersion();
   const cleanRun = (idx) => ({
     comparisonStatus: 'completed',
     qualifying: true,
+    selectorVersion,
     headSha: String(idx).padStart(40, '0'),
     falseNegatives: [],
   });
@@ -153,6 +156,7 @@ test('incomplete shard comparisons are excluded and 200-run gate enforces zero m
     {
       comparisonStatus: 'completed',
       qualifying: true,
+      selectorVersion,
       headSha: 'f'.repeat(40),
       falseNegatives: ['apps/mobile/src/seededMiss.test.ts'],
     },
@@ -162,4 +166,47 @@ test('incomplete shard comparisons are excluded and 200-run gate enforces zero m
   assert.equal(missResult.fullTestingRequired, true);
   assert.equal(missResult.reason, 'false-negative-detected');
   assert.equal(missResult.totalFalseNegatives, 1);
+});
+
+test('a changed selector starts a new sample without earlier clean runs or misses', () => {
+  const run = (selectorVersion, falseNegatives = []) => ({
+    comparisonStatus: 'completed',
+    qualifying: true,
+    headSha: 'a'.repeat(40),
+    falseNegatives,
+    ...(selectorVersion ? { selectorVersion } : {}),
+  });
+  const current = resolveSelectorVersion();
+  const earlier = [
+    ...Array.from({ length: REQUIRED_QUALIFYING_PAIRED_RUNS }, () => run('0'.repeat(64))),
+    // Reports from before versioning name no selector at all.
+    ...Array.from({ length: REQUIRED_QUALIFYING_PAIRED_RUNS }, () => run(null)),
+    run(null, ['apps/mobile/src/missed.test.ts']),
+  ];
+
+  const mixed = evaluatePilotReadiness([...earlier, run(current)]);
+  assert.equal(mixed.readyForSelection, false);
+  assert.equal(mixed.reason, 'insufficient-qualifying-runs');
+  assert.equal(mixed.completedRuns, 1);
+  assert.equal(mixed.excludedOtherSelectorCount, earlier.length);
+  assert.equal(evaluatePilotReadiness(earlier, { selectorVersion: null }).completedRuns, 0);
+
+  const miss = evaluatePilotReadiness([
+    ...Array.from({ length: REQUIRED_QUALIFYING_PAIRED_RUNS }, () => run(current)),
+    run(current, ['apps/mobile/src/missed.test.ts']),
+  ]);
+  assert.equal(miss.reason, 'false-negative-detected');
+});
+
+test('every selector source changes the version, and reports carry it', () => {
+  const original = resolveSelectorVersion(() => 'original');
+  for (const changed of SELECTOR_SOURCES) {
+    const version = resolveSelectorVersion((path) => (path === changed ? 'edited' : 'original'));
+    assert.notEqual(version, original, changed);
+  }
+  const report = compareShadowWithAuthoritative({
+    shadowPlan: { complete: true, selectorVersion: original, selectedTests: [] },
+    authoritativeResult: { complete: true, passedTests: [], failedTests: [], totalSuites: 1 },
+  });
+  assert.equal(report.selectorVersion, original);
 });

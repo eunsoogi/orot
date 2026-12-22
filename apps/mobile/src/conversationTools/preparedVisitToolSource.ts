@@ -81,6 +81,7 @@ export async function readPreparedVisitToolSource(input: {
         registry: boundRegistry,
         readHealthContext: data.readHealthContext,
         data,
+        currentEvidenceOnly: true,
       }),
   });
   if (!prepared || !ownerCurrent() || !(await confirm())) return;
