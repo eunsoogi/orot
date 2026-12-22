@@ -1,9 +1,12 @@
-import { MAX_RUNS_READ, mayContradict } from './main-check-health.mjs';
-import { evaluateMainHostRecovery } from './swift-host-recovery.mjs';
+import {
+  evaluateMainHostRecovery,
+  MAX_RUNS_READ,
+  mayContradict,
+  RUNS_READ_TOGETHER,
+} from './main-run-history.mjs';
 
 const SCHEMA_VERSION = 1;
 export const HEALTH_ARTIFACT = 'ci-mobile-selection-health';
-const RUNS_READ_TOGETHER = 4;
 const SELECTION_JOB = 'Select Unit Test scope';
 const MAIN_JOB = /^mobile_shard_\d+ \/ |\/ Mobile shadow selection pilot$/;
 

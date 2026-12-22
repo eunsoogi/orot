@@ -2,10 +2,15 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { listMainRuns, MAX_RUNS_READ } from './main-check-health.mjs';
-import { createGithubFetcher, gitIsAncestor } from './swift-host-recovery.mjs';
+import {
+  createGithubFetcher,
+  gitIsAncestor,
+  listMainRuns,
+  MAX_RUNS_READ,
+} from './main-run-history.mjs';
 
 const WORKFLOW = '.github/workflows/unit-test.yml';
+const MAIN_EVENTS = Object.freeze({ [WORKFLOW]: ['push', 'schedule', 'workflow_dispatch'] });
 const MAX_PASS_AGE_MS = 24 * 3600 * 1000;
 export const PASS_SCHEMA_VERSION = 1;
 
@@ -76,7 +81,8 @@ export function createEvidenceReader({
     return found ? download(run.id, name, file) : null;
   };
 
-  const mainRuns = () => listMainRuns('unit-test.yml', repository, readJson);
+  const mainRuns = async () =>
+    (await listMainRuns(WORKFLOW, MAIN_EVENTS, repository, readJson)).runs;
 
   return {
     artifact,

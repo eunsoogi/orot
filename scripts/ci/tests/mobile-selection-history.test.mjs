@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MAX_RUNS_READ } from '../main-check-health.mjs';
+import { MAX_RUNS_READ } from '../main-run-history.mjs';
 import { nextHealthState, readMainHistory } from '../mobile-selection-health.mjs';
 import { sha, testPath } from './mobile-selection-fixtures.mjs';
 import { decide, failing, hosted, mainRun, qualify } from './mobile-selection-hosted-fixture.mjs';

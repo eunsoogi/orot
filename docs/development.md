@@ -44,7 +44,7 @@ pnpm test:unit
 
 `pnpm format:write`는 검사 대상 파일을 정리합니다. 코드 표면과 제외 근거는 [코드 품질 검사 안내](code-quality.md)에 있습니다.
 
-macOS에서 배송 Swift 소스의 복약 용량 커서와 주입된 native tool lifecycle 단위 회귀를 실행합니다. CI에서는 별도 최상위 workflow가 아니라 `Unit Test`의 `Swift host regressions` macOS job으로 실행하며, Linux 선별 단계에서 입력 변경이 확인되면 단위·컴포넌트 검사와 병렬 실행합니다. PR은 기준 브랜치와의 공통 조상부터, main 푸시는 푸시 전후를 비교합니다. 야간·수동 Full `E2E Test`와 `Release`는 재사용 워크플로 `.github/workflows/ios-swift-host-regressions.yml`로 같은 전수 검사를 실행합니다. 선별 로그의 `Swift host regressions`에 실행 여부와 이유가 남습니다. 입력 목록이나 비교가 불확실하면 실행하며 수동 실행도 항상 전수 검사합니다. 신뢰된 `main` 실행에서 `Swift host regressions`가 실패하면 이후 `Unit Test` 선별은 `missed-failure-recovery` 이유로 자동으로 전수 검사를 복귀하며, 더 최근 신뢰된 `main` 실행이 해당 커밋 또는 후손 커밋에서 통과할 때까지 유지합니다(조회 불가 시 `recovery-check-unavailable`로 실행). 추가로 누락이 의심되면 저장소 변수 `OROT_FORCE_SWIFT_HOST`를 `true`로 설정해 이후 실행부터 전수 검사로 복귀합니다. 파일 보호 지원 여부 출력은 환경 진단이며 보호 검증 성공을 뜻하지 않습니다.
+macOS에서 배송 Swift 소스의 복약 용량 커서와 주입된 native tool lifecycle 단위 회귀를 실행합니다. CI에서는 별도 최상위 workflow가 아니라 `Unit Test`의 `Swift host regressions` macOS job으로 실행하며, Linux 선별 단계에서 입력 변경이 확인되면 단위·컴포넌트 검사와 병렬 실행합니다. PR은 기준 브랜치와의 공통 조상부터, main 푸시는 푸시 전후를 비교합니다. 야간·수동 Full `E2E Test`와 `Release`는 재사용 워크플로 `.github/workflows/ios-swift-host-regressions.yml`로 같은 전수 검사를 실행합니다. 선별 로그의 `Swift host regressions`에 실행 여부와 이유가 남습니다. 입력 목록이나 비교가 불확실하면 실행하며 수동 실행도 항상 전수 검사합니다. 신뢰된 `main` 실행에서 `Swift host regressions`가 실패하면 이후 `Unit Test` 선별은 `missed-failure-recovery` 이유로 자동으로 전수 검사를 복귀하며, 더 최근 신뢰된 `main` 실행이 해당 커밋 또는 후손 커밋에서 통과할 때까지 유지합니다(기록을 모두 확인하지 못하면 `recovery-check-unavailable`과 원인을 남기고 실행). 추가로 누락이 의심되면 저장소 변수 `OROT_FORCE_SWIFT_HOST`를 `true`로 설정해 이후 실행부터 전수 검사로 복귀합니다. 파일 보호 지원 여부 출력은 환경 진단이며 보호 검증 성공을 뜻하지 않습니다.
 
 ```sh
 scripts/tests/native-swift-regressions-host.sh
@@ -411,7 +411,7 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 - **항상 실행**: 새 테스트, 바뀐 테스트, 파일을 직접 읽는 테스트는 재사용하거나 건너뛰지 않습니다.
 - **수동 전환**: 저장소 변수 `OROT_FULL_MOBILE_TESTS`가 비어 있거나 `false`가 아니면 모든 PR이 전체를 실행합니다.
 
-`main` push와 매일 17:00 UTC 실행은 항상 전체 테스트를 실행하고, 이전 `main` 지도로 예측한 테스트와 결과를 비교합니다. 예측하지 못한 실패는 커밋과 테스트 이름을 `ci-mobile-selection-health`에 기록합니다. 이후 실행이 성공해도 기록은 이어지며, 자격 기록의 `corrections`에 해당 실패와 고친 근거를 적어야 풀립니다. 최근 `main` 실행 100건의 목록에서 최신 실행부터 읽으며, 최신 통과와 모순될 수 있는 실행을 모두 읽지 못하면 전체를 실행합니다. 이 기준은 [공용 main 기록 확인](../scripts/ci/main-check-health.mjs)과 같고, 모바일 테스트를 건너뛴 실행은 통과로 세지 않습니다. 기록이 끊기거나 `main`의 모바일 테스트가 실패한 상태에서도 전체를 실행합니다. `iOS Compile`도 같은 시각에 캐시와 이전 결과 없이 컴파일합니다.
+`main` push와 매일 17:00 UTC 실행은 항상 전체 테스트를 실행하고, 이전 `main` 지도로 예측한 테스트와 결과를 비교합니다. 예측하지 못한 실패는 커밋과 테스트 이름을 `ci-mobile-selection-health`에 기록합니다. 이후 실행이 성공해도 기록은 이어지며, 자격 기록의 `corrections`에 해당 실패와 고친 근거를 적어야 풀립니다. 최근 `main` 실행 100건의 목록에서 최신 실행부터 읽으며, 최신 통과와 모순될 수 있는 실행을 모두 읽지 못하면 전체를 실행합니다. 이 기준은 [공용 main 기록 확인](../scripts/ci/main-run-history.mjs)과 같고, 모바일 테스트를 건너뛴 실행은 통과로 세지 않습니다. 기록이 끊기거나 `main`의 모바일 테스트가 실패한 상태에서도 전체를 실행합니다. `iOS Compile`도 같은 시각에 캐시와 이전 결과 없이 컴파일합니다.
 
 수집된 비교는 다음 명령으로 확인합니다. 이 명령은 GitHub를 읽기만 하며 선택 실행을 켜지 않습니다.
 
