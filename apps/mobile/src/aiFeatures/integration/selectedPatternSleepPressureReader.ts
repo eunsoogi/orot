@@ -114,7 +114,7 @@ export function createSelectedPatternSleepPressureReader(
     const { sleep, pressure, points } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [...sleep.records, measuredRecords(...points)],
+      [...sleep.records, ...measuredRecords(points)],
       input,
     );
     if (!evidence) return nonComparable;

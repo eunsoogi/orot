@@ -121,7 +121,7 @@ export function createSelectedPatternWorkoutPressureReader(
     const { workout, sourceKey, matched } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [...workout.records, measuredRecords(...matched)],
+      [...workout.records, ...measuredRecords(matched)],
       input,
     );
     if (!evidence) return nonComparable;

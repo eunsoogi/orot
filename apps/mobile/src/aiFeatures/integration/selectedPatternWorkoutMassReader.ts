@@ -96,7 +96,7 @@ export function createSelectedPatternWorkoutMassReader(
     const { workout, mass } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [...workout.records, measuredRecords(...mass.points)],
+      [...workout.records, ...measuredRecords(mass.points)],
       input,
     );
     if (!evidence) return nonComparable;

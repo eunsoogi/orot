@@ -78,7 +78,7 @@ export function createSelectedPatternSleepMassReader(
     const { sleep, mass } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [...sleep.records, measuredRecords(...mass.points)],
+      [...sleep.records, ...measuredRecords(mass.points)],
       input,
     );
     if (!evidence) return notComparable;

@@ -110,7 +110,7 @@ export function createSelectedPatternStepsPressureReader(
     const { steps, pressure, points } = snapshot.value;
     const evidence = await buildSelectedPatternRegistry(
       database,
-      [...steps.records, measuredRecords(...points)],
+      [...steps.records, ...measuredRecords(points)],
       input,
     );
     if (!evidence) return nonComparable;
