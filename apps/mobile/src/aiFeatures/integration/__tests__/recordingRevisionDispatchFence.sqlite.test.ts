@@ -3,15 +3,31 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import { guardSelectedRecordingProvider } from '../selectedRecordingProvider';
-import { proveSelectedRecordingTimestamp } from '../selectedRecordingTimestampProof';
+import type { SqlDatabase } from '@orot/storage';
+import { holdPickedRecording } from '../../../ragConversation/testSupport/heldRecordingFixture';
 import {
   chosen,
-  other,
   withRecordings,
 } from '../testSupport/selectedRecordingSqliteFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
-const timestamp = '2090-01-01T00:10:00.000Z';
+let mockOwner: SqlDatabase | undefined;
+jest.mock('../../../storage/secureDatabase', () =>
+  require('../../../../test-support/secureDatabaseMock').ownedRecordDatabaseMock(
+    () => mockOwner,
+  ),
+);
+jest.mock('../../../routes/recentSourceStorage', () => ({
+  // Jest cannot run the shipped dynamic import.
+  loadRecentSourceStorage: async () =>
+    require('../../../storage/secureDatabase'),
+}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+  ),
+);
+
 const later = '2090-01-03T00:10:00.000Z';
 const request: LanguageModelRequest = {
   messages: [{ role: 'user', content: 'Synthetic request' }],
@@ -20,47 +36,30 @@ const request: LanguageModelRequest = {
 it.each([
   ['generate', 'valid'],
   ['generate', 'selected-edited'],
-  ['generate', 'new-collision'],
-  ['generate', 'queued-collision'],
+  ['generate', 'transcript-corrected'],
+  ['generate', 'edit-queued'],
   ['generate', 'native-locked'],
   ['generate', 'payload-mismatch'],
   ['stream', 'valid'],
-  ['stream', 'new-collision'],
+  ['stream', 'transcript-corrected'],
 ] as const)(
   '%s rejects stale dispatch or hands off once (%s)',
   (method, state) =>
     withRecordings(
-      async (_data, _edit, _storage, database) => {
-        async function time(id: string, column: string, body = column) {
+      async (_data, correct, _storage, database) => {
+        async function time(id: string, column: string, body: string) {
           await database.execute(
             "UPDATE source_records SET recorded_at=?, payload_json=json_set(payload_json,'$.recordedAt',?) WHERE id=?",
             [column, body, id],
           );
         }
-        await time(other, later);
-        if (state === 'payload-mismatch') await time(chosen, timestamp, later);
-        let held = false;
+        mockOwner = database;
+        const picked = await holdPickedRecording(chosen);
+        if (state === 'payload-mismatch')
+          await time(chosen, picked.recordedAt, later);
         let queuedMutation: Promise<unknown> | undefined;
-        const hold = async () => {
-          const out = await proveSelectedRecordingTimestamp({
-            database,
-            expectedSourceId: chosen,
-            exactUserTimestamp: timestamp,
-            submittedText: timestamp,
-            isCurrent: () => true,
-          });
-          if (out.status !== 'current') return;
-          held = true;
-          return {
-            current: out.witness.current,
-            dispose() {
-              held = false;
-              out.witness.dispose();
-            },
-          };
-        };
         const generate = jest.fn(async () => {
-          expect(held).toBe(true);
+          expect(picked.held()).toBe(true);
           return providerSuccess({
             text: 'synthetic',
             finishReason: 'complete' as const,
@@ -72,7 +71,7 @@ it.each([
           ...publicEvidenceFixture().selected.provider,
           generate,
           async *stream() {
-            expect(held).toBe(true);
+            expect(picked.held()).toBe(true);
             streamStarted();
             yield providerSuccess({
               type: 'text_delta' as const,
@@ -81,12 +80,12 @@ it.each([
           },
         };
         const nativeSample = jest.fn(async () => {
-          expect(held).toBe(true);
-          if (state === 'selected-edited') await time(chosen, later);
-          if (state === 'new-collision') await time(other, timestamp);
-          if (state === 'queued-collision')
+          expect(picked.held()).toBe(true);
+          if (state === 'selected-edited') await time(chosen, later, later);
+          if (state === 'transcript-corrected') await correct();
+          if (state === 'edit-queued')
             queuedMutation = Promise.resolve().then(() =>
-              time(other, timestamp),
+              time(chosen, later, later),
             );
           return state !== 'native-locked';
         });
@@ -94,7 +93,7 @@ it.each([
           provider,
           nativeSample,
           () => true,
-          hold,
+          picked.hold,
         );
         if (method === 'generate') await guarded.generate(request);
         else {
@@ -105,7 +104,7 @@ it.each([
         await queuedMutation;
         const actual = method === 'generate' ? generate : streamStarted;
         expect(actual).toHaveBeenCalledTimes(state === 'valid' ? 1 : 0);
-        expect(held).toBe(false);
+        expect(picked.held()).toBe(false);
         expect(nativeSample).toHaveBeenCalledTimes(
           state === 'payload-mismatch' ? 0 : 1,
         );
