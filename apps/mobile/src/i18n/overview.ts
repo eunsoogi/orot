@@ -114,6 +114,8 @@ export const overviewKo = {
     '{earlier}과 {later} 사이를 기준으로',
   'healthPatterns.comparison.timingRule':
     '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요.',
+  'healthPatterns.comparison.mealNightRule':
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 자정이 지나도 잠들기 전에 먹은 식사는 전날 식사로 봤어요.',
   'healthPatterns.comparison.rule': '기록을 {split} 기준으로 나눠 비교했어요.',
   'overview.sleepTimeAsleep': '수면 시간',
   'overview.sleepStagesUnavailable': '기록된 수면 단계가 없어요.',

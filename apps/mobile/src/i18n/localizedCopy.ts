@@ -4,9 +4,7 @@ import { calendarDisplayKo } from './calendarDisplayKo';
 import { overviewWidgetStatesKo } from './overviewWidgetStatesKo';
 import { historyDisplayKo } from './historyDisplayKo';
 import { dailySynthesisKo } from './dailySynthesisKo';
-import { computedQuantityKo } from './computedQuantityKo';
 import { computedTopicKo } from './computedTopicKo';
-import { computedLimitsKo } from './computedLimitsKo';
 import { healthSemanticKo } from './healthSemanticKo';
 import { sourceDisplayKo } from './sourceDisplayKo';
 import { legacySymptomKo } from './legacySymptomKo';
@@ -40,9 +38,7 @@ export const localizedCopyKo = {
   ...calendarDisplayKo,
   ...historyDisplayKo,
   ...dailySynthesisKo,
-  ...computedQuantityKo,
   ...computedTopicKo,
-  ...computedLimitsKo,
   ...healthSemanticKo,
   ...sourceDisplayKo,
   ...legacySymptomKo,
