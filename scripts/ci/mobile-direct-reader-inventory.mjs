@@ -40,6 +40,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'helper',
   },
   {
+    path: 'apps/mobile/src/conversationTools/__tests__/repeatedRefusedToolsRecordings.sqlite.test.ts',
+    kind: 'helper',
+  },
+  {
     path: 'apps/mobile/src/conversationTools/__tests__/toolFreeModelSteps.test.ts',
     kind: 'fs-read+helper',
   },
