@@ -26,14 +26,16 @@ export const readResearchArtifact = (tx: SqlExecutor, id: string) =>
   readRow(tx, id, researchOpenToNewUse('research_artifacts.id'));
 
 /** Display only: the snapshot as it was saved, whether or not a source it
- * cites was edited or deleted since. Hidden, removed and rewritten results stay closed. */
+ * cites was edited or deleted since, its period can be verified or its inputs
+ * are all known. Hidden, removed and rewritten results stay closed. */
 export const readSavedResearch = (tx: SqlExecutor, id: string) =>
-  readRow(tx, id, unchanged('research_artifacts.id'));
+  readRow(tx, id, unchanged('research_artifacts.id'), true);
 
 async function readRow(
   tx: SqlExecutor,
   id: string,
   available: string,
+  display = false,
 ): Promise<ResearchArtifact | null> {
   const rowId = researchArtifactRowId(id);
   if (rowId === null) return null;
@@ -41,8 +43,13 @@ async function readRow(
     `SELECT snapshot_json FROM research_artifacts WHERE id = ? AND ${available}`,
     [rowId],
   );
-  const item = decodeResearchArtifact(rowId, result.rows[0]?.snapshot_json);
-  if (item && !(await legacyResearchPeriodAvailable(tx, item))) return null;
+  const item = decodeResearchArtifact(
+    rowId,
+    result.rows[0]?.snapshot_json,
+    display,
+  );
+  if (item && !display && !(await legacyResearchPeriodAvailable(tx, item)))
+    return null;
   if (item?.originSession) {
     const session = await tx.execute(
       'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON s.generation = g.generation WHERE g.singleton = 1 AND s.id = ? AND s.hidden = 0',
@@ -53,10 +60,12 @@ async function readRow(
   return item;
 }
 
-/** Revalidate persisted source links and reject unsupported text before exposing a saved snapshot. */
+/** Revalidate persisted source links and reject unsupported text before exposing a saved snapshot.
+ * Only a `display` read accepts a web result whose inputs are not fully known. */
 export function decodeResearchArtifact(
   id: unknown,
   serialized: unknown,
+  display = false,
 ): ResearchArtifact | null {
   if (
     typeof id !== 'number' ||
@@ -68,8 +77,9 @@ export function decodeResearchArtifact(
   try {
     const value = JSON.parse(serialized);
     const source = value.source;
-    // Older web rows without a complete input inventory cannot be safely exposed after source deletion.
+    // Nothing can say whether an unlisted input of an older web row was deleted.
     if (
+      !display &&
       source?.kind === 'public_web_search' &&
       (value.inputLineage !== 'complete' || !Array.isArray(value.inputSources))
     )

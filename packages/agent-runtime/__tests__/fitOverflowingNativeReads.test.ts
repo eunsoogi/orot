@@ -73,6 +73,16 @@ test('closes reads when shortened receipts still do not fit', async () => {
   expect(build).toHaveBeenCalledWith(expect.anything(), expect.anything(), request, false, true);
 });
 
+test.each([false, true])(
+  'an opening request drops optional reads that do not fit (remote = %s)',
+  async (remote) => {
+    fits.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    build.mockReturnValue(request);
+    const wire = { ...offered, messages: request.messages };
+    await expect(run({ remote, toolCalls: 0, wire })).resolves.toEqual(request);
+  },
+);
+
 test('leaves capacity to the provider when no form fits', async () => {
   fits.mockResolvedValue(false);
   await expect(run()).resolves.toBe(offered);
@@ -84,7 +94,6 @@ test('a journaled request keeps its exact receipts', async () => {
 });
 
 test.each([
-  ['no completed read', { toolCalls: 0 }],
   ['no current evidence', { evidence: 0 }],
   ['a required read', { wire: { ...offered, toolChoice: 'required' as const } }],
 ])('does not change an offer with %s', async (_, options) => {

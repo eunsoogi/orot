@@ -9,7 +9,8 @@ import type { WorkflowState } from './state';
  * settled receipts, so reading can go on. If that is not enough, close the reads
  * and answer from evidence already checked, instead of losing it to a provider
  * overflow. An answer that also overflows stays unchanged: the provider remains
- * the authority on its real capacity. A journaled request keeps its exact form. */
+ * the authority on its real capacity. A journaled request keeps its exact form.
+ * The opening request follows the same rule when the app already checked evidence. */
 export async function fitOverflowingNativeReads<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -19,7 +20,6 @@ export async function fitOverflowingNativeReads<TResult>(
   const { options } = context;
   if (
     !options.task.nativeEvidenceProgress ||
-    !state.toolCalls ||
     !offered.tools?.length ||
     offered.toolChoice === 'required' ||
     !context.currentEvidence.items.length

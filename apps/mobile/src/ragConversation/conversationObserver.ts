@@ -90,6 +90,8 @@ export type RagConversationObserver = Pick<
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
   readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';
+  /** A voice turn: the request is the app's transcript of what the user said. */
+  readonly spokenRequest?: true;
   /** Private live Overview capability; null means the card has no settled selection. Never persisted. */
   readonly overviewVisitSelection?:
     | import('../routes/overview/overviewVisitSelection').OverviewVisitSelection

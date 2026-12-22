@@ -116,24 +116,21 @@ export async function prepareDailyReportGraphExecution(
           docDefinition,
         )
       : undefined;
-  // An on-device tool callback runs inside the open native session. Without one,
-  // the adapter cannot answer a call, so it still writes from the prepared facts.
-  const tools =
-    allowAnalysis && (selected.remoteProcessing || native)
-      ? bindDailyReportTaskTools({
-          selected,
-          snapshot,
-          factSourceIndexes: prepared.factSourceIndexes,
-          ordinals: new Map(
-            graph.indexes.map((canonical, ordinal) => [canonical, ordinal]),
-          ),
-          day: day,
-          data: input.data,
-          current: nativeCurrent,
-          reprove: readProven,
-          seed: graph.evidence,
-        })
-      : [];
+  const tools = allowAnalysis
+    ? bindDailyReportTaskTools({
+        selected,
+        snapshot,
+        factSourceIndexes: prepared.factSourceIndexes,
+        ordinals: new Map(
+          graph.indexes.map((canonical, ordinal) => [canonical, ordinal]),
+        ),
+        day: day,
+        data: input.data,
+        current: nativeCurrent,
+        reprove: readProven,
+        seed: graph.evidence,
+      })
+    : [];
   return {
     status: 'ready' as const,
     graph,

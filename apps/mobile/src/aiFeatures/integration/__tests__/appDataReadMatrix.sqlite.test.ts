@@ -4,6 +4,7 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { generatedSaveDeclarations } from '../../../conversationTools/generatedSaveDeclarations';
+import { statementSaveDeclarations } from '../../../conversationTools/statementSaveDeclarations';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { registeredLiveConversationTools } from '../../../voiceConversation/liveConversationToolPolicy';
 import { createDailyReportService } from '../dailyReportService';
@@ -27,10 +28,11 @@ test('inventory parity holds across text chat, Live v4, and Daily policy', async
   expect(catalog).toHaveLength(9);
   // A saved recording is read only when the user names it, so the Daily report,
   // which runs without a user request, does not have that read. A call also
-  // registers the saves of stored originals after every read.
+  // registers the saves of the user's words and of stored originals.
   const asked = [...catalog, conversationToolIds.recordingTranscript];
   expect([...registeredLiveConversationTools]).toEqual([
     ...asked,
+    ...statementSaveDeclarations.map(({ name }) => name),
     ...generatedSaveDeclarations.map(({ name }) => name),
   ]);
   expect(Object.keys(dailyReadPolicy).sort()).toEqual([...catalog].sort());

@@ -5,7 +5,7 @@ import {
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
-import { conversationAnswerMemoryProviderOwner } from '../conversationAnswerMemoryProviderOwner';
+import { conversationSaveOwner } from '../conversationAnswerMemoryProviderOwner';
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
@@ -14,9 +14,8 @@ import type { SelectedAiResolution } from '../provider';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 
 /**
- * The plan owner list still decides who may write a note about the user. Saving
- * a stored answer does not depend on it: every tool-calling model whose current
- * owner is proven is offered the save, and offering it writes nothing.
+ * No provider list decides who may propose a save. Every tool-calling model
+ * whose current owner is proven may, and offering a save writes nothing.
  */
 type Ready = Extract<SelectedAiResolution, { status: 'ready' }>;
 const planId = 'chatgpt-plan:synthetic-client:synthetic-model';
@@ -68,37 +67,43 @@ const unlisted = [
   ...apiKeyProviders.map(descriptor => descriptor.id),
 ];
 
-it('keeps the plan owner gate of authored notes', () => {
-  const offer = (
-    selected: Ready,
-    observer: RagConversationObserver = {
-      templateProposalOwner: owner(selected.provider.id),
-    },
-  ) => conversationAnswerMemoryProviderOwner(selected, observer);
-  const plan = remoteSelection(planId);
-  expect(offer(plan)).toBeDefined();
-  expect(offer({ ...plan, remoteProcessing: false })).toBeUndefined();
-  expect(
-    offer({
-      ...plan,
-      provider: {
-        ...plan.provider,
-        capabilities: { ...plan.provider.capabilities, toolCalling: false },
+it.each([...unlisted, planId])(
+  'proves the owner of the user’s statements for %s',
+  providerId => {
+    const offer = (
+      selected: Ready,
+      observer: RagConversationObserver = {
+        templateProposalOwner: owner(selected.provider.id),
       },
-    }),
-  ).toBeUndefined();
-  for (const observer of [
-    { templateProposalOwner: owner(planId), protectedLocalInput: true },
-    { templateProposalOwner: owner(planId), expectedVoiceSelection: {} },
-    { templateProposalOwner: owner('chatgpt-plan:other-client:other') },
-    { templateProposalOwner: { ...owner(planId), modelId: 'other-model' } },
-    { templateProposalOwner: owner(planId, false) },
-    {},
-  ] as RagConversationObserver[])
-    expect(offer(plan, observer)).toBeUndefined();
-  for (const providerId of unlisted)
-    expect(offer(remoteSelection(providerId))).toBeUndefined();
-});
+    ) => conversationSaveOwner(selected, observer);
+    const selected = remoteSelection(providerId);
+    const proof = owner(providerId);
+    expect(offer(selected)).toMatchObject({ providerId, modelId });
+    expect(
+      offer({
+        ...selected,
+        provider: {
+          ...selected.provider,
+          capabilities: {
+            ...selected.provider.capabilities,
+            toolCalling: false,
+          },
+        },
+      }),
+    ).toBeUndefined();
+    for (const observer of [
+      {
+        templateProposalOwner: proof,
+        expectedVoiceSelection: { providerId, modelId: 'other-model' },
+      },
+      { templateProposalOwner: owner('chatgpt-plan:other-client:other') },
+      { templateProposalOwner: { ...proof, modelId: 'other-model' } },
+      { templateProposalOwner: owner(providerId, false) },
+      {},
+    ] as RagConversationObserver[])
+      expect(offer(selected, observer)).toBeUndefined();
+  },
+);
 
 it.each([...unlisted, planId])(
   'offers the stored-answer save to a proven tool-calling owner: %s',

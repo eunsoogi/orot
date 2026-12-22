@@ -98,19 +98,16 @@ export function createConversationSummaryIntegration(input: {
       const typed =
         originalObserver?.inputOrigin === 'composer' &&
         !originalObserver.photoInput;
-      const dailySave =
+      const protectedLocalInput =
         typed &&
         originalObserver.protectedLocalInput === true &&
         originalObserver.reportBookmark?.kind === 'daily-report';
-      // "Save this answer" names a stored original and states nothing about
-      // the user, so every selected model gets it like any other message.
-      const memoryCommand =
-        typed && !dailySave && namesStoredOriginal(question);
-      const protectedLocalInput =
-        dailySave ||
-        (typed &&
-          !memoryCommand &&
-          intent.hasConversationMemoryCommand(question));
+      // Every selected model gets a remember request like any other message,
+      // whether it states something or only names a stored original.
+      const memoryCommand = namesStoredOriginal(question)
+        ? typed
+        : (typed || originalObserver?.spokenRequest === true) &&
+          intent.hasConversationMemoryCommand(question);
       if (
         protectedLocalInput &&
         !isOnDeviceAppDataProvider(
@@ -124,7 +121,7 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      const reminder = protectedLocalInput
+      const reminder = memoryCommand
         ? intent.currentStatementReminder(question)
         : undefined;
       if (reminder) {
@@ -142,7 +139,7 @@ export function createConversationSummaryIntegration(input: {
           possibilityBookmark: undefined,
           retainedHistory: undefined,
           archivedAnswerMemoryTarget: null,
-          protectedLocalInput: true,
+          memoryCommand: true,
           suppressContextualOpening: true,
         });
       }
@@ -166,7 +163,7 @@ export function createConversationSummaryIntegration(input: {
       if (saveRequest || scopedMemory === 'whole-summary')
         return input.sendRagMessage(question, history, signal, {
           ...observer,
-          ...(memoryCommand
+          ...(memoryCommand && !protectedLocalInput
             ? { memoryCommand }
             : { protectedLocalInput: true }),
           suppressContextualOpening: true,
