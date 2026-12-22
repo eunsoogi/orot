@@ -112,11 +112,8 @@ export function useSavedMemories(
           selectedOwner?.() !== false &&
           generation.current === request &&
           (!quiet || quietToken.current === token);
-        const readStored = () =>
-          loadUnifiedLocalMemories(
-            pendingRead,
-            historicalDetailId === undefined,
-          );
+        const listing = historicalDetailId === undefined;
+        const readStored = () => loadUnifiedLocalMemories(pendingRead, listing);
         const rows =
           load === loadUnifiedLocalMemories ? await readStored() : await load();
         if (quiet) {

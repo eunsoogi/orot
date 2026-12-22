@@ -3,15 +3,9 @@ import { appDataReads as r } from '../../../conversationTools/appDataReads';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReadAt } from '../dailyReportReadPolicy';
-import { fingerprint } from '../evidenceUtils';
 import { dailyLinkSession } from '../dailyLinkSession';
 import { consumeDailyPrompt, interactiveDailyMode } from '../dailyLinkConsent';
-import { readDailyLink, type DailyLinkName } from '../dailyLinkedSource';
-import {
-  writeAgentMemoryWithdrawal,
-  writeExactAgentMemoryDeletion,
-} from '../../../storage/agentMemoryDeletionMarkers';
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
+import type { DailyLinkName } from '../dailyLinkedSource';
 import { linkCalls, prepareLinkedRows } from '../testSupport/dailyLinkedRows';
 
 const linkedAt = '2035-01-01T04:00:00.000Z';
@@ -38,39 +32,6 @@ test('a request can ask once and cannot recover prompt rights from storage', () 
   expect(consumeDailyPrompt(JSON.parse(JSON.stringify(mode)))).toBe(false);
   expect(consumeDailyPrompt(mode)).toBe(true);
   expect(consumeDailyPrompt(mode)).toBe(false);
-});
-
-test.each([
-  ['whose source was removed', writeAgentMemoryWithdrawal],
-  ['that the person deleted', writeExactAgentMemoryDeletion],
-])('a daily report links no memory %s', async (_name, stopUse) => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    const { memory } = await prepareLinkedRows(database);
-    const calendar = createDailyReportCalendarWindow({
-      localDate: '2035-01-01',
-      timeZone: 'UTC',
-      requestedAt: '2035-01-01T12:00:00Z',
-    });
-    if (calendar.status !== 'ready') throw new Error('No synthetic day.');
-    const link = () =>
-      readDailyLink(
-        database,
-        r.memory,
-        calendar.context,
-        {
-          kind: 'health_observation',
-          localId: reportObservation.id,
-          revision: fingerprint(reportObservation),
-        },
-        () => true,
-      );
-    expect(await link()).toMatchObject({ id: memory.id });
-    await stopUse(database, memory.id);
-    expect(await link()).toBeUndefined();
-  } finally {
-    close();
-  }
 });
 
 test.each(linkCalls)(

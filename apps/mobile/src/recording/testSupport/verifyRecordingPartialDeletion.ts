@@ -1,11 +1,20 @@
 import { RecordingPartialDeletionError } from '../recordingDeletionFailure';
 import { preference } from '../../../../../packages/agent-memory/__tests__/testFixtures';
+import type { removeLocalSourceWithMemory } from '../../memory/removeSourceWithMemory';
 import type { verifyRecordingDeletionPhaseIsolation } from './verifyRecordingDeletionPhaseIsolation';
 
+type Harness = (
+  id: string,
+  removeSource?: typeof removeLocalSourceWithMemory,
+) => ReturnType<Parameters<typeof verifyRecordingDeletionPhaseIsolation>[0]>;
+
 export async function verifyRecordingPartialDeletion(
-  harness: Parameters<typeof verifyRecordingDeletionPhaseIsolation>[0],
-  mode: 'rollback' | 'unchanged' | 'empty' | 'fence',
+  harness: Harness,
+  mode:
+    'rollback' | 'unchanged' | 'empty' | 'fence' | 'confirmed' | 'unconfirmed',
 ) {
+  if (mode === 'confirmed' || mode === 'unconfirmed')
+    return verifyReportedDeletion(harness, mode === 'confirmed');
   const id = 'partial-recording-' + mode;
   const { library, memory, repository, audioOrder, storage } =
     await harness(id);
@@ -51,6 +60,30 @@ export async function verifyRecordingPartialDeletion(
     read.mockRestore();
     commit.mockRestore();
     remove.mockRestore();
+    await memory.close();
+  }
+}
+
+/** A removal that stopped after it deleted a memory. */
+async function verifyReportedDeletion(harness: Harness, confirmed: boolean) {
+  const id = `partial-recording-confirmed-${confirmed}`;
+  const { library, memory, repository, audioOrder } = await harness(
+    id,
+    async () => {
+      if (!confirmed)
+        jest
+          .spyOn(repository, 'get')
+          .mockRejectedValueOnce(new Error('read unavailable'));
+      return { sourceDeleted: false, memoriesDeleted: 1 };
+    },
+  );
+  try {
+    const failure = await library.deleteRecording(id).catch(error => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure instanceof RecordingPartialDeletionError).toBe(confirmed);
+    expect(audioOrder).toEqual(['stage', 'restore']);
+    expect(await repository.get('source_record', id)).not.toBeNull();
+  } finally {
     await memory.close();
   }
 }
