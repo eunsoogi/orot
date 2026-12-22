@@ -32,7 +32,7 @@ export interface ProviderError {
   readonly code: ProviderErrorCode;
   readonly message: string;
   readonly retryable: boolean;
-  readonly rejectedToolSchema?: string;
+  readonly rejectedToolCall?: ToolCall;
   /** Present only when a provider preserves an explicit OS no-internet error. */
   readonly connectivity?: 'offline';
 }

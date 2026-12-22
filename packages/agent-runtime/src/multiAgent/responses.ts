@@ -14,6 +14,7 @@ import { completeState, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { decodeTaskResponse } from './taskResponseDecoding';
+import { scheduleInvalidResultCorrection } from './responseCorrectionState';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
 import { omitsAuditedCitationEnvelopeEcho } from './auditedLocalStagedCompletion';
@@ -132,6 +133,14 @@ export async function consumeResponderResponse<TResult>(
     let taskClarificationMessage: string | undefined;
     try {
       const validation = context.options.task.validateResult(decoded.value as JsonValue, input);
+      if (
+        context.options.task.correctsResultOverIncompleteEvidence &&
+        !correctionAttempted &&
+        validation.status === 'invalid' &&
+        input.evidence.items.length > 0 &&
+        scheduleInvalidResultCorrection(context, validation.reason, decoded.citations.length)
+      )
+        return completeState();
       taskClarificationMessage = clarificationMessageFromValidation(validation);
     } catch {
       // A validator failure cannot make incomplete evidence sufficient.
