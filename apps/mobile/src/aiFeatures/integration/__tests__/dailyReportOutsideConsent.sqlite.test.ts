@@ -6,7 +6,10 @@ import {
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { createDailyReportService } from '../dailyReportService';
 import { DAILY_REMOTE_READ_CONSENT } from '../dailyReportToolOffer';
-import { dailyOfferedReads } from '../testSupport/dailyOfferedReads';
+import {
+  dailyOfferedReads,
+  dailyOfferedTools,
+} from '../testSupport/dailyOfferedReads';
 import {
   prepareReportDatabase,
   reportRequest,
@@ -98,5 +101,5 @@ test('reads outside the remote consent return one declared result, read nothing 
   // Nothing parsed the arguments, so they do not travel back.
   expect(JSON.stringify(last.messages)).not.toContain('private words');
   for (const request of requests)
-    expect(request.tools?.map(tool => tool.name)).toEqual(dailyOfferedReads);
+    expect(request.tools?.map(tool => tool.name)).toEqual(dailyOfferedTools);
 });

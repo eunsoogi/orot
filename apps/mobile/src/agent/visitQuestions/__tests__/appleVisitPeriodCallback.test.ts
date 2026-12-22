@@ -6,10 +6,10 @@ import { healthContextToolDefinition } from '../../../conversationTools/healthCo
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { appleVisitPeriodCases } from '../testSupport/appleVisitPeriodCases';
 import { modelResponseFixture } from '../testSupport/modelResponseFixture';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -91,11 +91,10 @@ test.each(appleVisitPeriodCases)(
     const provider = apple
       ? new AppleFoundationModelsProvider(native)
       : ordinary.provider;
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
     expect(original.searchEvidence).not.toHaveBeenCalled();
     if (_name === 'Apple canonical offset') {

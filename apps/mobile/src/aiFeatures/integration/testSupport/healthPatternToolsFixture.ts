@@ -45,7 +45,9 @@ export function observedHealthPatternTools(
   const returned: number[] = [];
   const source: HealthPatternToolSource = async input => {
     const shared = await base(input);
-    built.push(shared.tools.map(tool => tool.id));
+    built.push(
+      [...shared.tools, ...shared.declaredResultTools].map(tool => tool.id),
+    );
     return {
       ...shared,
       tools: shared.tools.map(tool => ({

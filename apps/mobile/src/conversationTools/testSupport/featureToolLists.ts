@@ -1,13 +1,12 @@
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { createVisitQuestionEvidenceAliases } from '../../agent/visitQuestions/evidenceAliases';
 import { createVisitQuestionEvidenceSearchTools } from '../../agent/visitQuestions/evidenceTools';
+import { visitToolOptions } from '../../agent/visitQuestions/visitToolOffer';
 import { createVisitHealthContext } from '../../agent/visitQuestions/healthContext';
 import { createConversationMediaToolSource } from '../../aiFeatures/integration/conversationMediaToolSource';
 import { offerDailyReportTools } from '../../aiFeatures/integration/dailyReportToolOffer';
-import { prepareDiseaseSharedTools } from '../../aiFeatures/integration/diseaseSharedTools';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createHealthPatternToolSource } from '../../aiFeatures/integration/healthPatternSharedTools';
-import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { prepareTextOffer } from '../../aiFeatures/integration/testSupport/conversationPreparedOffer';
 import {
   composer,
@@ -23,6 +22,7 @@ import {
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { passiveVisitGeneratedTools } from '../../agent/visitQuestions/testSupport/passiveVisitGeneratedFixture';
 import { prepareRecordingReviewTools } from '../recordingReviewTools';
+import type { DeclaredResultTool } from '../declaredToolResults';
 import { scope } from './recordingReviewFixtures';
 
 const signal = new AbortController().signal;
@@ -33,21 +33,28 @@ interface ListedFor {
   readonly remote?: boolean;
 }
 
+/** Everything a model step lists: what it binds and what only answers. */
+const listed = (step: {
+  readonly tools: readonly { readonly id: string }[];
+  readonly declaredResultTools?: readonly DeclaredResultTool[];
+}) => [...step.tools, ...(step.declaredResultTools ?? [])].map(tool => tool.id);
+
 const recording = (
   feature: 'recording-candidates' | 'recording-recap',
   toolCalling: boolean,
 ) =>
-  prepareRecordingReviewTools({
-    feature,
-    toolCalling,
-    data: textData(),
-    scope,
-    recording: {
-      sourceId: scope.sourceIds[0]!,
-      current: () => true,
-      isCurrent: async () => true,
-    },
-  }).tools.map(tool => tool.id);
+  listed(
+    prepareRecordingReviewTools({
+      feature,
+      toolCalling,
+      data: textData(),
+      recording: {
+        sourceId: scope.sourceIds[0]!,
+        current: () => true,
+        isCurrent: async () => true,
+      },
+    }),
+  );
 const voice = (request: (typeof liveRequests)[keyof typeof liveRequests]) =>
   voiceOfferSnapshot(request).registered;
 const model = ({ toolCalling = true, remote: cloud = false }: ListedFor) => {
@@ -108,50 +115,40 @@ export const featureToolLists: Record<
       remoteProcessing: cloud,
     }).definitions.map(tool => tool.name),
   'Visit Questions': async ({ toolCalling = true } = {}) =>
-    createVisitQuestionEvidenceSearchTools({
-      aliases: createVisitQuestionEvidenceAliases({
-        items: [],
-        coverage: [],
-        conflicts: [],
-      }),
-      searchEvidence: noIO,
-      initialEvidenceCount: 0,
-      maxEvidenceItems: 8,
-      toolCalling,
-      healthContextTool: createVisitHealthContext(noIO, new Map()).tool,
-      generatedTools: passiveVisitGeneratedTools(),
-    }).map(tool => tool.id),
-  'Disease Possibility': async (request = {}) => {
-    const data = textData();
-    const registry = new LocalEvidenceReferenceRegistry();
-    const { consent } = publicEvidenceFixture();
-    return (
-      await prepareDiseaseSharedTools({
-        feature: 'disease-possibility',
-        selected: model(request) as never,
-        consent,
-        external: { tools: [], validates: () => false } as never,
-        data,
-        registry,
-        researchInputs: createResearchInputTracker(registry, data),
-        runId: 'synthetic-disease-run',
-        signal,
-      })
-    ).tools.map(tool => tool.id);
-  },
+    listed(
+      visitToolOptions(
+        model({ toolCalling }).provider,
+        createVisitQuestionEvidenceSearchTools({
+          aliases: createVisitQuestionEvidenceAliases({
+            items: [],
+            coverage: [],
+            conflicts: [],
+          }),
+          searchEvidence: noIO,
+          initialEvidenceCount: 0,
+          maxEvidenceItems: 8,
+          toolCalling,
+          healthContextTool: createVisitHealthContext(noIO, new Map()).tool,
+          generatedTools: passiveVisitGeneratedTools(),
+        }),
+      ),
+    ),
+  // The report is one entry of the Conversation service.
+  'Disease Possibility': (request = {}) =>
+    textToolList(request, {}, { entryIntent: 'possibilities' }),
   'Health Pattern Finder': async (request = {}) =>
-    (
+    listed(
       await createHealthPatternToolSource(async () => textData())({
         selected: model(request) as never,
         registry: new LocalEvidenceReferenceRegistry(),
-      })
-    ).tools.map(tool => tool.id),
+      }),
+    ),
   'recording candidates': async ({ toolCalling = true } = {}) =>
     recording('recording-candidates', toolCalling),
   'recording recap': async ({ toolCalling = true } = {}) =>
     recording('recording-recap', toolCalling),
-  'photo or file turn': async (request = {}) =>
-    (await createConversationMediaToolSource({
+  'photo or file turn': async (request = {}) => {
+    const step = await createConversationMediaToolSource({
       loadLocalData: async () => textData(),
       registry: new LocalEvidenceReferenceRegistry(),
       consent: publicEvidenceFixture().consent,
@@ -159,5 +156,7 @@ export const featureToolLists: Record<
       selected: model(request) as never,
       signal,
       toolTurns: true,
-    }))!.tools.map(tool => tool.id),
+    });
+    return step ? listed(step) : [];
+  },
 };

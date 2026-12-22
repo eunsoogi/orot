@@ -1,4 +1,5 @@
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
+import { toolCallingModel } from '../testSupport/toolCallingModel';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { canonicalLiveCommonRegistration } from '../../voiceConversation/ownedLiveConversationDeclarations';
@@ -37,6 +38,7 @@ test.each([
   const registry = new LocalEvidenceReferenceRegistry();
   const { data } = localData([]);
   const tools = createConversationToolBundle({
+    selected: toolCallingModel,
     data: {
       ...data,
       readHealthContext: jest.fn(),

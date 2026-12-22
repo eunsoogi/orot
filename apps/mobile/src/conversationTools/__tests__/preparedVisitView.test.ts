@@ -1,4 +1,5 @@
 import { createConversationToolBundle } from '../conversationToolBundle';
+import { toolCallingModel } from '../testSupport/toolCallingModel';
 import { readPreparedVisitToolSource } from '../preparedVisitToolSource';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
@@ -49,6 +50,7 @@ test('the ordinary shared artifact catalog offers the exact prepared facet to it
   });
   const getTool = (owner: boolean) =>
     createConversationToolBundle({
+      selected: toolCallingModel,
       data,
       registry,
       publicSearchSucceeded: false,

@@ -1,19 +1,26 @@
 import type { LiveToolCall } from '@orot/agent-runtime';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
-import type { liveCommonCatalog } from './liveConversationReadCatalog';
+import {
+  liveOutsideConsentResult,
+  type liveCommonCatalog,
+} from './liveConversationReadCatalog';
 import { liveSaveResult, type LiveSaveOutcome } from './liveSaveCatalog';
 import type { nativeLiveCommonConversation } from './nativeLiveCommonConversation';
 
 type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
 
-/** Return only what happened to a save. No record or original is read here,
- * so nothing but the call itself has to stay owned until native sends it. */
+/** Return only what happened to a save, or that a read is outside the call's
+ * consent. No record or original is read here, so nothing but the call itself
+ * has to stay owned until native sends it. */
 export async function prepareLiveSaveSettlement(input: {
   readonly call?: LiveToolCall;
   readonly result: Readonly<{
     call: Pick<LiveToolCall, 'challengeId' | 'toolCallId'>;
-    outcome: LiveSaveOutcome;
-  }>;
+  }> &
+    (
+      | Readonly<{ status: 'stored_save'; outcome: LiveSaveOutcome }>
+      | Readonly<{ status: 'outside_consent' }>
+    );
   readonly signal: AbortSignal;
   readonly native: Pick<Native, 'claim' | 'settle'>;
   readonly owns: (call: LiveToolCall) => boolean;
@@ -26,7 +33,10 @@ export async function prepareLiveSaveSettlement(input: {
     result.call.toolCallId !== call.toolCallId
   )
     return;
-  const bytes = liveSaveResult(call.name, result.outcome);
+  const bytes =
+    result.status === 'outside_consent'
+      ? liveOutsideConsentResult(call.name)
+      : liveSaveResult(call.name, result.outcome);
   const remoteCurrent = () => !signal.aborted && owns(call);
   if (!catalog.acceptsResult(call.name, bytes) || !remoteCurrent()) return;
   return {

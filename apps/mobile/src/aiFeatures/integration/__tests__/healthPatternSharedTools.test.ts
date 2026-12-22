@@ -4,7 +4,6 @@ import {
   conversationToolIds,
 } from '../../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
-import { conversationReadTargets } from '../../../conversationTools/conversationToolRequest';
 import { HEALTH_PATTERN_CATALOG } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import type { ComputedHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
 import { conversationGeneratedTools } from '../conversationGeneratedTools';
@@ -28,18 +27,17 @@ test('both steps take the shared declarations, IDs, inputs and handlers, without
   const data = localData([]).data;
   const registry = new LocalEvidenceReferenceRegistry();
   const selected = {
-    provider: { id: 'synthetic', capabilities: { toolCalling: true } },
+    provider: { capabilities: { toolCalling: true } },
     remoteProcessing: true,
   };
   const actual = await createHealthPatternToolSource(async () => data)({
     selected,
     registry,
   });
-  // The same facts give another feature the same list (#3937 principle 2).
+  // The same model gives another feature the same list (#3937 principle 2).
   const disease = offerConversationTools({
     feature: 'disease-possibility',
     model: { toolCalling: true },
-    contains: conversationReadTargets(data),
     searchConsent: [],
   });
   expect(actual.offer.offered).toEqual(disease.offered);
@@ -51,6 +49,12 @@ test('both steps take the shared declarations, IDs, inputs and handlers, without
     disease.select(canonical).map(tool => tool.id),
   );
   expect(actual.tools.length).toBeGreaterThan(0);
+  // Every other offered tool is listed too and answers its declared result.
+  expect(
+    [...actual.tools, ...actual.declaredResultTools]
+      .map(tool => tool.id)
+      .sort(),
+  ).toEqual([...actual.offer.offered].sort());
   const declared = new Set<string>(
     Object.values(conversationToolDeclarations).map(tool => tool.id),
   );
@@ -74,19 +78,12 @@ test('both steps take the shared declarations, IDs, inputs and handlers, without
   expect(
     actual.tools.some(tool => tool.sourceKind === 'external_medical'),
   ).toBe(false);
-  // A model without native tool calls gets the same list for guided reads.
+  // A model without native tool calls gets no tool on either route.
   const guided = await createHealthPatternToolSource(async () => data)({
-    selected: { ...selected, provider: { id: 'synthetic', capabilities: {} } },
+    selected: { ...selected, provider: { capabilities: {} } },
     registry,
   });
-  expect(guided.offer.offered).toEqual(
-    offerConversationTools({
-      feature: 'disease-possibility',
-      model: { toolCalling: false },
-      contains: conversationReadTargets(data),
-      searchConsent: [],
-    }).offered,
-  );
+  expect([guided.tools, guided.declaredResultTools]).toEqual([[], []]);
 });
 
 test('the answer step reads through a shared tool, inside the question period, and keeps the app numbers', async () => {

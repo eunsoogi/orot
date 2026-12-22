@@ -34,13 +34,21 @@ export function prepare(
     feature,
     toolCalling: true,
     data,
-    scope,
     recording: {
       sourceId,
       current: () => true,
       isCurrent: async () => true,
     },
   });
+}
+
+/** Every tool the step lists, the bound transcript read first. */
+export function listed(
+  data: AiFeatureLocalData,
+  feature?: RecordingReviewFeature,
+) {
+  const { tools, declaredResultTools } = prepare(data, feature);
+  return [...tools, ...declaredResultTools].map(({ id }) => id);
 }
 
 /** On-device execution bound to the selected recording's scope. */

@@ -44,9 +44,12 @@ export async function openLiveSaveCall(
   input: {
     readonly store: ConversationSessions;
     readonly data: Partial<AiFeatureLocalData>;
+    /** The consent version of the call; the current one unless named. */
+    readonly policy?: typeof witness.policy;
   },
   run: (call: LiveSaveCall) => Promise<void>,
 ) {
+  const grant = { ...witness, policy: input.policy ?? witness.policy };
   const phase = AppState.currentState;
   const previousNative = NativeModules.VoiceRealtimeModule;
   const os = Object.getOwnPropertyDescriptor(Platform, 'OS')!;
@@ -62,14 +65,15 @@ export async function openLiveSaveCall(
     .mockResolvedValue({ ...localData([]).data, ...input.data });
   mockServices.settings.mockResolvedValue({
     kind: 'active',
-    credentialEpoch: witness.credentialEpoch,
-    nativeGrant: witness,
-    commonToolsPolicy: 'common-tools-v4',
+    credentialEpoch: grant.credentialEpoch,
+    nativeGrant: grant,
+    commonToolsPolicy: grant.policy,
     current: () => true,
     subscribe: () => () => {},
   });
   let challengeId = '';
   const native = fakeLiveCommonNative();
+  native.readLiveCommonConversationToolsWitness.mockResolvedValue(grant);
   native.isLiveCommonConversationToolCurrent.mockImplementation(
     (_1, _2, _3, _4, challenge) => challenge === challengeId,
   );

@@ -1,4 +1,5 @@
 import { runVisitQuestionWorkflow } from '../workflow';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
@@ -8,7 +9,6 @@ import {
 import {
   externalReportTransport,
   externalReportVendors,
-  syntheticClaudeMaximum,
   syntheticLongReport,
   syntheticReportAuthorization,
 } from '../../../providers/testSupport/externalReportWriterTransport';
@@ -87,8 +87,7 @@ describe.each(externalReportVendors)(
             {
               ...option,
               modelId,
-              contextWindowTokens:
-                vendor === 'anthropic-api' ? syntheticClaudeMaximum : 64_000,
+              contextWindowTokens: 64_000,
             },
           ],
           recipient: 'synthetic-selected-owner',
@@ -186,11 +185,12 @@ describe.each(['on-device', 'selected-context-remote'] as const)(
       const prior =
         mode === 'valid correction wins' ? answer(mixed, [a, b]) : final;
       const { provider, requests } = makeProvider([read!, prior, final]);
-      const { selection, option } = selectedOption(provider, boundary);
+      const { selection, option } = selectedOption(provider);
       const result = await runVisitQuestionWorkflow({
         prepared,
-        selection,
-        providerOptions: [option],
+        ...(boundary === 'on-device'
+          ? onDeviceReport(provider)
+          : { selection, providerOptions: [option] }),
         recipient: 'synthetic-selected-owner',
         confirmConsent: async () => true,
         directOverview: false,

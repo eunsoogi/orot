@@ -67,7 +67,7 @@ test('an attached lab result reads an earlier record through a shared tool and c
   // The original travels only in `start`; a continuation carries results.
   expect(turn.start).toHaveBeenCalledTimes(1);
   expect(turn.starts[0]!.tools.map(tool => tool.name)).toEqual(
-    media.tools.map(tool => tool.id),
+    [...media.tools, ...(media.declaredResultTools ?? [])].map(tool => tool.id),
   );
   const sent = JSON.stringify(turn.continuations);
   expect(sent).toContain('Synthetic note');

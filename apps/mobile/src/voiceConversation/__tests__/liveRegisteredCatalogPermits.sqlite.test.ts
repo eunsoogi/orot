@@ -13,7 +13,7 @@ import {
 import {
   observeRegisteredReads,
   catalog,
-  twoToolRegistration,
+  registeredCall,
 } from '../testSupport/liveRegisteredReadProbe';
 
 const mockState = jest.fn();
@@ -51,7 +51,7 @@ test.each([
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const v5 = mode === 'allowed-v5';
-    const registration = twoToolRegistration(v5);
+    const registration = registeredCall(v5);
     const controller = new AbortController();
     let current = true;
     let protectedData = true;

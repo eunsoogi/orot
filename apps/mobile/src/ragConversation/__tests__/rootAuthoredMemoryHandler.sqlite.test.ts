@@ -36,33 +36,33 @@ const at = '2026-11-26T00:00:00.000Z';
 const tool = 'save-ordinary-conversation-memory';
 
 const cases = [
-  { mode: 'preference', question: preference, offered: true, saves: true },
-  { mode: 'current fact', question: routine, offered: true, saves: true },
+  { mode: 'preference', question: preference, authored: true, saves: true },
+  { mode: 'current fact', question: routine, authored: true, saves: true },
   {
     mode: 'question',
     question: 'Do I practice the guitar every Monday?',
-    offered: false,
+    authored: false,
     saves: false,
   },
   {
     mode: 'hypothesis',
     question: 'If I practiced the guitar every Monday, I might improve.',
-    offered: false,
+    authored: false,
     saves: false,
   },
   {
     mode: 'assistant output',
     question: preference,
-    offered: true,
+    authored: true,
     saves: false,
   },
-  { mode: 'retired', question: preference, offered: true, saves: false },
-  { mode: 'opted out', question: preference, offered: true, saves: false },
+  { mode: 'retired', question: preference, authored: true, saves: false },
+  { mode: 'opted out', question: preference, authored: true, saves: false },
 ] as const;
 
 test.each(cases)(
-  'the root send handler offers and commits only a current authored memory: $mode',
-  async ({ mode, question, offered, saves }) => {
+  'the root send handler commits only a current authored memory: $mode',
+  async ({ mode, question, authored, saves }) => {
     const directory = mkdtempSync(join(tmpdir(), 'root-conversation-memory-'));
     const path = join(directory, 'memory.sqlite');
     const f = openSqliteTestDatabase(path);
@@ -83,7 +83,7 @@ test.each(cases)(
       const { provider, requests } = ordinaryMemoryPlanFixture(
         tool,
         output,
-        offered && mode !== 'assistant output' ? 'nominated' : 'omitted',
+        mode !== 'assistant output' ? 'nominated' : 'omitted',
         { nominateWhenOffered: true, statement: question },
       );
       const model = { providerId: provider.id, modelId: authoredPlanModel };
@@ -186,7 +186,8 @@ test.each(cases)(
       const offer = requests.find(request =>
         request.tools?.some(capability => capability.name === tool),
       );
-      expect(Boolean(offer)).toBe(offered);
+      // The list is the same whether or not this turn has words to save.
+      expect(offer).toBeDefined();
       const handled = requests.find(request =>
         request.messages.some(
           message =>
@@ -195,16 +196,18 @@ test.each(cases)(
             message.callID === 'nomination',
         ),
       );
-      if (offered && mode !== 'assistant output') {
+      if (mode !== 'assistant output') {
         expect(offer?.transportScope).toBeDefined();
         expect(handled?.transportScope).toBe(offer?.transportScope);
         expect(handled?.messages).toContainEqual(
           expect.objectContaining({
             type: 'function_call_output',
             callID: 'nomination',
-            output: JSON.stringify({
-              status: mode === 'opted out' ? 'ignored' : 'staged',
-            }),
+            output: authored
+              ? JSON.stringify({
+                  status: mode === 'opted out' ? 'ignored' : 'staged',
+                })
+              : expect.stringContaining('nothing_to_act_on'),
           }),
         );
       } else expect(handled).toBeUndefined();

@@ -1,4 +1,5 @@
 import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createResearchInputTracker } from '../researchInputTracker';
@@ -116,6 +117,7 @@ test('binds the exact current appointment, redacts its identifiers and rejects l
       };
       const personal = (live: boolean) =>
         createConversationToolBundle({
+          selected: toolCallingModel,
           ...bound,
           ...(live
             ? { preparationOwner: { operationRunId: 'turn', signal } }

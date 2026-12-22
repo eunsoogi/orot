@@ -30,7 +30,7 @@ enum AppleTranscriptPageProjection {
         guard let segments = try? rows.map({ try decoder.decode(Segment.self, from: $0) }),
               segments.allSatisfy({ $0.recordingSourceId.utf8.elementsEqual(source.utf8) })
         else { return false }
-        for result in results {
+        for result in results where !isDeclaredResult(result["result"]) {
             guard let batch = result["result"] as? [String: [String]], batch.count == 1,
                   let excerpts = batch["excerpts"], !excerpts.isEmpty,
                   excerpts.allSatisfy({ excerpt in
@@ -44,6 +44,21 @@ enum AppleTranscriptPageProjection {
         let ids = segments.map { quote($0.id) }.joined(separator: ",")
         let expected = head + transcript + "]}\n" + citations + "[" + ids + "]"
         return prompt.utf8.elementsEqual(expected.utf8)
+    }
+
+    /// A listed tool that ran nothing answers one closed code, never record content.
+    static func isDeclaredResult(_ value: Any?) -> Bool {
+        guard let result = value as? [String: String] else { return false }
+        if result == ["status": "outside_consent"] {
+            return true
+        }
+        guard result.count == 2, result["status"] == "nothing_to_act_on", let reason = result["reason"] else { return false }
+        return (1 ... 64).contains(reason.utf8.count) && reason.utf8.allSatisfy { (97 ... 122).contains($0) || $0 == 95 }
+    }
+
+    /// Only the transcript read returns excerpts; every other listed tool answers its code.
+    static func admits(tool: String, result: Any?) -> Bool {
+        (tool == "local-saved-recording-transcript") != isDeclaredResult(result)
     }
 
     /// JSON.stringify supplies both field order and string escaping to the

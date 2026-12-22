@@ -1,6 +1,6 @@
 import { createDirectVisitToolSeed } from './directVisitToolSeed';
 import { appDataReads } from '../../conversationTools/appDataReads';
-import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
+import { visitQuestionToolOffer } from './visitToolOffer';
 import {
   localQueryDefinition,
   queryInput,
@@ -181,25 +181,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   const period = input.healthContextTool;
   let generatedCount = 0;
   const extras = input.generatedTools ?? [];
-  const has = (id: string) => extras.some(tool => tool.id === id);
-  // None of the Visit settings policies admits external_medical results.
-  // A separate recipient grant for preflight cannot widen this model input.
-  const offer = offerConversationTools({
-    feature: 'visit-questions',
-    model: { toolCalling: !!input.toolCalling },
-    searchConsent: [],
-    contains: [
-      ...(period ? ['health-context-source' as const] : []),
-      ...(has(appDataReads.generated) ? ['summary-catalog' as const] : []),
-      ...(has(appDataReads.conversation)
-        ? ['conversation-catalog' as const]
-        : []),
-      ...(has(appDataReads.research) ? ['research-catalog' as const] : []),
-      ...(extras.some(tool => tool.sourceKind === 'generated_artifact')
-        ? ['artifact-catalog' as const]
-        : []),
-    ],
-  });
+  const offer = visitQuestionToolOffer(input.toolCalling);
   const tools: EvidenceSearchTool[] = [
     ...(period
       ? [seed.wrapPeriod(period, aliasBatch, input.notePeriodEvidence)]
@@ -243,6 +225,8 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   // The separately authorized photo/meal reader is not a catalog read.
   return seed.attach([
     ...offer.select(tools),
-    ...tools.filter(tool => tool.id === visitConversationToolId),
+    ...tools.filter(
+      tool => input.toolCalling && tool.id === visitConversationToolId,
+    ),
   ]);
 }

@@ -1,3 +1,5 @@
+import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
+import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import type { AppleFoundationModelsNativeBridge } from '@orot/provider-apple';
 import type { RecordRepository } from '@orot/storage';
 import type { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
@@ -125,6 +127,16 @@ export const consultedWireModes = Object.keys(
   consultedWirePhases,
 ) as ConsultedWireMode[];
 
+const conversationToolList: readonly string[] = offerConversationTools({
+  feature: 'disease-possibility',
+  model: { toolCalling: true },
+  searchConsent: [],
+}).offered;
+const finishedReads: readonly string[] = [
+  conversationToolIds.health,
+  conversationToolIds.memory,
+];
+
 /** Assert the retained 82 scout's protected, read-only inventory outside provider recovery. */
 export function expectEmptyScoutWire(
   nativeTools: readonly string[],
@@ -142,12 +154,15 @@ export function expectEmptyScoutWire(
   expect({
     responseFormat: request.responseFormat,
     nativeTools,
-    offered: offered.filter(tool => tool !== 'local-personal-records'),
+    offered: [...offered].sort(),
     outcomes,
   }).toEqual({
     responseFormat: undefined,
     nativeTools: [],
-    offered: ['local-medical-documents'],
+    // The reads this run already finished are not offered twice.
+    offered: conversationToolList
+      .filter(id => !finishedReads.includes(id))
+      .sort(),
     outcomes: ['insufficient'],
   });
 }

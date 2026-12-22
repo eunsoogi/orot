@@ -13,21 +13,17 @@ const { relative, resolve } = require('node:path') as {
 const source = resolve(__dirname, '../..');
 
 // `toolsFor` builds the stock reads that every model tool list starts from.
-// It stays `failing` until the old Health Record Summary generation is
-// removed; no module is exempt here.
-test.failing(
-  'every module that assembles the stock reads asks the shared builder',
-  () => {
-    const outside = maintainedSourceFiles(source)
-      .filter(file => !relative(source, file).includes('testSupport'))
-      .filter(file => {
-        const code = readFileSync(file, 'utf8');
-        return (
-          /(?<!function )\btoolsFor\(/u.test(code) &&
-          !code.includes('offerConversationTools(')
-        );
-      })
-      .map(file => relative(source, file));
-    expect(outside).toEqual([]);
-  },
-);
+// No module is exempt here.
+test('every module that assembles the stock reads asks the shared builder', () => {
+  const outside = maintainedSourceFiles(source)
+    .filter(file => !relative(source, file).includes('testSupport'))
+    .filter(file => {
+      const code = readFileSync(file, 'utf8');
+      return (
+        /(?<!function )\btoolsFor\(/u.test(code) &&
+        !code.includes('offerConversationTools(')
+      );
+    })
+    .map(file => relative(source, file));
+  expect(outside).toEqual([]);
+});

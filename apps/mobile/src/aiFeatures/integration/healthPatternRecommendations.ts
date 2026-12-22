@@ -10,7 +10,7 @@ import {
   healthPatternTimeRange,
   type HealthPatternToolSource,
 } from './healthPatternSharedTools';
-import { bindScopedAppReads } from './scopedAppReads';
+import { bindScopedAppReadsWithResults } from './scopedAppReads';
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import {
   eligibleHealthPatternPlans,
@@ -118,6 +118,8 @@ export function createPatternRecommendations(
             maxModelCalls: 3,
             // One bounded tool result page beside the small proposal.
             maxPayloadBytes: 16 * 1024,
+            // The context window bounds a request that carries the full list.
+            maxModelRequestBytes: null,
             maxOutputTokens: 384,
             timeoutMs: 15_000,
           },
@@ -128,6 +130,7 @@ export function createPatternRecommendations(
           summaryCurrent,
         ),
         tools: shared.tools,
+        declaredResultTools: shared.declaredResultTools,
         revalidateEvidence: async (
           references: Parameters<typeof registry.revalidateEvidence>[0],
           revalidationSignal: AbortSignal,
@@ -146,7 +149,7 @@ export function createPatternRecommendations(
           ...task,
           ...owner,
           initialEvidence: { items: [], coverage: [], conflicts: [] },
-          tools: bindScopedAppReads(owner),
+          ...bindScopedAppReadsWithResults(owner),
           consent,
         },
         { signal },

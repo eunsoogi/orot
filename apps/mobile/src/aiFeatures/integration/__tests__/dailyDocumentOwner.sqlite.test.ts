@@ -1,4 +1,4 @@
-import { dailyOfferedReads } from '../testSupport/dailyOfferedReads';
+import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
 import { prepareDailyAppleOwnerFixture } from '../testSupport/dailyAppleOwnerFixture';
 import {
   dailyReadAppleProvider,
@@ -61,7 +61,8 @@ test.each([
         epoch,
         cancel,
       } = await prepareDailyAppleOwnerFixture(database);
-      const denied = refused.some(name => name === mode);
+      // A read outside the report's consent, or a save with nothing to save.
+      const denied = mode === 'write' || refused.some(name => name === mode);
       let current = true;
       let availability = 0;
       jest.spyOn(bridge, 'getAvailability').mockImplementation(async () => {
@@ -109,9 +110,7 @@ test.each([
       const reads = projections.mock.calls.filter(([, , facts]) =>
         facts.some(fact => fact.modelText === prefix + supplement),
       );
-      expect(reads).toHaveLength(
-        denied || mode === 'cancel-before' || mode === 'write' ? 0 : 1,
-      );
+      expect(reads).toHaveLength(denied || mode === 'cancel-before' ? 0 : 1);
       expect(generate).toHaveBeenCalledTimes(
         mode === 'cancel-before'
           ? 0
@@ -135,7 +134,9 @@ test.each([
                     status: 'out_of_window',
                     reason: 'requested_window_outside_daily_report_window',
                   })
-                : { status: 'outside_consent' },
+                : mode === 'write'
+                  ? expect.objectContaining({ status: 'nothing_to_act_on' })
+                  : { status: 'outside_consent' },
           },
         ]);
         expect(correction.prompt).not.toContain(supplement);
@@ -147,7 +148,7 @@ test.each([
       }
       if (mode !== 'cancel-before') {
         const offer = serializeAppleRequest(generate.mock.calls[0]![0]);
-        expect(offer.toolNames).toEqual(dailyOfferedReads);
+        expect(offer.toolNames).toEqual(dailyOfferedTools);
         expect(offer.prompt).not.toContain(supplement);
         expect(index).toBeGreaterThanOrEqual(0);
         if (!delivered && !denied) expect(cancel).toHaveBeenCalled();

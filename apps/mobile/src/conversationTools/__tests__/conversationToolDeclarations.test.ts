@@ -92,7 +92,7 @@ test('adding a declaration adds its row and Live policy entry', () => {
     syntheticWrite: {
       id: 'synthetic-write',
       kind: 'action',
-      requires: ['on-device-model'],
+      requires: ['search-consent'],
       group: 'save',
     },
   });
@@ -107,12 +107,12 @@ test('adding a declaration adds its row and Live policy entry', () => {
   expect(added.rows.find(row => row.id === 'synthetic-write')).toMatchObject({
     group: 'save',
     kind: 'action',
-    text: 'available',
-    // Not offered on a voice call yet: being prepared there.
-    live: 'pending',
+    // Its precondition alone decides the state, on both routes.
+    text: 'with-search-consent',
+    live: 'with-search-consent',
   });
   expect(added.registered).toEqual([...base.registered, 'synthetic-read']);
-  expect(added.catalog.livePending).toBe(base.catalog.livePending + 1);
+  expect(added.searchGated).toEqual([...base.searchGated, 'synthetic-write']);
   // Copy is still required: a declaration without it is reported.
   expect(
     copyDrift({
@@ -146,21 +146,21 @@ test('removing a declaration removes its row, policy entry and copy check', () =
   });
 });
 
-test('changing kind or preconditions changes the row, counts and Live lists', () => {
+test('changing kind or preconditions changes the row and the Live lists', () => {
   const base = project(conversationToolDeclarations);
   const { recordingTranscript, statedMemory } = conversationToolDeclarations;
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
     recordingTranscript: {
       ...recordingTranscript,
-      requires: ['on-device-model'],
+      requires: ['search-consent'],
     },
     statedMemory: { ...statedMemory, kind: 'read' },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
   // The builder's reason picks the state; its name never reaches the row.
-  expect(row(recordingTranscript.id)?.live).toBe('pending');
+  expect(row(recordingTranscript.id)?.live).toBe('with-search-consent');
   expect(row(statedMemory.id)).toMatchObject({
     kind: 'read',
     live: 'available',
@@ -171,9 +171,8 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
     liveToolPolicyFrom(declarations).policy[recordingTranscript.id],
   ).toEqual({
     kind: 'read',
-    live: 'on-device-model',
+    live: 'registered-with-search-consent',
   });
-  expect(changed.catalog.livePending).toBe(base.catalog.livePending + 1);
 });
 
 test('a declaration without a Settings group does not compile', () => {

@@ -15,8 +15,7 @@ export type DeclaredResultTool = NonNullable<
  * What each declared tool answers when the request gives it nothing to act on
  * (#3937 principle 3). The model reads the code and says so in its own words,
  * so a code names the missing target and never a route or a setting. Tools
- * missing here always have something to act on: their own local store, or a
- * search the user consented to.
+ * missing here always have something to act on: their own local store.
  */
 export const nothingToActOnReasons = Object.freeze({
   health: 'no_imported_health_source',
@@ -26,6 +25,8 @@ export const nothingToActOnReasons = Object.freeze({
   recordSource: 'no_saved_result_to_follow',
   memorySource: 'no_saved_result_to_follow',
   recordingTranscript: 'no_recording_selected',
+  web: 'no_search_for_this_request',
+  literature: 'no_search_for_this_request',
   ordinaryMemory: 'no_user_statement_to_save',
   statedMemory: 'no_health_statement_to_save',
   priorStatement: 'no_earlier_statement_to_save',
@@ -62,7 +63,7 @@ const readsByConsent = new Set<string>(
     .map(({ id }) => id),
 );
 
-type ModelFacingTool = Pick<
+export type ModelFacingTool = Pick<
   EvidenceSearchTool,
   | 'id'
   | 'description'

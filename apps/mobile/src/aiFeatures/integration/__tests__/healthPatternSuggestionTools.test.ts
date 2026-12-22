@@ -1,3 +1,4 @@
+import { onDeviceContextWindow } from '../../../providers/testSupport/selectedTextProvider';
 import type {
   LanguageModelProvider,
   LanguageModelRequest,
@@ -99,6 +100,7 @@ function suggestionFixture(data: AiFeatureLocalData) {
       modelId: 'fixture-model',
       displayName: provider.displayName,
       availability: { status: 'available' },
+      ...onDeviceContextWindow,
       privacyBoundary: 'on-device',
     },
     provider,

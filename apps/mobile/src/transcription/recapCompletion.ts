@@ -68,6 +68,18 @@ function observePreparation<T>(work: () => Promise<T>, signal: AbortSignal) {
   );
 }
 
+/** The shared list for a recap: the bound transcript read, and every other
+ * offered tool with the result it declares. */
+function recapTools(
+  input: Omit<Parameters<typeof prepareRecordingReviewTools>[0], 'feature'>,
+) {
+  const { tools, declaredResultTools } = prepareRecordingReviewTools({
+    feature: 'recording-recap',
+    ...input,
+  });
+  return { tools, declaredResultTools };
+}
+
 /** Compose this with transcription completion after the visit association is known. Failures remain explicit outcomes. */
 export function createRecapCompletion(ports: RecapCompletionPorts) {
   return async (
@@ -138,17 +150,15 @@ export function createRecapCompletion(ports: RecapCompletionPorts) {
             ? { status: 'cancelled' }
             : await extractTranscriptRecap({
                 ...port,
-                tools: prepareRecordingReviewTools({
-                  feature: 'recording-recap',
+                ...recapTools({
                   toolCalling: port.provider.capabilities.toolCalling === true,
                   data: data.value,
-                  scope,
                   recording: {
                     sourceId,
                     current: () => !signal.aborted,
                     isCurrent: () => isCurrent(input),
                   },
-                }).tools,
+                }),
                 input,
                 consent: ports.consent,
                 signal,

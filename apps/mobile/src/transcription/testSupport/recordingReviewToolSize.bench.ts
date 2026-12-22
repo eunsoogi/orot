@@ -142,17 +142,16 @@ async function recapRequest(toolCalling: boolean) {
     signal: new AbortController().signal,
     isCurrent: async () => true,
     evidenceMode: 'references',
-    tools: prepareRecordingReviewTools({
+    ...prepareRecordingReviewTools({
       feature: 'recording-recap',
       toolCalling,
       data: data(),
-      scope: { sourceKinds: ['personal_record'] },
       recording: {
         sourceId: 'recording-1',
         current: () => true,
         isCurrent: async () => true,
       },
-    }).tools,
+    }),
     execution: execution('recap-size', provider.id),
   });
   if (!requests[0])

@@ -1,8 +1,8 @@
 import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -18,12 +18,11 @@ describe('visit-question response correction', () => {
       suggestionOutput(rejectedText),
       suggestionOutput(acceptedText),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
 
     expect(result.status).toBe('ready');
@@ -57,12 +56,11 @@ describe('visit-question response correction', () => {
       suggestionOutput('수면 패턴의 변화를 더 구체적으로 확인해야 합니다.'),
       suggestionOutput('수면 기록은 진료에서 더 구체적으로 확인해야 합니다.'),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
 
     expect(result.status).toBe('rejected_output');
@@ -83,12 +81,11 @@ describe('visit-question response correction', () => {
     outputs[1] = JSON.stringify(finalResponse);
     outputs[2] = JSON.stringify(finalResponse);
     const { provider, requests } = makeProvider(outputs);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
 
     expect(result.status).toBe('rejected_output');
@@ -102,12 +99,11 @@ describe('visit-question response correction', () => {
         'unknown-evidence',
       ]),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
 
     expect(result.status).toBe('rejected_output');
@@ -124,12 +120,11 @@ describe('visit-question response correction', () => {
       ),
       suggestionOutput('수면 변화와 관련해 어떤 점을 관찰하면 좋을까요?'),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
 
     expect(result.status).toBe('rejected_output');
@@ -147,12 +142,11 @@ describe('visit-question response correction', () => {
       citations: ['evidence-1'],
     });
     const { provider, requests } = makeProvider([unsafeClarification]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
 
     expect(result.status).toBe('rejected_output');
@@ -171,12 +165,11 @@ describe('visit-question response correction', () => {
         if (callIndex === 0) controller.abort();
       },
     );
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
       signal: controller.signal,
     });
 

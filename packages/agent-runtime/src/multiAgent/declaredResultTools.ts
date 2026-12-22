@@ -35,6 +35,23 @@ export interface DeclaredResultToolsOption {
   readonly declaredResultTools?: readonly DeclaredResultTool[];
 }
 
+/** True when a call to `id` can start nothing beyond a local read: a bound
+ * local reader, or a tool that only answers its declared result. */
+export function readsLocallyAtMost(
+  options: DeclaredResultToolsOption & { readonly tools: readonly EvidenceSearchTool[] },
+  id: string,
+): boolean {
+  return (
+    options.tools.some(
+      (tool) =>
+        tool.id === id &&
+        tool.execution === 'local_read_only' &&
+        !tool.prepareAuthorizedSearch &&
+        !tool.additionalModelCalls,
+    ) || options.declaredResultTools?.some((tool) => tool.id === id) === true
+  );
+}
+
 /** One model-facing ID has one owner: a read, an action or a declared result. */
 export function validToolIdentities(
   options: DeclaredResultToolsOption & {

@@ -118,11 +118,12 @@ export function dailyReadAppleProvider(
             fact.text.includes('06:00:00') &&
             !fact.text.includes('Synthetic checkup'),
         )?.index ?? -1;
-      const toolName = denied
-        ? mode
-        : mode === 'write'
+      const toolName =
+        mode === 'write'
           ? 'remember-daily-report'
-          : 'local-medical-documents';
+          : denied
+            ? mode
+            : 'local-medical-documents';
       const toolArgs: JsonObject =
         toolName === 'local-health-context'
           ? { days: 7 }

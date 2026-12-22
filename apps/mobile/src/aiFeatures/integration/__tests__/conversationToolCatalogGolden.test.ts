@@ -1,4 +1,3 @@
-import { t } from '../../../i18n';
 import { conversationToolCatalog } from '../conversationToolCatalog';
 import { canonicalLiveCommonRegistration } from '../../../voiceConversation/ownedLiveConversationDeclarations';
 import { liveCommonCatalog } from '../../../voiceConversation/liveConversationReadCatalog';
@@ -9,7 +8,7 @@ import {
 } from '../../../voiceSettings/liveResponsesSettingsIdentity';
 
 // Heart-rate reads now use local-health-context. This catalog includes
-// visit-question bookmarks and marks missing voice offers as pending.
+// visit-question bookmarks, and every row works on voice calls.
 // Review changes here against both Settings and the Live registration.
 // prettier-ignore
 const golden = [
@@ -61,7 +60,7 @@ const v4Tools = [
 ];
 const searches = ['public-web-search', 'europe-pmc-publication-search'];
 
-test('projects the same catalog and gap sentence as before, plus one row', () => {
+test('projects the reviewed catalog', () => {
   const catalog = conversationToolCatalog();
   const rows = catalog.groups.flatMap(({ group, tools }) =>
     tools.map(tool => [
@@ -77,23 +76,14 @@ test('projects the same catalog and gap sentence as before, plus one row', () =>
   expect(catalog.groups.map(group => group.group)).toEqual([
     ...new Set(golden.map(row => row[0])),
   ]);
-  // The counts follow the rows; another PR can remove a row without
-  // touching this sentence.
-  const count = (...states: string[]) =>
-    golden.filter(row => states.includes(row[5])).length;
-  expect(catalog.livePending).toBe(count('pending'));
-  expect(
-    t('settings.aiTools.livePending', { count: catalog.livePending }),
-  ).toBe(
-    `도구 ${count('pending')}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.`,
-  );
 });
 
-test('common-tools-v4 and v5 register the same tools in the same order', () => {
+test('every consent version registers the same tools in the same order', () => {
   const names = (policy: string, granted: string[] = []) =>
     canonicalLiveCommonRegistration({ policy } as never, granted).tools.map(
       tool => tool.name,
     );
+  expect(names('common-tools-v3')).toEqual(v4Tools);
   expect(names('common-tools-v4')).toEqual(v4Tools);
   expect(names('common-tools-v5')).toEqual(v4Tools);
   expect(names('common-tools-v5', [searches[0]!])).toEqual([

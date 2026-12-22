@@ -1,10 +1,8 @@
 import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
-import {
-  readOutsideConsent,
-  type DeclaredResultTool,
-} from '../../conversationTools/declaredToolResults';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
+import { unboundToolResults } from '../../conversationTools/offeredToolCompletion';
 import {
   offerConversationTools,
   type ConversationToolRequest,
@@ -45,11 +43,11 @@ export interface DailyReportToolOfferInput {
 }
 
 /**
- * Describes a Daily Summary generation request as facts for the shared
- * `#3938` tool builder. Daily Summary has no finalized user statement, so save
- * actions are excluded by `finalized-user-request`. No existing consent covers
- * Daily Summary plus a search recipient, so `searchConsent` is empty. Every
- * read is offered; what the report's consent covers is decided at the call.
+ * Describes a Daily Summary generation request for the shared `#3938` tool
+ * builder. No existing consent covers Daily Summary plus a search recipient,
+ * so `searchConsent` is empty. Every read and save is offered; what the
+ * report's consent covers, and that it has nothing to save, is answered at
+ * the call.
  */
 export function describeDailyReportToolRequest(
   input: DailyReportToolOfferInput,
@@ -58,13 +56,6 @@ export function describeDailyReportToolRequest(
     feature: 'daily-summary',
     model: { toolCalling: input.toolCalling },
     searchConsent: [],
-    contains: [
-      'health-context-source',
-      'summary-catalog',
-      'conversation-catalog',
-      'research-catalog',
-      'artifact-catalog',
-    ],
     ...(input.boundScope ? { boundScope: input.boundScope } : {}),
   };
 }
@@ -132,13 +123,16 @@ export function parseDailyReportToolCall(
   }
 }
 
-/** The declared result of each offered read that this report cannot run. */
+/** The declared result of each offered tool that this report cannot run. */
 export type DailyDeclaredResults = ReadonlyMap<
   string,
   DeclaredResultTool['result']
 >;
 
-type NamedDefinition = ToolDefinition & { readonly id: string };
+type NamedDefinition = ToolDefinition & {
+  readonly id: string;
+  readonly description: string;
+};
 
 /** Build the Daily Summary tool list exclusively through `offerConversationTools`
  * using the shared IDs and shared input schemas (zero Daily-only `{ index }` tools). */
@@ -222,10 +216,22 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
       inputSchema: artifactSourceSchema(),
     },
   ];
+  const declared = unboundToolResults(
+    offer,
+    candidates.filter(({ id }) => dailyReadCovered(input, id)),
+    {
+      outsideConsent: id => !dailyReadCovered(input, id),
+      definitions: candidates,
+    },
+  );
+  const listed = [
+    ...candidates,
+    ...declared.filter(({ id }) => !candidates.some(tool => tool.id === id)),
+  ];
   const definitions: ToolDefinition[] = offer
-    .select(candidates)
-    .map(({ id, name, description, inputSchema }) => ({
-      name,
+    .select(listed)
+    .map(({ id, description, inputSchema }) => ({
+      name: id,
       description,
       inputSchema: nativeToolParameterSchema(
         inputSchema,
@@ -233,11 +239,7 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
       ),
     }));
   const declaredResults: DailyDeclaredResults = new Map(
-    offer
-      .select(candidates)
-      .filter(({ id }) => !dailyReadCovered(input, id))
-      .flatMap(tool => readOutsideConsent(tool) ?? [])
-      .map(({ id, result }) => [id, result] as const),
+    declared.map(({ id, result }) => [id, result] as const),
   );
   return { offer, definitions, declaredResults };
 }

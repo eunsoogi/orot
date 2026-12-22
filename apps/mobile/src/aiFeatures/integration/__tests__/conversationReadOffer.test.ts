@@ -27,7 +27,7 @@ function checkOffer(offer: ConversationToolOffer, prepared: string[]) {
 }
 
 test.each(Array.from({ length: 16 }, (_, index) => index))(
-  'text and voice use only the bound local sources (combination %i)',
+  'text and voice list the same tools and read the same bound sources (combination %i)',
   async mask => {
     const enabled = (bit: number) => Math.floor(mask / 2 ** bit) % 2 === 1;
     const readers = {
@@ -47,8 +47,9 @@ test.each(Array.from({ length: 16 }, (_, index) => index))(
       beforeRead: noIO,
     })!;
     const bound = live.tools.map(tool => tool.id);
-    checkOffer(live.toolOffer, bound);
-    expect(bound).toEqual(text.ids.filter(id => !text.actions.includes(id)));
+    // What there is to read never changes either list.
+    checkOffer(live.toolOffer, text.ids);
+    expect(bound).toEqual(text.bound.filter(id => !text.actions.includes(id)));
     // A citation source is usable with any one of the three catalogs.
     for (const id of [ids.recordSource, ids.memorySource])
       expect(bound.includes(id)).toBe(enabled(1) || enabled(2) || enabled(3));

@@ -21,7 +21,7 @@ enum RealtimeVoiceNativeRegistryAssertions {
             let responses = try XCTUnwrap(configuration["responses"] as? [String: Any])
             XCTAssertEqual(responses["model"] as? String, model)
             let tools = try XCTUnwrap(responses["tools"] as? [[String: Any]])
-            XCTAssertEqual(tools.compactMap { $0["name"] as? String }, ["local-health-context"])
+            XCTAssertEqual(tools.compactMap { $0["name"] as? String }, LiveCommonToolCatalog.v3.names)
             let parameters = try XCTUnwrap(tools.first?["parameters"] as? [String: Any])
             XCTAssertEqual(parameters["additionalProperties"] as? Bool, false)
             XCTAssertTrue(registry.allows("local-health-context"))
@@ -71,9 +71,8 @@ enum RealtimeVoiceNativeRegistryAssertions {
     }
 
     static func preparedCatalog() throws -> String {
-        var entry = LiveCanonicalContextV3Transport.stock
-        entry["canonicalId"] = try XCTUnwrap(entry["name"] as? String)
-        return try String(decoding: JSONSerialization.data(withJSONObject: [entry]), as: UTF8.self)
+        let entries = LiveCommonToolCatalog.v3.descriptors.map { $0.merging(["canonicalId": $0["name"] as Any]) { $1 } }
+        return try String(decoding: JSONSerialization.data(withJSONObject: entries), as: UTF8.self)
     }
 
     static func attest(_ item: [String: String], pins: LiveCommonV3SourcePins) throws -> Bool {
@@ -94,9 +93,8 @@ enum RealtimeVoiceNativeRegistryAssertions {
     }
 
     static func stockConfiguration(_ model: String) -> [String: Any] {
-        var tool = LiveCanonicalContextV3Transport.stock
-        tool["type"] = "function"; tool["strict"] = false
-        return ["type": "responses", "responses": ["model": model, "tools": [tool]]]
+        let tools = LiveCommonToolCatalog.v3.descriptors
+        return LiveNativeToolManifest(requested: tools, authorized: tools)?.configuration(model: model) ?? [:]
     }
 }
 
@@ -135,7 +133,7 @@ enum RealtimeVoiceNativeRegistryAssertions {
                 XCTAssertNil(factory.acknowledge(owner))
                 let unsupported = LiveResponsesAdmission.Request(owner: owner, delegationID: request.delegationID,
                                                                  responseID: request.responseID, functionID: request.functionID,
-                                                                 name: "save-past-health-history", canonicalArguments: "{}")
+                                                                 name: "public-web-search", canonicalArguments: "{}")
                 let stale = LiveResponsesAdmission.Request(owner: owner, delegationID: request.delegationID,
                                                            responseID: "stale-response", functionID: request.functionID,
                                                            name: request.name, canonicalArguments: "{}")

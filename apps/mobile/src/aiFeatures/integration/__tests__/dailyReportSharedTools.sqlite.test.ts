@@ -15,7 +15,7 @@ import {
   reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
-import { dailyOfferedReads } from '../testSupport/dailyOfferedReads';
+import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
 import { dailySymptomReadFixture } from '../testSupport/dailySymptomReadFixture';
 
 afterEach(() => jest.restoreAllMocks());
@@ -116,7 +116,7 @@ test('AC1, AC3 & AC6: remote tool-calling model calls two shared reads, rejects 
       throw new Error(`Expected completion, got: ${JSON.stringify(outcome)}`);
 
     expect(requests[0]!.tools?.map(tool => tool.name)).toEqual(
-      dailyOfferedReads,
+      dailyOfferedTools,
     );
     expect(requests[1]!.messages.at(-1)).toMatchObject({
       role: 'tool',

@@ -3,7 +3,8 @@ import {
   offerConversationTools,
   type ConversationToolOffer,
 } from '../../conversationTools/conversationToolOffer';
-import { conversationReadTargets } from '../../conversationTools/conversationToolRequest';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
+import { unboundToolResults } from '../../conversationTools/offeredToolCompletion';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import { conversationGeneratedTools } from './conversationGeneratedTools';
@@ -24,6 +25,8 @@ type SelectedModel = {
 export interface HealthPatternTools {
   readonly offer: ConversationToolOffer;
   readonly tools: readonly EvidenceSearchTool[];
+  /** The other offered tools, each with the result it declares. */
+  readonly declaredResultTools: readonly DeclaredResultTool[];
 }
 
 /** Builds the tool list of one Health Pattern model step. */
@@ -56,15 +59,16 @@ export function createHealthPatternToolSource(
       model: {
         toolCalling: selected.provider.capabilities.toolCalling === true,
       },
-      contains: conversationReadTargets(data),
       searchConsent: [],
     });
+    const tools = offer.select([
+      ...toolsFor(undefined, data, registry, 6, true, 'rag'),
+      ...conversationGeneratedTools(data, registry, undefined).tools,
+    ]);
     return {
       offer,
-      tools: offer.select([
-        ...toolsFor(undefined, data, registry, 6, true, 'rag'),
-        ...conversationGeneratedTools(data, registry, undefined).tools,
-      ]),
+      tools,
+      declaredResultTools: unboundToolResults(offer, tools),
     };
   };
 }

@@ -19,7 +19,10 @@ import {
 } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import type { VisitQuestionWorkflowResult } from './workflowResults';
-import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
+import {
+  bindScopedAppReads,
+  bindScopedAppReadsWithResults,
+} from '../../aiFeatures/integration/scopedAppReads';
 import type { VisitQuestionTaskResult } from './taskContract';
 import {
   overviewLocalPeriodTool,
@@ -128,13 +131,15 @@ export async function runVisitWithDirectEvidence(
     | undefined,
   invocation: MultiAgentInvocation,
 ) {
+  const reads = bindScopedAppReadsWithResults(options);
   const bound = {
     ...options,
     provider: reportOutputLengthProvider(
       options.provider,
       options.execution.remoteProcessing === true,
     ),
-    tools: bindScopedAppReads(options),
+    tools: reads.tools,
+    declaredResultTools: reads.declaredResultTools,
   };
   const fallback = async () =>
     ({

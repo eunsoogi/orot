@@ -8,10 +8,8 @@ import {
 
 /**
  * Every AI feature's real tool list, with a model that calls tools and no
- * search consent. A case marked `failing` still differs because the request
- * has nothing for some tool to act on, or because a save still waits for a
- * remote model. Jest fails a `failing` case as soon as it holds, so none can
- * stay marked.
+ * search consent. What a request carries, its consent for reads and where the
+ * model runs decide what a call answers, never which tools are listed.
  */
 const declared = Object.values(conversationToolDeclarations);
 const complete = declared
@@ -30,7 +28,7 @@ test('every feature list holds only declared tools, each once, and no search', a
   }
 });
 
-test.failing.each(Object.keys(featureToolLists))(
+test.each(Object.keys(featureToolLists))(
   '%s offers the complete shared list',
   async feature => {
     expect([...(await featureToolLists[feature]!())].sort()).toEqual(complete);
@@ -46,72 +44,43 @@ const sameListAnywhere = async (feature: string) => {
 };
 const sameList =
   '%s offers the same list to an on-device model and a cloud model';
-// `conversationSaveTargets` still offers the current statement by an allowlist
-// of cloud providers and has a separate on-device path.
-const stillDiffers = ['typed Conversation'];
-test.failing.each(stillDiffers)(sameList, sameListAnywhere);
 // A call's model always runs in the cloud, so a call has no other side.
-test.each(
-  Object.keys(featureToolLists).filter(
-    name => !name.includes('call') && !stillDiffers.includes(name),
-  ),
-)(sameList, sameListAnywhere);
-
-test.failing(
-  'the saves for what is on screen are the same for an on-device and a cloud model',
-  async () => {
-    const { observer, ...request } = textRequests['composer remote model']!;
-    const [local, cloud] = await Promise.all(
-      [false, true].map(remote => textToolList({ remote }, observer, request)),
-    );
-    expect(cloud).toEqual(local);
-  },
+test.each(Object.keys(featureToolLists).filter(name => !name.includes('call')))(
+  sameList,
+  sameListAnywhere,
 );
 
-test.failing('no declared tool depends on where the model runs', () => {
+test('what is on screen never changes the list, on either kind of model', async () => {
+  for (const { observer, ...request } of Object.values(textRequests)) {
+    if (request.search) continue;
+    for (const remote of [false, true]) {
+      if (remote && observer.photoInput) continue;
+      const ids = await textToolList({ remote }, observer, request);
+      expect([...ids].sort()).toEqual(complete);
+    }
+  }
+});
+
+test('only tool calling and search consent decide what is offered', () => {
+  const facts = new Set<string>(declared.flatMap(tool => tool.requires));
+  expect([...facts].sort()).toEqual(['search-consent', 'tool-calling-model']);
   for (const { id, requires } of declared)
-    expect([id, requires]).not.toEqual([
+    expect([id, requires]).toEqual([
       id,
-      expect.arrayContaining(['on-device-model']),
+      expect.arrayContaining(['tool-calling-model']),
     ]);
 });
 
-test.failing(
-  'only tool calling and search consent decide what is offered',
-  () => {
-    const facts = new Set<string>(declared.flatMap(tool => tool.requires));
-    expect([...facts].sort()).toEqual(['search-consent', 'tool-calling-model']);
-    for (const { id, requires } of declared)
-      expect([id, requires]).toEqual([
-        id,
-        expect.arrayContaining(['tool-calling-model']),
-      ]);
-  },
-);
-
-// A route that has no guided reads for such a model already offers nothing.
-const guided = [
-  'typed Conversation',
-  'Conversation shortcut',
-  'Visit Questions',
-  'Disease Possibility',
-  'Health Pattern Finder',
-  'recording candidates',
-  'recording recap',
-];
-test.failing.each(guided)(
+// A call's realtime model always calls tools.
+test.each(Object.keys(featureToolLists).filter(name => !name.includes('call')))(
   '%s offers no tool to a model that cannot call tools',
   async feature => {
-    expect(await featureToolLists[feature]!({ toolCalling: false })).toEqual(
-      [],
-    );
+    for (const remote of [false, true])
+      expect(
+        await featureToolLists[feature]!({ toolCalling: false, remote }),
+      ).toEqual([]);
   },
 );
-test('Daily Summary offers no tool to a model that cannot call tools', async () => {
-  const daily = featureToolLists['Daily Summary']!;
-  expect(await daily({ toolCalling: false })).toEqual([]);
-  expect(await daily({ toolCalling: false, remote: true })).toEqual([]);
-});
 
 test('a call lists a search only with its search consent and the v5 consent to return results', () => {
   const search = declared

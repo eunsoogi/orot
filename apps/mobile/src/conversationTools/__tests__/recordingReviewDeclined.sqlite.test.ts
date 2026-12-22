@@ -11,6 +11,7 @@ import {
   prepare,
   scope,
   scripted,
+  toolResult,
   transcriptRead,
 } from '../testSupport/recordingReviewFixtures';
 import {
@@ -19,34 +20,9 @@ import {
 } from '../testSupport/recordingReviewRecapFixtures';
 
 describe('recording review reads stay within the step consent', () => {
-  it('a read outside the step consent or scope returns its declined result and sends nothing more', () =>
+  it('a transcript read bound to another recording is declined before it reads', () =>
     withRecordings(async data => {
       const reads = jest.spyOn(data, 'readCandidates');
-      // Offered, but outside the bound recording: declined before any read.
-      const records = conversationToolDeclarations.records.id;
-      const encounter = scripted(() => call(records));
-      const { result, diagnostics } = extract(data, encounter.provider);
-      await expect(result).rejects.toThrow('validated candidates');
-      expect(diagnostics).toEqual([
-        { stage: 'extraction_result', category: 'workflow_consent_required' },
-      ]);
-      expect(encounter.requests).toHaveLength(1);
-      const model = scripted(() => call(records));
-      await expect(recap(data, model.provider)).resolves.toEqual({
-        status: 'consent_required',
-      });
-      expect(model.requests).toHaveLength(1);
-      expect(reads).not.toHaveBeenCalled();
-
-      // Not covered by the step's consent: never offered, and a call to it
-      // ends the step without another request.
-      const memory = conversationToolDeclarations.memory.id;
-      const uncovered = scripted(() => call(memory));
-      await expect(recap(data, uncovered.provider)).resolves.toEqual({
-        status: 'invalid_output',
-      });
-      expect(uncovered.requests).toHaveLength(1);
-
       // The transcript read bound to another recording than the step's scope.
       const foreign = prepare(data, 'recording-recap', other).tools.find(
         tool => tool.id === transcriptRead,
@@ -65,18 +41,36 @@ describe('recording review reads stay within the step consent', () => {
       expect(reads).not.toHaveBeenCalled();
     }));
 
-  it('a save tool is not offered: calling one saves nothing', () =>
+  it('a save or another read runs nothing, and the recap goes on', () =>
     withRecordings(async data => {
-      const save = jest.fn();
-      data = { ...data, saveConversationHistory: save };
-      const model = scripted(() =>
-        call(conversationToolDeclarations.statedMemory.id),
-      );
-      await expect(recap(data, model.provider)).resolves.toEqual({
-        status: 'invalid_output',
-      });
-      expect(model.requests).toHaveLength(1);
-      expect(save).not.toHaveBeenCalled();
+      const saveConversationHistory = jest.fn();
+      const readCandidates = jest.fn();
+      const loadMemoryRecords = jest.fn();
+      const guarded = {
+        ...data,
+        saveConversationHistory,
+        readCandidates,
+        loadMemoryRecords,
+      };
+      const { statedMemory, records, memory } = conversationToolDeclarations;
+      for (const { id } of [statedMemory, records, memory]) {
+        const model = scripted((_request, index) =>
+          index === 0 ? call(id) : recapAnswer('selected revision'),
+        );
+        await expect(recap(guarded, model.provider)).resolves.toMatchObject({
+          status: 'result',
+        });
+        expect(model.requests).toHaveLength(2);
+        expect(toolResult(model.requests[1]!)).toContain(
+          id === statedMemory.id ? 'nothing_to_act_on' : 'outside_consent',
+        );
+      }
+      for (const handler of [
+        saveConversationHistory,
+        readCandidates,
+        loadMemoryRecords,
+      ])
+        expect(handler).not.toHaveBeenCalled();
     }));
 
   it('cancelling or changing the transcript during a tool call ends without a result', () =>

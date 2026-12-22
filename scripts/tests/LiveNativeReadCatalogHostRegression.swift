@@ -1,33 +1,32 @@
 import Foundation
 
-/// The v4 conversation catalog: exact order, attestation, admission,
-/// arguments and result shape. V3 never reaches a read.
+/// The conversation catalog of every consent version: exact order, attestation,
+/// admission, arguments and result shape.
 @MainActor
 extension LiveNativeToolRegistryHostRegression {
     static func checkReadCatalog() {
         let v4 = LiveCommonToolCatalog.v4
         precondition(LiveCommonToolCatalog.named("common-tools-v4") == v4, "v4 policy")
         precondition(LiveCommonToolCatalog.named("common-tools-v2") == nil, "unknown policy")
-        precondition(LiveCommonToolCatalog.v3.names == ["local-health-context"], "v3 stays health only")
         let names = ["local-health-context", "local-personal-records", "local-reviewed-memory", "local-medical-documents",
                      "local-generated-artifacts", "local-conversation-artifacts", "local-research-artifacts",
                      "artifact-personal-source", "artifact-reviewed-memory-source", "local-saved-recording-transcript"] + saveNames
         precondition(v4.names == names, "generated v4 catalog order")
+        precondition(LiveCommonToolCatalog.v3.names == names, "v3 lists the same tools")
         precondition(v4.attests(v4.descriptors), "exact v4 descriptors attest")
         var changed = v4.descriptors
         changed[3]["description"] = "Read everything."
         precondition(!v4.attests(changed), "changed read description does not attest")
         precondition(!v4.attests(Array(v4.descriptors.dropLast())), "partial catalog does not attest")
-        precondition(!LiveCommonToolCatalog.v3.attests(v4.descriptors), "v3 refuses the v4 catalog")
+        precondition(LiveCommonToolCatalog.v3.attests(v4.descriptors), "v3 attests the same descriptors")
 
         guard let registry = LiveNativeToolRegistry(admission: admission(catalog: v4)) else {
             preconditionFailure("v4 admission registers its catalog")
         }
         precondition(registry.eligible.map(\.rawValue) == names, "v4 eligible table")
         precondition(registry.configuration(for: admission(catalog: v4)) != nil, "v4 configuration matches")
-        precondition(registry.configuration(for: admission()) == nil, "v3 configuration is not the v4 snapshot")
         let v3 = LiveNativeToolRegistry(admission: admission())
-        precondition(v3?.allows("local-personal-records") == false, "v3 refuses read tools")
+        precondition(v3?.eligible.map(\.rawValue) == names, "v3 eligible table")
         let call: [String: Any] = ["type": "function_call", "name": "local-personal-records", "call_id": "fc_2",
                                    "arguments": #"{"query":"blood pressure"}"#]
         let request = registry.request(call, owner: owner, delegationID: "d1", responseID: "r1")
@@ -37,7 +36,7 @@ extension LiveNativeToolRegistryHostRegression {
         unknown["arguments"] = #"{"query":"x","delete":true}"#
         precondition(registry.request(unknown, owner: owner, delegationID: "d1", responseID: "r1") == nil,
                      "unknown read argument")
-        precondition(v3?.request(call, owner: owner, delegationID: "d1", responseID: "r1") == nil, "v3 refuses the read call")
+        precondition(v3?.request(call, owner: owner, delegationID: "d1", responseID: "r1") == request, "v3 admits the same read call")
 
         func read(_ tool: String, _ items: [[String: String]], _ complete: Any = true) -> String {
             let data = try! JSONSerialization.data(withJSONObject: ["tool": tool, "items": items, "complete": complete])
@@ -64,7 +63,7 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(!LiveNativeResultDispatchAuthority.ResultKind.canonicalHealth.allows(read("local-personal-records", [item])),
                      "health ticket refuses a read result")
         checkSearchCatalog(v4)
-        print("read catalog: v3 health, v4 exact reads, v5 optional search subsets")
+        print("read catalog: the same exact reads on v3 and v4, v5 optional search subsets")
     }
 
     /// A saved recording that is deleted or has no transcript is never an empty read.

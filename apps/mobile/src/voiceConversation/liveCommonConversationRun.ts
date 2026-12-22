@@ -8,6 +8,7 @@ import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
+import type { LiveOutsideConsent } from './liveOutsideConsentTurn';
 import type { GroundedRagAnswer } from '../ragConversation/task';
 import {
   isLiveCommonPolicy,
@@ -17,7 +18,8 @@ import {
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
 type Result =
   | NonNullable<Awaited<ReturnType<typeof runLiveConversationTurn>>>
-  | LiveStoredSaveResult;
+  | LiveStoredSaveResult
+  | LiveOutsideConsent;
 export type LiveCommonTurn = Pick<
   Graph,
   | 'workflow'
@@ -29,6 +31,7 @@ export type LiveCommonTurn = Pick<
 > & {
   readonly mutation?: LiveMutation;
   readonly save?: LiveSave;
+  readonly outsideConsent?: LiveOutsideConsent;
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
   readonly blockedRead?: () => string | undefined;
@@ -173,21 +176,23 @@ export function liveCommonConversationRun(
             return;
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
-          const result = turn.save
-            ? await runLiveSave({
-                graph,
-                save: turn.save,
-                confirm,
-                conversation,
-                protectedDataAvailable,
-                saves,
-              })
-            : await runLiveConversationTurn(
-                graph,
-                turn.mutation,
-                confirm,
-                protectedDataAvailable,
-              );
+          const result: Result | undefined =
+            turn.outsideConsent ??
+            (turn.save
+              ? await runLiveSave({
+                  graph,
+                  save: turn.save,
+                  confirm,
+                  conversation,
+                  protectedDataAvailable,
+                  saves,
+                })
+              : await runLiveConversationTurn(
+                  graph,
+                  turn.mutation,
+                  confirm,
+                  protectedDataAvailable,
+                ));
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||

@@ -2,10 +2,11 @@ import CoreFoundation
 import CryptoKit
 import Foundation
 
-/// The attested Live common catalog of one consent version. V3 is the stock
-/// health read alone; V4 adds the canonical Conversation reads and then the
-/// saves of the user's words and of a stored original, in policy order. Reads never write; a save is
-/// written by the app after its on-screen confirmation, never by this transport.
+/// The attested Live common catalog of one consent version. Every version lists the
+/// stock health read, the canonical Conversation reads and the saves, in policy order;
+/// V5 can add a search. V3 consent covers health results only, so its other reads answer
+/// that they are outside consent. Reads never write; a save is written by the app after
+/// its on-screen confirmation, never by this transport.
 struct LiveCommonToolCatalog: Equatable {
     static let resultLimit = 8192
     static let readItemLimit = 8
@@ -33,9 +34,6 @@ struct LiveCommonToolCatalog: Equatable {
     var descriptors: [[String: Any]] {
         let health = LiveStockHealthAttestation.stock
         guard !health.isEmpty else { return [] }
-        if self == .v3 {
-            return [health]
-        }
         let reads = Self.reads
         let external = LiveStockHealthAttestation.searches.filter {
             ($0["name"] as? String).map(searches.contains) == true
@@ -95,6 +93,9 @@ struct LiveCommonToolCatalog: Equatable {
         if saves.contains(where: { $0["name"] as? String == name }) {
             return validSaveResult(name, raw)
         }
+        if raw == outsideConsentResult(name) {
+            return isRecordRead(name)
+        }
         guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
               object["tool"] as? String == name,
@@ -109,6 +110,21 @@ struct LiveCommonToolCatalog: Equatable {
             return false
         }
         return RealtimeVoiceCanonicalHealthAdmission.validItems(items)
+    }
+
+    /// The only answer of a read this consent version does not cover: no item, no source.
+    static func outsideConsentResult(_ name: String) -> String {
+        #"{"tool":"\#(name)","status":"outside_consent"}"#
+    }
+
+    /// V3 consent never lets an item of another read than health leave the device.
+    func admitsResult(_ name: String, _ raw: String) -> Bool {
+        guard Self.validResult(name, raw) else { return false }
+        return self != .v3 || !Self.isRecordRead(name) || raw == Self.outsideConsentResult(name)
+    }
+
+    private static func isRecordRead(_ name: String) -> Bool {
+        reads.contains { $0["name"] as? String == name }
     }
 
     private static func bytes(_ value: Any) -> Data? {

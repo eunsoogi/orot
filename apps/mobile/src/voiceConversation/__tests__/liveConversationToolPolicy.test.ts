@@ -49,6 +49,7 @@ function widestTextTools() {
   } as typeof base.data;
   const local = createConversationToolBundle({
     data,
+    selected: publicEvidenceFixture().selected,
     registry: base.registry,
     observer: base.observer,
     researchInputs: createResearchInputTracker(
@@ -92,7 +93,9 @@ test('derives the Live policy from the declarations in declaration order', () =>
   // the shared builder's answer for that request, without and with consent.
   const call = offerConversationTools(voiceCallToolRequest());
   const searchIds = declared
-    .filter(tool => tool.requires.includes('search-consent'))
+    .filter(tool =>
+      (tool.requires as readonly string[]).includes('search-consent'),
+    )
     .map(tool => tool.id);
   const consented = offerConversationTools(voiceCallToolRequest(searchIds));
   for (const tool of declared)
@@ -102,7 +105,7 @@ test('derives the Live policy from the declarations in declaration order', () =>
         ? 'registered'
         : consented.offers(tool.id)
           ? 'registered-with-search-consent'
-          : consented.excluded.find(item => item.id === tool.id)?.precondition,
+          : 'never registered',
     });
   expect(registeredLiveConversationTools).toEqual(call.offered);
   expect(searchGatedLiveConversationTools).toEqual(
@@ -129,26 +132,27 @@ test('names every text Conversation action with a Live state', () => {
   expect(actionIds.sort()).toEqual(policyIds('action'));
 });
 
-test('Live registers exactly the policy tools with the text declarations', () => {
-  const registration = canonicalLiveCommonRegistration({
-    policy: 'common-tools-v4',
-  } as never);
-  expect(registration.tools.map(tool => tool.name)).toEqual([
-    ...registeredLiveConversationTools,
-  ]);
-  const text = widestTextTools();
-  // Each registered save is byte for byte the action a typed request gets.
-  const definitions = [
-    ...text.map(conversationNativeToolDefinition),
-    ...conversationActionDefinitions(),
-  ];
-  const expected = createLiveToolManifest(
-    registeredLiveConversationTools.map(id =>
-      definitions.find(tool => tool.name === id)!,
-    ),
-  )?.declarations;
-  expect(registration.tools).toEqual(expected);
-});
+test.each(['common-tools-v3', 'common-tools-v4'])(
+  '%s registers exactly the policy tools with the text declarations',
+  policy => {
+    const registration = canonicalLiveCommonRegistration({ policy } as never);
+    expect(registration.tools.map(tool => tool.name)).toEqual([
+      ...registeredLiveConversationTools,
+    ]);
+    const text = widestTextTools();
+    // Each registered save is byte for byte the action a typed request gets.
+    const definitions = [
+      ...text.map(conversationNativeToolDefinition),
+      ...conversationActionDefinitions(),
+    ];
+    const expected = createLiveToolManifest(
+      registeredLiveConversationTools.map(id =>
+        definitions.find(tool => tool.name === id)!,
+      ),
+    )?.declarations;
+    expect(registration.tools).toEqual(expected);
+  },
+);
 
 test.each([
   { granted: [] as string[] },
@@ -171,10 +175,6 @@ test.each([
     ).toEqual(
       declared.filter(tool => tool.kind === 'action').map(tool => tool.id),
     );
-    // Every declared exclusion stays off Live, including the recording read.
-    for (const tool of declared)
-      if (!liveConversationToolPolicy[tool.id].live.startsWith('registered'))
-        expect(names).not.toContain(tool.id);
   },
 );
 

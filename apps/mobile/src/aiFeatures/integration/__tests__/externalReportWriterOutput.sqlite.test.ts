@@ -1,5 +1,6 @@
 import { createDailyReportIdentity } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { visitQuestionToolOffer } from '../../../agent/visitQuestions/visitToolOffer';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
 import {
   preparedContext,
@@ -30,6 +31,7 @@ jest.mock('../../../storage/secureDatabase', () =>
 );
 afterEach(() => jest.restoreAllMocks());
 
+const listed = visitQuestionToolOffer(true).offered.length;
 const unitText = '확인된 관찰을 다음 대화에서 살펴볼 수 있어요. ';
 
 describe.each(externalReportVendors)('%s stock external writer', vendor => {
@@ -146,8 +148,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
           {
             ...option,
             modelId,
-            contextWindowTokens:
-              vendor === 'anthropic-api' ? syntheticClaudeMaximum : 64_000,
+            contextWindowTokens: 64_000,
           },
         ],
         recipient: 'synthetic-selected-owner',
@@ -160,10 +161,10 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
         authorized: outbound.authorized,
         phases: [
           {
-            offered: 3,
+            offered: listed,
             ...(phase === 'required' && { required: true as const }),
           },
-          { offered: 3 },
+          { offered: listed },
           ...(closedCorrection ? [{ offered: 0 }] : []),
         ],
       });

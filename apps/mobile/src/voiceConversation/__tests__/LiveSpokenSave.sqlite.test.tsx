@@ -35,6 +35,21 @@ test.each([
   },
 );
 
+test('a call with the older voice consent still confirms and saves', async () => {
+  const tool = ids.currentStatement;
+  await liveSpokenSaveCall(async call => {
+    await call.say(request);
+    await call.ask(tool, { statement }, 'first');
+    await call.confirmation(kept);
+    expect(call.writes).toEqual([]);
+    await approve();
+    await waitFor(() =>
+      expect(call.results()).toEqual([{ tool, status: 'saved' }]),
+    );
+    expect((await call.saved()).map(entry => entry.text)).toEqual([kept]);
+  }, 'common-tools-v3');
+});
+
 test('an earlier statement of the same call is saved from its own line', async () => {
   const tool = ids.priorStatement;
   await liveSpokenSaveCall(async call => {

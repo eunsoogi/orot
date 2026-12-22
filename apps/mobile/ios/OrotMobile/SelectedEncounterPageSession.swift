@@ -156,7 +156,7 @@ final class SelectedEncounterPageSession {
         guard result.toolCalls.count == 1, !call.id.isEmpty,
               let arguments = try? JSONSerialization.jsonObject(with: Data(call.argumentsJSON.utf8)) as? [String: Any]
         else { return nil }
-        if call.name == "local-saved-recording-transcript" {
+        if SelectedEncounterPageWire.lists(call.name) {
             pending[ticket.binding.operation] = (ticket.binding, call, token)
         }
         return ["id": call.id, "name": call.name, "arguments": arguments] as [String: Any]

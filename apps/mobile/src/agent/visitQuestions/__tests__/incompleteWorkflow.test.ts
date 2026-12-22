@@ -1,10 +1,7 @@
 import { clarificationQuestions } from '../clarificationQuestions';
 import { runVisitQuestionWorkflow } from '../workflow';
-import {
-  makeProvider,
-  preparedContext,
-  selectedOption,
-} from '../testSupport/workflowFixtures';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
+import { makeProvider, preparedContext } from '../testSupport/workflowFixtures';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
 
 it('returns source-free clarification questions after a completed empty search', async () => {
@@ -55,11 +52,10 @@ it('returns source-free clarification questions after a completed empty search',
       citations: [],
     }),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const result = await runVisitQuestionWorkflow({
     prepared,
-    selection,
-    providerOptions: [option],
+    ...selected,
   });
   expect(searchEvidence).toHaveBeenCalledTimes(1);
   expect(result.status).toBe('ready');
@@ -112,11 +108,10 @@ it('preserves exact citations alongside clarification after partial retrieval', 
       citations: [alias.evidenceId],
     }),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const result = await runVisitQuestionWorkflow({
     prepared: { ...base, evidence },
-    selection,
-    providerOptions: [option],
+    ...selected,
   });
   expect(result.status).toBe('ready');
   if (result.status !== 'ready') throw new Error('Expected questions');
@@ -149,11 +144,10 @@ it('offers clarification without asserting either side of a conflicting batch', 
       citations: [],
     }),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const result = await runVisitQuestionWorkflow({
     prepared: { ...base, evidence },
-    selection,
-    providerOptions: [option],
+    ...selected,
   });
   expect(result.status).toBe('ready');
   if (result.status !== 'ready') throw new Error('Expected questions');
@@ -201,11 +195,10 @@ it('corrects a mixed conflicting response into safe questions instead of discard
       citations: [],
     }),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const result = await runVisitQuestionWorkflow({
     prepared: { ...base, evidence },
-    selection,
-    providerOptions: [option],
+    ...selected,
   });
   expect(requests).toHaveLength(2);
   expect(result.status).toBe('ready');

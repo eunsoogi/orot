@@ -56,7 +56,7 @@ struct LiveNativeToolRegistryHostRegression {
         precondition(LiveNativeToolRegistry.Name(rawValue: "synthetic-unregistered-tool") == nil, "unregistered id")
         precondition(LiveCanonicalContextV3Transport.name == RealtimeVoiceCanonicalHealthAdmission.name, "transport name")
         precondition(LiveCanonicalContextV3Transport.revision == "canonical-health-context-v3", "manifest revision")
-        print("table: local-health-context only")
+        print("table: the canonical health read keeps its identity")
     }
 
     static func checkAttestation() {
@@ -105,8 +105,9 @@ struct LiveNativeToolRegistryHostRegression {
         guard let registry = LiveNativeToolRegistry(admission: admission()) else {
             preconditionFailure("current admission registers the stock tool")
         }
-        precondition(registry.eligible == [.canonicalHealthContext], "eligible table")
-        precondition(registry.allows("local-health-context") && !registry.allows("save-past-health-history"), "allows")
+        precondition(registry.eligible.map(\.rawValue) == LiveCommonToolCatalog.v3.names, "eligible table")
+        precondition(registry.allows("local-health-context") && registry.allows("save-past-health-history") &&
+            !registry.allows("public-web-search"), "allows")
         precondition(registry.configuration(for: admission()) != nil, "current configuration matches")
         precondition(registry.configuration(for: admission(allowed: false)) == nil, "backend not allowed")
         precondition(registry.configuration(for: admission(model: "gpt-4o")) == nil, "unapproved backend model")
@@ -121,7 +122,7 @@ struct LiveNativeToolRegistryHostRegression {
         precondition(request?.name == "local-health-context" && request?.functionID == "fc_1", "admitted request")
         precondition(request?.canonicalArguments == call["arguments"] as? String, "arguments keep exact bytes")
         var renamed = call
-        renamed["name"] = "remember-conversation-answer"
+        renamed["name"] = "public-web-search"
         precondition(registry.request(renamed, owner: owner, delegationID: "d1", responseID: "r1") == nil, "unregistered call")
         var badID = call
         badID["call_id"] = "fc 1"

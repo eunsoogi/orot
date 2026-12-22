@@ -30,6 +30,7 @@ export async function liveSpokenSaveCall(
       loseNextReceipt(): void;
     },
   ) => Promise<void>,
+  policy?: Parameters<typeof openLiveSaveCall>[0]['policy'],
 ) {
   const fixture = await healthContextFixture();
   const { database } = fixture;
@@ -66,6 +67,7 @@ export async function liveSpokenSaveCall(
     await openLiveSaveCall(
       {
         store,
+        policy,
         data: {
           async saveSpokenStatement(input, signal) {
             writes.push(input);

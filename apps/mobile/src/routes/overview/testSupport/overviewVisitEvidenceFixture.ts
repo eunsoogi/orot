@@ -8,6 +8,7 @@ import {
   makeProvider,
   selectedOption,
 } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
+import { onDeviceReportRoute } from '../../../aiFeatures/integration/testSupport/onDeviceReportRoute';
 
 const canonicalPrefetch = 'overview-visit-health-period';
 
@@ -34,17 +35,23 @@ export const question =
   '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
 
 export function overviewVisitProvider(positiveSeed: boolean, remote: boolean) {
-  const { provider, requests } = makeProvider([
+  const { provider: synthetic, requests } = makeProvider([
     ...(positiveSeed ? [] : [lookup]),
     clarification,
     // The stock button binds the already-validated question sources, not a model copy.
     suggestionOutput(question, positiveSeed ? [] : undefined),
   ]);
+  const provider = remote ? synthetic : onDeviceReportRoute(synthetic);
   const { selection, option } = selectedOption(
     provider,
     remote ? 'selected-context-remote' : 'on-device',
   );
-  return { provider, requests, selection, option };
+  return {
+    provider,
+    requests,
+    selection,
+    option,
+  };
 }
 
 /** Observe ordinary and canonical reads without replacing the Visit graph,

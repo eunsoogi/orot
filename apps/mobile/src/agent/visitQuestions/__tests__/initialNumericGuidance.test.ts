@@ -1,10 +1,7 @@
 import { runVisitQuestionWorkflow } from '../workflow';
 import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
-import {
-  makeProvider,
-  preparedContext,
-  selectedOption,
-} from '../testSupport/workflowFixtures';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
+import { makeProvider, preparedContext } from '../testSupport/workflowFixtures';
 
 const supported = '수면 기록을 바탕으로 진료 전 어떤 변화를 기록하면 좋을까요?';
 const unsupported =
@@ -12,7 +9,7 @@ const unsupported =
 
 async function run(outputs: string[]) {
   const { provider, requests } = makeProvider(outputs);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const prepared = preparedContext();
   const sleepEvidence = {
     ...prepared.initialEvidence,
@@ -28,8 +25,7 @@ async function run(outputs: string[]) {
       },
       reloadPersonalEvidence: async () => sleepEvidence,
     },
-    selection,
-    providerOptions: [option],
+    ...selected,
   });
   return { result, requests };
 }

@@ -1,4 +1,4 @@
-import { dailyOfferedReads } from './dailyOfferedReads';
+import { dailyOfferedTools } from './dailyOfferedReads';
 import type {
   LanguageModelRequest,
   LanguageModelResponse,
@@ -22,7 +22,7 @@ export function expectDailyQuoteExchange({
   // The quote request closes over the authorized callback without offering a second read.
   expect(requests[1]?.tools).toBeUndefined();
   expect(requests[2]?.tools?.map(tool => tool.name)).toEqual(
-    dailyOfferedReads.filter(name => name !== 'local-medical-documents'),
+    dailyOfferedTools.filter(name => name !== 'local-medical-documents'),
   );
   expect(requests[1]?.responseFormat?.name).toBe('DailyDocumentQuoteRanges');
   expect(requests[1]?.messages).toContainEqual({

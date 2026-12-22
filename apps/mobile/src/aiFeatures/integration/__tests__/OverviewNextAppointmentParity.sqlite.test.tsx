@@ -1,4 +1,5 @@
 import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { toolCallingBundle } from '../../../conversationTools/testSupport/toolCallingModel';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import {
@@ -6,7 +7,6 @@ import {
   createRecordRepository,
 } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import {
@@ -116,7 +116,7 @@ test('proves the settled displayed appointment without substituting a different 
       list: jest.fn(() => repo.list()),
     };
     async function search(displayed = selection.capture(), include = true) {
-      const tool = createConversationToolBundle({
+      const tool = toolCallingBundle({
         data: {
           ...localData([]).data,
           ...createLocalEvidenceData(connection.database),

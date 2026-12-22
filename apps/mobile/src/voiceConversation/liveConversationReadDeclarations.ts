@@ -1,9 +1,11 @@
 /**
- * Wire declarations of the canonical Conversation read tools that a
- * common-tools-v4 Live call registers after local-health-context, in the
- * order of `conversationToolDeclarations` (#1131, #3895). This module stays import-free so the native attestation
- * generator can load it. A Jest drift test proves each entry equals the stock
- * Conversation declaration; never edit one without its stock tool.
+ * Wire declarations of the canonical Conversation read tools that every Live
+ * call registers after local-health-context, in the order of
+ * `conversationToolDeclarations` (#1131, #3895). The call's consent version
+ * limits only what a read returns. This module stays import-free so the native
+ * attestation generator can load it. A Jest drift test proves each entry
+ * equals the stock Conversation declaration; never edit one without its stock
+ * tool.
  */
 export const liveConversationReadDeclarations = Object.freeze([
   {

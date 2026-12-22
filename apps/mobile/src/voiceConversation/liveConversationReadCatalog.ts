@@ -1,10 +1,8 @@
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { outsideConsent } from '../conversationTools/declaredToolResults';
 import { liveSaveDescriptors } from './liveSaveCatalog';
 import { liveConversationReadDeclarations } from './liveConversationReadDeclarations';
-import {
-  liveStockHealthCatalog,
-  liveStockHealthDescriptor,
-} from './liveStockHealthDescriptor';
+import { liveStockHealthDescriptor } from './liveStockHealthDescriptor';
 import {
   createStockLiveToolCatalog,
   type StockLiveToolDescriptor,
@@ -102,6 +100,29 @@ const readDescriptors: StockLiveToolDescriptor[] =
     },
   }));
 
+/** What a call answers for a read its consent version does not cover. Only
+ * the tool name and this code cross to the model; nothing is read. */
+export const liveOutsideConsentResult = (tool: string) =>
+  JSON.stringify({ tool, ...outsideConsent });
+
+/** The common-tools-v3 catalog lists the same tools as v4. Its consent covers
+ * health results alone, so no item of another read can pass it. */
+const liveOutsideReadCatalog = createStockLiveToolCatalog(
+  'canonical-health-context-v3',
+  [
+    liveStockHealthDescriptor,
+    ...readDescriptors.map(descriptor => ({
+      ...descriptor,
+      result: {
+        maxCodeUnits: 256,
+        acceptsExact: (raw: string) =>
+          raw === liveOutsideConsentResult(descriptor.declaration.name),
+      },
+    })),
+    ...liveSaveDescriptors,
+  ],
+);
+
 /** The common-tools-v4 catalog: health first, then the reads and the saves of
  * a stored original. */
 export const liveConversationReadCatalog = createStockLiveToolCatalog(
@@ -135,13 +156,22 @@ export const liveSearchCatalog = createStockLiveToolCatalog(
 );
 
 const catalogs = Object.freeze({
-  'common-tools-v3': liveStockHealthCatalog,
+  'common-tools-v3': liveOutsideReadCatalog,
   'common-tools-v4': liveConversationReadCatalog,
   'common-tools-v5': liveSearchCatalog,
 } satisfies Record<LiveCommonPolicy, unknown>);
 
-/** One catalog per consent version. v3 keeps only the health tool until the
- * user reviews the v4 transfer scope; a v3 grant never reaches a v4 read. */
+/** One catalog per consent version, all with the same reads and saves. The
+ * version limits what a read may return; only v5 can add a search. */
 export function liveCommonCatalog(policy: LiveCommonPolicy) {
   return catalogs[policy];
 }
+
+/** A v3 grant never reaches a v4 read: until the user reviews the v4 transfer
+ * scope, such a read answers that it is outside consent. */
+export const liveReadOutsideConsent = (
+  policy: LiveCommonPolicy,
+  name: string,
+) =>
+  policy === 'common-tools-v3' &&
+  liveConversationReadDeclarations.some(read => read.name === name);

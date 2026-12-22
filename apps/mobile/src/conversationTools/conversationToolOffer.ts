@@ -4,15 +4,14 @@ import {
 } from './conversationToolDeclarations';
 import {
   conversationToolPreconditions,
-  type ConversationRequestContent,
   type ConversationToolExclusionReason,
   type ConversationToolPrecondition,
 } from './conversationToolPreconditions';
 
 /**
- * What one AI request is, described as facts. The feature names who asks; it
- * is kept for diagnostics and tests and never changes the result, so two
- * features with the same facts get the same tools (#3937).
+ * What the list of one AI request depends on: the model and the search
+ * consent. The feature names who asks; it is kept for diagnostics and tests
+ * and never changes the result, so every feature gets the same tools (#3937).
  */
 export interface ConversationToolRequest {
   readonly feature:
@@ -25,20 +24,10 @@ export interface ConversationToolRequest {
     | 'recording-recap'
     | 'visit-questions';
   /** What the selected model can do. */
-  readonly model: {
-    readonly toolCalling: boolean;
-    /** Read only by the five saves that still declare `on-device-model`.
-     * Both go once every save runs with a remote model. */
-    readonly onDevice?: boolean;
-  };
+  readonly model: { readonly toolCalling: boolean };
   /** Tool IDs whose search recipient the existing consent covers for this
    * request. This only reads consent state; it never grants or widens it. */
   readonly searchConsent: readonly string[];
-  /** Reads covered by a versioned transfer grant. Other requests have no
-   * version cap. Execution still proves the scope and current owner. */
-  readonly readConsent?: readonly string[];
-  /** What the request carries. */
-  readonly contains: readonly ConversationRequestContent[];
   /** A feature's bound scope (for example one report period). It limits what
    * an offered read returns at execution time; it never removes a tool. */
   readonly boundScope?: string;
@@ -72,27 +61,18 @@ function meets(
   id: string,
   fact: ConversationToolPrecondition,
 ) {
-  switch (fact) {
-    case 'tool-calling-model':
-      return request.model.toolCalling;
-    case 'on-device-model':
-      return request.model.onDevice === true;
-    case 'read-consent':
-      return (
-        request.readConsent === undefined || request.readConsent.includes(id)
-      );
-    case 'search-consent':
-      return request.searchConsent.includes(id);
-    default:
-      return request.contains.includes(fact);
-  }
+  return fact === 'search-consent'
+    ? request.searchConsent.includes(id)
+    : request.model.toolCalling;
 }
 
 /**
  * The one shared tool-list builder. It decides from the declared
  * preconditions alone which declared tools a request is offered, and why each
  * other tool is not. It offers; it does not authorize. Consent, scope,
- * protected-data and owner checks still run when a tool executes.
+ * protected-data and owner checks still run when a tool executes, and an
+ * offered tool that a request cannot run answers with its declared result
+ * (`declaredToolResults.ts`).
  */
 export function offerConversationTools<
   D extends ConversationToolDeclarations = typeof conversationToolDeclarations,

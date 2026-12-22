@@ -5,10 +5,7 @@ import {
 import { healthContextToolDefinition } from '../conversationTools/healthContextToolDefinition';
 import { parseHealthContextToolInput } from '../conversationTools/healthContextTool';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
-import {
-  createStockLiveToolCatalog,
-  type StockLiveToolDescriptor,
-} from './stockLiveToolCatalog';
+import type { StockLiveToolDescriptor } from './stockLiveToolCatalog';
 
 const definition = healthContextToolDefinition('rag');
 const [declaration] =
@@ -64,8 +61,3 @@ export const liveStockHealthDescriptor: StockLiveToolDescriptor = {
     acceptsExact: acceptsHealthResult,
   },
 };
-
-export const liveStockHealthCatalog = createStockLiveToolCatalog(
-  'canonical-health-context-v3',
-  [liveStockHealthDescriptor],
-);

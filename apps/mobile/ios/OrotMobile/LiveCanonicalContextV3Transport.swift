@@ -106,7 +106,7 @@ final class LiveCanonicalContextV3Transport {
         else { completion(false); return }
         settling = true
         let request = owned.request
-        guard let exact, LiveCommonToolCatalog.validResult(request.name, exact) else { retire(); completion(false); return }
+        guard let exact, catalog.admitsResult(request.name, exact) else { retire(); completion(false); return }
         let current = { [weak self] in
             guard let self, pending?.ticket === owned.ticket, isCurrentRequest(request),
                   sourceTicketCurrent(request, exact), isCurrentRequest(request), pending?.ticket === owned.ticket
@@ -204,7 +204,7 @@ final class LiveCanonicalContextV3Transport {
         else { completion(false); return }
         settling = true
         bridgeDelivery = nil
-        guard let exact, LiveCommonToolCatalog.validResult(pending.request.name, exact), bridgeTicket(pending.request, exact) != nil,
+        guard let exact, catalog.admitsResult(pending.request.name, exact), bridgeTicket(pending.request, exact) != nil,
               pending.ticket.bind({ [weak self, weak pins = bridgePins] accepted in
                   if accepted, let self, self.pending?.ticket.challenge == challenge {
                       wireAcknowledged = true

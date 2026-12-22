@@ -71,8 +71,10 @@ test('shows grouped, read-only tools with both route states', async () => {
   // Counts follow the rows, so removing a row elsewhere keeps this test.
   const catalog = conversationToolCatalog();
   const liveRows = catalog.groups.flatMap(group => group.tools);
-  // Every declared tool works on a call, so no preparation notice is shown.
-  expect(screen.queryByTestId('settings-ai-tools-live-gap')).toBeNull();
+  // Every declared tool works on a call, so nothing is being prepared.
+  expect(screen.getByTestId('settings-ai-tools')).not.toHaveTextContent(
+    /준비 중/,
+  );
   expect(screen.getByTestId('settings-ai-tools')).toHaveTextContent(
     /실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요/,
   );
@@ -113,9 +115,6 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(
     rowLabels.filter(label => /음성 통화에서는 쓰지 않아요\.$/.test(label)),
   ).toHaveLength(liveRows.filter(row => row.live === 'text-only').length);
-  expect(
-    rowLabels.filter(label => /음성 통화에서는 준비 중이에요\.$/.test(label)),
-  ).toHaveLength(liveRows.filter(row => row.live === 'pending').length);
   expect(
     screen.getByTestId('settings-ai-tool-recordingTranscript').props
       .accessibilityLabel,

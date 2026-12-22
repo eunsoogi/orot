@@ -1,4 +1,5 @@
 import { createConversationToolBundle } from '../conversationToolBundle';
+import { toolCallingModel } from '../testSupport/toolCallingModel';
 import {
   conversationToolDeclarations,
   type ConversationToolCopyKey,
@@ -7,10 +8,7 @@ import {
   offerConversationTools,
   type ConversationToolRequest,
 } from '../conversationToolOffer';
-import {
-  conversationRequestContents,
-  conversationToolPreconditions,
-} from '../conversationToolPreconditions';
+import { conversationToolPreconditions } from '../conversationToolPreconditions';
 import { describeConversationToolRequest } from '../conversationToolRequest';
 import {
   textConversationOffers,
@@ -36,10 +34,10 @@ const saves =
   'ordinaryMemory statedMemory priorStatement currentStatement answer dailyReport possibilities healthSummary visitQuestions';
 const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 
-// What the merge base offered for prepared synthetic requests, as copy keys
-// in declaration order. #3938 moves where the decision is made, not the
-// result: a change here changes what a text or voice request is offered. A call
-// registers every save before any request.
+// What each prepared synthetic request has something to act on, as copy keys
+// in declaration order. Every other tool stays listed and answers with its
+// declared result (`sharedToolList.test.ts`). A call registers every save
+// before any request.
 // prettier-ignore
 const mainOffers: Record<string, string> = {
   'composer plain': composer,
@@ -52,13 +50,14 @@ const mainOffers: Record<string, string> = {
   'composer health summary on screen': `${composer} healthSummary`,
   'composer possibility report on screen': `${composer} possibilities`,
   'composer visit questions on screen': `${composer} visitQuestions`,
+  // Its save owner is another model than the selected one.
   'composer remote model': `${reads} statedMemory`,
   'composer photo': reads,
   'composer selected recording': `${unnamed} statedMemory`,
   'composer current statement cue': `${reads} currentStatement`,
   'shortcut plain': `${unnamed} statedMemory`,
   'app-finalized voice utterance': `${reads} statedMemory currentStatement answer dailyReport`,
-  'voice v3 call': 'health',
+  'voice v3 call': `${reads} ${saves}`,
   'voice v4 call': `${reads} ${saves}`,
   'voice v5 call without search consent': `${reads} ${saves}`,
   'voice v5 call with web search consent': `${reads} web ${saves}`,
@@ -74,7 +73,7 @@ const asKeys = (ids: readonly string[]) =>
     .sort((a, b) => order.indexOf(a) - order.indexOf(b))
     .join(' ');
 
-test('text and voice requests are offered the reviewed tools', async () => {
+test('text and voice requests can act on the reviewed tools', async () => {
   const offers = { ...(await textConversationOffers()), ...voiceCallOffers() };
   expect(Object.keys(offers).sort()).toEqual(Object.keys(mainOffers).sort());
   for (const [request, ids] of Object.entries(offers)) {
@@ -90,21 +89,16 @@ test('every declared tool states its preconditions as request facts', () => {
     expect(new Set(tool.requires).size).toBe(tool.requires.length);
     for (const fact of tool.requires) expect(facts).toContain(fact);
   }
-  // Only three reasons exist (#3937 principle 2).
+  // Only two reasons exist (#3937 principle 2).
   expect(new Set(Object.values(conversationToolPreconditions))).toEqual(
-    new Set([
-      'model-cannot-call-tool',
-      'consent-absent',
-      'request-lacks-target',
-    ]),
+    new Set(['model-cannot-call-tool', 'consent-absent']),
   );
 });
 
 const everything: ConversationToolRequest = {
   feature: 'conversation',
-  model: { toolCalling: true, onDevice: true },
+  model: { toolCalling: true },
   searchConsent: declared.map(([, tool]) => tool.id),
-  contains: conversationRequestContents,
 };
 
 test('a request with every fact is offered the whole pool', () => {
@@ -116,10 +110,8 @@ test('a request with every fact is offered the whole pool', () => {
 test('each tool left out gets exactly one declared reason', () => {
   const nothing: ConversationToolRequest = {
     feature: 'conversation',
-    model: { toolCalling: false, onDevice: false },
+    model: { toolCalling: false },
     searchConsent: [],
-    readConsent: [],
-    contains: [],
   };
   const offer = offerConversationTools(nothing);
   expect(
@@ -131,7 +123,6 @@ test('each tool left out gets exactly one declared reason', () => {
     expect(item.precondition).toBe(tool.requires[0]);
     expect(item.reason).toBe(conversationToolPreconditions[item.precondition]);
   }
-  // An explicitly empty transfer grant cannot admit an unconsented read.
   expect(offer.offered).toEqual([]);
 });
 
@@ -141,20 +132,13 @@ test('the feature never changes the result; only request facts do', () => {
     feature: 'voice-call',
   });
   expect(voice.offered).toEqual(offerConversationTools(everything).offered);
-  // A voice call registers before any request. The user names a recording, and
-  // a save finds the user's words or a stored original, while the call runs, so
-  // all are offered.
+  // A voice call registers before any request, so every read and save is
+  // offered. Without consent the searches are left out for consent alone.
   const call = offerConversationTools(voiceCallToolRequest());
-  const lacking = call.excluded.filter(
-    item => item.reason === 'request-lacks-target',
-  );
-  // Without consent the searches are left out for consent, nothing else.
-  expect(
-    call.excluded
-      .filter(item => !lacking.includes(item))
-      .map(item => item.reason),
-  ).toEqual(['consent-absent', 'consent-absent']);
-  expect(lacking).toEqual([]);
+  expect(call.excluded.map(item => item.reason)).toEqual([
+    'consent-absent',
+    'consent-absent',
+  ]);
   // Search consent is read per recipient and never widened.
   expect(call.offers('public-web-search')).toBe(false);
   const web = offerConversationTools(
@@ -167,16 +151,27 @@ test('the feature never changes the result; only request facts do', () => {
   ).toMatchObject({ precondition: 'search-consent', reason: 'consent-absent' });
 });
 
-test('describes a text request only from what it carries', () => {
-  const request = describeConversationToolRequest({
-    observer: { inputOrigin: 'shortcut' },
+test('describes a request only from its model and search consent', () => {
+  const describe = (observer?: object) =>
+    describeConversationToolRequest({
+      observer,
+      selected: toolCallingModel,
+      searchConsent: ['public-web-search'],
+    });
+  expect(describe({ inputOrigin: 'shortcut', photoInput: {} })).toEqual({
+    feature: 'conversation',
+    model: { toolCalling: true },
+    searchConsent: ['public-web-search'],
   });
-  expect(request.contains).toEqual(['finalized-user-request']);
-  expect(request.model).toEqual({ toolCalling: false, onDevice: false });
-  expect(request.searchConsent).toEqual([]);
+  expect(describe({ inputOrigin: 'composer' })).toEqual(describe());
+  expect(describeConversationToolRequest({})).toEqual({
+    feature: 'conversation',
+    model: { toolCalling: false },
+    searchConsent: [],
+  });
 });
 
-test('a route cannot add a tool the declarations lack or the request misses', () => {
+test('a route cannot add a tool the declarations lack', () => {
   const data = localData([]).data;
   const registry = new LocalEvidenceReferenceRegistry();
   const routeOnly = {
@@ -189,6 +184,7 @@ test('a route cannot add a tool the declarations lack or the request misses', ()
     search: async () => ({ status: 'consent_required' }),
   } as never;
   const tools = createConversationToolBundle({
+    selected: toolCallingModel,
     data,
     registry,
     observer: { inputOrigin: 'composer' },
@@ -197,15 +193,8 @@ test('a route cannot add a tool the declarations lack or the request misses', ()
     publicSearchSucceeded: true,
   }).tools.map(tool => tool.id);
   expect(tools).not.toContain('route-only-search');
+  expect(tools.length).toBeGreaterThan(0);
   for (const id of tools) expect(keyOf.has(id)).toBe(true);
-  // A call that cannot look up saved recordings.
-  const offer = offerConversationTools(
-    voiceCallToolRequest([], undefined, undefined, false),
-  );
-  expect(
-    offer.select([
-      { id: 'route-only-search' },
-      { id: 'local-saved-recording-transcript' },
-    ]),
-  ).toEqual([]);
+  const offer = offerConversationTools(voiceCallToolRequest());
+  expect(offer.select([{ id: 'route-only-search' }])).toEqual([]);
 });

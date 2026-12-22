@@ -1,4 +1,5 @@
-import { dailyOfferedReads } from '../testSupport/dailyOfferedReads';
+import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
+import { onDeviceReportRoute } from '../testSupport/onDeviceReportRoute';
 import {
   ordinaryDailyBridge,
   singleObservationCall,
@@ -86,9 +87,11 @@ test.each([
           throw new Error('Retired synthetic native handoff.');
         const wire = serializeAppleRequest(request);
         expect(wire.nativeResponseSchema?.kind).toBe('object');
-        expect(wire.instructions.includes('Use offered reads only')).toBe(
-          wire.toolNames.length > 0,
-        );
+        expect(
+          /Use offered reads only|Read missing same-day evidence/u.test(
+            wire.instructions,
+          ),
+        ).toBe(wire.toolNames.length > 0);
         expect(wire.nativeToolChoice).toBe('auto');
         requests.push(request);
         if (mode === 'health-only') {
@@ -96,7 +99,7 @@ test.each([
           return singleObservationCall();
         }
         if (mode === 'old-date') {
-          expect(request.tools?.map(t => t.name)).toEqual(dailyOfferedReads);
+          expect(request.tools?.map(t => t.name)).toEqual(dailyOfferedTools);
           expect(JSON.stringify(request)).not.toContain(tail);
           return final;
         }
@@ -148,10 +151,11 @@ test.each([
         dispatch,
       }));
       const { ordinary, bridge } = ordinaryDailyBridge(final);
-      const provider = new AppleFoundationModelsProvider(
+      const apple = new AppleFoundationModelsProvider(
         bridge,
         remoteProcessing ? 'private-cloud-compute' : 'on-device',
       );
+      const provider = denied ? apple : onDeviceReportRoute(apple);
       const optionProvider =
         mode === 'wrong-option-provider'
           ? new AppleFoundationModelsProvider(bridge)
@@ -211,14 +215,14 @@ test.each([
         expect(JSON.stringify(result.report)).not.toContain(tail);
       } else if (mode === 'health-only') {
         expect(result.status).toBe('completed');
-        expect(requests[0]?.tools?.map(t => t.name)).toEqual(dailyOfferedReads);
+        expect(requests[0]?.tools?.map(t => t.name)).toEqual(dailyOfferedTools);
         expect(requests[1]?.messages.at(-1)).toMatchObject({
           role: 'tool',
           toolCallId: 'only',
           result: { items: [{ index: 0, kind: 'health_observation' }] },
         });
         expect(requests[1]?.tools?.map(t => t.name)).toEqual(
-          dailyOfferedReads.slice(1),
+          dailyOfferedTools.slice(1),
         );
       } else if (mode === 'old-date') {
         expect(result.status).toBe('completed');

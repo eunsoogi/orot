@@ -45,10 +45,17 @@
                 owns: { admitted && canonicalNamespace(identifier) == namespace && owns($0) },
                 emit: emit,
             )
+            // The current health grant still gates startup; the registration is the one every call lists.
+            var admission = mailbox.bridge(backendModel: base.backendModel, declaration: declaration)
+            let granted = admission.canonicalConfiguration, tools = LiveCommonToolCatalog.v3.descriptors
+            admission.canonicalConfiguration = {
+                granted?() == nil ? nil :
+                    LiveNativeToolManifest(requested: tools, authorized: tools)?.configuration(model: base.backendModel)
+            }
             let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: task))
             return CanonicalQueueOwner(
                 socket: socket, mailbox: mailbox,
-                admission: mailbox.bridge(backendModel: base.backendModel, declaration: declaration),
+                admission: admission,
                 claim: { challengeID in
                     admitted && canonicalNamespace(identifier) == namespace &&
                         authority.claim(call: callID, challenge: challengeID)

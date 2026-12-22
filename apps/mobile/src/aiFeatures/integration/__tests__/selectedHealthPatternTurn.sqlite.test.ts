@@ -1,3 +1,4 @@
+import { onDeviceContextWindow } from '../../../providers/testSupport/selectedTextProvider';
 import {
   modelWireWithoutSelectedPeriod,
   syntheticHealthPatternTools,
@@ -117,6 +118,7 @@ test.each([2, 4, 8])(
             displayName: 'Synthetic',
             privacyBoundary: 'on-device',
             availability: { status: 'available' },
+            ...onDeviceContextWindow,
           },
         }),
         consent: { authorize: async () => 'authorized' },

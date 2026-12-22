@@ -4,9 +4,29 @@ import Foundation
 /// own catalog and witness scope, and a malformed read result never passes a read ticket.
 @MainActor
 extension LiveNativeToolRegistryHostRegression {
+    /// V3 lists every read, but only the health result can leave the device.
+    private static func checkOutsideConsent() {
+        for name in LiveCommonToolCatalog.v4.names {
+            let refused = LiveCommonToolCatalog.outsideConsentResult(name)
+            let read = !saveNames.contains(name) && name != "local-health-context"
+            precondition(LiveCommonToolCatalog.validResult(name, refused) == read, "only a record read is outside consent")
+            precondition(LiveCommonToolCatalog.v3.admitsResult(name, refused) == read, "v3 returns the closed code")
+            let item = ["evidenceId": "e1", "evidenceRevision": "v1", "content": "BP 120/80"]
+            let data = try! JSONSerialization.data(withJSONObject: ["tool": name, "items": [item], "complete": true])
+            let record = String(decoding: data, as: UTF8.self)
+            precondition(!LiveCommonToolCatalog.v3.admitsResult(name, record), "v3 never returns another record")
+            precondition(LiveCommonToolCatalog.v4.admitsResult(name, record) == read, "v4 returns the read")
+            precondition(!LiveCommonToolCatalog.validResult(name, refused.dropLast() + ",\"items\":[]}"), "the code is exact")
+        }
+        let health = result([["evidenceId": "e1", "evidenceRevision": "v1", "content": "synthetic"]])
+        precondition(LiveCommonToolCatalog.v3.admitsResult("local-health-context", health), "v3 returns health")
+        let save = "{\"tool\":\"\(saveNames[0])\",\"status\":\"saved\"}"
+        precondition(LiveCommonToolCatalog.v3.admitsResult(saveNames[0], save), "v3 returns a save outcome")
+    }
+
     static func checkReadBoundary() {
-        precondition(LiveCommonToolCatalog.named("common-tools-v3") == .v3, "named v3 is the health-only catalog")
-        precondition(LiveCommonToolCatalog.named("common-tools-v3")?.names == ["local-health-context"], "named v3 reads health only")
+        precondition(LiveCommonToolCatalog.named("common-tools-v3") == .v3, "named v3 keeps its policy")
+        checkOutsideConsent()
         precondition(LiveCommonToolCatalog.named("common-tools-v4") != .v3, "named v4 is not v3")
         precondition(LiveCommonToolCatalog.named("common-tools-v5")?.policy == "common-tools-v5", "named v5 keeps its policy")
 
@@ -73,7 +93,7 @@ extension LiveNativeToolRegistryHostRegression {
         for (label, output) in malformed {
             precondition(batch(output) == nil, "read batch refuses \(label)")
         }
-        print("read boundary: named v3 health only, malformed read results refused")
+        print("read boundary: v3 returns health only, malformed read results refused")
     }
 
     /// Each reviewed marker scope must name its own consent version.

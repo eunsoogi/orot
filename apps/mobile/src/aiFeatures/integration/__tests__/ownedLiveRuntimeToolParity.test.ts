@@ -7,6 +7,8 @@ import { withNativeTools } from '../../../../../../packages/agent-runtime/src/mu
 import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
 import { conversationHistoryAction } from '../conversationHistoryAction';
 import { bindOwnedLiveConversationInvocation } from '../../../voiceConversation/ownedLiveConversationInvocation';
+import { appDataReads } from '../../../conversationTools/appDataReads';
+import { conversationToolDeclarations } from '../../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import { voiceCallToolRequest } from '../../../voiceConversation/liveConversationToolPolicy';
 import {
@@ -15,32 +17,23 @@ import {
   toolName,
 } from '../testSupport/ownedLiveRuntimeToolParityFixture';
 
+const reads = Object.values(conversationToolDeclarations)
+  .filter(tool => tool.kind === 'read')
+  .map(tool => tool.id as string);
+
 test.each([
-  {
-    selector: true,
-    summary: true,
-    names: [toolName.health, toolName.summary, toolName.selector],
-  },
-  {
-    selector: false,
-    summary: true,
-    names: [toolName.health, toolName.summary],
-  },
-  {
-    selector: true,
-    summary: false,
-    names: [toolName.health, toolName.selector],
-  },
-])('text and Live expose the same permitted manifest: $names', async row => {
+  { selector: true, granted: [toolName.health, toolName.summary] },
+  { selector: false, granted: [toolName.health, toolName.summary] },
+  { selector: true, granted: [toolName.health] },
+  { selector: true, granted: [] },
+])('text and Live expose the same manifest: %j', async row => {
   const f = fixture(row.selector);
-  const allowed = new Set([
-    toolName.health,
-    toolName.selector,
-    ...(row.summary ? [toolName.summary] : []),
-  ]);
-  const permits = ({ id }: Pick<EvidenceSearchTool, 'id'>) => allowed.has(id);
+  // The call's consent caps what a read returns, never which tools are listed.
+  const permits = ({ id }: Pick<EvidenceSearchTool, 'id'>) =>
+    row.granted.includes(id);
   const signal = new AbortController().signal;
-  const textWorkflow = f.workflow(f.text.filter(permits));
+  const call = offerConversationTools(voiceCallToolRequest());
+  const textWorkflow = f.workflow(f.text.filter(tool => call.offers(tool.id)));
   const state = { ...initialState(textWorkflow), modelCalls: 1 };
   const textRequest = withNativeTools(
     {
@@ -59,7 +52,16 @@ test.each([
       parameters: inputSchema,
     }),
   );
-  expect(expected?.map(tool => tool.name)).toEqual(row.names);
+  // A read whose catalog this data does not open has no handler here.
+  expect(expected?.map(tool => tool.name)).toEqual(
+    reads.filter(
+      id =>
+        call.offers(id) &&
+        id !== appDataReads.conversation &&
+        id !== appDataReads.research &&
+        (row.selector || id !== toolName.selector),
+    ),
+  );
   expect(textWorkflow.actions).toEqual([]);
   const live = bindOwnedLiveConversationInvocation({
     data: f.data,
@@ -70,13 +72,13 @@ test.each([
     beforeRead: f.beforeRead,
   });
   expect(live).toBeDefined();
-  expect(live!.toolOffer.offered).toEqual(live!.tools.map(tool => tool.id));
-  if (!row.summary)
-    expect(live!.toolOffer.excluded).toContainEqual({
-      id: toolName.summary,
-      precondition: 'read-consent',
-      reason: 'consent-absent',
-    });
+  expect(live!.toolOffer.offered).toEqual(call.offered);
+  expect(live!.toolOffer.excluded).toEqual(call.excluded);
+  const summary = live!.tools.find(tool => tool.id === toolName.summary)!;
+  if (!row.granted.includes(toolName.summary))
+    await expect(
+      summary.search({ signal } as Parameters<typeof summary.search>[0]),
+    ).resolves.toEqual({ status: 'consent_required' });
   const select = jest.fn(
     async (
       _manifest: Parameters<
@@ -94,12 +96,7 @@ test.each([
     select,
   });
   expect(select).toHaveBeenCalledTimes(1);
-  // Live gets the same declarations for every tool a voice call is offered.
-  const call = offerConversationTools(voiceCallToolRequest());
-  expect(select.mock.calls[0][0]).toEqual(
-    expected?.filter(tool => call.offers(tool.name)),
-  );
-  expect(call.offers(toolName.selector)).toBe(true);
+  expect(select.mock.calls[0][0]).toEqual(expected);
   expect(f.noIO).not.toHaveBeenCalled();
   expect(f.beforeRead).not.toHaveBeenCalled();
   expect(f.search).not.toHaveBeenCalled();

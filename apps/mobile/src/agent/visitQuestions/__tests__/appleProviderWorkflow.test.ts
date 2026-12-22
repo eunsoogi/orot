@@ -4,10 +4,10 @@ import * as diagnostics from '../../../providers/diagnostics';
 import { visitNativeToolDenialObserver } from '../visitNativeToolDenialObserver';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { modelResponseFixture } from '../testSupport/modelResponseFixture';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
@@ -15,12 +15,11 @@ function setup() {
   const prepared = preparedContext();
   const native = new FakeNativeBridge();
   const provider = new AppleFoundationModelsProvider(native);
-  const selected = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const run = (signal = new AbortController().signal) =>
     runVisitQuestionWorkflow({
       prepared,
-      selection: selected.selection,
-      providerOptions: [selected.option],
+      ...selected,
       signal,
     });
   return { prepared, native, run };
@@ -194,14 +193,13 @@ test('non-Apple Visit rejection does not activate Apple denial diagnostics even 
       }),
     ]);
     const prepared = preparedContext();
-    const { selection, option } = selectedOption(
-      { ...provider, displayName: 'Apple Intelligence' },
-      'on-device',
-    );
+    const selected = onDeviceReport({
+      ...provider,
+      displayName: 'Apple Intelligence',
+    });
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
     expect(result.status).toBe('rejected_output');
     expect(requests).toHaveLength(1);

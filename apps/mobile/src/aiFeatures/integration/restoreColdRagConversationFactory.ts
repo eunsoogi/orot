@@ -28,6 +28,7 @@ import type { ToolReferenceScopeSnapshot } from './toolReferenceScopeSnapshot';
 import type { SelectedExternalEvidenceSnapshot } from './selectedExternalEvidence';
 import { createResearchInputTracker } from './researchInputTracker';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
+import { bindBesideDeclared } from '../../conversationTools/offeredToolCompletion';
 import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { revalidateWithLocalDeletionGuard } from './deletionAwareEvidence';
@@ -45,10 +46,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
   const dialogueCurrent = await createColdPromptDialogueGuard(
     saved.completion,
     data,
-    {
-      id: d.manifest.sessionId,
-      version: d.manifest.sessionVersion,
-    },
+    { id: d.manifest.sessionId, version: d.manifest.sessionVersion },
     { selected, context: original.context },
   );
   const registry = await restoreColdConversationRegistry({
@@ -58,10 +56,8 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     data,
     signal,
   });
-  const scope = {
-    sessionId: d.manifest.sessionId,
-    operationRunId: d.manifest.operationRunId,
-  };
+  const { sessionId, operationRunId } = d.manifest;
+  const scope = { sessionId, operationRunId };
   const receipt = registry.toolReferences.restoreScope(
     saved.scope as unknown as ToolReferenceScopeSnapshot,
     scope,
@@ -101,6 +97,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     observer: input.observer,
     researchInputs: tracker,
     externalTools: external.tools,
+    selected,
     artifactPaging: coldArtifactPaging(d, input.observer),
     publicSearchSucceeded: !publicSearch || publicSearch.status === 'success',
     literatureOnly: publicSearch?.literatureOnly,
@@ -133,6 +130,14 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     !signal.aborted &&
     ((await dialogueCurrent?.(signal)) ?? true) &&
     (!aliases.length || (await registry.revalidateEvidence(aliases, signal)));
+  const actions = await restoreColdConversationActions({
+    descriptor: d,
+    observer: input.observer,
+    data,
+    registry,
+    signal,
+    dialogueCurrent,
+  });
   let options: Runtime.MultiAgentWorkflowOptions<GroundedRagAnswer> = {
     ...guardHistory(execution, historyIsCurrent, true),
     tools: guidedLookupTools(task, execution.tools, true),
@@ -148,14 +153,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
           },
         }
       : {}),
-    actions: await restoreColdConversationActions({
-      descriptor: d,
-      observer: input.observer,
-      data,
-      registry,
-      signal,
-      dialogueCurrent,
-    }),
+    ...bindBesideDeclared(execution, actions),
     request: original.request,
     context: original.context as JsonObject,
     initialEvidence: original.initialEvidence as Runtime.EvidenceBatch,

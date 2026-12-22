@@ -3,6 +3,10 @@ import type {
   EvidenceSearchTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
+import {
+  readOutsideConsent,
+  type DeclaredResultTool,
+} from '../../conversationTools/declaredToolResults';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { conversationSettingsPermissions } from '../../agent/execution/conversationSettingsPermissions';
 import { scopedEvidenceItems } from './evidenceItemScope';
@@ -192,4 +196,24 @@ export function bindScopedAppReads(
     };
     return [bound];
   });
+}
+
+/** The same reads, and the ones this request's consent does not cover: those
+ * stay listed and answer that they are outside consent. */
+export function bindScopedAppReadsWithResults(
+  owner: Owner & {
+    readonly declaredResultTools?: readonly DeclaredResultTool[];
+  },
+) {
+  const tools = bindScopedAppReads(owner);
+  const bound = new Set(tools.map(tool => tool.id));
+  return {
+    tools,
+    declaredResultTools: [
+      ...(owner.declaredResultTools ?? []),
+      ...owner.tools
+        .filter(tool => !bound.has(tool.id))
+        .flatMap(tool => readOutsideConsent(tool) ?? []),
+    ],
+  };
 }

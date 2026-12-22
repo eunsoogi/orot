@@ -10,6 +10,7 @@ import {
   type MultiAgentWorkflowOptions,
 } from '../src';
 import { extractTranscriptRecap } from '../src/recap/extract';
+import { readsLocallyAtMost } from '../src/multiAgent/declaredResultTools';
 import { initialState, resumeState } from '../src/multiAgent/workflowSupport';
 import { extractionFixture, foundOutput, recapInput } from './recap-fixtures';
 import { makeProvider, workflowOptions } from './multiAgent-external-evidence-fixtures';
@@ -163,6 +164,17 @@ test('one ID cannot be both a real tool and a declared result', async () => {
         .status,
     ).not.toBe('result');
   expect(requests).toHaveLength(0);
+});
+
+test('a declared result keeps a run on its local-read paths, an unbound or wider tool does not', () => {
+  const { options } = setup([]);
+  const local = (tools: Options['tools'], id: string) =>
+    readsLocallyAtMost({ ...options, tools }, id);
+  const [read] = options.tools;
+  expect(local([read!], 'synthetic-read')).toBe(true);
+  expect(local([read!], bookmark.id)).toBe(true);
+  expect(local([read!], 'synthetic-save')).toBe(false);
+  expect(local([{ ...read!, additionalModelCalls: 1 }], 'synthetic-read')).toBe(false);
 });
 
 test('a model approval pause after the declared result can resume', () => {

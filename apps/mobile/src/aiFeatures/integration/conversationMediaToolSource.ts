@@ -113,7 +113,8 @@ export function createConversationMediaToolSource(deps: {
         return local;
       },
       offer,
-      tools: offer.select(prepared.tools),
+      tools: prepared.tools,
+      declaredResultTools: prepared.declaredResultTools,
       execution: prepared.execution,
       consent: prepared.consent,
       revalidateEvidence: prepared.revalidateEvidence,

@@ -1,19 +1,16 @@
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { conversationGeneratedTools } from '../../aiFeatures/integration/conversationGeneratedTools';
-import { toolsFor } from '../../aiFeatures/integration/featureServiceExecution';
 import {
   chosen,
   other,
   withRecordings,
 } from '../../aiFeatures/integration/testSupport/selectedRecordingSqliteFixture';
 import { conversationToolDeclarations } from '../conversationToolDeclarations';
-import { offerConversationTools } from '../conversationToolOffer';
-import { describeRecordingReviewToolRequest } from '../recordingReviewTools';
 import { createSelectedRecordingTranscriptTool } from '../selectedRecordingTranscriptTool';
 import {
   call,
   candidates,
   extract,
+  listed,
   prepare,
   scripted,
   selectedText,
@@ -28,67 +25,69 @@ import {
 } from '../testSupport/recordingReviewRecapFixtures';
 
 describe('recording review steps use the shared tools', () => {
-  it('offers the builder list with the shared definitions, and no saves', () =>
+  it('lists every shared tool; only the bound transcript can run', () =>
     withRecordings(async data => {
+      const declared = Object.values(conversationToolDeclarations);
       for (const feature of [
         'recording-candidates',
         'recording-recap',
       ] as const) {
-        const { offer, tools } = prepare(data, feature);
-        expect(tools.map(tool => tool.id)).toEqual(offer.offered);
-        // Every offered ID is declared once, and the decision is the builder's.
-        const declared = Object.values(conversationToolDeclarations);
-        for (const tool of tools)
-          expect(declared.filter(item => item.id === tool.id)).toHaveLength(1);
+        const { offer, tools, declaredResultTools } = prepare(data, feature);
+        const names = [...tools, ...declaredResultTools].map(({ id }) => id);
+        expect([...names].sort()).toEqual([...offer.offered].sort());
+        // No search consent of its own is the only reason to leave a tool out.
+        for (const { id, reason } of offer.excluded)
+          expect([id, reason]).toEqual([
+            expect.stringMatching(/search$/u),
+            'consent-absent',
+          ]);
+        // The transcript read keeps the shared description, input and parser.
         const registry = new LocalEvidenceReferenceRegistry();
-        const stock = [
-          ...toolsFor(undefined, data, registry, 6, true, 'rag'),
-          ...conversationGeneratedTools(data, registry, undefined).tools,
-          createSelectedRecordingTranscriptTool(data, registry, {
-            sourceId: chosen,
-            isCurrent: () => true,
-          }),
-        ];
-        // Same ID, description, input schema and parser as the shared tools.
-        for (const tool of tools) {
-          const shared = stock.find(item => item.id === tool.id)!;
-          expect(tool.description).toBe(shared.description);
-          expect(tool.inputSchema).toEqual(shared.inputSchema);
-          expect(tool.parseInput({ query: 'x' })).toEqual(
-            shared.parseInput({ query: 'x' }),
-          );
-        }
-        expect(offer.offered).toContain(transcriptRead);
-        expect(offer.offered).not.toContain(
-          conversationToolDeclarations.memory.id,
+        const shared = createSelectedRecordingTranscriptTool(data, registry, {
+          sourceId: chosen,
+          isCurrent: () => true,
+        });
+        expect(tools.map(({ id }) => id)).toEqual([transcriptRead]);
+        expect(tools[0]!.description).toBe(shared.description);
+        expect(tools[0]!.inputSchema).toEqual(shared.inputSchema);
+        expect(tools[0]!.parseInput({ query: 'x' })).toEqual(
+          shared.parseInput({ query: 'x' }),
         );
-        // Not a finalized user request, and no search consent of its own.
-        for (const save of declared.filter(item => item.kind === 'action'))
-          expect(offer.excluded).toContainEqual(
-            expect.objectContaining({
-              id: save.id,
-              reason: 'request-lacks-target',
-            }),
-          );
-        for (const id of [
-          conversationToolDeclarations.web.id,
-          conversationToolDeclarations.literature.id,
-          conversationToolDeclarations.memory.id,
-        ])
-          expect(offer.excluded).toContainEqual(
-            expect.objectContaining({ id, reason: 'consent-absent' }),
-          );
-        // The request description alone gives the same offer.
-        expect(
-          offerConversationTools(
-            describeRecordingReviewToolRequest({
-              feature,
-              toolCalling: true,
-              data,
-              readConsent: offer.offered,
-            }),
-          ).offered,
-        ).toEqual(offer.offered);
+        // Another read is outside this step's consent; a save has no target.
+        for (const { id, result } of declaredResultTools)
+          expect([id, result.status]).toEqual([
+            id,
+            declared.find(tool => tool.id === id)!.kind === 'read'
+              ? 'outside_consent'
+              : 'nothing_to_act_on',
+          ]);
+      }
+    }));
+
+  it('a declared result ends neither step and reads nothing', () =>
+    withRecordings(async data => {
+      for (const id of [
+        conversationToolDeclarations.memory.id,
+        conversationToolDeclarations.answer.id,
+      ]) {
+        const encounter = scripted((_request, index) =>
+          index === 0 ? call(id) : candidates('Synthetic'),
+        );
+        await expect(
+          extract(data, encounter.provider).result,
+        ).resolves.toHaveLength(1);
+        const model = scripted((_request, index) =>
+          index === 0 ? call(id) : recapAnswer('selected revision'),
+        );
+        await expect(recap(data, model.provider)).resolves.toMatchObject({
+          status: 'result',
+        });
+        for (const { requests } of [encounter, model]) {
+          expect(requests).toHaveLength(2);
+          const answer = toolResult(requests[1]!);
+          expect(answer).toMatch(/outside_consent|nothing_to_act_on/u);
+          expect(answer).not.toContain(selectedText);
+        }
       }
     }));
 
@@ -103,7 +102,7 @@ describe('recording review steps use the shared tools', () => {
       ]);
       expect(model.requests).toHaveLength(2);
       expect(model.requests[0]!.tools?.map(tool => tool.name)).toEqual(
-        prepare(data).offer.offered,
+        listed(data),
       );
       expect(toolResult(model.requests[1]!)).toContain(selectedText);
       // The other recording is never read.
@@ -123,7 +122,7 @@ describe('recording review steps use the shared tools', () => {
       });
       expect(model.requests).toHaveLength(2);
       expect(model.requests[0]!.tools?.map(tool => tool.name)).toEqual(
-        prepare(data, 'recording-recap').offer.offered,
+        listed(data, 'recording-recap'),
       );
       expect(toolResult(model.requests[1]!)).toContain(selectedText);
       // The model sees excerpt text only, not local or alias identifiers.

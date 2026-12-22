@@ -1,4 +1,5 @@
-import { bindScopedAppReads } from './scopedAppReads';
+import { bindScopedAppReadsWithResults } from './scopedAppReads';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { createExternalConversationEvidence } from './externalConversationEvidence';
 import {
@@ -106,6 +107,8 @@ export function executionOptions(input: {
   readonly consent: MultiAgentWorkflowOptions['consent'];
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly tools: readonly EvidenceSearchTool[];
+  /** The other offered tools, each with the result it declares. */
+  readonly declaredResultTools?: readonly DeclaredResultTool[];
   readonly external?: Pick<
     ReturnType<typeof createExternalConversationEvidence>,
     'validates'
@@ -158,10 +161,11 @@ export function executionOptions(input: {
       input.selected.provider.capabilities.nativeToolIntegerMinimum === true
         ? input.tools.map(withNativeHealthDayMinimum)
         : input.tools,
+    declaredResultTools: input.declaredResultTools,
     consent: input.consent,
     revalidateEvidence: bindFeatureEvidenceRevalidation(input),
   };
-  return { ...options, tools: bindScopedAppReads(options) };
+  return { ...options, ...bindScopedAppReadsWithResults(options) };
 }
 
 /** Reprove source ownership with the same registry and external validator. */

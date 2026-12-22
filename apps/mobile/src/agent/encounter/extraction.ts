@@ -136,13 +136,12 @@ export async function extractEncounterCandidates(input: {
     );
   // The shared builder decides the tools, as for every AI feature (#3937).
   // Only the selected recording's transcript can be read; every other read
-  // returns its declined result. Candidates still quote this transcript.
+  // returns its outside-consent result. Candidates still quote this transcript.
   const { localData = openRecordingReviewData, ...workflowModel } = model;
-  const { tools } = prepareRecordingReviewTools({
+  const { tools, declaredResultTools } = prepareRecordingReviewTools({
     feature: 'recording-candidates',
     toolCalling: model.provider.capabilities.toolCalling === true,
     data: await localData(),
-    scope: model.execution.allowedScope,
     recording: {
       sourceId: transcript.sourceId,
       current: () => !signal.aborted,
@@ -188,6 +187,7 @@ export async function extractEncounterCandidates(input: {
         ],
       },
       tools,
+      declaredResultTools,
       revalidateEvidence: async (_references, currentSignal) =>
         !currentSignal.aborted && input.isCurrent(),
     },

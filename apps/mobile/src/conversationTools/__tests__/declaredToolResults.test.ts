@@ -39,12 +39,12 @@ function guarded(id: string) {
   };
 }
 
-test('only the local stores and the two searches always have something to act on', () => {
+test('only the local stores always have something to act on', () => {
   expect(
     declared
       .filter(([key]) => !(key in nothingToActOnReasons))
       .map(([key]) => key),
-  ).toEqual(['records', 'memory', 'documents', 'web', 'literature']);
+  ).toEqual(['records', 'memory', 'documents']);
   for (const [, tool] of declared)
     expect(toolWithNothingToActOn(guarded(tool.id).tool)).toEqual(
       affected.some(([, { id }]) => id === tool.id)

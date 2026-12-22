@@ -41,10 +41,13 @@ const fitsWithClosedPrompt = 'correction-fits-with-prior-answer';
 const nearLimitPriorAnswer = '!'.repeat(1700);
 
 /** Differentiate next-request admission from the responder's separate raw payload cap. */
-export function malformedCorrection(mode: string) {
+export function malformedCorrection(
+  mode: string,
+  contextWindow = ANALYSIS_CONTEXT_TOKENS,
+) {
   const overBudget = mode === 'correction-over-budget';
   const value = overBudget
-    ? '!'.repeat(ANALYSIS_CONTEXT_TOKENS)
+    ? '!'.repeat(contextWindow)
     : mode === fitsWithClosedPrompt
       ? nearLimitPriorAnswer
       : undefined;
@@ -55,9 +58,7 @@ export function malformedCorrection(mode: string) {
   };
   if (overBudget) {
     // The prior answer alone exhausts the estimate, independent of prompt wording.
-    expect(estimatedTextTokens(value!)).toBeGreaterThanOrEqual(
-      ANALYSIS_CONTEXT_TOKENS,
-    );
+    expect(estimatedTextTokens(value!)).toBeGreaterThanOrEqual(contextWindow);
     expect(JSON.stringify(rejected).length).toBeLessThan(
       DEFAULT_MULTI_AGENT_BUDGET.maxPayloadBytes,
     );
