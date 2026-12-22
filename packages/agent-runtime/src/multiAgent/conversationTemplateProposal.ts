@@ -28,6 +28,24 @@ const guidance =
 const visitFollowupGuidance =
   ' The active conversation has a current Visit Questions template. If the current user asks to add or refine a question for that visit, choose visit-questions-followup even if they omit the appointment. For a request explicitly about a different appointment or asking for the next eligible appointment, use visit-questions instead. This is only a presentation hint. Asking to regenerate or rewrite these visit questions is also a refinement of that template. A plain question asking for an answer, an unrelated rewrite of ordinary chat, or a request to see a saved result remains ordinary.';
 
+/** The opening belongs to its own field, after the choice. The same words in the routing
+ * instructions made a small model call a plain template request urgent. Both fields are
+ * always asked for, because a small model leaves out what it may leave out. The app uses
+ * the opening only for an ordinary, not-urgent turn. */
+const openingFields = {
+  opening: {
+    type: 'string',
+    description:
+      "After the choice: one short polite Korean sentence that only says you will look into what the user wrote, naming the user's own topic, " +
+      'in the form "(topic) 이야기를 함께 살펴볼게요." No answer, question, health fact, advice, reassurance, or completed work.',
+  },
+  openingLayout: {
+    type: 'string',
+    enum: ['plain', 'card'],
+    description: 'plain, or card only if a separate panel is useful.',
+  },
+} as const;
+
 function parse(
   response: LanguageModelResponse,
   eligibleIntents: readonly ConversationTemplateProposal[],
@@ -139,10 +157,7 @@ async function generatePrelude(
           content:
             guidance +
             (input.priorTemplate === 'visit-questions' ? visitFollowupGuidance : '') +
-            patternGuidance +
-            (combined
-              ? ' Only for ordinary with not-urgent urgency, optionally include one brief natural Korean sentence in opening and a layout of plain or card. Choose card only if a separate panel is useful. Use non-factual conversational support or prospective intent only. Do not quote private details, answer the question, give advice, or claim completed work. Omit it if unsure.'
-              : ''),
+            patternGuidance,
         },
         { role: 'user', content: input.request },
       ],
@@ -155,15 +170,12 @@ async function generatePrelude(
             properties: {
               intent: { type: 'string', enum: eligibleIntents },
               urgency: { type: 'string', enum: [...urgencies] },
-              ...(combined && {
-                opening: { type: 'string' },
-                openingLayout: { type: 'string', enum: ['plain', 'card'] },
-              }),
+              ...(combined && openingFields),
               ...(patternChoices.length && {
                 weeks: { type: 'string', enum: ['current', '2', '4', '8'] },
               }),
             },
-            required: ['intent', 'urgency'],
+            required: ['intent', 'urgency', ...(combined ? Object.keys(openingFields) : [])],
             additionalProperties: false,
           },
         },
@@ -201,7 +213,8 @@ async function generatePrelude(
   if (!intent) return;
   if (intent !== 'ordinary' || args.urgency !== 'not-urgent') return { intent };
   const text = typeof opening === 'string' && opening.length <= 240 ? opening.trim() : '';
-  return text && (openingLayout === 'plain' || openingLayout === 'card')
-    ? { intent, unreviewedOpening: { text, layout: openingLayout } }
+  // The layout is only a presentation hint. A missing or unknown one is plain.
+  return text
+    ? { intent, unreviewedOpening: { text, layout: openingLayout === 'card' ? 'card' : 'plain' } }
     : { intent };
 }

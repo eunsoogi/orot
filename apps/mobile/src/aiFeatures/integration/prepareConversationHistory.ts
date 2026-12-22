@@ -163,14 +163,15 @@ export async function prepareConversationHistory(
     // receive it. This shares the one readmission allowed during preparation.
     async prepareAfterOpening(opening: {
       readonly done: Promise<unknown>;
-      readonly concurrentReview?: true;
+      /** Resolves with the review, or earlier when the review is late. */
+      readonly settledOrLate?: () => Promise<void>;
       ready(): void;
       dispose(): void;
     }) {
       opening[history.recoveredOwnerIsCurrent ? 'dispose' : 'ready']();
-      // Combined previews cannot send history. Reprove it independently for
-      // the answer without waiting for an optional review or its authorization.
-      if (!opening.concurrentReview) await opening.done;
+      // A combined preview is reviewed before the answer request, so the two do
+      // not compete for one model. A late review never holds the answer.
+      await (opening.settledOrLate?.() ?? opening.done);
       return (await recoverImplicitOnce()) ? prepare() : undefined;
     },
   };

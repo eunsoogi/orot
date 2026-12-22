@@ -15,6 +15,7 @@ import { submitVisitFixturePrompt } from '../../../ragConversation/testSupport/m
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { continuousSessionOption } from '../continuousSessionOption';
 import { createAiFeatureServices } from '../featureServices';
+import { PREPARED_REVIEW_GRACE_MS } from '../preparedOpeningConsent';
 import {
   apple,
   localData,
@@ -172,9 +173,14 @@ test.each([
           : 'review';
       if (cloud) {
         await waitFor(() => expect(phase).toContain(previewStage));
+        // The answer request gives the review a short head start.
+        if (late) expect(phase).not.toContain('final');
         finalAdmission.resolve();
       }
-      await waitFor(() => expect(phase).toContain('final'));
+      // A held review or consent is late: the answer starts without it.
+      await waitFor(() => expect(phase).toContain('final'), {
+        timeout: PREPARED_REVIEW_GRACE_MS + 2_000,
+      });
       expect(phase).toEqual(['classified', previewStage, 'final']);
       expect(screen.queryByText(copy)).toBeNull();
       if (late || shape === 'missing-terminal')

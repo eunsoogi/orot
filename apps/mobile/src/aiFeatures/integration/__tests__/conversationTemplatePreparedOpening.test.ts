@@ -19,8 +19,8 @@ test.each(
     const f = fixture(
       choice({
         intent: 'ordinary',
+        // A real small model can leave the layout out.
         opening: '함께 살펴볼게요.',
-        openingLayout: 'plain',
       }),
       true,
       route,
@@ -30,7 +30,6 @@ test.each(
         choice({
           intent: 'ordinary',
           opening: '함께 살펴볼게요.',
-          openingLayout: 'plain',
         }),
       ),
     );

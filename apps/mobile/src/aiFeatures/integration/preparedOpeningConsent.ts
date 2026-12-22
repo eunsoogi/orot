@@ -52,6 +52,28 @@ export function createPreparedOpeningConsent(
   };
 }
 
+/** How long the answer request waits for the review of a combined opening.
+ * A review alone takes well under a second; a longer one is late and the answer
+ * starts without it. */
+export const PREPARED_REVIEW_GRACE_MS = 1_500;
+
+async function settledOrLate(done: Promise<void>, signal: AbortSignal) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stop = () => {};
+  const late = new Promise<void>(resolve => {
+    stop = resolve;
+    timer = setTimeout(resolve, PREPARED_REVIEW_GRACE_MS);
+    signal.addEventListener('abort', stop, { once: true });
+    if (signal.aborted) resolve();
+  });
+  try {
+    await Promise.race([done, late]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
+  }
+}
+
 /** Start an opening with its own local-preparation gate; cleanup always releases waiters. */
 type RagOpeningArgs = Parameters<typeof startRagConversationOpening>;
 export function startPreparedRagOpening(
@@ -89,7 +111,7 @@ export function startPreparedRagOpening(
       entryContext.entryKey !== 'restored') ||
       (observer?.inputOrigin === 'composer' &&
         entryContext.typedPossibilityReport === true));
-  const concurrentReview =
+  const preparedReview =
     !possibilityReport && Boolean(observer?.preparedTemplateOpening);
   let reviewDispatched = false;
   const markReviewDispatch = () => {
@@ -111,9 +133,9 @@ export function startPreparedRagOpening(
   return {
     done: opening.done,
     // The combined proposal already owns the initial model dispatch. Its
-    // optional review must not hold the final response behind consent or I/O.
-    ...(concurrentReview && {
-      concurrentReview: true as const,
+    // optional review holds the final response only for a short bounded time.
+    ...(preparedReview && {
+      settledOrLate: () => settledOrLate(opening.done, signal),
       bindFinal<T extends { provider: LanguageModelProvider }>(
         execution: T,
       ): T {
@@ -147,7 +169,7 @@ export function startPreparedRagOpening(
     finalize(disposeAnswerMemory: () => void) {
       return () => {
         try {
-          if (concurrentReview) retire();
+          if (preparedReview) retire();
         } finally {
           disposeAnswerMemory();
         }
