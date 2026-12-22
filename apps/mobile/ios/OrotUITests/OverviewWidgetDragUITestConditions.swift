@@ -6,6 +6,7 @@ import XCTest
 enum OverviewWidgetDragUITestConditions {
     typealias Layout = (width: CGFloat, paired: Bool)
 
+    @MainActor
     private struct Geometry {
         let frame: CGRect
         let reading: CGRect
@@ -87,7 +88,7 @@ enum OverviewWidgetDragUITestConditions {
         let frame = app.frame
         let unobscured = try XCTUnwrap(OverviewMetricScrollGeometry.unobscuredViewport(
             application: frame, window: app.windows.firstMatch.frame, route: scroll.frame,
-            scroll: scroll.scrollViews.firstMatch.frame, navigationOcclusion: navigation.toolbar,
+            scroll: scroll.scrollViews.firstMatch.frame, navigationOcclusion: navigation.toolbar.frame,
         ))
         let reading = unobscured.intersection(UITestConditions.element(app, "navigation-content-region").frame)
         let composer = UITestConditions.element(app, "conversation-floating-composer-overlay")
