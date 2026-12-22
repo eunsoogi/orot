@@ -5,6 +5,6 @@ import { providerFailureKind } from '../../ragConversation/outcome';
 export function reportModelSelectionFailure(
   code: ProviderErrorCode | undefined,
 ) {
-  const kind = providerFailureKind(code, 'report');
+  const kind = providerFailureKind(code);
   return kind ? getRagConversationFailureCopy(kind) : undefined;
 }
