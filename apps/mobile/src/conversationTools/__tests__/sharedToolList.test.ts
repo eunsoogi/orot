@@ -21,7 +21,8 @@ import {
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { passiveVisitGeneratedTools } from '../../agent/visitQuestions/testSupport/passiveVisitGeneratedFixture';
 import { conversationToolDeclarations } from '../conversationToolDeclarations';
-import { prepare as prepareRecording } from '../testSupport/recordingReviewFixtures';
+import { prepareRecordingReviewTools } from '../recordingReviewTools';
+import { scope } from '../testSupport/recordingReviewFixtures';
 
 /**
  * Every AI feature builds its real tool list here from synthetic data, with a
@@ -38,24 +39,70 @@ const complete = declared
   .map(tool => tool.id as string)
   .sort();
 
-const daily = (remoteProcessing: boolean) =>
+const daily = (remoteProcessing: boolean, toolCalling: boolean) =>
   offerDailyReportTools({
-    toolCalling: true,
+    toolCalling,
     onDevice: !remoteProcessing,
     remoteProcessing,
   }).definitions.map(tool => tool.name);
 
-const lists: Record<string, () => Promise<readonly string[]>> = {
-  'typed Conversation': async () =>
-    (await prepareTextOffer(textRequests['composer plain']!)).ids,
-  'Conversation shortcut': async () =>
-    (await prepareTextOffer(textRequests['shortcut plain']!)).ids,
-  'voice call': async () =>
-    voiceOfferSnapshot(liveRequests['voice v5 call without search consent'])
-      .registered,
-  'Daily Summary on the device': async () => daily(false),
-  'Daily Summary with a remote model': async () => daily(true),
-  'Visit Questions': async () =>
+const recording = (
+  feature: 'recording-candidates' | 'recording-recap',
+  toolCalling: boolean,
+) =>
+  prepareRecordingReviewTools({
+    feature,
+    toolCalling,
+    onDevice: true,
+    data: textData(),
+    scope,
+    recording: {
+      sourceId: scope.sourceIds[0]!,
+      current: () => true,
+      isCurrent: async () => true,
+    },
+  }).tools.map(tool => tool.id);
+const voice = (request: (typeof liveRequests)[keyof typeof liveRequests]) =>
+  voiceOfferSnapshot(request).registered;
+const model = (toolCalling: boolean) => ({
+  ...onDevice,
+  provider: {
+    ...onDevice.provider,
+    capabilities: { ...onDevice.provider.capabilities, toolCalling },
+  },
+});
+
+const lists: Record<
+  string,
+  (toolCalling?: boolean) => Promise<readonly string[]>
+> = {
+  'typed Conversation': async (toolCalling = true) =>
+    (
+      await prepareTextOffer({
+        ...textRequests['composer plain']!,
+        withoutToolCalling: !toolCalling,
+      })
+    ).ids,
+  'Conversation shortcut': async (toolCalling = true) =>
+    (
+      await prepareTextOffer({
+        ...textRequests['shortcut plain']!,
+        withoutToolCalling: !toolCalling,
+      })
+    ).ids,
+  // A call's realtime model always calls tools. Its consent version decides
+  // what a read may return to that model, never which tools are registered.
+  'voice call with v3 consent': async () =>
+    voice(liveRequests['voice v3 call']),
+  'voice call with v4 consent': async () =>
+    voice(liveRequests['voice v4 call']),
+  'voice call with v5 consent': async () =>
+    voice(liveRequests['voice v5 call without search consent']),
+  'Daily Summary on the device': async (toolCalling = true) =>
+    daily(false, toolCalling),
+  'Daily Summary with a remote model': async (toolCalling = true) =>
+    daily(true, toolCalling),
+  'Visit Questions': async (toolCalling = true) =>
     createVisitQuestionEvidenceSearchTools({
       aliases: createVisitQuestionEvidenceAliases({
         items: [],
@@ -66,18 +113,18 @@ const lists: Record<string, () => Promise<readonly string[]>> = {
       initialEvidenceCount: 0,
       maxEvidenceItems: 8,
       onDevice: true,
-      toolCalling: true,
+      toolCalling,
       healthContextTool: createVisitHealthContext(noIO, new Map()).tool,
       generatedTools: passiveVisitGeneratedTools(),
     }).map(tool => tool.id),
-  'Disease Possibility': async () => {
+  'Disease Possibility': async (toolCalling = true) => {
     const data = textData();
     const registry = new LocalEvidenceReferenceRegistry();
     const { consent } = publicEvidenceFixture();
     return (
       await prepareDiseaseSharedTools({
         feature: 'disease-possibility',
-        selected: onDevice as never,
+        selected: model(toolCalling) as never,
         consent,
         external: { tools: [], validates: () => false } as never,
         data,
@@ -88,17 +135,17 @@ const lists: Record<string, () => Promise<readonly string[]>> = {
       })
     ).tools.map(tool => tool.id);
   },
-  'Health Pattern Finder': async () =>
+  'Health Pattern Finder': async (toolCalling = true) =>
     (
       await createHealthPatternToolSource(async () => textData())({
-        selected: onDevice,
+        selected: model(toolCalling) as never,
         registry: new LocalEvidenceReferenceRegistry(),
       })
     ).tools.map(tool => tool.id),
-  'recording candidates': async () =>
-    prepareRecording(textData()).tools.map(tool => tool.id),
-  'recording recap': async () =>
-    prepareRecording(textData(), 'recording-recap').tools.map(tool => tool.id),
+  'recording candidates': async (toolCalling = true) =>
+    recording('recording-candidates', toolCalling),
+  'recording recap': async (toolCalling = true) =>
+    recording('recording-recap', toolCalling),
   'photo or file turn': async () =>
     (await createConversationMediaToolSource({
       loadLocalData: async () => textData(),
@@ -137,3 +184,38 @@ test.failing(
       ]);
   },
 );
+
+// A route that has no guided reads for such a model already offers nothing.
+const guided = [
+  'typed Conversation',
+  'Conversation shortcut',
+  'Visit Questions',
+  'Disease Possibility',
+  'Health Pattern Finder',
+  'recording candidates',
+  'recording recap',
+];
+test.failing.each(guided)(
+  '%s offers no tool to a model that cannot call tools',
+  async feature => {
+    expect(await lists[feature]!(false)).toEqual([]);
+  },
+);
+test('Daily Summary offers no tool to a model that cannot call tools', () => {
+  expect([...daily(false, false), ...daily(true, false)]).toEqual([]);
+});
+
+test('a call lists a search only with its search consent and the v5 consent to return results', () => {
+  const search = declared
+    .filter(({ requires }) =>
+      (requires as readonly string[]).includes('search-consent'),
+    )
+    .map(({ id }) => id);
+  const listed = (policy: string) =>
+    voice({ policy, search } as never).filter(id =>
+      (search as readonly string[]).includes(id),
+    );
+  expect(listed('common-tools-v3')).toEqual([]);
+  expect(listed('common-tools-v4')).toEqual([]);
+  expect(listed('common-tools-v5')).toEqual(search);
+});

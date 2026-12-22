@@ -45,7 +45,7 @@ export function bindDailyReportLocalDocumentTool(
     day,
     [],
   );
-  const { definitions } = offerDailyReportTools({
+  const { definitions, declaredResults } = offerDailyReportTools({
     toolCalling: true,
     onDevice: true,
     remoteProcessing: false,
@@ -129,10 +129,12 @@ export function bindDailyReportLocalDocumentTool(
         (!links || (await links.recheck())) &&
         owns(signal);
       while (owns(signal) && rounds++ <= MAX_DAILY_TOOL_ROUNDS) {
-        const tools = definitions.filter(
-          t =>
-            !consumed.has(t.name) &&
-            (!links?.isLinkTool(t.name) || links.isEligible(t.name)),
+        const tools = continuation.openDailyReads(
+          definitions,
+          declaredResults,
+          name =>
+            !consumed.has(name) &&
+            (!links?.isLinkTool(name) || links.isEligible(name)),
         );
         const response = await dispatch(
           {
@@ -155,10 +157,16 @@ export function bindDailyReportLocalDocumentTool(
           response.toolCalls,
           tools,
           ids,
+          declaredResults,
         );
         if (!accepted) return;
         const { call, parsed } = accepted;
         ids.add(call.id);
+        if (accepted.declared) {
+          const result = accepted.declared;
+          messages = continuation.appendDailyReadResult(messages, call, result);
+          continue;
+        }
         const fresh = await reproveMatches();
         if (!fresh) return;
         if (links?.isLinkTool(call.name)) {

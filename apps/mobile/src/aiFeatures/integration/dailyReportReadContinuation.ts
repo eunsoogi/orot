@@ -9,7 +9,10 @@ import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReadAt, type DailyRead } from './dailyReportReadPolicy';
-import { parseDailyReportToolCall } from './dailyReportToolOffer';
+import {
+  parseDailyReportToolCall,
+  type DailyDeclaredResults,
+} from './dailyReportToolOffer';
 
 /** Advertise only canonical indexes in the exact selected snapshot. */
 export function collectDailyReadOffers(
@@ -42,16 +45,32 @@ export function appendDailyReadResult(
   ];
 }
 
+/** The reads a later round still offers. A finished read is not repeated, and
+ * once no read can return anything new the model gets the closing round
+ * without tools. */
+export function openDailyReads<T extends { readonly name: string }>(
+  definitions: readonly T[],
+  declaredResults: DailyDeclaredResults,
+  isOpen: (name: string) => boolean,
+): readonly T[] {
+  const open = definitions.filter(tool => isOpen(tool.name));
+  return open.some(tool => !declaredResults.has(tool.name)) ? open : [];
+}
+
 /** Validate one tool callback against the currently offered shared tools and
- * their canonical input parsers without widening or reinterpreting arguments. */
+ * their canonical input parsers without widening or reinterpreting arguments.
+ * A read that has a declared result never runs, so its arguments are dropped
+ * instead of parsed. */
 export function exactDailyReadCall(
   calls: LanguageModelResponse['toolCalls'],
   tools: readonly { name: string }[],
   seen: ReadonlySet<string>,
+  declaredResults?: DailyDeclaredResults,
 ):
   | {
       call: LanguageModelResponse['toolCalls'][number];
       parsed: JsonObject;
+      declared?: JsonObject;
     }
   | undefined {
   const call = calls[0];
@@ -63,6 +82,13 @@ export function exactDailyReadCall(
     !tools.some(tool => tool.name === call.name)
   )
     return;
+  const declared = declaredResults?.get(call.name);
+  if (declared)
+    return {
+      call: { ...call, arguments: {} },
+      parsed: {},
+      declared: { ...declared },
+    };
   const parsed = parseDailyReportToolCall(call.name, call.arguments);
   if (!parsed) return;
   return { call, parsed };

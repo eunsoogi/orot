@@ -1,3 +1,4 @@
+import { dailyOfferedReads } from '../testSupport/dailyOfferedReads';
 import { prepareDailyAppleOwnerFixture } from '../testSupport/dailyAppleOwnerFixture';
 import {
   dailyReadAppleProvider,
@@ -118,20 +119,23 @@ test.each([
             ? 5
             : delivered
               ? 3
-              : mode === 'local-health-context'
+              : denied
                 ? 2
                 : 1,
       );
-      if (mode === 'local-health-context') {
+      if (denied) {
         const correction = serializeAppleRequest(generate.mock.calls[1]![0]);
         expect(correction.nativeToolResults).toEqual([
           {
             toolCallId: 'synthetic-call',
-            result: expect.objectContaining({
-              items: [],
-              status: 'out_of_window',
-              reason: 'requested_window_outside_daily_report_window',
-            }),
+            result:
+              mode === 'local-health-context'
+                ? expect.objectContaining({
+                    items: [],
+                    status: 'out_of_window',
+                    reason: 'requested_window_outside_daily_report_window',
+                  })
+                : { status: 'outside_consent' },
           },
         ]);
         expect(correction.prompt).not.toContain(supplement);
@@ -143,15 +147,10 @@ test.each([
       }
       if (mode !== 'cancel-before') {
         const offer = serializeAppleRequest(generate.mock.calls[0]![0]);
-        expect(offer.toolNames).toEqual([
-          'local-health-context',
-          'local-personal-records',
-          'local-medical-documents',
-        ]);
+        expect(offer.toolNames).toEqual(dailyOfferedReads);
         expect(offer.prompt).not.toContain(supplement);
         expect(index).toBeGreaterThanOrEqual(0);
-        if (!delivered && mode !== 'local-health-context')
-          expect(cancel).toHaveBeenCalled();
+        if (!delivered && !denied) expect(cancel).toHaveBeenCalled();
       }
       if (delivered) {
         const payload = serializeAppleRequest(generate.mock.calls[1]![0]);

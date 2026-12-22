@@ -20,20 +20,20 @@ type Read = (typeof appDataReads)[keyof typeof appDataReads];
 /**
  * Every shared app-data read has an explicit Daily Summary decision resolved
  * through `offerConversationTools` (#3938, #3942). No `requires-…`
- * placeholder remains: each read is either offered bound to the report day
- * window or excluded by a declared precondition (`read-consent`, catalog
- * presence, or `search-consent`).
+ * placeholder remains. Every read is offered. A read the report's consent
+ * covers is bound to the report day window; any other one returns its
+ * outside-consent result.
  */
 export const dailyReadPolicy = {
-  [appDataReads.health]: 'offered-window-bound',
-  [appDataReads.personal]: 'offered-window-bound',
-  [appDataReads.documents]: 'offered-on-device-read-consent',
-  [appDataReads.memory]: 'offered-on-device-read-consent',
-  [appDataReads.generated]: 'offered-with-summary-catalog',
-  [appDataReads.conversation]: 'offered-with-conversation-catalog',
-  [appDataReads.research]: 'offered-with-research-catalog',
-  [appDataReads.personalSource]: 'offered-with-artifact-catalog',
-  [appDataReads.memorySource]: 'offered-with-artifact-catalog',
+  [appDataReads.health]: 'read-in-report-window',
+  [appDataReads.personal]: 'read-in-report-window',
+  [appDataReads.documents]: 'read-on-device',
+  [appDataReads.memory]: 'read-with-link-consent',
+  [appDataReads.generated]: 'read-with-link-consent',
+  [appDataReads.conversation]: 'read-with-link-consent',
+  [appDataReads.research]: 'read-with-link-consent',
+  [appDataReads.personalSource]: 'read-with-link-consent',
+  [appDataReads.memorySource]: 'read-with-link-consent',
 } as const satisfies Record<Read, string>;
 
 export const DAILY_OUT_OF_WINDOW_REASON =

@@ -30,9 +30,10 @@ type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
 const MAX_REMOTE_TOOL_ROUNDS = 8;
 
 /**
- * Binds the shared read tools covered by Daily Summary remote consent
- * (`local-health-context`, `local-personal-records`) for any remote model that
- * supports tool calling. Every read is strictly bound to the report day window,
+ * Binds the shared read tools for any remote model that supports tool calling.
+ * Daily Summary remote consent covers `local-health-context` and
+ * `local-personal-records`; every other read returns its outside-consent
+ * result and the report continues. Every covered read is strictly bound to the report day window,
  * remote-safe fact mapping, live consent, and snapshot reproof.
  */
 export function bindDailyReportRemoteTools(input: {
@@ -55,7 +56,7 @@ export function bindDailyReportRemoteTools(input: {
   )
     return;
   const groups = input.factSourceIndexes;
-  const { definitions } = offerDailyReportTools({
+  const { definitions, declaredResults } = offerDailyReportTools({
     toolCalling: true,
     onDevice: false,
     remoteProcessing: true,
@@ -112,10 +113,15 @@ export function bindDailyReportRemoteTools(input: {
           response.toolCalls,
           definitions,
           ids,
+          declaredResults,
         );
         if (!accepted) return;
         const { call, parsed } = accepted;
         ids.add(call.id);
+        if (accepted.declared) {
+          messages = appendDailyReadResult(messages, call, accepted.declared);
+          continue;
+        }
         const fresh = await input.reprove(signal);
         if (!fresh || !owns() || !matches(fresh)) return;
         const executed = await executeDailyScopedRead(

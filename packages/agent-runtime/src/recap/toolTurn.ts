@@ -11,7 +11,7 @@ import type {
   MultiAgentExecutionIdentity,
 } from '../multiAgent/contracts';
 import { validateEvidenceBatch } from '../multiAgent/evidence';
-import type { ToolWithoutTarget } from '../multiAgent/toolsWithoutTarget';
+import type { DeclaredResultTool } from '../multiAgent/declaredResultTools';
 
 export type RecapToolStep =
   | { readonly status: 'continue'; readonly request: LanguageModelRequest }
@@ -31,7 +31,7 @@ export interface RecapToolTurn {
  */
 export function recapToolTurn(input: {
   readonly tools: readonly EvidenceSearchTool[];
-  readonly toolsWithoutTarget?: readonly ToolWithoutTarget[];
+  readonly declaredResultTools?: readonly DeclaredResultTool[];
   readonly definitions: readonly ToolDefinition[];
   readonly execution: MultiAgentExecutionIdentity;
   readonly chunkIndex: number;
@@ -73,13 +73,13 @@ export function recapToolTurn(input: {
     async run(request, response) {
       const call = response.toolCalls[0];
       const tool = call && input.tools.find((candidate) => candidate.id === call.name);
-      const withoutTarget = input.toolsWithoutTarget?.find(({ id }) => id === call?.name);
+      const declared = input.declaredResultTools?.find(({ id }) => id === call?.name);
       if (
         !offered ||
         response.finishReason !== 'tool_calls' ||
         response.toolCalls.length !== 1 ||
         !call?.id ||
-        !(tool ?? withoutTarget) ||
+        !(tool ?? declared) ||
         !input.definitions.some((definition) => definition.name === call.name) ||
         exchange.some((message) => message.role === 'tool' && message.toolCallId === call.id)
       )
@@ -88,7 +88,7 @@ export function recapToolTurn(input: {
         // The declared result alone: nothing is read, and no parser checked
         // these arguments, so they are not sent back.
         toolCalls += 1;
-        return answer(request, { ...call, arguments: {} }, { ...withoutTarget!.result });
+        return answer(request, { ...call, arguments: {} }, { ...declared!.result });
       }
       let parsed: JsonObject | undefined;
       try {

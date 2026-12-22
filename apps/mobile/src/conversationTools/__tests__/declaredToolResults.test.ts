@@ -7,7 +7,11 @@ import {
   conversationToolDeclarations,
   type ConversationToolCopyKey,
 } from '../conversationToolDeclarations';
-import { nothingToActOnReasons, toolWithoutTarget } from '../nothingToActOn';
+import {
+  nothingToActOnReasons,
+  readOutsideConsent,
+  toolWithNothingToActOn,
+} from '../declaredToolResults';
 
 const declared = Object.entries(conversationToolDeclarations) as [
   ConversationToolCopyKey,
@@ -42,17 +46,19 @@ test('only the local stores and the two searches always have something to act on
       .map(([key]) => key),
   ).toEqual(['records', 'memory', 'documents', 'web', 'literature']);
   for (const [, tool] of declared)
-    expect(toolWithoutTarget(guarded(tool.id).tool)).toEqual(
+    expect(toolWithNothingToActOn(guarded(tool.id).tool)).toEqual(
       affected.some(([, { id }]) => id === tool.id)
         ? expect.objectContaining({ id: tool.id })
         : undefined,
     );
-  expect(toolWithoutTarget(guarded('undeclared-tool').tool)).toBeUndefined();
+  expect(
+    toolWithNothingToActOn(guarded('undeclared-tool').tool),
+  ).toBeUndefined();
 });
 
 test('the model sees the same tool, and no handler is left on it', () => {
   const { tool } = guarded(conversationToolDeclarations.answer.id);
-  expect(toolWithoutTarget(tool)).toEqual({
+  expect(toolWithNothingToActOn(tool)).toEqual({
     id: tool.id,
     description: tool.description,
     inputSchema: tool.inputSchema,
@@ -78,7 +84,7 @@ test.each(affected)(
       media: {
         ...media,
         tools: media.tools.filter(item => item.id !== id),
-        toolsWithoutTarget: [toolWithoutTarget(tool)!],
+        declaredResultTools: [toolWithNothingToActOn(tool)!],
       },
       start: tools => turn.start({ tools }),
       signal: new AbortController().signal,
@@ -103,3 +109,22 @@ test.each(affected)(
     expect(turn.start).toHaveBeenCalledTimes(1);
   },
 );
+
+test('every read has an outside-consent result, and no save or search has one', () => {
+  for (const [key, declaration] of declared) {
+    const { tool, ran } = guarded(declaration.id);
+    const listed = !['web', 'literature'].includes(key);
+    expect([key, readOutsideConsent(tool)]).toEqual([
+      key,
+      declaration.kind === 'read' && listed
+        ? {
+            id: tool.id,
+            description: tool.description,
+            inputSchema: tool.inputSchema,
+            result: { status: 'outside_consent' },
+          }
+        : undefined,
+    ]);
+    expect(ran).not.toHaveBeenCalled();
+  }
+});

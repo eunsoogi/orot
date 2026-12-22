@@ -7,8 +7,8 @@ import {
   type ConversationToolCopyKey,
 } from './conversationToolDeclarations';
 
-export type ToolWithoutTarget = NonNullable<
-  MultiAgentWorkflowOptions['toolsWithoutTarget']
+export type DeclaredResultTool = NonNullable<
+  MultiAgentWorkflowOptions['declaredResultTools']
 >[number];
 
 /**
@@ -44,23 +44,42 @@ const reasonById = new Map<string, string>(
   ]),
 );
 
+/** What a read answers when the request's consent does not cover it. The
+ * result names no route, setting or prompt: consent is not asked again here. */
+export const outsideConsent = Object.freeze({
+  status: 'outside_consent',
+} as const);
+
+/** The reads that every request offers whatever its consent covers. A search
+ * is not one of them: without search consent it is not offered at all. */
+const readsByConsent = new Set<string>(
+  Object.values(conversationToolDeclarations)
+    .filter(
+      ({ kind, requires }) =>
+        kind === 'read' &&
+        !(requires as readonly string[]).includes('search-consent'),
+    )
+    .map(({ id }) => id),
+);
+
+type ModelFacingTool = Pick<
+  EvidenceSearchTool,
+  | 'id'
+  | 'description'
+  | 'inputSchema'
+  | 'nativeToolInputSchema'
+  | 'nativeToolIntegerMinimum'
+>;
+
 /**
  * The same tool as the model sees it anywhere else, without its handler. Only
  * the model-facing fields are copied, so no read, save or confirmation can
- * run. Undefined for a tool that declares no such result.
+ * run.
  */
-export function toolWithoutTarget(
-  tool: Pick<
-    EvidenceSearchTool,
-    | 'id'
-    | 'description'
-    | 'inputSchema'
-    | 'nativeToolInputSchema'
-    | 'nativeToolIntegerMinimum'
-  >,
-): ToolWithoutTarget | undefined {
-  const reason = reasonById.get(tool.id);
-  if (!reason) return undefined;
+function withDeclaredResult(
+  tool: ModelFacingTool,
+  result: DeclaredResultTool['result'],
+): DeclaredResultTool {
   const { id, description, inputSchema } = tool;
   return Object.freeze({
     id,
@@ -72,6 +91,28 @@ export function toolWithoutTarget(
     ...(tool.nativeToolIntegerMinimum && {
       nativeToolIntegerMinimum: tool.nativeToolIntegerMinimum,
     }),
-    result: Object.freeze({ status: 'nothing_to_act_on', reason } as const),
+    result,
   });
+}
+
+/** Undefined for a tool that declares no "nothing to act on" result. */
+export function toolWithNothingToActOn(
+  tool: ModelFacingTool,
+): DeclaredResultTool | undefined {
+  const reason = reasonById.get(tool.id);
+  return reason
+    ? withDeclaredResult(
+        tool,
+        Object.freeze({ status: 'nothing_to_act_on', reason } as const),
+      )
+    : undefined;
+}
+
+/** Undefined for a save or a search: neither depends on a read consent. */
+export function readOutsideConsent(
+  tool: ModelFacingTool,
+): DeclaredResultTool | undefined {
+  return readsByConsent.has(tool.id)
+    ? withDeclaredResult(tool, outsideConsent)
+    : undefined;
 }

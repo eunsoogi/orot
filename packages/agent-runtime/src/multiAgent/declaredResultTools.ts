@@ -11,58 +11,63 @@ import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 
 /**
- * A tool every request offers although this one gives it nothing to act on,
- * such as a bookmark with no saved report. It has no search, authorize or
- * execute function, so a call cannot read, write or ask for a permission.
- * The model gets the declared result and continues its turn.
+ * A tool every request offers although this one cannot run it: it has nothing
+ * to act on, such as a bookmark with no saved report, or the request's consent
+ * does not cover the read. It has no search, authorize or execute function, so
+ * a call cannot read, write or ask for a permission. The model gets the
+ * declared result and continues its turn.
  */
-export interface ToolWithoutTarget {
+export interface DeclaredResultTool {
   readonly id: string;
   readonly description: string;
   readonly inputSchema: JsonObject;
   readonly nativeToolIntegerMinimum?: true;
   readonly nativeToolInputSchema?: JsonObject;
   /** A closed code the model reads. It carries no record content. */
-  readonly result: { readonly status: 'nothing_to_act_on'; readonly reason: string };
+  readonly result: DeclaredToolResult;
 }
 
-export interface ToolsWithoutTargetOption {
-  readonly toolsWithoutTarget?: readonly ToolWithoutTarget[];
+export type DeclaredToolResult =
+  | { readonly status: 'nothing_to_act_on'; readonly reason: string }
+  | { readonly status: 'outside_consent' };
+
+export interface DeclaredResultToolsOption {
+  readonly declaredResultTools?: readonly DeclaredResultTool[];
 }
 
 /** One model-facing ID has one owner: a read, an action or a declared result. */
 export function validToolIdentities(
-  options: ToolsWithoutTargetOption & {
+  options: DeclaredResultToolsOption & {
     readonly tools: readonly EvidenceSearchTool[];
     readonly actions?: readonly LocalActionTool[];
   },
 ): boolean {
-  const { tools, actions = [], toolsWithoutTarget = [] } = options;
-  const ids = [...tools, ...actions, ...toolsWithoutTarget].map((tool) => tool.id);
+  const { tools, actions = [], declaredResultTools = [] } = options;
+  const ids = [...tools, ...actions, ...declaredResultTools].map((tool) => tool.id);
   return (
     new Set(ids).size === ids.length &&
-    toolsWithoutTarget.every(
+    declaredResultTools.every(
       ({ id, result }) =>
         /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(id) &&
-        /^[a-z][a-z_]{0,63}$/u.test(result.reason),
+        (result.status === 'outside_consent' || /^[a-z][a-z_]{0,63}$/u.test(result.reason)),
     )
   );
 }
 
 /**
- * Answers a call to a tool without a target from its declaration alone. The
+ * Answers a call to a declared-result tool from its declaration alone. The
  * call is not an evidence lookup: `toolCalls` stays as it was, so it neither
  * uses the read budget nor satisfies a task that requires a lookup first.
  * Undefined means another tool, or a response the ordinary admission rejects.
  */
-export function answerToolWithoutTarget<TResult>(
+export function answerDeclaredResultTool<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
   response: LanguageModelResponse,
 ): Partial<WorkflowState> | undefined {
   const { options } = context;
   const [call] = response.toolCalls;
-  const tool = options.toolsWithoutTarget?.find((candidate) => candidate.id === call?.name);
+  const tool = options.declaredResultTools?.find((candidate) => candidate.id === call?.name);
   if (
     !tool ||
     !call?.id ||

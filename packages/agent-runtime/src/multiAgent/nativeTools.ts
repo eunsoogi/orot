@@ -21,7 +21,7 @@ import {
 import { correctNativeRead } from './nativeReadCorrection';
 import { hasToolCallIdentity, toolPromptMessages } from './nativeToolMessages';
 import { scopedToolOffers } from './scopedToolOffers';
-import { answerToolWithoutTarget } from './toolsWithoutTarget';
+import { answerDeclaredResultTool } from './declaredResultTools';
 export {
   appendNativeToolResultMessage,
   nativeToolMessagesForRequest,
@@ -34,14 +34,14 @@ export function withNativeTools<TResult>(
   request: LanguageModelRequest,
   requireEvidence = false,
 ): LanguageModelRequest {
-  const { provider, tools: evidence, actions, toolsWithoutTarget } = context.options;
+  const { provider, tools: evidence, actions, declaredResultTools } = context.options;
   if (
     !provider.capabilities.toolCalling ||
-    !(evidence.length || actions?.length || toolsWithoutTarget?.length)
+    !(evidence.length || actions?.length || declaredResultTools?.length)
   )
     return request;
   const requiredKind = missingNativeEvidenceKind(context);
-  const { reads, mutations, withoutTarget } = scopedToolOffers(
+  const { reads, mutations, declaredResults } = scopedToolOffers(
     context,
     state,
     request,
@@ -49,7 +49,7 @@ export function withNativeTools<TResult>(
   );
   const usable = [...reads.filter((tool) => canReserveToolModelCall(tool, state)), ...mutations];
   // A mandatory lookup never lists a tool that cannot return evidence.
-  const offeredTools = requireEvidence ? usable : [...usable, ...withoutTarget];
+  const offeredTools = requireEvidence ? usable : [...usable, ...declaredResults];
   const required =
     usable.length > 0 &&
     (requiredKind ||
@@ -66,7 +66,7 @@ export function withNativeTools<TResult>(
   const tools = available
     ? offeredTools
     : request.conversationPrefix && provider.capabilities.toolChoiceNone
-      ? [...reads, ...mutations, ...withoutTarget]
+      ? [...reads, ...mutations, ...declaredResults]
       : [];
   return {
     ...request,
@@ -75,7 +75,7 @@ export function withNativeTools<TResult>(
       context.nativeToolMessages,
       available,
       requiredKind,
-      new Set([...reads, ...mutations, ...withoutTarget].map((tool) => tool.id)),
+      new Set([...reads, ...mutations, ...declaredResults].map((tool) => tool.id)),
     ),
     ...(tools.length
       ? {
@@ -109,7 +109,7 @@ export async function consumeNativeToolCall<TResult>(
   matchesScope?: (input: JsonObject) => boolean,
 ): Promise<Partial<WorkflowState> | undefined> {
   if (!response.toolCalls.length) return undefined;
-  const answered = matchesScope ? undefined : answerToolWithoutTarget(context, state, response);
+  const answered = matchesScope ? undefined : answerDeclaredResultTool(context, state, response);
   if (answered) return answered;
   const call = response.toolCalls[0];
   const action = call && context.options.actions?.find((value) => value.id === call.name);

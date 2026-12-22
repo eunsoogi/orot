@@ -32,7 +32,7 @@ import { checkpointMatchesRun, type WorkflowState } from './state';
 import { isOrderedTimestampRange } from './timestamps';
 import { validToolModelCost } from './evidenceToolModelBudget';
 import { validPhotoInput } from './photoInputValidation';
-import { validToolIdentities } from './toolsWithoutTarget';
+import { validToolIdentities } from './declaredResultTools';
 function validEvidenceTool(tool: EvidenceSearchTool, scope: AllowedEvidenceScope): boolean {
   // Network access is reserved for external medical sources; local health and memory tools stay local.
   const executionMatchesSource =
@@ -166,8 +166,8 @@ export function resumeState<TResult>(
     // An empty completed tool batch may still have a prepared, never-dispatched model approval.
     // Without that exact journal-backed wait, zero-reference revision checkpoints remain unsafe.
     (saved.phase === 'revised_response' &&
-      // A declared result without a target counts no tool call and reads nothing.
-      ((saved.toolCalls === 0 && !options.toolsWithoutTarget?.length) ||
+      // A declared result counts no tool call and reads nothing.
+      ((saved.toolCalls === 0 && !options.declaredResultTools?.length) ||
         (saved.evidenceReferences.length === 0 && !saved.awaitingAuthorization))) ||
     (saved.selectedToolId !== undefined &&
       ![...options.tools, ...(options.actions ?? [])].some(

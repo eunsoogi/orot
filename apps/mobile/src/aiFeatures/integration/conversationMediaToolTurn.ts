@@ -97,7 +97,7 @@ export async function runConversationMediaToolTurn(input: {
       return false;
     }
   };
-  const { execution, toolsWithoutTarget = [] } = media;
+  const { execution, declaredResultTools = [] } = media;
   const byId = new Map(media.tools.map(tool => [tool.id, tool] as const));
   const cited = new Map<string, EvidenceReference>();
 
@@ -140,10 +140,10 @@ export async function runConversationMediaToolTurn(input: {
     index: number,
     round: number,
   ): Promise<ToolCallResult> => {
-    const withoutTarget = toolsWithoutTarget.find(({ id }) => id === call.name);
+    const declared = declaredResultTools.find(({ id }) => id === call.name);
     // The declared result alone: nothing is read, so nothing needs a grant.
-    if (withoutTarget)
-      return { toolCallId: call.id, result: { ...withoutTarget.result } };
+    if (declared)
+      return { toolCallId: call.id, result: { ...declared.result } };
     const tool = byId.get(call.name);
     // A tool the request was not offered never runs, whatever asked for it.
     if (!tool) return { toolCallId: call.id, result: declined };
@@ -185,7 +185,7 @@ export async function runConversationMediaToolTurn(input: {
   try {
     if (!current()) return { status: 'cancelled' };
     let step = await input.start(
-      mediaToolDefinitions([...media.tools, ...toolsWithoutTarget]),
+      mediaToolDefinitions([...media.tools, ...declaredResultTools]),
     );
     for (let round = 0; ; round += 1) {
       if (!current()) return { status: 'cancelled' };

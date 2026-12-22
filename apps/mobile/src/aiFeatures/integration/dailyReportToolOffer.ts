@@ -2,6 +2,10 @@ import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
+  readOutsideConsent,
+  type DeclaredResultTool,
+} from '../../conversationTools/declaredToolResults';
+import {
   offerConversationTools,
   type ConversationToolRequest,
 } from '../../conversationTools/conversationToolOffer';
@@ -45,12 +49,12 @@ export interface DailyReportToolOfferInput {
  * Describes a Daily Summary generation request as facts for the shared
  * `#3938` tool builder. Daily Summary has no finalized user statement, so save
  * actions are excluded by `finalized-user-request`. No existing consent covers
- * Daily Summary plus a search recipient, so `searchConsent` is empty.
+ * Daily Summary plus a search recipient, so `searchConsent` is empty. Every
+ * read is offered; what the report's consent covers is decided at the call.
  */
 export function describeDailyReportToolRequest(
   input: DailyReportToolOfferInput,
 ): ConversationToolRequest {
-  const withLinks = Boolean(!input.remoteProcessing && input.hasLinks);
   return {
     feature: 'daily-summary',
     model: {
@@ -58,24 +62,25 @@ export function describeDailyReportToolRequest(
       onDevice: input.onDevice,
     },
     searchConsent: [],
-    readConsent: input.remoteProcessing
-      ? DAILY_REMOTE_READ_CONSENT
-      : withLinks
-        ? undefined
-        : DAILY_ON_DEVICE_BASE_READ_CONSENT,
     contains: [
       'health-context-source',
-      ...(withLinks
-        ? ([
-            'summary-catalog',
-            'conversation-catalog',
-            'research-catalog',
-            'artifact-catalog',
-          ] as const)
-        : []),
+      'summary-catalog',
+      'conversation-catalog',
+      'research-catalog',
+      'artifact-catalog',
     ],
     ...(input.boundScope ? { boundScope: input.boundScope } : {}),
   };
+}
+
+/** Whether this report's consent covers a read. An on-device report asks for
+ * each linked read itself, so a link session covers them all here. */
+function dailyReadCovered(input: DailyReportToolOfferInput, id: string) {
+  if (!input.remoteProcessing && input.hasLinks) return true;
+  const covered: readonly string[] = input.remoteProcessing
+    ? DAILY_REMOTE_READ_CONSENT
+    : DAILY_ON_DEVICE_BASE_READ_CONSENT;
+  return covered.includes(id);
 }
 
 function artifactSourceSchema(): JsonObject {
@@ -131,6 +136,12 @@ export function parseDailyReportToolCall(
   }
 }
 
+/** The declared result of each offered read that this report cannot run. */
+export type DailyDeclaredResults = ReadonlyMap<
+  string,
+  DeclaredResultTool['result']
+>;
+
 type NamedDefinition = ToolDefinition & { readonly id: string };
 
 /** Build the Daily Summary tool list exclusively through `offerConversationTools`
@@ -141,6 +152,7 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
     return {
       offer,
       definitions: [] as readonly ToolDefinition[],
+      declaredResults: new Map() as DailyDeclaredResults,
     };
   const healthBase = healthContextToolDefinition('disease', false);
   const health = input.nativeToolIntegerMinimum
@@ -224,5 +236,12 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
         Boolean(input.nativeToolIntegerMinimum && id === appDataReads.health),
       ),
     }));
-  return { offer, definitions };
+  const declaredResults: DailyDeclaredResults = new Map(
+    offer
+      .select(candidates)
+      .filter(({ id }) => !dailyReadCovered(input, id))
+      .flatMap(tool => readOutsideConsent(tool) ?? [])
+      .map(({ id, result }) => [id, result] as const),
+  );
+  return { offer, definitions, declaredResults };
 }

@@ -28,6 +28,6 @@ export function scopedToolOffers<TResult>(
       ? []
       : (actions ?? []);
   // A declared result is no evidence, so it cannot answer a required lookup.
-  const withoutTarget = requiredKind ? [] : (context.options.toolsWithoutTarget ?? []);
-  return { reads, mutations, withoutTarget };
+  const declaredResults = requiredKind ? [] : (context.options.declaredResultTools ?? []);
+  return { reads, mutations, declaredResults };
 }

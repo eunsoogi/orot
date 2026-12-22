@@ -72,7 +72,7 @@ function setup(replies: readonly ReturnType<typeof callFor>[], extra: Partial<Op
     execution: { ...defaults.execution, allowedScope: { sourceKinds: ['personal_record'] } },
     tools: [read],
     actions: [save],
-    toolsWithoutTarget: [bookmark],
+    declaredResultTools: [bookmark],
     task: { ...defaults.task, isEvidenceIndependentResult: () => true },
     ...extra,
   };
@@ -99,6 +99,25 @@ test('a call returns the declared result, runs no handler and the model answers'
   expect(requests).toHaveLength(2);
   expect(result.checkpoint).toMatchObject({ modelCalls: 2, toolCalls: 0, committedAction: false });
   expect(onToolEvent).not.toHaveBeenCalled();
+});
+
+test('a read outside consent returns its declared result and the run continues', async () => {
+  const uncovered = {
+    id: 'synthetic-uncovered-read',
+    description: 'Read synthetic memories.',
+    inputSchema: { type: 'object' },
+    result: { status: 'outside_consent' },
+  } as const;
+  const { options, requests, search } = setup([callFor(uncovered.id), answer], {
+    declaredResultTools: [uncovered],
+  });
+  await expect(runMultiAgentWorkflow(options)).resolves.toMatchObject({ status: 'result' });
+  expect(requests[1]!.messages.at(-1)).toEqual({
+    role: 'tool',
+    toolCallId: 'call-1',
+    result: { status: 'outside_consent' },
+  });
+  expect(search).not.toHaveBeenCalled();
 });
 
 test('it works outside the scope that a real save needs', async () => {
@@ -140,7 +159,7 @@ test('one ID cannot be both a real tool and a declared result', async () => {
   const { options, requests } = setup([answer]);
   for (const id of ['synthetic-read', 'synthetic-save'])
     expect(
-      (await runMultiAgentWorkflow({ ...options, toolsWithoutTarget: [{ ...bookmark, id }] }))
+      (await runMultiAgentWorkflow({ ...options, declaredResultTools: [{ ...bookmark, id }] }))
         .status,
     ).not.toBe('result');
   expect(requests).toHaveLength(0);
@@ -156,7 +175,7 @@ test('a model approval pause after the declared result can resume', () => {
   };
   const journaled = { ...options, operationJournal: { loadPrepared: jest.fn() } as never };
   expect(resumeState(saved, journaled)).toBeDefined();
-  expect(resumeState(saved, { ...journaled, toolsWithoutTarget: [] })).toBeUndefined();
+  expect(resumeState(saved, { ...journaled, declaredResultTools: [] })).toBeUndefined();
 });
 
 test('a recap chunk continues with the declared result', async () => {
@@ -176,7 +195,7 @@ test('a recap chunk continues with the declared result', async () => {
     capabilities: { ...options.provider.capabilities, toolCalling: true },
   };
   await expect(
-    extractTranscriptRecap({ ...options, provider, toolsWithoutTarget: [bookmark] }),
+    extractTranscriptRecap({ ...options, provider, declaredResultTools: [bookmark] }),
   ).resolves.toMatchObject({ status: 'result' });
   expect(generate).toHaveBeenCalledTimes(2);
   expect(generate.mock.calls[1]![0].messages.at(-1)).toEqual({

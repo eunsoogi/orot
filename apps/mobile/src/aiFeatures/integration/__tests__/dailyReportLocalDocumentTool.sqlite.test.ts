@@ -1,3 +1,4 @@
+import { dailyOfferedReads } from '../testSupport/dailyOfferedReads';
 import {
   ordinaryDailyBridge,
   singleObservationCall,
@@ -95,11 +96,7 @@ test.each([
           return singleObservationCall();
         }
         if (mode === 'old-date') {
-          expect(request.tools?.map(t => t.name)).toEqual([
-            'local-health-context',
-            'local-personal-records',
-            'local-medical-documents',
-          ]);
+          expect(request.tools?.map(t => t.name)).toEqual(dailyOfferedReads);
           expect(JSON.stringify(request)).not.toContain(tail);
           return final;
         }
@@ -214,20 +211,15 @@ test.each([
         expect(JSON.stringify(result.report)).not.toContain(tail);
       } else if (mode === 'health-only') {
         expect(result.status).toBe('completed');
-        expect(requests[0]?.tools?.map(t => t.name)).toEqual([
-          'local-health-context',
-          'local-personal-records',
-          'local-medical-documents',
-        ]);
+        expect(requests[0]?.tools?.map(t => t.name)).toEqual(dailyOfferedReads);
         expect(requests[1]?.messages.at(-1)).toMatchObject({
           role: 'tool',
           toolCallId: 'only',
           result: { items: [{ index: 0, kind: 'health_observation' }] },
         });
-        expect(requests[1]?.tools?.map(t => t.name)).toEqual([
-          'local-personal-records',
-          'local-medical-documents',
-        ]);
+        expect(requests[1]?.tools?.map(t => t.name)).toEqual(
+          dailyOfferedReads.slice(1),
+        );
       } else if (mode === 'old-date') {
         expect(result.status).toBe('completed');
         expect(requests).toHaveLength(1);
