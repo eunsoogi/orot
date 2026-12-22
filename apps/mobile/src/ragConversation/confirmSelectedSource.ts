@@ -27,6 +27,10 @@ export function confirmSelectedSource(
   });
 }
 
+export function oversizedHealthRecords() {
+  Alert.alert(t('ragConversation.health.tooLarge'));
+}
+
 export function unsupportedSelectedSource() {
   Alert.alert(t('ragConversation.attachment.unsupported'));
 }

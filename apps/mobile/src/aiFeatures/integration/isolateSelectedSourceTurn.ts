@@ -4,10 +4,36 @@ import {
 } from './conversationBackgroundProvider';
 import { ragConversationFailure } from './ragConversationFailure';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
+import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type {
   SelectedRecordingPorts,
   SelectedRecordingRunner,
 } from './selectedRecordingConversation';
+
+export type SelectedAttachment = NonNullable<
+  RagConversationObserver[
+    | 'selectedRecordingTranscript'
+    | 'selectedMaterial'
+    | 'selectedLocalFile'
+    | 'selectedHealthRecords']
+>;
+
+/** One turn carries one explicit attachment, and only from a composer Send. */
+function selectedAttachment(
+  observer: RagConversationObserver | undefined,
+  ordinaryComposer: boolean,
+): SelectedAttachment | 'refused' | undefined {
+  const picked = [
+    observer?.selectedMaterial,
+    observer?.selectedLocalFile,
+    observer?.selectedHealthRecords,
+  ].filter(value => value !== undefined);
+  const recording = observer?.selectedRecordingTranscript;
+  if (!picked.length) return recording;
+  return picked.length > 1 || recording || !ordinaryComposer
+    ? 'refused'
+    : picked[0];
+}
 
 function linkRecordingAbort(signal: AbortSignal, controller: AbortController) {
   const abort = () => controller.abort();
@@ -26,19 +52,14 @@ export function isolateSelectedRecordingTurnWith(
   >[0],
 ): typeof ordinary {
   return async (question, previous, signal, observer, entry) => {
-    if (
-      (observer?.selectedMaterial || observer?.selectedLocalFile) &&
-      (observer.selectedRecordingTranscript ||
-        (observer.selectedMaterial && observer.selectedLocalFile) ||
-        observer.inputOrigin !== 'composer' ||
-        entry?.dailyReport ||
-        (entry && entry.intent !== 'conversation'))
-    )
+    const attachment = selectedAttachment(
+      observer,
+      observer?.inputOrigin === 'composer' &&
+        !entry?.dailyReport &&
+        (!entry || entry.intent === 'conversation'),
+    );
+    if (attachment === 'refused')
       return { status: 'failure', kind: 'validation_failed' };
-    const attachment =
-      observer?.selectedMaterial ??
-      observer?.selectedLocalFile ??
-      observer?.selectedRecordingTranscript;
     if (!attachment || !observer)
       return ordinary(question, previous, signal, observer, entry);
     const request = question.trim();

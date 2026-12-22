@@ -12,6 +12,7 @@ struct ResponsesEventNormalizer {
     private(set) var completed = false
     private var functionCallsByItemID = [String: FunctionCallState]()
     private var emittedFunctionCalls = [String: ChatGPTResponsesFunctionCall]()
+    private var callStatus = ResponsesFunctionCallStatus()
     private var completedOutput = ResponsesCompletedOutput()
     private var responseStart = ResponsesStartObservation()
     private var webSearch: ResponsesPublicWebSearch
@@ -62,6 +63,7 @@ struct ResponsesEventNormalizer {
             return nil
         case "response.output_item.done":
             completedOutput.recordDone(object)
+            callStatus.recordDone(object["item"] as? [String: Any])
             return nil
         case "response.function_call_arguments.delta":
             guard let itemID = object["item_id"] as? String,
@@ -105,7 +107,7 @@ struct ResponsesEventNormalizer {
                 response, fallback: accumulatedText, publicWebSearch: webSearch.enabled,
             )
             // Deltas are previews; public annotations are bound to the completed message itself.
-            let functionCalls = try Self.functionCalls(in: output)
+            let functionCalls = try Self.functionCalls(in: output, status: callStatus)
             guard Self.emittedCallsMatch(emittedFunctionCalls, final: functionCalls),
                   Self.functionCallItemsMatch(functionCallsByItemID, final: functionCalls)
             else {
@@ -183,7 +185,7 @@ struct ResponsesEventNormalizer {
         return output
     }
 
-    private static func functionCalls(in output: [[String: Any]]) throws -> [ChatGPTResponsesFunctionCall] {
+    private static func functionCalls(in output: [[String: Any]], status: ResponsesFunctionCallStatus) throws -> [ChatGPTResponsesFunctionCall] {
         var calls = [ChatGPTResponsesFunctionCall]()
         var seen = Set<String>()
         for item in output where item["type"] as? String == "function_call" {
@@ -195,6 +197,7 @@ struct ResponsesEventNormalizer {
             else {
                 throw Self.malformed("output_call")
             }
+            guard status.accepts(item, callID: callID) else { throw Self.malformed("call_status") }
             calls.append(ChatGPTResponsesFunctionCall(id: callID, name: name, argumentsJSON: arguments))
         }
         return calls

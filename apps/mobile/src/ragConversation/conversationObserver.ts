@@ -133,6 +133,13 @@ export type RagConversationObserver = Pick<
       signal: AbortSignal,
     ): Promise<boolean>;
   };
+  /** Exactly the rows a person ticked in the picker, each pinned to its content. */
+  readonly selectedHealthRecords?: Pick<
+    NonNullable<RagConversationObserver['selectedMaterial']>,
+    'signal' | 'isCurrent' | 'holdRevision' | 'confirm'
+  > & {
+    readonly records: readonly import('../healthEvidence/selectedHealthRecords').SelectedHealthRecord[];
+  };
   readonly selectedLocalFile?: import('./conversationFileNativeModule').ConversationLocalFileText & {
     readonly sourceId: string;
     readonly signal: AbortSignal;

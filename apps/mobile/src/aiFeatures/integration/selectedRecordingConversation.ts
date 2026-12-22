@@ -1,12 +1,20 @@
 import { attachLocalFileCitation } from '../../ragConversation/ephemeralLocalFileCitations';
-import { unsupportedSelectedSource } from '../../ragConversation/confirmSelectedSource';
-import { selectedSourceRetention } from './selectedSourceRetention';
 import {
-  selectedMaterialTool,
-  selectedMaterialCurrent,
-} from './selectedMaterialTool';
+  oversizedHealthRecords,
+  unsupportedSelectedSource,
+} from '../../ragConversation/confirmSelectedSource';
+import { selectedSourceRetention } from './selectedSourceRetention';
+import { selectedMaterialCurrent } from './selectedMaterialTool';
+import {
+  selectedHealthRecordEvidence,
+  selectedHealthRecordsFit,
+} from './selectedHealthRecordEvidence';
+import { selectedSourceTools } from './selectedSourceTools';
 import { recordingSelectionRecipient } from './recordingSelectionRecipient';
-import { isolateSelectedRecordingTurnWith } from './isolateSelectedSourceTurn';
+import {
+  isolateSelectedRecordingTurnWith,
+  type SelectedAttachment,
+} from './isolateSelectedSourceTurn';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
@@ -14,17 +22,13 @@ import type { RagConversationObserver } from '../../ragConversation/conversation
 import { emptyConversationSnapshot } from './conversationEntryTargets';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
 import { resolveSelectedAttachmentProvider } from './selectedAttachmentProvider';
-import { createSelectedRecordingTranscriptTool } from '../../conversationTools/selectedRecordingTranscriptTool';
 import {
   conversationRunInvocation,
   observeConversationMain,
 } from './conversationRunOptions';
 import { finishSelectedSource } from './finishSelectedSource';
-import {
-  selectedLocalFileEvidence,
-  selectedLocalFileTool,
-} from './selectedLocalFileTool';
 import { executionOptions } from './featureServiceExecution';
+import type { EvidenceItem } from '@orot/agent-runtime';
 import { operationRunId } from './featureRunIdentity';
 
 export type SelectedRecordingPorts = Pick<
@@ -37,12 +41,7 @@ async function runSelectedRecordingConversation(
   input: SelectedRecordingPorts & {
     question: string;
     observer: RagConversationObserver;
-    attachment: NonNullable<
-      RagConversationObserver[
-        | 'selectedRecordingTranscript'
-        | 'selectedMaterial'
-        | 'selectedLocalFile']
-    >;
+    attachment: SelectedAttachment;
     consent: RagConversationServiceDependencies['consent'];
     signal: AbortSignal;
   },
@@ -93,6 +92,9 @@ async function runSelectedRecordingConversation(
         !input.consent.subscribeAuthorizationInvalidation))
   )
     return { status: 'failure', kind: 'consent_required' };
+  // Health records are read before consent, so an oversized choice is refused
+  // without asking a person to approve something that cannot be sent.
+  let health: readonly EvidenceItem[] | undefined;
   if (attachment.confirm) {
     if (
       !selected.provider.capabilities.toolCalling ||
@@ -101,6 +103,19 @@ async function runSelectedRecordingConversation(
     ) {
       unsupportedSelectedSource();
       return { status: 'unavailable' };
+    }
+    if ('records' in attachment) {
+      health = await selectedHealthRecordEvidence(
+        await input.loadLocalData(),
+        registry,
+        attachment,
+        protectedCurrent,
+        signal,
+      );
+      if (!selectedHealthRecordsFit(health)) {
+        oversizedHealthRecords();
+        return { status: 'unavailable' };
+      }
     }
     observer.onExecutionState?.('decision');
     if (
@@ -121,25 +136,21 @@ async function runSelectedRecordingConversation(
   if ('read' in attachment)
     verifyParent = () =>
       selectedMaterialCurrent(data, attachment, protectedCurrent, signal);
-  const tools = [
-    'read' in attachment
-      ? selectedMaterialTool(data, registry, attachment, protectedCurrent)
-      : 'sections' in attachment
-        ? selectedLocalFileTool(registry, attachment, protectedCurrent)
-        : createSelectedRecordingTranscriptTool(
-            data,
-            registry,
-            attachment,
-            protectedCurrent,
-          ),
-  ];
+  const { tool, evidence } = await selectedSourceTools(
+    attachment,
+    data,
+    registry,
+    protectedCurrent,
+    signal,
+    health,
+  );
   const options = executionOptions({
     consentPurpose: 'record_conversation',
     selected,
     consent: input.consent,
     operationRunId: input.createOperationRunId?.() ?? operationRunId(),
     registry,
-    tools,
+    tools: [tool],
   });
   const { retention, getArchived } = selectedSourceRetention(
     input,
@@ -155,16 +166,7 @@ async function runSelectedRecordingConversation(
       previousMessages: [],
       suppressA2UIPresentation: true,
       loadCurrentEvidence: emptyConversationSnapshot,
-      ...(file
-        ? {
-            selectedFileEvidence: await selectedLocalFileEvidence(
-              registry,
-              file,
-              protectedCurrent,
-              signal,
-            ),
-          }
-        : {}),
+      ...(evidence ? { selectedFileEvidence: evidence } : {}),
       rag: data.rag,
       resolveLocalEvidenceIdentity: reference => registry.resolve(reference),
       ...('read' in attachment
@@ -179,7 +181,7 @@ async function runSelectedRecordingConversation(
         ...options,
         execution: {
           ...options.execution,
-          allowedScope: { sourceKinds: [tools[0]!.sourceKind] },
+          allowedScope: { sourceKinds: [tool.sourceKind] },
         },
       },
     },

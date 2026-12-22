@@ -1,0 +1,32 @@
+name: Share the event comparison
+description: Restore the changed paths for this event, base and head, or compute and publish them once.
+inputs:
+  compute:
+    description: Compute a missing record. Jobs with a shallow checkout must leave this false.
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    # Immutable commit IDs name the comparison, so a new push, base or event uses another record.
+    # A missing or invalid record never narrows a check: its reader recomputes or runs completely.
+    - name: Restore the shared comparison
+      if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/orot-change-record
+        key: orot-change-record-v1-${{ github.event_name }}-${{ github.event.pull_request.base.sha || github.event.before }}-${{ github.event.pull_request.head.sha || github.event.after }}
+    - name: Locate the shared comparison
+      shell: bash
+      run: printf 'OROT_CHANGE_RECORD=%s/orot-change-record/record.json\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+    - name: Compute a missing comparison
+      id: record
+      if: ${{ inputs.compute == 'true' }}
+      shell: bash
+      run: node scripts/ci/change-record.mjs
+    - name: Publish the shared comparison
+      if: ${{ steps.record.outputs.computed == 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/orot-change-record
+        key: orot-change-record-v1-${{ github.event_name }}-${{ github.event.pull_request.base.sha || github.event.before }}-${{ github.event.pull_request.head.sha || github.event.after }}

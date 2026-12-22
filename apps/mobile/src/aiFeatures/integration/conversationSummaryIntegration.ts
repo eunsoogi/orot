@@ -81,6 +81,7 @@ export function createConversationSummaryIntegration(input: {
       if (
         originalObserver?.selectedRecordingTranscript ||
         originalObserver?.selectedMaterial ||
+        originalObserver?.selectedHealthRecords ||
         originalObserver?.selectedLocalFile
       ) {
         if (
