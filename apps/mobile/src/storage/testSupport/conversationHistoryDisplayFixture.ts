@@ -6,8 +6,28 @@ import type { ConversationArtifact } from '../conversationArtifactCodec';
 
 export const date = '2026-10-05T00:00:00.000Z';
 
-export async function setup(databasePath?: string, sourceId?: string) {
-  const fixture = await healthContextFixture(sourceId, databasePath);
+/** Whether a summary parent still has a row is removal metadata, so a display
+ * may ask for it. Any other use of the table stays in the query. */
+export const withoutSummaryRowCheck = (query: string) =>
+  query.replaceAll(
+    'SELECT 1 FROM symptom_summary_runs kept WHERE kept.id = record_id',
+    '',
+  );
+
+export async function setup(
+  databasePath?: string,
+  sourceId?: string,
+  insideId?: string,
+) {
+  const fixture = await healthContextFixture(
+    sourceId,
+    databasePath,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    insideId,
+  );
   let projection = false;
   let strict: number | undefined;
   const sql: string[] = [];
@@ -17,7 +37,7 @@ export async function setup(databasePath?: string, sourceId?: string) {
     sql.push(query);
     if (
       /\b(?:health_observations|source_records|symptom_summary_runs|research_artifacts|transcript_artifact_staleness)\b/i.test(
-        query,
+        withoutSummaryRowCheck(query),
       ) ||
       // The one constant-size deletion epoch fences approved openings, not current facts.
       /\bhealth_context_generation\b/i.test(

@@ -14,12 +14,10 @@ import type { VerifiedModelReplay } from './verifiedModelReplay';
 /** The response is private until it passes the normal terminal checks. */
 const observe: ModelTextObserver = Object.assign(() => {}, { watchLookupAnswer: true as const });
 
-/** An on-device answer stays private until validated, as before the shared limits.
- * Every other route keeps the live preview that its declarations already allow. */
-function watched<T>(context: RuntimeContext<T>, display?: ModelTextObserver) {
-  const { execution, provider } = context.options;
-  if (!display || (!execution.remoteProcessing && provider.capabilities.processing === 'on-device'))
-    return undefined;
+/** Every selected model shows its answer while it is written, when the task and
+ * the adapter can project it. The final answer still passes the terminal checks. */
+function watched(display?: ModelTextObserver) {
+  if (!display) return undefined;
   return Object.assign((event: Parameters<ModelTextObserver>[0]) => display(event), {
     ...display,
     watchLookupAnswer: true as const,
@@ -64,7 +62,7 @@ export async function callLookupAnswer<T>(
   /** The visible preview of this turn, and a fresh one for the retry. */
   display?: { readonly current?: ModelTextObserver; next(): ModelTextObserver | undefined },
 ): Promise<{ outcome: ModelCallOutcome | undefined; state: WorkflowState; recovered?: never }> {
-  const shown = watched(context, display?.current);
+  const shown = watched(display?.current);
   const first = await callModelWithEvidenceFreshness(context, offered, shown ?? observe, replay);
   // A stopped answer leaves no partial text on screen: clear it as the stop returns.
   if (shown && stalled(first)) reportTaskStreamEvent(context, { type: 'started' });
@@ -88,7 +86,7 @@ export async function callLookupAnswer<T>(
   reportProgress(context, { type: 'model_started', phase: 'revised_response' });
   // The base messages already carry the checked batch. Omit native handoffs and tools:
   // the retry starts a fresh session and cannot request another read or action.
-  const again = shown && watched(context, display?.next());
+  const again = shown && watched(display?.next());
   const retry = await callModelWithEvidenceFreshness(context, request, again || observe, replay);
   const toolCall = retry?.status === 'response' && retry.response.toolCalls.length > 0;
   if (again && (toolCall || stalled(retry))) reportTaskStreamEvent(context, { type: 'started' });

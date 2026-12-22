@@ -7,6 +7,8 @@ export const savedMemoryKo = {
     '현재 상태를 확인할 수 없어요. 이 설정의 자동 저장만 끌까요? 이미 저장된 기억은 삭제하지 않아요.',
   'settings.memoryRecovery.cancel': '취소',
   'settings.memoryRecovery.turnOff': '자동 저장 끄기',
+  'savedMemory.missingGeneratedTarget':
+    '이 대화에서 저장할 답변이나 결과를 찾지 못했어요. 원본을 열고 다시 요청해 주세요.',
   'savedMemory.pickGeneratedReport':
     '보관할 원본 일일 보고서의 기억에 보관하기 버튼을 눌러 주세요.',
   'savedMemory.bookmarkDailyReport': `원본 ${generatedMaterialTitles.daily_report}을 기억에 보관하기`,

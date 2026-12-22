@@ -1,10 +1,22 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
-import { withdrawCitedSources } from './conversationSourceWithdrawals';
+import {
+  retainCitingReports,
+  withdrawCitedSources,
+} from './conversationSourceWithdrawals';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import {
+  memoryRemovedWithSource,
+  setupMemoryRemovedWithSource,
+} from './memoryRemovedWithSource';
 import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
-import { jsonValueChangedPredicate } from './memoryContentChange';
+import {
+  jsonValueChangedPredicate,
+  memoryContentChangedPredicate,
+} from './memoryContentChange';
 
-/** Attest only observed in-place quantity corrections for committed reports. */
+/** Attest observed in-place quantity corrections for committed reports. Any
+ * other edit, and the deletion of a cited record by the person or by Apple
+ * Health sync, keeps those reports too, but closes them to new use. */
 export async function setupConversationRecordGuards(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_quantity_corrections (
     artifact_id TEXT NOT NULL, record_id TEXT NOT NULL,
@@ -17,12 +29,27 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     AFTER DELETE ON conversation_artifact_sources WHEN OLD.record_kind = 'health_observation' BEGIN
       DELETE FROM conversation_quantity_corrections WHERE artifact_id = OLD.artifact_id AND record_id = OLD.record_id; END`);
 
+  // A cited meal is only its recorded time, so a menu edit keeps the citation.
+  const citedMeal = "s.record_kind = 'meal_record' AND s.record_id = OLD.id";
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_source_removed_meal_record AFTER DELETE ON meal_entries BEGIN
+    ${retainCitingReports(citedMeal)} END`,
+  );
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_source_changed_meal_record AFTER UPDATE ON meal_entries
+    WHEN OLD.id IS NOT NEW.id OR OLD.effective_at IS NOT NEW.effective_at BEGIN
+    ${retainCitingReports(citedMeal)} END`,
+  );
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
-    // A deleted cited row withdraws that evidence; the saved answer stays.
+    const cited = `s.record_kind = '${kind}' AND s.record_id = OLD.id`;
+    // A deleted cited row keeps the saved report, like an edited one. An
+    // ordinary answer stays too and withdraws that evidence.
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
-      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id`)} END`,
+      ${retainCitingReports(cited)} END`,
     );
     const quantity = kind === 'health_observation';
     const committedDisplay = `SELECT 1 FROM conversation_artifacts a
@@ -47,7 +74,7 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     const preserveDisplay = quantity
       ? `AND NOT ((${healthObservationQuantityCorrection}) AND ${correctionExists})`
       : kind === 'appointment'
-        ? `AND (OLD.id IS NOT NEW.id OR NOT EXISTS (${committedDisplay}))`
+        ? `AND NOT EXISTS (${committedDisplay})`
         : '';
     const timeChanged = quantity
       ? 'OR OLD.effective_at IS NOT NEW.effective_at'
@@ -57,7 +84,30 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
       `CREATE TRIGGER conversation_source_changed_${kind} AFTER UPDATE ON ${table}
       WHEN OLD.id IS NOT NEW.id ${timeChanged} OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
       ${recordedCorrection}
-      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id ${preserveDisplay}`)} END`,
+      ${retainCitingReports(`${cited} AND (OLD.id IS NOT NEW.id OR (1 ${preserveDisplay}))`)} END`,
     );
   }
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_source_removed_manual_history AFTER DELETE ON manual_history_entries BEGIN
+    ${retainCitingReports("s.record_kind = 'manual_history' AND s.record_id = OLD.id")} END`,
+  );
+  // A memory that went with its record keeps the reports that cite it, like the
+  // record. A memory that the person deleted still removes them.
+  await setupMemoryRemovedWithSource(tx);
+  const memory = "s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id";
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_source_removed_reviewed_memory AFTER DELETE ON agent_memory_records BEGIN
+    ${retainCitingReports(`${memory} AND ${memoryRemovedWithSource('OLD.id')}`)}
+    ${withdrawCitedSources(`${memory} AND NOT ${memoryRemovedWithSource('OLD.id')}`)} END`,
+  );
+  // Vector or ranking changes leave source content unchanged; text or metadata changes close it to new use.
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_memory_changed AFTER UPDATE ON agent_memory_records
+    WHEN ${memoryContentChangedPredicate()} BEGIN
+    ${retainCitingReports(`OLD.id IS NEW.id AND ${memory}`)}
+    ${withdrawCitedSources(`OLD.id IS NOT NEW.id AND ${memory}`)} END`,
+  );
 }

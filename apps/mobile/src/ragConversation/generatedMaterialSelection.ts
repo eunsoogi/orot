@@ -8,6 +8,7 @@ import {
   readSavedBookmarkStamps,
   type SavedBookmarkStamp,
 } from '../storage/savedBookmarkIncarnations';
+import { bookmarksKeptForDisplayOnly } from '../storage/savedReportSourceEdits';
 import { currentRecordingProtection } from './conversationRecordingPickerPage';
 import { selectedReferenceRecheck } from './selectedReferenceRecheck';
 import { listSavedPatternAttachments } from '../storage/savedPatternAttachment';
@@ -37,6 +38,7 @@ export async function generatedMaterialSelection(
   const visible = await storage.listSavedGeneratedReportReferences();
   if (!catalog.current() || !(await available())) return;
   const stamps = await readSavedBookmarkStamps(database);
+  const shownOnly = await bookmarksKeptForDisplayOnly(database, stamps);
   if (!(await available()) || !catalog.current()) return;
   const choices = new Map<Preview, SavedBookmarkStamp>();
   for (const row of visible) {
@@ -52,7 +54,7 @@ export async function generatedMaterialSelection(
         item.id === row.artifactId &&
         item.savedAt === row.savedAt,
     );
-    if (stamp)
+    if (stamp && !shownOnly.has(stamp.id))
       choices.set(Object.freeze({ kind, savedAt: stamp.savedAt }), stamp);
   }
 
@@ -72,6 +74,9 @@ export async function generatedMaterialSelection(
         item.savedAt === stamp.savedAt,
     );
     if (!exact || !live()) return null;
+    // A source can also go after the pick; the saved text is then not sent.
+    if ((await bookmarksKeptForDisplayOnly(database, [exact])).size)
+      return null;
     let original: unknown;
     let content: string | undefined;
     let parent:

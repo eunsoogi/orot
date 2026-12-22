@@ -191,11 +191,9 @@ test('uses singular workflow names and matching paths with direct checks and can
   for (const workflow of [codeWorkflow, unitTestWorkflow, policyCheckWorkflow]) {
     assert.ok(workflow.replace(/^ {4}#.*\n/gm, '').includes(staticTriggers));
     // A daily run must not cancel release evidence from a push of the same main commit.
-    const daily =
-      workflow === unitTestWorkflow ? '' : "(github.event_name == 'schedule' && github.run_id) || ";
     assert.equal(
       yaml.load(workflow).concurrency.group,
-      `\${{ github.workflow }}-\${{ github.event.pull_request.number || ${daily}(github.ref == 'refs/heads/main' && github.sha) || github.ref }}`,
+      `\${{ github.workflow }}-\${{ github.event.pull_request.number || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}`,
     );
     assert.ok(workflow.includes('cancel-in-progress: true'));
     assert.match(workflow, /^permissions:\n[ ]{2}contents: read/m);

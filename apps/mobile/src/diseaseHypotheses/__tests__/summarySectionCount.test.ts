@@ -1,4 +1,3 @@
-import { symptomSummaryTask } from '../symptomSummaryTask';
 import { validateDiseaseHypothesisResult } from '../resultValidation';
 import {
   evidence,
@@ -6,26 +5,24 @@ import {
   reference,
 } from '../testSupport/taskTestSupport';
 
-const input = { request: '기록 요약', evidence };
-const sections = (count: number) =>
-  Array.from({ length: count }, (_, index) =>
-    hypothesis({
-      title: `기록 주제 ${index + 1}`,
-      supportingEvidence: [reference.evidenceId],
-    }),
-  );
+const input = { request: '가능성 확인', evidence };
+const section = hypothesis({ supportingEvidence: [reference.evidenceId] });
 
-test('allows separate bounded record topics and medical context without widening disease assessment', () => {
-  for (const count of [4, 8]) {
-    expect(
-      symptomSummaryTask.validateResult({ sections: sections(count) }, input)
-        .status,
-    ).toBe('valid');
-  }
+test('a disease assessment keeps its three-section bound', () => {
+  const validate = (count: number) =>
+    validateDiseaseHypothesisResult(
+      { hypotheses: Array.from({ length: count }, () => section) },
+      input,
+    ).status;
+  expect(validate(3)).toBe('valid');
+  expect(validate(4)).toBe('invalid');
+});
+
+test('a disease assessment still has to state its uncertainty', () => {
   expect(
-    symptomSummaryTask.validateResult({ sections: sections(9) }, input).status,
-  ).toBe('invalid');
-  expect(
-    validateDiseaseHypothesisResult({ hypotheses: sections(4) }, input).status,
+    validateDiseaseHypothesisResult(
+      { hypotheses: [{ ...section, uncertainty: '' }] },
+      input,
+    ).status,
   ).toBe('invalid');
 });

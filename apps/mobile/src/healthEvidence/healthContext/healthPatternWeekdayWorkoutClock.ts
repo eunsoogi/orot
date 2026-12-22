@@ -3,10 +3,7 @@ import {
   weekdayWeekendAvailability,
   weekdayWeekendMetric,
 } from './healthPatternWeekdayWeekend';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 import { isPatternWorkoutClock } from './selectedPatternWorkoutOperand';
 
 export function weekdayWorkoutClockMetric(plan: HealthPatternPlan) {
@@ -19,11 +16,12 @@ export function weekdayWorkoutClockMetric(plan: HealthPatternPlan) {
 export function weekdayWorkoutClockAvailability(
   workouts: ReadonlyMap<string, PatternWorkoutDay>,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ) {
   const qualified = [...workouts].filter(([, workout]) => workout.clockBounds);
   if (
     qualified.reduce((total, [, workout]) => total + workout.sessions, 0) >
-    maximumSelectedWorkoutMembers
+    memberLimit
   )
     return [];
   const counts = new Map(

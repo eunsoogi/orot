@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   CI: 'true'
@@ -68,7 +69,8 @@ jobs:
 
       - name: Restore latest main mobile test map for PR shadow run
         if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        # Restore only: saving here would alias an older map to this base commit for later pushes.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/mobile-test-map/map.json
           key: mobile-test-map-v1-${{ github.event.pull_request.base.sha }}
@@ -97,6 +99,39 @@ jobs:
             --plan-output artifacts/mobile-shadow-pilot/selection-plan.json \
             --output artifacts/mobile-shadow-pilot/comparison.json \
             "${shard_args[@]}"
+
+      # Reuse is compared separately, so it cannot alter or stop the selection comparison above.
+      - name: Record passes and compare same-PR reuse against authoritative results
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/run-mobile-selection.mjs observe artifacts/mobile-shards artifacts/mobile-pass-evidence artifacts/mobile-shadow-pilot/reuse-comparison.json
+
+      - name: Upload recorded passes
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-mobile-pass-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/mobile-pass-evidence/
+          if-no-files-found: ignore
+          retention-days: 2
+
+      - name: Compare the complete main run with its predicted tests
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/run-mobile-selection.mjs audit artifacts/mobile-shards artifacts/mobile-selection-health/health.json
+
+      - name: Publish missed failures for later runs
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-mobile-selection-health
+          path: artifacts/mobile-selection-health/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
 
       - name: Upload PR shadow comparison report
         if: ${{ always() && github.event_name == 'pull_request' }}

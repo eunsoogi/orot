@@ -69,13 +69,8 @@ const fields = (
   input.id,
 ];
 
-/** Private identity only. A retired pin clears its source identity, not the
- * request's at-most-once fence. Request/session removal can purge the fence. */
-export async function writeTerminalAnswerBookmark(
-  tx: SqlExecutor,
-  input: AnswerMemoryTerminalBinding,
-  op: AnswerMemoryTerminalOperation,
-): Promise<AnswerMemoryBookmarkDisposition | undefined> {
+/** Requires the saved answer reference table, whose removal clears a source. */
+export async function setupTerminalAnswerBookmarks(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${table} (
     request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL,
     session_version INTEGER NOT NULL, run_id TEXT NOT NULL, operation_key TEXT NOT NULL,
@@ -95,6 +90,16 @@ export async function writeTerminalAnswerBookmark(
     AFTER DELETE ON conversation_artifact_sessions BEGIN
       DELETE FROM ${table} WHERE session_id=OLD.id;
     END`);
+}
+
+/** Private identity only. A retired pin clears its source identity, not the
+ * request's at-most-once fence. Request/session removal can purge the fence. */
+export async function writeTerminalAnswerBookmark(
+  tx: SqlExecutor,
+  input: AnswerMemoryTerminalBinding,
+  op: AnswerMemoryTerminalOperation,
+): Promise<AnswerMemoryBookmarkDisposition | undefined> {
+  await setupTerminalAnswerBookmarks(tx);
   const used = await tx.execute(
     `SELECT 1 FROM ${table} WHERE request_id=? OR (run_id=? AND operation_key=?)`,
     [input.currentRequestId, op.operationRunId, op.operationKey],
@@ -149,7 +154,10 @@ export async function readTerminalAnswerBookmark(
 
 export async function confirmTerminalAnswerBookmark(
   database: SqlDatabase,
-  input: AnswerMemoryTerminalBinding & { readonly current: () => boolean },
+  input: AnswerMemoryTerminalBinding & {
+    readonly requestless?: boolean;
+    readonly current: () => boolean;
+  },
   op: AnswerMemoryTerminalOperation | undefined,
   offered: AnswerMemoryTerminalOperation,
   admit: (tx: SqlExecutor) => Promise<unknown>,
@@ -168,15 +176,17 @@ export async function confirmTerminalAnswerBookmark(
       if (!found || !(await admit(tx)) || !input.current()) return;
       // This terminal acknowledgement is not an ordinary answer artifact.
       // Close only the exact still-active request whose pin just revalidated.
-      const settled = await tx.execute(
-        `UPDATE conversation_requests
+      const settled = input.requestless
+        ? undefined
+        : await tx.execute(
+            `UPDATE conversation_requests
          SET status = 'completed'
          WHERE id = ? AND session_id = ? AND session_version = ?
            AND status = 'active' AND input_json IS NULL
            AND interruption_reason IS NULL AND local_outcome_json IS NULL`,
-        [input.currentRequestId, input.owner.id, input.owner.version],
-      );
-      if (settled.rowsAffected !== 1 || !input.current())
+            [input.currentRequestId, input.owner.id, input.owner.version],
+          );
+      if ((settled && settled.rowsAffected !== 1) || !input.current())
         throw new Error('The answer bookmark request is no longer owned.');
       tx.commit();
       matched = found;

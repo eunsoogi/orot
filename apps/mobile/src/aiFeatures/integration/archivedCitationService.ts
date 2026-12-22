@@ -9,9 +9,12 @@ import type { ColdConversationSourceOwner } from './coldConversationSourceResolv
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureLocalData } from './localData';
 import { stableJson } from './evidenceUtils';
+import { openSavedSource } from './openSavedSource';
 import { restoreRetainedSources } from './restoreRetainedSources';
-import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
+
+const isGeneratedResearch = (source: object) =>
+  'kind' in source && source.kind === 'generated_research';
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -84,9 +87,12 @@ export function createArchivedCitationService(
     };
     try {
       const entry = await selected(target, key.ordinal, signal);
+      // Any other reference can only be a link inside the cited research.
+      const linked =
+        !!entry && stableJson(entry.source.reference) !== stableJson(reference);
       if (
         !entry ||
-        stableJson(entry.source.reference) !== stableJson(reference) ||
+        (linked && !isGeneratedResearch(entry.source)) ||
         !(await selectedRecordingArchiveIsCurrent(
           entry.data,
           reference,
@@ -97,71 +103,25 @@ export function createArchivedCitationService(
       const readDocument = async (): Promise<
         EvidenceSourceReadResult | undefined
       > => {
-        // A specifically selected historical summary may open the same period in
-        // the source viewer even when the period's current totals have changed.
-        // This does not turn the original citation into a current model alias.
-        if (target.summary && isPeriodSummarySource(entry.source)) {
-          const query = entry.data.readHealthContext;
-          if (!query || signal.aborted) return unavailable;
-          const scope = entry.source.scope;
-          const report = await query(scope.window, [scope.topic], signal);
-          return signal.aborted
-            ? unavailable
-            : {
-                status: 'available',
-                document: {
-                  sourceKind: 'health_context_period',
-                  scope,
-                  report,
-                },
-              };
-        }
-        // A selected direct record may be corrected in place. Resolve its
-        // current payload without registering it as evidence for another turn.
         const source = entry.source;
-        if (
-          'savedReportDisplay' in source &&
-          source.savedReportDisplay === true &&
-          source.reference.sourceKind === 'personal_record' &&
-          'records' in source &&
-          source.records.length === 1
-        ) {
-          const record = source.records[0];
-          if (
-            record?.kind === 'health_observation' ||
-            record?.kind === 'appointment'
-          ) {
-            if (signal.aborted) return unavailable;
-            const latest = await entry.data.repository.readRecord(
-              record.kind,
-              record.id,
-              signal,
-            );
-            if (!latest) return { status: 'missing' };
-            if (
-              (
-                await entry.data.loadStaleArtifacts(
-                  [{ kind: record.kind, id: record.id }],
-                  signal,
-                )
-              ).length
-            )
-              return unavailable;
-            return {
-              status: 'available',
-              document: {
-                sourceKind: 'personal_record',
-                records: [
-                  {
-                    kind: record.kind,
-                    record: latest,
-                  } as import('../../healthEvidence/localEvidenceRepository').LocalHealthEvidenceRecord,
-                ],
-              },
-            };
-          }
-        }
+        // A link in a saved report opens its target as it is now, corrected or
+        // not. This does not turn the original citation into a current model
+        // alias, and only a removed target is missing.
+        const savedReport =
+          !!target.summary ||
+          ('savedReportDisplay' in source &&
+            source.savedReportDisplay === true);
+        // A research result opens as it was saved from any answer.
         const registry = new LocalEvidenceReferenceRegistry();
+        const opened =
+          savedReport || isGeneratedResearch(source)
+            ? await openSavedSource(source, entry.data, registry, signal)
+            : undefined;
+        if (opened)
+          return linked && opened.status === 'available'
+            ? registry.readSource(reference, signal, 'saved-source')
+            : opened;
+        if (linked) return unavailable;
         const result = await restoreRetainedSources(
           [entry.source],
           registry,

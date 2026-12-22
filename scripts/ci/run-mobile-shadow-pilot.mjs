@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,21 +93,32 @@ function runShadow(argv) {
     );
   }
 
+  const map = readJsonOrNull(opts.mapPath);
+  // The shards tested this checkout, which on a pull request is the merge with its base. Comparing it
+  // with the map's own revision keeps line numbers exact and includes changes merged since the map.
+  const diffBaseSha = map?.commitSha ?? opts.baseSha;
+  let diffHeadSha = opts.headSha;
   let diffEntries = null;
   try {
-    diffEntries = runGitUnifiedZeroDiff(opts.baseSha, opts.headSha, REPO_ROOT);
+    diffHeadSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    }).trim();
+    diffEntries = runGitUnifiedZeroDiff(diffBaseSha, diffHeadSha, REPO_ROOT, { direct: true });
   } catch {
     diffEntries = null;
   }
   const allHeadTests = listMobileTestFiles(REPO_ROOT);
   const directReaders = resolveActiveDirectFileReaders(REPO_ROOT, allHeadTests);
   const plan = computeShadowSelection({
-    map: readJsonOrNull(opts.mapPath),
+    map,
     diffEntries,
     allHeadTests,
     directReaders,
     baseSha: opts.baseSha,
     headSha: opts.headSha,
+    diffBaseSha,
+    diffHeadSha,
     currentVersions: resolveCurrentToolchainVersions(REPO_ROOT),
     readFileAtRev: (sha, relPath) => readGitFileAtRevision(sha, relPath, REPO_ROOT),
     previousPrRun: readJsonOrNull(opts.priorRunPath),

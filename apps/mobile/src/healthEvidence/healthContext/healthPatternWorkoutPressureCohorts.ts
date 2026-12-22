@@ -8,10 +8,7 @@ import {
   healthPatternClockMinute,
 } from './healthPatternClock';
 import { measuredAvailability } from './healthPatternSummaryCohort';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 
 const exposures = [
   ['workout-active-minutes', 'activeMinutes'],
@@ -54,6 +51,7 @@ export function workoutPressureAvailability(
   workouts: ReadonlyMap<string, PatternWorkoutDay>,
   pressureDates: ReadonlySet<string>,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
   timeZone?: string,
 ) {
   const alignments = ['same_civil_day', 'following_civil_day'] as const;
@@ -66,10 +64,7 @@ export function workoutPressureAvailability(
     const days = [...workouts].flatMap(([date, workout]) =>
       dates.has(date) ? [workout] : [],
     );
-    if (
-      days.reduce((sum, workout) => sum + workout.sessions, 0) >
-      maximumSelectedWorkoutMembers
-    )
+    if (days.reduce((sum, workout) => sum + workout.sessions, 0) > memberLimit)
       return [];
     const volumes = exposures.flatMap(([metric, property]) =>
       outcomes.flatMap(pressure =>

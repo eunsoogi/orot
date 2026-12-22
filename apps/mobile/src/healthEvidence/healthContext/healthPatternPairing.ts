@@ -1,6 +1,8 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { compareTimestamps, TimestampSchema } from '@orot/domain';
 import { dateKey, dayStart, shiftDate } from './calendarDate';
+import { selectedMealSleepMetric } from './healthPatternMealNight';
+import { HEALTH_PATTERN_PROJECTION } from './healthPatternProjection';
 import {
   HEALTH_PATTERN_METRICS,
   healthPatternPlanFor,
@@ -8,54 +10,21 @@ import {
   type HealthPatternPlan,
 } from './healthPatternCatalog';
 import {
+  earlyMorningEndMinute,
   healthPatternClockFormatter,
   healthPatternClockMinute,
 } from './healthPatternClock';
+import type {
+  HealthPatternPair,
+  HealthPatternSeries,
+  PatternDayReference,
+} from './healthPatternSeries';
 import type { HealthContextWindow } from './types';
 import { validateHealthContextWindow } from './window';
 
-/** Names the existing source contract, not an alternate repository or permission. */
-export const HEALTH_PATTERN_PROJECTION = {
-  'asleep-duration': 'overnight_sleep_episode',
-  'deep-sleep-duration': 'overnight_sleep_episode',
-  'rem-sleep-duration': 'overnight_sleep_episode',
-  'bedtime-clock': 'overnight_sleep_episode',
-  'wake-clock': 'overnight_sleep_episode',
-  steps: 'protected_health_context_quantity_days',
-  'workout-active-minutes': 'canonical_workout_session_days',
-  'workout-elapsed-minutes': 'canonical_workout_session_days',
-  'workout-sessions': 'canonical_workout_session_days',
-  'workout-start-clock': 'canonical_workout_session_days',
-  'workout-end-clock': 'canonical_workout_session_days',
-  'first-recorded-meal-clock': 'saved_meal_timestamp_days',
-  'last-recorded-meal-clock': 'saved_meal_timestamp_days',
-  'resting-heart-rate': 'typed_heart_rate_period',
-  'walking-heart-rate': 'typed_heart_rate_period',
-  'workout-heart-rate': 'approved_workout_heart_rate_period',
-  'body-mass': 'protected_health_context_quantity_days',
-  'systolic-pressure': 'protected_health_context_quantity_days',
-  'diastolic-pressure': 'protected_health_context_quantity_days',
-} as const satisfies Record<HealthPatternMetric, string>;
+export { HEALTH_PATTERN_PROJECTION };
 
-type Scope = Readonly<{ window: HealthContextWindow }>;
-type Observation = Readonly<{
-  /** Canonical civil-day member span, or a complete admitted overnight episode. */
-  from: string;
-  through: string;
-  sourceKey: string;
-  count: number;
-  value?: number;
-  references: readonly EvidenceReference[];
-}>;
-export type HealthPatternSeries = Readonly<{
-  /** The same immutable session-owned capture object must bind both series. */
-  scope: Scope;
-  metric: HealthPatternMetric;
-  projection: (typeof HEALTH_PATTERN_PROJECTION)[HealthPatternMetric];
-  sourceKey: string;
-  unit: (typeof HEALTH_PATTERN_METRICS)[HealthPatternMetric]['unit'];
-  observations: readonly Observation[];
-}>;
+export type { HealthPatternPair, HealthPatternSeries };
 
 type Point = {
   date: string;
@@ -63,20 +32,12 @@ type Point = {
   firstAt: string;
   value: number;
   references: readonly EvidenceReference[];
+  dayReference?: PatternDayReference;
 };
-export type HealthPatternPair = Readonly<{
-  exposureDate: string;
-  outcomeDate: string;
-  exposure: number;
-  outcome: number;
-  exposureReferences: readonly EvidenceReference[];
-  outcomeReferences: readonly EvidenceReference[];
-}>;
-
 const validTime = (value: string) => TimestampSchema.safeParse(value).success;
 
 function point(
-  row: Observation,
+  row: HealthPatternSeries['observations'][number],
   metric: HealthPatternMetric,
   window: HealthContextWindow,
   dateFormat: Intl.DateTimeFormat,
@@ -99,10 +60,19 @@ function point(
     )
   )
     return undefined;
-  const date = dateKey(dateFormat, Date.parse(row.from));
+  const startDate = dateKey(dateFormat, Date.parse(row.from));
+  const date = row.nightOf ?? startDate;
+  const afterMidnight = startDate !== date;
+  if (
+    afterMidnight &&
+    (startDate !== shiftDate(date, 1) ||
+      healthPatternClockMinute(clockFormat, row.from) >= earlyMorningEndMinute)
+  )
+    return undefined;
   const endDate = dateKey(dateFormat, Date.parse(row.through));
   const shape = HEALTH_PATTERN_METRICS[metric].shape;
-  const expectedEnd = shape === 'overnight' ? shiftDate(date, 1) : date;
+  const expectedEnd =
+    shape === 'overnight' || afterMidnight ? shiftDate(date, 1) : date;
   if (endDate !== expectedEnd) return undefined;
   const begin = new Date(dayStart(date, dateFormat)).toISOString();
   const end = new Date(
@@ -127,7 +97,11 @@ function point(
       last ? row.through : row.from,
     );
     // Bedtime uses a noon-anchored clock so midnight does not reverse order.
-    value = metric === 'bedtime-clock' ? (minute + 720) % 1440 : minute;
+    // A meal after midnight sorts after the evening it belongs to.
+    value =
+      metric === 'bedtime-clock'
+        ? (minute + 720) % 1440
+        : minute + (afterMidnight && shape === 'civil-day' ? 1440 : 0);
   }
   const zeroAllowed =
     shape === 'civil-day' && (unit === 'count' || unit === 'minutes');
@@ -147,6 +121,7 @@ function point(
     lastAt: row.through,
     value,
     references: row.references,
+    ...(row.dayReference ? { dayReference: row.dayReference } : {}),
   };
 }
 
@@ -202,7 +177,11 @@ export function matchHealthPatternPairs(
     plan.id !== proposed.id ||
     exposure.scope !== outcome.scope ||
     !compatible(exposure, proposed.exposure) ||
-    !compatible(outcome, proposed.outcome)
+    !compatible(outcome, proposed.outcome) ||
+    (!selectedMealSleepMetric(plan) &&
+      [...exposure.observations, ...outcome.observations].some(
+        row => row.nightOf !== undefined,
+      ))
   )
     return { status: 'non_comparable' };
   const { window } = exposure.scope;
@@ -237,6 +216,8 @@ export function matchHealthPatternPairs(
         outcome: y.value,
         exposureReferences: x.references,
         outcomeReferences: y.references,
+        ...(x.dayReference ? { exposureDayReference: x.dayReference } : {}),
+        ...(y.dayReference ? { outcomeDayReference: y.dayReference } : {}),
       },
     ];
   });
