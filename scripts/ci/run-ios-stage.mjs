@@ -46,6 +46,8 @@ export async function runStage(
   const stop = (outcome, status, graceMs) => {
     if (stopped) return;
     stopped = { outcome, status };
+    // On a stalled host the timer itself fires late, so the record keeps when the stop really began.
+    recordStage({ stage, event: 'stopping', outcome, startedAt, at: Date.now() }, env);
     signalGroup('SIGINT');
     killTimer = setTimeout(() => signalGroup('SIGKILL'), graceMs);
   };

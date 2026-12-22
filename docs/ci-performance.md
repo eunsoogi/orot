@@ -62,6 +62,8 @@ Run 50680515940 had 22 cancelled test jobs, and 19 of them left no log. The othe
 | Isolation | `xcodebuild` ran for 9m22s before the app host started, and the first case then failed. |
 | Health observations | The UI runner started 4m45s after its test session, and the first case then failed. |
 
+Candidate run [50998862173](https://github.com/eunsoogi/orot/actions/runs/50998862173) then ran one Recording evidence case with stage limits. The test step ended as a failure, but only 50 seconds after the 20-minute limit. Attachment export used 3m16s of the cancellation period although its own limit was 15 seconds, so cleanup was still running when GitHub ended the job and no log was uploaded. Failed and cancelled test steps therefore upload their evidence first. The reason why the stop was late is not known from that run. Its Release `xcodebuild` took 12m00s, which is one sample and does not establish a saving.
+
 So a wait without an end and slow test startup are two separate causes. The UI waits have no time limit of their own, and why those elements were missing is unknown. In the first two jobs, the median free memory during the UI case was 66 MB and 68 MB, with up to 2.1 GB in the compressor. That shows memory pressure but does not prove that it caused the slow startup. The 19 jobs without a log stay unexplained.
 
 ## Shared change detection and affected-file checks (#4279)

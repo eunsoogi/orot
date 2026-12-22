@@ -184,8 +184,7 @@ jobs:
         if: needs.products.outputs.profile == 'speech'
         run: exec node scripts/ci/run-ios-stage.mjs speech-runtime -- bash scripts/ci/prepare-ios-test-runtime.sh speech
       - name: Boot the dedicated execution destination
-        env:
-          PROFILE: ${{ needs.products.outputs.profile }}
+        env: { PROFILE: '${{ needs.products.outputs.profile }}' }
         run: exec node scripts/ci/run-ios-stage.mjs simulator-boot -- scripts/ci/run-command.sh ios-focus-boot artifacts/ios-focus/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare "$PROFILE" artifacts/ios-focus/simulator-owner.json
       - name: Record hosted Simulator biometric controls
         if: needs.products.outputs.mode == 'authentication'
@@ -211,16 +210,19 @@ jobs:
           TEST_ID: ${{ needs.products.outputs.identifier }}
           TEST_RUN: ${{ steps.verify.outputs.test_run }}
         run: exec node scripts/ci/run-ios-stage.mjs tests -- bash scripts/ci/run-ios-focused-tests.sh "$PROFILE" "$MODE" "$TEST_ID" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
+      # A stalled host left no time for this after export and cleanup, so it comes first.
+      - if: failure() || cancelled()
+        uses: ./.github/actions/ios-unfinished-evidence
+        with: { name: ios-focused-unfinished, directory: artifacts/ios-focus }
       - name: Export integration evidence attachments
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           if [[ -d artifacts/ios-focus/results.xcresult ]]; then
             exec node scripts/ci/run-ios-stage.mjs attachment-export -- xcrun xcresulttool export attachments --path artifacts/ios-focus/results.xcresult --output-path artifacts/ios-focus/attachments
           fi
       - name: Tear down the owned destination
         if: always()
-        env:
-          PROFILE: ${{ needs.products.outputs.profile }}
+        env: { PROFILE: '${{ needs.products.outputs.profile }}' }
         run: |
           if [[ -f artifacts/ios-focus/simulator-owner.json ]]; then
             exec node scripts/ci/run-ios-stage.mjs simulator-cleanup -- node scripts/ci/ios-test-simulator.mjs cleanup "$PROFILE" artifacts/ios-focus/simulator-owner.json
