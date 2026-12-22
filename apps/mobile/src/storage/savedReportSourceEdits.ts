@@ -70,6 +70,34 @@ export const summaryKeptForDisplayOnly = (id: string) =>
       OR built.record_kind = 'generated_summary' AND EXISTS (SELECT 1 FROM conversation_invalid_summaries parent WHERE parent.id = built.record_id)
       OR built.record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'built.record_id', true)})))`;
 
+/** The bookmarked originals in `items` that stay on display only: a Visit
+ * Questions report closed by an edited or deleted source, and a report whose
+ * saved run outlived a deleted record. They open from their saved links, but
+ * must not be attached to a new question. */
+export async function bookmarksKeptForDisplayOnly(
+  sql: SqlExecutor,
+  items: readonly Readonly<{ kind: string; id: string }>[],
+): Promise<ReadonlySet<string>> {
+  // Without the receipt table nothing was ever kept past its source.
+  const { rows: tables } = await sql.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [table],
+  );
+  if (!items.length || !tables.length) return new Set();
+  // A bookmarked answer names its saved run only inside its own body. The
+  // leading SELECT keeps this a read for the protected read epoch.
+  const { rows } = await sql.execute(
+    `SELECT pin.id FROM (SELECT item.kind, item.id,
+        CASE WHEN json_valid(a.result_json) THEN coalesce(json_extract(a.result_json, '$.dailyReport.runId'), json_extract(a.result_json, '$.healthSummary.summaryId')) END AS run
+      FROM (SELECT json_extract(value, '$.kind') AS kind, json_extract(value, '$.id') AS id FROM json_each(?)) item
+      LEFT JOIN conversation_artifacts a ON a.id = item.id) pin
+     WHERE (pin.kind = 'visit_questions' AND ${reportSourceEdited('generated_conversation', 'pin.id', true)})
+       OR ${summaryOutlivedRecord('coalesce(pin.run, pin.id)')}`,
+    [JSON.stringify(items.map(({ kind, id }) => ({ kind, id })))],
+  );
+  return new Set(rows.map(row => String(row.id)));
+}
+
 /** Trigger statement: record receipts for the `id` column of `select`. An
  * enclosing UPSERT overrides OR IGNORE, so existing rows are skipped by hand. */
 export const recordReportSourceEdits = (
