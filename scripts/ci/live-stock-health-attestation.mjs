@@ -18,7 +18,7 @@ const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
 const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
 const readStart = '    // BEGIN GENERATED LIVE READ CATALOG';
 const readEnd = '    // END GENERATED LIVE READ CATALOG';
-const reads = 'apps/mobile/src/voiceConversation/liveConversationReadDeclarations.ts';
+const reads = 'apps/mobile/src/conversationTools/conversationReadDeclarations.ts';
 const saveFile = 'apps/mobile/ios/OrotMobile/LiveCommonSaveCatalog.swift';
 const saveStart = '    // BEGIN GENERATED LIVE SAVE CATALOG';
 const saveEnd = '    // END GENERATED LIVE SAVE CATALOG';
@@ -51,6 +51,8 @@ function load(rootPath, file, dependencies = {}) {
   vm.runInNewContext(outputText, {
     exports,
     require(name) {
+      // Each stock declaration takes its description from the shared ones.
+      if (name === './conversationToolDeclarations') return load(rootPath, declarations);
       if (!Object.hasOwn(dependencies, name))
         throw new Error('Unexpected descriptor dependency: ' + name);
       return dependencies[name];
@@ -59,7 +61,7 @@ function load(rootPath, file, dependencies = {}) {
   return exports;
 }
 
-/** A common-tools-v4 read: the import-free wire declaration that a Jest drift
+/** A common-tools-v4 read: the wire declaration that a Jest drift
  * test proves equal to the stock Conversation tool. Parameters are wire form. */
 function readEntry([id, sourceKind]) {
   return Object.freeze({
@@ -67,7 +69,7 @@ function readEntry([id, sourceKind]) {
     sourceKind,
     execution: 'local_read_only',
     definition(rootPath) {
-      const declaration = load(rootPath, reads).liveConversationReadDeclarations.find(
+      const declaration = load(rootPath, reads).conversationReadDeclarations.find(
         ({ name }) => name === id,
       );
       return (
@@ -95,9 +97,7 @@ export const liveNativeCatalog = Object.freeze([
     execution: 'local_read_only',
     definition: (rootPath) =>
       load(rootPath, stock, {
-        './appDataReads': load(rootPath, catalog, {
-          './conversationToolDeclarations': load(rootPath, declarations),
-        }),
+        './appDataReads': load(rootPath, catalog),
         '../healthEvidence/healthContext/numericRequest': load(rootPath, numeric),
         '../healthEvidence/healthContext/types': load(rootPath, topics),
       }).healthContextToolDefinition('rag'),

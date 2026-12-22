@@ -14,11 +14,8 @@ import { withNextAppointmentView } from './nextAppointmentView';
 import { withPreparedVisitView } from './preparedVisitView';
 import { type ConversationEvidenceTool } from './conversationToolContribution';
 import { offerConversationTools } from './conversationToolOffer';
-import {
-  conversationReadTargets,
-  describeConversationToolRequest,
-} from './conversationToolRequest';
-import type { requireSelectedAi } from '../aiFeatures/integration/provider';
+import { describeConversationToolRequest } from './conversationToolRequest';
+import { unboundToolResults } from './offeredToolCompletion';
 import type {
   ConversationToolContext,
   ConversationToolPreparationOwner,
@@ -46,7 +43,10 @@ export function createConversationToolBundle(input: {
   /** A voice call keeps one across the reads of the same user request. */
   readonly recordingChoice?: RecordingChoiceTurn;
   readonly preparationOwner?: ConversationToolPreparationOwner;
-  readonly selected?: ReturnType<typeof requireSelectedAi>;
+  /** The model that gets the tools. One that cannot call tools gets none. */
+  readonly selected: NonNullable<
+    Parameters<typeof describeConversationToolRequest>[0]['selected']
+  >;
   readonly overviewDailyReport?: OverviewDailyReportLookup;
   readonly captureOverviewDailyReportProtection?: CaptureOverviewDailyReportProtection;
   readonly artifactPaging?: unknown;
@@ -61,23 +61,17 @@ export function createConversationToolBundle(input: {
     input.artifactPaging,
   );
   const external = input.externalTools ?? [];
-  // The consent-checked search snapshot of this turn: which recipients its
-  // consent covers for this request. A failed first public lookup, or a
-  // literature-only request, leaves the other recipients uncovered.
+  // Only a search this turn may still run keeps its adapter: a failed first
+  // public lookup, or a literature-only request, sends nothing to the other
+  // recipients. Those searches stay listed and answer that there is none.
   const eligibleExternal = input.literatureOnly
     ? external.filter(tool => tool.explicitRoute === 'medical-literature')
     : input.publicSearchSucceeded || !external.some(tool => tool.initialLookup)
       ? external
       : [];
-  // The shared builder decides every declared tool this bundle may offer.
-  // The save pass uses the same recipient snapshot, including the
-  // literature-only restriction. It cannot infer a grant from the observer.
-  const readFacts = {
-    readTargets: conversationReadTargets(input.data),
-    savedRecordings: Boolean(input.data.findSavedRecordings),
-    literatureOnly: input.literatureOnly,
-    searchConsent: eligibleExternal.map(tool => tool.id),
-  };
+  // The consent-checked search snapshot: whose recipient consent is on. The
+  // save pass uses the same snapshot and cannot infer a grant from the observer.
+  const readFacts = { searchConsent: external.map(tool => tool.id) };
   const offer = offerConversationTools(
     describeConversationToolRequest({
       observer: input.observer,
@@ -167,7 +161,11 @@ export function createConversationToolBundle(input: {
               })
             : withPossibility;
         }),
-        ...(readFacts.savedRecordings
+        // A shortcut names no recording, and a picked one has its own route.
+        ...(input.data.findSavedRecordings &&
+        !input.literatureOnly &&
+        input.observer?.inputOrigin !== 'shortcut' &&
+        !input.observer?.selectedRecordingTranscript
           ? [
               createSavedRecordingTranscriptTool(
                 input.data,
@@ -183,6 +181,10 @@ export function createConversationToolBundle(input: {
     ),
     ...eligibleExternal,
   ]);
+  // Every other offered tool answers with its declared result.
+  const declaredResultTools = unboundToolResults(offer, tools, {
+    definitions: external,
+  });
   return {
     tools,
     readFacts,
@@ -200,6 +202,7 @@ export function createConversationToolBundle(input: {
       return executionOptions({
         ...owner,
         tools,
+        declaredResultTools,
         consentPurpose: 'record_conversation',
         registry: input.registry,
       });

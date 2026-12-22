@@ -1,6 +1,6 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
-import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../../healthEvidence/medicalDocumentGuidance';
 import { createLocalEvidenceSearchTool } from './evidenceSearchTool';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { loadFeatureEvidenceSnapshot } from './featureEvidenceSnapshot';
@@ -18,15 +18,6 @@ export const CONVERSATION_DOCUMENT_READ_LIMIT = 8;
 
 /** Same durable ID as the Health Record Summary document tool; one tool per run. */
 export const CONVERSATION_DOCUMENT_TOOL_ID = appDataReads.documents;
-
-/**
- * How a date-unknown document may be used. The exam date is only what the
- * user confirmed (see medicalDocumentExamDate); an import time or a photo's
- * capture time is never an exam date, so such an excerpt cannot be placed in
- * a period and must stay out of period figures, averages and trends.
- */
-export const DATE_UNKNOWN_DOCUMENT_GUIDANCE =
-  'An excerpt whose examDateStatus is unknown is date-unknown evidence: present it separately as date unknown, never place it inside a period, and never use it in a period figure, average, comparison or trend. A date printed in the excerpt text is document text, not a confirmed exam date. ';
 
 /**
  * Conversation read of imported medical documents (checkup results, and
@@ -78,12 +69,6 @@ export function createConversationDocumentTool(
   });
   return {
     ...tool,
-    description:
-      'Read medical documents the user imported, such as checkup results and photographed or scanned reports. ' +
-      'Unlike the personal-record search, the query does not need to contain words from the document: it returns one excerpt from each imported document first (up to 8 excerpts), ordered by the query and then by exam date. ' +
-      'For a disease possibility report call it once alongside the health records, and when the user asks about their imported documents. ' +
-      'Each excerpt is a medical_document object giving its title, the user-confirmed examDate or examDateStatus unknown, importedAt, and the excerpt lines. ' +
-      DATE_UNKNOWN_DOCUMENT_GUIDANCE +
-      MEDICAL_DOCUMENT_USE_GUIDANCE,
+    description: conversationToolDescriptions[CONVERSATION_DOCUMENT_TOOL_ID],
   };
 }

@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../src/agent/visitQuestions/testSupport/onDeviceReport';
 import {
   createPreparedContext,
   createSyntheticProvider,
@@ -8,14 +9,9 @@ import { selectedOption } from '../src/agent/visitQuestions/testSupport/workflow
 
 test('the original synthetic probe follows the current role and citation protocol without exposing private identifiers', async () => {
   const metrics = createVisitQuestionsProbeMetrics();
-  const { selection, option } = selectedOption(
-    createSyntheticProvider(metrics),
-    'on-device',
-  );
   const result = await runVisitQuestionWorkflow({
     prepared: createPreparedContext(),
-    selection,
-    providerOptions: [option],
+    ...onDeviceReport(createSyntheticProvider(metrics)),
   });
   expect(result.status).toBe('ready');
   expect(metrics).toMatchObject({

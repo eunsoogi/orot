@@ -5,6 +5,7 @@ import {
   supported,
   unsupported,
 } from '../testSupport/numericCorrectionFixtures';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
@@ -55,11 +56,10 @@ test('stops after one rejected unit correction without accepting or storing the 
       output(unsupported),
       output(supported),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
     const result = await runVisitQuestionWorkflow({
       prepared: f.context,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
     expect(result.status).toBe('rejected_output');
     expect(requests).toHaveLength(2);
@@ -87,11 +87,10 @@ test.each([
         output(unsupported, secondId, reason),
         output(supported),
       ]);
-      const { selection, option } = selectedOption(provider, 'on-device');
+      const selected = onDeviceReport(provider);
       const result = await runVisitQuestionWorkflow({
         prepared: f.context,
-        selection,
-        providerOptions: [option],
+        ...selected,
       });
       expect(result.status).toBe(status);
       expect(requests).toHaveLength(calls);
@@ -107,11 +106,10 @@ test('does not publish unsafe final question copy even when its numeric facts ma
     const { provider, requests } = makeProvider([
       output(supported, 'evidence-1', '고혈압입니다. 약을 중단하세요.'),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
     const result = await runVisitQuestionWorkflow({
       prepared: f.context,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
     expect(result).toMatchObject({ status: 'rejected_output' });
     expect(requests).toHaveLength(1);
@@ -166,11 +164,10 @@ test('keeps unit correction bounded after two model-selected searches', async ()
     output(unsupported),
     output(unsupported),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const selected = onDeviceReport(provider);
   const result = await runVisitQuestionWorkflow({
     prepared,
-    selection,
-    providerOptions: [option],
+    ...selected,
   });
   expect(result.status).toBe('rejected_output');
   expect(requests).toHaveLength(4);

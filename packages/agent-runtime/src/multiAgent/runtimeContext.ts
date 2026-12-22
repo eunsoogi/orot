@@ -66,6 +66,8 @@ export interface RuntimeContext<TResult> {
   researchInput?: JsonObject;
   nativeToolMessages?: import('./nativeTools').NativeToolMessages;
   pendingNativeToolCallId?: string;
+  /** The declared results this turn already returned. */
+  declaredResults?: import('./declaredResultTurn').DeclaredResultTurn;
   nativeArgumentCorrectionUsed?: boolean;
   /** A scope-locked lookup cannot consume a queued change to the user's task. */
   readonly correctingNativeRead?: true;

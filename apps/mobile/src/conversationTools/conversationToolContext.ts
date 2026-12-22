@@ -25,6 +25,7 @@ export type ConversationToolContext = Pick<
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;
   readonly photoInput?: unknown;
+  readonly selectedRecordingTranscript?: unknown;
   readonly expectedVoiceSelection?: unknown;
   readonly expectedConversationModel?: {
     readonly isCurrent?: () => boolean;

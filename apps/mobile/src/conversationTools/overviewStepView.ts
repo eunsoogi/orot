@@ -1,4 +1,5 @@
 import { parseArtifactView, artifactViewCoverage } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import {
   isOverviewComparisonKind,
   overviewComparisonMetrics,
@@ -81,25 +82,12 @@ export function withOverviewStepView(
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
-      (comparison
-        ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, view=overview_workout_duration_comparison for selected Workouts Recent Changes, view=overview_sleep_comparison for selected Sleep Recent Changes, and view=overview_blood_pressure_comparison for selected Blood Pressure Recent Changes (systolic and diastolic separately, in mmHg). Each compares recorded-day averages across two complete weeks.'
-        : '') +
-      (sleep
-        ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
-        : '') +
-      (duration
-        ? ' Use view=overview_workout_duration for the latest configured Workouts headline, the selected sensor’s complete admitted local-day duration. No generic workout history or fallback.'
-        : ''),
     inputSchema: {
       ...base.inputSchema,
       properties: {
         ...properties,
-        view: {
-          ...baseView,
-          enum: [
+        view: viewParameter(
+          [
             ...baseView.enum,
             view,
             ...(comparison ? generalComparisons : []),
@@ -107,7 +95,18 @@ export function withOverviewStepView(
             ...(sleep ? [sleepView] : []),
             ...(duration ? [durationView] : []),
           ],
-        },
+          'Use view=overview_steps for the latest daily sum shown by the currently selected Steps widget. It is not pooled across sensors and unavailable does not mean zero.' +
+            (comparison
+              ? ' Use view=overview_steps_comparison for selected Steps Recent Changes and view=overview_body_mass_comparison for selected Body Mass Recent Changes, view=overview_workout_duration_comparison for selected Workouts Recent Changes, view=overview_sleep_comparison for selected Sleep Recent Changes, and view=overview_blood_pressure_comparison for selected Blood Pressure Recent Changes (systolic and diastolic separately, in mmHg). Each compares recorded-day averages across two complete weeks.'
+              : '') +
+            (sleep
+              ? ' Use view=overview_sleep_episode for the current configured Sleep widget’s source-verified latest episode headline. No fallback chart or stage history.'
+              : '') +
+            (duration
+              ? ' Use view=overview_workout_duration for the latest configured Workouts headline, the selected sensor’s complete admitted local-day duration. No generic workout history or fallback.'
+              : ''),
+          baseView,
+        ),
       },
     },
     parseInput,

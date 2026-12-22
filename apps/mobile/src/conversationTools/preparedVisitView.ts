@@ -3,6 +3,7 @@ import {
   completeConversationArtifactView,
   rejectsGeneratedArtifactViewScope,
 } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import { bindGeneratedArtifactViewRequest } from './generatedArtifactViewRequest';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { readPreparedVisitToolSource } from './preparedVisitToolSource';
@@ -28,15 +29,15 @@ export function withPreparedVisitView(
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=prepared_visit_questions for the exact current generated At a Glance visit card. A local saved preview is not a generated card.',
     inputSchema: {
       ...base.inputSchema,
       properties: {
         query: { type: 'string', minLength: 1, maxLength: 240 },
         cursor: { type: 'string', maxLength: 64 },
-        view: { type: 'string', enum: [view] },
+        view: viewParameter(
+          [view],
+          'Use view=prepared_visit_questions for the exact current generated At a Glance visit card. A local saved preview is not a generated card.',
+        ),
       },
     },
     parseInput,

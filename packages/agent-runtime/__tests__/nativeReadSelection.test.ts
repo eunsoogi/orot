@@ -50,6 +50,27 @@ test.each([
   expect(selectNativeCall(response, offered, undefined).ambiguous).toBe(true);
 });
 
+const declared = [
+  { id: 'bookmark', result: { status: 'nothing_to_act_on', reason: 'no_answer' } },
+] as unknown as Parameters<typeof selectNativeCall>[3];
+
+test.each([
+  ['a read over it', reply(['bookmark', 'a'], ['memory', 'b', 'y']), 'b'],
+  [
+    'its first call when nothing else is requested',
+    reply(['bookmark', 'a'], ['bookmark', 'b']),
+    'a',
+  ],
+])('with a tool that only answers a declared result, selects %s', (_name, response, id) => {
+  const selected = selectNativeCall(response, reads, undefined, declared);
+  expect(selected).toMatchObject({ call: { id }, ambiguous: false });
+});
+
+test('stays ambiguous when an action comes with a declared result', () => {
+  const response = reply(['bookmark', 'a'], ['save_record', 'b', 'y']);
+  expect(selectNativeCall(response, reads, undefined, declared).ambiguous).toBe(true);
+});
+
 async function runWithReadsPerReply(count: 1 | 2, maxToolCalls: number) {
   const run = boundedSearchFixture(true);
   const { execution, provider, tools } = run.options;

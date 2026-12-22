@@ -4,20 +4,15 @@ export const aiToolCatalogKo = {
   'settings.aiTools': 'AI 도구',
   'settings.aiTools.intro':
     '오롯이 대화 경로에 등록해 둔 도구예요. 이 목록은 보기 전용이에요. 실제 사용은 선택한 AI 모델, 권한과 동의 설정에 따라 달라요.',
-  // Counted from the rows being prepared for voice calls; hidden at zero.
-  'settings.aiTools.livePending':
-    '도구 {count}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.',
   'settings.aiTools.route.text': '글 대화',
   'settings.aiTools.route.live': '음성 통화',
   // Pills: a route name alone means the tool is supported there.
   'settings.aiTools.pill.searchConsent': '검색 동의 필요',
-  'settings.aiTools.pill.pending': '{route} 준비 중',
   // Spoken route states; an unsupported route has no pill but is still read.
   'settings.aiTools.spoken.available': '{route}에서 지원.',
   'settings.aiTools.spoken.with-search-consent':
     '{route}에서 검색 동의 후 지원.',
   'settings.aiTools.spoken.text-only': '{route}에서는 쓰지 않아요.',
-  'settings.aiTools.spoken.pending': '{route}에서는 준비 중이에요.',
   'settings.aiTools.rowLabel': '{name}. {description} {routes}',
   'settings.aiTools.group.health': '건강 기록',
   'settings.aiTools.group.records': '개인 기록',

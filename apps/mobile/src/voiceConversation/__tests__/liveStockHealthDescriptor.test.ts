@@ -1,8 +1,13 @@
 import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import { healthContextToolDefinition } from '../../conversationTools/healthContextToolDefinition';
-import { liveStockHealthCatalog } from '../liveStockHealthDescriptor';
+import { createStockLiveToolCatalog } from '../stockLiveToolCatalog';
+import { liveStockHealthDescriptor } from '../liveStockHealthDescriptor';
 
 const tool = healthContextToolDefinition('rag');
+const liveStockHealthCatalog = createStockLiveToolCatalog(
+  'canonical-health-context-v3',
+  [liveStockHealthDescriptor],
+);
 const item = {
   evidenceId: 'fixture-alias',
   evidenceRevision: 'fixture-revision',

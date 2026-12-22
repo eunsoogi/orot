@@ -1,4 +1,5 @@
-import { bindScopedAppReads } from './scopedAppReads';
+import { bindScopedAppReadsWithResults } from './scopedAppReads';
+import type { DeclaredResultTool } from '../../conversationTools/declaredToolResults';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { createExternalConversationEvidence } from './externalConversationEvidence';
 import {
@@ -93,9 +94,7 @@ export function toolsFor(
       },
     }),
     // Conversation only, and last so existing tool positions stay stable:
-    // imported documents are reachable without guessing their words. The
-    // Disease Possibility screen and Health Record Summary keep their own
-    // document paths.
+    // imported documents are reachable without guessing their words.
     ...(feature === 'rag'
       ? [createConversationDocumentTool(data, registry)]
       : []),
@@ -108,13 +107,14 @@ export function executionOptions(input: {
   readonly consent: MultiAgentWorkflowOptions['consent'];
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly tools: readonly EvidenceSearchTool[];
+  /** The other offered tools, each with the result it declares. */
+  readonly declaredResultTools?: readonly DeclaredResultTool[];
   readonly external?: Pick<
     ReturnType<typeof createExternalConversationEvidence>,
     'validates'
   > & {
     readonly usesPublicWeb?: boolean;
   };
-  readonly medicalExplanation?: boolean;
   readonly consentPurpose:
     'symptom_summary' | 'disease_hypotheses' | 'record_conversation';
   /** A period-bound feature limits every tool read to this range. */
@@ -161,10 +161,11 @@ export function executionOptions(input: {
       input.selected.provider.capabilities.nativeToolIntegerMinimum === true
         ? input.tools.map(withNativeHealthDayMinimum)
         : input.tools,
+    declaredResultTools: input.declaredResultTools,
     consent: input.consent,
     revalidateEvidence: bindFeatureEvidenceRevalidation(input),
   };
-  return { ...options, tools: bindScopedAppReads(options) };
+  return { ...options, ...bindScopedAppReadsWithResults(options) };
 }
 
 /** Reprove source ownership with the same registry and external validator. */

@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import { prepareVisitQuestionContext } from '../evidenceService';
 import { createBoundedVisitQuestionChunkBuilder } from '../boundedEvidenceChunks';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
@@ -52,7 +53,6 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
           expect(JSON.stringify(request.messages)).toContain('evidence-1');
         },
       );
-      const { selection, option } = selectedOption(provider, 'on-device');
       const confirmConsent = jest.fn(async () => false);
       const result = await runVisitQuestionWorkflow({
         prepared: {
@@ -61,8 +61,7 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
           searchEvidence: ranked,
           revalidateEvidence: prove,
         },
-        selection,
-        providerOptions: [option],
+        ...onDeviceReport(provider),
         confirmConsent,
         directOverview: true,
         signal: controller.signal,
@@ -204,10 +203,7 @@ test.each([
           );
         },
       );
-      const { selection, option } = selectedOption(
-        provider,
-        remote ? 'selected-context-remote' : 'on-device',
-      );
+      const { selection, option } = selectedOption(provider);
       const confirmConsent = jest.fn(async () => false);
       const result = await runVisitQuestionWorkflow({
         prepared: {
@@ -215,8 +211,9 @@ test.each([
           searchEvidence: search,
           overviewHealthContextTool: { ...tool, search: read },
         },
-        selection,
-        providerOptions: [option],
+        ...(remote
+          ? { selection, providerOptions: [option] }
+          : onDeviceReport(provider)),
         directOverview: true,
         confirmConsent,
         ...(remote ? { recipient: 'synthetic-remote-recipient' } : {}),

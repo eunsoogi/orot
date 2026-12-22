@@ -1,3 +1,4 @@
+import { idsOfSharedTools } from '../../../conversationTools/testSupport/sharedDescriptions';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
@@ -14,13 +15,13 @@ import {
 } from './conversationToolOfferRequests';
 import { prepareTextOffer } from './conversationPreparedOffer';
 
-/** Compare IDs on the prepared workflow, including any photo substitution. */
+/** What each prepared workflow can act on, including any photo substitution. */
 export async function textConversationOffers() {
   return Object.fromEntries(
     await Promise.all(
       Object.entries(textRequests).map(async ([name, request]) => {
-        const { ids } = await prepareTextOffer(request);
-        return [name, ids] as const;
+        const { bound } = await prepareTextOffer(request);
+        return [name, bound] as const;
       }),
     ),
   );
@@ -104,13 +105,12 @@ export function voiceOfferSnapshot({
     data,
     registry,
     current: yes,
-    registration: registered,
     search: { tools, validates: external.validates },
     permits: tool => registered.some(item => item.name === tool.id),
     beforeRead: noIO,
   });
   return {
-    registered: registered.map(tool => tool.name),
+    registered: idsOfSharedTools(registered),
     bound: bound?.tools.map(tool => tool.id),
   };
 }

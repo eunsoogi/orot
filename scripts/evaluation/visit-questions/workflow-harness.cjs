@@ -6,7 +6,7 @@ const { getVisitQuestionProviderConfig } = require('./provider-config.cjs');
 const { createOpenAIChatCompletionsProvider } = require('./openai-api-provider.cjs');
 const { getWorkflowSourceRoot } = require('./source-root.cjs');
 const { makePreparedContext } = require('./synthetic-evidence.cjs');
-const { createScriptedProvider } = require('./scripted-provider.cjs');
+const { createScriptedProvider, onDeviceReport } = require('./scripted-provider.cjs');
 
 const FIXTURE_SEED = 'orot-visit-questions-eval-v1';
 const repositoryRoot = path.resolve(__dirname, '../../..');
@@ -74,7 +74,7 @@ async function runSyntheticCase(testCase, testOverrides = {}) {
             recipient: 'Synthetic evaluation account',
             confirmConsent: async () => true,
           }
-        : {}),
+        : onDeviceReport(selectedProvider.provider, selection.modelId)),
     });
     const latencyMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
     if (providerConfig.mode === 'test-adapter') {

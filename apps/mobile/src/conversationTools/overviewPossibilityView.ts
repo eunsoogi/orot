@@ -3,6 +3,7 @@ import {
   completeConversationArtifactView,
   rejectsGeneratedArtifactViewRequest,
 } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import { bindGeneratedArtifactViewRequest } from './generatedArtifactViewRequest';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { prepareOverviewPossibilityToolSource } from './overviewPossibilityToolSource';
@@ -55,14 +56,15 @@ export function withOverviewPossibilityView(
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=overview_possibility for the exact current typed Possibilities card in the active conversation. Never substitute a previous session or prose copy.',
     inputSchema: {
       ...base.inputSchema,
       properties: {
         ...properties,
-        view: { type: 'string', enum: [...prior, view] },
+        view: viewParameter(
+          [...prior, view],
+          'Use view=overview_possibility for the exact current typed Possibilities card in the active conversation. Never substitute a previous session or prose copy.',
+          existing,
+        ),
       },
     },
     parseInput,

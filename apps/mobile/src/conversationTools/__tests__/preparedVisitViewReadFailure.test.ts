@@ -1,6 +1,7 @@
 // Synthetic data only: the prepared At a Glance visit card read fails while a
 // typed composer request asks about the card. No real model or device runs.
 import { providerSuccess } from '@orot/model-runtime';
+import { toolCallingModel } from '../testSupport/toolCallingModel';
 import { createConversationToolBundle } from '../conversationToolBundle';
 import { readPreparedVisitToolSource } from '../preparedVisitToolSource';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -27,6 +28,7 @@ function preparedVisitTool(
 ) {
   const registry = new LocalEvidenceReferenceRegistry();
   return createConversationToolBundle({
+    selected: toolCallingModel,
     data,
     registry,
     publicSearchSucceeded: false,

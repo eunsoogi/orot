@@ -15,7 +15,11 @@ import {
   ownedLiveTurnCatalog,
   permitsRegisteredLiveTool,
 } from './ownedLiveConversationDeclarations';
-import { liveCommonCatalog } from './liveConversationReadCatalog';
+import {
+  liveCommonCatalog,
+  liveReadOutsideConsent,
+} from './liveConversationReadCatalog';
+import { liveOutsideConsentTurn } from './liveOutsideConsentTurn';
 import { liveCommonCallOwner } from './liveCommonCallOwner';
 import { isLiveSaveTool } from './liveSaveCatalog';
 import { liveSaveTurn } from './liveSaveTurn';
@@ -93,26 +97,23 @@ export function createLiveCommonHealthPort(input: {
             const ownerReproof = startLiveCommonHealthTiming('owner_reproof');
             if (!(await input.protectedDataAvailable()) || !owns(call)) return;
             ownerReproof();
+            const scope = execution(call);
+            const turn = {
+              ...{ batch, call, registration, native, nativeRetirement, owns },
+              workflow: { execution: scope, provider, consent },
+            };
+            const admit = (own?: Parameters<typeof accept>[0]) =>
+              own && accept(own);
+            if (liveReadOutsideConsent(registration.policy, call.name))
+              return admit(liveOutsideConsentTurn(turn));
             const dataOpen = startLiveCommonHealthTiming('data_open');
             const data = await input.openData();
             if (!owns(call)) return;
             dataOpen();
-            const scope = execution(call);
-            if (isLiveSaveTool(call.name)) {
-              const save = liveSaveTurn({
-                batch,
-                call,
-                data,
-                registration,
-                native,
-                nativeRetirement,
-                spoken: input.spoken,
-                owns,
-                workflow: { execution: scope, provider, consent },
-              });
-              if (save) accept(save);
-              return;
-            }
+            if (isLiveSaveTool(call.name))
+              return admit(
+                liveSaveTurn({ ...turn, data, spoken: input.spoken }),
+              );
             const declaration = registration.tools.find(
               candidate => candidate.name === call.name,
             );
@@ -135,7 +136,6 @@ export function createLiveCommonHealthPort(input: {
               registry,
               recordingChoice: recordingChoice(call.delegationId),
               search: input.search,
-              registration: registration.tools,
               current: () => owns(call),
               ...selection,
               // Whole registered catalog; beforeRead admits only call.name.
@@ -200,13 +200,11 @@ export function createLiveCommonHealthPort(input: {
               },
               permitsExternalRead: tool => isSearch(tool.id),
               workflow: {
-                execution: scope,
+                ...turn.workflow,
                 initialEvidence: { items: [], coverage: [], conflicts: [] },
-                provider,
                 task: ragConversationTask,
                 // This tool is context-free; no finalized transcript is inferred.
                 request: '',
-                consent,
                 ...invocation,
               },
             });
@@ -223,7 +221,10 @@ export function createLiveCommonHealthPort(input: {
       };
     },
     prepareSettlement(result, signal) {
-      if (result.status === 'stored_save')
+      if (
+        result.status === 'stored_save' ||
+        result.status === 'outside_consent'
+      )
         return prepareLiveSaveSettlement({
           call: owner.call(),
           result,

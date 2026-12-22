@@ -5,22 +5,14 @@ import { hypothesis } from '../testSupport/taskTestSupport';
 test('shows a separate omission notice without changing retained uncertainty', async () => {
   await render(
     <DiseaseHypothesesScreenOutput
-      state={{
-        status: 'result',
-        value: {
-          presentation: 'symptom_summary',
-          omittedUnsupportedContent: true,
-          incompleteEvidence: true,
-          hypotheses: [
-            hypothesis({ uncertainty: '기록된 기간에 한정돼요.' }),
-          ] as never,
-        },
+      analysis={{
+        presentation: 'symptom_summary',
+        omittedUnsupportedContent: true,
+        incompleteEvidence: true,
+        hypotheses: [
+          hypothesis({ uncertainty: '기록된 기간에 한정돼요.' }),
+        ] as never,
       }}
-      activity={undefined}
-      preview=""
-      lastOperation="summary"
-      hasSharedCancel={false}
-      onCancel={jest.fn()}
       onOpenSource={jest.fn()}
     />,
   );

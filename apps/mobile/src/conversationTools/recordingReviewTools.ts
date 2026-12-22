@@ -5,15 +5,9 @@ import type {
 } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
-import { conversationGeneratedTools } from '../aiFeatures/integration/conversationGeneratedTools';
-import { toolsFor } from '../aiFeatures/integration/featureServiceExecution';
 import { privateEvidenceRagForTurn } from '../aiFeatures/integration/privateEvidenceRag';
-import { conversationToolIds } from './conversationToolDeclarations';
-import {
-  offerConversationTools,
-  type ConversationToolRequest,
-} from './conversationToolOffer';
-import { conversationReadTargets } from './conversationToolRequest';
+import { offerConversationTools } from './conversationToolOffer';
+import { unboundToolResults } from './offeredToolCompletion';
 import { createSelectedRecordingTranscriptTool } from './selectedRecordingTranscriptTool';
 
 /** The two model steps that review one saved visit recording (#3968). */
@@ -21,30 +15,6 @@ export type RecordingReviewFeature = 'recording-candidates' | 'recording-recap';
 
 /** The declined result of a read this step's consent does not cover. */
 const declined = Object.freeze({ status: 'consent_required' as const });
-
-/**
- * A recording review step, described as facts for the shared builder. The
- * request is about one bound saved recording. It is not a finalized user
- * request, so no save is offered, and the step's own consent covers no
- * search recipient. `readConsent` lists the reads whose kind of source the
- * step's consent covers; the builder leaves the others out as
- * `consent-absent`. Nothing here grants or widens consent.
- */
-export function describeRecordingReviewToolRequest(input: {
-  readonly feature: RecordingReviewFeature;
-  readonly toolCalling: boolean;
-  readonly onDevice: boolean;
-  readonly data?: AiFeatureLocalData;
-  readonly readConsent: readonly string[];
-}): ConversationToolRequest {
-  return {
-    feature: input.feature,
-    model: { toolCalling: input.toolCalling, onDevice: input.onDevice },
-    searchConsent: [],
-    readConsent: input.readConsent,
-    contains: [...conversationReadTargets(input.data), 'recording-in-request'],
-  };
-}
 
 /** The step's `search` is the only path into a read; a shared pre-authorized
  * search would bypass it. */
@@ -119,26 +89,18 @@ function scopedTranscriptRead(
   };
 }
 
-/** Same ID, description, input and parser; the step's consent does not
- * cover this read, so it returns its declined result without reading. */
-function declinedRead(tool: EvidenceSearchTool): EvidenceSearchTool {
-  return { ...ownSearchOnly(tool), search: async () => declined };
-}
-
 /**
  * The shared tools for a recording review step. The shared builder decides
- * the list from the same declarations and handlers as every other feature.
- * At execution, only the bound recording's transcript can be read: it is the
- * only data the step's consent covers on either route. Every other offered
- * read returns its declined result before it opens any record.
+ * the list as for every other feature. At execution, only the bound
+ * recording's transcript can be read: it is the only data the step's consent
+ * covers on either route. Every other offered tool has no handler: a read
+ * answers that it is outside consent, a save that it has nothing to act on,
+ * and the step continues. The step has no search consent.
  */
 export function prepareRecordingReviewTools(input: {
   readonly feature: RecordingReviewFeature;
   readonly toolCalling: boolean;
-  readonly onDevice: boolean;
   readonly data: AiFeatureLocalData;
-  /** The step's own source scope; it is never widened here. */
-  readonly scope: { readonly sourceKinds: readonly string[] };
   readonly recording: {
     readonly sourceId: string;
     /** Synchronous fence, checked around each read. */
@@ -153,31 +115,28 @@ export function prepareRecordingReviewTools(input: {
     rag: privateEvidenceRagForTurn(input.data.rag, registry),
   };
   const { sourceId } = input.recording;
-  const shared = [
-    ...toolsFor(undefined, data, registry, 6, true, 'rag'),
-    ...conversationGeneratedTools(data, registry, undefined).tools,
-    createSelectedRecordingTranscriptTool(
-      data,
+  const offer = offerConversationTools({
+    feature: input.feature,
+    model: { toolCalling: input.toolCalling },
+    searchConsent: [],
+  });
+  const tools = offer.select([
+    scopedTranscriptRead(
+      createSelectedRecordingTranscriptTool(
+        data,
+        registry,
+        { sourceId, isCurrent: input.recording.current },
+        input.recording.isCurrent,
+      ),
       registry,
-      { sourceId, isCurrent: input.recording.current },
-      input.recording.isCurrent,
+      sourceId,
     ),
-  ];
-  const offer = offerConversationTools(
-    describeRecordingReviewToolRequest({
-      ...input,
-      data,
-      readConsent: shared
-        .filter(tool => input.scope.sourceKinds.includes(tool.sourceKind))
-        .map(tool => tool.id),
+  ]);
+  return {
+    offer,
+    tools,
+    declaredResultTools: unboundToolResults(offer, tools, {
+      outsideConsent: () => true,
     }),
-  );
-  const tools = offer
-    .select(shared)
-    .map(tool =>
-      tool.id === conversationToolIds.recordingTranscript
-        ? scopedTranscriptRead(tool, registry, sourceId)
-        : declinedRead(tool),
-    );
-  return { offer, tools };
+  };
 }

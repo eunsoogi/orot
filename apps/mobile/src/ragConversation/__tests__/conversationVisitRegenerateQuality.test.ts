@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../../agent/visitQuestions/testSupport/onDeviceReport';
 import {
   appointment,
   candidate,
@@ -5,7 +6,6 @@ import {
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
 } from '../../agent/visitQuestions/testSupport/workflowFixtures';
 import { suggestionOutput } from '../../agent/visitQuestions/testSupport/responseCorrectionFixtures';
 import { runVisitQuestionWorkflow } from '../../agent/visitQuestions/workflow';
@@ -56,7 +56,9 @@ test('regeneration uses the same decision prompt and bounded quality correction 
     suggestionOutput('기록이 정확한지 어떤 방법으로 확인하나요?'),
     suggestionOutput('수면 변화와 관련해 어떤 점을 관찰하면 좋을까요?'),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const report = onDeviceReport(provider);
+  const { selection } = report;
+  const [option] = report.providerOptions;
   jest
     .mocked(defaultVisitQuestionRouteOperations.loadAppointment)
     .mockResolvedValue(appointment);
@@ -69,8 +71,7 @@ test('regeneration uses the same decision prompt and bounded quality correction 
       const result = await runVisitQuestionWorkflow({
         prepared: preparedContext(),
         request: input.request,
-        selection,
-        providerOptions: [option],
+        ...report,
         signal: input.signal,
       });
       if (result.status !== 'ready')

@@ -1,4 +1,5 @@
 import {
+  declaredResultTurn,
   guardProviderAuthorization,
   type ExecutionConsentPort,
   type OutboundProcessingRequest,
@@ -30,9 +31,10 @@ type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
 const MAX_REMOTE_TOOL_ROUNDS = 8;
 
 /**
- * Binds the shared read tools covered by Daily Summary remote consent
- * (`local-health-context`, `local-personal-records`) for any remote model that
- * supports tool calling. Every read is strictly bound to the report day window,
+ * Binds the shared read tools for any remote model that supports tool calling.
+ * Daily Summary remote consent covers `local-health-context` and
+ * `local-personal-records`; every other read returns its outside-consent
+ * result and the report continues. Every covered read is strictly bound to the report day window,
  * remote-safe fact mapping, live consent, and snapshot reproof.
  */
 export function bindDailyReportRemoteTools(input: {
@@ -55,9 +57,8 @@ export function bindDailyReportRemoteTools(input: {
   )
     return;
   const groups = input.factSourceIndexes;
-  const { definitions } = offerDailyReportTools({
+  const { definitions, declaredResults: declared } = offerDailyReportTools({
     toolCalling: true,
-    onDevice: false,
     remoteProcessing: true,
     hasLinks: false,
     boundScope: day.identity.key,
@@ -86,13 +87,16 @@ export function bindDailyReportRemoteTools(input: {
     > {
       const owns = () => !signal.aborted && input.current() && consentCurrent();
       const ids = new Set<string>();
+      const declaredResults = declaredResultTurn();
       let messages = initialRequest.messages;
       let rounds = 0;
       while (owns() && rounds++ <= MAX_REMOTE_TOOL_ROUNDS) {
+        // Once settled, the final step carries no tools at all.
+        const tools = declaredResults.settled() ? undefined : definitions;
         const offer: LanguageModelRequest =
-          rounds === 1
+          messages === initialRequest.messages
             ? initialRequest
-            : { ...initialRequest, messages, tools: definitions };
+            : { ...initialRequest, messages, tools };
         assertDailyAnalysisContext(offer, selected);
         const response = await invokeDailyAnalysis(
           nextProvider(),
@@ -110,12 +114,19 @@ export function bindDailyReportRemoteTools(input: {
         }
         const accepted = exactDailyReadCall(
           response.toolCalls,
-          definitions,
+          tools ?? [],
           ids,
+          declared,
         );
         if (!accepted) return;
         const { call, parsed } = accepted;
         ids.add(call.id);
+        if (accepted.declared) {
+          declaredResults.returned(response.toolCalls[0]!);
+          rounds -= 1;
+          messages = appendDailyReadResult(messages, call, accepted.declared);
+          continue;
+        }
         const fresh = await input.reprove(signal);
         if (!fresh || !owns() || !matches(fresh)) return;
         const executed = await executeDailyScopedRead(

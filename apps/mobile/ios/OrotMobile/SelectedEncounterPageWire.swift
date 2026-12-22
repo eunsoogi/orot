@@ -14,17 +14,39 @@ enum SelectedEncounterPageWire {
     private static let instructionDigest = "bf38073a2bda293b7555850e9620dfe3a16e6cff2d19a4731907c13f93cf9395"
     private static let schemaDigest = "515788328a3c5862ef5485fed5329cdc7905dc016ad0e2d938d7c08737929d48"
     private static let policyDigest = "0486e8b53bca2dcd91d850828f3443ec4133f1f00501d6dc3ff4933590fca965"
+    /// The policy of the final step: the read exchange stays and no tool is listed.
+    private static let closingPolicyDigest = "70ea42987d531817d21f61c4d15ab2113da4223d14300fc564fff9063600f239"
     /// Only the exact shared definitions can enter the native transport.
     private static let definitions = [
-        "local-health-context": "aba3ec8c906b04853e0e48c5fe28a0682a083c7c4f57f742ce7de59c6212eb39",
-        "local-personal-records": "d5fc83fb369e10d003c2becdd885c55a0743569f9837c811332eb408948e1cb0",
-        "local-medical-documents": "b33abbeb37badd319c80ba59a663c25a88cf78f1157ed639809d36dc6e51bf31",
-        "artifact-personal-source": "1e366abf655e2747acf89ac1c2fa07f7e0cb352fac5617b776b6051e1c795e90",
-        "local-saved-recording-transcript": "fd5b954f5ee6c5b896c7ac57da2e5fe1f7a788045bce91b85981575801242730",
+        "local-saved-recording-transcript": "bb4806f10120e0eeb1da5d492c2554c2715122577df103a3444af3590c98f75e",
+        "local-health-context": "b8215eaf75c74ea56178f54ac8ee4305a813525c626cbd10b1741431dca6207e",
+        "local-personal-records": "ae6cf282eadc657c8490a85cdebcc964c38919523cfdd735ffe3877fe9a84a3f",
+        "local-reviewed-memory": "f0051203b4d596f7729728d4a6953e6e59f98d80523b7b50b7ceabed183ab7f7",
+        "local-medical-documents": "ecc8a228c865fb4184d265bbba9bb14323313eec5344b757714da8c9276c6bf2",
+        "local-generated-artifacts": "c8f900f40eb8bcb395c93bb96de497b6cd0e7a16f6bfcb20fcd7ae459f35686b",
+        "local-conversation-artifacts": "c245d91866e2854cdedccda7c173e70672c6120a91b09ad38f699583706046b3",
+        "local-research-artifacts": "57048443a6c1c4600a48039812d7ca9bb1b058309928867cecad6eb6bcafbd93",
+        "artifact-personal-source": "7c96fa0715478a8b541d1e8189b66dd8dfdf62078b0eb775ac76428554eaa724",
+        "artifact-reviewed-memory-source": "28e3feea1a7c77a03bd9c1f0f4c1617005c33f39fcd1533808f9065d7ab8d756",
+        "save-ordinary-conversation-memory": "4906ef60f63613da346c2d93de0ddf77ebb45136259da9e69e7c61cdaf431e54",
+        "save-past-health-history": "d064eafcaffe6ba978658e5a042ff51753bc43d20d330d469bc39a1a91a3aa02",
+        "remember-prior-user-statement": "8c57a3c566208b965711f7431141cca34b5c415cb3676509ca96926b7ecf236d",
+        "remember-current-user-statement": "850de19bddcf6a482a2985b8ef95a89b2539adf15f4ff562753b189eba4720c4",
+        "remember-conversation-answer": "7dc046943daacb81df5786b9571607528890cbdfd2582bce0082ad795a2dcac3",
+        "remember-daily-report": "e21a274b2f8f321305af4996ebb97c27fdcbbb2b5b983a39d46b6fb61b412d7a",
+        "remember-possibilities-report": "dffcf0a8e0f4c025cb99e3d201934226b1d1cdcf89139287cb8d36c18ac6b8ee",
+        "remember-health-summary": "b3d6dccc52858eedeb13a8be03ef30f0648f7e2f7403b17faced0b0f4c762e7c",
+        "remember-visit-questions": "1ae6c7a2850b5b2a1ddf722fbddf61239e63266b770399282b894cef60e83219",
     ]
 
+    static func lists(_ name: String) -> Bool {
+        definitions[name] != nil
+    }
+
     static func tools(_ roles: ProtectedPlanPageOwner.Binding.Roles) -> [ChatGPTResponsesToolDefinition]? {
-        guard let bytes = roles.tools else { return roles.policy == nil && roles.continuation == nil ? [] : nil }
+        guard let bytes = roles.tools else {
+            return roles.policy.map(digest) == (roles.isClosing ? closingPolicyDigest : nil) ? [] : nil
+        }
         guard let policy = roles.policy, digest(policy) == policyDigest,
               let raw = try? JSONDecoder().decode([String].self, from: bytes), !raw.isEmpty
         else { return nil }
@@ -43,7 +65,22 @@ enum SelectedEncounterPageWire {
     }
 
     struct Read: Decodable {
-        struct Output: Decodable { let excerpts: [String] }
+        /// Transcript excerpts, or the closed code of a listed tool that ran nothing.
+        struct Output: Decodable {
+            let excerpts: [String]?
+            let status: String?
+            let reason: String?
+
+            func object(for tool: String) -> [String: Any]? {
+                var value: [String: Any] = [:]
+                value["excerpts"] = excerpts
+                value["status"] = status
+                value["reason"] = reason
+                guard AppleTranscriptPageProjection.admits(tool: tool, result: value) else { return nil }
+                return excerpts == nil || value.count == 1 ? value : nil
+            }
+        }
+
         let id: String
         let output: Output
     }
@@ -87,8 +124,8 @@ enum SelectedEncounterPageWire {
     }
 
     static func matches(_ claim: SelectedEncounterPageClaim, source: String, raws: [String]) -> Bool {
-        let legacy = claim.roles.tools == nil
-        guard let offered = tools(claim.roles), raws.count == claim.revisions.count,
+        let legacy = claim.roles.tools == nil && !claim.roles.isClosing
+        guard tools(claim.roles) != nil, raws.count == claim.revisions.count,
               let instruction = String(data: claim.roles.instruction, encoding: .utf8),
               let marker = instruction.range(of: planningPrefix),
               digest(Data(instruction[..<marker.lowerBound].utf8)) == (legacy ? legacyInstructionDigest : instructionDigest),
@@ -101,12 +138,13 @@ enum SelectedEncounterPageWire {
         else { return false }
         if let bytes = claim.roles.continuation {
             guard let read = try? decoder.decode(Read.self, from: bytes),
-                  read.output.excerpts.allSatisfy({ excerpt in
+                  (read.output.excerpts ?? []).allSatisfy({ excerpt in
                       !excerpt.isEmpty && segments.contains { $0.text.utf8.firstRange(of: excerpt.utf8) != nil }
                   })
             else { return false }
         }
-        let candidates = offered.map { "{\"id\":\(quote($0.name)),\"sourceKind\":\"personal_record\",\"execution\":\"local_read_only\"}" }.joined(separator: ",")
+        // Only the transcript read can bring evidence; the other tools answer a code.
+        let candidates = legacy ? "" : "{\"id\":\"local-saved-recording-transcript\",\"sourceKind\":\"personal_record\",\"execution\":\"local_read_only\"}"
         let scope = "{\"canRequestEvidence\":\(!legacy),\"allowedScope\":{\"sourceKinds\":[\"personal_record\"],\"sourceIds\":[\(quote(source))]},\"candidateTools\":[\(candidates)],\"remainingModelCalls\":null,\"remainingToolCalls\":null,\"remainingResearchCycles\":null}"
         let transcript = "{\"request\":\"Extract reviewable medication and follow-up plan candidates.\",\"segments\":[\(segments.map(\.transcript).joined(separator: ","))]}"
         let citations = "Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n" +

@@ -9,10 +9,11 @@ import {
 import {
   fileReply,
   fileTurnModels,
-  readAgain,
+  readOtherRecords,
   tooLong,
   type FileTurnModel,
 } from '../testSupport/selectedFileTurnModels';
+import { featureToolLists } from '../testSupport/featureToolLists';
 import { withRecordings } from '../testSupport/selectedRecordingSqliteFixture';
 
 afterEach(() => jest.restoreAllMocks());
@@ -54,6 +55,10 @@ test.each(['pdf', 'txt'] as const)(
         source: syntheticFiles[file].sections,
       });
       expect(seen[0]!.requests).toBeGreaterThan(0);
+      // The list of every other feature, not a list of this turn's own.
+      expect(seen[0]!.tools[0]).toEqual(
+        [...(await featureToolLists['typed Conversation']!())].sort(),
+      );
       expect(seen[1]).toEqual(seen[0]);
       expect(seen[2]).toEqual(seen[0]);
     }),
@@ -93,11 +98,12 @@ test.each(cases)(
   (file, kind) =>
     withRecordings(async data => {
       const turn = selectedFileTurn(kind, data, {
-        reply: index => (index === 0 ? readAgain : fileReply()),
+        reply: index => (index === 0 ? readOtherRecords : fileReply()),
       });
       turn.allow();
       await expect(turn.ask(file)).resolves.toMatchObject({ status: 'answer' });
       expect(turn.requests).toHaveLength(2);
+      expect(turn.requests[1]).toContain('outside_consent');
       const original = kind === 'cloud taking documents';
       expect(turn.requests.map(body => originals(body, file))).toEqual(
         original ? [1, 1] : [0, 0],

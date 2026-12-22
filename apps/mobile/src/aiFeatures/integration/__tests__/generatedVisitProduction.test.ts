@@ -4,6 +4,7 @@ import {
   expectChosenHealthRead,
   generatedVisitModes,
   seedChosenHealthRead,
+  smallOnDevice,
   prepareGeneratedVisitProductionProvider,
 } from '../testSupport/generatedVisitProductionProvider';
 import { createRecordRepository } from '@orot/storage';
@@ -17,6 +18,8 @@ import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persis
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
+import { visitQuestionToolOffer } from '../../../agent/visitQuestions/visitToolOffer';
+import { onDeviceReportRoute } from '../testSupport/onDeviceReportRoute';
 test.each(generatedVisitModes)(
   'visit production preserves generated lineage (%s, window %s, guided %s, consent %s, health %s)',
   async (privacy, contextWindowTokens, guided, consentAllowed, sixth) => {
@@ -68,18 +71,26 @@ test.each(generatedVisitModes)(
         loadLocalData: async () => data,
       });
       const generated = await services.generatedArtifactTools!();
-      const { healthRead, prepared, provider, requests } =
-        prepareGeneratedVisitProductionProvider(
-          connection.database,
-          guided,
-          sixth,
-        );
+      const production = prepareGeneratedVisitProductionProvider(
+        connection.database,
+        guided,
+        sixth,
+      );
+      const { healthRead, prepared, requests } = production;
+      const provider =
+        privacy === 'on-device'
+          ? onDeviceReportRoute(
+              production.provider,
+              contextWindowTokens === 4096 ? smallOnDevice : undefined,
+            )
+          : production.provider;
       const { selection, option } = selectedOption(provider, privacy);
       const loader = jest
         .spyOn(contextLoader, 'loadVisitQuestionsContext')
         .mockResolvedValue({
           prepareUpcomingVisitQuestionContext: async () => prepared,
         } as never);
+      const bounded = (contextWindowTokens ?? Infinity) < 32_768;
       const controller = new AbortController();
       const authorize = jest.fn(async () => consentAllowed);
       const result = await defaultVisitQuestionRouteOperations.generate({
@@ -99,6 +110,12 @@ test.each(generatedVisitModes)(
       });
       loader.mockRestore();
       controller.abort();
+      if (sixth === 'refused') {
+        // Too small for the shared list: refused whole, never a shorter list.
+        expect(result.status).toBe('budget_exceeded');
+        expect(requests).toEqual([]);
+        return;
+      }
       if (!consentAllowed) {
         expect(result.status).toBe('consent_required');
         expect(requests).toEqual([]);
@@ -120,20 +137,14 @@ test.each(generatedVisitModes)(
         expect(requests[1]?.tools).toBeUndefined();
         expect(healthRead).not.toHaveBeenCalled();
       }
-      if (contextWindowTokens === 4096 && sixth !== 'selected_health') {
+      if (bounded && sixth !== 'selected_health') {
         expect(requests).toHaveLength(3);
-        expect(requests[0]?.tools?.map(tool => tool.name)).toEqual([
-          ...(sixth ? ['local-health-context'] : []),
-          'local-personal-records',
-          'local-reviewed-memory',
-          'local-medical-documents',
-          'local-conversation-artifacts',
-          'artifact-personal-source',
-          'artifact-reviewed-memory-source',
-        ]);
-        expect(requests.map(request => request.maxOutputTokens)).toEqual([
-          1024, 1024, 1024,
-        ]);
+        expect(requests[0]?.tools?.map(tool => tool.name).sort()).toEqual(
+          [...visitQuestionToolOffer(true).offered].sort(),
+        );
+        expect(requests.map(request => request.maxOutputTokens)).toEqual(
+          Array(3).fill(privacy === 'on-device' ? undefined : 1024),
+        );
       }
       if (privacy !== 'on-device')
         expect(authorize).toHaveBeenCalledWith(

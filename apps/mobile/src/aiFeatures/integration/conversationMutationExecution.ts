@@ -14,23 +14,27 @@ import {
   bindConversationPhotoExecution,
   prepareConversationPhoto,
 } from './conversationPhotoService';
-import type { executionOptions } from './featureServiceExecution';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
 import { describeConversationToolRequest } from '../../conversationTools/conversationToolRequest';
-import { conversationSaveTargets } from './conversationSaveTargets';
+import {
+  conversationSaveTargets,
+  type ConversationSaveId,
+  type ConversationSaveRequest,
+} from './conversationSaveTargets';
+import { bindBesideDeclared } from '../../conversationTools/offeredToolCompletion';
 import { missingGeneratedSave } from '../../conversationTools/generatedSaveRequest';
 import { t } from '../../i18n';
 type PhotoBind = Parameters<typeof bindConversationPhotoExecution>[3];
 /** Preserve the existing photo transfer contract while adding local-only actions. */
 export function conversationMutationExecution(input: {
-  baseExecution: ReturnType<typeof executionOptions>;
+  baseExecution: ConversationSaveRequest['baseExecution'];
   readFacts?: Pick<
     Parameters<typeof describeConversationToolRequest>[0],
-    'literatureOnly' | 'searchConsent' | 'readTargets' | 'savedRecordings'
+    'searchConsent'
   >;
   photo: RagConversationObserver['photoInput'];
   photoEvidence: Awaited<ReturnType<typeof prepareConversationPhoto>>;
@@ -56,49 +60,48 @@ export function conversationMutationExecution(input: {
   } = input;
   let lanes = conversationSaveTargets(input);
   const { runId } = lanes;
-  // The shared builder decides every save from the request's facts. Each save
-  // below is built exactly when it is offered; it still proves its owner,
-  // lease and consent again when it runs.
-  const decide = () =>
-    offerConversationTools(
-      describeConversationToolRequest({
-        observer,
-        selected,
-        ...input.readFacts,
-        saveTargets: lanes.facts,
-      }),
-    );
-  let offer = decide();
+  // The shared builder lists every save. A save below is bound exactly when
+  // the request has a current target for it; it still proves its owner, lease
+  // and consent again when it runs. Without a target it stays listed and
+  // answers with its declared result.
+  const offer = offerConversationTools(
+    describeConversationToolRequest({
+      observer,
+      selected,
+      ...input.readFacts,
+    }),
+  );
+  const binds = (id: ConversationSaveId) =>
+    offer.offers(id) && Boolean(lanes.targets[id]);
   const ordinaryMemorySidecar =
-    offer.offers(ids.ordinaryMemory) && runId && lanes.owner
+    binds(ids.ordinaryMemory) && runId && lanes.owner
       ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.owner)
       : undefined;
   // Installing the owner watch can fail after the readiness check. Do
-  // not retry the binding or drop the action outside the common decision.
-  if (offer.offers(ids.ordinaryMemory) && !ordinaryMemorySidecar) {
+  // not retry the binding.
+  if (binds(ids.ordinaryMemory) && !ordinaryMemorySidecar) {
     // The same owner might also have retired a bookmark or a statement.
-    // Read those facts again without installing a second watch.
+    // Read those targets again without installing a second watch.
     lanes = conversationSaveTargets({
       ...input,
       observer: { ...observer, bindOrdinaryMemorySidecar: undefined },
     });
-    offer = decide();
   }
   const reportBookmark = [
     ids.dailyReport,
     ids.healthSummary,
     ids.possibilities,
-  ].some(offer.offers)
+  ].some(binds)
     ? conversationHealthSummaryBookmarkAction(observer, runId)
     : undefined;
-  const visitBookmark = offer.offers(ids.visitQuestions)
+  const visitBookmark = binds(ids.visitQuestions)
     ? conversationVisitQuestionsBookmarkAction(
         observer,
         runId,
         input.visitQuestionsLinkAdmission,
       )
     : undefined;
-  const authoredMemory = offer.offers(ids.currentStatement)
+  const authoredMemory = binds(ids.currentStatement)
     ? conversationAuthoredMemoryAction({
         data,
         observer,
@@ -107,11 +110,11 @@ export function conversationMutationExecution(input: {
         ...lanes.standing,
       })
     : undefined;
-  const answerMemory = offer.offers(ids.answer)
+  const answerMemory = binds(ids.answer)
     ? conversationAnswerMemoryAction(lanes.answer)
     : undefined;
   const priorAuthored =
-    offer.offers(ids.priorStatement) && observer && runId
+    binds(ids.priorStatement) && observer && runId
       ? conversationPriorAuthoredMemoryAction({
           data,
           observer,
@@ -137,26 +140,27 @@ export function conversationMutationExecution(input: {
     },
     answerMemory?.confirmTerminal,
   );
+  const actions = offer.select([
+    ...(ordinaryMemorySidecar ? [ordinaryMemorySidecar] : []),
+    ...(binds(ids.statedMemory)
+      ? conversationHistoryAction({
+          data,
+          registry,
+          observer,
+          question,
+          admittedQuestions: history.priorTurns.map(turn => turn.question),
+        })
+      : []),
+    ...(priorAuthored ? [priorAuthored.action] : []),
+    ...(authoredMemory ? authoredMemory.actions : []),
+    ...(answerMemory ? answerMemory.actions : []),
+    ...(reportBookmark ? reportBookmark.actions : []),
+    ...(visitBookmark ? visitBookmark.actions : []),
+  ]);
   const execution = {
     ...baseExecution,
     ...(confirmTerminalLocalAction ? { confirmTerminalLocalAction } : {}),
-    actions: offer.select([
-      ...(ordinaryMemorySidecar ? [ordinaryMemorySidecar] : []),
-      ...(offer.offers(ids.statedMemory)
-        ? conversationHistoryAction({
-            data,
-            registry,
-            observer,
-            question,
-            admittedQuestions: history.priorTurns.map(turn => turn.question),
-          })
-        : []),
-      ...(priorAuthored ? [priorAuthored.action] : []),
-      ...(authoredMemory ? authoredMemory.actions : []),
-      ...(answerMemory ? answerMemory.actions : []),
-      ...(reportBookmark ? reportBookmark.actions : []),
-      ...(visitBookmark ? visitBookmark.actions : []),
-    ]),
+    ...bindBesideDeclared(baseExecution, actions),
   };
   const disposeAnswerMemory = () => {
     answerMemory?.dispose?.();
@@ -168,7 +172,7 @@ export function conversationMutationExecution(input: {
     !photo &&
     isUsersOwnRequest(observer) &&
     !observer?.selectedRecordingTranscript &&
-    missingGeneratedSave(question, execution.actions)
+    missingGeneratedSave(question, actions)
       ? {
           status: 'answer' as const,
           citations: [],
@@ -179,7 +183,7 @@ export function conversationMutationExecution(input: {
   if (missingTarget) disposeAnswerMemory();
   // Photo turns cannot silently use OCR as a user-authored history statement.
   return {
-    /** The shared builder's decision the saves above were built from. */
+    /** The shared builder's list, which no save target changes. */
     toolOffer: offer,
     missingTarget,
     execution: photo

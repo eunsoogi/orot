@@ -4,6 +4,7 @@ import {
   generatedArtifactViewReference,
   rejectsGeneratedArtifactViewRequest,
 } from './artifactViewBuilder';
+import { viewParameter } from './viewParameter';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
@@ -63,14 +64,14 @@ export function withOverviewDailyReportView(input: {
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=overview_daily_report for the current saved Daily Report shown on Overview. No older substitute when unavailable.',
     inputSchema: {
       ...base.inputSchema,
       properties: {
         ...properties,
-        view: { type: 'string', enum: [view] },
+        view: viewParameter(
+          [view],
+          'Use view=overview_daily_report for the current saved Daily Report shown on Overview. No older substitute when unavailable.',
+        ),
       },
     },
     parseInput,

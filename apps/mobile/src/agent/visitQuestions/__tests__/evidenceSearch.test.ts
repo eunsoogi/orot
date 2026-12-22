@@ -67,6 +67,7 @@ describe('bounded reviewed-memory evidence search', () => {
       const tools = createVisitQuestionEvidenceSearchTools({
         aliases: createVisitQuestionEvidenceAliases(batch),
         searchEvidence,
+        toolCalling: true,
         initialEvidenceCount: 0,
         maxEvidenceItems: 8,
       });
@@ -122,6 +123,7 @@ describe('bounded reviewed-memory evidence search', () => {
         conflicts: [],
       }),
       searchEvidence,
+      toolCalling: true,
       initialEvidenceCount: 0,
       maxEvidenceItems: 5,
     });

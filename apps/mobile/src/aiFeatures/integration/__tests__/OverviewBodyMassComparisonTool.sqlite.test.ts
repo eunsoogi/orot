@@ -1,4 +1,5 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { captureConversationSources } from '../captureConversationSources';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
 import { readOverviewChartHealthContext } from '../../../healthEvidence/healthContext/healthContextReport';
@@ -112,6 +113,7 @@ test('the live ordinary registry exposes the selected Body Mass comparison rathe
     const signal = new AbortController().signal;
     const tool = (live: boolean) =>
       createConversationToolBundle({
+        selected: toolCallingModel,
         data,
         registry,
         observer: { inputOrigin: 'composer' },

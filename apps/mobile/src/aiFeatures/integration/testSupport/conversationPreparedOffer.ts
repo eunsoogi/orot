@@ -1,3 +1,4 @@
+import { idsOfSharedTools } from '../../../conversationTools/testSupport/sharedDescriptions';
 import { withNativeTools } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeTools';
 import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
 import {
@@ -29,6 +30,8 @@ export type TextOfferInput = (typeof textRequests)[string] &
   Pick<Input, 'standingAuthoredNote' | 'remoteMemory'> & {
     withoutToolCalling?: boolean;
     syntheticProviderId?: string;
+    /** The entry the request came through. Conversation when absent. */
+    entryIntent?: 'possibilities';
     readers?: Partial<
       Pick<
         ReturnType<typeof textData>,
@@ -160,10 +163,11 @@ export async function prepareTextOffer(request: TextOfferInput) {
       },
     );
     const actions = 'actions' in prepared ? (prepared.actions ?? []) : [];
+    const declared = prepared.declaredResultTools ?? [];
     const task = freshGuidedLookup({
       workflow: prepared,
       question,
-      entryIntent: 'conversation',
+      entryIntent: request.entryIntent ?? 'conversation',
       authoredCurrentRequest: observer.inputOrigin === 'composer',
       photoEvidence,
       previousMessages: [],
@@ -198,8 +202,14 @@ export async function prepareTextOffer(request: TextOfferInput) {
       nativeHealthSchema: first.tools?.find(
         tool => tool.name === conversationToolIds.health,
       )?.inputSchema,
-      nativeIds: first.tools?.map(tool => tool.name) ?? [],
-      ids: [...options.tools, ...actions].map(tool => tool.id),
+      nativeIds: idsOfSharedTools(first.tools ?? []),
+      ids: idsOfSharedTools([...options.tools, ...actions, ...declared]),
+      /** What the request has something to act on, reads first. */
+      bound: [...options.tools, ...actions].map(tool => tool.id),
+      /** What every other listed tool answers without running anything. */
+      results: Object.fromEntries(
+        declared.map(({ id: tool, result }) => [tool, result]),
+      ),
       actions: actions.map(tool => tool.id),
       offer: mutation.toolOffer,
       photoBound: 'photoInput' in prepared,

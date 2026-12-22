@@ -1,4 +1,5 @@
 import { comparisonReceipt } from '../testSupport/comparisonReceipt';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { withOverviewMetrics } from '../testSupport/overviewMetricBridges';
 import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
@@ -76,6 +77,7 @@ test('ordinary Sleep Recent Changes follows the display interval union and retai
     const registry = new LocalEvidenceReferenceRegistry();
     const signal = new AbortController().signal;
     const tool = createConversationToolBundle({
+      selected: toolCallingModel,
       data,
       registry,
       observer: { inputOrigin: 'composer' },

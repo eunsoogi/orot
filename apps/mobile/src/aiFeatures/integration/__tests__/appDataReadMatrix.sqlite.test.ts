@@ -1,7 +1,9 @@
 import { createDailyReportIdentity } from '@orot/domain';
+import { toolCallingModel } from '../../../conversationTools/testSupport/toolCallingModel';
 import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
+import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { generatedSaveDeclarations } from '../../../conversationTools/generatedSaveDeclarations';
 import { statementSaveDeclarations } from '../../../conversationTools/statementSaveDeclarations';
@@ -47,6 +49,7 @@ test('inventory parity holds across text chat, Live v4, and Daily policy', async
   };
   const { selected } = publicEvidenceFixture();
   const conversation = createConversationToolBundle({
+    selected: toolCallingModel,
     data,
     registry,
     researchInputs: createResearchInputTracker(registry, data, 'synthetic'),
@@ -134,7 +137,13 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
     expect(remoteGenerate).toHaveBeenCalledTimes(1);
     expect(
       remoteGenerate.mock.calls[0]?.[0].tools?.map(tool => tool.name),
-    ).toEqual([appDataReads.health, appDataReads.personal]);
+    ).toEqual(
+      offerConversationTools({
+        feature: 'daily-summary',
+        model: { toolCalling: true },
+        searchConsent: [],
+      }).offered,
+    );
     expect(openNativeDailyDocumentOwner).not.toHaveBeenCalled();
     expect(
       await Promise.all([

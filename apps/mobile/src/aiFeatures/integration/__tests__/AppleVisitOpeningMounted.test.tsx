@@ -34,6 +34,7 @@ import { createAiFeatureServices } from '../featureServices';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 import { loadVisitQuestionAppointment } from '../visitQuestionAppointment';
 import { loadVisitQuestionsContext } from '../visitQuestionsContextLoader';
+import { onDeviceReportRoute } from '../testSupport/onDeviceReportRoute';
 jest.mock('../visitQuestionAppointment');
 jest.mock('../visitQuestionsContextLoader');
 const opening = '다음 진료에서 꺼낼 이야기를 살펴볼게요.';
@@ -135,12 +136,13 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
     const generate = jest.fn(async () => {
       throw new Error('Unexpected non-streaming Apple Visit request');
     });
-    const provider = new AppleFoundationModelsProvider({
+    const apple = new AppleFoundationModelsProvider({
       getAvailability: async () => ({ status: 'available' }),
       generate,
       stream,
       cancel: jest.fn(),
     });
+    const provider = onDeviceReportRoute(apple);
     const { selection, option } = selectedOption(provider, 'on-device');
     const consent = {
       authorize: jest.fn(async () => 'renewal_required' as const),

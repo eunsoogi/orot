@@ -83,14 +83,16 @@ test('guided fixed dates retain the offered heart-rate category and its measurem
   expect(
     correct({ ...read, window: { ...dates, heartRate: 'ordinary_average' } }),
   ).toBe(false);
-  expect(guided.description).toContain('period.fixedDates.heartRate');
-  expect(guided.description).toContain('proven workout');
-  expect(guided.description).toContain('same count');
+  // What one category covers is said on its own field, in every period shape.
+  const heartRate = (tool: typeof guided) =>
+    /One category for at most/.test(JSON.stringify(tool.nativeToolInputSchema));
+  expect(heartRate(guided)).toBe(true);
+  expect(guided.description).toBe(apple.description);
   const limited = guidedConversationPeriod({
     ...apple,
     inputSchema: healthContextToolDefinition('rag', false).inputSchema,
   });
-  expect(limited.description).not.toContain('.heartRate');
+  expect(heartRate(limited)).toBe(false);
 });
 
 test.each([

@@ -1,4 +1,5 @@
 import { runVisitQuestionWorkflow } from '../workflow';
+import { visitQuestionToolOffer } from '../visitToolOffer';
 import {
   makeProvider,
   preparedContext,
@@ -9,12 +10,13 @@ import {
   expectReportStagesUsingProviderDefault,
   externalReportTransport,
   externalReportVendors,
-  syntheticClaudeMaximum,
   syntheticLongReport,
   syntheticReportAuthorization,
 } from '../../../providers/testSupport/externalReportWriterTransport';
 
 afterEach(() => jest.restoreAllMocks());
+
+const offered = visitQuestionToolOffer(true).offered.length;
 
 /** Exercise selected external report dispatch, not a direct decoder or a mock provider result. */
 describe.each(externalReportVendors)('%s selected Visit Questions', vendor => {
@@ -55,8 +57,7 @@ describe.each(externalReportVendors)('%s selected Visit Questions', vendor => {
         {
           ...option,
           modelId,
-          contextWindowTokens:
-            vendor === 'anthropic-api' ? syntheticClaudeMaximum : 64_000,
+          contextWindowTokens: 64_000,
         },
       ],
       recipient: 'synthetic-selected-owner',
@@ -67,7 +68,7 @@ describe.each(externalReportVendors)('%s selected Visit Questions', vendor => {
       vendor,
       observations,
       authorized: outbound.authorized,
-      phases: [{ offered: 3 }, { offered: 3 }],
+      phases: [{ offered }, { offered }],
     });
     expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
     expect(review.status).toBe(expected);

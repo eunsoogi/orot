@@ -9,6 +9,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         app.launchArguments = ["-OROT_TEST_SCENARIO", "ai-feature-visit-questions", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
+        try RoutesAppearanceUITestConditions.prepare(app) // A fresh install still shows first-run onboarding.
 
         XCTAssertTrue(UITestConditions.exists(node(app, "rag-conversation-screen")))
         NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
@@ -38,8 +39,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(savedAnalysis.label.contains("다시 살펴봐요"), savedAnalysis.debugDescription)
         XCTAssertTrue(page.frame.contains(savedAnalysis.frame), app.debugDescription)
         savedAnalysis.tap()
-        NavigationUITestConditions.route(app, markers: ["disease-hypotheses-screen"])
-        XCTAssertFalse(node(app, "disease-hypotheses-generate").exists)
+        NavigationUITestConditions.route(app, markers: ["summary-history-screen"])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
 

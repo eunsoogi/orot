@@ -89,13 +89,15 @@ export function recap(
   provider: LanguageModelProvider,
   input: { recap?: RecapInput; isCurrent?: () => Promise<boolean> } = {},
 ) {
+  const { tools, declaredResultTools } = prepare(data, 'recording-recap');
   return extractTranscriptRecap({
     input: input.recap ?? recapInput(),
     provider,
     consent: { authorize: async () => 'authorized' },
     signal: new AbortController().signal,
     isCurrent: input.isCurrent ?? (async () => true),
-    tools: prepare(data, 'recording-recap').tools,
+    tools,
+    declaredResultTools,
     execution: execution('synthetic-recap-run', provider.id),
   });
 }

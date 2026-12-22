@@ -36,6 +36,9 @@ export function rememberingModel(input: {
   readonly providerId: string;
   readonly statement?: string;
   readonly call?: SaveCall;
+  /** Every save is listed from the first message on, so the model keeps its
+   * call until `renewCall` marks the request it belongs to. */
+  readonly holdCall?: boolean;
   /** Runs each time the model is asked, before it answers. */
   readonly onAsk?: () => void;
   readonly consent?: false;
@@ -48,7 +51,7 @@ export function rememberingModel(input: {
     (statement
       ? { name: ids.currentStatement, arguments: { statement } }
       : undefined);
-  let called = false;
+  let called = input.holdCall === true;
   const steps: string[] = [];
   const offered: string[][] = [];
   const generate = jest.fn(async (sent: LanguageModelRequest) => {
@@ -145,7 +148,7 @@ export function rememberingModel(input: {
       ragRunner: runRagConversationTurn,
     }),
   });
-  /** Lets the model make its call once more, for a repeated request. */
+  /** Lets the model make its call, once more for a repeated request. */
   const renewCall = () => {
     called = false;
   };

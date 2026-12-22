@@ -17,6 +17,7 @@ import {
   visitHealthFixture,
 } from '../testSupport/healthContextFixture';
 import { selectedOption } from '../testSupport/workflowFixtures';
+import { visitQuestionToolOffer } from '../visitToolOffer';
 import { visitCivilDateCases } from '../testSupport/visitCivilDateCases';
 
 test.each(['read', 'missing-tool'] as const)(
@@ -66,23 +67,22 @@ test.each(['read', 'missing-tool'] as const)(
           });
         },
       };
-      const selected = selectedOption(provider, 'on-device');
+      const selected = selectedOption(provider);
       const result = await runVisitQuestionWorkflow({
         prepared: fixture.prepared,
         selection: selected.selection,
-        providerOptions: [{ ...selected.option, contextWindowTokens: 5000 }],
+        providerOptions: [{ ...selected.option, contextWindowTokens: 7_650 }],
+        recipient: 'Synthetic recipient',
+        confirmConsent: async () => true,
         observer: { onToolEvent },
         registerToolSource,
       });
       expect(sent).toHaveLength(1);
       const opened = sent[0]!;
       expect(opened.toolChoice).toBe('required');
-      expect(opened.tools?.map(tool => tool.name)).toEqual([
-        'local-health-context',
-        'local-personal-records',
-        'local-reviewed-memory',
-        'local-medical-documents',
-      ]);
+      expect(opened.tools?.map(tool => tool.name).sort()).toEqual(
+        [...visitQuestionToolOffer(true).offered].sort(),
+      );
       expect(opened.responseFormat).toBeUndefined();
       expect(JSON.stringify(opened.messages)).toContain('appointmentContext');
       expect(JSON.stringify(opened.messages)).not.toContain(
@@ -169,23 +169,20 @@ test.each(
         ],
       });
     });
-    const selected = selectedOption(
-      {
-        kind: 'language-model',
-        id: 'synthetic-visit-date',
-        displayName: 'Synthetic Visit date adapter',
-        capabilities: {
-          inputTypes: ['text'],
-          structuredOutput: true,
-          toolCalling: true,
-          nativeVisitToolGuidance: true,
-          streaming: false,
-          requestControls: ['maxOutputTokens'],
-        },
-        generate: firstLookup,
+    const selected = selectedOption({
+      kind: 'language-model',
+      id: 'synthetic-visit-date',
+      displayName: 'Synthetic Visit date adapter',
+      capabilities: {
+        inputTypes: ['text'],
+        structuredOutput: true,
+        toolCalling: true,
+        nativeVisitToolGuidance: true,
+        streaming: false,
+        requestControls: ['maxOutputTokens'],
       },
-      'on-device',
-    );
+      generate: firstLookup,
+    });
     try {
       const result = await runVisitQuestionWorkflow({
         prepared: fixture.prepared,
@@ -194,7 +191,9 @@ test.each(
         includesMeals: true,
         selection: selected.selection,
         // Include the Meal tool schema without testing budget refusal here.
-        providerOptions: [{ ...selected.option, contextWindowTokens: 7000 }],
+        providerOptions: [{ ...selected.option, contextWindowTokens: 9_650 }],
+        recipient: 'Synthetic recipient',
+        confirmConsent: async () => true,
       });
       expect(result).not.toMatchObject({
         providerErrorCode: 'unsupported_capability',

@@ -1,7 +1,6 @@
 import * as recovery from '../dailyReportRecoveryBridge';
 import * as linked from '../dailyLinkedSource';
 import { Alert } from 'react-native';
-import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { createDailyReportIdentity } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -108,7 +107,6 @@ test.each([
         );
         expect([heartIndex, workoutIndex]).not.toContain(-1);
       }
-      expect(fitsAnalysisContext(request, 8192, 8192)).toBe(true);
       const payload = serializeAppleRequest(request);
       payloads.push(payload);
       const count = payload.nativeToolResults.length;

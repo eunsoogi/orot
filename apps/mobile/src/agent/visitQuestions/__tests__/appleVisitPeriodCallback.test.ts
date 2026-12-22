@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../../conversationTools/conversationToolDeclarations';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
@@ -9,10 +10,10 @@ import {
   correctedVisitPeriodCases,
 } from '../testSupport/appleVisitPeriodCases';
 import { modelResponseFixture } from '../testSupport/modelResponseFixture';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -94,11 +95,10 @@ test.each(appleVisitPeriodCases)(
     const provider = apple
       ? new AppleFoundationModelsProvider(native)
       : ordinary.provider;
-    const { selection, option } = selectedOption(provider, 'on-device');
+    const selected = onDeviceReport(provider);
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...selected,
     });
     expect(original.searchEvidence).not.toHaveBeenCalled();
     if (_name === 'Apple canonical offset') {
@@ -106,14 +106,10 @@ test.each(appleVisitPeriodCases)(
       const nativeTool = serializeAppleRequest(first).nativeTools.find(
         tool => tool.name === 'local-health-context',
       );
-      expect(nativeTool?.description).toContain(
-        'Never send days or window at the top level.',
-      );
-      expect(nativeTool?.description).toContain(
-        'period {mode:"relative",days:7}',
-      );
-      expect(nativeTool?.description).not.toContain(
-        'Specify positive calendar days or an explicit window',
+      // The period grammar lives in the parameters, not in a description of
+      // this route's own.
+      expect(nativeTool?.description).toBe(
+        conversationToolDescriptions['local-health-context'],
       );
       const parameters = nativeTool?.parameters;
       if (parameters?.kind !== 'object')

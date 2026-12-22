@@ -1,3 +1,4 @@
+import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { syntheticHealthPatternTools } from '../testSupport/healthPatternToolsFixture';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { AppState } from 'react-native';
@@ -129,13 +130,7 @@ for (const failure of [
               },
             }),
             selection: model,
-            option: {
-              provider,
-              modelId: model.modelId,
-              displayName: 'Synthetic',
-              privacyBoundary: 'on-device',
-              availability: { status: 'available' },
-            },
+            option: selectedTextProvider(provider, false, model.modelId).option,
           }),
           consent: { authorize: async () => 'authorized' },
           tools: syntheticHealthPatternTools(),

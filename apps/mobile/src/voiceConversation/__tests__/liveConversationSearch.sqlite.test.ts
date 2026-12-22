@@ -50,10 +50,8 @@ test.each([
         search?.tools.map(tool => tool.id),
       ).tools.map(tool => tool.name);
     };
-    expect(await names('common-tools-v3')).toEqual(['local-health-context']);
-    expect(await names('common-tools-v4')).toEqual(
-      registeredLiveConversationTools,
-    );
+    for (const policy of ['common-tools-v3', 'common-tools-v4'] as const)
+      expect(await names(policy)).toEqual(registeredLiveConversationTools);
     expect(await names('common-tools-v5')).toEqual([
       ...registeredLiveConversationTools,
       ...expected,

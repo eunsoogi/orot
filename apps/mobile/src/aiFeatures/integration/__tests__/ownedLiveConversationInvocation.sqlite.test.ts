@@ -45,9 +45,11 @@ test.each(['current', 'protection-revoked', 'selection-revoked'] as const)(
         didRead,
       });
       if (!invocation) throw new Error('Missing owned Live invocation');
-      expect(invocation.tools.map(tool => tool.id)).toEqual([
+      // Consent for one read does not take the others off the list.
+      expect(invocation.tools.length).toBeGreaterThan(1);
+      expect(invocation.tools.map(tool => tool.id)).toContain(
         'local-health-context',
-      ]);
+      );
       const call = {
         ...owner,
         challengeId: 'challenge',
@@ -63,7 +65,13 @@ test.each(['current', 'protection-revoked', 'selection-revoked'] as const)(
           initialEvidence: { items: [], coverage: [], conflicts: [] },
           execution: {
             ...chat.options.workflow.execution,
-            allowedScope: { sourceKinds: ['personal_record'] },
+            allowedScope: {
+              sourceKinds: [
+                'personal_record',
+                'reviewed_memory',
+                'generated_artifact',
+              ],
+            },
           },
           provider: {
             ...chat.options.workflow.provider,

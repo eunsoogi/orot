@@ -13,8 +13,11 @@ import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
 import { isLiveSaveTool } from '../liveSaveCatalog';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { witness } from '../testSupport/fakeLiveCommonNative';
-import { liveCommonCatalog } from '../liveConversationReadCatalog';
-import { liveConversationReadDeclarations } from '../liveConversationReadDeclarations';
+import {
+  liveCommonCatalog,
+  liveOutsideConsentResult,
+} from '../liveConversationReadCatalog';
+import { conversationReadDeclarations } from '../../conversationTools/conversationReadDeclarations';
 
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
   liveConversationToolsAuthorization: () => ({
@@ -44,7 +47,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
           })),
         };
       });
-    // V3 stays the health-only catalog; V4 registers the reads after it.
+    // Both versions register the same tools; V3 results cover health alone.
     const policy = mode === 'valid-v4' ? 'common-tools-v4' : 'common-tools-v3';
     const registration = canonicalLiveCommonRegistration({
       ...witness,
@@ -135,8 +138,8 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
               .map(tool => tool.name)
               .filter(name => !isLiveSaveTool(name)),
           );
-          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 19 : 1);
-          if (mode === 'valid-v4') {
+          expect(registration.tools).toHaveLength(19);
+          {
             // Drift: the generated Live reads equal the stock Chat tools.
             const reads = accepted.mock.calls[0]![0].workflow.tools.slice(1);
             expect(
@@ -144,12 +147,12 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
                 reads.map(conversationNativeToolDefinition),
               )?.declarations,
             ).toEqual(
-              liveConversationReadDeclarations.map(
+              conversationReadDeclarations.map(
                 ({ sourceKind: _kind, ...wire }) => wire,
               ),
             );
             expect(reads.map(tool => tool.sourceKind)).toEqual(
-              liveConversationReadDeclarations.map(read => read.sourceKind),
+              conversationReadDeclarations.map(read => read.sourceKind),
             );
           }
         }
@@ -165,22 +168,23 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
   },
 );
 
-test('only a v4 registration admits the conversation reads', () => {
+test('v3 admits every read call and only its outside-consent result', () => {
   const args = (name: string) =>
     name.startsWith('artifact-')
       ? '{"evidenceId":"synthetic-evidence"}'
       : '{"query":"sleep"}';
-  const v3 = canonicalLiveCommonRegistration({
-    ...witness,
-    policy: 'common-tools-v3',
-  });
-  expect(v3.tools.map(tool => tool.name)).toEqual(['local-health-context']);
-  for (const { name } of liveConversationReadDeclarations) {
-    expect(
-      liveCommonCatalog('common-tools-v3').acceptsArguments(name, args(name)),
-    ).toBe(false);
-    expect(
-      liveCommonCatalog('common-tools-v4').acceptsArguments(name, args(name)),
-    ).toBe(true);
+  const v3 = liveCommonCatalog('common-tools-v3');
+  const v4 = liveCommonCatalog('common-tools-v4');
+  expect(v3.manifest.tools).toEqual(v4.manifest.tools);
+  for (const { name } of conversationReadDeclarations) {
+    const item = { evidenceId: 'e1', evidenceRevision: 'r1', content: 'x' };
+    const read = JSON.stringify({ tool: name, items: [item], complete: true });
+    const refused = liveOutsideConsentResult(name);
+    expect(v3.acceptsArguments(name, args(name))).toBe(true);
+    expect(v4.acceptsArguments(name, args(name))).toBe(true);
+    expect(v3.acceptsResult(name, refused)).toBe(true);
+    expect(v3.acceptsResult(name, read)).toBe(false);
+    expect(v4.acceptsResult(name, read)).toBe(true);
+    expect(v4.acceptsResult(name, refused)).toBe(false);
   }
 });

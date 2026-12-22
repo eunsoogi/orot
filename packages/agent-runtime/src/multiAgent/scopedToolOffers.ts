@@ -27,5 +27,7 @@ export function scopedToolOffers<TResult>(
     (ordered && !validLocalActions(actions, execution.allowedScope, confirmTerminalLocalAction))
       ? []
       : (actions ?? []);
-  return { reads, mutations };
+  // A declared result is no evidence, so it cannot answer a required lookup.
+  const declaredResults = requiredKind ? [] : (context.options.declaredResultTools ?? []);
+  return { reads, mutations, declaredResults };
 }

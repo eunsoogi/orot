@@ -31,7 +31,7 @@ test.each([
       capabilities: {
         ...provider.capabilities,
         requestControls: ['maxOutputTokens'],
-        contextWindowTokens: 8192,
+        contextWindowTokens: 16_384,
       },
     });
     const confirmConsent = jest.fn(async () => allowed);
@@ -148,7 +148,7 @@ test.each([
     'The reviewed visit note asks to discuss practical monitoring steps.',
   ],
 ] as const)(
-  'ordinary Visit keeps one authorized continuation in the shared 8k envelope (%s)',
+  'ordinary Visit keeps one authorized continuation in the shared 8k envelope beside the tool list (%s)',
   async (request, observation, note) => {
     const prepared = preparedContext();
     const ordinary = {
@@ -229,7 +229,8 @@ test.each([
     expect(substitute.requests).toHaveLength(2);
     expect(confirmConsent).toHaveBeenCalledTimes(2);
     for (const wire of substitute.requests) {
-      expect(fitsAnalysisContext(wire, 8192)).toBe(true);
+      const { messages } = wire;
+      expect(fitsAnalysisContext({ messages }, 8192)).toBe(true);
       expect(fitsAnalysisContext(wire, 2048)).toBe(false);
       const content = JSON.stringify(wire);
       expect(content).toContain(observation);

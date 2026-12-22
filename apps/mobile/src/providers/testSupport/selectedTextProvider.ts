@@ -1,6 +1,13 @@
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 
+/** What the app reports for the on-device model: its SDK counts a request
+ * itself, so the app's own size estimate refuses nothing. */
+export const onDeviceContextWindow = {
+  contextWindowTokens: 8192,
+  nativeContextAdmission: true,
+} as const;
+
 /** A test resolver must give every consumer the same selected instance and model. */
 export function selectedTextProvider(
   provider: LanguageModelProvider,
@@ -23,6 +30,7 @@ export function selectedTextProvider(
         ? 'selected-context-remote'
         : 'on-device',
       availability: { status: 'available' },
+      ...(remoteProcessing ? {} : onDeviceContextWindow),
     },
   };
 }

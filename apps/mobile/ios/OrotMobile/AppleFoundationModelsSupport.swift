@@ -205,7 +205,9 @@ public extension AppleFoundationModelsModule {
             let results = payload["nativeToolResults"] as? [[String: Any]] ?? []
             let calls = payload["nativeToolCalls"] as? [[String: Any]] ?? []
             guard results.count == calls.count, calls.count <= 1,
-                  calls.isEmpty || (mode == "mixed" && calls.first?["name"] as? String == "local-saved-recording-transcript")
+                  calls.isEmpty || AppleTranscriptPageProjection.admits(
+                      tool: calls.first?["name"] as? String ?? "", result: results.first?["result"],
+                  )
             else {
                 rejectApplePromise(reject, appleFoundationModelsFailure("INVALID_REQUEST", "Invalid page continuation.", nil))
                 return

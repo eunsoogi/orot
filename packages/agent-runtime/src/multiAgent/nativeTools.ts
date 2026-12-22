@@ -22,6 +22,7 @@ import { correctNativeRead } from './nativeReadCorrection';
 import { parsedToolInput, selectNativeCall } from './nativeReadSelection';
 import { hasToolCallIdentity, toolPromptMessages } from './nativeToolMessages';
 import { scopedToolOffers } from './scopedToolOffers';
+import { answerDeclaredResultTool } from './declaredResultTools';
 export {
   appendNativeToolResultMessage,
   nativeToolMessagesForRequest,
@@ -34,19 +35,31 @@ export function withNativeTools<TResult>(
   request: LanguageModelRequest,
   requireEvidence = false,
 ): LanguageModelRequest {
+  const { provider, tools: evidence, actions, declaredResultTools } = context.options;
   if (
-    !context.options.provider.capabilities.toolCalling ||
-    (context.options.tools.length === 0 && !context.options.actions?.length)
+    !provider.capabilities.toolCalling ||
+    !(evidence.length || actions?.length || declaredResultTools?.length)
   )
     return request;
   const requiredKind = missingNativeEvidenceKind(context);
-  const { provider } = context.options;
-  const { reads, mutations } = scopedToolOffers(context, state, request, requiredKind);
-  const offeredTools = [
-    ...reads.filter((tool) => canReserveToolModelCall(tool, state)),
-    ...mutations,
-  ];
+  const { reads, mutations, declaredResults } = scopedToolOffers(
+    context,
+    state,
+    request,
+    requiredKind,
+  );
+  const usable = [...reads.filter((tool) => canReserveToolModelCall(tool, state)), ...mutations];
+  // A mandatory lookup never lists a tool that cannot return evidence.
+  const offeredTools = requireEvidence ? usable : [...usable, ...declaredResults];
+  const required =
+    usable.length > 0 &&
+    (requiredKind ||
+      requireEvidence ||
+      (!context.options.task.isEvidenceIndependentResult &&
+        state.toolCalls === 0 &&
+        state.evidenceReferences.length === 0));
   const available =
+    !context.declaredResults?.settled() &&
     offeredTools.length > 0 &&
     state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&
     state.modelCalls < executionLimit(state.budget, 'maxModelCalls') &&
@@ -55,7 +68,7 @@ export function withNativeTools<TResult>(
   const tools = available
     ? offeredTools
     : request.conversationPrefix && provider.capabilities.toolChoiceNone
-      ? [...reads, ...mutations]
+      ? [...reads, ...mutations, ...declaredResults]
       : [];
   return {
     ...request,
@@ -64,30 +77,17 @@ export function withNativeTools<TResult>(
       context.nativeToolMessages,
       available,
       requiredKind,
-      new Set([...reads, ...mutations].map((tool) => tool.id)),
+      new Set([...reads, ...mutations, ...declaredResults].map((tool) => tool.id)),
     ),
     ...(tools.length
       ? {
           // A factual reply without evidence retries with a mandatory tool; non-factual does not.
           ...(!available
             ? { toolChoice: 'none' as const }
-            : requiredKind ||
-                requireEvidence ||
-                (!context.options.task.isEvidenceIndependentResult &&
-                  state.toolCalls === 0 &&
-                  state.evidenceReferences.length === 0)
+            : required
               ? { toolChoice: 'required' as const }
               : {}),
-          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities).map(
-            (definition) => {
-              const descriptions = context.options.task.nativeToolDescriptions;
-              const description =
-                descriptions && Object.hasOwn(descriptions, definition.name)
-                  ? descriptions[definition.name]
-                  : undefined;
-              return description ? { ...definition, description } : definition;
-            },
-          ),
+          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities),
         }
       : {}),
   };
@@ -109,7 +109,12 @@ export async function consumeNativeToolCall<TResult>(
   // A correction answers for exactly one rejected read, so it never chooses among calls.
   const { call, ambiguous } = matchesScope
     ? { call: response.toolCalls[0], ambiguous: response.toolCalls.length !== 1 }
-    : selectNativeCall(response, reads, requiredKind);
+    : selectNativeCall(response, reads, requiredKind, context.options.declaredResultTools);
+  const answered =
+    matchesScope || ambiguous
+      ? undefined
+      : answerDeclaredResultTool(context, state, response, call);
+  if (answered) return answered;
   const action = call && context.options.actions?.find((value) => value.id === call.name);
   const tool = call && (reads.find((value) => value.id === call.name) ?? action);
   const input = schemaRejected ? undefined : parsedToolInput(tool, call?.arguments);

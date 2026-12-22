@@ -4,8 +4,6 @@ import type { SavedRecordingWords } from '../healthEvidence/savedRecordingCatalo
 
 /** The model-facing input of the saved recording read. It carries only words
  * the user said, never a record ID. */
-export const savedRecordingDescription =
-  'Read the transcript of one saved recording the user names. Pass every detail the user said in the first call. saved_recording_candidate items mean several recordings matched and none was read: never choose one or call again; ask the user which one by title and time, and after the answer call with its title and recordedAt. An unavailable result means the recording is missing, deleted or has no transcript: say it is unavailable, not empty. Captions of this conversation or call are not saved recordings.';
 export const savedRecordingInputSchema: JsonObject = {
   type: 'object',
   required: ['query'],

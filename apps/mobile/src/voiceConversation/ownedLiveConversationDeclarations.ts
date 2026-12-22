@@ -72,11 +72,9 @@ export function canonicalLiveCommonRegistration(
   searchTools: readonly string[] = [],
 ): LiveCommonRegistration {
   const { manifest } = liveCommonCatalog(witness.policy);
-  // The consent version limits which tools the manifest carries at all; the
-  // shared builder decides which of those this call is offered.
-  const offer = offerConversationTools(
-    voiceCallToolRequest(searchTools, manifest.tools),
-  );
+  // The shared builder decides the list. The consent version limits only what
+  // a read may return; the v5 manifest alone can carry a search.
+  const offer = offerConversationTools(voiceCallToolRequest(searchTools));
   const tools = manifest.tools.filter(tool => offer.offers(tool.name));
   return Object.freeze({
     ...witness,

@@ -1,3 +1,4 @@
+import { toolWithNothingToActOn } from '../../conversationTools/declaredToolResults';
 import { nativeContextTokenCounter } from '@orot/model-runtime';
 import {
   classifyLocalStagedAnalysisFailure,
@@ -162,7 +163,18 @@ function bindOverviewConsultedPossibility(
           ...workflow,
           tools,
           onNativeToolDenial: overviewConsultedReadDenialObserver(workflow),
-          ...(workflow.actions?.length ? { actions: [] } : {}),
+          // A proven empty action still answers a call: nothing to act on.
+          ...(workflow.actions?.length
+            ? {
+                actions: [],
+                declaredResultTools: [
+                  ...(workflow.declaredResultTools ?? []),
+                  ...workflow.actions.flatMap(
+                    action => toolWithNothingToActOn(action) ?? [],
+                  ),
+                ],
+              }
+            : {}),
           provider: guardConversationHistoryProvider(
             provider,
             confirm,

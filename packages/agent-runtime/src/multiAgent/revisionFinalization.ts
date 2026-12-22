@@ -69,6 +69,7 @@ export async function prepareRevisionFinalization<TResult>(
   if (
     original.tools.some(
       (definition) =>
+        !options.declaredResultTools?.some((tool) => tool.id === definition.name) &&
         !options.tools.some(
           (tool) =>
             tool.id === definition.name &&

@@ -18,6 +18,19 @@ enum AppleTranscriptProjectionTest {
         }
         precondition(accepts("page"))
         precondition(!accepts("foreign"))
+        let refused = ["status": "outside_consent"], empty = ["status": "nothing_to_act_on", "reason": "no_answer_to_save_yet"]
+        for code in [refused, empty] {
+            precondition(AppleTranscriptPageProjection.matches(prompt: prompt, rows: [raw], source: "recording",
+                                                               results: [["result": code]]))
+            precondition(AppleTranscriptPageProjection.admits(tool: "local-reviewed-memory", result: code))
+            precondition(!AppleTranscriptPageProjection.admits(tool: "local-saved-recording-transcript", result: code))
+        }
+        for leak in [["status": "outside_consent", "reason": "page"], ["status": "nothing_to_act_on", "reason": "Foreign text"]] {
+            precondition(!AppleTranscriptPageProjection.admits(tool: "local-reviewed-memory", result: leak))
+            precondition(!AppleTranscriptPageProjection.matches(prompt: prompt, rows: [raw], source: "recording",
+                                                                results: [["result": leak]]))
+        }
+        precondition(AppleTranscriptPageProjection.admits(tool: "local-saved-recording-transcript", result: ["excerpts": ["page"]]))
         precondition(matches(prompt))
         precondition(!matches(prompt, []))
         precondition(!matches(prompt, [raw], "other"))

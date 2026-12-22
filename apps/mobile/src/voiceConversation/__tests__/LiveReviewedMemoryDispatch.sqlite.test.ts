@@ -31,20 +31,23 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
 
 // The stock RN event adapter and Live graph are real. Only the native end,
 // consent service, and reviewed-memory storage/ranking ports are synthetic.
-test.each(['v4', 'v3', 'denied', 'retired'] as const)(
-  'dispatches the registered reviewed-memory read only for a current authorized v4 turn (%s)',
+test.each(['v4', 'v3', 'v3-health', 'denied', 'retired'] as const)(
+  'answers one registered read within the consent of its call (%s)',
   async mode => {
     const storage = await fixture();
     const { records, assertScoped } = memoryTransportFixture();
     const { data, eventOrder } = localData(records);
     const { loadMemoryRecords } = data;
     const reproveMemory = jest.spyOn(data.memoryStorage, 'listRecords');
-    const policy = mode === 'v3' ? 'common-tools-v3' : 'common-tools-v4';
+    const policy = mode.startsWith('v3')
+      ? 'common-tools-v3'
+      : 'common-tools-v4';
     const registration = canonicalLiveCommonRegistration({
       ...witness,
       policy,
     });
-    const name = 'local-reviewed-memory';
+    const health = mode === 'v3-health';
+    const name = health ? 'local-health-context' : 'local-reviewed-memory';
     const owner = {
       callId: 'owned-call',
       sessionId: 'native-session',
@@ -58,7 +61,11 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
       name,
       challengeId,
       toolCallId: 'native-tool',
-      args: JSON.stringify({ query: 'synthetic-preference-lookup' }),
+      args: JSON.stringify(
+        health
+          ? { topics: ['measurements'], days: 7 }
+          : { query: 'synthetic-preference-lookup' },
+      ),
     };
     let release!: () => void;
     const held = new Promise<void>(resolve => {
@@ -109,7 +116,7 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
     );
     try {
       run.attach(owner.callId);
-      // A different invocation from the health-only helper is needed to
+      // A different invocation from the health helper is needed to
       // exercise the reviewed-memory entry rather than just its declaration.
       await act(async () => {
         DeviceEventEmitter.emit('VoiceRealtimeCommonToolsReady', {
@@ -132,15 +139,37 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
           release();
         });
       }
-      expect(storage.read).not.toHaveBeenCalled();
+      if (!health) expect(storage.read).not.toHaveBeenCalled();
       const {
         claimLiveCommonConversationResult: claim,
         settleLiveCommonConversationResult: settle,
       } = bridge;
+      if (mode === 'v3') {
+        // The call goes on with one closed code: nothing is opened, read or
+        // authorized for transfer, and no consent is asked again.
+        await waitFor(() => expect(settle).toHaveBeenCalledTimes(1));
+        const exact = `{"tool":"${name}","status":"outside_consent"}`;
+        expect(settle).toHaveBeenCalledWith(owner.callId, challengeId, exact);
+        expect(claim).toHaveBeenCalledWith(owner.callId, challengeId, exact);
+        for (const unused of [openData, readMemory, mockAuthorize])
+          expect(unused).not.toHaveBeenCalled();
+        expect(eventOrder).toEqual([]);
+        return;
+      }
+      if (health) {
+        // The one read this consent covers still runs beside the full list.
+        await waitFor(() => expect(settle).toHaveBeenCalledTimes(1));
+        expect(storage.read).toHaveBeenCalled();
+        expect(readMemory).not.toHaveBeenCalled();
+        expect(JSON.parse(settle.mock.calls[0]![2])).not.toHaveProperty(
+          'status',
+        );
+        expect(mockAuthorize).toHaveBeenCalledTimes(1);
+        return;
+      }
       if (mode !== 'v4') {
-        const reachedStockReader = mode !== 'v3';
-        expect(openData).toHaveBeenCalledTimes(mode === 'v3' ? 0 : 1);
-        expect(readMemory).toHaveBeenCalledTimes(reachedStockReader ? 1 : 0);
+        expect(openData).toHaveBeenCalledTimes(1);
+        expect(readMemory).toHaveBeenCalledTimes(1);
         expect(eventOrder).toEqual(
           mode === 'denied' ? ['index', 'search'] : [],
         );

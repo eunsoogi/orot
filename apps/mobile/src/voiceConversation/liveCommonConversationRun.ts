@@ -3,11 +3,12 @@ import {
   type LiveMutation,
 } from './runLiveConversationTurn';
 import { runLiveSave, type LiveSave } from './runLiveSave';
-import type { LiveStoredSaveResult } from './runLiveStoredSave';
 import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
+import type { LiveOutsideConsent } from './liveOutsideConsentTurn';
+import type { LiveTurnResult, SettlementResult } from './liveTurnResult';
 import type { GroundedRagAnswer } from '../ragConversation/task';
 import {
   isLiveCommonPolicy,
@@ -15,9 +16,6 @@ import {
 } from '../voiceSettings/liveResponsesSettingsIdentity';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
-type Result =
-  | NonNullable<Awaited<ReturnType<typeof runLiveConversationTurn>>>
-  | LiveStoredSaveResult;
 export type LiveCommonTurn = Pick<
   Graph,
   | 'workflow'
@@ -29,16 +27,11 @@ export type LiveCommonTurn = Pick<
 > & {
   readonly mutation?: LiveMutation;
   readonly save?: LiveSave;
+  readonly outsideConsent?: LiveOutsideConsent;
   readonly queuedCurrent?: () => boolean;
   readonly nativeRetirement?: AbortSignal;
   readonly blockedRead?: () => string | undefined;
 };
-
-type SettlementResult = Result extends infer Owned
-  ? Owned extends { call: infer Receipt }
-    ? Omit<Owned, 'call'> & { readonly call: Omit<Receipt, 'args'> }
-    : never
-  : never;
 
 /** Exposed only by the future exact verified native and new Settings pair.
  * This is not inferred from old v2 health support or enablement flags. */
@@ -175,21 +168,23 @@ export function liveCommonConversationRun(
             return;
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
-          const result = turn.save
-            ? await runLiveSave({
-                graph,
-                save: turn.save,
-                confirm,
-                conversation,
-                protectedDataAvailable,
-                saves,
-              })
-            : await runLiveConversationTurn(
-                graph,
-                turn.mutation,
-                confirm,
-                protectedDataAvailable,
-              );
+          const result: LiveTurnResult | undefined =
+            turn.outsideConsent ??
+            (turn.save
+              ? await runLiveSave({
+                  graph,
+                  save: turn.save,
+                  confirm,
+                  conversation,
+                  protectedDataAvailable,
+                  saves,
+                })
+              : await runLiveConversationTurn(
+                  graph,
+                  turn.mutation,
+                  confirm,
+                  protectedDataAvailable,
+                ));
           unsaved =
             result?.status === 'stored_save' && result.outcome === 'not_saved';
           if (

@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from './conversationToolDeclarations';
 import type {
   EvidenceSearchRequest,
   EvidenceSearchTool,
@@ -18,7 +19,6 @@ import {
 import {
   localRecordedPrefix,
   parseSavedRecordingRequest,
-  savedRecordingDescription,
   savedRecordingInputSchema,
 } from './savedRecordingRequest';
 import { createSelectedRecordingTranscriptTool } from './selectedRecordingTranscriptTool';
@@ -52,7 +52,8 @@ export function createSavedRecordingTranscriptTool(
 ): EvidenceSearchTool {
   return {
     id: conversationToolIds.recordingTranscript,
-    description: savedRecordingDescription,
+    description:
+      conversationToolDescriptions['local-saved-recording-transcript'],
     sourceKind: 'personal_record',
     execution: 'local_read_only',
     inputSchema: savedRecordingInputSchema,

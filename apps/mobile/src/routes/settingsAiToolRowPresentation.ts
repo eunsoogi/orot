@@ -22,8 +22,8 @@ const routeName = (route: ConversationToolRoute) =>
 /**
  * Pills for one catalog row, walking the catalog's own route list so a new
  * route or a changed route state needs no screen change. A supported route is
- * a filled pill with its name alone; a route being prepared is a neutral pill
- * that says so; a route the tool does not use gets no pill. Search consent is
+ * a filled pill with its name alone; a route the tool does not use gets no
+ * pill. Search consent is
  * one neutral pill per row, after the routes it qualifies.
  */
 export function settingsAiToolPills(tool: Entry): SettingsAiToolPill[] {
@@ -35,12 +35,6 @@ export function settingsAiToolPills(tool: Entry): SettingsAiToolPill[] {
         key: `route-${route}`,
         label: routeName(route),
         tone: 'filled',
-      });
-    else if (state === 'pending')
-      pills.push({
-        key: `pending-${route}`,
-        label: t('settings.aiTools.pill.pending', { route: routeName(route) }),
-        tone: 'neutral',
       });
   }
   if (

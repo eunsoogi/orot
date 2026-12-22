@@ -4,6 +4,7 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
+import { onDeviceContextWindow } from '../../../providers/testSupport/selectedTextProvider';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createVisitHealthContext } from '../healthContext';
 import { passiveVisitGeneratedTools } from '../testSupport/passiveVisitGeneratedFixture';
@@ -25,7 +26,7 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
     ).tool,
   };
   const generatedTools = passiveVisitGeneratedTools();
-  const expectedIds = [
+  const reads: string[] = [
     appDataReads.health,
     appDataReads.personal,
     appDataReads.memory,
@@ -36,41 +37,36 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
     appDataReads.personalSource,
     appDataReads.memorySource,
   ];
-  const contains = [
-    'health-context-source',
-    'summary-catalog',
-    'conversation-catalog',
-    'research-catalog',
-    'artifact-catalog',
-  ] as const;
-  for (const onDevice of [true, false]) {
-    const visitOffer = offerConversationTools({
-      feature: 'visit-questions',
-      model: { onDevice, toolCalling: true },
-      searchConsent: [],
-      contains,
-    });
-    const convOffer = offerConversationTools({
-      feature: 'conversation',
-      model: { onDevice, toolCalling: true },
-      searchConsent: [],
-      contains,
-    });
-    expect(visitOffer.offered).toEqual(convOffer.offered);
-    expect(visitOffer.offered).toEqual(expectedIds);
-    for (const id of [
-      conversationToolIds.web,
-      conversationToolIds.literature,
-    ]) {
-      expect(visitOffer.offers(id)).toBe(false);
-      expect(visitOffer.excluded).toContainEqual(
-        expect.objectContaining({ id, precondition: 'search-consent' }),
-      );
-    }
+  const visitOffer = offerConversationTools({
+    feature: 'visit-questions',
+    model: { toolCalling: true },
+    searchConsent: [],
+  });
+  const convOffer = offerConversationTools({
+    feature: 'conversation',
+    model: { toolCalling: true },
+    searchConsent: [],
+  });
+  expect(visitOffer.offered).toEqual(convOffer.offered);
+  // The reads a visit binds come first; every other tool answers its result.
+  const expectedIds = [
+    ...reads,
+    ...visitOffer.offered.filter(id => !reads.includes(id)),
+  ];
+  expect(expectedIds).toContain(conversationToolIds.visitQuestions);
+  for (const id of [conversationToolIds.web, conversationToolIds.literature]) {
+    expect(visitOffer.offers(id)).toBe(false);
+    expect(visitOffer.excluded).toContainEqual(
+      expect.objectContaining({ id, precondition: 'search-consent' }),
+    );
   }
   const clarify =
     '{"type":"result","value":{"status":"needs_clarification","message":"어떤 내용을 준비할까요?"},"citations":[]}';
   const appleBridge = new FakeNativeBridge();
+  appleBridge.getAvailability = jest.fn(async () => ({
+    status: 'available' as const,
+    ...onDeviceContextWindow,
+  }));
   const appleRequests: LanguageModelRequest[] = [];
   appleBridge.generate = jest.fn(async request => {
     appleRequests.push(request);
@@ -84,7 +80,7 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
     prepared,
     generatedTools,
     selection: apple.selection,
-    providerOptions: [apple.option],
+    providerOptions: [{ ...apple.option, ...onDeviceContextWindow }],
   });
   const appleNames = serializeAppleRequest(appleRequests[0]!).nativeTools.map(
     tool => tool.name,

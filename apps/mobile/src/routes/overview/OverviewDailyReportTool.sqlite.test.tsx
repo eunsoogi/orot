@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { toolCallingBundle } from '../../conversationTools/testSupport/toolCallingModel';
 import { createDailyReportIdentity } from '@orot/domain';
 import {
   act,
@@ -15,7 +16,6 @@ import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
-import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
 import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
@@ -83,7 +83,7 @@ test.each(['clean', 'post-provider epoch read unsettled'] as const)(
         view: 'overview_daily_report',
       };
       const tool = (live: boolean) =>
-        createConversationToolBundle({
+        toolCallingBundle({
           data: f.data,
           registry: f.registry,
           observer: { inputOrigin: 'composer' },

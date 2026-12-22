@@ -1,8 +1,9 @@
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
-import type {
-  EvidenceItem,
-  EvidenceReference,
-  EvidenceSearchTool,
+import {
+  declaredResultTurn,
+  type EvidenceItem,
+  type EvidenceReference,
+  type EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type {
   JsonObject,
@@ -21,7 +22,10 @@ export type {
 
 /** Provider-neutral definitions of the offered tools, in offer order. */
 export function mediaToolDefinitions(
-  tools: readonly EvidenceSearchTool[],
+  tools: readonly Pick<
+    EvidenceSearchTool,
+    'id' | 'description' | 'inputSchema' | 'nativeToolInputSchema'
+  >[],
 ): ToolDefinition[] {
   return tools.map(tool => ({
     name: tool.id,
@@ -40,7 +44,8 @@ export type ConversationMediaToolOutcome =
     }
   | { readonly status: 'cancelled' | 'unavailable' };
 
-/** A provider that keeps calling tools without answering ends the turn. */
+/** A provider that keeps reading without answering ends the turn. A declared
+ * result reads nothing; the shared rule for them ends in a final step. */
 const MAX_TOOL_ROUNDS = 8;
 
 const declined = Object.freeze({ status: 'declined' }) as JsonValue;
@@ -94,9 +99,11 @@ export async function runConversationMediaToolTurn(input: {
       return false;
     }
   };
-  const { execution } = media;
+  const { execution, declaredResultTools = [] } = media;
   const byId = new Map(media.tools.map(tool => [tool.id, tool] as const));
   const cited = new Map<string, EvidenceReference>();
+  const declaredResults = declaredResultTurn();
+  const declaredIds = new Set(declaredResultTools.map(({ id }) => id));
 
   const authorized = async (
     tool: EvidenceSearchTool,
@@ -137,6 +144,12 @@ export async function runConversationMediaToolTurn(input: {
     index: number,
     round: number,
   ): Promise<ToolCallResult> => {
+    const declared = declaredResultTools.find(({ id }) => id === call.name);
+    // The declared result alone: nothing is read, so nothing needs a grant.
+    if (declared) {
+      declaredResults.returned(call);
+      return { toolCallId: call.id, result: { ...declared.result } };
+    }
     const tool = byId.get(call.name);
     // A tool the request was not offered never runs, whatever asked for it.
     if (!tool) return { toolCallId: call.id, result: declined };
@@ -177,7 +190,10 @@ export async function runConversationMediaToolTurn(input: {
 
   try {
     if (!current()) return { status: 'cancelled' };
-    let step = await input.start(mediaToolDefinitions(media.tools));
+    let step = await input.start(
+      mediaToolDefinitions([...media.tools, ...declaredResultTools]),
+    );
+    let reads = 0;
     for (let round = 0; ; round += 1) {
       if (!current()) return { status: 'cancelled' };
       if (!step) return { status: 'unavailable' };
@@ -201,7 +217,11 @@ export async function runConversationMediaToolTurn(input: {
           ...(witnesses.length && { mediaConsentCurrent }),
         };
       }
-      if (round >= MAX_TOOL_ROUNDS || !step.calls.length)
+      if (
+        declaredResults.settled() ||
+        reads >= MAX_TOOL_ROUNDS ||
+        !step.calls.length
+      )
         return { status: 'unavailable' };
       const results: ToolCallResult[] = [];
       // One call at a time keeps the consent decision next to its read.
@@ -209,7 +229,12 @@ export async function runConversationMediaToolTurn(input: {
         results.push(await runCall(call, index, round));
         if (!current()) return { status: 'cancelled' };
       }
-      step = await step.continue(results, { signal, isCurrent: current });
+      if (step.calls.some(({ name }) => !declaredIds.has(name))) reads += 1;
+      step = await step.continue(results, {
+        signal,
+        isCurrent: current,
+        ...(declaredResults.settled() && { withoutTools: true }),
+      });
     }
   } catch {
     return current() ? { status: 'unavailable' } : { status: 'cancelled' };

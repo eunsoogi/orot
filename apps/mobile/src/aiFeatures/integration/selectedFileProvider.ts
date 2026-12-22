@@ -1,6 +1,6 @@
 import { selectedFileTransfer } from '../../agent/execution/selectedFileConsentScope';
 import { directFilePort } from '../../providers/directFilePort';
-import type { SelectedLocalFile } from './selectedLocalFileTool';
+import type { SelectedLocalFile } from './selectedLocalFileEvidence';
 
 /** Whether this file may still go to the model it was sent to. Every request of
  * the turn asks again, so a withdrawn consent also stops the next request. */

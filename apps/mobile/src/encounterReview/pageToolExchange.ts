@@ -1,4 +1,5 @@
 import type {
+  JsonObject,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
@@ -8,7 +9,27 @@ type Call = LanguageModelResponse['toolCalls'][number];
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-/** Bind the next read result to the response just received. Runtime adds
+function transcriptExcerpts(batch: object) {
+  if (!('items' in batch) || !Array.isArray(batch.items)) return;
+  const excerpts: string[] = [];
+  for (const item of batch.items) {
+    if (typeof item?.content !== 'string') return;
+    excerpts.push(item.content);
+  }
+  return { excerpts };
+}
+
+/** A tool that ran nothing answers a closed code, never record content. */
+function declaredResult(value: unknown): JsonObject | undefined {
+  const { status, reason, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length) return;
+  if (status === 'outside_consent' && reason === undefined) return { status };
+  return status === 'nothing_to_act_on' && typeof reason === 'string'
+    ? { status, reason }
+    : undefined;
+}
+
+/** Bind the next tool result to the response just received. Runtime adds
  * citation aliases after a read. Keep the original page's citation list
  * on the wire so the native owner can still prove every row independently. */
 export function pageToolExchange() {
@@ -22,7 +43,8 @@ export function pageToolExchange() {
       pending =
         response.finishReason === 'tool_calls' &&
         response.toolCalls.length === 1 &&
-        call?.name === conversationToolIds.recordingTranscript
+        call &&
+        first?.tools?.some(({ name }) => name === call.name)
           ? call
           : undefined;
     },
@@ -44,15 +66,19 @@ export function pageToolExchange() {
         return;
       const base = request.messages.slice(0, first.messages.length);
       const history = request.messages.slice(first.messages.length, -2);
+      // The final step lists no tool and says so in its last instruction.
+      const closing = !request.tools?.length;
+      const policy = base.length - 1;
       const assistant = request.messages.at(-2),
         result = request.messages.at(-1);
       if (
         !same(previous, history) ||
-        !same(request.tools, first.tools) ||
+        !(closing || same(request.tools, first.tools)) ||
         !same(request.responseFormat, first.responseFormat) ||
         !base.every(
           (m, i) =>
             same(m, first!.messages[i]) ||
+            (closing && i === policy && m.role === 'system') ||
             (i === 2 &&
               m.role === 'user' &&
               typeof m.content === 'string' &&
@@ -66,28 +92,25 @@ export function pageToolExchange() {
       )
         return;
       const batch = result.result;
-      if (
-        !batch ||
-        typeof batch !== 'object' ||
-        Array.isArray(batch) ||
-        !('items' in batch) ||
-        !Array.isArray(batch.items)
-      )
-        return;
-      const excerpts: string[] = [];
-      for (const item of batch.items) {
-        if (typeof item?.content !== 'string') return;
-        excerpts.push(item.content);
-      }
+      if (!batch || typeof batch !== 'object' || Array.isArray(batch)) return;
+      const projected =
+        pending.name === conversationToolIds.recordingTranscript
+          ? transcriptExcerpts(batch)
+          : declaredResult(batch);
+      if (!projected) return;
       consumed += 2;
       previous = request.messages.slice(first.messages.length);
       pending = undefined;
+      const { tools, ...page } = first;
       return {
-        ...first,
+        ...page,
+        ...(!closing && { tools }),
         messages: [
-          ...first.messages,
+          ...(closing
+            ? [...first.messages.slice(0, policy), base[policy]!]
+            : first.messages),
           assistant,
-          { ...result, result: { excerpts } },
+          { ...result, result: projected },
         ],
       };
     },

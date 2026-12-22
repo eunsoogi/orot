@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   pagedArtifactQuerySchema,
@@ -39,8 +40,7 @@ export function createConversationArtifactTool(
     id: appDataReads.conversation,
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
-    description:
-      'Search previous saved AI conversations. Their answers are historical generated interpretations, not verified medical facts. Use the continuation token for older results.',
+    description: conversationToolDescriptions[appDataReads.conversation],
     inputSchema: pagedArtifactQuerySchema(),
     parseInput: parseConversationArtifactInput,
     async search(request) {

@@ -39,7 +39,12 @@ test.each(['app_admission', 'provider_context', 'continuation'] as const)(
     ];
     const bounded = {
       ...selected,
-      option: { ...selected.option, contextWindowTokens: 8192 },
+      // No SDK count: the app's own estimate admits each request.
+      option: {
+        ...selected.option,
+        contextWindowTokens: 8192,
+        nativeContextAdmission: undefined,
+      },
     };
     type Dispatch = DailyReportNativeDocumentOwner['dispatch'];
     const dispatch = jest.fn<ReturnType<Dispatch>, Parameters<Dispatch>>(

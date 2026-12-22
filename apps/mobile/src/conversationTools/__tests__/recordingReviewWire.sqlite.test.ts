@@ -9,7 +9,7 @@ import {
   candidates,
   transcript,
   selectedText,
-  prepare,
+  listed,
 } from '../testSupport/recordingReviewFixtures';
 import { recapInput } from '../testSupport/recordingReviewRecapFixtures';
 import { encounterPageModel } from '../../encounterReview/encounterPageModel';
@@ -36,7 +36,8 @@ afterEach(() => jest.restoreAllMocks());
 describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
   test.each([
     'valid',
-    'declined',
+    'outside consent',
+    'nothing to save',
     'deleted',
     'cancelled',
     'corrected',
@@ -65,9 +66,10 @@ describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
         .spyOn(recordingData, 'openRecordingReviewData')
         .mockResolvedValue(local);
       const request = call(
-        mode === 'declined'
-          ? conversationToolDeclarations.records.id
-          : transcriptRead,
+        {
+          'outside consent': conversationToolDeclarations.records.id,
+          'nothing to save': conversationToolDeclarations.answer.id,
+        }[mode] ?? transcriptRead,
       );
       const final = candidates('Synthetic');
       const model = scripted((_, i) => (i === 0 ? request : final));
@@ -136,7 +138,13 @@ describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
           },
         },
       };
-      const expected = mode === 'valid' ? 2 : 1;
+      // The step goes on after a tool that ran nothing answers its code.
+      const code = {
+        'outside consent': 'outside_consent',
+        'nothing to save': 'no_answer_to_save_yet',
+      }[mode];
+      const finishes = mode === 'valid' || code !== undefined;
+      const [answered, expected] = [code ?? selectedText, finishes ? 2 : 1];
       if (route === 'Apple recap') {
         const input = recapInput();
         const option = createAppleSelectionOption('available');
@@ -152,7 +160,7 @@ describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
           .mockImplementation(async wire => {
             if (wire.messages.length === 2) {
               expect(serializeAppleRecapTurn(wire).toolNames).toEqual(
-                prepare(data, 'recording-recap').offer.offered,
+                listed(data, 'recording-recap'),
               );
               return request;
             }
@@ -188,11 +196,11 @@ describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
           input.segments,
           controller.signal,
         );
-        expect(outcome.status === 'result').toBe(mode === 'valid');
+        expect(outcome.status === 'result').toBe(finishes);
         expect(bridge).toHaveBeenCalledTimes(expected);
-        if (mode === 'valid')
+        if (finishes)
           expect(JSON.stringify(bridge.mock.calls[1]![0].messages)).toContain(
-            selectedText,
+            answered,
           );
       } else {
         const extract = plan
@@ -204,7 +212,7 @@ describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
           async () => current,
           controller.signal,
         );
-        if (mode === 'valid')
+        if (finishes)
           await expect(promise).resolves.toMatchObject([
             { kind: 'plan', speaker: 'unknown' },
           ]);
@@ -217,26 +225,26 @@ describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
             JSON.parse(entries[0]!.wire.tools!).map(
               (s: string) => JSON.parse(s).name,
             ),
-          ).toEqual(prepare(data).offer.offered);
-          if (mode === 'valid')
-            expect(entries[1]!.wire.continuation).toContain(selectedText);
+          ).toEqual(listed(data));
+          if (finishes)
+            expect(entries[1]!.wire.continuation).toContain(answered);
         } else {
           expect(bindPage).toHaveBeenCalledTimes(
             mode === 'revoked' ? 2 : expected,
           );
           expect(model.requests).toHaveLength(expected);
           expect(serializeApplePage(model.requests[0]!).toolNames).toEqual(
-            prepare(data).offer.offered,
+            listed(data),
           );
-          if (mode === 'valid')
+          if (finishes)
             expect(
               JSON.stringify(
                 serializeApplePage(model.requests[1]!).nativeToolResults,
               ),
-            ).toContain(selectedText);
+            ).toContain(answered);
         }
       }
-      expect(readCandidates).toHaveBeenCalledTimes(mode === 'declined' ? 0 : 1);
+      expect(readCandidates).toHaveBeenCalledTimes(code ? 0 : 1);
     }),
   );
 });

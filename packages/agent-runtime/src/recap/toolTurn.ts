@@ -11,6 +11,8 @@ import type {
   MultiAgentExecutionIdentity,
 } from '../multiAgent/contracts';
 import { validateEvidenceBatch } from '../multiAgent/evidence';
+import type { DeclaredResultTool } from '../multiAgent/declaredResultTools';
+import { declaredResultTurn } from '../multiAgent/declaredResultTurn';
 
 export type RecapToolStep =
   | { readonly status: 'continue'; readonly request: LanguageModelRequest }
@@ -30,6 +32,7 @@ export interface RecapToolTurn {
  */
 export function recapToolTurn(input: {
   readonly tools: readonly EvidenceSearchTool[];
+  readonly declaredResultTools?: readonly DeclaredResultTool[];
   readonly definitions: readonly ToolDefinition[];
   readonly execution: MultiAgentExecutionIdentity;
   readonly chunkIndex: number;
@@ -39,32 +42,57 @@ export function recapToolTurn(input: {
 }): RecapToolTurn {
   const { execution, signal } = input;
   const exchange: LanguageModelMessage[] = [];
+  const declaredResults = declaredResultTurn();
   let toolCalls = 0;
   let offered = false;
   // This call and its continuation must both fit.
   const available = () =>
     input.definitions.length > 0 &&
+    !declaredResults.settled() &&
     toolCalls < execution.budget.maxToolCalls &&
     input.callsLeft() >= 2;
   const withTools = (request: LanguageModelRequest): LanguageModelRequest => {
     offered = available();
     return offered ? { ...request, tools: input.definitions } : request;
   };
+  const answer = (
+    request: LanguageModelRequest,
+    call: LanguageModelResponse['toolCalls'][number],
+    result: JsonObject,
+  ): RecapToolStep => {
+    exchange.push(
+      { role: 'assistant', content: '', toolCalls: [call] },
+      { role: 'tool', toolCallId: call.id, result },
+    );
+    const base: LanguageModelRequest = {
+      ...request,
+      messages: [...request.messages, ...exchange],
+    };
+    delete (base as { tools?: unknown }).tools;
+    return { status: 'continue', request: withTools(base) };
+  };
   return {
     offer: withTools,
     async run(request, response) {
       const call = response.toolCalls[0];
       const tool = call && input.tools.find((candidate) => candidate.id === call.name);
+      const declared = input.declaredResultTools?.find(({ id }) => id === call?.name);
       if (
         !offered ||
         response.finishReason !== 'tool_calls' ||
         response.toolCalls.length !== 1 ||
         !call?.id ||
-        !tool ||
+        !(tool ?? declared) ||
         !input.definitions.some((definition) => definition.name === call.name) ||
         exchange.some((message) => message.role === 'tool' && message.toolCallId === call.id)
       )
         return { status: 'invalid_output' };
+      if (!tool) {
+        // The declared result alone: nothing is read, and no parser checked
+        // these arguments, so they are not sent back.
+        declaredResults.returned(call);
+        return answer(request, { ...call, arguments: {} }, { ...declared!.result });
+      }
       let parsed: JsonObject | undefined;
       try {
         parsed = tool.parseInput(call.arguments);
@@ -111,16 +139,7 @@ export function recapToolTurn(input: {
               excerpts: outcome.items.map((item) => item.content),
               truncated: outcome.coverage.some((coverage) => coverage.truncated),
             };
-      exchange.push(
-        { role: 'assistant', content: '', toolCalls: [{ ...call, arguments: parsed }] },
-        { role: 'tool', toolCallId: call.id, result },
-      );
-      const base: LanguageModelRequest = {
-        ...request,
-        messages: [...request.messages, ...exchange],
-      };
-      delete (base as { tools?: unknown }).tools;
-      return { status: 'continue', request: withTools(base) };
+      return answer(request, { ...call, arguments: parsed }, result);
     },
   };
 }

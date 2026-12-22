@@ -5,6 +5,7 @@ import { assertDailyAnalysisContext } from './dailyReportContextBudget';
 import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession } from './dailyLinkSession';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
+import { declaredResultTurn } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import { withDailyReadGuidance } from './dailyReportModelPrompt';
@@ -45,9 +46,8 @@ export function bindDailyReportLocalDocumentTool(
     day,
     [],
   );
-  const { definitions } = offerDailyReportTools({
+  const { definitions, declaredResults: declared } = offerDailyReportTools({
     toolCalling: true,
-    onDevice: true,
     remoteProcessing: false,
     hasLinks: Boolean(input.links),
     boundScope: day.identity.key,
@@ -108,10 +108,9 @@ export function bindDailyReportLocalDocumentTool(
         new Set<string>(),
         new Set<number>(),
       ];
+      const declaredResults = declaredResultTurn();
       const project = dailyQuoteProject(input.data, signal);
-      const spans = [...admitted.values()].flatMap(r =>
-        r.span ? [r.span] : [],
-      );
+      const spans = [...admitted.values()].flatMap(r => r.span ?? []);
       const quotes = await prepareDailyDocumentQuoteFlow(
         request,
         spans,
@@ -129,10 +128,13 @@ export function bindDailyReportLocalDocumentTool(
         (!links || (await links.recheck())) &&
         owns(signal);
       while (owns(signal) && rounds++ <= MAX_DAILY_TOOL_ROUNDS) {
-        const tools = definitions.filter(
-          t =>
-            !consumed.has(t.name) &&
-            (!links?.isLinkTool(t.name) || links.isEligible(t.name)),
+        const tools = continuation.openDailyReads(
+          definitions,
+          declared,
+          name =>
+            !declaredResults.settled() &&
+            !consumed.has(name) &&
+            (!links?.isLinkTool(name) || links.isEligible(name)),
         );
         const response = await dispatch(
           {
@@ -155,10 +157,17 @@ export function bindDailyReportLocalDocumentTool(
           response.toolCalls,
           tools,
           ids,
+          declared,
         );
         if (!accepted) return;
-        const { call, parsed } = accepted;
+        const { call, parsed, declared: result } = accepted;
         ids.add(call.id);
+        if (result) {
+          declaredResults.returned(response.toolCalls[0]!);
+          rounds--;
+          messages = continuation.appendDailyReadResult(messages, call, result);
+          continue;
+        }
         const fresh = await reproveMatches();
         if (!fresh) return;
         if (links?.isLinkTool(call.name)) {

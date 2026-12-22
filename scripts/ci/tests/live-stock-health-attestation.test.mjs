@@ -45,7 +45,7 @@ test('the build uses the exact regenerated stock declaration and attestation', (
   for (const input of [catalog, declarations, numeric])
     assert.ok(project.includes(input.replace('apps/mobile/', '$(SRCROOT)/../')));
   assert.match(project, /verify-live-stock-health-attestation\.sh/);
-  assert.match(project, /liveConversationReadDeclarations\.ts[^]*?LiveCommonToolCatalog\.swift/);
+  assert.match(project, /conversationReadDeclarations\.ts[^]*?LiveCommonToolCatalog\.swift/);
 });
 
 test('the v4 read catalog is the exact regenerated declaration list, in policy order', () => {

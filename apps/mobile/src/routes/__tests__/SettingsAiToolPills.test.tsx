@@ -53,11 +53,10 @@ test('route support shows as pills from the catalog, not as text fragments', asy
     filled('음성 통화'),
     neutral('검색 동의 필요'),
   ]);
-  const pending = conversationToolCatalog()
-    .groups.flatMap(group => group.tools)
-    .filter(row => row.live === 'pending')
-    .map(row => row.copyKey);
-  expect(pending).toEqual([]);
+  // Every row works on voice calls, with no preparation pill or sentence.
+  const rows = conversationToolCatalog().groups.flatMap(group => group.tools);
+  for (const { copyKey } of rows)
+    expect(pillsOf(copyKey)).toContainEqual(filled('음성 통화'));
   for (const key of saves) {
     expect(pillsOf(key)).toEqual([filled('글 대화'), filled('음성 통화')]);
   }
@@ -68,6 +67,8 @@ test('route support shows as pills from the catalog, not as text fragments', asy
     /음성 통화 지원/,
     /글 대화에서만/,
     /검색 동의 시 지원/,
+    /준비 중/,
+    /지금은 글 대화에서 써요/,
   ])
     expect(page).not.toHaveTextContent(fragment);
 });
@@ -145,20 +146,23 @@ describe('a synthetic declaration set', () => {
     health: {
       id: 'synthetic-health',
       kind: 'read',
-      requires: ['health-context-source', 'read-consent'],
+      requires: ['tool-calling-model'],
       group: 'health',
+      description: 'A synthetic tool.',
     },
     web: {
       id: 'synthetic-web',
       kind: 'read',
-      requires: ['search-consent', 'read-consent'],
+      requires: ['tool-calling-model', 'search-consent'],
       group: 'search',
+      description: 'A synthetic tool.',
     },
     answer: {
       id: 'synthetic-answer',
       kind: 'action',
-      requires: ['on-device-model'],
+      requires: ['tool-calling-model'],
       group: 'save',
+      description: 'A synthetic tool.',
     },
   } as const satisfies ConversationToolDeclarations;
   const catalogFor = (
@@ -177,17 +181,11 @@ describe('a synthetic declaration set', () => {
       />,
     );
     expect(pillsOf('health')).toEqual([filled('글 대화')]);
-    // The request has a source but the registration omits the tool.
+    // The registration omits the tool.
     expect(
       screen.getByTestId('settings-ai-tool-health').props.accessibilityLabel,
     ).toMatch(/글 대화에서 지원\. 음성 통화에서는 쓰지 않아요\.$/);
-    expect(pillsOf('answer')).toEqual([
-      filled('글 대화'),
-      neutral('음성 통화 준비 중'),
-    ]);
-    expect(screen.getByTestId('settings-ai-tools-live-gap')).toHaveTextContent(
-      '도구 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.',
-    );
+    expect(pillsOf('answer')).toEqual([filled('글 대화')]);
 
     // The same screen, with Live registering the health tool too.
     await view.rerender(
@@ -204,7 +202,7 @@ describe('a synthetic declaration set', () => {
     ).toMatch(/글 대화에서 지원\. 음성 통화에서 지원\.$/);
   });
 
-  test('when every tool supports every route, all pills show and no summary', async () => {
+  test('when every tool supports every route, all pills show', async () => {
     const everywhere = {
       health: { ...declarations.health, requires: [] },
       web: { ...declarations.web, requires: [] },
@@ -221,9 +219,5 @@ describe('a synthetic declaration set', () => {
     );
     for (const key of ['health', 'web', 'answer'])
       expect(pillsOf(key)).toEqual([filled('글 대화'), filled('음성 통화')]);
-    expect(screen.queryByTestId('settings-ai-tools-live-gap')).toBeNull();
-    expect(screen.getByTestId('settings-ai-tools')).not.toHaveTextContent(
-      /지금은 글 대화에서 써요/,
-    );
   });
 });

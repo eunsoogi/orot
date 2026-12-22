@@ -1,11 +1,7 @@
 import {
-  conversationNativeToolDefinition,
-  createLiveToolManifest,
-} from '@orot/agent-runtime';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
-import { createConversationToolBundle } from '../../conversationTools/conversationToolBundle';
+  liveConversationToolPolicy,
+  registeredLiveConversationTools,
+} from '../liveConversationToolPolicy';
 import { canonicalLiveCommonRegistration } from '../createLiveCommonHealthPort';
 import { isLiveResponsesBackend } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { witness } from './fakeLiveCommonNative';
@@ -75,27 +71,17 @@ export function observeRegisteredReads(
   };
 }
 
-export const catalog = ['local-health-context', 'local-personal-records'];
+/** The reads every Live call registers, in declaration order. */
+export const catalog = registeredLiveConversationTools.filter(
+  id => liveConversationToolPolicy[id].kind === 'read',
+);
 
-/** A two-tool registration built from the canonical text declarations. */
-export function twoToolRegistration(v5: boolean) {
+/** The whole registration of a call without search consent. */
+export function registeredCall(v5: boolean) {
   const policy = v5 ? 'common-tools-v5' : witness.policy;
-  const { data } = localData([]);
-  const registry = new LocalEvidenceReferenceRegistry();
-  const { tools } = createConversationToolBundle({
-    data: { ...data, readHealthContext: jest.fn() },
-    registry,
-    researchInputs: createResearchInputTracker(registry),
-    publicSearchSucceeded: false,
-  });
-  const declarations = createLiveToolManifest(
-    catalog.map(id =>
-      conversationNativeToolDefinition(tools.find(tool => tool.id === id)!),
-    ),
-  )!.declarations;
   const base = canonicalLiveCommonRegistration({ ...witness, policy });
   const { backendModel } = base;
   if (!isLiveResponsesBackend(backendModel))
     throw new Error('Unknown test backend');
-  return { ...base, backendModel, tools: declarations };
+  return { ...base, backendModel };
 }
