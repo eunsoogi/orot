@@ -1,5 +1,4 @@
 import { overviewConsultedConversationRunner as overviewRunner } from './overviewConsultedPossibility';
-import { liveConversationTurn } from './liveConversationTurn';
 import { historyHasDurableContext } from './freshConversationDialogue';
 import { startPreparedRagOpening as start } from './preparedOpeningConsent';
 import { conversationPublicSearchPlan as planSearch } from './conversationPublicSearchPlan';
@@ -214,7 +213,7 @@ export function createRagConversationService(
               opening.bindFinal?.(mutation.execution) ?? mutation.execution,
               historyIsCurrent,
               guardHistory,
-              { ...searchPlan, ...liveConversationTurn(observer, request) },
+              { ...searchPlan, ...run.liveConversationTurn(observer, request) },
             ),
             initialSearch: searchPlan.initialSearch,
           },

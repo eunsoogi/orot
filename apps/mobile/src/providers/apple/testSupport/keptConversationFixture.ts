@@ -175,7 +175,7 @@ export function keptConversation() {
       return received;
     },
     /** The next native reply, for a request made through `bridge`. */
-    script: (outcome: LanguageModelResponse) => script([outcome]),
+    script: (outcome: LanguageModelResponse | Error) => script([outcome]),
     sessions: () => wires.map(wire => wire.kept?.session ?? wire.keptAside),
     /** Every word the native session was given for one request. */
     read: (index: number) => JSON.stringify(wires[index]),

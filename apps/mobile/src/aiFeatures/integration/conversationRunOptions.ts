@@ -19,6 +19,7 @@ import type {
 } from '@orot/agent-runtime';
 import { isKnownModelCheckpointScope } from './conversationModelCheckpointScope';
 export { modelCheckpointScope } from './conversationModelCheckpointScope';
+export { liveConversationTurn } from './liveConversationTurn';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { DefaultPublicSearchResult } from './defaultPublicSearch';

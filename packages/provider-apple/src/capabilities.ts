@@ -22,8 +22,9 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   // The kept session appends each turn after the instructions, tools and history.
   orderedConversationPrefix: true,
   toolChoiceNone: true,
-  // Measured on the host: 5,884 tokens of instructions, tools, response format and
-  // small-task instructions, then the question, its evidence and the reply.
+  // Instructions, tools, response format and small-task instructions took 5,884 tokens
+  // on the host when the template choice and the first reply were separate requests.
+  // The question, its evidence and the reply need the rest.
   conversationTurnReserveTokens: 6_800,
   // Successful host requests took up to 119.6s to start with a cold or queued
   // model. Once text arrives, only a new nonempty snapshot extends the interval.
