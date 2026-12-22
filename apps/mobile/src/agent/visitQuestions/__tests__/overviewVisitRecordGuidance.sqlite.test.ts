@@ -140,7 +140,7 @@ test.each(modes)(
         directOverview: true,
       });
       expect(read).toHaveBeenCalledTimes(1);
-      expect(requests).toHaveLength(mode === 'foreign nested citation' ? 1 : 2);
+      expect(requests).toHaveLength(2);
       if (
         mode === 'English correction' ||
         mode === 'short correction' ||

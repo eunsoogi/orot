@@ -132,7 +132,7 @@ describe.each(visitModelKinds)('%s', model => {
       replies: r,
     });
     expect(result.outcome).toMatchObject({ status: 'answer' });
-    expect(result.shows(unverified)).toBe(false);
+    expect(result.card).not.toContain(unverified);
   });
 
   test.each([
@@ -163,7 +163,7 @@ describe.each(visitModelKinds)('%s', model => {
         status: 'failure',
         kind: 'validation_failed',
       });
-      expect(result.shows(unverified)).toBe(true);
+      expect(result.card).toContain(unverified);
       expect(result.savedCount).toBe(1);
       // One read where offered, the answer and its single correction.
       expect(result.wires.length).toBeLessThanOrEqual(3);
@@ -198,7 +198,7 @@ describe.each(visitModelKinds)('%s', model => {
     // This adapter rejects an unoffered name before the shared runtime.
     if (model !== 'openai-api-responses')
       expect(result.denials).toEqual(['visit_native_tool_not_available']);
-    expect(result.shows(unverified)).toBe(true);
+    expect(result.card).toContain(unverified);
   });
 
   test('says that no supported topic was found', async () => {
@@ -210,7 +210,7 @@ describe.each(visitModelKinds)('%s', model => {
       status: 'insufficient',
       visitNoSupportedTopic: true,
     });
-    expect(result.shows(noTopic)).toBe(true);
+    expect(result.card).toContain(noTopic);
   });
 
   test('says that the records could not be read', async () => {
@@ -223,7 +223,7 @@ describe.each(visitModelKinds)('%s', model => {
       status: 'failure',
       kind: 'retrieval_failed',
     });
-    expect(result.shows(unread)).toBe(true);
+    expect(result.card).toContain(unread);
   });
 
   test('continues when every reply asks for two reads', async () => {

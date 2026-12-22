@@ -10,6 +10,7 @@ import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { prepareUpcomingVisitQuestionContext } from '../../../agent/visitQuestions/localContext';
+import { captureConversationToolSources } from '../../../aiFeatures/integration/captureConversationToolSources';
 import { createConversationVisitTurn } from '../../../aiFeatures/integration/conversationVisitTurn';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { createVisitQuestionSourceService } from '../../../aiFeatures/integration/visitQuestionSourceRegistration';
@@ -82,7 +83,7 @@ export async function pressCreateVisitQuestions(input: {
       overviewHealthContextTool!,
       records,
     ),
-  });
+  } as never);
   const appointment = f.prepared.appointment;
   jest
     .spyOn(defaultVisitQuestionRouteOperations, 'loadAppointment')
@@ -172,6 +173,8 @@ export async function pressCreateVisitQuestions(input: {
       openStorage: async () => storage,
       createId: () => `visit-reply-${++ids}`,
       now: () => now,
+      captureToolSources: async (event, sessionId) =>
+        captureConversationToolSources(event, registry, storage, sessionId),
     }),
   });
   const services = {
@@ -216,7 +219,8 @@ export async function pressCreateVisitQuestions(input: {
       outcome: outcome!,
       denials,
       wires,
-      shows: (text: string) => screen.queryAllByText(text).length > 0,
+      // Read before the card unmounts.
+      card: JSON.stringify(screen.toJSON()),
       savedCount: (await f.records.list('visit_question')).length,
     };
   } finally {

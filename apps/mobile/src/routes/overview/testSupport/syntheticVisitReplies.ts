@@ -91,6 +91,21 @@ function responsesOutput(reply: SyntheticVisitReply, turn: number) {
   ];
 }
 
+/** Native guided tools name their period under one tagged field. The same
+ * reply is written in the shape that the offered tool describes. */
+function offeredArguments(
+  request: LanguageModelRequest,
+  name: string,
+  args: unknown,
+) {
+  const { window, ...rest } = args as { readonly window?: unknown };
+  const schema = request.tools?.find(tool => tool.name === name)?.inputSchema;
+  const tagged = Object.hasOwn(Object(schema?.properties), 'period');
+  return window === undefined || !tagged
+    ? args
+    : { ...rest, period: { mode: 'explicit', window } };
+}
+
 function bridgeProvider(
   kind: 'account' | 'private-cloud' | 'on-device',
   receive: Receive,
@@ -141,7 +156,7 @@ function bridgeProvider(
         toolCalls: (reply.calls ?? []).map((call, index) => ({
           id: `call-${turn}-${index}`,
           name: call.name,
-          arguments: call.args,
+          arguments: offeredArguments(request, call.name, call.args),
         })),
         ...(structuredOutput ? { structuredOutput } : {}),
       } as LanguageModelResponse);
