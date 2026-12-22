@@ -19,16 +19,19 @@ test.each(['missing', 'revoked', 'insufficient'] as const)(
 );
 
 test.each([
-  'mismatch',
-  'unavailable',
-  'expired',
-  'cancelled',
-  'locked',
-] as const)('a %s decision without a bound request blocks the read', status => {
-  const turn = registeredReadBoundary();
-  expect(turn.check({ status }, request())).toBe(false);
-  expect(turn.blockedRead()).toBe(status);
-});
+  { status: 'mismatch' },
+  { status: 'unavailable' },
+  { status: 'expired' },
+  { status: 'cancelled' },
+  { status: 'locked' },
+] as const)(
+  'a $status decision without a bound request blocks the read',
+  decision => {
+    const turn = registeredReadBoundary();
+    expect(turn.check(decision, request())).toBe(false);
+    expect(turn.blockedRead()).toBe(decision.status);
+  },
+);
 
 test('an allowed decision admits only the exact reviewed request', () => {
   const read = request();
