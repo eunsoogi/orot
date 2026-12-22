@@ -23,8 +23,8 @@ export function prepareDailyReportGraphFacts(input: {
   selected: Extract<SelectedAiResolution, { status: 'ready' }>;
   external?: Calendar;
   supplement?: DailyReportSupplement;
-  /** Approved on-device metadata projection, not raw deferred page contents. */
-  localFacts?: readonly ReportModelFact[];
+  /** Metadata-first projection of every prepared fact, not raw deferred page contents. */
+  facts: readonly ReportModelFact[];
   current(): boolean;
   /** One freshness pass over the exact DB snapshot, Calendar and conversation supplement. */
   reproveAdmittedSources(
@@ -37,14 +37,13 @@ export function prepareDailyReportGraphFacts(input: {
     external?.snapshot.isCurrent() !== false &&
     supplement?.current() !== false;
   if (!current()) return;
-  const remote = input.selected.remoteProcessing
+  // The Daily transfer consent does not cover imported medical documents.
+  const consented = input.selected.remoteProcessing
     ? dailyReportRemoteFacts(prepared, snapshot, external, supplement)
     : undefined;
-  const indexes = remote?.indexes ?? prepared.facts.map((_, index) => index);
-  const facts = remote?.facts ?? input.localFacts;
-  // The native producer must supply the reviewed metadata-first projection;
-  // silently falling back to raw prepared document previews is not equivalent.
-  if (!facts || indexes.length !== facts.length) return;
+  const indexes = consented?.indexes ?? prepared.facts.map((_, index) => index);
+  if (input.facts.length !== prepared.facts.length) return;
+  const facts = indexes.map(index => input.facts[index]!);
   const initial = prepared.sourceSnapshot;
   const originalLocal = snapshot.sourceSnapshot;
   const join = (local: DailyReportSnapshotResult['sourceSnapshot']) => [

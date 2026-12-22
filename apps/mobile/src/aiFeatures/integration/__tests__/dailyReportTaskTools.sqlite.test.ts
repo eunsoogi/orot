@@ -78,6 +78,7 @@ test.each(['current', 'revoked'] as const)(
       const graph = prepareDailyReportGraphFacts({
         snapshot,
         prepared,
+        facts: prepared.providerFacts,
         selected,
         current: () => true,
         reproveAdmittedSources: refresh,
@@ -90,7 +91,7 @@ test.each(['current', 'revoked'] as const)(
         selected,
         snapshot,
         factSourceIndexes: prepared.factSourceIndexes,
-        remoteIndexMap: index,
+        ordinals: index,
         day,
         data,
         current: () => true,
@@ -214,6 +215,13 @@ test.each(['current', 'revoked'] as const)(
             returnedCount: 0,
           },
         ],
+        // The same refusal an on-device model reads (dailyDocumentOwner).
+        readMetadata: {
+          items: [],
+          status: 'out_of_window',
+          reason: 'requested_window_outside_daily_report_window',
+          authorizedWindow: { localDate: '2035-01-01', timeZone: 'UTC' },
+        },
       });
       for (const [wire, id, kind] of [
         [requests[2]!, 'today', 'health_observation'],

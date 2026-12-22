@@ -76,14 +76,13 @@ test('the shared document tool releases only a one-use protected quote after the
       snapshot,
       prepared,
       selected,
-      localFacts: local.facts,
+      facts: local.facts,
       current: () => true,
       reproveAdmittedSources: refresh,
     });
     if (!graph) throw new Error('Missing seed');
     const definition = offerDailyReportTools({
       toolCalling: true,
-      onDevice: true,
       remoteProcessing: false,
     }).definitions.find(tool => tool.name === appDataReads.documents)!;
     const bound = bindDailyReportGraphDocumentTool(

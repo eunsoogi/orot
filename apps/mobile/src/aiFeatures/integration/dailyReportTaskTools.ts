@@ -34,7 +34,8 @@ export function bindDailyReportTaskTools(input: {
   selected: Extract<SelectedAiResolution, { status: 'ready' }>;
   snapshot: DailyReportSnapshotResult;
   factSourceIndexes: readonly (readonly number[])[];
-  remoteIndexMap?: ReadonlyMap<number, number>;
+  /** Prepared fact index to the ordinal this report's model was shown. */
+  ordinals: ReadonlyMap<number, number>;
   day: DailyReportCalendarWindow;
   data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   current(): boolean;
@@ -44,10 +45,6 @@ export function bindDailyReportTaskTools(input: {
   const { selected, snapshot, day, factSourceIndexes: groups, seed } = input;
   if (!selected.provider.capabilities.toolCalling || !input.current())
     return [];
-  if (selected.remoteProcessing && !input.remoteIndexMap)
-    throw new Error(
-      'Remote Daily tools require the approved recipient ordinal map.',
-    );
   const session = dailySnapshotReadSession(snapshot, groups, day, []);
   const seedItems = new Map(
     seed.initialEvidence.items.map(item => [item.evidenceId, item]),
@@ -55,7 +52,6 @@ export function bindDailyReportTaskTools(input: {
   const facts = seed.facts.map(entry => entry.fact);
   const { definitions } = offerDailyReportTools({
     toolCalling: true,
-    onDevice: !selected.remoteProcessing,
     remoteProcessing: selected.remoteProcessing,
     hasLinks: false,
     boundScope: day.identity.key,
@@ -151,7 +147,7 @@ export function bindDailyReportTaskTools(input: {
               facts,
               data: input.data,
               signal: request.signal,
-              remoteIndexMap: input.remoteIndexMap,
+              ordinals: input.ordinals,
             },
             id,
             request.input,
@@ -168,18 +164,15 @@ export function bindDailyReportTaskTools(input: {
               reason !== DAILY_NO_MATCH_REASON
             )
               return mismatch();
-            return selected.remoteProcessing
-              ? batch([], [reason])
-              : { ...batch([], [reason]), readMetadata: result };
+            // The reason and the report window, which every model already has.
+            return { ...batch([], [reason]), readMetadata: result };
           }
           const items: EvidenceBatch['items'][number][] = [];
           for (const [i, read] of checked.reads
             .slice(0, request.resultLimit)
             .entries()) {
             const value = object(values[i]);
-            const ordinal = input.remoteIndexMap
-              ? input.remoteIndexMap.get(read.index)
-              : read.index;
+            const ordinal = input.ordinals.get(read.index);
             if (
               ordinal === undefined ||
               value?.index !== ordinal ||

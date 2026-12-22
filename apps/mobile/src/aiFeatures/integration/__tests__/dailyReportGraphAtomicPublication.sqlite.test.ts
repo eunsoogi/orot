@@ -93,6 +93,7 @@ test.each(['equivalent', 'revoked', 'edited source'] as const)(
       const graph = prepareDailyReportGraphFacts({
         snapshot,
         prepared,
+        facts: prepared.providerFacts,
         selected,
         current: () => true,
         reproveAdmittedSources: async signal => {

@@ -82,8 +82,8 @@ export interface DailyReadExecutionContext {
   readonly facts: readonly ReportModelFact[];
   readonly data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   readonly signal: AbortSignal;
-  /** Maps canonical prepared fact indexes to remote-safe indexes when remote. */
-  readonly remoteIndexMap?: ReadonlyMap<number, number>;
+  /** Maps canonical prepared fact indexes to the ordinals the model was shown. */
+  readonly ordinals: ReadonlyMap<number, number>;
 }
 
 /** Shared projection loop for window-bound same-day health and personal reads. */
@@ -100,9 +100,7 @@ async function collectProjectedDailyReads(
   const reads: DailyRead[] = [];
   for (const read of ctx.admitted.values()) {
     if (read.name !== toolName) continue;
-    const exposedIndex = ctx.remoteIndexMap
-      ? ctx.remoteIndexMap.get(read.index)
-      : read.index;
+    const exposedIndex = ctx.ordinals.get(read.index);
     if (
       exposedIndex === undefined ||
       ctx.facts[exposedIndex]?.role !== 'evidence'

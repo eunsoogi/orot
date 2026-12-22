@@ -50,7 +50,6 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
 
   const fullOnDevice = offerDailyReportTools({
     toolCalling: true,
-    onDevice: true,
     remoteProcessing: false,
     hasLinks: true,
     boundScope: '2035-01-01@UTC',
@@ -58,7 +57,6 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
   const sharedCheck = offerConversationTools(
     describeDailyReportToolRequest({
       toolCalling: true,
-      onDevice: true,
       remoteProcessing: false,
       hasLinks: true,
       boundScope: '2035-01-01@UTC',
@@ -79,7 +77,6 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
   for (const remoteProcessing of [false, true]) {
     const { offer } = offerDailyReportTools({
       toolCalling: true,
-      onDevice: !remoteProcessing,
       remoteProcessing,
       hasLinks: !remoteProcessing,
     });

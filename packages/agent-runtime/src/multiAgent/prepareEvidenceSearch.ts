@@ -140,9 +140,7 @@ export async function invokePreparedEvidenceSearch<TResult>(
       if ('status' in outcome) return outcome;
       if (
         outcome.readMetadata !== undefined &&
-        (!context.options.prepareOwnedNativeReadContinuation ||
-          context.options.execution.remoteProcessing ||
-          tool.execution !== 'local_read_only' ||
+        (tool.execution !== 'local_read_only' ||
           !context.pendingNativeToolCallId ||
           !validReadMetadata(outcome.readMetadata))
       )

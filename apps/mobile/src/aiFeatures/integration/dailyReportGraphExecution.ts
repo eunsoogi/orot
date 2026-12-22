@@ -40,21 +40,19 @@ export async function prepareDailyReportGraphExecution(
     currentOwner() && input.conversationSupplement?.current() !== false;
   const readProven = async (signal: AbortSignal) =>
     (await revalidate(signal)) ? proof.proven : null;
-  const local = !selected.remoteProcessing
-    ? await dailyReportGraphDocumentFacts({
-        snapshot,
-        day: day,
-        groups: prepared.factSourceIndexes,
-        facts: prepared.providerFacts,
-        data: input.data,
-        signal: request.signal,
-      })
-    : undefined;
+  const projected = await dailyReportGraphDocumentFacts({
+    snapshot,
+    day: day,
+    groups: prepared.factSourceIndexes,
+    facts: prepared.providerFacts,
+    data: input.data,
+    signal: request.signal,
+  });
   const graph = prepareDailyReportGraphFacts({
     selected,
     snapshot,
     prepared,
-    localFacts: local?.facts,
+    facts: projected.facts,
     external,
     supplement: input.conversationSupplement,
     current: owns,
@@ -68,7 +66,6 @@ export async function prepareDailyReportGraphExecution(
   const native =
     allowAnalysis &&
     proof.refresh &&
-    local &&
     input.openNativeDailyDocumentOwner &&
     isAllowlistedDailyOnDeviceSelection(
       selected,
@@ -83,36 +80,34 @@ export async function prepareDailyReportGraphExecution(
       : undefined;
   const nativeCurrent = () => owns() && native?.current() !== false;
   const links =
-    native && local && input.links
+    native && input.links
       ? bindDailyReportGraphLinkTools({
           access: input.links,
           day: day,
           snapshot,
           groups: prepared.factSourceIndexes,
-          admitted: local.admitted,
+          admitted: projected.admitted,
           current: nativeCurrent,
           reprove: revalidate,
         })
       : undefined;
-  const docDefinition =
-    native && local
-      ? offerDailyReportTools({
-          toolCalling: true,
-          onDevice: true,
-          remoteProcessing: false,
-          hasLinks: Boolean(links),
-          boundScope: day.identity.key,
-          nativeToolIntegerMinimum:
-            selected.provider.capabilities.nativeToolIntegerMinimum === true,
-        }).definitions.find(def => def.name === appDataReads.documents)
-      : undefined;
+  const docDefinition = native
+    ? offerDailyReportTools({
+        toolCalling: true,
+        remoteProcessing: false,
+        hasLinks: Boolean(links),
+        boundScope: day.identity.key,
+        nativeToolIntegerMinimum:
+          selected.provider.capabilities.nativeToolIntegerMinimum === true,
+      }).definitions.find(def => def.name === appDataReads.documents)
+    : undefined;
   const documents =
-    native && local && docDefinition
+    native && docDefinition
       ? bindDailyReportGraphDocumentTool(
           {
             day: day,
             groups: prepared.factSourceIndexes,
-            admitted: local.admitted,
+            admitted: projected.admitted,
             seed: graph.evidence,
             data: input.data,
             current: nativeCurrent,
@@ -121,17 +116,17 @@ export async function prepareDailyReportGraphExecution(
           docDefinition,
         )
       : undefined;
+  // An on-device tool callback runs inside the open native session. Without one,
+  // the adapter cannot answer a call, so it still writes from the prepared facts.
   const tools =
     allowAnalysis && (selected.remoteProcessing || native)
       ? bindDailyReportTaskTools({
           selected,
           snapshot,
           factSourceIndexes: prepared.factSourceIndexes,
-          remoteIndexMap: selected.remoteProcessing
-            ? new Map(
-                graph.indexes.map((canonical, ordinal) => [canonical, ordinal]),
-              )
-            : undefined,
+          ordinals: new Map(
+            graph.indexes.map((canonical, ordinal) => [canonical, ordinal]),
+          ),
           day: day,
           data: input.data,
           current: nativeCurrent,

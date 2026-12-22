@@ -54,6 +54,7 @@ test('same-day shared reads keep historical measurement receipts out of the tool
         fresh,
         groups,
         admitted: new Map([[0, read]]),
+        ordinals: new Map([[0, 0]]),
         facts: [{ role: 'evidence', text: '' }],
         data: createLocalEvidenceData(db.database),
         signal: new AbortController().signal,

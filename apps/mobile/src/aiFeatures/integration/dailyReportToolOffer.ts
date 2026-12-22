@@ -34,7 +34,6 @@ export const DAILY_ON_DEVICE_BASE_READ_CONSENT = Object.freeze([
 
 export interface DailyReportToolOfferInput {
   readonly toolCalling: boolean;
-  readonly onDevice: boolean;
   readonly remoteProcessing: boolean;
   readonly hasLinks?: boolean;
   readonly boundScope?: string;
@@ -50,12 +49,12 @@ export interface DailyReportToolOfferInput {
 export function describeDailyReportToolRequest(
   input: DailyReportToolOfferInput,
 ): ConversationToolRequest {
-  const withLinks = Boolean(!input.remoteProcessing && input.hasLinks);
+  const withLinks = Boolean(input.hasLinks);
   return {
     feature: 'daily-summary',
     model: {
       toolCalling: input.toolCalling,
-      onDevice: input.onDevice,
+      onDevice: !input.remoteProcessing,
     },
     searchConsent: [],
     readConsent: input.remoteProcessing

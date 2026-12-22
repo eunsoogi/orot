@@ -72,7 +72,7 @@ export async function runDailyReportTask(
       sourceKinds: [
         ...new Set<EvidenceSourceKind>([
           'personal_record',
-          ...(input.nativeDocument && !selected.remoteProcessing
+          ...(input.nativeDocument
             ? input.tools.map(tool => tool.sourceKind)
             : []),
         ]),
@@ -84,7 +84,7 @@ export async function runDailyReportTask(
   const native = selectedAppleReportContext(selected);
   if (native) bindNativeReportContext(execution, native);
   const nativeProvider =
-    input.nativeDocument && !selected.remoteProcessing && native
+    input.nativeDocument && native
       ? dailyDocumentWorkflowProvider(
           input.nativeDocument.owner,
           input.nativeDocument.reprove,
@@ -114,9 +114,7 @@ export async function runDailyReportTask(
         ? input.nativeDocument?.prepareContinuation
         : undefined,
       initialEvidence: input.evidence.initialEvidence,
-      ...(selected.remoteProcessing
-        ? { requireLiveNativeLocalReadConsent: true as const }
-        : {}),
+      requireLiveNativeLocalReadConsent: true,
       onNativeToolDenial: dailyNativeToolDenialObserver(),
       onModelStage(stage, event) {
         if (stage === 'consent_wait' && event === 'started')

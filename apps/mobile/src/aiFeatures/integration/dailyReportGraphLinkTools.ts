@@ -30,7 +30,6 @@ export function bindDailyReportGraphLinkTools(input: {
   );
   const { definitions } = offerDailyReportTools({
     toolCalling: true,
-    onDevice: true,
     remoteProcessing: false,
     hasLinks: true,
     boundScope: input.day.identity.key,
