@@ -655,3 +655,7 @@ Use this diagnostic only on a reserved, owned Core Simulator. Drop the checked-i
 Set `OROT_IOS_GALLERY_PHOTO_RECEIPT` to that receipt file for the existing `run-ios-tests.mjs core` invocation. Pass only `OrotUITests/SavedDocumentNavigationUITests/testGalleryPhotoThumbnailRecoversAfterRotation` with the normal signed products and owner file. The local runner binds the receipt to the owned destination and checked-in input. The XCTest still uses the real Photos picker, checks the synthetic image and OCR, observes the landscape reflow, and opens the same original.
 
 The automated fixture continues to seed Photos through its existing command. CI rejects the operator receipt. Retain any fixture failure and the focused native result separately. This diagnostic supplies evidence for the selected journey. Use the separate automated, Full, and release results for their respective gates.
+
+## Pending hosted check of the place of Delete
+
+Issue #4364 keeps Delete in one place when page actions overflow. Three cases of `PageActionDeletePlaceUITests` need hosted candidate runs before merge: `testDeleteKeepsItsPlaceOnAnOrdinaryIPhone`, `testVoiceOverReadsPageActionsInOrderAndKeepsFocusOnDelete` and `testDeleteKeepsItsPlaceOnDuoAcrossRotation`. The results are recorded in the implementing pull request.
