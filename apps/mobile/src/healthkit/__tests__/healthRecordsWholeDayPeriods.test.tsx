@@ -220,3 +220,31 @@ test('a shown first-day detail row stays while an older page is appended after r
   expect(load.mock.calls[1]).toEqual([cursor, load.mock.calls[0]![1]]);
   expect(screen.getByTestId('health-record-row-0')).toBeTruthy();
 });
+
+test('a shown first-day dose stays while an older page is appended after return', async () => {
+  const move = phases();
+  const dose = importedDoseEvent('first-day', monthStart, 'taken');
+  const page = { definitions: [], doseEvents: [dose], nextCursor: null };
+  const load = jest
+    .fn()
+    .mockResolvedValue(page)
+    .mockResolvedValueOnce({
+      ...page,
+      nextCursor: { id: dose.id, effectiveAt: monthStart },
+    });
+  await render(
+    <HealthRecordsMedicationDetailScreen
+      loadMedicationData={load}
+      onBack={jest.fn()}
+      onSelectionChange={jest.fn()}
+      selection={{ category: 'medications', period: 'month' }}
+    />,
+  );
+  const row = 'health-record-medication-row-0-status';
+  await returnNextDayElsewhere(move);
+  expect(load).toHaveBeenCalledTimes(1);
+  const list = screen.getByTestId('health-records-detail-scroll');
+  await fireEvent(list, 'onEndReached');
+  expect(load.mock.calls[1]![0].fromInclusive).toBe(monthStart);
+  expect(screen.getByTestId(row)).toBeTruthy();
+});
