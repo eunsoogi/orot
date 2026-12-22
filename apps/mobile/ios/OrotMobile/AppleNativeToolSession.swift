@@ -66,7 +66,7 @@ import Foundation
                 // while the common runtime is waiting for the obsolete acknowledgement.
                 .toolCallingMode(AppleFoundationModelsCodec.nativeToolOptions(
                     ["nativeToolChoice": required ? "required" : "auto"],
-                    hasInvokedTool: callback.generation?.hasInvokedTool() ?? true,
+                    hasInvokedTool: !callback.permitsCalls || callback.generation?.hasInvokedTool() ?? true,
                 ).toolCallingMode)
             }
         }
@@ -99,6 +99,18 @@ import Foundation
             if required {
                 instructions += "\nCall exactly one provided tool before responding. After receiving its result, acknowledge completion only."
             }
+            let raw = request["nativeResponseSchema"] as? [String: Any]
+            if #available(iOS 27.0, macOS 27.0, *), let kept = request["kept"] as? [String: Any] {
+                guard !required, let raw else { throw AppleNativeToolGeneration.failure("Kept session request was invalid.") }
+                return try await AppleKeptConversation.respond(
+                    request, kept, schema: GenerationSchema(root: AppleFoundationModelsCodec.schema(raw), dependencies: []),
+                    generation: generation, snapshot: snapshot,
+                ) {
+                    (LanguageModelSession(profile: CallbackProfile(
+                        tools: tools, instructions: instructions, callback: callback, required: false, privateCloud: false,
+                    )), callback)
+                }
+            }
             let session: LanguageModelSession
             var options = AppleFoundationModelsCodec.nativeToolOptions(request)
             let privateCloud = request["modelRoute"] as? String == "private-cloud-compute"
@@ -123,7 +135,6 @@ import Foundation
                 AppleNativeToolTrace.record("sdk_tools_registered", generation: generation)
             }
             // Never reuse an earlier citation schema: the lookup may have introduced IDs.
-            let raw = request["nativeResponseSchema"] as? [String: Any]
             let schema: GenerationSchema? = if required {
                 try GenerationSchema(root: DynamicGenerationSchema(name: "ToolAcknowledgement", properties: [
                     DynamicGenerationSchema.Property(name: "acknowledged", schema: DynamicGenerationSchema(type: Bool.self)),
@@ -145,27 +156,44 @@ import Foundation
                 }
             }
             try Task.checkCancellation()
+            let finalText = try await generate(session, prompt, schema: schema, options: options, snapshot: snapshot.map { snapshot in
+                { required || !generation.permitsSnapshot() || snapshot($0) }
+            })
+            guard !required || generation.hasInvokedTool() else {
+                throw AppleNativeToolGeneration.failure("Apple model completed without the required native tool call.", category: .requiredToolMissing)
+            }
+            AppleNativeToolTrace.record("sdk_generation_completed", generation: generation, bytes: finalText.utf8.count)
+            if schema != nil {
+                return try AppleFoundationModelsCodec.normalize(finalText, ["mode": "structured"], requestId: generation.requestId)
+            }
+            return ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+        }
+
+        static func generate(
+            _ session: LanguageModelSession, _ prompt: String, schema: GenerationSchema?, inPrompt: Bool = true,
+            options: GenerationOptions, snapshot: ((String) -> Bool)?,
+        ) async throws -> String {
             var finalText: String?
             do {
                 if let snapshot {
                     if let schema {
-                        for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
+                        for try await value in session.streamResponse(to: prompt, schema: schema, includeSchemaInPrompt: inPrompt, options: options) {
                             let text = value.rawContent.jsonString
                             finalText = text
-                            if !required, generation.permitsSnapshot(), !snapshot(text) {
+                            if !snapshot(text) {
                                 throw CancellationError()
                             }
                         }
                     } else {
                         for try await value in session.streamResponse(to: prompt, options: options) {
                             finalText = value.content
-                            if generation.permitsSnapshot(), !snapshot(value.content) {
+                            if !snapshot(value.content) {
                                 throw CancellationError()
                             }
                         }
                     }
                 } else if let schema {
-                    finalText = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                    finalText = try await session.respond(to: prompt, schema: schema, includeSchemaInPrompt: inPrompt, options: options).content.jsonString
                 } else {
                     finalText = try await session.respond(to: prompt, options: options).content
                 }
@@ -173,15 +201,8 @@ import Foundation
                 // Legacy SDKs wrap errors thrown by Tool.call. Unwrap only our private exit.
                 throw failure.underlyingError
             }
-            guard !required || generation.hasInvokedTool() else {
-                throw AppleNativeToolGeneration.failure("Apple model completed without the required native tool call.", category: .requiredToolMissing)
-            }
             guard let finalText else { throw AppleNativeToolGeneration.failure("Native generation ended without a response.") }
-            AppleNativeToolTrace.record("sdk_generation_completed", generation: generation, bytes: finalText.utf8.count)
-            if schema != nil {
-                return try AppleFoundationModelsCodec.normalize(finalText, ["mode": "structured"], requestId: generation.requestId)
-            }
-            return ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+            return finalText
         }
     }
 #endif

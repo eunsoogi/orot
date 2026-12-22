@@ -6,9 +6,10 @@ import type { AppleFoundationModelsNativeBridge } from './types';
  * a counter that fails leaves the caller on the shared estimate. */
 export class AppleOnDeviceFoundationModelsProvider extends AppleFoundationModelsProvider {
   constructor(
-    native: AppleFoundationModelsNativeBridge,
+    private readonly onDevice: AppleFoundationModelsNativeBridge,
     readonly contextTokenCounter: NativeContextTokenCounter,
   ) {
-    super(native, 'on-device');
+    super(onDevice, 'on-device');
   }
+  readonly releaseConversation = () => this.onDevice.releaseConversation?.();
 }

@@ -8,8 +8,21 @@ const complete = (text: string): LanguageModelResponse => ({
   finishReason: 'complete',
 });
 
+/** The guided reply of a small request in a kept session. */
+function smallReply({ schema }: AppleNativeRequest): LanguageModelResponse {
+  const [field] = schema?.kind === 'object' ? schema.properties : [];
+  const reply = field?.schema.kind === 'enum' ? 'ALLOW' : '합성 첫 답변이에요.';
+  return {
+    ...complete(''),
+    structuredOutput:
+      field?.name === 'reply'
+        ? { reply }
+        : { intent: 'ordinary', urgency: 'not-urgent' },
+  };
+}
+
 /** A scripted stand-in for the host process; it never sees a real model. */
-export function scriptedTransport() {
+export function scriptedTransport(keepsConversationSession = false) {
   const payloads: AppleNativeRequest[] = [];
   const generations: HostGeneration[] = [];
   const generation = (requestId: string, route: HostGeneration['route']) =>
@@ -38,6 +51,7 @@ export function scriptedTransport() {
       status: 'available',
       contextWindowTokens: 8192,
       nativeContextAdmission: true,
+      keepsConversationSession,
     }),
     async generate(payload, requestId) {
       payloads.push(payload);
@@ -45,6 +59,7 @@ export function scriptedTransport() {
         requestId,
         payload.nativeTools.length ? 'native_required' : 'plain',
       );
+      if (payload.keptAside) return smallReply(payload);
       if (
         payload.nativeTools.some(
           tool => tool.name === 'propose_conversation_template',
@@ -78,7 +93,7 @@ export function scriptedTransport() {
         ? 'ALLOW'
         : payload.nativeResponseSchema
           ? JSON.stringify(answer)
-          : JSON.stringify({ text: '합성 첫 답변이에요.', layout: 'plain' });
+          : '합성 첫 답변이에요.';
       const response = payload.nativeResponseSchema
         ? { ...complete(text), structuredOutput: answer }
         : complete(text);
@@ -88,9 +103,11 @@ export function scriptedTransport() {
       }, 0);
     },
     cancel() {},
+    release() {},
     async drain() {
       return generations.splice(0);
     },
+    countInputs: async () => [],
     async close() {},
   };
   return { transport, payloads };

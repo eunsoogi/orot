@@ -187,6 +187,7 @@ enum AppleNativeToolTrace {
         /// definitions, or a response schema in the shared codec form.
         static func count(_ pieces: [[String: Any]]) async throws -> [Int] {
             var counts: [Int] = []
+            appleModelUsedOutsideKeptConversation()
             for piece in pieces {
                 switch (piece["kind"] as? String, piece["text"] as? String) {
                 case let ("prompt", text?): try await counts.append(prompt(text))

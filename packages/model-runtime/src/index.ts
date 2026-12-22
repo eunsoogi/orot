@@ -1,5 +1,5 @@
 export * from './contracts';
-export type { LanguageModelProgressKind } from './execution-options';
+export type { ConversationInvocation, LanguageModelProgressKind } from './execution-options';
 export {
   canStreamOrderedResult,
   eitherAbortSignal,

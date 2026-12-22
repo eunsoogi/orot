@@ -5,13 +5,18 @@ import {
   nativeLikeTokenCounter,
   nativeLikeTokens,
 } from '../../../providers/apple/testSupport/nativeLikeTokenCounter';
-import { fitsRemoteConversationHistory } from '../remoteConversationBudget';
+import { APPLE_PROVIDER_CAPABILITIES } from '@orot/provider-apple';
+import {
+  fitsRemoteConversationHistory,
+  onDeviceConversationHistory,
+} from '../remoteConversationBudget';
 import {
   conversation,
   longSession,
   onDeviceModel,
   question,
   range,
+  summaryText,
   WINDOW,
 } from '../testSupport/onDeviceConversationFixture';
 
@@ -99,6 +104,54 @@ test('numeric history the estimate admits is compacted natively instead of sent 
       expect(
         nativeHistory(turns(12, answer).slice(12 - seen.turns.length)),
       ).toBeLessThanOrEqual(budget);
+    } finally {
+      first.fixture.close();
+    }
+  });
+});
+
+test('short history needs no model count, which would drop the kept conversation', async () => {
+  await withPromptCheckpointFile(async path => {
+    const first = await longSession(path, 6, n => `Synthetic answer ${n}`);
+    try {
+      const counter = nativeLikeTokenCounter();
+      const live = conversation(
+        onDeviceModel(undefined, undefined, counter),
+        first,
+      );
+      await live.send();
+      expect(live.seen[0]).toMatchObject({ turns: range(1, 6) });
+      expect(counter.countPieces).not.toHaveBeenCalled();
+    } finally {
+      first.fixture.close();
+    }
+  });
+});
+
+test('history is compacted before it takes the room one turn declared', async () => {
+  // Fits half of the 8,192 window, but not beside what one turn needs.
+  const answer = () => hangul(400);
+  const window = 8192;
+  const { conversationTurnReserveTokens: reserve } =
+    APPLE_PROVIDER_CAPABILITIES;
+  const { budget: room } = onDeviceConversationHistory(window, true, reserve);
+  expect(room).toBe(window - reserve!);
+  expect(nativeHistory(turns(10, answer))).toBeLessThan(window / 2);
+  expect(nativeHistory(turns(10, answer))).toBeGreaterThan(room);
+  await withPromptCheckpointFile(async path => {
+    const first = await longSession(path, 10, answer);
+    try {
+      const model = onDeviceModel(window, undefined, nativeLikeTokenCounter());
+      const live = conversation(model, first);
+      await live.send();
+      const seen = live.seen[0]!;
+      expect(model.generate).toHaveBeenCalledTimes(1);
+      expect(seen).toMatchObject({ summary: summaryText, omitted: false });
+      expect(
+        nativeHistory(turns(10, answer).slice(10 - seen.turns.length)) +
+          nativeLikeTokens(JSON.stringify(seen.summary)) +
+          reserve!,
+      ).toBeLessThanOrEqual(window);
     } finally {
       first.fixture.close();
     }

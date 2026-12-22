@@ -5,12 +5,26 @@ export type NativeRequestHandoffFence = () => Promise<
 
 export type LanguageModelProgressKind = 'text' | 'reasoning' | 'tool_arguments';
 
+export interface ConversationInvocation {
+  readonly id: string;
+  /** A small request beside the turn, such as a template choice. It has no earlier
+   * dialogue, and its reply never becomes part of the conversation. */
+  readonly aside?: true;
+}
+
 /** Invocation-local steering; acceptance is not proof the successor applied the input. */
 export interface LanguageModelExecutionOptions {
   readonly signal?: AbortSignal;
   readonly nativeHandoffFence?: NativeRequestHandoffFence;
   /** Host context budget for an authenticated in-process counter; never a provider prompt field. */
   readonly analysisContextWindow?: number;
+  /** The live Conversation this request belongs to. An adapter may keep that
+   * conversation's context ready between turns. Never included in the request or
+   * its identity, so a saved run replays the same complete request without it. */
+  readonly conversation?: ConversationInvocation;
+  /** The only complete replies the caller accepts, such as a review verdict. An
+   * adapter may limit guided output to them. Never included in the request. */
+  readonly expectedReplies?: readonly string[];
   /** Ephemeral observation only. Never included in the request or its identity. */
   readonly watchLookupAnswer?: true;
   /** Ephemeral progress for the lookup-answer watchdog: output the adapter does not

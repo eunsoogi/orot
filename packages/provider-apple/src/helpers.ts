@@ -6,6 +6,7 @@ import type {
 } from '@orot/model-runtime';
 import type {
   AppleAvailabilityStatus,
+  AppleConversationInvocation,
   AppleGenerationOptions,
   AppleModelAvailability,
   AppleNativeStreamPacket,
@@ -34,8 +35,19 @@ export function validateRequest(request: LanguageModelRequest): ProviderError | 
     : undefined;
 }
 
-export function analysisArguments(options: AppleGenerationOptions): [] | [number] {
-  const window = options.analysisContextWindow;
+export function appleConversation({
+  conversation,
+  expectedReplies,
+}: AppleGenerationOptions): AppleConversationInvocation | undefined {
+  return conversation && expectedReplies ? { ...conversation, expectedReplies } : conversation;
+}
+
+export function analysisArguments(
+  options: AppleGenerationOptions,
+): [number?, AppleConversationInvocation?] {
+  const { analysisContextWindow: window } = options;
+  const conversation = appleConversation(options);
+  if (conversation) return [window, conversation];
   return window === undefined ? [] : [window];
 }
 

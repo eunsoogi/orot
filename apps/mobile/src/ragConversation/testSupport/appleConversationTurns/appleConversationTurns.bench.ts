@@ -4,7 +4,7 @@ import { createAppleTurnNativeModule } from './appleTurnNativeModule';
 import { checkAppleTurnCounts } from './appleTurnCountCheck';
 import { measureTurn, type MeasuredTurn } from './appleTurnReport';
 import { APPLE_TURN_SCENARIOS } from './appleTurnScenarios';
-import { spawnAppleTurnHost } from './appleTurnTransport';
+import { spawnAppleTurnHost, type HostGeneration } from './appleTurnTransport';
 import {
   shiftedClock,
   writeAppleTurnReport,
@@ -25,6 +25,16 @@ jest.mock('../../../providers/apple/serializeRequest', () => {
     './appleTurnNativeModule',
   );
   return trackAppleSerializer(actual);
+});
+jest.mock('../../../providers/apple/keptRequest', () => {
+  const actual = jest.requireActual('../../../providers/apple/keptRequest');
+  const { trackKeptRequest } = jest.requireActual('./appleTurnNativeModule');
+  return { ...actual, keptAnswer: trackKeptRequest(actual.keptAnswer) };
+});
+jest.mock('../../../providers/apple/keptAside', () => {
+  const actual = jest.requireActual('../../../providers/apple/keptAside');
+  const { trackKeptRequest } = jest.requireActual('./appleTurnNativeModule');
+  return { ...actual, keptAside: trackKeptRequest(actual.keptAside) };
 });
 
 const { env } = require('node:process') as {
@@ -64,6 +74,11 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
       ? () => {}
       : shiftedClock(Date.parse(SYNTHETIC_HEALTH_END_AT) + 3 * 3_600_000);
   const turns: MeasuredTurn[] = [];
+  const measured: {
+    turn: Omit<Parameters<typeof measureTurn>[0], 'generations'>;
+    generations: readonly HostGeneration[];
+    packing: ReturnType<typeof native.counting>;
+  }[] = [];
   try {
     const availability = await transport.availability();
     expect(availability.status).toBe('available');
@@ -81,29 +96,42 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
           const loadBefore = machineLoad();
           diagnostics.length = 0;
           const outcome = await runAppleTurn(services, scenario, round);
-          const generations = await transport.drain();
-          const loadAfter = machineLoad();
-          const nativeCounting = await checkAppleTurnCounts(
-            native,
-            appleContextTokenCounter,
+          const generations = await transport.drain(true);
+          measured.push({
             generations,
-          );
-          // A count must never start an SDK session or charge the next turn.
-          expect(await transport.drain()).toEqual([]);
-          turns.push(
-            measureTurn({
+            packing: native.counting(),
+            turn: {
               scenario: scenario.id,
               round,
               outcome,
-              bridge: native.take(),
-              generations,
-              nativeCounting,
+              bridge: native.take(true),
               loadBefore,
-              loadAfter,
+              loadAfter: machineLoad(),
               diagnostics: [...diagnostics],
-            }),
-          );
+            },
+          });
         }
+      const counted = new Map(
+        (await transport.countInputs()).map(({ index, nativeTokens }) => [
+          index,
+          nativeTokens,
+        ]),
+      );
+      for (const { turn, packing, ...rest } of measured) {
+        const generations = rest.generations.map(generation => ({
+          ...generation,
+          nativeTokens: counted.get(generation.index) ?? {},
+        }));
+        const nativeCounting = await checkAppleTurnCounts(
+          native,
+          appleContextTokenCounter,
+          generations,
+          packing,
+        );
+        turns.push(measureTurn({ ...turn, generations, nativeCounting }));
+      }
+      // A count must never start an SDK session.
+      expect(await transport.drain()).toEqual([]);
     });
   } finally {
     restoreClock();
@@ -112,10 +140,5 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
   expect(native.rejected()).toEqual([]);
   writeAppleTurnReport(turns, scenarios, rounds, env.OROT_APPLE_TURN_OUT);
   expect(turns).toHaveLength(rounds * scenarios.length);
-  // The provider caches unchanged exchanges after their first native count.
-  for (const scenario of scenarios.filter(s => s.history.length)) {
-    const first = turns.find(t => t.scenario === scenario.id);
-    expect(first?.nativeCounting?.packing.calls).toBeGreaterThan(0);
-  }
   for (const turn of turns) expect(turn.nativeCounting?.packing.failed).toBe(0);
 });

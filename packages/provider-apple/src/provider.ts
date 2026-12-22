@@ -20,6 +20,7 @@ import {
   nativeStreamPacket,
   appleAvailabilityFailure,
   analysisArguments,
+  appleConversation,
   validateRequest,
 } from './helpers';
 import {
@@ -119,13 +120,16 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       const watch = options.watchLookupAnswer && this.capabilities.lookupAnswerWatchdog;
       // Only the local model starts a fresh session for a watched reply.
       const fresh = watch && this.capabilities.processing === 'on-device';
-      const args: [number?, 'fresh'?, (() => void)?] =
-        this.capabilities.orderedStructuredStream || watch
-          ? [options.analysisContextWindow, fresh ? 'fresh' : undefined, cancel]
-          : analysisArguments(options);
+      const { analysisContextWindow: window } = options;
+      const conversation = appleConversation(options);
+      const args = [window, fresh ? 'fresh' : undefined, cancel] as const;
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
-        return beganAppleNativeStream(this.native.stream(request, requestId, ...args));
+        return beganAppleNativeStream(
+          conversation
+            ? this.native.stream(request, requestId, ...args, conversation)
+            : this.native.stream(request, requestId, ...args),
+        );
       });
       if (!started) {
         yield refusedAppleHandoff();

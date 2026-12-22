@@ -100,3 +100,22 @@ test('explicit stop cancels only its session and discards a late answer', async 
   ).toBe('보존할 합성 초안');
   store.dispose();
 });
+
+test('the model context of a conversation is released when it closes', () => {
+  const releaseLiveContext = jest.fn();
+  const store = createConversationSessions({ releaseLiveContext });
+  const first = store.getSnapshot().activeId;
+  expect(releaseLiveContext).not.toHaveBeenCalled();
+  store.create();
+  expect(releaseLiveContext).toHaveBeenCalledTimes(1);
+  store.select(first);
+  expect(releaseLiveContext).toHaveBeenCalledTimes(2);
+  store.remove(first);
+  expect(releaseLiveContext.mock.calls.length).toBeGreaterThan(2);
+  releaseLiveContext.mockClear();
+  store.refreshAfterSourceDeletion();
+  expect(releaseLiveContext).toHaveBeenCalled();
+  releaseLiveContext.mockClear();
+  store.dispose();
+  expect(releaseLiveContext).toHaveBeenCalled();
+});

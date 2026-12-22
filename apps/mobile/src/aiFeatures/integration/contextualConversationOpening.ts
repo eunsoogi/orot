@@ -2,6 +2,7 @@ import {
   approvedAuthoredContextualOpening,
   type AuthoredContextualOpeningProof,
 } from '../../ragConversation/contextualOpeningApproval';
+import { forLiveConversation } from '../../providers/liveConversation';
 import {
   reportOpening,
   type OpeningDiagnosticAttribution,
@@ -69,7 +70,11 @@ export function startContextualConversationOpening(input: {
         : {}),
       onObservation: (stage, outcome) =>
         reportOpening(stage, outcome, input.diagnosticFeature),
-      provider: input.selected.provider,
+      provider: forLiveConversation(
+        input.selected.provider,
+        input.observer.retentionSession,
+        true,
+      ),
       ...(input.reportOutput === true
         ? {
             reportOutput: true,

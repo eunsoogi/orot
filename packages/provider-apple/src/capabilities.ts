@@ -19,6 +19,12 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   ...sharedCapabilities,
   processing: 'on-device',
   compactConversationPrompt: true,
+  // The kept session appends each turn after the instructions, tools and history.
+  orderedConversationPrefix: true,
+  toolChoiceNone: true,
+  // Measured on the host: 5,470 tokens of instructions, tools, response format and
+  // small-task instructions, then the question, its evidence and the reply.
+  conversationTurnReserveTokens: 6_800,
   // Successful host requests took up to 119.6s to start with a cold or queued
   // model. Once text arrives, only a new nonempty snapshot extends the interval.
   lookupAnswerWatchdog: Object.freeze({ firstProgressMs: 150_000, progressGapMs: 20_000 }),

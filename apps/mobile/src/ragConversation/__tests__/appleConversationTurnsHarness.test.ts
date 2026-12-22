@@ -33,6 +33,12 @@ test('the fixed scenario set is synthetic composer text and history only', () =>
     'answer-before-evidence',
     'follow-up-2',
     'follow-up-6',
+    'live-1',
+    'live-2',
+    'live-3',
+    'live-4',
+    'live-5',
+    'live-6',
   ]);
   const followUps = APPLE_TURN_SCENARIOS.filter(scenario =>
     scenario.id.startsWith('follow-up-'),
@@ -127,30 +133,14 @@ test('a Conversation turn reaches the host only through the app serializer and b
       expect(measured.modelRequests).toBe(payloads.length);
       expect(measured.uncachedInputTokens).toBe(6 * payloads.length);
 
-      // The app counts stored exchanges once and caches the common prefix.
+      // A short history fits by the shared estimate. A model count would make
+      // the open conversation read everything again, so none is made.
       const count = jest.spyOn(transport, 'countTokens');
       for (const followUp of APPLE_TURN_SCENARIOS.filter(
         s => s.history.length,
       )) {
         await runAppleTurn(services, followUp, 1);
-        const prompts = count.mock.calls.flatMap(([pieces]) =>
-          pieces.flatMap(piece =>
-            piece.kind === 'prompt' ? [piece.text] : [],
-          ),
-        );
-        const expected = followUp.history.flatMap((turn, i, history) =>
-          turn.role === 'user'
-            ? [
-                JSON.stringify({
-                  question: turn.content,
-                  answer: history[i + 1]!.content,
-                }),
-              ]
-            : [],
-        );
-        expect(prompts.filter(text => expected.includes(text))).toEqual(
-          expected,
-        );
+        expect(count).not.toHaveBeenCalled();
         expect(native.counting().failed).toBe(0);
         native.take();
         await transport.drain();

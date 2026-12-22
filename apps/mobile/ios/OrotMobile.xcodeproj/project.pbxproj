@@ -422,6 +422,9 @@
 		A62F00000000000000000011 /* AppleNativeToolGeneration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000011 /* AppleNativeToolGeneration.swift */; };
 		A62F00000000000000000012 /* AppleNativeToolSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000012 /* AppleNativeToolSession.swift */; };
 		A62F00000000000000000013 /* AppleNativeToolRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000013 /* AppleNativeToolRegistry.swift */; };
+		C0F6068C8F75C0E1BA057156 /* AppleKeptConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A3A77B95A31FB0A5ECE61B5 /* AppleKeptConversation.swift */; };
+		CAF28881F551C1E6135DC317 /* AppleKeptSessionSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDB9237086FD5DC64220834A /* AppleKeptSessionSlot.swift */; };
+		884BAB8D26816552BE2CCAAC /* AppleStreamSilence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D5EE6EF59B8F9DAE2BF208B /* AppleStreamSilence.swift */; };
 		A62F00000000000000000015 /* AppleNativeToolTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62F00000000000000000015 /* AppleNativeToolTrace.swift */; };
 		A63F00000000000000000001 /* OpenAIProviderModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = B63F00000000000000000001 /* OpenAIProviderModule.swift */; };
 		0E83A54F7C834AD6BEEF5501 /* ProtectedPlanPageOwner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */; };
@@ -1097,6 +1100,9 @@
 		B62F00000000000000000011 /* AppleNativeToolGeneration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleNativeToolGeneration.swift; path = OrotMobile/AppleNativeToolGeneration.swift; sourceTree = "<group>"; };
 		B62F00000000000000000012 /* AppleNativeToolSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleNativeToolSession.swift; path = OrotMobile/AppleNativeToolSession.swift; sourceTree = "<group>"; };
 		B62F00000000000000000013 /* AppleNativeToolRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleNativeToolRegistry.swift; path = OrotMobile/AppleNativeToolRegistry.swift; sourceTree = "<group>"; };
+		2A3A77B95A31FB0A5ECE61B5 /* AppleKeptConversation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleKeptConversation.swift; path = OrotMobile/AppleKeptConversation.swift; sourceTree = "<group>"; };
+		EDB9237086FD5DC64220834A /* AppleKeptSessionSlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleKeptSessionSlot.swift; path = OrotMobile/AppleKeptSessionSlot.swift; sourceTree = "<group>"; };
+		5D5EE6EF59B8F9DAE2BF208B /* AppleStreamSilence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleStreamSilence.swift; path = OrotMobile/AppleStreamSilence.swift; sourceTree = "<group>"; };
 		B62F00000000000000000015 /* AppleNativeToolTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppleNativeToolTrace.swift; path = OrotMobile/AppleNativeToolTrace.swift; sourceTree = "<group>"; };
 		B63F00000000000000000001 /* OpenAIProviderModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderModule.swift; path = OrotMobile/OpenAIProviderModule.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5502 /* ProtectedPlanPageOwner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedPlanPageOwner.swift; path = OrotMobile/ProtectedPlanPageOwner.swift; sourceTree = "<group>"; };
@@ -1389,6 +1395,9 @@
 				B62F00000000000000000006 /* AppleFoundationModelsSession.swift */,
 				B62F00000000000000000015 /* AppleNativeToolTrace.swift */,
 				B62F00000000000000000013 /* AppleNativeToolRegistry.swift */,
+				2A3A77B95A31FB0A5ECE61B5 /* AppleKeptConversation.swift */,
+				EDB9237086FD5DC64220834A /* AppleKeptSessionSlot.swift */,
+				5D5EE6EF59B8F9DAE2BF208B /* AppleStreamSilence.swift */,
 				B62F00000000000000000012 /* AppleNativeToolSession.swift */,
 				B62F00000000000000000011 /* AppleNativeToolGeneration.swift */,
 				BF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift */,
@@ -2454,6 +2463,9 @@
 				A62F00000000000000000006 /* AppleFoundationModelsSession.swift in Sources */,
 				A62F00000000000000000015 /* AppleNativeToolTrace.swift in Sources */,
 				A62F00000000000000000013 /* AppleNativeToolRegistry.swift in Sources */,
+				C0F6068C8F75C0E1BA057156 /* AppleKeptConversation.swift in Sources */,
+				CAF28881F551C1E6135DC317 /* AppleKeptSessionSlot.swift in Sources */,
+				884BAB8D26816552BE2CCAAC /* AppleStreamSilence.swift in Sources */,
 				A62F00000000000000000012 /* AppleNativeToolSession.swift in Sources */,
 				A62F00000000000000000011 /* AppleNativeToolGeneration.swift in Sources */,
 				AF39B211764F40D99FEAC2C1 /* OpenAIProviderModelCatalog.swift in Sources */,

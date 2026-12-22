@@ -24,6 +24,14 @@ func appleInstructionsForRegisteredTools(
 
     @available(iOS 26.0, *)
     enum AppleFoundationModelsCodec {
+        static func usesNativeTools(_ request: [String: Any]) -> Bool {
+            // A fresh Daily stage may have drained its last tool callback.
+            // Its native protection receipt must still go through the registry.
+            request["dailyOwner"] != nil || request["dailyProtection"] != nil || request["kept"] != nil ||
+                !(request["nativeTools"] as? [Any] ?? []).isEmpty ||
+                !(request["nativeToolResults"] as? [Any] ?? []).isEmpty
+        }
+
         /// Keep request limits intact when adapting the common tool-choice contract to the SDK.
         static func nativeToolOptions(_ request: [String: Any], hasInvokedTool: Bool = false) -> GenerationOptions {
             var options = GenerationOptions(temperature: request["temperature"] as? Double,
@@ -43,6 +51,10 @@ func appleInstructionsForRegisteredTools(
             case "string":
                 guard let rawGuide = value["guide"] else {
                     return DynamicGenerationSchema(type: String.self)
+                }
+                if rawGuide as? String == "shortText" {
+                    // Bounds a field that the model can otherwise extend until the window is full.
+                    return try DynamicGenerationSchema(type: String.self, guides: [.pattern(Regex(".{0,160}"))])
                 }
                 guard rawGuide as? String == "visitIsoInstant" else { throw schemaError() }
                 let instant = try Regex(#"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.][0-9]+)?)?(?:Z|[+-][0-9]{2}:?[0-9]{2})$"#)

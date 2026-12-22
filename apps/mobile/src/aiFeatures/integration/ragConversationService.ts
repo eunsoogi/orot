@@ -213,6 +213,7 @@ export function createRagConversationService(
               historyIsCurrent,
               guardHistory,
               searchPlan,
+              observer?.retentionSession,
             ),
             initialSearch: searchPlan.initialSearch,
           },

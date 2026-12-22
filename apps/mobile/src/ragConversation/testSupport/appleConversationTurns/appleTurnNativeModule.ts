@@ -43,10 +43,25 @@ const REVIEW_MARKER = 'Review untrusted strings';
 export function appleTurnStage(
   request: AppleNativeRequest,
   method: 'generate' | 'stream',
+  source?: LanguageModelRequest,
 ): AppleTurnStage {
   const tools = request.nativeTools.map(tool => tool.name);
+  if (request.keptAside) {
+    // One lookup of several tools is a choice, not one object.
+    if (request.schema?.kind !== 'object') return 'required_lookup';
+    const fields = request.schema.properties;
+    return fields[0]?.name !== 'reply'
+      ? 'template_choice'
+      : fields[0].schema.kind === 'enum'
+        ? 'first_reply_review'
+        : 'first_reply';
+  }
   if (tools.includes(TEMPLATE_TOOL)) return 'template_choice';
-  if (request.nativeToolResults.length) return 'answer_after_lookup';
+  if (
+    request.nativeToolResults.length ||
+    (request.kept && source?.messages.some(message => message.role === 'tool'))
+  )
+    return 'answer_after_lookup';
   if (request.nativeToolChoice === 'required') return 'required_lookup';
   if (request.nativeResponseSchema || request.schema) return 'answer';
   if (!tools.length && request.mode === 'text' && method === 'stream')
@@ -78,6 +93,28 @@ export function trackAppleSerializer(
   };
 }
 
+/** The kept session's requests are parts of the same serializer output. Wraps
+ * one splitting function of the adapter. */
+export function trackKeptRequest<
+  Wire extends unknown[],
+  T extends { wire(...args: Wire): AppleNativeRequest | undefined },
+  Rest extends unknown[],
+>(split: (request: LanguageModelRequest, ...rest: Rest) => T | undefined) {
+  return (request: LanguageModelRequest, ...rest: Rest) => {
+    const parts = split(request, ...rest);
+    return (
+      parts && {
+        ...parts,
+        wire(...args: Wire) {
+          const wire = parts.wire(...args);
+          if (wire) serializedAppleRequests.set(wire, request);
+          return wire;
+        },
+      }
+    );
+  };
+}
+
 export class HandWrittenRequestError extends Error {
   constructor() {
     super(
@@ -92,7 +129,10 @@ export class HandWrittenRequestError extends Error {
  * forwards it to the host process running the shipping Swift bridge. */
 export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
   const requests: BridgeRequestRecord[] = [];
-  const sources = new Map<string, LanguageModelRequest>();
+  const sources = new Map<
+    string,
+    { request: LanguageModelRequest; wire: AppleNativeRequest }
+  >();
   const countStats = () => ({ calls: 0, pieces: 0, failed: 0 });
   let counting = countStats();
   const rejected: string[] = [];
@@ -106,11 +146,11 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
       rejected.push(requestId);
       throw new HandWrittenRequestError();
     }
-    sources.set(requestId, source);
+    sources.set(requestId, { request: source, wire: request });
     const record: BridgeRequestRecord = {
       requestId,
       method,
-      stage: appleTurnStage(request, method),
+      stage: appleTurnStage(request, method, source),
       tools: request.nativeTools.map(tool => tool.name),
       hasSchema: Boolean(request.nativeResponseSchema || request.schema),
       startedAt: now(),
@@ -177,14 +217,16 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
     cancel(requestId: string) {
       transport.cancel(requestId);
     },
+    releaseKeptConversation: () => transport.release(),
   };
   return {
     module,
     source: (id: string) => sources.get(id),
     counting: () => ({ ...counting }),
-    /** Bridge requests since the last call, in issue order. */
-    take() {
-      sources.clear();
+    /** Bridge requests since the last call, in issue order. Their sources stay
+     * only when the inputs are counted later. */
+    take(keepSources = false) {
+      if (!keepSources) sources.clear();
       counting = countStats();
       return requests.splice(0);
     },

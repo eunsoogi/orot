@@ -10,6 +10,7 @@ import type { ConversationSessionOptions } from '../../ragConversation/conversat
 import { createConversationDurableIdentity } from '../../ragConversation/conversationDurableIdentity';
 import { captureConversationToolSources } from './captureConversationToolSources';
 import { conversationStoredToolObserver } from './conversationStoredToolObserver';
+import { releaseLiveConversation } from '../../providers/liveConversation';
 import { createTreatmentSourceResolver } from './resolveTreatmentSource';
 import { restoreConversationTaskCards } from './restoreConversationTaskCards';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -35,6 +36,7 @@ export function createConversationSessionOptions(
     retryConfirmedPhotoCleanup,
     ordinaryMemory: input.ordinaryMemory,
     useProtectedPromptHistory: true,
+    releaseLiveContext: releaseLiveConversation,
     writeDirectPhotoReply: async (...args) =>
       (await openStorage()).writeDirectPhotoReply(...args),
     storeDirectPhoto: storedPhotos.store,

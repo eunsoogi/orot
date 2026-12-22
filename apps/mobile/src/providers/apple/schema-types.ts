@@ -2,7 +2,10 @@ import type { ToolCall, ToolCallResult } from '@orot/model-runtime';
 
 export type AppleNativeSchema =
   | { readonly kind: 'number' | 'boolean' }
-  | { readonly kind: 'string'; readonly guide?: 'visitIsoInstant' }
+  | {
+      readonly kind: 'string';
+      readonly guide?: 'visitIsoInstant' | 'shortText';
+    }
   | { readonly kind: 'integer'; readonly minimum?: number }
   | {
       readonly kind: 'enum';
@@ -59,4 +62,15 @@ export interface AppleNativeRequest {
   readonly nativeToolChoice: 'auto' | 'required';
   readonly nativeToolCalls: readonly ToolCall[];
   readonly nativeToolResults: readonly ToolCallResult[];
+  /** Continue or build the one kept session. `prompt` then has only new input. */
+  readonly kept?: {
+    readonly session: string;
+    /** Read once: response format, standing notes and small-task instructions. */
+    readonly base: string;
+    /** Short finished exchanges in that format, as [question, answer]. */
+    readonly examples: readonly (readonly [string, string])[];
+    readonly history: readonly string[];
+  };
+  /** Run beside the conversation in this kept session, without its history. */
+  readonly keptAside?: string;
 }

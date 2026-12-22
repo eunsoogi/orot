@@ -23,6 +23,7 @@ import type { RagConversationObserver } from '../../ragConversation/conversation
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { DefaultPublicSearchResult } from './defaultPublicSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
+import { forLiveConversation } from '../../providers/liveConversation';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
 import type * as Rag from '../../ragConversation/service';
@@ -40,9 +41,11 @@ export function conversationRunWorkflow<
   current: () => Promise<boolean>,
   hasHistory: boolean,
   search: { eager: DefaultPublicSearchResult; chargeEagerSearch: boolean },
+  session?: Parameters<typeof forLiveConversation>[1],
 ) {
+  const provider = forLiveConversation(execution.provider, session);
   return {
-    ...guardHistory(execution, current, hasHistory),
+    ...guardHistory({ ...execution, provider }, current, hasHistory),
     execution: {
       ...execution.execution,
       budget: budgetAfterPublicSearch(

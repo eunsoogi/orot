@@ -34,6 +34,15 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
       'testWatchdogReleasesAnOrphanedCallback',
       'testParallelCallbackFailsWithoutPublishingAnotherTool',
     ],
+    AppleKeptSessionSlotTests: [
+      'testAnotherConversationReplacesTheOnlySession',
+      'testClosingReleasesTheSessionAndARunningTurnCannotPutItBack',
+      'testAFailedTurnIsNotKept',
+      'testAStoppedTurnThatNeverEndsIsReplaced',
+      'testASmallRequestNeverBuildsOrReplacesASession',
+      'testMemoryPressureReleasesTheSession',
+      'testOnlyAnAnswerThatStoppedGrowingExpires',
+    ],
   };
   const inventory = iosTestInventory('provider-data');
   const unitWorkflow = workflow('.github/workflows/unit-test.yml');

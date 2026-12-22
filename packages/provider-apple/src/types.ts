@@ -1,4 +1,5 @@
 import type {
+  ConversationInvocation,
   LanguageModelRequest,
   LanguageModelResponse,
   NativeRequestHandoffFence,
@@ -21,6 +22,8 @@ export interface AppleModelAvailability {
   /** Native local-model context size, not the remaining capacity of a session. */
   readonly contextWindowTokens?: number;
   readonly nativeContextAdmission?: boolean;
+  /** This system can continue one session across the turns of a conversation. */
+  readonly keepsConversationSession?: boolean;
 }
 
 export interface AppleCancellationSignal {
@@ -36,6 +39,10 @@ export interface AppleGenerationOptions {
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
   readonly signal?: AppleCancellationSignal;
   readonly analysisContextWindow?: number;
+  /** Ephemeral session continuity. Never included in the request or its identity. */
+  readonly conversation?: ConversationInvocation;
+  /** The only complete replies the caller accepts. Never part of the request. */
+  readonly expectedReplies?: readonly string[];
   /** Ephemeral observation only. Never included in the request or its identity. */
   readonly watchLookupAnswer?: true;
   /** Ephemeral progress for the shared lookup-answer watchdog. */
@@ -55,12 +62,18 @@ export type AppleNativeStreamPacket =
       readonly status?: AppleAvailabilityStatus;
     };
 
+/** What the native bridge may know about a live conversation request. */
+export interface AppleConversationInvocation extends ConversationInvocation {
+  readonly expectedReplies?: readonly string[];
+}
+
 export interface AppleFoundationModelsNativeBridge {
   getAvailability(): Promise<AppleModelAvailability>;
   generate(
     request: LanguageModelRequest,
     requestId: string,
     analysisWindow?: number,
+    conversation?: AppleConversationInvocation,
   ): Promise<LanguageModelResponse>;
   stream(
     request: LanguageModelRequest,
@@ -69,7 +82,9 @@ export interface AppleFoundationModelsNativeBridge {
     lookupSession?: 'fresh',
     /** Only the session flag is serialized. The iterator and watchdog share this JS-only stop. */
     cancelGeneration?: () => void,
+    conversation?: AppleConversationInvocation,
   ): AsyncIterable<AppleNativeStreamPacket>;
+  releaseConversation?(): void;
   cancel(requestId: string): void;
   retireToolCallback?(requestId: string, callId: string): Promise<unknown>;
 }

@@ -2,6 +2,9 @@ import type { NativeContextTokenCounter } from '@orot/model-runtime';
 import type { createAppleTurnNativeModule } from './appleTurnNativeModule';
 import type { HostGeneration } from './appleTurnTransport';
 
+/** Mirrors the first request in AppleKeptConversation. */
+const keptBasePrompt = (base: string) => base + '\nReply with OK only.';
+
 /** After timing ends, recount the app's original requests through its actual
  * module. Compare by piece kind with the values the SDK received. The app
  * may cache or batch pieces during packing, so keep those calls separate. */
@@ -9,8 +12,10 @@ export async function checkAppleTurnCounts(
   native: ReturnType<typeof createAppleTurnNativeModule>,
   counter: NativeContextTokenCounter,
   generations: readonly HostGeneration[],
+  /** What the app itself counted during the turn, when that was read earlier. */
+  packing = native.counting(),
 ) {
-  const packing = native.counting();
+  const { calls } = native.counting();
   for (const generation of generations) {
     const { usage } = generation;
     if (
@@ -26,9 +31,23 @@ export async function checkAppleTurnCounts(
       ? native.source(generation.bridgeRequestId)
       : undefined;
     if (!source) throw new Error('Missing source for an SDK generation.');
-    const pieces = counter.requestPieces(source);
-    const counts = await counter.countPieces(pieces);
     const actual = generation.nativeTokens;
+    const { kept, keptAside, prompt } = source.wire;
+    if (kept || keptAside) {
+      // A kept session receives only new input. Building it adds one request,
+      // which reads the response format, and no request repeats the schema.
+      const sent = [prompt, ...(kept ? [keptBasePrompt(kept.base)] : [])];
+      const counts = await counter.countPieces(
+        sent.map(text => ({ kind: 'prompt', text })),
+      );
+      if (actual.schema !== 0 || !counts.some(n => n === actual.prompt))
+        throw new Error(
+          `Generation ${generation.index} read input outside its kept session.`,
+        );
+      continue;
+    }
+    const pieces = counter.requestPieces(source.request);
+    const counts = await counter.countPieces(pieces);
     if (
       counts.length !== pieces.length ||
       generation.hasSchema !== pieces.some(piece => piece.kind === 'schema')
@@ -47,7 +66,7 @@ export async function checkAppleTurnCounts(
         );
     });
   }
-  if (native.counting().calls - packing.calls !== generations.length)
+  if (native.counting().calls - calls !== generations.length)
     throw new Error('A token count bypassed the native module.');
   return { packing, verifiedGenerations: generations.length };
 }

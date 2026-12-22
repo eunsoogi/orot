@@ -35,12 +35,18 @@ const MAX_ON_DEVICE_SUMMARY_RESPONSE_TOKENS = 2048;
  * vendor ceiling and remote default do not apply. A summary may use half of
  * the history budget, at most the response ceiling, so it can travel with a
  * verbatim tail. One summary request also stays within the smaller of the
- * window and the shared 8,192 analysis ceiling (`conversationSummaryFits`). */
+ * window and the shared 8,192 analysis ceiling (`conversationSummaryFits`).
+ * When the model declares what a turn needs beside history, history gets only
+ * the rest of the window, so it is summarized before a turn could overflow.
+ * A window smaller than that need is not the one the declaration describes. */
 export function onDeviceConversationHistory(
   contextWindowTokens: number,
   nativeContextAdmission = false,
+  turnReserveTokens = 0,
 ) {
-  const budget = Math.floor(contextWindowTokens / 2);
+  const half = Math.floor(contextWindowTokens / 2);
+  const rest = contextWindowTokens - turnReserveTokens;
+  const budget = rest > 0 ? Math.min(half, rest) : half;
   const maxOutputTokens = Math.max(
     1,
     Math.min(Math.floor(budget / 2), MAX_ON_DEVICE_SUMMARY_RESPONSE_TOKENS),

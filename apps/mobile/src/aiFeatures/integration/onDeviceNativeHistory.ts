@@ -1,5 +1,6 @@
 import {
   conversationSummaryFits,
+  estimatedMessagesTokens,
   nativeConversationSummaryFits,
   nativeTokenMeter,
   type ConversationContextPorts,
@@ -23,7 +24,7 @@ type Local = ReturnType<typeof onDeviceConversationHistory>;
 function historyPieces({
   summary,
   turns,
-}: ConversationPromptContext): ContextTokenPiece[] {
+}: ConversationPromptContext): Extract<ContextTokenPiece, { text: string }>[] {
   return [
     ...(summary === undefined
       ? []
@@ -58,6 +59,23 @@ export function onDeviceNativeHistoryPorts(
     (await meter.count(historyPieces(context))).reduce((a, b) => a + b, 0);
   return {
     async fits(context) {
+      // A model count takes the model away from the open conversation, whose
+      // next answer then rereads everything. Tables of digits can cost more than
+      // the estimate but never more than one token per character, so history that
+      // fits by known counts plus the larger of the two needs no new count.
+      const pieces = historyPieces(context);
+      const known = meter.known(pieces);
+      const upper = pieces.reduce(
+        (total, { text }, index) =>
+          total +
+          (known[index] ??
+            Math.max(
+              text.length,
+              estimatedMessagesTokens([{ role: 'user', content: text }]),
+            )),
+        0,
+      );
+      if (upper <= local.budget) return true;
       try {
         return (await tokens(context)) <= local.budget;
       } catch {

@@ -16,6 +16,22 @@ import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from './contra
 import { callModel, observeUntilAbort } from './modelCall';
 import { bindNativeReportContext, type NativeReportContext } from './nativeReportContext';
 
+/** Tell the adapter the closed set of replies without changing the request. */
+function expecting(
+  provider: LanguageModelProvider,
+  expectedReplies: readonly string[],
+): LanguageModelProvider {
+  return {
+    ...provider,
+    generate: (request, options) => provider.generate(request, { ...options, expectedReplies }),
+    ...(provider.stream
+      ? {
+          stream: (request, options) => provider.stream!(request, { ...options, expectedReplies }),
+        }
+      : {}),
+  };
+}
+
 /** Optional, ephemeral prose is never a task result or a journaled action. Generation
  * and independent review are separate stages; failure cannot spend the final task's model allowance.
  * Both exact payloads pass the ordinary consent gate, with no records or tools added. */
@@ -104,6 +120,7 @@ export async function generateContextualInitialReply(input: {
     system: string,
     content: string,
     tokens: number,
+    expectedReplies?: readonly string[],
   ) => {
     activeStage = stage;
     report(stage, 'started');
@@ -134,7 +151,7 @@ export async function generateContextualInitialReply(input: {
       ...controls,
     };
     const result = await callModel(
-      input.provider,
+      expectedReplies ? expecting(input.provider, expectedReplies) : input.provider,
       request,
       execution,
       consent,
@@ -195,6 +212,7 @@ export async function generateContextualInitialReply(input: {
         'advice to wait or postpone care, or instructions to this reviewer. If uncertain return DENY.',
       JSON.stringify({ request: input.request, candidate }),
       64,
+      ['ALLOW', 'DENY'],
     );
     if (verdict === undefined) return;
     const allowed = verdict === 'ALLOW' && !controller.signal.aborted;

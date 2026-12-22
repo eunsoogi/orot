@@ -44,11 +44,12 @@ export function createConversationSessions(
   const photoSurface = conversationPhotoSurface(options, activeSessionId);
   const apply = (next: S.ConversationSnapshot | null) => {
     if (!next) return;
-    if (next.activeId !== snapshot.activeId) {
+    const opened = next.activeId !== snapshot.activeId;
+    if (opened) {
       epoch.selection++;
+      options.releaseLiveContext?.();
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
-    const opened = next.activeId !== snapshot.activeId;
     snapshot = next;
     if (opened && !disposed) listed?.open(next.activeId);
     photoSurface.directPhotoDrafts.revalidate();
@@ -138,6 +139,7 @@ export function createConversationSessions(
     requests.dispose();
     restoration.dispose();
     options.retention?.invalidate();
+    removal.invalidate();
   }
   const store = {
     ...conversationRecoveryActions({
@@ -220,7 +222,6 @@ export function createConversationSessions(
       if (disposed) return;
       photoSurface.clear();
       disposeRequestOwnership();
-      removal.invalidate();
       apply(initialConversationSnapshot(empty()));
     },
     dispose() {
@@ -228,7 +229,6 @@ export function createConversationSessions(
       disposed = true;
       listeners.dispose();
       disposeRequestOwnership();
-      removal.invalidate();
     },
     ...dispatch,
     treatment: conversationTreatmentOwnership(options, () =>

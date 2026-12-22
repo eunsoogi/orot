@@ -197,6 +197,7 @@ export function createConversationSessionRemoval(input: {
     invalidate() {
       drafts.clear();
       deleting = false;
+      input.options.releaseLiveContext?.();
     },
     remove(id: number, owner?: ConversationHistoryRemoveOwner) {
       if (input.disposed()) return;

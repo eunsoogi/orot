@@ -64,6 +64,7 @@ export async function remoteConversationDialogue(
       : onDeviceConversationHistory(
           window,
           selected.option?.nativeContextAdmission === true,
+          execution.provider.capabilities.conversationTurnReserveTokens,
         );
   const limit =
     local?.budget ?? remoteConversationHistoryBudget(selected.option);

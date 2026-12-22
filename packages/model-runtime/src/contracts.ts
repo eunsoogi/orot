@@ -50,6 +50,10 @@ export interface ProviderCapabilities {
 export interface LanguageModelCapabilities extends ProviderCapabilities, LanguageModelDeclarations {
   /** Optional trusted capacity of this exact selected model, including input and output. */
   readonly contextWindowTokens?: number;
+  /** Window tokens one Conversation turn needs beside its saved history: instructions,
+   * tools, response format, this turn's evidence and the reply. Saved history is
+   * summarized before it grows into this room. Omitted means no declared need. */
+  readonly conversationTurnReserveTokens?: number;
   /** True only when this selected transport/model can receive input during an active response. */
   readonly midTurnSteering?: boolean;
   readonly streaming: boolean;
@@ -148,6 +152,8 @@ export interface LanguageModelProvider {
   readonly reportOutputMaximum?: (modelId: string) => number | null | undefined;
   /** Optional isolated public-query transport; model/account policy can still reject a request. */
   readonly searchPublicWeb?: PublicWebSearch;
+  /** Drop any context kept for a live conversation. Safe to call at any time. */
+  readonly releaseConversation?: () => void;
   retireToolCallback?(
     response: LanguageModelResponse,
     callId: string,

@@ -1,0 +1,201 @@
+import {
+  afterFirstTurn,
+  conversationRequest,
+  failure,
+  first,
+  reply,
+  second,
+  type Exchange,
+} from '../testSupport/keptConversationFixture';
+
+// The saved conversation is the authority. The kept native session continues
+// only while it equals that conversation; every other case builds a new one.
+test('continues one session and sends the new turn, not the fixed part', async () => {
+  const kept = await afterFirstTurn();
+  await kept.send(
+    conversationRequest([first], second.question),
+    reply(second.answer),
+  );
+  await kept.send(
+    conversationRequest([first, second], 'third question'),
+    reply('third answer'),
+  );
+  expect(kept.sessions()).toEqual(['session-1', 'session-1', 'session-1']);
+  const [one, , three] = kept.wires;
+  expect(three!.kept!.base).toBe(one!.kept!.base);
+  expect(three!.kept!.history).toEqual([
+    JSON.stringify(first),
+    JSON.stringify(second),
+  ]);
+  // The repeated note and field are already in the base.
+  expect(three!.prompt).toBe('user: {"question":"third question"}');
+});
+
+const call = { name: 'read_records', arguments: { query: 'x' } };
+const lookup = {
+  ...reply(''),
+  structuredOutput: {
+    type: 'lookup',
+    tool: call.name,
+    arguments: call.arguments,
+  },
+};
+/** The same request again, with the evidence its lookup returned. */
+function withEvidence(
+  saved: readonly Exchange[],
+  question: string,
+  id: string,
+) {
+  const request = conversationRequest(saved, question);
+  return {
+    ...request,
+    messages: [
+      ...request.messages,
+      { role: 'assistant' as const, content: '', toolCalls: [{ ...call, id }] },
+      {
+        role: 'tool' as const,
+        toolCallId: id,
+        result: { facts: ['synthetic evidence'] },
+      },
+    ],
+  };
+}
+
+test('looks evidence up in the same session, which then forgets it', async () => {
+  const kept = await afterFirstTurn();
+  const response = await kept.send(
+    conversationRequest([first], second.question),
+    lookup,
+  );
+  expect(response).toMatchObject({
+    finishReason: 'tool_calls',
+    toolCalls: [call],
+  });
+  await kept.send(
+    withEvidence([first], second.question, response.toolCalls[0]!.id),
+    reply(second.answer),
+  );
+  await kept.send(
+    conversationRequest([first, second], 'third question'),
+    reply('third answer'),
+  );
+  expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
+  expect(kept.wires[2]!.prompt).toContain('second question');
+  expect(kept.wires[2]!.prompt).toContain('synthetic evidence');
+  // No SDK call waits for this result; it is ordinary input here.
+  expect(kept.wires[2]!.nativeToolResults).toEqual([]);
+  // Raw evidence never outlives its turn.
+  expect(kept.read(3)).not.toContain('synthetic evidence');
+});
+
+test('an answer the app stopped can still look its evidence up', async () => {
+  const kept = await afterFirstTurn();
+  const stopped = conversationRequest([first], second.question);
+  await expect(
+    kept.send(stopped, failure('APPLE_MODEL_CANCELLED')),
+  ).rejects.toBeDefined();
+  const response = await kept.send(
+    {
+      messages: [
+        { role: 'system', content: 'Choose one tool.' },
+        { role: 'user', content: second.question },
+      ],
+      tools: [stopped.tools![0]!, { ...stopped.tools![0]!, name: 'other' }],
+      toolChoice: 'required',
+    },
+    lookup,
+  );
+  expect(response).toMatchObject({ toolCalls: [call] });
+  await kept.send(
+    withEvidence([first], second.question, response.toolCalls[0]!.id),
+    reply(second.answer),
+  );
+  expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
+});
+
+test('a streamed lookup is never shown as answer text', async () => {
+  const kept = await afterFirstTurn();
+  const texts = [
+    '{}',
+    '{"type":"look"}',
+    '{"type":"lookup","tool":"read_records"}',
+  ];
+  const shown = await kept.stream(
+    conversationRequest([first], second.question),
+    texts,
+    lookup,
+  );
+  expect(shown).toMatchObject([
+    { type: 'completed', response: { finishReason: 'tool_calls' } },
+  ]);
+  const answer = '{"type":"result","value":{"answerKind":"conversation"}}';
+  expect(
+    await kept.stream(
+      withEvidence([first], second.question, 'call-1'),
+      ['{"type":"res"}', answer],
+      reply(second.answer),
+    ),
+  ).toMatchObject([{ type: 'snapshot', text: answer }, { type: 'completed' }]);
+});
+
+test('evidence that overflows the session is read in a smaller one', async () => {
+  const kept = await afterFirstTurn();
+  const aside = { id: 'conversation-1', aside: true } as const;
+  const small = {
+    messages: [
+      { role: 'system' as const, content: 'Small task instructions.' },
+      { role: 'user' as const, content: second.question },
+    ],
+  };
+  kept.script(reply(''));
+  await kept.bridge
+    .generate(small, 'small', undefined, aside)
+    .catch(() => undefined);
+  // The changed instructions rebuild the session, now with the small task.
+  const change = { instructions: 'Changed synthetic instructions.' };
+  const request = conversationRequest([first], second.question, change);
+  await expect(
+    kept.send(request, failure('CONTEXT_LIMIT_EXCEEDED'), reply(second.answer)),
+  ).resolves.toMatchObject({ finishReason: 'complete' });
+  const [, , full, lean] = kept.wires;
+  expect(full!.kept!.base).toContain('Small task instructions.');
+  expect(lean!.kept!.base).not.toContain('Small task instructions.');
+  expect(lean!.kept!.session).not.toBe(full!.kept!.session);
+  expect(lean!.prompt).toBe(full!.prompt);
+});
+
+test('another conversation never reads this one', async () => {
+  const kept = await afterFirstTurn();
+  kept.select('conversation-2');
+  await kept.send(
+    conversationRequest([], 'unrelated question'),
+    reply('unrelated answer'),
+  );
+  kept.select('conversation-1');
+  await kept.send(
+    conversationRequest([first], second.question),
+    reply(second.answer),
+  );
+  expect(kept.sessions()).toEqual(['session-1', 'session-2', 'session-3']);
+  expect(kept.read(1)).not.toContain(first.answer);
+  expect(kept.read(2)).not.toContain('unrelated');
+});
+
+test('closing the conversation releases the native session', async () => {
+  const kept = await afterFirstTurn();
+  kept.bridge.releaseConversation!();
+  expect(kept.release).toHaveBeenCalledTimes(1);
+  await kept.send(
+    conversationRequest([first], second.question),
+    reply(second.answer),
+  );
+  expect(kept.sessions()).toEqual(['session-1', 'session-2']);
+});
+
+test('a request outside a live conversation is sent unchanged', async () => {
+  const kept = await afterFirstTurn();
+  const request = conversationRequest([first], second.question);
+  await kept.bridge.generate(request, 'replay');
+  expect(kept.plain).toHaveBeenCalledWith(request, 'replay', undefined);
+  expect(kept.wires).toHaveLength(1);
+});

@@ -1,0 +1,96 @@
+import type { LanguageModelRequest } from '@orot/model-runtime';
+import {
+  conversationRequest,
+  keptConversation,
+  reply,
+} from '../testSupport/keptConversationFixture';
+
+// Small requests of a turn, such as the template choice and the first reply.
+const choice: LanguageModelRequest = {
+  messages: [
+    { role: 'system', content: 'Choose one synthetic view.' },
+    { role: 'user', content: 'second question' },
+  ],
+  tools: [
+    {
+      name: 'choose_view',
+      description: 'Choose the view.',
+      inputSchema: {
+        type: 'object',
+        properties: { view: { type: 'string', enum: ['none', 'report'] } },
+        required: ['view'],
+        additionalProperties: false,
+      },
+    },
+  ],
+  toolChoice: 'required',
+};
+const saved = { question: 'first question', answer: 'first answer' };
+const aside = { id: 'conversation-1', aside: true } as const;
+
+async function answered() {
+  const kept = keptConversation();
+  await kept.open();
+  await kept.send(conversationRequest([], saved.question), reply(saved.answer));
+  return kept;
+}
+async function small(
+  kept: ReturnType<typeof keptConversation>,
+  output: Record<string, string>,
+  request = choice,
+  invocation: object = aside,
+) {
+  kept.script({ ...reply(''), structuredOutput: output });
+  return kept.bridge.generate(request, 'small', undefined, {
+    ...aside,
+    ...invocation,
+  });
+}
+
+test('the first turn asks beside the session, before one exists', async () => {
+  const kept = keptConversation();
+  await kept.open();
+  await kept.bridge.generate(choice, 'small', undefined, aside);
+  expect(kept.plain).toHaveBeenCalledTimes(1);
+  expect(kept.wires).toHaveLength(0);
+});
+
+test('later turns ask in the kept session without conversation text', async () => {
+  const kept = await answered();
+  const response = await small(kept, { view: 'report' });
+  expect(response).toMatchObject({
+    finishReason: 'tool_calls',
+    toolCalls: [{ name: 'choose_view', arguments: { view: 'report' } }],
+  });
+  expect(kept.sessions()).toEqual(['session-1', 'session-1']);
+  expect(kept.read(1)).not.toContain(saved.answer);
+  // It leaves the conversation able to continue.
+  await kept.send(
+    conversationRequest([saved], 'second question'),
+    reply('second answer'),
+  );
+  expect(kept.sessions().at(-1)).toBe('session-1');
+});
+
+test('a rebuilt session reads known small instructions once', async () => {
+  const kept = await answered();
+  await small(kept, { view: 'none' });
+  await kept.send(conversationRequest([], 'changed'), reply('changed answer'));
+  await small(kept, { view: 'none' });
+  expect(kept.wires[1]!.prompt).toContain('Choose one synthetic view.');
+  expect(kept.wires[2]!.kept!.base).toContain('Choose one synthetic view.');
+  expect(kept.wires[3]!.prompt).not.toContain('Choose one synthetic view.');
+  expect(kept.wires[3]!.prompt).toContain('separate task 1');
+});
+
+test('a review can return only the replies its caller accepts', async () => {
+  const kept = await answered();
+  const review = { messages: choice.messages };
+  const response = await small(kept, { reply: 'DENY' }, review, {
+    expectedReplies: ['ALLOW', 'DENY'],
+  });
+  expect(response).toMatchObject({ text: 'DENY', finishReason: 'complete' });
+  expect(kept.wires[1]!.schema).toMatchObject({
+    properties: [{ schema: { kind: 'enum', values: ['ALLOW', 'DENY'] } }],
+  });
+});
