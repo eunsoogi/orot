@@ -40,12 +40,12 @@ export function parseQualityArguments(args) {
       throw new Error('Use --platform all or --platform linux');
     }
   }
-  return { platform, surface, affected, remaining };
+  return { platform, surface, remaining, ...(affected ? { affected } : {}) };
 }
 
 export function parsePlatformArgument(args) {
   // Setup installs one runner toolchain; lint-only surface selection must not narrow its pins.
-  const { platform, surface, affected, remaining } = parseQualityArguments(args);
+  const { platform, surface, remaining, affected } = parseQualityArguments(args);
   if (surface) throw new Error('--surface is available only for a lint invocation');
   if (affected) throw new Error('--affected is available only for a lint or format check');
   return { platform, remaining };
