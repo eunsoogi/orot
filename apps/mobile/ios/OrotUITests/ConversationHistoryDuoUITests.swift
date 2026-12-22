@@ -38,8 +38,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         XCTAssertTrue(savedAnalysis.label.contains("다시 살펴봐요"), savedAnalysis.debugDescription)
         XCTAssertTrue(page.frame.contains(savedAnalysis.frame), app.debugDescription)
         savedAnalysis.tap()
-        NavigationUITestConditions.route(app, markers: ["disease-hypotheses-screen"])
-        XCTAssertFalse(node(app, "disease-hypotheses-generate").exists)
+        NavigationUITestConditions.route(app, markers: ["summary-history-screen"])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
 

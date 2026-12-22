@@ -1,3 +1,4 @@
+import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import {
   providerSuccess,
   type LanguageModelRequest,
@@ -8,8 +9,8 @@ import {
 } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
-import { runDiseaseHypothesisAnalysis } from '../task';
-import { hypothesis, workflowOptions } from '../testSupport/taskTestSupport';
+import { ragConversationTask } from '../task';
+import { fixture as conversationFixture } from '../testSupport/conversationEnvelopeFixtures';
 
 test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
   'keeps one native evidence receipt with exact protected binding: %s',
@@ -17,14 +18,16 @@ test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
     const fixture = await visitHealthFixture();
     const controller = new AbortController();
     try {
-      const options = workflowOptions();
+      const options = conversationFixture().options.workflow;
       const registry = new LocalEvidenceReferenceRegistry();
-      const tool = createHealthContextTool(fixture.read, registry, 'disease');
+      const tool = createHealthContextTool(fixture.read, registry, 'rag');
       const requests: LanguageModelRequest[] = [];
       let evidenceId: string | undefined;
-      const result = await runDiseaseHypothesisAnalysis(
+      const result = await runMultiAgentWorkflow(
         {
           ...options,
+          task: ragConversationTask,
+          request: '심박수 기록을 알려 주세요',
           initialEvidence: { items: [], coverage: [], conflicts: [] },
           execution: {
             ...options.execution,
@@ -61,7 +64,8 @@ test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
               const output = {
                 type: 'result',
                 value: {
-                  hypotheses: [hypothesis({ supportingEvidence: [id] })],
+                  answerKind: 'grounded',
+                  answer: '기록된 측정값을 확인했어요.',
                 },
                 citations: [id],
               };
@@ -93,15 +97,11 @@ test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
           revalidateEvidence: (references, signal) =>
             registry.revalidateEvidence(references, signal),
         },
-        undefined,
         { signal: controller.signal },
-        item => registry.resolve(item),
       );
-      if (result.status !== 'workflow')
-        throw new Error('Expected workflow result');
       if (mode === 'cancelled' || mode === 'stale') {
         expect(requests).toHaveLength(1);
-        expect(result.result.status).toBe(
+        expect(result.status).toBe(
           mode === 'cancelled' ? 'cancelled' : 'stale_evidence',
         );
         return;
@@ -122,11 +122,11 @@ test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
         JSON.stringify(resumed).match(/meanOfRecordedDailyMeans/g),
       ).toHaveLength(1);
       if (mode === 'foreign') {
-        expect(result.result.status).toBe('invalid_output');
+        expect(result.status).toBe('invalid_output');
       } else {
-        expect(result.result.status).toBe('result');
-        if (result.result.status === 'result') {
-          const [citation] = result.result.citations;
+        expect(result.status).toBe('result');
+        if (result.status === 'result') {
+          const [citation] = result.citations;
           expect(citation?.evidenceId).toBe(evidenceId);
           expect(registry.resolve(citation!)?.locator).toMatchObject({
             kind: 'health_context_period',

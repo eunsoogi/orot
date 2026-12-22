@@ -2,17 +2,13 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
-import { createAiFeatureServices } from '../featureServices';
+import { createConversationArtifactTool } from '../conversationArtifactTool';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { appendEarlierSummary } from '../testSupport/appendEarlierSummary';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
-import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
-import {
-  apple,
-  consent,
-  localData,
-  selectionStore,
-} from '../testSupport/featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
-test('Disease Possibility stores a generated conversation parent', async () => {
+test('an earlier saved possibility keeps its generated conversation parent and goes with it', async () => {
   await withMigratedDatabase(async connection => {
     const conversations = createConversationArtifactStorage(
       connection.database,
@@ -36,7 +32,7 @@ test('Disease Possibility stores a generated conversation parent', async () => {
     const storage = createSymptomSummaryStorage(connection.database);
     const data = Object.assign(localData([]).data, {
       conversationArtifactDiscovery: async (
-        registry: import('../evidenceRegistry').LocalEvidenceReferenceRegistry,
+        registry: LocalEvidenceReferenceRegistry,
       ) =>
         createConversationArtifactDiscovery({
           database: connection.database,
@@ -45,70 +41,35 @@ test('Disease Possibility stores a generated conversation parent', async () => {
           registry,
         }),
     });
-    const runner = jest.fn(
-      async (options: Parameters<typeof runDiseaseHypothesisAnalysis>[0]) => {
-        expect(options.execution.allowedScope.sourceKinds).toContain(
-          'generated_artifact',
-        );
-        expect(options.execution.consentScope?.dataCategories).toContain(
-          'generated_artifacts',
-        );
-        const tool = options.tools.find(
-          item => item.id === 'local-conversation-artifacts',
-        )!;
-        const batch = await tool.search({
-          operationRunId: options.execution.operationRunId,
-          operationKey: 'search',
-          input: { query: 'Synthetic' },
-          allowedScope: { sourceKinds: ['generated_artifact'] },
-          resultLimit: 1,
-          maxPayloadBytes: 20000,
-          signal: new AbortController().signal,
-        });
-        if ('status' in batch || !batch.items[0])
-          throw new Error('Missing parent');
-        const citation = referenceOnly(batch.items[0]);
-        return {
-          status: 'workflow',
-          result: {
-            status: 'result',
-            value: {
-              hypotheses: [
-                {
-                  title: 'Earlier result',
-                  summary: 'A previous AI answer.',
-                  uncertainty: 'Unknown',
-                  missingData: [],
-                  supportingEvidence: [citation],
-                  contraryEvidence: [],
-                },
-              ],
-            },
-            checkpoint: { evidenceReferences: [citation] },
-          },
-        } as never;
-      },
-    );
-    const services = createAiFeatureServices(consent, {
-      selectedAi: {
-        selectionStore: selectionStore({
-          providerId: apple.provider.id,
-          modelId: apple.modelId,
-        }),
-        loadAppleOption: async () => apple,
-      },
-      loadLocalData: async () => data,
-      summaryStorage: async () => storage,
-      diseaseRunner: runner,
+    const registry = new LocalEvidenceReferenceRegistry();
+    const batch = await createConversationArtifactTool(data, registry).search({
+      operationRunId: 'run',
+      operationKey: 'search',
+      input: { query: 'Synthetic' },
+      allowedScope: { sourceKinds: ['generated_artifact'] },
+      resultLimit: 1,
+      maxPayloadBytes: 20000,
+      signal: new AbortController().signal,
     });
-    const outcome = await services.generateDiseaseHypotheses();
-    if (outcome.status !== 'workflow' || outcome.result.status !== 'result')
-      throw new Error('No result');
-    expect(outcome.result.value.savedSummary?.status).toBe('saved');
-    const savedId =
-      outcome.result.value.savedSummary!.status === 'saved'
-        ? outcome.result.value.savedSummary!.id
-        : '';
+    if ('status' in batch || !batch.items[0]) throw new Error('Missing parent');
+    const { id: savedId } = await appendEarlierSummary({
+      storage,
+      registry,
+      id: 'earlier',
+      createdAt: '2026-10-06T00:00:00.000Z',
+      analysis: {
+        hypotheses: [
+          {
+            title: 'Earlier result',
+            summary: 'A previous AI answer.',
+            uncertainty: 'Unknown',
+            missingData: [],
+            supportingEvidence: [referenceOnly(batch.items[0])],
+            contraryEvidence: [],
+          },
+        ],
+      },
+    });
     const saved = await storage.read(savedId);
     expect(saved?.sources).toEqual([
       expect.objectContaining({
