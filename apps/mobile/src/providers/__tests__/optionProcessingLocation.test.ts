@@ -70,8 +70,6 @@ const explainedSites: Readonly<Record<string, number>> = {
   'aiFeatures/integration/conversationModelPhotoInput.ts': 1,
   // Forwards `result.option.privacyBoundary` of the resolved selection.
   'aiFeatures/integration/nextVisitQuestionsRoutePresentation.ts': 1,
-  // Forwards `selected.option.privacyBoundary` to the selected-file disclosure check.
-  'aiFeatures/integration/sendConversationSelectedFile.ts': 1,
   // A consented voice transport, not a language model option. A call's save path is always remote.
   'voiceConversation/runLiveStoredSave.ts': 1,
   'voiceSettings/useVoiceConsentSave.ts': 1,

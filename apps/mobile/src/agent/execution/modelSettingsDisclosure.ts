@@ -44,7 +44,12 @@ export function disclosureFor(
     copy.push(t('ragConversation.photo.imageSettingsConsent', displayTarget));
   if (selectedFile)
     copy.push(
-      t('ragConversation.file.settingsConsentDisclosure', displayTarget),
+      t(
+        selectedFile === 'original'
+          ? 'ragConversation.file.settingsConsentDisclosure'
+          : 'ragConversation.file.settingsConsentTextDisclosure',
+        displayTarget,
+      ),
     );
   const jointWeb = slot === 'conversation' && remote && search?.web;
   if (jointWeb) {

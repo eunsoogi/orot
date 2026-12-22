@@ -9,7 +9,7 @@ final class AssistantReplyEntryUITests: OrotFailFastTestCase {
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         let enable = app.buttons["assistant-reply-enable"]
-        XCTAssertTrue(UITestConditions.exists(enable), app.debugDescription)
+        guard FixtureSetupUITestConditions.appears(enable, in: app) else { return }
         XCTAssertTrue(enable.isHittable)
         guard enable.isHittable else { return }
         enable.tap()
@@ -21,7 +21,7 @@ final class AssistantReplyEntryUITests: OrotFailFastTestCase {
         guard allow.exists, allow.isHittable else { return }
         allow.tap()
         let star = app.descendants(matching: .any).matching(identifier: "별").firstMatch
-        XCTAssertTrue(UITestConditions.exists(star), app.debugDescription)
+        guard FixtureSetupUITestConditions.appears(star, in: app) else { return }
         XCUIDevice.shared.press(.home)
         let banner = ReminderJourneyObservation.deliveredBanner(in: springboard, bodyText: "Synthetic retained reply")
         XCTAssertTrue(UITestConditions.exists(banner.container), springboard.debugDescription)

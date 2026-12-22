@@ -3,14 +3,11 @@ import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/e
 import type { RagConversationObserver } from './conversationObserver';
 
 type Attachment = NonNullable<RagConversationObserver['selectedLocalFile']>;
-type ModelWitness = {
-  isCurrent(): boolean;
-  subscribe(listener: () => void): () => void;
-};
 type Citation = {
   readonly isPdf: boolean;
   readonly current: () => boolean;
-  readonly subscribe: ModelWitness['subscribe'];
+  readonly subscribe: Attachment['route']['subscribe'];
+  /** Resolves empty when the file has no text that can be shown. */
   readonly open: (
     signal: AbortSignal,
     viewCurrent: () => boolean,
@@ -29,12 +26,11 @@ export function attachLocalFileCitation(input: {
   readonly references: readonly EvidenceReference[];
   readonly registry: Pick<LocalEvidenceReferenceRegistry, 'resolve'>;
   readonly file: Attachment;
-  readonly model?: ModelWitness;
 }) {
-  const { outcome, references, registry, file, model } = input;
+  const { outcome, references, registry, file } = input;
+  const { route } = file;
   const protectedCurrent = file.citationProtection;
-  if (!protectedCurrent || !model?.isCurrent() || references.length === 0)
-    return;
+  if (!protectedCurrent || !route.current() || references.length === 0) return;
   const exact = references.every(reference => {
     const original = registry.resolve(reference);
     return (
@@ -52,12 +48,11 @@ export function attachLocalFileCitation(input: {
   if (!exact) return;
   const sections = file.sections;
   pending.set(outcome, {
-    isPdf: sections.some(section => section.pageNumber !== undefined),
-    current: model.isCurrent,
-    subscribe: model.subscribe,
+    isPdf: file.mediaType === 'application/pdf',
+    current: route.current,
+    subscribe: route.subscribe,
     async open(signal, viewCurrent) {
-      const current = () =>
-        !signal.aborted && viewCurrent() && model.isCurrent();
+      const current = () => !signal.aborted && viewCurrent() && route.current();
       return current() && (await protectedCurrent(current)) && current()
         ? sections
         : undefined;

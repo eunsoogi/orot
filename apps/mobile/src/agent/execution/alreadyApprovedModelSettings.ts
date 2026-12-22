@@ -4,8 +4,8 @@ import {
   directPhotoPermission,
 } from './directPhotoConsentScope';
 import {
-  canDiscloseSelectedFile,
-  selectedFilePermission,
+  disclosedFileTransfer,
+  isSelectedFilePurpose,
 } from './selectedFileConsentScope';
 import { t } from '../../i18n';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
@@ -79,10 +79,10 @@ export async function alreadyApprovedModelSettings(input: {
   const photoCapable =
     slot === 'conversation' && canDiscloseDirectPhoto(option);
   const requiresPhoto = photoCapable && photoDisclosed === true;
-  const selectedFileCapable =
-    slot === 'conversation' && canDiscloseSelectedFile(option);
-  const requiresSelectedFile =
-    selectedFileCapable && selectedFileDisclosed === true;
+  const requiredFileTransfer =
+    slot === 'conversation' && selectedFileDisclosed
+      ? disclosedFileTransfer(option)
+      : undefined;
   const domains: ReadonlyArray<
     readonly [
       SettingsConsentDomain,
@@ -104,7 +104,7 @@ export async function alreadyApprovedModelSettings(input: {
             settingsPermissionsForFeature(slot, selected.providerId, {
               directPhoto: requiresPhoto,
               mealRecords: input.mealRecords === true,
-              selectedFile: requiresSelectedFile,
+              selectedFile: requiredFileTransfer,
             }),
           ] as const,
         ]
@@ -181,7 +181,14 @@ export async function alreadyApprovedModelSettings(input: {
         // the original durable rows individually, including the image purpose.
         const comparable =
           row?.permissions.filter(
-            p => domain !== 'model' || !analysisPhotoUse(p.purpose),
+            p =>
+              domain !== 'model' ||
+              (!analysisPhotoUse(p.purpose) &&
+                // A caller that did not review files neither uses nor revokes
+                // the stored file permission. A review does compare it, so the
+                // retired policy asks once again.
+                (selectedFileDisclosed !== undefined ||
+                  !isSelectedFilePurpose(p.purpose))),
           ) ?? [];
         if (
           !matching ||
@@ -190,28 +197,13 @@ export async function alreadyApprovedModelSettings(input: {
             isCatalogDomainPermission(slot, domain, permission, providerId),
           ) ||
           (!exactSet(comparable, expected) &&
-            // Same-owner quick reopen may reuse an existing photo or file grant
-            // when the caller did not explicitly revoke that scope.
+            // Same-owner quick reopen may reuse an existing photo grant when
+            // the caller did not explicitly revoke that scope.
             !(
               domain === 'model' &&
-              ((photoCapable &&
-                !requiresPhoto &&
-                exactSet(comparable, [...expected, directPhotoPermission])) ||
-                (selectedFileCapable &&
-                  selectedFileDisclosed === undefined &&
-                  exactSet(comparable, [
-                    ...expected,
-                    selectedFilePermission,
-                  ])) ||
-                (photoCapable &&
-                  !requiresPhoto &&
-                  selectedFileCapable &&
-                  selectedFileDisclosed === undefined &&
-                  exactSet(comparable, [
-                    ...expected,
-                    directPhotoPermission,
-                    selectedFilePermission,
-                  ])))
+              photoCapable &&
+              !requiresPhoto &&
+              exactSet(comparable, [...expected, directPhotoPermission])
             ))
         )
           return false;
