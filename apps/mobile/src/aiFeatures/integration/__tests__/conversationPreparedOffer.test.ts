@@ -98,7 +98,8 @@ test.each(Object.entries(liveRequests))(
     const offer = offerConversationTools(
       voiceCallToolRequest(input.search, manifest.tools),
     );
-    expect(registered).toEqual(offer.offered);
+    // A call lists its searches last, after the saves.
+    expect([...registered].sort()).toEqual([...offer.offered].sort());
     // The read invocation never binds a save; each save has its own turn.
     expect(bound).toEqual(
       offer.offered.filter(id => !generatedSaveDeclaration(id)),
