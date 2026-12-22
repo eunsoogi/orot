@@ -291,7 +291,7 @@ GitHub가 제공하는 임시 macOS 러너에서는 checkout 직후, 도구 설�
 - 끝나지 않는 XCTest는 작업 시작 후 17분에 `SIGINT`로 멈춥니다. Xcode가 결과 묶음을 저장할 시간을 주며, 멈춘 실행은 종료 코드와 관계없이 124로 실패합니다.
 - 시간 초과와 취소는 통과로 처리하지 않습니다. 취소 신호가 명령까지 전달되도록 workflow에서는 `exec`로 실행합니다.
 - 테스트 단계가 실패하거나 취소되면 첨부 추출과 Simulator 정리보다 먼저 로그, 단계별 시간, 결과 묶음을 `*-unfinished-*` artifact로 올립니다. 러너가 멈칫하면 뒤 단계가 남은 시간을 모두 쓸 수 있기 때문입니다.
-- Focused 테스트 작업(`ios-focused.yml`의 `execution`)은 checkout 직후부터 `ios-progress-evidence`를 GitHub Actions의 `background` 스텝으로 실행합니다. 작업 시작 후 5분, 10분, 15분에 단계별 시간, 로그 끝부분, 메모리·디스크·부하, 상위 프로세스 이름과 사용량, 앱 설치 기록, Simulator 상태를 작은 artifact로 올립니다. 명령 인자, 환경 변수, 결과 묶음은 넣지 않습니다. 테스트는 앞에서 그대로 실행되므로 종료 코드가 바로 판정에 쓰이고, 기록이나 업로드 실패는 판정을 바꾸지 않습니다. GitHub는 composite action 안의 `background`를 허용하지 않으므로 cohort 작업에는 아직 적용하지 않았습니다.
+- Focused 테스트 작업(`ios-focused.yml`의 `execution`)은 호스트 준비 스텝 직후부터 `ios-progress-evidence`를 GitHub Actions의 `background` 스텝으로 실행합니다. 작업 시작 후 5분, 10분, 15분에 단계별 시간, 로그 끝부분, 메모리·디스크·부하, 상위 프로세스 이름과 사용량, 앱 설치 기록, Simulator 상태를 작은 artifact로 올립니다. 명령 인자, 환경 변수, 결과 묶음은 넣지 않습니다. 테스트는 앞에서 그대로 실행되므로 종료 코드가 바로 판정에 쓰이고, 기록이나 업로드 실패는 판정을 바꾸지 않도록 기록 스텝에만 `continue-on-error`를 둡니다. GitHub는 composite action 안의 `background`를 허용하지 않으므로 cohort 작업에는 아직 적용하지 않았습니다.
 - 단계별 시작·종료와 중단을 시작한 시각은 `stages.jsonl`에 바로 기록합니다. `stage-times.json`과 실행 요약은 checkout, 설정, 빌드, 패키징, 다운로드, Simulator 부팅, 앱 준비, 각 테스트의 시간과 끝나지 않은 테스트 이름을 보여 줍니다.
 - 빌드 작업은 대상별 시간을 확인할 수 있는 Xcode 빌드 기록(`*.xcactivitylog`)도 보존합니다.
 

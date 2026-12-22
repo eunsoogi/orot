@@ -54,7 +54,9 @@ test('log tails keep the last actions and drop arguments, settings and credentia
 });
 
 test('process samples contain executable names and usage without arguments or paths', () => {
-  const real = execFileSync('ps', ['-Aceo', 'pcpu,rss,comm'], { encoding: 'utf8' });
+  // Linux `comm` is already the bare name, and its `ps` rejects `-c` together with `-o`.
+  const selection = process.platform === 'darwin' ? '-Aceo' : '-Aeo';
+  const real = execFileSync('ps', [selection, 'pcpu,rss,comm'], { encoding: 'utf8' });
   const processes = parseProcesses(real);
   assert.ok(processes.count > 1);
   assert.ok(processes.byCpu.length <= 12 && processes.byMemory.length <= 12);
@@ -168,7 +170,7 @@ test('the recorder ends on the signal that a workflow cancel step sends', async 
   assert.ok(readFileSync(join(directory, 'progress-samples.jsonl'), 'utf8').includes('"index":0'));
 });
 
-test('only observation runs in the background, from the first step after checkout', () => {
+test('only observation runs in the background, directly after host bootstrap', () => {
   const { steps } = workflow('.github/workflows/ios-focused.yml').jobs.execution;
   const index = steps.findIndex((step) => step.uses?.endsWith('/ios-progress-evidence'));
   assert.match(steps[index - 1].uses, /ios-host-bootstrap$/);
@@ -179,8 +181,12 @@ test('only observation runs in the background, from the first step after checkou
   );
   assert.deepEqual(steps.at(-1), { cancel: steps[index].id });
   // Test steps stay in the foreground without an exemption, so their exit status decides the job.
-  // Only the observing action itself tolerates a failed recording or upload.
-  for (const step of steps) assert.equal(step['continue-on-error'], undefined);
+  // GitHub fails the job at the implicit `wait-all` for a failed background step without this exemption.
+  assert.deepEqual(
+    steps.filter((step) => 'continue-on-error' in step),
+    [steps[index]],
+  );
+  assert.equal(steps[index]['continue-on-error'], true);
 
   const action = workflow('.github/actions/ios-progress-evidence/action.yml').runs.steps;
   const commands = action.flatMap((step) => step.run ?? []);

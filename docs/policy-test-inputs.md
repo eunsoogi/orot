@@ -97,6 +97,7 @@
 | `scripts/ci/tests/ios-focused-runtime-evidence.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-focused-selection-cli.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-focused-selection.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-focused-step-forms.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-form-reveal-contract.test.mjs` | `apps/mobile/ios/OrotUITests/FormUITestConditions.swift` |
 | `scripts/ci/tests/ios-generated-output-path-exclusion.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-health-cohort-budget.test.mjs` | `tools` |
