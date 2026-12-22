@@ -59,7 +59,6 @@ const featureResultModules = [
   mobile + 'agent/encounter/extraction.ts',
   runtime + 'recap/extract.ts',
   integration + 'sendConversationPhotoImage.ts',
-  integration + 'sendConversationSelectedFile.ts',
   integration + 'dailyReportModel.ts',
 ];
 

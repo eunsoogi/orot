@@ -20,9 +20,9 @@ final class DiseaseHypothesesDuoUITests: OrotFailFastTestCase {
             UITestConditions.terminateStandaloneApp(app)
         }
 
-        XCTAssertTrue(UITestConditions.exists(node(app, "summary-visual-picker")))
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "summary-visual-picker"), in: app))
         node(app, "summary-visual-save").tap()
-        XCTAssertTrue(UITestConditions.exists(node(app, "summary-visual-save-saved")))
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "summary-visual-save-saved"), in: app))
         node(app, "summary-visual-open").tap()
         NavigationUITestConditions.route(app, markers: ["summary-history-screen"])
 

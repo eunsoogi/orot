@@ -7,6 +7,7 @@ import { createConversationMediaToolSource } from '../conversationMediaToolSourc
 import { offerDailyReportTools } from '../dailyReportToolOffer';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createHealthPatternToolSource } from '../healthPatternSharedTools';
+import { selectedSourceTools } from '../selectedSourceTools';
 import { prepareTextOffer } from './conversationPreparedOffer';
 import {
   composer,
@@ -64,6 +65,21 @@ const model = ({ toolCalling = true, remote: cloud = false }: ListedFor) => {
     },
   };
 };
+
+/** A question with one attachment. Its own content is all it may read. */
+const attached =
+  (attachment: object) =>
+  async (request: ListedFor = {}) =>
+    listed(
+      await selectedSourceTools({
+        attachment: { isCurrent: () => true, ...attachment } as never,
+        selected: model(request),
+        data: textData(),
+        registry: new LocalEvidenceReferenceRegistry(),
+        protectedCurrent: async () => true,
+        signal,
+      }),
+    );
 
 /** A text request whose owners are the selected model's own, with what the
  * Conversation service passes for an ordinary request. */
@@ -144,7 +160,7 @@ export const featureToolLists: Record<
     recording('recording-candidates', toolCalling),
   'recording recap': async ({ toolCalling = true } = {}) =>
     recording('recording-recap', toolCalling),
-  'photo or file turn': async (request = {}) => {
+  'photo turn': async (request = {}) => {
     const step = await createConversationMediaToolSource({
       loadLocalData: async () => textData(),
       registry: new LocalEvidenceReferenceRegistry(),
@@ -156,4 +172,8 @@ export const featureToolLists: Record<
     });
     return step ? listed(step) : [];
   },
+  'attached file question': attached({ sections: [] }),
+  'attached recording question': attached({ sourceId: scope.sourceIds[0]! }),
+  'attached saved material question': attached({ read: noIO }),
+  'attached health records question': attached({ records: [] }),
 };

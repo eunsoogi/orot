@@ -9,6 +9,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         app.launchArguments = ["-OROT_TEST_SCENARIO", "ai-feature-visit-questions", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
+        try RoutesAppearanceUITestConditions.prepare(app) // A fresh install still shows first-run onboarding.
 
         XCTAssertTrue(UITestConditions.exists(node(app, "rag-conversation-screen")))
         NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")

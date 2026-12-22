@@ -82,6 +82,40 @@ final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     }
 }
 
+/// What one consumed file hands to the bridge. A cancelled read hands over nothing.
+enum ConversationFilePayload {
+    typealias Extracted = Result<MedicalDocumentExtraction, Error>
+
+    /// Text that is unreadable or over the limit is left out. It never withholds the original.
+    static func original(
+        _ bytes: Data, mediaType: String, contentHash: String, extracted: Extracted,
+    ) throws -> [String: Any] {
+        if case let .failure(error) = extracted, error is CancellationError {
+            throw error
+        }
+        var payload: [String: Any] = ["base64": bytes.base64EncodedString(), "contentHash": contentHash]
+        if mediaType == "text/plain" {
+            guard let utf8Text = String(data: bytes, encoding: .utf8), !utf8Text.isEmpty else {
+                throw ConversationFileValidation.Failure.invalidContent
+            }
+            payload["utf8Text"] = utf8Text
+        }
+        payload["sections"] = (try? extracted.get()).map(sections)
+        return payload
+    }
+
+    static func text(_ extracted: Extracted) throws -> [String: Any] {
+        let extraction = try extracted.get()
+        return ["contentHash": extraction.contentHash, "sections": sections(extraction)]
+    }
+
+    private static func sections(_ extraction: MedicalDocumentExtraction) -> [[String: Any]] {
+        extraction.sections.map { section in
+            section.pageNumber.map { ["text": section.text, "pageNumber": $0] } ?? ["text": section.text]
+        }
+    }
+}
+
 /// One worker owns the staged file until PDFKit/Vision cooperatively settles.
 /// A cancelled worker retains the slot but can never republish its contents.
 @MainActor
