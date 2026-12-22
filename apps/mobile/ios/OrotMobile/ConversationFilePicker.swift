@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 @MainActor
 final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     enum Outcome {
-        case selected(ConversationFileDraft.Receipt)
+        /// The name is display metadata. It is not part of the receipt that a later read must match.
+        case selected(ConversationFileDraft.Receipt, name: String)
         case cancelled
         case rejected(ConversationFileValidation.Failure)
     }
@@ -66,13 +67,16 @@ final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
             let scope = ConversationLocalFile(url: url) { draft.isPending(id) }
             let result: Outcome
             do {
-                result = try .selected(draft.stage(id, extension: url.pathExtension, mediaType: mime, scope: scope))
+                result = try .selected(
+                    draft.stage(id, extension: url.pathExtension, mediaType: mime, scope: scope),
+                    name: url.lastPathComponent,
+                )
             } catch {
                 result = .rejected(error as? ConversationFileValidation.Failure ?? .unavailable)
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { draft.remove(id); return }
-                if case let .selected(receipt) = result, draft.receipt != receipt {
+                if case let .selected(receipt, _) = result, draft.receipt != receipt {
                     finish(.cancelled)
                 } else {
                     finish(result)

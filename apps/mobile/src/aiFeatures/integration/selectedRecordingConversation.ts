@@ -205,6 +205,7 @@ async function runSelectedRecordingConversation(
     retention,
     protectedCurrent,
     getArchived,
+    Boolean(file),
   );
   if (
     file &&

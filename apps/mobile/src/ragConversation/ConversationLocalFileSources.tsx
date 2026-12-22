@@ -14,6 +14,7 @@ import {
   PersonalSourceSheetStatus,
 } from '../aiFeatures/integration/PersonalSourceSheet';
 import { t } from '../i18n';
+import { attachedFileLabel } from './conversationAttachedFile';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import {
   ConversationCitationStrip,
@@ -31,18 +32,15 @@ type Slot = {
 };
 type Panel = { slot: Slot; sections?: Sections; unavailable?: true };
 
-/** Shared source pill/sheet, backed only by the exact live attachment owner. */
+/** Shared source pill/sheet, backed by the live attachment, or by nothing but
+ * its name once the turn is reloaded. */
 export function ConversationLocalFileSources({ source }: { source: Citation }) {
   const scope = useContext(DailyReportSourceSheetScope);
   const owner = scope?.owner;
   const route = owner?.route;
   const active = useRef<Slot | undefined>(undefined);
   const [panel, setPanel] = useState<Panel>();
-  const label = t(
-    source.isPdf
-      ? 'ragConversation.file.pdfLabel'
-      : 'ragConversation.file.textLabel',
-  );
+  const label = attachedFileLabel(source);
 
   const retire = useCallback((slot = active.current) => {
     if (!slot || active.current !== slot) return;

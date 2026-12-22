@@ -1,4 +1,5 @@
 import { NativeModules } from 'react-native';
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import {
   SETTINGS_CONSENT_CATALOG_VERSION,
   settingsPermissionsForFeature,
@@ -9,6 +10,8 @@ import { settingsConsentRecipient } from '../../../agent/execution/settingsConse
 import * as protection from '../../../encounterReview/localEncounterProtection';
 import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
+import type { ConversationSessionOptions } from '../../../ragConversation/conversationSessionTypes';
+import { currentConversationMessages } from '../../../ragConversation/currentConversationMessages';
 import { dispatchConversationFileSend } from '../../../ragConversation/dispatchConversationFileSend';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -29,6 +32,7 @@ export const syntheticFiles = {
       id: 'private-receipt-pdf',
       mediaType: 'application/pdf',
       byteCount: 9,
+      name: 'Synthetic lab results.pdf',
     },
     base64: 'JVBERi0xLjQK',
     sections: [{ text: fileTurnText, pageNumber: 1 }],
@@ -38,6 +42,7 @@ export const syntheticFiles = {
       id: 'private-receipt-txt',
       mediaType: 'text/plain',
       byteCount: fileTurnText.length,
+      name: 'Synthetic lab note.txt',
     },
     base64: 'U3ludGhldGljIG5vdGU6IGV4YWN0bHkgMzcgaXRlbXMu',
     sections: [{ text: fileTurnText }],
@@ -57,9 +62,13 @@ export function selectedFileTurn(
     contextWindowTokens?: number;
     /** Overrides where the model runs, without changing what it declares. */
     remoteProcessing?: boolean;
-    retention?: NonNullable<
-      Parameters<typeof createConversationSessions>[0]
-    >['retention'];
+    retention?: ConversationSessionOptions['retention'];
+    /** The app's own session options, bound to the model of this turn. */
+    sessionOptions?: (
+      selected: Extract<SelectedAiResolution, { status: 'ready' }>,
+    ) => ConversationSessionOptions;
+    /** The existing check for every request that is not a file transfer. */
+    authorize?: ExecutionConsentPort['authorize'];
   } = {},
 ) {
   const model = syntheticFileModel(kind, hooks);
@@ -150,10 +159,11 @@ export function selectedFileTurn(
   NativeModules.ConversationFilePickerModule = native;
   const stage = (file: SyntheticFile, sections?: 'none') => {
     const { receipt, base64, sections: text } = syntheticFiles[file];
-    const { id: receiptId, ...metadata } = receipt;
+    const { id: receiptId, mediaType, byteCount } = receipt;
     const row = {
       receiptId,
-      ...metadata,
+      mediaType,
+      byteCount,
       contentHash: 'sha256:' + 'a'.repeat(64),
       ...(sections === 'none' ? {} : { sections: text }),
     };
@@ -171,7 +181,7 @@ export function selectedFileTurn(
   };
 
   const service = createRagConversationService({
-    consent: { authorize: async () => 'authorized' },
+    consent: { authorize: hooks.authorize ?? (async () => 'authorized') },
     queryConsent: { authorize: async () => 'authorized' },
     externalEvidence: { search: jest.fn() },
     registry: new LocalEvidenceReferenceRegistry(),
@@ -180,7 +190,8 @@ export function selectedFileTurn(
     selectedAi: async () => selected,
   });
   const store = createConversationSessions(
-    hooks.retention ? { retention: hooks.retention } : {},
+    hooks.sessionOptions?.(selected) ??
+      (hooks.retention ? { retention: hooks.retention } : {}),
   );
   const id = store.getSnapshot().activeId;
   const onConsumed = jest.fn();
@@ -201,10 +212,11 @@ export function selectedFileTurn(
       sections?: 'none',
     ) {
       const receipt = stage(file, sections);
-      store.setDraft(id, question);
+      const { activeId } = store.getSnapshot();
+      store.setDraft(activeId, question);
       return dispatchConversationFileSend({
         store,
-        id,
+        id: activeId,
         receipt,
         draftKey: 'draft',
         selectedLabel: 'File',
@@ -224,9 +236,9 @@ export function selectedFileTurn(
       });
     },
     /** The person's last answer row, as the transcript shows it. */
-    lastRow: () => {
-      const session = store.getSnapshot().sessions[0]!;
-      return session.currentDisplayMessages?.at(-1);
-    },
+    lastRow: () =>
+      currentConversationMessages(
+        store.getSnapshot().sessions.find(item => item.id === id)!,
+      ).at(-1),
   };
 }

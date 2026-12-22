@@ -281,7 +281,19 @@ what is sent. Where the model runs is not consulted.
 - The consent is checked before the file is read and again before every request.
   Withdrawing it stops the next request of a running turn. A model on the device
   needs no transfer consent.
-- The turn is shown but not stored, whichever model answers it.
+- An answered turn is saved like a typed one, whichever model answers it. The
+  saved turn holds the question as shown, the answer, the model that answered,
+  the file's name and kind, and whether the answer cited the file. The original,
+  its extracted text, its content hash and its receipt are never stored, and the
+  name is never sent to a model.
+- A question that fails, is stopped or is refused leaves no request, answer or
+  retry entry. Its request row is written together with the answer.
+- A later question sends the saved question and answer as history through the
+  same consent check as any other saved turn. It never sends the file again.
+- After the conversation is loaded again, the file stays listed as the source
+  under its name, and opening it says that its text cannot be shown.
+- `savedFileConversation.sqlite.test.ts` and `savedFileHistory.sqlite.test.ts` check
+  what is saved, reopened, sent as history and deleted with each kind of model.
 
 ### Tools in photo turns
 

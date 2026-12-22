@@ -152,6 +152,12 @@ export const styles = StyleSheet.create({
     lineHeight: appLineHeights.subhead,
   },
   userText: { color: appColors.onPrimary },
+  attachedFile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.tight,
+  },
+  attachedFileName: { color: appColors.onPrimary, flexShrink: 1 },
   source: {
     flexDirection: 'row',
     alignItems: 'center',

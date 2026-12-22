@@ -39,8 +39,9 @@ export type ConversationFileTurnResult =
 
 /**
  * One question about one file, through the same Conversation sender as typed
- * text. The turn is shown but not stored, retried or repeated in a later
- * question, whichever model answers it.
+ * text. An answered turn is saved like a typed one, whichever model answers it:
+ * the question, the answer and the file's name. The file and its text are never
+ * saved, retried or repeated in a later question.
  */
 export async function runConversationFileTurn(input: {
   readonly store: ConversationSessions;
@@ -81,6 +82,7 @@ export async function runConversationFileTurn(input: {
   const draft = input.draft.text;
   const ownsDraft = () => matchesCurrentLocalFileDraft(session(), input.draft);
   const question = draft.trim() || input.selectedLabel;
+  const attachedName = receipt.name ? { name: receipt.name } : {};
   if (
     !current() ||
     !ownsDraft() ||
@@ -97,6 +99,7 @@ export async function runConversationFileTurn(input: {
   };
   const stops = [route.subscribe(lost), grant?.subscribe(lost)];
   let result: ConversationFileTurnResult | undefined;
+  let saved = false;
   const sender: ConversationSender = async (
     submitted,
     previous,
@@ -126,6 +129,7 @@ export async function runConversationFileTurn(input: {
         result = extracted;
         return { status: 'unavailable' };
       }
+      const save = observer?.onRetentionCandidate;
       const answer = await input.send(
         draft.trim() ? submitted : t('ragConversation.file.readSelected'),
         previous,
@@ -133,6 +137,28 @@ export async function runConversationFileTurn(input: {
         {
           ...observer,
           inputOrigin: 'composer',
+          onRetentionCandidate:
+            save &&
+            (async (candidate, saveSignal) => {
+              await save(
+                {
+                  ...candidate,
+                  // The question as shown. The file's name joins here, after
+                  // the model's part of the turn has ended.
+                  question,
+                  ...(candidate.attachedFile
+                    ? {
+                        attachedFile: {
+                          ...candidate.attachedFile,
+                          ...attachedName,
+                        },
+                      }
+                    : {}),
+                },
+                saveSignal,
+              );
+              saved = true;
+            }),
           selectedLocalFile: {
             sourceId: receipt.id,
             mediaType: receipt.mediaType,
@@ -148,7 +174,8 @@ export async function runConversationFileTurn(input: {
           },
         },
       );
-      if (!(await canRead(live)))
+      // Nothing after the save can take the saved answer back.
+      if (!saved && !(await canRead(live)))
         return { status: 'failure', kind: 'stale_evidence' };
       result =
         answer.status === 'answer'
@@ -165,7 +192,14 @@ export async function runConversationFileTurn(input: {
     }
   };
   try {
-    const fileSender = currentFileConversationSender(sender, input.draft);
+    const fileSender = currentFileConversationSender(sender, {
+      ...input.draft,
+      attachedFile: {
+        ...attachedName,
+        mediaType: receipt.mediaType,
+        cited: false,
+      },
+    });
     if (draft.trim()) await store.send(id, fileSender);
     else await store.sendPrompt(id, question, fileSender);
     return result ?? interrupted();

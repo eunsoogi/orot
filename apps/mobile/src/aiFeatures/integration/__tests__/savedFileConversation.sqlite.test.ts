@@ -1,0 +1,165 @@
+import {
+  withMigratedDatabase,
+  withReopenableDatabase,
+} from '../../../../test-support/withMigratedDatabase';
+import { localFileCitationFor } from '../../../ragConversation/ephemeralLocalFileCitations';
+import {
+  fileAnswer as answer,
+  fileClaim as claim,
+  fileQuestion as question,
+  fileSecrets as secrets,
+  launchFileConversation as launch,
+  storedRows,
+  visibleRows as visible,
+} from '../testSupport/savedFileConversationFixture';
+import { syntheticFiles } from '../testSupport/selectedFileTurnFixture';
+import {
+  fileReply,
+  fileTurnModels,
+} from '../testSupport/selectedFileTurnModels';
+
+afterEach(() => jest.restoreAllMocks());
+
+const live = () => new AbortController().signal;
+const cases = (['pdf', 'txt'] as const).flatMap(file =>
+  fileTurnModels.map(model => [file, model] as const),
+);
+
+test.each(cases)(
+  'a %s question and its answer are shown again after the app is reopened: %s',
+  (file, kind) =>
+    withReopenableDatabase(async fixture => {
+      const first = await launch(kind, fixture.database);
+      await expect(first.ask(file)).resolves.toEqual({
+        status: 'answer',
+        text: answer,
+      });
+      const before = visible(first);
+      expect(before).toEqual([
+        { role: 'user', content: question },
+        { role: 'assistant', content: answer },
+      ]);
+      expect(first.session().error).toBe('');
+      const { title } = first.session();
+      // Until the app is closed, the source still opens on the file's text.
+      const opened = localFileCitationFor(first.shown().at(-1)!);
+      await expect(opened?.open(live(), () => true)).resolves.toEqual(
+        syntheticFiles[file].sections,
+      );
+      first.store.dispose();
+
+      fixture.reopen();
+      const next = await launch(kind, fixture.database);
+      expect(visible(next)).toEqual(before);
+      expect(title).toBe(question);
+      const { name, mediaType } = syntheticFiles[file].receipt;
+      const [asked, reply] = next.shown();
+      expect(asked?.attachedFile).toEqual({ name, mediaType, cited: true });
+      expect(localFileCitationFor(asked!)).toBeUndefined();
+      const source = localFileCitationFor(reply!);
+      expect(source).toMatchObject({ name, isPdf: file === 'pdf' });
+      expect(source?.current()).toBe(true);
+      // No sections is what the source sheet shows as "cannot be displayed".
+      await expect(source?.open(live(), () => true)).resolves.toEqual([]);
+
+      const stored = await storedRows(fixture.database);
+      expect(stored).toContain(claim);
+      expect(stored).toContain(name);
+      for (const secret of secrets(file)) expect(stored).not.toContain(secret);
+      const [saved] = await next.storage.listCompletionIdentities();
+      expect(saved).toBeDefined();
+      next.store.dispose();
+    }),
+);
+
+test.each(fileTurnModels)(
+  'a saved answer that did not use the file shows its name but no source: %s',
+  kind =>
+    withReopenableDatabase(async fixture => {
+      const first = await launch(kind, fixture.database, {
+        reply: () => fileReply([]),
+      });
+      const result = await first.ask('pdf');
+      const before = visible(first);
+      expect(localFileCitationFor(first.shown().at(-1)!)).toBeUndefined();
+      first.store.dispose();
+      fixture.reopen();
+      const next = await launch(kind, fixture.database);
+      if (result.status === 'answer') {
+        expect(visible(next)).toEqual(before);
+        expect(next.shown()[0]?.attachedFile).toMatchObject({
+          name: syntheticFiles.pdf.receipt.name,
+          cited: false,
+        });
+      } else expect(next.shown()).toEqual([]);
+      for (const row of next.shown())
+        expect(localFileCitationFor(row)).toBeUndefined();
+      next.store.dispose();
+    }),
+);
+
+test.each(fileTurnModels)(
+  'deleting the conversation removes the question, answer and file name: %s',
+  kind =>
+    withMigratedDatabase(async ({ database }) => {
+      const app = await launch(kind, database);
+      await app.ask('pdf');
+      const { name } = syntheticFiles.pdf.receipt;
+      expect(await storedRows(database)).toContain(name);
+      await app.store.remove(app.session().id);
+      const handle = app.store.getSnapshot().deleted?.handle;
+      if (!handle) throw new Error('The saved conversation was not hidden.');
+      // The Undo window has passed.
+      await app.storage.finalizeHiddenSession(handle.id, handle.version!);
+      const stored = await storedRows(database);
+      for (const text of [question, claim, name])
+        expect(stored).not.toContain(text);
+      app.store.dispose();
+    }),
+);
+
+test('a failed save keeps the answer, and saving again stores it once', () =>
+  withReopenableDatabase(async fixture => {
+    const app = await launch('on-device', fixture.database);
+    jest.spyOn(app.storage, 'append').mockImplementationOnce(async () => {
+      throw new Error('Synthetic write failure.');
+    });
+    await expect(app.ask('txt')).resolves.toMatchObject({ status: 'answer' });
+    expect(visible(app).at(-1)?.content).toBe(answer);
+    expect(app.session().unsavedCount).toBe(1);
+    expect(await storedRows(fixture.database)).not.toContain(claim);
+    await app.store.retrySave(app.session().id);
+    expect(app.session().unsavedCount).toBe(0);
+    // The same row still opens the text it answered from.
+    await expect(
+      localFileCitationFor(app.shown().at(-1)!)?.open(live(), () => true),
+    ).resolves.toEqual(syntheticFiles.txt.sections);
+    app.store.dispose();
+    fixture.reopen();
+    const next = await launch('on-device', fixture.database);
+    expect(visible(next)).toEqual([
+      { role: 'user', content: question },
+      { role: 'assistant', content: answer },
+    ]);
+    next.store.dispose();
+  }));
+
+test('Stop after the answer was saved keeps the saved turn on screen', () =>
+  withMigratedDatabase(async ({ database }) => {
+    const app = await launch('on-device', database);
+    const append = app.storage.append;
+    jest
+      .spyOn(app.storage, 'append')
+      .mockImplementationOnce(async (...args) => {
+        await append(...args);
+        app.store.cancel(app.session().id);
+      });
+    await app.ask('txt');
+    expect(app.storage.append).toHaveBeenCalledTimes(1);
+    expect(visible(app)).toEqual([
+      { role: 'user', content: question },
+      { role: 'assistant', content: answer },
+    ]);
+    expect(app.session()).toMatchObject({ busy: false, draft: '' });
+    app.store.dispose();
+  }));

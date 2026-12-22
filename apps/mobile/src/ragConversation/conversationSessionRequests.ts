@@ -2,6 +2,7 @@ import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchRe
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
 import { finishConversationLiveRequest } from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
+import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
 import { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
@@ -169,11 +170,9 @@ export function createConversationSessionRequests(
           activityChanged: activityNotifier(current, update, id, snapshot),
         });
         activities.set(id, activity);
-        const outcome = await onSend(
-          question,
-          history,
-          controller.signal,
-          liveConversationObservers(ownership, {
+        const fileTurn = createFileTurn(ownership, id, request, current);
+        const outcome = await onSend(question, history, controller.signal, {
+          ...liveConversationObservers(ownership, {
             id,
             session,
             request,
@@ -185,7 +184,8 @@ export function createConversationSessionRequests(
             photoInput,
             memory,
           }),
-        );
+          ...fileTurn?.observer,
+        });
         if (
           !ownsOutcome(current(), controllers.get(id) === controller, request)
         )
@@ -212,7 +212,7 @@ export function createConversationSessionRequests(
             request.committed && retained ? retained.toolMessageId : undefined,
           retentionUnavailable: Boolean(retained && !request.committed),
           retainedRequest: retained,
-          currentFile,
+          currentFile: fileTurn,
           restorePromptToComposer: request.restorePromptToComposer,
           find,
           update,
