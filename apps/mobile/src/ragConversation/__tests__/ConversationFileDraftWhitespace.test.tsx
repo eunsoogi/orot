@@ -1,21 +1,15 @@
-import '../testSupport/mockSelectedFileAuthorization';
-import '../testSupport/mockConversationFilePicker';
+import '../testSupport/mockLocalConversationFileAttachment';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
-import {
-  selectedFileRouteChanges,
-  syntheticFileSelection,
-  syntheticFileTransport,
-} from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
+import { gate } from '../../../test-support/deferred';
+import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
+import { syntheticFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
 import * as fileNative from '../conversationFileNativeModule';
 import { conversationSelectedFilePorts } from '../conversationSelectedFileAuthorization';
+import {
+  syntheticFileGrant,
+  syntheticFileRead,
+} from '../testSupport/approveSyntheticFile';
 import { renderStagedFileComposer } from '../testSupport/stagedFileComposer';
-
-type ReadySelection = Extract<SelectedAiResolution, { status: 'ready' }>;
-type Path = (input: {
-  selected: ReadySelection;
-  storeChange: () => void;
-}) => boolean | Promise<boolean>;
 
 // Synthetic drafts only: leading, trailing and inner spaces and line breaks.
 const DRAFTS = [
@@ -24,72 +18,34 @@ const DRAFTS = [
   ' 합성   질문\n3916\n ',
 ];
 
-// The composer's stop control appears once the re-rendered session is busy.
-let refresh: () => Promise<unknown> | unknown = () => {};
-const pressCancel = async () => {
-  await act(async () => {
-    await refresh();
-  });
-  await fireEvent.press(screen.getByTestId('rag-conversation-cancel'));
-};
-
+/** What happens while the stored Settings consent is being read. */
+type Path = (changeModel: () => void) => void | Promise<void>;
 const PATHS: ReadonlyArray<readonly [string, Path]> = [
-  ['a refused confirmation', () => false],
   [
-    'removing the attachment during confirmation',
-    () => {
-      fireEvent.press(screen.getByTestId('conversation-file-remove'));
-      return true;
-    },
-  ],
-  [
-    'cancelling the send during confirmation',
+    'removing the attachment during the consent check',
     async () => {
-      await pressCancel();
-      return true;
+      await fireEvent.press(screen.getByTestId('conversation-file-remove'));
     },
   ],
   [
-    'an approved model change (route_changed)',
-    ({ selected }) => {
-      selectedFileRouteChanges.model(selected);
-      return true;
-    },
-  ],
-  [
-    'an approved settings-store change (route_changed)',
-    ({ storeChange }) => {
-      storeChange();
-      return true;
-    },
+    'a model change during the consent check (route_changed)',
+    changeModel => changeModel(),
   ],
 ];
 
-async function stage(
-  draftText: string,
-  onConfirm?: Path,
-  { grant = true, bytes = false } = {},
-) {
+async function stage(draftText: string, path?: Path, granted = true) {
   jest.clearAllMocks();
-  if (bytes)
-    jest
-      .mocked(fileNative.consumeVerifiedConversationFile)
-      .mockResolvedValueOnce({
-        mediaType: 'text/plain',
-        base64: 'SGVsbG8gd29ybGQ=',
-        byteCount: 11,
-        utf8Text: 'Hello world',
-      });
-  const transport = syntheticFileTransport();
-  const selected = syntheticFileSelection(transport) as ReadySelection;
+  jest
+    .mocked(bindLocalProtectedDataGeneration)
+    .mockReturnValue(async current => current?.() ?? true);
+  jest
+    .mocked(fileNative.consumeVerifiedConversationFile)
+    .mockResolvedValue(syntheticFileRead);
+  const consentCheck = gate();
   let routeCurrent = true;
   const listeners = new Set<() => void>();
-  const storeChange = () => {
-    routeCurrent = false;
-    listeners.forEach(listener => listener());
-  };
   jest.mocked(conversationSelectedFilePorts.authorization).mockResolvedValue({
-    selected,
+    selected: syntheticFileSelection(),
     current: () => routeCurrent,
     subscribe: listener => {
       listeners.add(listener);
@@ -98,38 +54,36 @@ async function stage(
   });
   jest
     .mocked(conversationSelectedFilePorts.grant)
-    .mockResolvedValue(
-      grant ? { current: () => true, subscribe: () => () => {} } : null,
-    );
-  jest
-    .mocked(conversationSelectedFilePorts.confirm)
-    .mockImplementationOnce(async () =>
-      onConfirm ? onConfirm({ selected, storeChange }) : true,
-    );
+    .mockImplementationOnce(async () => {
+      await consentCheck.wait;
+      return granted ? syntheticFileGrant : null;
+    });
   const rendered = await renderStagedFileComposer(draftText);
-  refresh = rendered.refresh;
   await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-  await act(async () => {});
+  await path?.(() => {
+    routeCurrent = false;
+    listeners.forEach(listener => listener());
+  });
+  await act(async () => consentCheck.release());
   return {
     ...rendered,
-    transport,
-    dispose: () => {
-      rendered.view.unmount();
+    dispose: async () => {
+      await rendered.view.unmount();
       rendered.store.dispose();
     },
   };
 }
 
-describe.each(PATHS)('%s', (_name, onConfirm) => {
-  test.each(DRAFTS)('restores draft %j byte for byte', async text => {
-    const { draft, transport, dispose } = await stage(text, onConfirm);
+describe.each(PATHS)('%s', (_name, path) => {
+  test.each(DRAFTS)('keeps draft %j byte for byte', async text => {
+    const { draft, send, dispose } = await stage(text, path);
     try {
-      expect(conversationSelectedFilePorts.confirm).toHaveBeenCalledTimes(1);
+      expect(conversationSelectedFilePorts.grant).toHaveBeenCalledTimes(1);
       expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();
-      expect(transport).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
       expect(draft()).toBe(text);
     } finally {
-      dispose();
+      await dispose();
     }
   });
 });
@@ -137,12 +91,13 @@ describe.each(PATHS)('%s', (_name, onConfirm) => {
 test.each(DRAFTS)(
   'missing Settings consent keeps draft %j unchanged',
   async text => {
-    const { draft, dispose } = await stage(text, undefined, { grant: false });
+    const { draft, send, dispose } = await stage(text, undefined, false);
     try {
-      expect(conversationSelectedFilePorts.confirm).not.toHaveBeenCalled();
+      expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
       expect(draft()).toBe(text);
     } finally {
-      dispose();
+      await dispose();
     }
   },
 );
@@ -158,25 +113,21 @@ test.each(DRAFTS)(
       expect(screen.queryByTestId('conversation-file-selection')).toBeNull();
       expect(draft()).toBe(text);
     } finally {
-      view.unmount();
+      await view.unmount();
       store.dispose();
     }
   },
 );
 
 test.each(DRAFTS)(
-  'an approved send still gives the model the trimmed text of %j',
+  'a permitted send gives the model the trimmed text of %j',
   async text => {
-    const { transport, dispose } = await stage(text, undefined, {
-      bytes: true,
-    });
+    const { send, dispose } = await stage(text);
     try {
-      await act(async () => {});
-      expect(transport).toHaveBeenCalledTimes(1);
-      const body = JSON.parse(transport.mock.calls[0][0].body ?? '{}');
-      expect(body.messages[0].content[1].text).toBe(text.trim());
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]![0]).toBe(text.trim());
     } finally {
-      dispose();
+      await dispose();
     }
   },
 );

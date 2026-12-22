@@ -14,7 +14,7 @@ pnpm format:check
 
 ## 제품 코드와 테스트 중복 검사
 
-`Code Quality`의 `duplication / Duplication report`는 제품 코드와 테스트의 새 복사를 차단합니다. PR에서는 대상 브랜치의 기준 커밋, `main` push에서는 push 직전 커밋과 비교합니다. 수동 실행과 첫 push에서는 전체를 검사합니다.
+`Code Quality`의 `duplication / Duplication report`는 제품 코드와 테스트의 새 복사를 차단합니다. PR에서는 대상 브랜치의 기준 커밋, `main` push에서는 push 직전 커밋과 비교합니다. 수동 실행, 일일 실행과 첫 push에서는 전체를 검사합니다.
 
 | 두 파일의 조합                                | 양쪽 각각의 최소 줄 수 | 최소 토큰 수 |
 | --------------------------------------------- | ---------------------: | -----------: |
@@ -75,7 +75,7 @@ pnpm format:check
 
 CI 명령 래퍼가 생성하는 `artifacts/quality/*.log`만 로그 산출물로 분류합니다. 같은 경로 아래의 다른 확장자는 파일 형식에 따라 검사되거나 미지원 파일로 실패합니다.
 
-Code Quality (code-quality.yml), Unit Test (unit-test.yml), Policy Check (policy-check.yml) workflow는 pull request의 opened, synchronize, reopened 이벤트와 main push, 수동 dispatch에서 실행됩니다. E2E Test (e2e-test.yml)는 schedule과 workflow_dispatch에서만 실행됩니다. main에서 complete Full selection이 확인될 때만 전체 Mac 검증 graph를 시작하며 pull request와 main push는 E2E를 시작하지 않습니다. Code Quality는 중복 검사에 재사용 워크플로를 호출하고, E2E는 재사용 iOS 워크플로를 호출합니다. 필수 check 이름은 release readiness 목록과 인증된 branch protection에서 확인합니다. Code Quality는 Maintained file inventory, 열 개의 Lint surface check, Source LOC policy, Format check, `duplication / Duplication report`를 각각 실행합니다. 각 lint leaf는 전체 inventory를 확인한 뒤 선택된 표면만 검사하며, 현재 파일이 없는 표면도 안정된 no-op check 이름을 유지합니다. Source LOC는 pull request에서 target base, main push에서 event before SHA와 비교하며 수동 dispatch에서는 전체 추적 파일을 검사합니다.
+Code Quality (code-quality.yml), Unit Test (unit-test.yml), Policy Check (policy-check.yml) workflow는 pull request의 opened, synchronize, reopened 이벤트와 main push, 수동 dispatch에서 실행됩니다. Code Quality와 Policy Check는 매일 17:30 UTC에도 전체 범위로 실행됩니다. E2E Test (e2e-test.yml)는 schedule과 workflow_dispatch에서만 실행됩니다. main에서 complete Full selection이 확인될 때만 전체 Mac 검증 graph를 시작하며 pull request와 main push는 E2E를 시작하지 않습니다. Code Quality는 중복 검사에 재사용 워크플로를 호출하고, E2E는 재사용 iOS 워크플로를 호출합니다. 필수 check 이름은 release readiness 목록과 인증된 branch protection에서 확인합니다. Code Quality는 Maintained file inventory, 열 개의 Lint surface check, Source LOC policy, Format check, `duplication / Duplication report`를 각각 실행합니다. 각 lint leaf는 전체 inventory를 확인한 뒤 선택된 표면만 검사하고, 일부는 [변경된 파일만](#변경-범위-선택) 검사합니다. 현재 파일이 없는 표면도 안정된 no-op check 이름을 유지합니다. Source LOC는 pull request에서 target base, main push에서 event before SHA와 비교하며 수동 dispatch와 일일 실행에서는 전체 추적 파일을 검사합니다.
 
 `Unit Test`는 `TypeScript typecheck`와 `Unit and component tests`를 실행하고, `Policy Check`는 CI·release·quality 정책 테스트를 실행합니다. `iOS Compile` (ios-compile.yml)도 같은 이벤트에서 실행되며 `OrotMobile` app target의 모든 Swift·Objective-C 소스를 고정된 Xcode와 iOS SDK로 컴파일합니다(Release, `generic/platform=iOS`, 서명·Simulator·테스트·JavaScript bundle·모델 payload 없음). Mac runner는 재사용 근거가 없는 main push, 수동 dispatch, 비교를 완료할 수 없는 경우, 그리고 pull request가 아래 iOS 빌드 입력을 수정·삭제·이름 변경할 때만 할당합니다. 이름 변경은 이전 경로와 새 경로를 모두 확인합니다. 선택 규칙은 [ios-compile-selection.mjs](../scripts/ci/ios-compile-selection.mjs)와 [ios-compile-inputs.mjs](../scripts/ci/ios-compile-inputs.mjs)에 있습니다. 그 밖의 pull request는 Ubuntu에서 같은 `iOS app compile` 이름을 통과로 보고합니다. 선택이 완료되지 않았거나 선택된 compile이 cancel·timeout·미할당으로 끝나면 `iOS app compile`은 실패하고, 다시 실행해 compile이 성공할 때까지 통과하지 않습니다. 설치할 의존성과 포매터·린터는 기존 lockfile 및 도구 버전 해시로 검증합니다. 각 leaf는 실패 로그와 실행 결과를 별도 artifact로 보관합니다.
 
@@ -103,8 +103,56 @@ app의 다른 TypeScript, 테스트, 문서는 native 컴파일 결과를 바꾸
 
 Release readiness의 정확한 check 이름은 `scripts/release/ci-required-jobs.mjs`의 `REQUIRED_CI_JOBS` 목록에 고정합니다. 품질 14개, `TypeScript typecheck`, `Unit and component tests`, `CI, release, and quality gate tests`, `iOS app compile`을 합쳐 총 18개입니다. 야간 E2E의 `Validate /` 상태는 이 목록과 PR 보호 check에 포함되지 않습니다. 이 목록은 저장소 보호 설정이 이미 변경됐다는 증거가 아닙니다. 머지 직전에 hosted CI의 실제 검사 이름과 인증된 보호 설정을 대조합니다. 기존 17개 검사와 GitHub Actions 앱 연결, 최신 브랜치 요구 설정을 유지한 채 같은 변경 창에서 `duplication / Duplication report`를 추가하고 18개를 다시 확인합니다.
 
+## 변경 범위 선택
+
+pull request의 `Format check`, `Lint / JavaScript`, `Lint / TypeScript`, `Lint / Swift`, `Lint / Objective-C`와 정책 테스트는 결과가 전체 실행과 같다고 확인할 수 있을 때만 변경의 영향을 받는 범위로 줄입니다. 판정은 [check-scope.mjs](../scripts/ci/check-scope.mjs)가 하며 작업 요약에 검사별 범위와 이유를 남깁니다.
+
+### 비교 결과 공유
+
+`Code Quality`, `Unit Test`, `Policy Check`, `iOS Compile`은 이벤트, 기준 커밋, head 커밋이 같으면 하나의 변경 경로 기록을 공유합니다. 먼저 계산한 작업이 [change-record](../.github/actions/change-record/action.yml)로 기록을 올리고 나머지는 이를 읽습니다. 동시에 시작해 기록이 아직 없으면 직접 계산합니다. 새 커밋, rebase와 기준 변경은 다른 기록을 사용합니다. 기록이 없거나 손상되거나 다른 비교의 것이면 다시 계산하고, 계산할 수 없는 작업은 전체를 검사합니다. 줄 수와 중복 검사는 파일 내용과 복사본까지 비교하므로 각자의 diff를 유지합니다.
+
+### 전체를 실행하는 조건
+
+- main push, 일일 실행, 수동 dispatch
+- 기준 브랜치가 기본 브랜치가 아닌 stacked pull request
+- 비교 실패, 잘린 diff, 변경 경로가 없는 비교
+- `apps/`, `packages/`, `docs/`, 최상위 Markdown 밖의 변경. CI·품질 스크립트, workflow, 도구 버전과 최상위 설정이 여기에 속합니다.
+- 위 디렉터리 안에서도 `package.json`, 잠금 파일, `tsconfig*`, `jest.config*`, 점으로 시작하는 설정, 로컬 ESLint 규칙, 정책 테스트 입력 목록의 변경
+- main에서 해당 검사의 최신 결과가 실패·취소이거나, 최신 통과 뒤의 실행을 모두 확인하지 못한 경우
+
+main에서 실패가 나오면 그 검사만 이후 모든 pull request에서 전체 실행으로 돌아갑니다. 실패한 커밋을 포함한 main 커밋이 통과해야 다시 줄입니다. 검사를 건너뛴 실행은 통과로 세지 않습니다.
+
+[main-run-history.mjs](../scripts/ci/main-run-history.mjs)는 main의 최근 실행 100건을 한 번에 조회하고, 최신 실행부터 검사마다 결과가 나올 때까지 작업 기록을 읽습니다. 통과보다 늦게 끝난 이전 실행, 끝나지 않은 실행과 통과한 커밋에 들어 있지 않은 커밋의 실행도 읽습니다. 한 번의 판정에서 최대 40건을 읽으며, 그 안에 확인하지 못한 검사는 전체 실행합니다. 목록이 잘리거나 순서가 어긋나거나 조회가 실패해도 같습니다. 이때 작업 요약의 이유는 `recovery-check-unavailable`과 원인을 함께 표시합니다. `Swift host regressions`의 복귀 판정도 같은 규칙을 쓰며, 세 workflow의 실행을 한 목록으로 합쳐 읽습니다. 이 판정에는 API 요청이 최대 43회 필요합니다.
+
+알려진 한계가 하나 있습니다. workflow마다 최신 100건보다 오래된 main 실행을 다시 실행하면 그 결과는 목록에 나타나지 않으므로, 그 재실행이 실패해도 판정에 반영되지 않습니다.
+
+모든 검사를 즉시 되돌리려면 저장소 변수 `OROT_FULL_QUALITY_CHECKS`를 `true`로 설정합니다. 비어 있거나 `false`인 값만 범위 선택을 허용합니다.
+
+### 줄이지 않는 검사
+
+| 검사                                                             | 이유                                                            |
+| ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| Maintained file inventory, Source LOC policy, Duplication report | 저장소 전체의 분류, 줄 수와 중복을 보장합니다.                  |
+| Lint / Shell                                                     | ShellCheck가 함께 지정된 `source` 대상까지 읽습니다.            |
+| Lint / YAML                                                      | actionlint가 호출된 workflow와 로컬 action의 입력을 대조합니다. |
+| Lint / Ruby, JSON, XML, Properties                               | 파일이 적어 작업 시간이 대부분 도구 준비에 쓰입니다.            |
+
+ESLint는 파일마다 독립적인 규칙만 사용합니다. import, 타입이나 다른 파일을 읽는 규칙을 추가하려면 영향받는 의존 파일까지 범위를 넓히거나 해당 표면을 전체 실행으로 되돌려야 합니다. [affected.test.mjs](../scripts/quality/tests/affected.test.mjs)는 검토하지 않은 플러그인과 타입 기반 규칙을 거부합니다.
+
+### 정책 테스트 입력
+
+[정책 테스트 입력 목록](policy-test-inputs.md)은 각 테스트가 읽는 파일과 디렉터리를 정합니다. 목록에 없는 테스트와 `always`로 표시한 테스트는 항상 실행합니다. 경로를 적은 테스트는 그 파일이 바뀌거나, 적힌 디렉터리에서 파일이 추가·삭제·이름 변경될 때 실행합니다.
+
+`Policy test input audit`는 Linux의 시스템 호출을 추적해 테스트와 하위 프로그램이 실제로 읽은 경로를 목록과 비교합니다. 찾지 못한 경로도 입력으로 봅니다. `scripts/`나 목록이 바뀐 실행과 일일 실행에서 동작하며 필수 검사는 아닙니다. main에서 실패하면 정책 테스트가 전체 실행으로 돌아갑니다. 실패하면 `ci-policy-inputs-<run_id>-<run_attempt>` 산출물의 `observed-rows.md`에서 해당 행을 확인해 목록을 고칩니다.
+
+로컬에서는 전체 정책 테스트를 다음과 같이 실행합니다.
+
+```sh
+node scripts/ci/run-policy-tests.mjs
+```
+
 ## CI workflow 경계
 
-Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 CI·quality 정책을 확인하는 policy check는 실행됩니다.
+Code Quality, Unit Test, Policy Check, iOS Compile workflow는 workflow-level path filter 없이 필수 check를 만듭니다. 중복 검사는 매번 실행하고, 나머지는 각 workflow의 changed-path selector가 적용할 작업을 선택합니다. 정확한 경로 판정과 실패 시 선택 범위는 selector와 각 workflow 구현을 따릅니다. Markdown은 코드 formatting과 lint inventory에 포함되지 않지만, 문서 변경에도 policy check는 항상 실행하는 테스트와 해당 문서를 읽는 테스트를 실행합니다.
 
 E2E Test workflow는 schedule 또는 workflow_dispatch로 실행되며 pull request와 main push에서는 시작하지 않습니다. main에서 complete Full 선택이 확인될 때만 Mac 검증 graph를 시작합니다. E2E의 Validate 상태와 artifact는 해당 workflow에서 선택해 실행한 내용을 나타내며 필수 PR check나 별도 release gate를 대신하지 않습니다. 정확한 inventory, cohort 선택, 결과 판정은 위의 구현 링크와 [TEST.md](../TEST.md)를 따릅니다.

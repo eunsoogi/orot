@@ -42,6 +42,27 @@ test('form reveal and both focused checks apply measured action-button exclusion
   assert.ok(helper.includes('FormScrollGeometry.unobstructedScrollFrame(scroll, target: target'));
 });
 
+test('form reveal clears the floating assistant identity and retry failures stay bounded', () => {
+  const helper = source('FormUITestConditions.swift');
+  assert.ok(helper.includes('UITestConditions.element(app, "assistant-floating-identity")'));
+  assert.ok(helper.includes('guard let target, identity.exists else { return usable }'));
+  assert.ok(helper.includes('scrollFrame(usable, below: identity.frame, for: target'));
+  assert.ok(helper.includes('return cleared == usable || identity.isHittable ? cleared : usable'));
+
+  const support = source('HealthImportWorkoutDeadlineUITestSupport.swift');
+  const retry = support.slice(support.indexOf('func retryOverviewWorkoutHeartRate('));
+  const steps = [
+    'FormUITestConditions.reveal(retry.firstMatch',
+    'identity.frame.intersects(retry.firstMatch.frame)',
+    'retry.firstMatch.tap()',
+    'XCTWaiter.wait(for: [answered], timeout:',
+    'XCTAssertFalse(editor.exists',
+    'XCTWaiter.wait(for: [settled], timeout:',
+    'XCTAssertEqual(label, expected)',
+  ].map((step) => retry.indexOf(step));
+  assert.ok(steps.every((position, index) => position > (steps[index - 1] ?? -1)));
+});
+
 test('registered geometry regression retains occlusion, transparent-gap, keyboard and shifted-window checks', () => {
   const regression = source('FormScrollGeometryUITests.swift');
   for (const expected of [

@@ -9,6 +9,8 @@ import {
   textContent,
   toolNamesById,
 } from './wireJson';
+import { geminiDocumentPart } from './apiKeyDocumentRequest';
+import type { SelectedApiDocument } from './apiKeyProviderTypes';
 import { thoughtSignatureFor } from './geminiThoughtSignatures';
 
 /** Request construction for the Gemini API generateContent method, using an API key.
@@ -95,7 +97,16 @@ export function geminiResponseConfig(
     : {};
 }
 
-export function geminiRequestBody(request: LanguageModelRequest) {
+export function geminiRequestBody(
+  request: LanguageModelRequest,
+  document?: SelectedApiDocument,
+) {
+  const contents = toGeminiContents(request.messages);
+  if (document) {
+    const part = geminiDocumentPart(document);
+    if (contents[0]?.role === 'user') contents[0].parts.unshift(part);
+    else contents.unshift({ role: 'user', parts: [part] });
+  }
   const system = systemText(request.messages);
   const generationConfig = {
     ...(request.maxOutputTokens === undefined
@@ -122,7 +133,7 @@ export function geminiRequestBody(request: LanguageModelRequest) {
           ],
         }
       : {}),
-    contents: toGeminiContents(request.messages),
+    contents,
     // Selection changes independently of the eligible declarations above.
     ...(request.tools?.length && request.toolChoice
       ? {

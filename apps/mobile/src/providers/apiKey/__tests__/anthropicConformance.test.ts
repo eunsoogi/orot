@@ -9,7 +9,7 @@ import {
   syntheticApiHttp,
 } from '../testSupport/syntheticApiHttp';
 import { visitQuestionResultSchema } from '../../../agent/visitQuestions/taskPrompt';
-import { summarySectionSchema } from '../../../diseaseHypotheses/summarySectionSchema';
+import { diseaseHypothesisSchema } from '../../../diseaseHypotheses/diseaseResultSchema';
 import { taskCitationSchema } from '../../../../../../packages/agent-runtime/src/multiAgent/citationSchema';
 
 /** Rules quoted from https://platform.claude.com/docs/en/build-with-claude/structured-outputs:
@@ -50,10 +50,11 @@ function documentedViolations(node: unknown, path = '$'): string[] {
 
 const appSchemas: Record<string, JsonObject> = {
   visitQuestions: visitQuestionResultSchema,
-  summarySection: summarySectionSchema({
+  diseaseHypothesis: diseaseHypothesisSchema,
+  emptyCitations: {
     type: 'object',
     properties: { citations: taskCitationSchema([]) },
-  }),
+  },
   requireAllCitations: {
     type: 'object',
     properties: {
@@ -156,7 +157,10 @@ describe('Claude forced tool use follows define-tools', () => {
       tool_choice: unknown;
       tools: { strict?: boolean; input_schema: unknown }[];
     };
-    expect(body.tool_choice).toEqual({ type: 'auto' });
+    expect(body.tool_choice).toEqual({
+      type: 'auto',
+      disable_parallel_tool_use: true,
+    });
     expect(body.tools[0]?.strict).toBe(true);
     expect(documentedViolations(body.tools[0]?.input_schema)).toEqual([]);
   });

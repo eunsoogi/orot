@@ -131,30 +131,8 @@ xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
   -o "$orot_host_root/material-swipe-artwork"
 "$orot_host_root/material-swipe-artwork"
 
-# Shipping navigation action tone with real UIKit through Mac Catalyst: secondary
-# page actions keep neutral Glass on the clear rail, destructive wins over primary,
-# and only root tabs and the shared overflow stay plain.
-xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
-  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
-  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
-  "$repository_root/scripts/tests/NavigationActionToneHostRegression.swift" \
-  -o "$orot_host_root/navigation-action-tone"
-"$orot_host_root/navigation-action-tone"
-
-# Shipping page-icon shape with real UIKit through Mac Catalyst: icon-only page actions
-# stay circular on the right rail as in the bottom dock, on Glass, prominent Glass,
-# filled and destructive surfaces.
-xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
-  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
-  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
-  "$repository_root/scripts/tests/NavigationPageIconShapeHostRegression.swift" \
-  -o "$orot_host_root/navigation-page-icon-shape"
-"$orot_host_root/navigation-page-icon-shape"
+# Shipping navigation action tone, page-icon shape and disabled appearance through Mac Catalyst.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
 
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -184,6 +162,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$live_native_sources/LiveNativeToolRegistry.swift" \
   "$live_native_sources/LiveStockHealthAttestation.swift" \
   "$live_native_sources/LiveCommonToolCatalog.swift" \
+  "$live_native_sources/LiveCommonSaveCatalog.swift" \
   "$live_native_sources/LiveCanonicalContextV3Transport.swift" \
   "$live_native_sources/LiveConversationToolsSettingsWitness.swift" \
   "$live_native_sources/RealtimeVoiceCanonicalHealthAdmission.swift" \
@@ -193,9 +172,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$live_native_sources/RealtimeVoiceToolLease.swift" \
   "$orot_host_root/LiveNativeHost.swift" \
   "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
-  "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
-  "$repository_root/scripts/tests/LiveNativeReadCatalogHostRegression.swift" \
-  "$repository_root/scripts/tests/LiveNativeReadBoundaryHostRegression.swift" \
+  "$repository_root"/scripts/tests/LiveNative*HostRegression.swift \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
 
@@ -242,9 +219,9 @@ xcrun swiftc -parse-as-library \
   -o "$orot_host_root/http-event-stream"
 "$orot_host_root/http-event-stream"
 
-# FormScrollGeometry floating composer occlusion and self-exclusion boundary on macOS host.
+# FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \
-  "$repository_root/apps/mobile/ios/OrotUITests/FormScrollGeometry.swift" \
+  "$repository_root/apps/mobile/ios/OrotUITests/"FormScroll{Geometry,TopOcclusion}.swift \
   "$repository_root/scripts/tests/FormScrollGeometryHostRegression.swift" \
   -o "$orot_host_root/form-scroll-geometry"
 "$orot_host_root/form-scroll-geometry"

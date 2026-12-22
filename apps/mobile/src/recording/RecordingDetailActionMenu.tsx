@@ -118,6 +118,8 @@ export function RecordingDetailActionMenu({
         accessibilityLabel: label,
         ...(accessibilityHint ? { accessibilityHint } : {}),
         disabled,
+        // Keep detail menus under Back, apart from Delete at the rail end.
+        railAnchor: 'top',
         onPress,
       },
     ],

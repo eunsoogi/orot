@@ -1,0 +1,232 @@
+import { NativeModules } from 'react-native';
+import {
+  SETTINGS_CONSENT_CATALOG_VERSION,
+  settingsPermissionsForFeature,
+} from '../../../agent/execution/settingsConsentCatalog';
+import type { SettingsConsentPermission } from '../../../agent/execution/settingsConsentGrant';
+import { selectedFileTransfer } from '../../../agent/execution/selectedFileConsentScope';
+import { settingsConsentRecipient } from '../../../agent/execution/settingsConsentRecipient';
+import * as protection from '../../../encounterReview/localEncounterProtection';
+import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
+import { createConversationSessions } from '../../../ragConversation/conversationSessions';
+import { dispatchConversationFileSend } from '../../../ragConversation/dispatchConversationFileSend';
+import { runRagConversationTurn } from '../../../ragConversation/service';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import type { AiFeatureLocalData } from '../localData';
+import type { SelectedAiResolution } from '../provider';
+import { createRagConversationService } from '../ragConversationService';
+import { apple } from './featureServiceFixtures';
+import {
+  syntheticFileModel,
+  type FileTurnHooks,
+  type FileTurnModel,
+} from './selectedFileTurnModels';
+
+export const fileTurnText = 'Synthetic note: exactly 37 items.';
+export const syntheticFiles = {
+  pdf: {
+    receipt: {
+      id: 'private-receipt-pdf',
+      mediaType: 'application/pdf',
+      byteCount: 9,
+    },
+    base64: 'JVBERi0xLjQK',
+    sections: [{ text: fileTurnText, pageNumber: 1 }],
+  },
+  txt: {
+    receipt: {
+      id: 'private-receipt-txt',
+      mediaType: 'text/plain',
+      byteCount: fileTurnText.length,
+    },
+    base64: 'U3ludGhldGljIG5vdGU6IGV4YWN0bHkgMzcgaXRlbXMu',
+    sections: [{ text: fileTurnText }],
+  },
+} as const;
+export type SyntheticFile = keyof typeof syntheticFiles;
+
+/**
+ * One file question through the composer's own send, the real Settings
+ * permission check, the real native wrapper and the real shared workflow. Only
+ * the model, the native file module and the stored permission are synthetic.
+ */
+export function selectedFileTurn(
+  kind: FileTurnModel,
+  data: AiFeatureLocalData,
+  hooks: FileTurnHooks & {
+    contextWindowTokens?: number;
+    /** Overrides where the model runs, without changing what it declares. */
+    remoteProcessing?: boolean;
+    retention?: NonNullable<
+      Parameters<typeof createConversationSessions>[0]
+    >['retention'];
+  } = {},
+) {
+  const model = syntheticFileModel(kind, hooks);
+  const { provider, modelId } = model;
+  const { remoteProcessing = kind !== 'on-device' } = hooks;
+  const recipient = settingsConsentRecipient(provider.id)!;
+  const selected = {
+    status: 'ready',
+    selection: { providerId: provider.id, modelId },
+    option: {
+      ...apple,
+      provider,
+      modelId,
+      privacyBoundary: remoteProcessing
+        ? 'selected-context-remote'
+        : 'on-device',
+      ...(hooks.contextWindowTokens === undefined
+        ? {}
+        : { contextWindowTokens: hooks.contextWindowTokens }),
+    },
+    provider,
+    modelId,
+    recipient,
+    remoteProcessing,
+    ...(remoteProcessing
+      ? {}
+      : {
+          onDeviceSelectionWitness: {
+            isCurrent: () => true,
+            subscribe: () => () => {},
+          },
+        }),
+  } as Extract<SelectedAiResolution, { status: 'ready' }>;
+
+  // The stored Settings permission, as the person last saved it.
+  const listeners = new Set<() => void>();
+  let permissions: readonly SettingsConsentPermission[] = [];
+  let revision = 0;
+  const setPermissions = (value: readonly SettingsConsentPermission[]) => {
+    permissions = value;
+    revision += 1;
+    [...listeners].forEach(listener => listener());
+  };
+  const allow = (
+    reviewed: Parameters<typeof settingsPermissionsForFeature>[2] = {
+      selectedFile: selectedFileTransfer(selected),
+    },
+  ) =>
+    setPermissions(
+      settingsPermissionsForFeature('conversation', provider.id, reviewed),
+    );
+  const identity = {
+    ...selected.selection,
+    recipient,
+    authorityGeneration: 'synthetic-generation',
+    credentialEpoch: 'synthetic-epoch',
+  };
+  const grant = createSelectedFileSettingsAuthorization({
+    resolveOwner: async () => {
+      const held = revision;
+      return {
+        slot: 'conversation',
+        domain: 'model',
+        identity,
+        isCurrent: () => held === revision,
+        subscribeInvalidation: listener => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      };
+    },
+    readGrant: async () => ({
+      version: 1,
+      catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
+      identity,
+      permissions,
+    }),
+  });
+
+  jest
+    .spyOn(protection, 'bindLocalProtectedDataGeneration')
+    .mockReturnValue(async (current = () => true) => current());
+  const native = {
+    consumeVerifiedOriginal: jest.fn(),
+    consumeVerifiedLocalText: jest.fn(),
+    removeFile: jest.fn(async () => null),
+  };
+  NativeModules.ConversationFilePickerModule = native;
+  const stage = (file: SyntheticFile, sections?: 'none') => {
+    const { receipt, base64, sections: text } = syntheticFiles[file];
+    const { id: receiptId, ...metadata } = receipt;
+    const row = {
+      receiptId,
+      ...metadata,
+      contentHash: 'sha256:' + 'a'.repeat(64),
+      ...(sections === 'none' ? {} : { sections: text }),
+    };
+    if (sections === 'none')
+      native.consumeVerifiedLocalText.mockRejectedValue({
+        code: 'INVALID_CONTENT',
+      });
+    else native.consumeVerifiedLocalText.mockResolvedValue(row);
+    native.consumeVerifiedOriginal.mockResolvedValue({
+      ...row,
+      base64,
+      ...(file === 'txt' ? { utf8Text: fileTurnText } : {}),
+    });
+    return receipt;
+  };
+
+  const service = createRagConversationService({
+    consent: { authorize: async () => 'authorized' },
+    queryConsent: { authorize: async () => 'authorized' },
+    externalEvidence: { search: jest.fn() },
+    registry: new LocalEvidenceReferenceRegistry(),
+    ragRunner: runRagConversationTurn,
+    loadLocalData: async () => data,
+    selectedAi: async () => selected,
+  });
+  const store = createConversationSessions(
+    hooks.retention ? { retention: hooks.retention } : {},
+  );
+  const id = store.getSnapshot().activeId;
+  const onConsumed = jest.fn();
+  return {
+    ...model,
+    allow,
+    setPermissions,
+    native,
+    onConsumed,
+    selected,
+    service,
+    store,
+    id,
+    /** The composer's send button, with this file attached. */
+    ask(
+      file: SyntheticFile,
+      question = 'How many items are in the note?',
+      sections?: 'none',
+    ) {
+      const receipt = stage(file, sections);
+      store.setDraft(id, question);
+      return dispatchConversationFileSend({
+        store,
+        id,
+        receipt,
+        draftKey: 'draft',
+        selectedLabel: 'File',
+        signal: new AbortController().signal,
+        isCurrent: () => true,
+        onConsumed,
+        send: (text, previous, signal, observer) =>
+          service(text, previous, signal, observer),
+        ports: {
+          grant,
+          authorization: async () => ({
+            selected,
+            current: () => true,
+            subscribe: () => () => {},
+          }),
+        },
+      });
+    },
+    /** The person's last answer row, as the transcript shows it. */
+    lastRow: () => {
+      const session = store.getSnapshot().sessions[0]!;
+      return session.currentDisplayMessages?.at(-1);
+    },
+  };
+}

@@ -5,6 +5,7 @@ import { useNavigationPrimaryAction } from '../navigation/useNavigationPrimaryAc
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { deleteMedicalDocument } from './medicalDocumentDeletion';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 /** Confirmation precedes local deletion; a synchronous claim prevents duplicate callbacks. */
 export function MedicalDocumentDeleteAction({
@@ -56,7 +57,7 @@ export function MedicalDocumentDeleteAction({
   };
   const confirm = () => {
     if (claimed.current || !mounted.current) return;
-    Alert.alert(
+    presentConfirmation(
       t('medicalDocument.delete.confirm'),
       t('medicalDocument.delete.description'),
       [

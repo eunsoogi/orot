@@ -76,7 +76,7 @@ test('caches pnpm policy verification in each independent dependency-install job
   assert.equal(unit.split('uses: ./' + unitLane).length - 1, 4);
   for (const lane of ['mobile-1', 'mobile-2', 'mobile-3', 'packages'])
     assert.equal(unit.split(`lane: ${lane}`).length - 1, 1);
-  requireCacheInWorkflow('.github/workflows/policy-check.yml', 1);
+  requireCacheInWorkflow('.github/workflows/policy-check.yml', 2);
 
   const codeQuality = readFileSync(
     join(repositoryRoot, '.github/workflows/code-quality.yml'),

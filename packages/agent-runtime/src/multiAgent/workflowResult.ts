@@ -18,7 +18,6 @@ export type MultiAgentRunResult<TResult> =
   | {
       readonly status: 'needs_clarification';
       readonly reason: string;
-      readonly clarification?: 'recording_selector_required';
       readonly message?: string;
       readonly providerErrorCode?: ProviderErrorCode;
       readonly coverage?: readonly EvidenceCoverage[];

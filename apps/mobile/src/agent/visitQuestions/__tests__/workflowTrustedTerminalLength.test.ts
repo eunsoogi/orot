@@ -1,4 +1,4 @@
-import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import type { LanguageModelRequest, ToolCall } from '@orot/model-runtime';
 import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
@@ -10,7 +10,6 @@ import {
 } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
-import { localVoiceModel } from '../../../voiceSettings/voiceModels';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
   preparedContext,
@@ -37,19 +36,7 @@ const vendors = [
   'anthropic-api',
   'gemini-api',
 ] as const;
-beforeEach(() => {
-  mockKeychain.items.clear();
-  mockKeychain.items.set('com.orot.mobile.voice-settings.v1', {
-    account: 'voice-settings',
-    password: JSON.stringify({
-      mode: 'local',
-      model: localVoiceModel,
-      apiKey: streamKey,
-      credentialEpoch: 'a'.repeat(64),
-    }),
-  });
-});
-afterEach(() => mockKeychain.items.clear());
+connectResponsesAccount();
 
 describe.each(vendors)('%s goes through selected stock Visit', vendor => {
   const modes =

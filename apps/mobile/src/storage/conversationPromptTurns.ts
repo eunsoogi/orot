@@ -6,17 +6,24 @@ import {
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
 import {
+  inConversationOrder,
+  voiceCallPromptTurns,
+} from './voiceCallPromptTurns';
+import {
+  PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
   PROTECTED_PROMPT_OWNER_SQL as owner,
 } from './protectedPromptHistory';
 
-/** One committed, prompt-eligible turn of the active session, oldest first. */
+/** One committed, prompt-eligible turn of the active session, oldest first, or
+ * one part of a saved call transcript at the call's place among them. */
 export type EligiblePromptTurn = Readonly<{
   id: string;
   createdAt: string;
   question: string;
   answer: string;
+  transcriptPart?: true;
   /** Local change detector over id, time, and text. Never sent or logged. */
   digest: string;
 }>;
@@ -76,7 +83,7 @@ export const MAX_PROMPT_CHECKPOINT_PAYLOAD_BYTES = 256 * 1024;
 export const MAX_PROMPT_CHECKPOINT_ROUTE_KEY_LENGTH = 1024;
 
 export function eligiblePromptTurnDigest(
-  turn: Omit<EligiblePromptTurn, 'digest'>,
+  turn: Omit<EligiblePromptTurn, 'digest' | 'transcriptPart'>,
 ) {
   return fingerprintText(
     stableJson({
@@ -174,16 +181,30 @@ export async function readEligiblePromptTurns(
     `SELECT * FROM (WITH owner AS (${owner})
       SELECT o.id AS owner_id, a.id, a.created_at,
         json_extract(${document}, '$.question') AS question,
-        json_extract(${document}, '$.answer') AS answer
+        json_extract(${document}, '$.answer') AS answer,
+        NULL AS caption_json
       FROM owner o LEFT JOIN conversation_artifacts a
         ON a.session_id=o.id AND ${eligible}
-      ORDER BY a.created_at ASC, a.id ASC)`,
+      UNION ALL SELECT o.id, m.id, m.created_at, NULL, NULL, c.caption_json FROM ${calls})`,
     [sessionId, version],
   );
   if (!rows.length) return null;
   const turns: EligiblePromptTurn[] = [];
   for (const row of rows) {
     if (row.id === null || row.id === undefined) continue;
+    if (
+      typeof row.id === 'string' &&
+      typeof row.created_at === 'string' &&
+      typeof row.caption_json === 'string'
+    ) {
+      for (const part of voiceCallPromptTurns(
+        row.id,
+        row.created_at,
+        row.caption_json,
+      ))
+        turns.push({ ...part, digest: eligiblePromptTurnDigest(part) });
+      continue;
+    }
     if (
       typeof row.id !== 'string' ||
       typeof row.created_at !== 'string' ||
@@ -200,5 +221,5 @@ export async function readEligiblePromptTurns(
     };
     turns.push({ ...turn, digest: eligiblePromptTurnDigest(turn) });
   }
-  return turns;
+  return inConversationOrder(turns);
 }

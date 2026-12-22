@@ -30,6 +30,7 @@ import {
   recordsWorkoutDatabaseOwner,
 } from './recordsWorkoutMonthScope';
 import { readWorkoutPeriodHeartRate } from './workoutPeriodNativeRead';
+import { deviceTimeZone } from '../i18n/civilTime';
 const trace = workoutTrace.workoutReadDiagnostics('records');
 export function useRecordsWorkoutMonthHeartRate(
   { fromInclusive, toInclusive }: HealthObservationMonthWindow,
@@ -65,7 +66,7 @@ export function useRecordsWorkoutMonthHeartRate(
       const commitOwner = commits.take();
       const period = recordsWorkoutPeriodForWindow(fromInclusive, toInclusive);
       if (!period) return;
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const timeZone = deviceTimeZone();
       if (!timeZone || (expected && expected.timeZone !== timeZone)) {
         setState({ status: 'unavailable' });
         return trace.report('route', 'failed');
@@ -82,7 +83,7 @@ export function useRecordsWorkoutMonthHeartRate(
         currentRequest() &&
         commits.mayDispatch(commitOwner) &&
         (!expected || AppState.currentState === 'active') &&
-        Intl.DateTimeFormat().resolvedOptions().timeZone === timeZone;
+        deviceTimeZone() === timeZone;
       setState(refreshHealthMetricRead);
       let next: State = { status: 'unavailable' };
       let retryEpoch: ReturnType<typeof acquireWorkoutReadEpoch>;

@@ -122,15 +122,16 @@ final class VoiceRealtimeModule: RCTEventEmitter {
             do {
                 let waitsForClose = graceful && call.id == identifier
                 var pendingDuration: [String: Any]?
-                let capture: (([String: Any]?) -> Void)? = waitsForClose ? { [weak self] captions in
-                    DispatchQueue.main.async {
-                        let duration = pendingDuration
-                        if let duration, let captions, self?.active == nil {
-                            resolve(["kind": "live_observed_close", "duration": duration, "captions": captions])
-                        } else {
-                            resolve(duration)
-                        }
+                // Both receipts name this exact call, so a newer call cannot change or claim them.
+                let settle = { (captions: [String: Any]?) in
+                    if let duration = pendingDuration, let captions {
+                        resolve(["kind": "live_observed_close", "duration": duration, "captions": captions])
+                    } else {
+                        resolve(pendingDuration)
                     }
+                }
+                let capture: (([String: Any]?) -> Void)? = waitsForClose ? { captions in
+                    DispatchQueue.main.async { settle(captions) }
                 } : nil
                 try call.stop(identifier, graceful: graceful, observedClose: capture)
                 if active == identifier {
@@ -139,9 +140,19 @@ final class VoiceRealtimeModule: RCTEventEmitter {
                 }
                 pendingDuration = call.connectedDuration.take(identifier)
                 if !waitsForClose {
-                    resolve(pendingDuration)
+                    settle(pendingDuration == nil ? nil : call.observedCaptions.take(identifier))
                 }
             } catch { reject("VOICE_CLEANUP_FAILED", "Audio could not be released.", nil) }
+        }
+    }
+
+    /// The captions of the open call, including those received while muted or in the background.
+    @objc(readLiveCallCaptions:resolver:rejecter:)
+    func readLiveCallCaptions(_ identifier: String, resolver resolve: @escaping RCTPromiseResolveBlock,
+                              rejecter _: @escaping RCTPromiseRejectBlock)
+    {
+        DispatchQueue.main.async {
+            resolve(self.active == identifier ? self.call.observedCaptions.observed(identifier) : nil)
         }
     }
 

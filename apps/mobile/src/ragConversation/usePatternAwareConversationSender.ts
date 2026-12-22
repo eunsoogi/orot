@@ -13,7 +13,8 @@ export function usePatternAwareConversationSender(
       const turn =
         observer?.inputOrigin === 'composer' &&
         !observer.photoInput &&
-        !observer.selectedLocalFile
+        !observer.selectedLocalFile &&
+        !observer.selectedHealthRecords
           ? capture.current?.()
           : undefined;
       return send(

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { t } from '../../i18n';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { resetInferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
 import { appSpacing } from '../../layout/appSpacing';
+import { presentConfirmation } from '../../ui/confirmDialog';
 
 const styles = StyleSheet.create({
   container: { gap: appSpacing.sm },
@@ -35,7 +36,7 @@ export function InferenceConsentSettings({
 
   function confirmClear() {
     // The persistent consent receipts authorize later transmissions, so removal needs an explicit choice.
-    Alert.alert(
+    presentConfirmation(
       t('medicalAppointments.inferenceDisclosure.clearConfirmationTitle'),
       t('medicalAppointments.inferenceDisclosure.clearConfirmationBody'),
       [

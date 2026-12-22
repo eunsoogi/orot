@@ -1,4 +1,5 @@
 import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
+import { onDeviceFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
 import {
   attachLocalFileCitation,
   moveLocalFileCitation,
@@ -123,9 +124,14 @@ test('shows the same live file citation in a floating reply without dismissing t
       protectedCurrent: async () => false,
       signal: new AbortController().signal,
       sections: [{ text: 'Synthetic file evidence' }],
+      mediaType: 'text/plain',
+      route: {
+        selected: onDeviceFileSelection,
+        current: () => true,
+        subscribe: () => () => {},
+      },
       citationProtection: async current => current(),
     },
-    model: { isCurrent: () => true, subscribe: () => () => {} },
   });
   moveLocalFileCitation(result, row);
   const current = () => true;

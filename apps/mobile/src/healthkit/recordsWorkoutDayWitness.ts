@@ -1,3 +1,6 @@
+import { calendarDateKeyFromFormattedParts } from '@orot/domain';
+import { civilTimeFormatter } from '../i18n/civilTime';
+
 export type WorkoutDayStatistics = Readonly<{
   sampleCount: number;
   minimum: number;
@@ -21,7 +24,7 @@ type WorkoutPeriodWitness = WorkoutDayStatistics & {
  * to avoid imposing 24-hour durations on the actual DST-sensitive local days.
  */
 function formatLocalDay(timeZone: string) {
-  const format = new Intl.DateTimeFormat('en-US', {
+  const format = civilTimeFormatter('en-US', {
     timeZone,
     calendar: 'gregory',
     numberingSystem: 'latn',
@@ -32,8 +35,12 @@ function formatLocalDay(timeZone: string) {
   return (value: string | number) => {
     const parts = format.formatToParts(new Date(value));
     const part = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find(item => item.type === type)?.value;
-    return `${part('year')}-${part('month')}-${part('day')}`;
+      parts.find(item => item.type === type)!.value;
+    return calendarDateKeyFromFormattedParts(
+      part('year'),
+      part('month'),
+      part('day'),
+    );
   };
 }
 

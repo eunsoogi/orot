@@ -71,6 +71,49 @@ export function materialArchiveGeneration(answer = '저장된 자료') {
   });
 }
 
+/** The production conversation service with a synthetic model. A test may
+ * change the model between requests. */
+export function materialConversationService({
+  fake,
+  data,
+  generate,
+  model = { recipient: fake.selected.recipient, toolCalling: true },
+  ragRunner = runRagConversationTurn,
+}: {
+  fake: ReturnType<typeof publicEvidenceFixture>;
+  data: ReturnType<typeof materialArchiveData>['data'];
+  generate: ReturnType<typeof materialArchiveGeneration>;
+  model?: { recipient: string; toolCalling: boolean };
+  ragRunner?: typeof runRagConversationTurn;
+}) {
+  return createRagConversationService({
+    consent: {
+      ...fake.consent,
+      isAuthorizationCurrent: () => true,
+      subscribeAuthorizationInvalidation: () => () => {},
+    },
+    queryConsent: { authorize: async () => 'authorized' },
+    externalEvidence: { search: jest.fn() },
+    loadLocalData: async () => data,
+    selectedAi: async () => ({
+      ...fake.selected,
+      recipient: model.recipient,
+      provider: {
+        ...fake.selected.provider,
+        generate,
+        capabilities: {
+          ...fake.selected.provider.capabilities,
+          toolCalling: model.toolCalling,
+          streaming: false,
+          structuredOutput: false,
+        },
+      },
+    }),
+    registry: new LocalEvidenceReferenceRegistry(),
+    ragRunner,
+  });
+}
+
 export async function expectMaterialArchive(
   database: SqlDatabase,
   selection: NonNullable<Awaited<ReturnType<Catalog['pick']>>>,
@@ -100,31 +143,7 @@ export async function expectMaterialArchive(
     question,
   });
   const generate = materialArchiveGeneration();
-  const send = createRagConversationService({
-    consent: {
-      ...fake.consent,
-      isAuthorizationCurrent: () => true,
-      subscribeAuthorizationInvalidation: () => () => {},
-    },
-    queryConsent: { authorize: async () => 'authorized' },
-    externalEvidence: { search: jest.fn() },
-    loadLocalData: async () => data,
-    selectedAi: async () => ({
-      ...fake.selected,
-      provider: {
-        ...fake.selected.provider,
-        generate,
-        capabilities: {
-          ...fake.selected.provider.capabilities,
-          toolCalling: true,
-          streaming: false,
-          structuredOutput: false,
-        },
-      },
-    }),
-    registry: new LocalEvidenceReferenceRegistry(),
-    ragRunner: runRagConversationTurn,
-  });
+  const send = materialConversationService({ fake, data, generate });
   const writes: unknown[] = [];
   const result = await send(question, [], signal, {
     inputOrigin: 'composer',

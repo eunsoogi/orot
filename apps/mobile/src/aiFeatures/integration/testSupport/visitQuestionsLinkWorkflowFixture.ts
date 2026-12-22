@@ -101,13 +101,17 @@ export async function runVisitLinkWorkflow(
       ],
     }),
   );
-  const selection = { providerId: APPLE_PROVIDER_ID, modelId: apple.modelId };
+  const selection = {
+    providerId: opts.remote ? 'synthetic-tools' : APPLE_PROVIDER_ID,
+    modelId: apple.modelId,
+  };
   const selected = {
     status: 'ready' as const,
     selection,
     option: apple,
     provider: {
       ...apple.provider,
+      id: selection.providerId,
       generate,
       capabilities: { ...apple.provider.capabilities, toolCalling: true },
     },

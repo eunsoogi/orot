@@ -17,7 +17,7 @@ Each backup is a **snapshot**: one consistent copy of the database plus referenc
 | Medical documents                                                                                                                                                                                 | `Application Support/MedicalDocuments` (UUID-named `.pdf`, `.txt`, `.jpg`, `.heic`, `.png`) | Encrypted file blobs                                                               |
 | Meal photos and thumbnails                                                                                                                                                                        | `Application Support/MealPhotos` (UUID-named `.jpg`, `.thumb.jpg`)                          | Encrypted file blobs                                                               |
 
-Not backed up: provider choice and OpenAI credentials (`ThisDeviceOnly` Keychain items; sign in again after a restore), live Calendar contents and OS permission grants (EventKit and HealthKit stay managed by iOS), temporary transcription and sharing files, and downloaded speech or embedding models in `Caches`.
+Not backed up: provider choice and OpenAI credentials (`ThisDeviceOnly` Keychain items; sign in again after a restore), the date records were last seen on this iPhone (see [Date records were last seen](#date-records-were-last-seen)), live Calendar contents and OS permission grants (EventKit and HealthKit stay managed by iOS), temporary transcription and sharing files, and downloaded speech or embedding models in `Caches`.
 
 A single file too large for one CloudKit save (more than about **12.5 GiB**, 399 parts of 32 MiB) is left out of every snapshot instead of failing each run. The backup still succeeds; the screen shows how many files were left out after that success, without a badge or notification.
 
@@ -77,6 +77,18 @@ Orot still keeps its files eligible for Apple's iOS device backup: permanent rec
 Before opening the database, the app migrates the database key's Keychain accessibility from `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` to `kSecAttrAccessibleWhenUnlocked`. The update preserves the exact key bytes and keeps the key unavailable while locked; the app reads the item back and verifies its value format and accessibility. If the migration fails, the app retries it on the next launch without rotating the SQLCipher key. A separate device-only initialization marker permits retrying an interrupted first database creation with the same key; that marker cannot authorize creating a replacement for a missing restored database. See Apple's [unlocked-only Keychain class](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlocked) and [`ThisDeviceOnly` class](https://developer.apple.com/documentation/security/ksecattraccessiblewhenunlockedthisdeviceonly).
 
 If the main database is absent but a WAL, shared-memory, or journal sidecar remains, Orot treats the files as a partial restore. It does not generate a key or open the sidecar as a fresh database. If a key exists but the database is absent, Orot also stops unless the device-only marker confirms that first-run creation was interrupted; in that case it retries with the same key. Missing data never triggers key rotation or empty-database replacement. iOS keeps Keychain items when an app is deleted, so reinstalling Orot on the same device reaches the same stop. Startup then shows a stored-records screen. Only for this missing-file case, and only after explicit confirmation, Start fresh returns the marker to `pending` so the first-run path creates an empty database with the same key. A database or sidecar that reappears before confirmation is never replaced. If a database is present without its key, the app stops before opening it instead of showing an empty database.
+
+### Date records were last seen
+
+When stored records cannot be opened, the stored-records screen can say on which day this iPhone last had them, so the user can judge whether a backup is older than the loss. The date is a Keychain item of its own (`com.orot.mobile.stored-records-seen-date.v1`).
+
+- **Content:** only a `YYYY-MM-DD` date in the iPhone's local calendar. It holds no time of day, record kind, count, health data, or account identifier.
+- **Written:** at most once a day, after a read the app already makes for At a Glance or for the recent list in Records returned at least one stored record. Opening the database, reading the key, and finishing a backup or restore never write it. After a restore, the next such read does.
+- **Not backed up:** the item is device-only (`WhenUnlockedThisDeviceOnly`) and not synchronized. It is not part of Orot's backup, logs, diagnostics, or analytics.
+- **Removed:** before the app deletes all local data, and after a confirmed Start fresh on the stored-records screen is permitted. A cancelled or failed Start fresh keeps it.
+- **Shown:** only when it is a valid date that is not in the future. Otherwise the screen leaves the sentence out. iOS currently keeps Keychain items after the app or its container is removed, but does not document this as a guarantee, so a missing date does not mean that no records existed.
+
+The date is for display only. It never decides startup, database creation, key handling, restore availability, or Start fresh, and a failure to read, write, or remove it changes nothing else.
 
 ## Restore
 

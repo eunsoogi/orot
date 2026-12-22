@@ -7,6 +7,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Release calls this workflow for a compile that reuses no earlier result.
+  workflow_call:
+  # Compile the app daily without reused results or caches.
+  schedule: [{ cron: '0 17 * * *' }]
 
 permissions:
   contents: read
@@ -14,7 +18,7 @@ permissions:
 # Isolate main commits because push events can be delivered out of order.
 # Keep per-PR supersession and same-commit deduplication.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -43,6 +47,8 @@ jobs:
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version-file: .nvmrc
+      - uses: ./.github/actions/change-record
+        with: { compute: 'true' }
       - name: Select compile for changed native inputs
         id: select
         env:
@@ -70,7 +76,8 @@ jobs:
       - name: Resolve iOS compile cache key
         id: compile_cache_key
         env:
-          IOS_COMPILE_CACHE: ${{ vars.IOS_COMPILE_CACHE }}
+          # Daily, manual and release compiles never restore earlier build products.
+          IOS_COMPILE_CACHE: ${{ !contains(fromJSON('["pull_request","push"]'), github.event_name) && 'off' || vars.IOS_COMPILE_CACHE }}
         run: node scripts/ci/ios-compile-cache-cli.mjs fingerprint
       - name: Restore iOS compile cache
         id: compile_cache_restore

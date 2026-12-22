@@ -81,14 +81,25 @@ test('an ended call shows literal Korean speech turns only once after expansion'
         { order: 6, role: 'assistant' as const, text: '네 ' },
         { order: 7, role: 'assistant' as const, text: '네' },
       ],
+      truncated: true as const,
     }));
     const view = await render(<ConversationObservedVoiceQuote read={read} />);
     expect(read).not.toHaveBeenCalled();
     await fireEvent.press(view.getByRole('button'));
     expect(await view.findByText('테스트 비서: 안녕하세요')).toBeTruthy();
+    expect(
+      view.getByText(
+        '통화 중 받은 자막이에요. 일부가 빠지거나 실제로 들린 말과 다를 수 있어요.',
+      ),
+    ).toBeTruthy();
     expect(view.getByText(/오늘 날씨/)).toBeTruthy();
     expect(view.getByText('테스트 비서: 네 네')).toBeTruthy();
     expect(view.queryByText('테스트 비서: 안')).toBeNull();
+    expect(
+      view.getByText(
+        '저장된 자막은 여기까지예요. 이후 통화 내용은 저장되지 않았어요.',
+      ),
+    ).toBeTruthy();
     await fireEvent.press(view.getByRole('button'));
     expect(view.queryByText('테스트 비서: 안녕하세요')).toBeNull();
   } finally {

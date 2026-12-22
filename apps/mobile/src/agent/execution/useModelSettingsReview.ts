@@ -3,7 +3,7 @@ import { apiKeyCatalogOptionCurrent } from '../../providers/apiKey/apiKeySelecti
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
-import { canDiscloseSelectedFile } from './selectedFileConsentScope';
+import { disclosedFileTransfer } from './selectedFileConsentScope';
 import { canReuseConsent, consentRevision } from './consentRevision';
 import { useEffect, useRef } from 'react';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
@@ -70,12 +70,11 @@ export function useModelSettingsReview(
           : apiKeyCredentialMutation(option.provider.id);
     const witness = credential ? credential.capture() : () => true;
     if (!witness) return false;
-    const selectedFileDisclosed = Boolean(
-      offered.reviewSelectedFile &&
-      enabled &&
-      slot === 'conversation' &&
-      canDiscloseSelectedFile(option),
-    );
+    const selectedFile =
+      offered.reviewSelectedFile && enabled && slot === 'conversation'
+        ? disclosedFileTransfer(option)
+        : undefined;
+    const selectedFileDisclosed = selectedFile !== undefined;
     const revision = consentRevision();
     const controller = new AbortController();
     pending.current = controller;
@@ -110,7 +109,7 @@ export function useModelSettingsReview(
       const reviewed = {
         directPhoto: photoDisclosed,
         analysisPhotos,
-        selectedFile: selectedFileDisclosed,
+        selectedFile,
       };
       // Retain a saved meal permission; only Diet Settings can newly offer it.
       const mealGeneration =

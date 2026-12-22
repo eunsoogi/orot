@@ -5,6 +5,7 @@ import { warmNativeChatGPTSelection } from './warmNativeChatGPTSelection';
 import type { ConversationSessionOptions } from '../../ragConversation/conversationSessionTypes';
 import type { ConversationSessionOptionInput } from './conversationSessionOptionInput';
 import type { requireSelectedAi } from './provider';
+import { selectedApiKeyCurrent } from '../../providers/selection/conversationNativeSelectionWitness';
 import type { createConversationSessionStorage } from './conversationSessionStorage';
 import { createConversationDurableIdentity } from '../../ragConversation/conversationDurableIdentity';
 
@@ -33,6 +34,7 @@ export function continuousSessionOption(
       >
     | undefined;
   let templateSelection: (() => boolean) | null = null;
+  let saveSelection: (() => boolean) | null = null;
   const loadSession = async (
     signal: AbortSignal,
     select: NonNullable<typeof selectedAi>,
@@ -40,6 +42,7 @@ export function continuousSessionOption(
   ) => {
     previous = undefined;
     templateSelection = null;
+    saveSelection = null;
     const witness = captureSelectionWitness?.();
     const selected = await select(signal);
     const metadata = report ? apiOptionOwner(selected.option) : undefined;
@@ -65,6 +68,11 @@ export function continuousSessionOption(
     // A foreground template can prove a strict native selection without
     // admitting that provider to warm sends, restoration, or saved retries.
     templateSelection = witness?.(model.providerId, 'template') ?? null;
+    // An API-key selection proves the same saves without adding a routing call.
+    const saves = witness?.(model.providerId, 'save');
+    saveSelection = saves
+      ? () => saves() && selectedApiKeyCurrent(selected.option)
+      : null;
     return (previous = {
       ...lease,
       model,
@@ -102,7 +110,8 @@ export function continuousSessionOption(
     },
     captureTemplateSelection: ({ lease, requestId, providerId, modelId }) => {
       const target = previous;
-      const selected = templateSelection;
+      const selected = templateSelection ?? saveSelection;
+      const savesOnly = templateSelection ? undefined : (true as const);
       if (
         !target ||
         target.id !== lease.id ||
@@ -117,6 +126,7 @@ export function continuousSessionOption(
       const current = () => previous === target && selected();
       return {
         current,
+        ...(savesOnly && { savesOnly }),
         recheckOwner: async signal =>
           current() &&
           !signal.aborted &&

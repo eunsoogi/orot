@@ -101,8 +101,10 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
     expect(select).not.toHaveBeenCalled();
   });
 
-  it('the Visit Questions bookmark offers no write action', () => {
-    const offer = (providerId: string) =>
+  // The app stores and proves the original, so its bookmark needs no listed
+  // provider. The selected model must still be its current owner.
+  it('the Visit Questions bookmark follows the current owner, not the list', () => {
+    const offer = (providerId: string, current = true) =>
       conversationVisitQuestionsBookmarkAction(
         {
           inputOrigin: 'composer',
@@ -111,7 +113,7 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
             lease: { id: 'lease', version: 1 },
             current: () => true,
           },
-          templateProposalOwner: { providerId, current: () => true },
+          templateProposalOwner: { providerId, current: () => current },
         } as never,
         'synthetic-run',
         {
@@ -119,8 +121,10 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
           isCurrent: () => true,
         } as never,
       ).actions;
-    expect(offer(testOnDeviceProvider().id)).toEqual([]);
-    expect(offer(APPLE_PROVIDER_ID)).toHaveLength(1);
+    for (const id of [testOnDeviceProvider().id, APPLE_PROVIDER_ID]) {
+      expect(offer(id)).toHaveLength(1);
+      expect(offer(id, false)).toEqual([]);
+    }
   });
 
   it('the local Daily document opens no native owner', () => {

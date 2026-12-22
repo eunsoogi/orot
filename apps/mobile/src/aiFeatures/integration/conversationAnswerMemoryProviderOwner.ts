@@ -1,22 +1,27 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
-import { isRemoteAnswerMemoryProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { SelectedAiResolution } from './provider';
 
 type Owner = NonNullable<RagConversationObserver['templateProposalOwner']>;
 
-/** The existing native plan owner proves the exact account, model, foreground,
- * protected store, and retained request without a provider or catalog call. */
-export function conversationAnswerMemoryProviderOwner(
+/** The app's proof that the selected account, model, foreground, protected
+ * store and retained request are still current. Any selected model that can
+ * call tools may propose a save, wherever it runs; the exact-text,
+ * confirmation and storage checks decide. */
+export function conversationSaveOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
   const proof = observer?.templateProposalOwner;
   if (
-    !selected.remoteProcessing ||
-    !isRemoteAnswerMemoryProvider(selected.provider.id) ||
     !selected.provider.capabilities.toolCalling ||
-    observer?.protectedLocalInput ||
-    observer?.expectedVoiceSelection ||
+    (observer?.expectedVoiceSelection &&
+      (observer.liveSaveCurrent?.() === false ||
+        observer.expectedVoiceSelection.providerId !== selected.provider.id ||
+        observer.expectedVoiceSelection.modelId !== selected.modelId)) ||
+    (observer?.expectedConversationModel &&
+      (observer.expectedConversationModel.providerId !== selected.provider.id ||
+        observer.expectedConversationModel.modelId !== selected.modelId ||
+        observer.expectedConversationModel.isCurrent?.() === false)) ||
     proof?.providerId !== selected.provider.id ||
     proof.modelId !== selected.modelId ||
     !proof.current()

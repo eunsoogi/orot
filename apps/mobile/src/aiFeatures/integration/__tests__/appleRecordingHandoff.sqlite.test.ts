@@ -2,15 +2,30 @@ import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import type { AppleModelAvailability } from '@orot/provider-apple';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { guardSelectedRecordingProvider } from '../selectedRecordingProvider';
-import { proveSelectedRecordingTimestamp } from '../selectedRecordingTimestampProof';
+import type { SqlDatabase } from '@orot/storage';
+import { holdPickedRecording } from '../../../ragConversation/testSupport/heldRecordingFixture';
 import {
   chosen,
-  other,
   withRecordings,
 } from '../testSupport/selectedRecordingSqliteFixture';
 
-const exact = '2090-01-01T00:10:00.000Z';
-const otherTime = '2090-01-03T00:10:00.000Z';
+let mockOwner: SqlDatabase | undefined;
+jest.mock('../../../storage/secureDatabase', () =>
+  require('../../../../test-support/secureDatabaseMock').ownedRecordDatabaseMock(
+    () => mockOwner,
+  ),
+);
+jest.mock('../../../routes/recentSourceStorage', () => ({
+  // Jest cannot run the shipped dynamic import.
+  loadRecentSourceStorage: async () =>
+    require('../../../storage/secureDatabase'),
+}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+  ),
+);
+
 const request = {
   messages: [{ role: 'user' as const, content: 'Synthetic question' }],
 };
@@ -22,32 +37,27 @@ const response: LanguageModelResponse = {
 
 it.each([
   ['generate', 'valid', 'on-device'],
-  ['generate', 'collision', 'on-device'],
+  ['generate', 'corrected', 'on-device'],
   ['generate', 'protected-lock', 'on-device'],
   ['stream', 'valid', 'on-device'],
-  ['stream', 'collision', 'on-device'],
+  ['stream', 'corrected', 'on-device'],
   ['stream', 'protected-lock', 'on-device'],
   ['generate', 'valid', 'private-cloud-compute'],
-  ['stream', 'collision', 'private-cloud-compute'],
+  ['stream', 'corrected', 'private-cloud-compute'],
 ] as const)(
   'Apple %s checks after held availability before bridge (%s, %s)',
   (mode, state, route) =>
     withRecordings(
-      async (_data, _edit, _storage, database) => {
-        const setOtherTime = (time: string) =>
-          database.execute(
-            "UPDATE source_records SET recorded_at=?, payload_json=json_set(payload_json,'$.recordedAt',?) WHERE id=?",
-            [time, time, other],
-          );
-        await setOtherTime(otherTime);
+      async (_data, correct, _storage, database) => {
         let release!: (available: AppleModelAvailability) => void;
         const wait = new Promise<AppleModelAvailability>(resolve => {
           release = resolve;
         });
-        let held = false;
+        mockOwner = database;
+        const picked = await holdPickedRecording(chosen);
         let nativeProtected = true;
         const nativeGenerate = jest.fn(async () => {
-          expect(held).toBe(true);
+          expect(picked.held()).toBe(true);
           return response;
         });
         const nativeStream = jest.fn();
@@ -56,7 +66,7 @@ it.each([
             getAvailability: () => wait,
             generate: nativeGenerate,
             async *stream() {
-              expect(held).toBe(true);
+              expect(picked.held()).toBe(true);
               nativeStream();
               yield { type: 'completed', response };
             },
@@ -64,30 +74,12 @@ it.each([
           },
           route,
         );
-        const hold = jest.fn(async () => {
-          const match = await proveSelectedRecordingTimestamp({
-            database,
-            submittedText: exact,
-            exactUserTimestamp: exact,
-            expectedSourceId: chosen,
-            isCurrent: () => true,
-          });
-          if (match.status !== 'current') return;
-          held = true;
-          return {
-            current: match.witness.current,
-            dispose() {
-              held = false;
-              match.witness.dispose();
-            },
-          };
-        });
         const protectedSample = jest.fn(async () => nativeProtected);
         const guarded = guardSelectedRecordingProvider(
           apple,
           protectedSample,
           () => true,
-          hold,
+          picked.hold,
         );
         const iterator =
           mode === 'stream'
@@ -96,8 +88,8 @@ it.each([
         const pending = iterator
           ? iterator.next().then(value => value.value)
           : guarded.generate(request);
-        expect(hold).not.toHaveBeenCalled();
-        if (state === 'collision') await setOtherTime(exact);
+        expect(picked.hold).not.toHaveBeenCalled();
+        if (state === 'corrected') await correct();
         if (state === 'protected-lock') nativeProtected = false;
         release({ status: 'available' });
         await expect(pending).resolves.toMatchObject({ ok: state === 'valid' });
@@ -105,10 +97,10 @@ it.each([
         expect(
           mode === 'generate' ? nativeGenerate : nativeStream,
         ).toHaveBeenCalledTimes(state === 'valid' ? 1 : 0);
-        expect(held).toBe(false);
-        expect(hold).toHaveBeenCalledTimes(1);
+        expect(picked.held()).toBe(false);
+        expect(picked.hold).toHaveBeenCalledTimes(1);
         expect(protectedSample).toHaveBeenCalledTimes(
-          state === 'collision' ? 0 : 1,
+          state === 'corrected' ? 0 : 1,
         );
       },
       false,

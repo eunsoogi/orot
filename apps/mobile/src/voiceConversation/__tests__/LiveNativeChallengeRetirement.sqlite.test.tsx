@@ -135,7 +135,7 @@ test.each([
       },
     };
     const store = {
-      getSnapshot: () => ({ activeId: 1, sessions: [{ id: 1 }] }),
+      getSnapshot: () => ({ activeId: 1, sessions: [{ id: 1, messages: [] }] }),
       photoDrafts: { get: () => ({ status: 'empty' }) },
     } as unknown as ConversationVoiceProps['store'];
     let view: Awaited<ReturnType<typeof render>> | undefined;

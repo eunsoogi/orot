@@ -18,6 +18,8 @@ interface ProposalOwner {
 export interface ConversationTemplateOwner extends Model, ProposalOwner {
   /** Optional internal router only; memory and other foreground actions may not borrow it. */
   readonly routing?: ProposalOwner;
+  /** This owner proves saves; it never admits a template routing call. */
+  readonly savesOnly?: true;
 }
 
 /** Bind one retained, foreground send without changing how its provider or OS lease was admitted. */
@@ -114,6 +116,7 @@ export function captureConversationTemplateOwner(
   return {
     ...model,
     ...scope(current),
+    ...(proof.savesOnly && { savesOnly: true }),
     ...(routing && { routing }),
   };
 }

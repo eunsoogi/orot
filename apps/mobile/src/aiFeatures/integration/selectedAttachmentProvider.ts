@@ -1,7 +1,4 @@
-import {
-  isOnDeviceAnalysisSelection,
-  isOnDeviceAppDataProvider,
-} from '../../agent/execution/appDataModelAllowlist';
+import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
@@ -10,8 +7,12 @@ import {
   sameRecordingRecipient,
 } from './recordingSelectionRecipient';
 import type { SelectedLocalFile } from './selectedLocalFileTool';
+import {
+  selectedFileRouteCurrent,
+  selectedFileSelection,
+} from './selectedFileProvider';
 import { guardSelectedRecordingProvider } from './selectedRecordingProvider';
-import type { HoldRecordingTime } from './selectedRecordingTimestampProof';
+import type { HoldRecordingRevision } from './recordingRevisionHold';
 import { resolveConversationSelection } from './conversationVoiceSelection';
 
 /** Bind the selected source and originally authorized owner at native handoff. */
@@ -20,7 +21,7 @@ export function resolveSelectedAttachmentProvider(input: {
   readonly file?: SelectedLocalFile;
   readonly current: () => boolean;
   readonly selectedAi: RagConversationServiceDependencies['selectedAi'];
-  readonly holdTimestamp?: HoldRecordingTime;
+  readonly holdRevision?: HoldRecordingRevision;
   readonly needsConfirmation: boolean;
   readonly verifyParent: () => Promise<boolean>;
 }) {
@@ -29,37 +30,31 @@ export function resolveSelectedAttachmentProvider(input: {
     file,
     current,
     selectedAi,
-    holdTimestamp,
+    holdRevision,
     needsConfirmation,
     verifyParent,
   } = input;
   return resolveConversationSelection(observer, async () => {
-    const resolved = await selectedAi();
-    if (
-      file &&
-      (!isOnDeviceAnalysisSelection(resolved) ||
-        resolved.onDeviceSelectionWitness?.isCurrent() !== true)
-    )
-      throw new Error('The selected on-device recipient changed.');
+    const resolved = file ? selectedFileSelection(file) : await selectedAi();
+    const fileCurrent = () => !file || selectedFileRouteCurrent(file);
     const provider = guardSelectedRecordingProvider(
       resolved.provider,
       file?.protectedCurrent ?? currentRecordingProtection,
       () =>
         current() &&
-        ((!file && !holdTimestamp) ||
+        fileCurrent() &&
+        (!holdRevision ||
           !isOnDeviceAppDataProvider(resolved.provider.id) ||
           resolved.onDeviceSelectionWitness?.isCurrent() === true),
       file
         ? async () =>
             (await file.protectedCurrent())
               ? {
-                  current: () =>
-                    current() &&
-                    resolved.onDeviceSelectionWitness?.isCurrent() === true,
+                  current: () => current() && fileCurrent(),
                   dispose() {},
                 }
               : undefined
-        : needsConfirmation && holdTimestamp
+        : needsConfirmation && holdRevision
           ? async () => {
               if (!(await verifyParent())) return;
               const latest = await selectedAi();
@@ -72,9 +67,9 @@ export function resolveSelectedAttachmentProvider(input: {
                 !current()
               )
                 return;
-              return holdTimestamp?.();
+              return holdRevision?.();
             }
-          : holdTimestamp,
+          : holdRevision,
     );
     return { ...resolved, provider, option: { ...resolved.option, provider } };
   });
