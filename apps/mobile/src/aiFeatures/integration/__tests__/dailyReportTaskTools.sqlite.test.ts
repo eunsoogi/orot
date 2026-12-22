@@ -84,14 +84,12 @@ test.each(['current', 'revoked'] as const)(
         reproveAdmittedSources: refresh,
       });
       if (!graph) throw new Error('Missing checked graph seed');
-      const index = new Map(
-        graph.indexes.map((canonical, ordinal) => [canonical, ordinal]),
-      );
+      const ordinals = new Map(graph.indexes.map((from, to) => [from, to]));
       const tools = bindDailyReportTaskTools({
         selected,
         snapshot,
         factSourceIndexes: prepared.factSourceIndexes,
-        ordinals: index,
+        ordinals,
         day,
         data,
         current: () => true,
