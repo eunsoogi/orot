@@ -2,6 +2,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { memoryParentAvailable } from './agentMemoryParentQuarantine';
 import { type SqlExecutor, type ManualHistoryRepository } from '@orot/storage';
 import type { SavedRecordSummarySource } from '../diseaseHypotheses/savedSummaries';
+import { readMealTimeRevision } from '../healthEvidence/mealTimeReceipt';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import {
@@ -81,6 +82,15 @@ export async function assertRetainedRecordsCurrent(
     if (record.kind === 'manual_history') {
       const current = await manualHistory.getEvidence(record.id, tx);
       if (!current || fingerprint(current) !== record.revision)
+        throw new RetainedSourceInvalidError(
+          'A cited source changed before saving.',
+          current ? 'changed' : 'deleted',
+        );
+      continue;
+    }
+    if (record.kind === 'meal_record') {
+      const current = await readMealTimeRevision(tx, record.id);
+      if (current !== record.revision)
         throw new RetainedSourceInvalidError(
           'A cited source changed before saving.',
           current ? 'changed' : 'deleted',

@@ -10,6 +10,7 @@ import { workoutPressureAvailability } from './healthPatternWorkoutPressureCohor
 import { weekdayWeekendAvailability } from './healthPatternWeekdayWeekend';
 import { maximumSelectedStepPackets } from './healthPatternStepAggregate';
 import { nextDayStepsMassAvailability } from './healthPatternStepsMassCohort';
+import { mealSleepAvailability } from './healthPatternSleepMealCohorts';
 import { sleepWeekPartAvailability } from './healthPatternSleepWeekParts';
 import { weekdayQuantityAvailability } from './healthPatternWeekdayQuantity';
 import { workoutWeekdayWeekendAvailability } from './healthPatternWorkoutWeekdayWeekend';
@@ -46,7 +47,15 @@ export function supportedMixedPatternAvailability(
     ...nextDayStepsMassAvailability(summary, canSelect),
     ...(window.dataAvailableThrough
       ? []
-      : sleepWeekPartAvailability(summary.sleepEpisodes, canSelect)),
+      : [
+          ...sleepWeekPartAvailability(summary.sleepEpisodes, canSelect),
+          ...mealSleepAvailability(
+            summary.mealNights,
+            summary.mealDays,
+            window.timeZone,
+            canSelect,
+          ),
+        ]),
     ...(stepPacketCount <= maximumSelectedStepPackets
       ? weekdayWeekendAvailability('steps', stepDates, canSelect)
       : []),

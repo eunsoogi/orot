@@ -5,6 +5,7 @@ import {
   type HealthPatternMetric,
   type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import { selectedMealSleepMetric } from '../../healthEvidence/healthContext/healthPatternMealNight';
 import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
 
 function weekpartRuleKey(metric: HealthPatternMetric) {
@@ -20,11 +21,10 @@ export function healthPatternWeekpartRule(metric: HealthPatternMetric) {
 }
 
 /** How a comparison of two observed groups says its records were split. */
-export function healthPatternSplitRuleKey({
-  exposure,
-  outcome,
-  alignment,
-}: HealthPatternPlan) {
+export function healthPatternSplitRuleKey(plan: HealthPatternPlan) {
+  const { exposure, outcome, alignment } = plan;
+  if (selectedMealSleepMetric(plan))
+    return 'healthPatterns.comparison.mealNightRule';
   const sameDay = alignment === 'same_civil_day';
   if (HEALTH_PATTERN_METRICS[exposure].unit === 'local-minute')
     return sameDay &&
@@ -71,7 +71,10 @@ export function savedAnswerText(row: {
   const plan = healthPatternPlanById(healthPattern.planId);
   if (!plan || plan.group === 'observed_nights') return answer;
   if (plan.group !== 'weekday_vs_weekend_observed') {
-    const ending = legacySplitEndings[healthPatternSplitRuleKey(plan)];
+    const key = healthPatternSplitRuleKey(plan);
+    // Meal comparisons were first saved without the retired sentence.
+    if (key === 'healthPatterns.comparison.mealNightRule') return answer;
+    const ending = legacySplitEndings[key];
     return answer.endsWith(ending) ? answer.slice(0, -ending.length) : answer;
   }
   const legacy = '\n\n' + legacyRules[weekpartRuleKey(plan.outcome)];

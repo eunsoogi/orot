@@ -17,6 +17,7 @@ import {
   maximumSelectedSleepMembers,
   readPatternSleepProjection,
 } from './healthPatternSleepAggregate';
+import type { SleepNightScope } from './healthPatternSleepNights';
 import { healthContextDays, validateHealthContextWindow } from './window';
 
 type SleepMetric =
@@ -26,13 +27,15 @@ type SleepMetric =
   | 'deep-sleep-duration'
   | 'rem-sleep-duration';
 type Scope = HealthPatternSeries['scope'];
-type SelectedEpisode = Readonly<{
+export type SelectedEpisode = Readonly<{
   from: string;
   through: string;
   seconds?: number;
+  /** Set only for the meal comparison's wider night scope. */
+  nightOf?: string;
   members: readonly HealthObservation[];
 }>;
-type SleepOperand = Readonly<{
+export type SleepOperand = Readonly<{
   scope: Scope;
   metric: SleepMetric;
   sourceKey: string;
@@ -52,6 +55,7 @@ export async function readSelectedPatternSleepOperand(
   metric: SleepMetric,
   outcomeDates: ReadonlySet<string>,
   signal: AbortSignal,
+  nights: SleepNightScope = 'overnight',
 ): Promise<SleepOperand | undefined> {
   if (signal.aborted || !outcomeDates.size || outcomeDates.size > 92) return;
   const { from, to } = validateHealthContextWindow(scope.window);
@@ -66,6 +70,7 @@ export async function readSelectedPatternSleepOperand(
     healthContextDays(scope.window),
     scope.window,
     outcomeDates,
+    nights,
   );
   if (signal.aborted || !candidates.length) return;
   const ids = candidates.flatMap(episode => episode.lineage?.ids ?? []);
@@ -177,6 +182,7 @@ export async function readSelectedPatternSleepOperand(
       through,
       seconds,
       members,
+      ...(nights === 'overnight' ? {} : { nightOf: candidate.bedtimeDate }),
     });
   }
   return {
@@ -218,6 +224,7 @@ export function projectSelectedPatternSleepOperand(
       count: references.length,
       sourceKey,
       ...(episode.seconds === undefined ? {} : { value: episode.seconds }),
+      ...(episode.nightOf ? { nightOf: episode.nightOf } : {}),
       references: grouped ? [grouped] : references,
     });
   }

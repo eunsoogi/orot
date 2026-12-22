@@ -17,6 +17,19 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     AFTER DELETE ON conversation_artifact_sources WHEN OLD.record_kind = 'health_observation' BEGIN
       DELETE FROM conversation_quantity_corrections WHERE artifact_id = OLD.artifact_id AND record_id = OLD.record_id; END`);
 
+  // A cited meal is only its recorded time. Menu edits keep the citation; a
+  // final deletion or a new time withdraws it and the saved answer stays.
+  for (const [name, event] of [
+    ['removed', 'DELETE'],
+    ['changed', 'UPDATE'],
+  ] as const)
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_source_${name}_meal_record AFTER ${event} ON meal_entries
+      ${event === 'UPDATE' ? 'WHEN OLD.id IS NOT NEW.id OR OLD.effective_at IS NOT NEW.effective_at' : ''} BEGIN
+      ${withdrawCitedSources("s.record_kind = 'meal_record' AND s.record_id = OLD.id")} END`,
+    );
+
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
     // A deleted cited row withdraws that evidence; the saved answer stays.
     await replaceTriggerDefinition(
