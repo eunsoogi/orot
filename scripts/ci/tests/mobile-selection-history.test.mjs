@@ -117,7 +117,7 @@ test('cut or reordered main lists and cut job lists keep the complete suite', as
   const edits = [
     (value) => ({ ...value, workflow_runs: value.workflow_runs?.slice(1) }),
     (value) => ({ ...value, workflow_runs: value.workflow_runs?.toReversed() }),
-    ({ total_count: _total, ...value }) => value,
+    (value) => ({ ...value, total_count: undefined }),
     (value) => (value.jobs ? { ...value, total_count: 101 } : value),
   ];
   for (const edit of edits) {
