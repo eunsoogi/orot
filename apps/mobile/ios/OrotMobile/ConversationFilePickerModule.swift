@@ -3,8 +3,8 @@ import React
 import UIKit
 
 /// React Native bridge for explicit local document selection bound to one Conversation draft.
-/// Staging returns display-safe metadata only; bytes leave native memory only via
-/// `consumeVerifiedOriginal` at approved send time.
+/// Staging returns display-safe metadata only. A send takes the staged file once, either as
+/// the original (`consumeVerifiedOriginal`) or as its text (`consumeVerifiedLocalText`).
 @objc(ConversationFilePickerModule)
 public final class ConversationFilePickerModule: NSObject {
     private var drafts = [String: ConversationFileDraft]()
@@ -105,6 +105,8 @@ public final class ConversationFilePickerModule: NSObject {
         }
     }
 
+    /// The original for a model that takes documents, with the text this device could
+    /// extract from it. Missing text never withholds the original.
     @objc(consumeVerifiedOriginal:receiptId:mediaType:byteCount:resolver:rejecter:)
     public func consumeVerifiedOriginal(
         _ draftKey: String,
@@ -114,44 +116,15 @@ public final class ConversationFilePickerModule: NSObject {
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
-        let expectedBytes = byteCount.intValue
-        Task { @MainActor [weak self] in
-            guard let self,
-                  let uuid = UUID(uuidString: receiptId),
-                  let draft = drafts[draftKey]
-            else {
-                reject("UNAVAILABLE", "No active file draft matches this request.", nil)
-                return
-            }
-            let receipt = ConversationFileDraft.Receipt(
-                id: uuid,
-                mediaType: mediaType,
-                byteCount: expectedBytes,
+        consume(draftKey, receiptId, mediaType, byteCount.intValue, resolve, reject) { bytes, extracted in
+            try ConversationFilePayload.original(
+                bytes, mediaType: mediaType, contentHash: MedicalDocumentFileStore.contentHash(bytes),
+                extracted: extracted,
             )
-            guard let bytes = draft.consumeVerifiedOriginal(receipt),
-                  bytes.count == expectedBytes
-            else {
-                reject("UNAVAILABLE", "The staged file no longer matches the live draft receipt.", nil)
-                return
-            }
-            var payload: [String: Any] = [
-                "base64": bytes.base64EncodedString(),
-                "mediaType": receipt.mediaType,
-                "byteCount": bytes.count,
-            ]
-            if receipt.mediaType == "text/plain" {
-                guard let utf8Text = String(data: bytes, encoding: .utf8), !utf8Text.isEmpty else {
-                    invalidateOnMain(draftKey)
-                    reject("INVALID_CONTENT", "The staged text file could not be decoded as UTF-8.", nil)
-                    return
-                }
-                payload["utf8Text"] = utf8Text
-            }
-            invalidateOnMain(draftKey)
-            resolve(payload)
         }
     }
 
+    /// Only the extracted text. The original stays in native memory and is dropped.
     @objc(consumeVerifiedLocalText:receiptId:mediaType:byteCount:resolver:rejecter:)
     public func consumeVerifiedLocalText(
         _ draftKey: String,
@@ -161,7 +134,22 @@ public final class ConversationFilePickerModule: NSObject {
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
-        let expectedBytes = byteCount.intValue
+        consume(draftKey, receiptId, mediaType, byteCount.intValue, resolve, reject) { _, extracted in
+            try ConversationFilePayload.text(extracted)
+        }
+    }
+
+    /// Takes the staged bytes once, reads their text on the device and hands both to `project`.
+    /// Losing the draft or the protection generation returns nothing, for either caller.
+    private func consume(
+        _ draftKey: String,
+        _ receiptId: String,
+        _ mediaType: String,
+        _ expectedBytes: Int,
+        _ resolve: @escaping RCTPromiseResolveBlock,
+        _ reject: @escaping RCTPromiseRejectBlock,
+        project: @escaping (Data, Result<MedicalDocumentExtraction, Error>) throws -> [String: Any],
+    ) {
         guard expectedBytes > 0, expectedBytes <= 10 * 1024 * 1024 else {
             reject("INVALID_SIZE", "The local file is too large.", nil)
             return
@@ -181,36 +169,24 @@ public final class ConversationFilePickerModule: NSObject {
                 reject(code, "No protected file draft matches this request.", nil)
                 return
             }
-            let extraction: MedicalDocumentExtraction
+            let extracted: Result<MedicalDocumentExtraction, Error>
             do {
-                extraction = try await localRead.extract(bytes, extension: ext, draftKey: draftKey, receipt: uuid)
+                extracted = try await .success(localRead.extract(bytes, extension: ext, draftKey: draftKey, receipt: uuid))
             } catch {
-                if drafts[draftKey] === draft {
-                    invalidateOnMain(draftKey)
-                }
-                let code = error is CancellationError ? "CANCELLED"
-                    : ((error as? MedicalDocumentExtractionFailure)?.code == "INVALID_SIZE" ? "INVALID_SIZE" : "INVALID_CONTENT")
-                reject(code, "The selected file read did not complete.", nil)
-                return
+                extracted = .failure(error)
             }
-            guard drafts[draftKey] === draft else {
-                reject("CANCELLED", "File read ownership changed.", nil)
-                return
+            let owned = drafts[draftKey] === draft
+            if owned {
+                invalidateOnMain(draftKey)
             }
-            invalidateOnMain(draftKey)
-            guard Self.protectionGeneration() == generation else {
-                reject("CANCELLED", "The protected file is no longer available.", nil)
-                return
+            do {
+                guard owned, Self.protectionGeneration() == generation else { throw CancellationError() }
+                var payload = try project(bytes, extracted)
+                payload.merge(["receiptId": receiptId, "mediaType": mediaType, "byteCount": expectedBytes]) { $1 }
+                resolve(payload)
+            } catch {
+                reject(Self.errorCode(for: error), "The selected file read did not complete.", nil)
             }
-            resolve([
-                "receiptId": receiptId,
-                "mediaType": mediaType,
-                "byteCount": expectedBytes,
-                "contentHash": extraction.contentHash,
-                "sections": extraction.sections.map { section in
-                    section.pageNumber.map { ["text": section.text, "pageNumber": $0] as [String: Any] } ?? ["text": section.text]
-                },
-            ])
         }
     }
 
@@ -227,11 +203,17 @@ public final class ConversationFilePickerModule: NSObject {
         drafts.removeValue(forKey: draftKey)?.invalidate()
     }
 
-    private static func errorCode(for failure: ConversationFileValidation.Failure) -> String {
-        switch failure {
+    private static func errorCode(for failure: Error) -> String {
+        if failure is CancellationError {
+            return "CANCELLED"
+        }
+        if (failure as? MedicalDocumentExtractionFailure)?.code == "INVALID_SIZE" {
+            return "INVALID_SIZE"
+        }
+        return switch failure as? ConversationFileValidation.Failure {
         case .unsupportedType: "UNSUPPORTED_TYPE"
         case .invalidSize: "INVALID_SIZE"
-        case .invalidContent: "INVALID_CONTENT"
+        case .invalidContent, nil: "INVALID_CONTENT"
         case .unavailable: "UNAVAILABLE"
         }
     }

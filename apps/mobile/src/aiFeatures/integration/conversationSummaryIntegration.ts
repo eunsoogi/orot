@@ -104,10 +104,10 @@ export function createConversationSummaryIntegration(input: {
         originalObserver.reportBookmark?.kind === 'daily-report';
       // Every selected model gets a remember request like any other message,
       // whether it states something or only names a stored original.
-      const memoryCommand = namesStoredOriginal(question)
-        ? typed
-        : (typed || originalObserver?.spokenRequest === true) &&
-          intent.hasConversationMemoryCommand(question);
+      const memoryCommand =
+        (typed || originalObserver?.spokenRequest === true) &&
+        (namesStoredOriginal(question) ||
+          intent.hasConversationMemoryCommand(question));
       if (
         protectedLocalInput &&
         !isOnDeviceAppDataProvider(

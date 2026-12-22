@@ -14,6 +14,7 @@ import type {
   ApiConnectionErrorKind,
   ApiHttpStreamTransport,
   ApiKeyStreamWire,
+  SelectedApiDocument,
 } from './apiKeyProviderTypes';
 import { createSseFrameReader, parseStreamJson } from './apiKeySse';
 import { nativeApiHttpStreamTransport } from './nativeApiHttpStream';
@@ -59,6 +60,7 @@ export function streamApiKeyResponse(
     streamTransport = nativeApiHttpStreamTransport,
   }: ApiKeyStreamOptions,
   wire: ApiKeyStreamWire,
+  document?: SelectedApiDocument,
 ): NonNullable<LanguageModelProvider['stream']> {
   const fail = (kind: Parameters<typeof providerErrorFor>[0]) =>
     providerFailure(providerErrorFor(kind, descriptor.displayName));
@@ -114,7 +116,7 @@ export function streamApiKeyResponse(
         }
       };
       for await (const packet of streamTransport(
-        wire.request(key, modelId, request),
+        wire.request(key, modelId, request, document),
         signal,
         transportOptions,
       )) {

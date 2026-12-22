@@ -1,5 +1,7 @@
 import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
+import { appleFoundationModelsProvider } from '../../../providers/apple';
+import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
 import type { SelectedAiResolution } from '../provider';
 
 type ReadySelection = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -61,21 +63,26 @@ export function syntheticFileSelection(
   } as unknown as MutableFileSelection;
 }
 
-/** The four approved-route fields a confirmation must keep unchanged. */
-export const selectedFileRouteChanges = {
-  recipient: (selected: MutableFileSelection) => {
-    selected.recipient = 'Another recipient';
+/** The app's own on-device model, which reads a file as extracted text. */
+export const onDeviceFileSelection = {
+  status: 'ready',
+  provider: appleFoundationModelsProvider,
+  modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
+  recipient: 'on-device',
+  remoteProcessing: false,
+  selection: {
+    providerId: appleFoundationModelsProvider.id,
+    modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
   },
-  selection: (selected: MutableFileSelection) => {
-    selected.selection = { ...selected.selection, providerId: 'other' };
+  option: {
+    provider: appleFoundationModelsProvider,
+    modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
+    displayName: 'Apple',
+    privacyBoundary: 'on-device',
+    availability: { status: 'available' },
   },
-  model: (selected: MutableFileSelection) => {
-    selected.modelId = 'claude-opus-4-1';
+  onDeviceSelectionWitness: {
+    isCurrent: () => true,
+    subscribe: () => () => {},
   },
-  availability: (selected: MutableFileSelection) => {
-    selected.option = {
-      ...selected.option,
-      availability: { status: 'unavailable', message: 'Synthetic outage.' },
-    } as MutableFileSelection['option'];
-  },
-} as const;
+} satisfies ReadySelection;

@@ -109,6 +109,7 @@ export interface ApiKeyStreamWire {
     apiKey: string,
     modelId: string,
     request: LanguageModelRequest,
+    document?: SelectedApiDocument,
   ): ApiHttpRequest;
   createDecoder(): ApiKeyStreamDecoder;
 }
@@ -132,6 +133,8 @@ export interface ApiKeyWireFormat {
     apiKey: string,
     modelId: string,
     request: LanguageModelRequest,
+    /** Sent once in this request. Only a provider bound to it passes one. */
+    document?: SelectedApiDocument,
   ): ApiHttpRequest;
   parseGenerate(
     json: unknown,
@@ -146,13 +149,8 @@ export interface ApiKeyWireFormat {
     photos: readonly string[],
     responseFormat?: StructuredOutputFormat,
   ) => ApiHttpRequest;
-  /** Separate approval-only document transport for verified PDF or UTF-8 TXT originals. */
-  readonly documentRequest?: (
-    key: string,
-    model: string,
-    text: string,
-    document: SelectedApiDocument,
-  ) => ApiHttpRequest;
+  /** The request builders place a verified PDF or UTF-8 TXT original inline. */
+  readonly inlineDocuments?: true;
   readonly search?: {
     request(key: string, model: string, query: string): ApiHttpRequest;
     parse(

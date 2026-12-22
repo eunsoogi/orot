@@ -146,15 +146,7 @@ export type RagConversationObserver = Pick<
   > & {
     readonly records: readonly import('../healthEvidence/selectedHealthRecords').SelectedHealthRecord[];
   };
-  readonly selectedLocalFile?: import('./conversationFileNativeModule').ConversationLocalFileText & {
-    readonly sourceId: string;
-    readonly signal: AbortSignal;
-    readonly isCurrent: () => boolean;
-    readonly protectedCurrent: () => Promise<boolean>;
-    readonly citationProtection?: (current: () => boolean) => Promise<boolean>;
-    readonly confirm?: never;
-    readonly holdRevision?: never;
-  };
+  readonly selectedLocalFile?: import('./conversationFileTurnTypes').SelectedConversationFile;
   readonly selectedRecordingTranscript?: {
     readonly confirm?: NonNullable<
       RagConversationObserver['selectedMaterial']
