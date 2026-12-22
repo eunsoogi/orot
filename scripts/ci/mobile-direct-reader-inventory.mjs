@@ -25,7 +25,7 @@ const HELPER_BASENAME_PATTERN =
 
 /**
  * Full verified inventory of mobile tests that read files directly from disk or
- * through direct-reader helpers (20 direct fs readers + 11 helper-mediated readers = 31).
+ * through direct-reader helpers (23 direct fs readers + 8 helper-mediated readers = 31).
  * Shadow selection always includes every existing entry on every run so direct
  * filesystem contracts can never be silently missed by line or import maps.
  */
