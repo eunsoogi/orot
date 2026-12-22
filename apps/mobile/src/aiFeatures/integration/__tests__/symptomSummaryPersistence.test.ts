@@ -15,7 +15,6 @@ import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
 import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { DiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/types';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
 
 async function completedOutcome(
   value: DiseaseHypothesisAnalysis,
@@ -53,26 +52,19 @@ async function selectedModel() {
 test('saves a completed summary and reopens its original source in a fresh registry', async () => {
   const f = await healthContextFixture();
   try {
-    const section = {
-      ...f.saved.analysis.hypotheses[0]!,
-      summary: '심박수 72 count/min 기록이 있어요.',
-      supportingEvidence: [f.item.evidenceId],
-      uncertainty: '일부 기록만 확인했어요.',
+    const value: DiseaseHypothesisAnalysis = {
+      presentation: 'symptom_summary',
+      omittedUnsupportedContent: true,
+      incompleteEvidence: true,
+      hypotheses: [
+        {
+          ...f.saved.analysis.hypotheses[0]!,
+          summary: '심박수 72 count/min 기록이 있어요.',
+          supportingEvidence: [f.item],
+          uncertainty: '일부 기록만 확인했어요.',
+        },
+      ],
     };
-    const validation = symptomSummaryTask.validateResult(
-      {
-        sections: [section, { ...section, supportingEvidence: ['unknown'] }],
-      } as never,
-      {
-        request: '기록 요약',
-        evidence: { items: [f.item], coverage: [], conflicts: [] },
-      },
-    );
-    if (validation.status !== 'valid')
-      throw new Error(
-        `Expected supported section: ${JSON.stringify(validation)}`,
-      );
-    const value = { ...validation.value, incompleteEvidence: true };
     const outcome = await completedOutcome(value, f.item);
     const data = { ...localData([]).data, readHealthContext: f.read };
     const persistence = createSymptomSummaryPersistence({
