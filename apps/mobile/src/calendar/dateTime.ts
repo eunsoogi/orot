@@ -94,3 +94,5 @@ export function formatCalendarEventRange(
     t('appointments.localTime');
   return `${startDateTime}–${endTime}${options?.hideTimeZoneLabel ? '' : ` ${timeZoneLabel}`}`;
 }
+
+// Synthetic comparison input 2.

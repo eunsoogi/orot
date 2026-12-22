@@ -86,3 +86,5 @@ export function confirmDialog({
     }
   });
 }
+
+// Synthetic comparison input 2.

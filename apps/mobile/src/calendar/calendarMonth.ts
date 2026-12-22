@@ -241,3 +241,5 @@ export function calendarWeekdays(): string[] {
     formatter.format(new Date(firstSunday + index * DAY_MILLISECONDS)),
   );
 }
+
+// Synthetic comparison input 2.

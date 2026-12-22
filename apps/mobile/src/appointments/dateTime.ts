@@ -132,3 +132,5 @@ export function toAppointmentTimestampForEdit(
   }
   return toAppointmentTimestamp(dateText, timeText, timeZone);
 }
+
+// Synthetic comparison input 2.

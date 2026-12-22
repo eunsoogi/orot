@@ -142,3 +142,5 @@ test('waits name their reason', () => {
     t('backup.state.lowPower.title'),
   );
 });
+
+// Synthetic comparison input 2.

@@ -22,3 +22,5 @@ export function requireNativeModule<T extends object>(moduleName: string): T {
   if (module === undefined) throw new MissingNativeModuleError(moduleName);
   return module;
 }
+
+// Synthetic comparison input 2.
