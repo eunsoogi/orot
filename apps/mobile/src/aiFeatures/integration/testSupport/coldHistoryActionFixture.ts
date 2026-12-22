@@ -2,6 +2,7 @@ import { providerSuccess } from '@orot/model-runtime';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { bindBesideDeclared } from '../../../conversationTools/offeredToolCompletion';
 import { conversationHistoryAction } from '../conversationHistoryAction';
 import { captureColdRagConversationState } from '../coldRagConversationState';
 import { coldRagFactoryFixture } from './coldRagFactoryFixture';
@@ -103,13 +104,16 @@ export function coldHistoryTurn({
     provider,
     request: question,
     initialSearch: undefined,
-    actions: conversationHistoryAction({
-      data: f.local.data,
-      registry: f.registry,
-      observer,
-      question,
-      admittedQuestions: prior.map(row => row.question),
-    }),
+    ...bindBesideDeclared(
+      f.options,
+      conversationHistoryAction({
+        data: f.local.data,
+        registry: f.registry,
+        observer,
+        question,
+        admittedQuestions: prior.map(row => row.question),
+      }),
+    ),
   };
   const completion = {
     version: 1,

@@ -17,7 +17,9 @@ import { dailyFixtureLinkId } from './dailyLinkedRows';
 import { reportRequest } from './dailyReportFailureStageFixtures';
 
 export const atMost = 8192;
-export function minimum(offer: LanguageModelRequest) {
+/** The smallest window the app's own estimate accepts for the words of a
+ * request. The shared tool list only adds to it, so it stays out of the count. */
+export function minimum({ tools: _tools, ...offer }: LanguageModelRequest) {
   let low = 1;
   let high = atMost;
   if (!fitsAnalysisContext(offer, high, high))

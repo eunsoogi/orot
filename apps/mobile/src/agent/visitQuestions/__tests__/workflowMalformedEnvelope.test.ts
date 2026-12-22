@@ -1,7 +1,7 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import {
   makeProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -69,11 +69,9 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
         });
       },
     };
-    const { selection, option } = selectedOption(provider, 'on-device');
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...onDeviceReport(provider),
       signal: controller.signal,
     });
     if (correction === 'cancelled' || correction === 'stale') {

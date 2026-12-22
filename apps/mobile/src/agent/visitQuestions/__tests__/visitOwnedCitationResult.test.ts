@@ -1,4 +1,8 @@
-import { providerSuccess } from '@orot/model-runtime';
+import { onDeviceReport } from '../testSupport/onDeviceReport';
+import {
+  providerSuccess,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
 import {
   makeProvider,
   preparedContext,
@@ -52,22 +56,20 @@ test.each(configurations)(
       JSON.stringify(response),
     ];
     const { provider: transport, requests } = makeProvider(acquired);
-    const { selection, option } = selectedOption(
-      {
-        ...transport,
-        capabilities: { ...transport.capabilities, structuredOutput: true },
-        async generate(request) {
-          const outcome = await transport.generate(request);
-          if (!outcome.ok || outcome.value.finishReason !== 'complete')
-            return outcome;
-          return providerSuccess({
-            ...outcome.value,
-            structuredOutput: JSON.parse(outcome.value.text),
-          });
-        },
+    const provider: LanguageModelProvider = {
+      ...transport,
+      capabilities: { ...transport.capabilities, structuredOutput: true },
+      async generate(request) {
+        const outcome = await transport.generate(request);
+        if (!outcome.ok || outcome.value.finishReason !== 'complete')
+          return outcome;
+        return providerSuccess({
+          ...outcome.value,
+          structuredOutput: JSON.parse(outcome.value.text),
+        });
       },
-      remote ? 'selected-context-remote' : 'on-device',
-    );
+    };
+    const { selection, option } = selectedOption(provider);
     let terminalProved = false;
     revalidate.mockImplementation(async references => {
       if (
@@ -85,8 +87,9 @@ test.each(configurations)(
     const confirmConsent = jest.fn(async () => true);
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...(remote
+        ? { selection, providerOptions: [option] }
+        : onDeviceReport(provider)),
       recipient: 'synthetic-selected-account',
       confirmConsent,
     });

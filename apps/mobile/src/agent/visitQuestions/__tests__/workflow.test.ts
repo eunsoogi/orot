@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { DoseEventSchema } from '@orot/domain';
@@ -162,11 +163,9 @@ describe('visit-question shared workflow', () => {
         citations: [citation],
       });
       const { provider, requests } = makeProvider([response, response]);
-      const { selection, option } = selectedOption(provider, 'on-device');
       const result = await runVisitQuestionWorkflow({
         prepared: preparedWithDose,
-        selection,
-        providerOptions: [option],
+        ...onDeviceReport(provider),
       });
       return { result, requestCount: requests.length };
     };
@@ -207,12 +206,10 @@ describe('visit-question shared workflow', () => {
       [JSON.stringify({ type: 'request_evidence', need: 'missing_coverage' })],
       () => controller.abort(),
     );
-    const { selection, option } = selectedOption(provider, 'on-device');
 
     const result = await runVisitQuestionWorkflow({
       prepared,
-      selection,
-      providerOptions: [option],
+      ...onDeviceReport(provider),
       signal: controller.signal,
     });
 

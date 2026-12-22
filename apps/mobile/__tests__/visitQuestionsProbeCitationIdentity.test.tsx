@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../src/agent/visitQuestions/testSupport/onDeviceReport';
 import { render, screen } from '@testing-library/react-native';
 import { syntheticCitationTestID } from '../e2e/visitQuestionsProbeCitationIdentity';
 import {
@@ -6,18 +7,14 @@ import {
   createVisitQuestionsProbeMetrics,
 } from '../e2e/visitQuestionsProbe';
 import { runVisitQuestionWorkflow } from '../src/agent/visitQuestions/workflow';
-import { selectedOption } from '../src/agent/visitQuestions/testSupport/workflowFixtures';
 import { VisitQuestionReview } from '../src/agent/visitQuestions/VisitQuestionReview';
 
 async function preparedQuestions() {
-  const { selection, option } = selectedOption(
-    createSyntheticProvider(createVisitQuestionsProbeMetrics()),
-    'on-device',
-  );
   const result = await runVisitQuestionWorkflow({
     prepared: createPreparedContext(),
-    selection,
-    providerOptions: [option],
+    ...onDeviceReport(
+      createSyntheticProvider(createVisitQuestionsProbeMetrics()),
+    ),
   });
   if (result.status !== 'ready')
     throw new Error('Synthetic review did not complete');

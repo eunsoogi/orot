@@ -1,8 +1,9 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { hasUnsupportedDateOrValue } from '../questionFacts';
 import { periodQuestionQuantityFacts } from '../periodQuestionFacts';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
+import { makeProvider } from '../testSupport/workflowFixtures';
 import { restoreVisitQuestionHealthContext } from '../../../aiFeatures/integration/savedVisitQuestionHealthContext';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 
@@ -97,7 +98,6 @@ test('validates a provider response and saves and restores actual period coverag
         },
       }),
     ]);
-    const { selection, option } = selectedOption(provider, 'on-device');
     const result = await runVisitQuestionWorkflow({
       prepared: {
         ...f.prepared,
@@ -119,8 +119,7 @@ test('validates a provider response and saves and restores actual period coverag
           },
         },
       },
-      selection,
-      providerOptions: [option],
+      ...onDeviceReport(provider),
     });
     expect(result.status).toBe('ready');
     expect(requests).toHaveLength(1);

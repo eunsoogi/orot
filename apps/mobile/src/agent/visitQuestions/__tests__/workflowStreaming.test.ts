@@ -1,3 +1,4 @@
+import { onDeviceReport } from '../testSupport/onDeviceReport';
 import type {
   MultiAgentProgressEvent,
   MultiAgentResponderStreamEvent,
@@ -8,7 +9,6 @@ import { runVisitQuestionWorkflow } from '../workflow';
 import {
   makeStreamingProvider,
   preparedContext,
-  selectedOption,
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
@@ -78,14 +78,12 @@ test('streams only the first question field and keeps evidence activity content-
   const { provider } = makeStreamingProvider(
     successfulOutputs(prepared.initialEvidence, prepared.supplementalEvidence),
   );
-  const { selection, option } = selectedOption(provider, 'on-device');
   const progress: MultiAgentProgressEvent[] = [];
   const stream: MultiAgentResponderStreamEvent[] = [];
 
   const result = await runVisitQuestionWorkflow({
     prepared,
-    selection,
-    providerOptions: [option],
+    ...onDeviceReport(provider),
     observer: {
       onProgress: event => progress.push(event),
       onTaskStreamEvent: event => stream.push(event),
