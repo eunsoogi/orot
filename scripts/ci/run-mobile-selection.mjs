@@ -17,7 +17,7 @@ import {
   reusablePass,
   selectedRunProblems,
 } from './mobile-selection-plan.mjs';
-import { readQualification } from './mobile-selection-qualification.mjs';
+import { currentVersions, readQualification } from './mobile-selection-qualification.mjs';
 import { mergeAuthoritativeShardResults } from './mobile-shadow-compare.mjs';
 import { runGitUnifiedZeroDiff } from './mobile-test-diff-parser.mjs';
 
@@ -130,6 +130,7 @@ export async function observe(
   const missed = proposed.filter((test) => results.failedTests.includes(test));
   writeJson(comparisonPath, {
     schemaVersion: 1,
+    reuseVersion: currentVersions().reuse,
     ...identity,
     complete: results.complete,
     proposedCount: proposed.length,
@@ -159,7 +160,7 @@ export async function audit(
   const inputs = readInputs({ root: ROOT, baseSha: revision, runtime: null });
   const map = await evidence.mainMap(revision, { strict: true });
   const prediction = map
-    ? predictTests(map, [[map.commitSha, revision]], inputs)
+    ? predictTests(map, revision, inputs)
     : { complete: false, reason: 'map-unavailable' };
   const active = qualification.selection ? qualification : null;
   const pullRequestPlan =

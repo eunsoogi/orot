@@ -161,15 +161,12 @@ export const decide = (
     evidence: () => github.evidence,
     readChanges: (event, details) => affectedPaths(event, details, () => changed),
     readInputs: () => inputs,
-    predictTests: (map, comparisons) =>
+    predictTests: (map, revision) =>
       predictAffectedTests({
         map,
         inputs,
+        revision,
         currentVersions: VERSIONS,
-        comparisons: comparisons.map(([from, to]) => ({
-          from,
-          to,
-          diffEntries: [change(sourcePath('alpha'))],
-        })),
+        diffEntries: [change(sourcePath('alpha'))],
       }),
   });

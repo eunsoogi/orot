@@ -6,10 +6,8 @@ import {
   planMobileTests,
   predictAffectedTests,
   selectedRunProblems,
-  unmappableChange,
 } from '../mobile-selection-plan.mjs';
 import {
-  BASE,
   change,
   HEAD,
   inputsFixture,
@@ -25,16 +23,14 @@ import {
 const ALPHA = testPath('alpha');
 const BETA = testPath('beta');
 
-function predict(entries, { map = mapFixture(), inputs = inputsFixture(), pilot = entries } = {}) {
+function predict(entries, { map = mapFixture(), inputs = inputsFixture() } = {}) {
   return predictAffectedTests({
     map,
     inputs,
     currentVersions: VERSIONS,
     readFileAtRev: () => null,
-    comparisons: [
-      { from: BASE, to: MERGE, diffEntries: entries },
-      { from: BASE, to: HEAD, diffEntries: pilot },
-    ],
+    revision: MERGE,
+    diffEntries: entries,
   });
 }
 
@@ -88,25 +84,30 @@ test('an identical input reuses a pass; a changed or unknown input runs again', 
     );
 });
 
-test('changed tests, direct file readers and unmapped tests always run', () => {
+test('changed tests, direct file readers and tests without recorded lines never reuse a pass', () => {
   const inputs = inputsFixture({ fileReaders: [BETA] });
-  const map = mapFixture();
-  map.tests[testPath('gamma')].files = {};
-  const result = plan([change(ALPHA)], { inputs, map, priorPasses: [pass(inputs)] });
-  assert.deepEqual(
-    [ALPHA, BETA, testPath('gamma')].map((name) => result.tests[name]),
-    [
-      { action: 'run', reason: 'changed-test' },
-      { action: 'run', reason: 'direct-file-reader' },
-      { action: 'run', reason: 'not-in-map' },
-    ],
-  );
+  const priorPasses = [pass(inputs)];
+  const empty = mapFixture();
+  empty.tests[testPath('gamma')].files = {};
+  const absent = mapFixture();
+  delete absent.tests[testPath('gamma')];
+  for (const map of [empty, absent]) {
+    const result = plan([change(ALPHA)], { inputs, map, priorPasses });
+    assert.deepEqual(
+      [ALPHA, BETA, testPath('gamma')].map((name) => result.tests[name]),
+      [
+        { action: 'run', reason: 'changed-test' },
+        { action: 'run', reason: 'direct-file-reader' },
+        { action: 'run', reason: 'no-recorded-lines' },
+      ],
+    );
+  }
 });
 
 test('a change that the map cannot follow runs the complete suite', () => {
   const edit = change(sourcePath('alpha'));
   const cases = [
-    // This deletion was missed by the pilot selector on a hosted run.
+    // The first pilot selector missed this deletion on a hosted run.
     change('apps/mobile/e2e/backupContainerSnapshot.js', 'deleted'),
     change('apps/mobile/e2e/backupContainerSnapshot.js'),
     change(sourcePath('alpha'), 'deleted'),
@@ -128,12 +129,9 @@ test('a change that the map cannot follow runs the complete suite', () => {
     const result = plan([edit, entry]);
     assert.equal(result.mode, 'full', entry.newPath);
     assert.ok(Object.values(result.tests).every(({ action }) => action === 'run'));
-    assert.match(result.reason, /^unmappable-change:/);
+    assert.ok(result.reason.endsWith(`:${entry.newPath}`), result.reason);
   }
-  assert.equal(unmappableChange(null), 'comparison-unavailable');
-  assert.equal(unmappableChange([]), 'no-changed-paths');
-  // Either comparison can stop selection on its own.
-  assert.equal(plan([edit], { pilot: [change('pnpm-lock.yaml')] }).mode, 'full');
+  assert.equal(plan(null).reason, 'diff-unavailable');
 });
 
 test('a stale, mismatched or empty map and an oversized selection run the complete suite', () => {

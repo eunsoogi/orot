@@ -1,10 +1,5 @@
-import { createRequire } from 'node:module';
 import { fullChecksForced } from './check-scope.mjs';
-import { isMobileTestPath } from './mobile-direct-reader-inventory.mjs';
 import { computeShadowSelection } from './mobile-shadow-selector.mjs';
-import { isAttributedSource } from './mobile-selection-inputs.mjs';
-
-const { isTrackedSourcePath } = createRequire(import.meta.url)('../jest/test-map-support.cjs');
 
 export const PLAN_SCHEMA_VERSION = 1;
 // A selected run replaces three shards with one job, so it may hold one shard's share of the suite.
@@ -24,64 +19,31 @@ export function completeRunReason({ eventName, payload, runAttempt, force }) {
   return null;
 }
 
-/** Accept only edits whose effect the per-test map can show; name the first path that it cannot. */
-export function unmappableChange(diffEntries) {
-  if (!Array.isArray(diffEntries)) return 'comparison-unavailable';
-  if (!diffEntries.length) return 'no-changed-paths';
-  for (const entry of diffEntries) {
-    const paths = [entry.oldPath, entry.newPath];
-    if (paths.every((path) => path.startsWith('docs/') || /^[^/]+\.md$/.test(path))) continue;
-    if (paths.every(isMobileTestPath)) continue;
-    // Added, deleted and renamed modules can change what an untouched import resolves to.
-    const mapped =
-      entry.status === 'modified' &&
-      !entry.isBinary &&
-      paths.every((path) => isAttributedSource(path) && isTrackedSourcePath(path));
-    if (!mapped) return `unmappable-change:${entry.newPath || entry.oldPath}`;
-  }
-  return null;
-}
-
 /**
- * Predict the affected tests from a trusted map. `comparisons` holds the exact change since the map
- * and, on a pull request, the comparison that the qualifying pilot recorded; both must agree to
- * leave a test out.
+ * Predict the affected tests with the qualified selector, over the same exact change that its
+ * comparisons describe: from the map's own revision to the tested one.
  */
-export function predictAffectedTests({
-  map,
-  comparisons,
-  inputs,
-  currentVersions,
-  readFileAtRev,
-  nowMs,
-}) {
+export function predictAffectedTests({ map, inputs, diffEntries, revision, ...context }) {
   const affected = new Map();
   const add = (test, reason) => affected.has(test) || affected.set(test, reason);
-  const everyTest = (reason) => ({ complete: false, reason, affected });
-  for (const { diffEntries, from, to } of comparisons) {
-    const unmappable = unmappableChange(diffEntries);
-    if (unmappable) return everyTest(unmappable);
-    const selection = computeShadowSelection({
-      map,
-      diffEntries,
-      allHeadTests: inputs.tests,
-      directReaders: inputs.fileReaders,
-      baseSha: from,
-      headSha: to,
-      currentVersions,
-      readFileAtRev,
-      nowMs,
-    });
-    if (selection.mode !== 'shadow-selected') return everyTest(selection.fallbackReasons[0]);
-    for (const entry of diffEntries)
-      if (inputs.tests.includes(entry.newPath)) add(entry.newPath, 'changed-test');
-    for (const test of selection.selectedTests) add(test, 'affected');
-  }
-  for (const test of inputs.fileReaders) affected.set(test, 'direct-file-reader');
-  for (const test of inputs.tests) {
-    // Without recorded lines there is no evidence that a change leaves this test alone.
-    if (!Object.keys(map.tests[test]?.files ?? {}).length) add(test, 'not-in-map');
-  }
+  const selection = computeShadowSelection({
+    ...context,
+    map,
+    diffEntries,
+    allHeadTests: inputs.tests,
+    directReaders: inputs.fileReaders,
+    baseSha: map.commitSha,
+    headSha: revision,
+  });
+  if (selection.mode !== 'shadow-selected')
+    return { complete: false, reason: selection.fallbackReasons[0], affected };
+  // Only a test whose recorded lines changed may reuse a pass, so every other reason comes first.
+  const present = new Set(inputs.tests);
+  for (const test of inputs.fileReaders) add(test, 'direct-file-reader');
+  for (const { newPath } of diffEntries) if (present.has(newPath)) add(newPath, 'changed-test');
+  for (const test of inputs.tests)
+    if (!Object.keys(map.tests[test]?.files ?? {}).length) add(test, 'no-recorded-lines');
+  for (const test of selection.selectedTests) add(test, 'affected');
   return { complete: true, reason: 'affected-tests', affected };
 }
 

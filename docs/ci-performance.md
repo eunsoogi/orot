@@ -78,17 +78,21 @@ Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Sh
 
 Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).
 
-`collect-mobile-qualification.mjs` read every completed `Unit Test` run from 2026-12-21 17:33 UTC to 2026-12-22 05:00 UTC:
+**Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures.
 
-| Measure | Result | Required |
-| --- | ---: | ---: |
-| Completed selection comparisons | 45 | 200 |
-| Runs with a missed failure | 2 | 0 |
-| Comparisons that proposed reuse | 0 | 200 |
+**Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse has no estimate, because no run has proposed it.
 
-Both misses are the same test, `backupContainerSnapshot.test.js`, in [50964439589](https://github.com/eunsoogi/orot/actions/runs/50964439589) and [50964438097](https://github.com/eunsoogi/orot/actions/runs/50964438097). These temporary measurement pull requests deleted `apps/mobile/e2e/backupContainerSnapshot.js`. The map records no lines under `apps/mobile/e2e/`, and the pilot selector ignored the deletion instead of requesting every test. The planner runs the complete suite for any path that the map does not record, but the recorded comparisons still count as misses until the pilot selector is corrected and measured again.
+**Added scheduled cost**, estimated from GitHub job records of 2026-12-19 to 2026-12-22:
 
-Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
+| Added run | Linux per run | Mac per run | Basis |
+| --- | ---: | ---: | --- |
+| Daily complete `Unit Test` | about 33 min | 0 | Median of 40 successful `main` runs (longest 43 min) |
+| Daily clean `iOS Compile` | under 1 min | about 12 min | Median of 94 compiles without a cache (longest 15.5 min) |
+| Each `Release` run, both checks | about 33 min | about 12 min | Same medians |
+
+The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparison, `iOS Compile` alone used 131 to 643 Mac minutes a day in that period, and the two nightly E2E runs that started 34 Mac jobs used 649 and 681. The larger risk is allocation: 11 of 249 compile jobs never received a Mac, seven of them on 2026-12-22, when the wait was 20 minutes or more for one job in ten. A daily compile without a Mac fails on `main` but blocks no pull request. The same failure in `Release` blocks publication until it is rerun. The nightly E2E build targets the Simulator, so it does not replace this device compile.
+
+**Reuse inputs.** Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
 
 ## Paged-list visibility failure after successful producer builds
 

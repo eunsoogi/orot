@@ -12,16 +12,13 @@ import { resolveCurrentToolchainVersions } from './mobile-test-map-collector.mjs
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-/** Predict from `map` over exact `[from, to]` revisions of this checkout. */
-export function predict(map, comparisons, inputs) {
+/** Predict the tests that the change from `map` to `revision` affects. */
+export function predict(map, revision, inputs) {
   return predictAffectedTests({
     map,
     inputs,
-    comparisons: comparisons.map(([from, to]) => ({
-      from,
-      to,
-      diffEntries: runGitUnifiedZeroDiff(from, to, ROOT),
-    })),
+    revision,
+    diffEntries: runGitUnifiedZeroDiff(map.commitSha, revision, ROOT, { direct: true }),
     currentVersions: resolveCurrentToolchainVersions(ROOT),
     readFileAtRev: (sha, path) => readGitFileAtRevision(sha, path, ROOT),
   });
@@ -64,14 +61,7 @@ export async function decidePlan({
       baseSha: base.sha,
       runtime: runtimeIdentity(env),
     });
-    const prediction = predictTests(
-      map,
-      [
-        [map.commitSha, env.GITHUB_SHA],
-        [base.sha, head.sha],
-      ],
-      inputs,
-    );
+    const prediction = predictTests(map, env.GITHUB_SHA, inputs);
     const priorPasses = qualification.reuse
       ? await source.priorPasses({ prNumber: number, branch: head.ref, runId: env.GITHUB_RUN_ID })
       : [];

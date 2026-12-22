@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { countComparisons } from '../collect-mobile-qualification.mjs';
 import {
+  currentVersions,
   evaluateQualification,
   QUALIFICATION_PATH,
   readQualification,
   REUSE_SOURCES,
-  SELECTION_SOURCES,
-  sourceDigest,
 } from '../mobile-selection-qualification.mjs';
+import { SELECTOR_SOURCES } from '../mobile-selector-version.mjs';
 import { DIGESTS, qualificationRecord, sha } from './mobile-selection-fixtures.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -79,12 +82,67 @@ test('200 clean comparisons permit selection, and reuse needs its own measured c
   }
 });
 
-test('editing any selector or input source invalidates the comparisons it made', () => {
-  for (const sources of [SELECTION_SOURCES, REUSE_SOURCES])
-    for (const edited of sources)
-      assert.notEqual(
-        sourceDigest(sources, () => 'same'),
-        sourceDigest(sources, (path) => (path === edited ? 'edited' : 'same')),
-        edited,
-      );
+test('editing any selector or reuse source invalidates the comparisons it made', () => {
+  const root = mkdtempSync(join(tmpdir(), 'mobile-selection-versions-'));
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  try {
+    for (const path of [...SELECTOR_SOURCES, ...REUSE_SOURCES]) write(path, 'same');
+    const { selection, reuse } = currentVersions(root);
+    const clean = qualificationRecord();
+    const record = {
+      ...clean,
+      selection: { ...clean.selection, source: selection },
+      reuse: { ...clean.reuse, source: reuse },
+    };
+    write(QUALIFICATION_PATH, JSON.stringify(record));
+    const permitted = () => {
+      const result = readQualification(root);
+      return [result.selection, result.reuse];
+    };
+    assert.deepEqual(permitted(), [true, true]);
+    for (const path of new Set([...SELECTOR_SOURCES, ...REUSE_SOURCES])) {
+      write(path, 'edited');
+      assert.deepEqual(permitted(), [!SELECTOR_SOURCES.includes(path), false], path);
+      write(path, 'same');
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  // The selector's change classification, reader discovery and version code all decide a selection.
+  for (const name of ['change-inputs', 'direct-reader-discovery', 'selector-version'])
+    assert.ok(SELECTOR_SOURCES.includes(`scripts/ci/mobile-${name}.mjs`), name);
+});
+
+test('only comparisons that recorded the current versions are counted', () => {
+  const compared = (selectorVersion, ...falseNegatives) => ({ selectorVersion, falseNegatives });
+  const reused = (reuseVersion, proposedCount, ...missed) => ({
+    reuseVersion,
+    proposedCount,
+    missed,
+  });
+  const [current, other] = [DIGESTS.selection, 'c'.repeat(64)];
+  const runs = [
+    { selection: [compared(current)], reuse: [reused(DIGESTS.reuse, 5)] },
+    // Records of the first selector carry no version, and their misses describe that selector.
+    { selection: [compared(undefined, 'a.test.ts')], reuse: [reused(undefined, 5, 'a.test.ts')] },
+    { selection: [compared(other)], reuse: [reused(other, 5)] },
+    { selection: [], reuse: [] },
+    // A rerun counts once and keeps the miss of its first attempt.
+    { selection: [compared(current, 'b.test.ts'), compared(current)], reuse: [] },
+    { selection: [compared(current)], reuse: [reused(DIGESTS.reuse, 0)] },
+  ].map((run, index) => ({ id: index + 1, head: sha(index + 1), main: false, ...run }));
+  const { selection, reuse, excluded } = countComparisons(runs, DIGESTS);
+  assert.deepEqual(selection, {
+    source: current,
+    comparisons: [
+      [1, sha(1), 0],
+      [5, sha(5), 1],
+      [6, sha(6), 0],
+    ],
+  });
+  assert.deepEqual(reuse, { source: DIGESTS.reuse, comparisons: [[1, sha(1), 0, 5]] });
+  assert.deepEqual(excluded, { 'another-selector': 2, incomplete: 1 });
 });

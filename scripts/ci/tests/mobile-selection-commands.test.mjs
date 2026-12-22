@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { HEALTH_ARTIFACT } from '../mobile-selection-health.mjs';
+import { currentVersions } from '../mobile-selection-qualification.mjs';
 import { audit, observe } from '../run-mobile-selection.mjs';
 import {
   change,
@@ -131,6 +132,7 @@ test('a pull request records comparable passes and reports what reuse would have
   // The changed test is never proposed; the seeded failure of an unchanged test is reported.
   assert.equal(reuse.proposedCount, TESTS.length - 1);
   assert.deepEqual([reuse.complete, reuse.missed], [true, [BETA]]);
+  assert.equal(reuse.reuseVersion, currentVersions().reuse);
 
   const mixed = await observed({ runtimes: [RUNTIME, { ...RUNTIME, image: 'ubuntu24-2' }] });
   assert.deepEqual([mixed.passes.passed, mixed.reuse.proposedCount], [{}, 0]);
