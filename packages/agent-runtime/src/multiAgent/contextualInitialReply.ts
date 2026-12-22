@@ -41,7 +41,6 @@ export async function generateContextualInitialReply(input: {
   validate: (text: string, request: string) => string | undefined;
   onObservation?: InitialReplyObserver;
   onApprovedProcessingBudget?: (remainingMs: number | null) => void;
-  onPreparedReviewDispatch?: () => void;
   onApprovedPresentation?: (layout: 'card') => void;
 }): Promise<string | undefined> {
   const controller = new AbortController();
@@ -161,7 +160,7 @@ export async function generateContextualInitialReply(input: {
       signal: controller.signal,
       providerOwnedReport,
       ...(source && {
-        prepared: { isCurrent: dispatchCurrent, onDispatch: input.onPreparedReviewDispatch },
+        prepared: { isCurrent: dispatchCurrent },
       }),
     });
     if (result.status !== 'response') {

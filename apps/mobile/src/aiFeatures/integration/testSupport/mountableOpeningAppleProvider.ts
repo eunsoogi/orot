@@ -78,7 +78,9 @@ export function mountableOpeningAppleProvider({
           response: { text, finishReason: 'complete', toolCalls: [] },
         };
       },
-      cancel: jest.fn(),
+      cancel: jest.fn(() => {
+        if (heldReview && phase.at(-1) === 'review') phase.push('cancelled');
+      }),
     },
     cloud ? 'private-cloud-compute' : 'on-device',
   );

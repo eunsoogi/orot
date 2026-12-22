@@ -18,7 +18,7 @@ export function onceAncillaryRetirement(retire: () => void): () => void {
 }
 
 /** Provider entry can still be waiting on availability, credentials or native
- * admission. Retire an undispatched review only at actual main handoff. */
+ * admission. Retire the prepared review at the latest at actual main handoff. */
 export function observePreparedMainHandoff(
   provider: LanguageModelProvider,
   onHandoff: () => void,

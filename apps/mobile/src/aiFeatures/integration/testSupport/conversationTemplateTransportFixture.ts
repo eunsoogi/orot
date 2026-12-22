@@ -17,6 +17,7 @@ export function syntheticTemplateTransport(
     review: 'ALLOW' | 'DENY';
     finalText?: string;
     urgency?: 'urgent' | 'not-urgent';
+    beforeVerdict?: () => Promise<void>;
   }>,
 ) {
   const verdict = () => ({
@@ -60,6 +61,7 @@ export function syntheticTemplateTransport(
           if (!prepared || request.tools?.length)
             throw new Error('Unexpected routed review.');
           review(request);
+          await prepared.beforeVerdict?.();
           yield {
             type: 'completed',
             response: {
@@ -123,6 +125,7 @@ export function syntheticTemplateTransport(
         return;
       }
       if (prepared && !_request.tools?.length) {
+        await prepared.beforeVerdict?.();
         receive({
           requestId,
           type: 'completed',

@@ -54,15 +54,24 @@ export function createPreparedOpeningConsent(
 
 /** How long the answer request waits for the review of a combined opening. On a Mac
  * host a review took 0.3 to 0.9 s in its own session and up to 3.4 s in a kept one.
- * A longer one is late: the answer starts without it, and answer text retires it. */
+ * A longer one is late: it is cancelled here, before the answer request starts, so
+ * its verdict can never show the opening and it does not compete for the model. */
 export const PREPARED_REVIEW_GRACE_MS = 4_000;
 
-async function settledOrLate(done: Promise<void>, signal: AbortSignal) {
+async function settledOrLate(
+  done: Promise<void>,
+  signal: AbortSignal,
+  retireLate: () => void,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stop = () => {};
   const late = new Promise<void>(resolve => {
     stop = resolve;
-    timer = setTimeout(resolve, PREPARED_REVIEW_GRACE_MS);
+    timer = setTimeout(() => {
+      reportOpening('opening_delivery', 'timeout');
+      retireLate();
+      resolve();
+    }, PREPARED_REVIEW_GRACE_MS);
     signal.addEventListener('abort', stop, { once: true });
     if (signal.aborted) resolve();
   });
@@ -113,10 +122,6 @@ export function startPreparedRagOpening(
         entryContext.typedPossibilityReport === true));
   const preparedReview =
     !possibilityReport && Boolean(observer?.preparedTemplateOpening);
-  let reviewDispatched = false;
-  const markReviewDispatch = () => {
-    reviewDispatched = true;
-  };
   const opening = startRagConversationOpening(
     selected,
     request,
@@ -127,23 +132,21 @@ export function startPreparedRagOpening(
     allowA2UI,
     ordinaryEntry,
     possibilityReport ? true : undefined,
-    markReviewDispatch,
   );
   const retire = onceAncillaryRetirement(opening.dispose);
   return {
     done: opening.done,
     // The combined proposal already owns the initial model dispatch. Its
-    // optional review holds the final response only for a short bounded time.
+    // optional review holds the answer request only for a short bounded time,
+    // and is over, shown or cancelled, when that request starts.
     ...(preparedReview && {
-      settledOrLate: () => settledOrLate(opening.done, signal),
+      settledOrLate: () => settledOrLate(opening.done, signal, retire),
       bindFinal<T extends { provider: LanguageModelProvider }>(
         execution: T,
       ): T {
         return {
           ...execution,
-          provider: observePreparedMainHandoff(execution.provider, () => {
-            if (!reviewDispatched) retire();
-          }),
+          provider: observePreparedMainHandoff(execution.provider, retire),
         };
       },
       observeFinal(current: RagConversationObserver | undefined) {

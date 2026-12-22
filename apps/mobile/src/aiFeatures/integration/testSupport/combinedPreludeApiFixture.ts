@@ -15,6 +15,7 @@ export function combinedPreludeApiFixture(
   verdict: 'ALLOW' | 'DENY',
   finalText?: string,
   urgency: 'urgent' | 'not-urgent' = 'not-urgent',
+  beforeVerdict?: () => Promise<void>,
 ) {
   const claude = route === 'claude';
   const descriptor = apiKeyProviderDescriptor(
@@ -81,6 +82,7 @@ export function combinedPreludeApiFixture(
     async *streamTransport(request) {
       review(jsonBody(request));
       yield { type: 'open' };
+      await beforeVerdict?.();
       const frames = claude
         ? [
             { type: 'message_start', message: { type: 'message' } },

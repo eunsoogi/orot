@@ -20,7 +20,8 @@ import { continuousSessionOption } from '../continuousSessionOption';
 import { createAiFeatureServices } from '../featureServices';
 import {
   composerOpeningRoute,
-  composerOpeningRoutes,
+  composerOpeningCases,
+  holdReviewLimit,
 } from '../testSupport/composerOpeningRoute';
 import {
   localData,
@@ -42,21 +43,15 @@ const account = {
   requiresSignIn: false,
 };
 
-const cases = composerOpeningRoutes.flatMap(route =>
-  (['ALLOW', 'DENY', 'urgent'] as const).map(
-    outcome => [route, outcome] as const,
-  ),
-);
-
-test.each(cases)(
-  'shows only a reviewed opening before the answer, and none for an urgent turn: %s %s',
+test.each(composerOpeningCases)(
+  'shows only an opening reviewed in time, and none for an urgent turn: %s %s',
   async (route, outcome) => {
     const urgent = outcome === 'urgent';
+    const late = outcome === 'late';
     // An urgent turn would show its opening if anything still asked for a review.
     const verdict = outcome === 'DENY' ? 'DENY' : 'ALLOW';
     const reviews = urgent ? 0 : 1;
     const shown = outcome === 'ALLOW' ? 1 : 0;
-    const urgency = urgent ? 'urgent' : 'not-urgent';
     const f = await setup();
     const events: string[] = [];
     const restore = installReceiptFixturePlatform(event => events.push(event));
@@ -65,6 +60,8 @@ test.each(cases)(
       .mockResolvedValue(true);
     const reviewAuthorization = deferred();
     const permitFinal = deferred();
+    const lateVerdict = deferred();
+    const limit = late ? holdReviewLimit() : undefined;
     const reviewGateSeen = jest.fn();
     const finalSeen = jest.fn();
     const answerStarted = jest.fn();
@@ -72,7 +69,8 @@ test.each(cases)(
       opening,
       review: verdict,
       finalText: copy,
-      urgency,
+      urgency: urgent ? 'urgent' : 'not-urgent',
+      ...(late && { beforeVerdict: () => lateVerdict.promise }),
     });
     const listModels = jest.fn(async () => ({ ok: true as const, value: [] }));
     const provider = transport.provider;
@@ -197,13 +195,21 @@ test.each(cases)(
           expect(screen.queryByTestId(openingId)).toBeNull();
           await act(async () => reviewAuthorization.resolve());
         }
-        await waitFor(() =>
-          expect(events).toContain(
-            verdict === 'ALLOW'
-              ? 'opening_display:completed'
-              : 'opening_review:invalid_output',
-          ),
-        );
+        if (late) {
+          await waitFor(() => expect(transport.reviews()).toBe(1));
+          expect(answerStarted).not.toHaveBeenCalled();
+          await act(async () => limit?.reach());
+          await waitFor(() => expect(answerStarted).toHaveBeenCalledTimes(1));
+          // The answer is still unwritten when the late ALLOW arrives.
+          await act(async () => lateVerdict.resolve());
+        } else
+          await waitFor(() =>
+            expect(events).toContain(
+              verdict === 'ALLOW'
+                ? 'opening_display:completed'
+                : 'opening_review:invalid_output',
+            ),
+          );
       }
       expect(transport.calls()).toBe(1);
       expect(transport.reviews()).toBe(reviews);
@@ -232,7 +238,9 @@ test.each(cases)(
       expect(await f.storage.listCompletionIdentities()).toHaveLength(1);
     } finally {
       reviewAuthorization.resolve();
+      lateVerdict.resolve();
       permitFinal.resolve();
+      limit?.restore();
       await view.unmount();
       restore();
       f.close();

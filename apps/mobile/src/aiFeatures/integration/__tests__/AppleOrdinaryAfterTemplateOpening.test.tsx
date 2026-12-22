@@ -49,6 +49,8 @@ test.each([
     const late = heldConsent || heldReview || heldAvailability;
     const cloud = late || shape === 'pcc';
     const preview = deferred();
+    // The review is cancelled natively before the answer request starts.
+    const cancelled = heldReview ? ['cancelled'] : [];
     const authorize: ExecutionConsentPort['authorize'] = async request => {
       const first = request.payload.messages[0];
       if (
@@ -181,7 +183,12 @@ test.each([
       await waitFor(() => expect(phase).toContain('final'), {
         timeout: PREPARED_REVIEW_GRACE_MS + 2_000,
       });
-      expect(phase).toEqual(['classified', previewStage, 'final']);
+      expect(phase).toEqual([
+        'classified',
+        previewStage,
+        ...cancelled,
+        'final',
+      ]);
       expect(screen.queryByText(copy)).toBeNull();
       if (late || shape === 'missing-terminal')
         expect(screen.queryByTestId(openingID)).toBeNull();
@@ -193,9 +200,10 @@ test.each([
         expect(phase).not.toContain('review');
       }
       if (heldReview) {
-        // Terminal hasn't settled: the first streamed body must also retire it.
-        await act(async () => streamFirstText());
+        // A late ALLOW shows nothing, before or after the first answer text.
         await act(async () => preview.resolve());
+        expect(screen.queryByTestId(openingID)).toBeNull();
+        await act(async () => streamFirstText());
         expect(screen.queryByTestId(openingID)).toBeNull();
       }
       await act(async () => completion.resolve());
@@ -207,7 +215,12 @@ test.each([
         // Even a later ALLOW/authorized completion cannot revive the optional reply.
         await act(async () => preview.resolve());
         expect(screen.queryByTestId(openingID)).toBeNull();
-        expect(phase).toEqual(['classified', previewStage, 'final']);
+        expect(phase).toEqual([
+          'classified',
+          previewStage,
+          ...cancelled,
+          'final',
+        ]);
       } else if (shape !== 'missing-terminal') {
         expect(screen.getAllByTestId(openingID)).toHaveLength(1);
       }

@@ -26,7 +26,9 @@ async function heldReview(route: (typeof adapters)[number], fakeClock = false) {
     throw new Error('Expected a synthetic selection.');
   const review = deferred();
   const started = deferred();
-  f.generate.mockImplementationOnce(async () => {
+  let reviewSignal: AbortSignal | undefined;
+  f.generate.mockImplementationOnce(async (_request, options) => {
+    reviewSignal = options?.signal;
     started.resolve();
     await review.promise;
     return providerSuccess({
@@ -50,7 +52,14 @@ async function heldReview(route: (typeof adapters)[number], fakeClock = false) {
   const waiting = opening.settledOrLate!().then(() => {
     answerMayStart = true;
   });
-  return { f, opening, review, waiting, answerMayStart: () => answerMayStart };
+  return {
+    f,
+    opening,
+    review,
+    waiting,
+    answerMayStart: () => answerMayStart,
+    reviewCancelled: () => reviewSignal?.aborted,
+  };
 }
 
 test.each(adapters)(
@@ -70,14 +79,20 @@ test.each(adapters)(
 );
 
 test.each(adapters)(
-  '%s: a late review never holds the answer request past the short grace',
+  '%s: a review past the short grace is cancelled, and its later ALLOW shows nothing',
   async route => {
     const h = await heldReview(route, true);
     try {
       await jest.advanceTimersByTimeAsync(PREPARED_REVIEW_GRACE_MS - 1);
       expect(h.answerMayStart()).toBe(false);
+      expect(h.reviewCancelled()).toBe(false);
       await jest.advanceTimersByTimeAsync(1);
       expect(h.answerMayStart()).toBe(true);
+      expect(h.reviewCancelled()).toBe(true);
+      // No answer text has retired the opening: the limit alone must do it.
+      h.review.resolve();
+      await h.opening.done;
+      await jest.advanceTimersByTimeAsync(0);
       expect(h.f.input.observer.onTaskStreamEvent).not.toHaveBeenCalled();
     } finally {
       h.review.resolve();
@@ -86,6 +101,20 @@ test.each(adapters)(
     }
   },
 );
+
+test('a review that ends just inside the grace still shows the opening', async () => {
+  const h = await heldReview('apple', true);
+  try {
+    await jest.advanceTimersByTimeAsync(PREPARED_REVIEW_GRACE_MS - 1);
+    h.review.resolve();
+    await h.waiting;
+    expect(h.f.input.observer.onTaskStreamEvent).toHaveBeenCalledTimes(1);
+    expect(h.reviewCancelled()).toBe(false);
+  } finally {
+    h.opening.dispose();
+    jest.useRealTimers();
+  }
+});
 
 test('stopping the turn ends the wait at once', async () => {
   const h = await heldReview('apple');

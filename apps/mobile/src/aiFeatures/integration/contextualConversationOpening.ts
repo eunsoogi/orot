@@ -40,7 +40,6 @@ export function startContextualConversationOpening(input: {
   reportOutput?: true;
   allowA2UIPresentation?: boolean;
   authoredContext?: AuthoredContextualOpeningProof;
-  onPreparedReviewDispatch?: () => void;
 }) {
   const controller = new AbortController();
   const stop = () => controller.abort();
@@ -79,10 +78,7 @@ export function startContextualConversationOpening(input: {
       : undefined;
     releasePrepared = guarded?.dispose;
     const text = await generateContextualInitialReply({
-      ...(prepared && {
-        preparedOpening: prepared.source,
-        onPreparedReviewDispatch: input.onPreparedReviewDispatch,
-      }),
+      ...(prepared && { preparedOpening: prepared.source }),
       onApprovedProcessingBudget(value) {
         deliverBy = Date.now() + (value ?? 10_000);
       },
@@ -186,7 +182,6 @@ export function startRagConversationOpening(
   allowA2UIPresentation = false,
   ordinaryComposer = false,
   reportOutput?: true,
-  onPreparedReviewDispatch?: () => void,
 ) {
   const requestId = observer?.retentionRequestId;
   const lease = observer?.retentionSession;
@@ -224,7 +219,6 @@ export function startRagConversationOpening(
     allowA2UIPresentation,
     authoredContext,
     ...(reportOutput ? { reportOutput } : {}),
-    onPreparedReviewDispatch,
     consentScope: evidenceConsentScope({
       purpose: 'record_conversation',
       generatedArtifacts: false,
