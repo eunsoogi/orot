@@ -17,7 +17,7 @@ extension RealtimeVoiceLifecycleTests {
         let owner = LiveObservedCaptionBuffer.Owner(call: "live-1-1", session: "session", epoch: UUID())
         var buffer = LiveObservedCaptionBuffer()
         var expected = [String]()
-        for index in 0 ..< 1200 {
+        for index in 0 ..< 1400 {
             let text = index.isMultiple(of: 7) ? "  \n" : "합성 자막 조각 \(index)의 원문을 그대로 둡니다. 공백  유지 👩‍⚕️ "
             let turn = index / 20
             if expected.count == turn {
@@ -30,7 +30,7 @@ extension RealtimeVoiceLifecycleTests {
         let saved = buffer.take(owner)
         XCTAssertEqual(texts(saved), expected)
         XCTAssertNil(saved?["truncated"])
-        XCTAssertEqual((saved?["lines"] as? [[String: Any]])?.compactMap { $0["order"] as? Int }, Array(1 ... 60))
+        XCTAssertEqual((saved?["lines"] as? [[String: Any]])?.compactMap { $0["order"] as? Int }, Array(1 ... 70))
     }
 
     func testCaptionBoundStopsBeforeAWholeFragmentAndReportsIt() {
