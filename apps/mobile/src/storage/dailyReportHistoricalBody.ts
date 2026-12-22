@@ -7,6 +7,7 @@ import {
 } from './dailyReportHistoricalBodyQuery';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 import type { DailyReportLineage } from './dailyReportStorageTypes';
+import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 import { visibleSummary } from './symptomSummaryQuarantine';
 
@@ -107,14 +108,15 @@ export async function readHistoricalDailyBody(
 ) {
   if (!current()) return null;
   const installed = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?,?)",
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?,?,?)",
     [
       dailyReportHistoricalBodies,
       'health_context_generation',
       'conversation_invalid_summaries',
+      SAVED_REPORT_SOURCE_EDITS,
     ],
   );
-  if (!current() || installed.rows.length !== 3) return null;
+  if (!current() || installed.rows.length !== 4) return null;
   const row = (
     await tx.execute(
       `SELECT r.result_json, d.identity_key, d.revision

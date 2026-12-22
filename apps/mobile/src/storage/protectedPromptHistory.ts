@@ -1,3 +1,4 @@
+import { reportSourceEdited } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
 import {
   inConversationOrder,
@@ -28,6 +29,7 @@ const document = `CASE WHEN json_valid(a.result_json) THEN a.result_json ELSE '{
 // stay readable but are not reused as priorDialogue (see heartRateAnswerReuse).
 const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
+ AND NOT ${reportSourceEdited('generated_conversation', 'a.id')}
  AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a.id AND r.session_id=a.session_id
    AND (r.status <> 'completed' OR r.input_json IS NOT NULL))

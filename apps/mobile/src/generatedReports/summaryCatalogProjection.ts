@@ -1,3 +1,7 @@
+import {
+  reportSourceEdited,
+  SAVED_REPORT_SOURCE_EDITS,
+} from '../storage/savedReportSourceEdits';
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import {
   dailyReportHistoricalBodies,
@@ -80,7 +84,7 @@ export function summaryCatalogProjection(
         AND ${presentation} = 'symptom_summary'
         AND (${history})
         AND EXISTS (SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='current')
-        AND EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)
+        AND (EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)${tables.has(SAVED_REPORT_SOURCE_EDITS) ? ` OR ${reportSourceEdited('generated_summary', 'r.id')}` : ''})
         AND (${visibleSummary})`
       : '0';
   // Full Records alone can re-open an exact, prospectively retained run.
@@ -93,6 +97,7 @@ export function summaryCatalogProjection(
     summaryGuardTables &&
     tables.has('conversation_invalid_summaries') &&
     tables.has(dailyReportHistoricalBodies) &&
+    tables.has(SAVED_REPORT_SOURCE_EDITS) &&
     tables.has('health_context_generation')
       ? `(${readableHistory}) OR (d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary}))`
       : readableHistory;
