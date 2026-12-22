@@ -217,6 +217,7 @@
 | `scripts/ci/tests/live-stock-health-attestation.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/**`, `apps/mobile/ios/OrotMobile/**`, `apps/mobile/src/agent/**`, `apps/mobile/src/aiFeatures/**`, `apps/mobile/src/conversationTools/**`, `apps/mobile/src/healthEvidence/**`, `apps/mobile/src/voiceConversation/**`, `packages/agent-runtime/src/multiAgent/**` |
 | `scripts/ci/tests/local-model-artifact-policy.test.mjs` | `tools` |
 | `scripts/ci/tests/local-model-test-phases.test.mjs` | `tools` |
+| `scripts/ci/tests/main-check-health.test.mjs` | `tools` |
 | `scripts/ci/tests/material-swipe-delete-copy.test.mjs` | `apps/mobile/ios/Navigation/ConversationHistoryView.swift`, `apps/mobile/ios/Navigation/MaterialSwipeActionArtwork.h`, `apps/mobile/ios/Navigation/NavigationGlassViewManager.m`, `apps/mobile/ios/OrotMobile/NativeInterfaceCopy.strings`, `apps/mobile/src/layout/SwipeActionIconTiles.tsx` |
 | `scripts/ci/tests/medical-appointment-probe-entry.test.mjs` | `apps/mobile/e2e/e2eRouterEntry.tsx`, `apps/mobile/e2e/medicalAppointmentClassificationProbeEntry.tsx`, `apps/mobile/e2e/medicalAppointmentNavigationProbeEntry.tsx`, `apps/mobile/e2e/selectEntryRoute.js` |
 | `scripts/ci/tests/medical-document-import-probe-entry.test.mjs` | `apps/mobile/e2e/e2eRouterEntry.tsx`, `apps/mobile/e2e/medicalDocumentImportProbeEntry.tsx`, `apps/mobile/e2e/selectEntryRoute.js` |

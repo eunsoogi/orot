@@ -5,13 +5,11 @@ import {
   affectedPaths,
   fullChecksForced,
   isNarrowablePath,
-  NARROWABLE_CHECKS,
   policyInputsMayChange,
   resolveCheckScopes,
 } from '../check-scope.mjs';
-import { mainCheckHealth } from '../main-check-health.mjs';
 
-const [a, b, c] = ['a', 'b', 'c'].map((letter) => letter.repeat(40));
+const [a, b] = ['a', 'b'].map((letter) => letter.repeat(40));
 const payload = (ref = 'main') => ({
   repository: { default_branch: 'main' },
   pull_request: { base: { ref, sha: a }, head: { sha: b } },
@@ -146,77 +144,6 @@ test('test and helper changes audit declared inputs; application changes wait fo
     policyInputsMayChange('pull_request', payload(), () => 'M'),
     true,
   );
-});
-
-const REPO = 'eunsoogi/orot';
-const NAMES = Object.values(NARROWABLE_CHECKS);
-const AUDIT = 'Policy test input audit';
-/** Build main history from newest to oldest; each entry overrides selected job conclusions. */
-function api(history) {
-  return async (path) => {
-    const id = /runs\/(\d+)\/jobs/.exec(path)?.[1];
-    if (id) {
-      const { jobs } = history.find((run) => run.id === Number(id));
-      return {
-        jobs: [...NAMES, AUDIT].map((name, index) => ({
-          id: Number(id) * 100 + index,
-          name,
-          status: 'completed',
-          conclusion: jobs[name] ?? 'success',
-          completed_at: `2026-12-22T00:${id}:00Z`,
-        })),
-      };
-    }
-    if (path.includes('event=schedule')) return { workflow_runs: [] };
-    const file = /workflows\/([^/]+)\//.exec(path)[1];
-    return {
-      workflow_runs: history.map((run) => ({
-        id: run.id,
-        path: `.github/workflows/${file}`,
-        event: 'push',
-        status: 'completed',
-        head_branch: 'main',
-        head_sha: run.sha,
-        repository: { full_name: REPO },
-        head_repository: { full_name: run.fork ?? REPO },
-      })),
-    };
-  };
-}
-const health = (history, names = NAMES) =>
-  mainCheckHealth(names, {
-    env: { GITHUB_REPOSITORY: REPO },
-    fetchJson: api(history),
-    isAncestor: (older, newer) => older < newer,
-  });
-
-test('a failure on main widens only its own check until a later main commit passes it', async () => {
-  const failure = { id: 11, sha: b, jobs: { 'Format check': 'failure' } };
-  const state = await health([failure, { id: 10, sha: a, jobs: {} }]);
-  assert.equal(state['Format check'].reason, 'missed-failure-recovery');
-  assert.equal(state['Lint / Swift'].healthy, true);
-  // Skipping the check does not heal it, while a passing descendant does.
-  const skipped = { id: 12, sha: c, jobs: { 'Format check': 'skipped' } };
-  assert.equal((await health([skipped, failure]))['Format check'].healthy, false);
-  assert.equal((await health([{ ...skipped, jobs: {} }, failure]))['Format check'].healthy, true);
-});
-
-test('cancelled, missing and foreign main results cannot support a narrowed check', async () => {
-  const cancelled = { id: 11, sha: b, jobs: { 'Lint / Swift': 'cancelled' } };
-  assert.equal((await health([cancelled]))['Lint / Swift'].healthy, false);
-  assert.equal((await health([]))['Lint / Swift'].healthy, false);
-  assert.equal(
-    (await health([{ id: 11, sha: b, jobs: {}, fork: 'other/orot' }]))['Lint / Swift'].healthy,
-    false,
-  );
-  await assert.rejects(mainCheckHealth(NAMES, { env: {} }), /GITHUB_TOKEN/);
-});
-
-test('a failed input audit widens the policy tests', async () => {
-  const state = await health([{ id: 11, sha: b, jobs: { [AUDIT]: 'failure' } }]);
-  assert.equal(state[NARROWABLE_CHECKS.policy].healthy, false);
-  assert.match(state[NARROWABLE_CHECKS.policy].reason, /^input-audit-/);
-  assert.equal(state['Format check'].healthy, true);
 });
 
 test('the ESLint configuration and every local plugin file need complete lint and policy runs', async () => {

@@ -118,9 +118,13 @@ pull request의 `Format check`, `Lint / JavaScript`, `Lint / TypeScript`, `Lint 
 - 비교 실패, 잘린 diff, 변경 경로가 없는 비교
 - `apps/`, `packages/`, `docs/`, 최상위 Markdown 밖의 변경. CI·품질 스크립트, workflow, 도구 버전과 최상위 설정이 여기에 속합니다.
 - 위 디렉터리 안에서도 `package.json`, 잠금 파일, `tsconfig*`, `jest.config*`, 점으로 시작하는 설정, 로컬 ESLint 규칙, 정책 테스트 입력 목록의 변경
-- main의 최근 전체 결과에서 해당 검사가 실패·취소됐거나 결과를 확인할 수 없는 경우
+- main에서 해당 검사의 최신 결과가 실패·취소이거나, 최신 통과 뒤의 실행을 모두 확인하지 못한 경우
 
-main에서 실패가 나오면 그 검사만 이후 모든 pull request에서 전체 실행으로 돌아갑니다. 실패한 커밋의 후속 커밋이 main에서 통과해야 다시 줄입니다. 모든 검사를 즉시 되돌리려면 저장소 변수 `OROT_FULL_QUALITY_CHECKS`를 `true`로 설정합니다. 비어 있거나 `false`인 값만 범위 선택을 허용합니다.
+main에서 실패가 나오면 그 검사만 이후 모든 pull request에서 전체 실행으로 돌아갑니다. 실패한 커밋을 포함한 main 커밋이 통과해야 다시 줄입니다. 검사를 건너뛴 실행은 통과로 세지 않습니다.
+
+[main-check-health.mjs](../scripts/ci/main-check-health.mjs)는 main의 최근 실행 100건을 한 번에 조회하고, 최신 실행부터 검사마다 결과가 나올 때까지 작업 기록을 읽습니다. 통과보다 늦게 끝난 이전 실행, 끝나지 않은 실행과 통과한 커밋에 들어 있지 않은 커밋의 실행도 읽습니다. workflow마다 최대 40건을 읽으며, 그 안에 확인하지 못한 검사는 전체 실행합니다. 목록이 잘리거나 순서가 어긋나거나 조회가 실패해도 같습니다. 이때 작업 요약의 이유는 `recovery-check-unavailable`과 원인을 함께 표시합니다.
+
+모든 검사를 즉시 되돌리려면 저장소 변수 `OROT_FULL_QUALITY_CHECKS`를 `true`로 설정합니다. 비어 있거나 `false`인 값만 범위 선택을 허용합니다.
 
 ### 줄이지 않는 검사
 

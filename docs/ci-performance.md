@@ -63,7 +63,7 @@ In the 2-path run, two policy tests failed on the candidate side because the tem
 - **Setup jobs** did not decrease. Required check names map to separate jobs, and combining them would let one cancelled job hide several checks.
 - **Pull request elapsed time** is set by the mobile Jest shards, which this change does not alter. Differences in elapsed and queue time between the two sides are not evidence of a speedup.
 - **Shared record**: in each candidate run, one job computed the comparison and the other three selection jobs and both narrowed quality jobs reused it. The comparison itself takes at most about 1.5s, so sharing gives one consistent answer rather than a measurable saving.
-- **Added cost**: `Policy test input audit` took 6m20s in [run 50957853689](https://github.com/eunsoogi/orot/actions/runs/50957853689). It runs daily and when `scripts/` or the input list changes, after the required policy check. The daily complete run of `Code Quality` and `Policy Check` is also new.
+- **Added cost**: `Policy test input audit` took 6m20s in [run 50957853689](https://github.com/eunsoogi/orot/actions/runs/50957853689). It runs daily and when `scripts/` or the input list changes, after the required policy check. The daily complete run of `Code Quality` and `Policy Check` is also new. Reading `main` results takes one run list and at least four job lists for each of the two workflows on an eligible pull request, and at most 41 requests per workflow. Starting from each of the 60 newest `main` runs on 2026-12-22, finding the newest result of every quality check needed at most 17 job lists. A check that needs more than 40 runs stays complete.
 
 Detection was compared before the switch:
 
