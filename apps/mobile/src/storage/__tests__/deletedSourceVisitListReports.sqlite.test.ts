@@ -15,6 +15,11 @@ import {
   now,
 } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
+import {
+  expectClosed,
+  expectShown,
+  saveResearch,
+} from '../testSupport/savedResearchOverOneRecord';
 
 type Fixture = Parameters<Parameters<typeof withSavedReports>[0]>[0];
 const sourceId = 'synthetic-cited-document';
@@ -88,6 +93,26 @@ test.each(['visit_question', 'visit_question_record'] as const)(
         ).toMatchObject({ items: [] });
         for (const id of conversations)
           expect(await opened.storage.read(id).catch(() => null)).toBeNull();
+      },
+    ),
+);
+
+test.each(['visit_question', 'visit_question_record'] as const)(
+  'research that cites a kept %s stays on display and is closed to new use',
+  kind =>
+    withSavedReports(
+      async f => {
+        const id = (await saveList(f))[kind];
+        await saveResearch(f);
+        await f.db.execute(
+          'INSERT INTO research_artifact_sources VALUES (1, ?, ?)',
+          [kind, id],
+        );
+        await f.repository.sourceRecords.delete(sourceId);
+      },
+      async opened => {
+        await expectShown(opened);
+        await expectClosed(opened);
       },
     ),
 );
