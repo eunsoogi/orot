@@ -53,8 +53,9 @@ function offerFixture(
       finishReason: 'tool_calls' as const,
       toolCalls: [{ id: `read-${name}`, name, arguments: {} }],
     });
+  let requests = 0;
   const generate = jest.fn(async (_request: LanguageModelRequest) =>
-    generate.mock.calls.length === 1
+    ++requests === 1
       ? read(LOCAL)
       : providerSuccess({
           text: JSON.stringify({
