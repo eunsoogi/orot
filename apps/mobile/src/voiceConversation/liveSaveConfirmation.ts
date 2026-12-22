@@ -4,6 +4,7 @@ import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
 import type { confirmHistorySave } from '../ragConversation/confirmHistorySave';
+import type { LiveConversation } from './liveGeneratedTargets';
 
 type BeforeLocalAction = NonNullable<
   MultiAgentWorkflowOptions['beforeLocalAction']
@@ -89,6 +90,33 @@ export function bindLiveSaveConfirmation(input: {
         if (!(await reprove())) throw new Error('Live owner retired.');
       },
   };
+}
+
+/** The boundary of a save whose text belongs to the conversation of the call:
+ * the user's own words or the answer just heard. The conversation must stay the
+ * active one under the same saved lease from the question to the write. */
+export function bindConversationSaveConfirmation(input: {
+  readonly graph: Readonly<{
+    signal: AbortSignal;
+    current: () => boolean;
+    utterance: Readonly<{ current: () => boolean }>;
+  }>;
+  readonly conversation: LiveConversation;
+  readonly confirm: typeof confirmHistorySave;
+  readonly protectedDataAvailable: () => Promise<boolean>;
+}) {
+  const { graph, conversation, confirm, protectedDataAvailable } = input;
+  const { store, sessionId } = conversation;
+  return bindLiveSaveConfirmation({
+    signal: graph.signal,
+    current: () =>
+      graph.current() &&
+      graph.utterance.current() &&
+      store.treatment.isActive(sessionId) === true,
+    confirm,
+    protectedDataAvailable,
+    lease: () => store.treatment.lease(sessionId),
+  });
 }
 
 /** The same boundary for a turn spoken to the selected text model. Each

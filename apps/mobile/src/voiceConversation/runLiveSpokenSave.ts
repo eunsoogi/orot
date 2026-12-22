@@ -12,7 +12,7 @@ import { createStandingAuthoredMemoryAdmission } from '../ragConversation/standi
 import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import type { StandingAuthoredMemoryApproval } from '../storage/standingAuthoredMemoryApproval';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
-import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import { bindConversationSaveConfirmation } from './liveSaveConfirmation';
 import { runLiveSaveAction } from './runLiveSaveAction';
 import type {
   LiveStoredSave,
@@ -48,7 +48,7 @@ export async function runLiveSpokenSave(
   const { graph, conversation, confirm } = input;
   const { uncertain } = input.saves;
   const { call, data, lines } = input.save;
-  const { signal, utterance } = graph;
+  const { utterance } = graph;
   const settled = (outcome: LiveSaveOutcome) =>
     ({ status: 'stored_save', call, outcome }) as const;
   const declared = statementSaveDeclaration(call.name);
@@ -78,15 +78,11 @@ export async function runLiveSpokenSave(
   if (uncertain.has(requestId)) return settled('unknown');
 
   const { store, sessionId } = conversation;
-  const approval = bindLiveSaveConfirmation({
-    signal,
-    current: () =>
-      graph.current() &&
-      utterance.current() &&
-      store.treatment.isActive(sessionId) === true,
+  const approval = bindConversationSaveConfirmation({
+    graph,
+    conversation,
     confirm,
     protectedDataAvailable: input.protectedDataAvailable,
-    lease: () => store.treatment.lease(sessionId),
   });
   let standing: StandingAuthoredMemoryApproval | undefined;
   // Settings > saving without asking covers words the user just said, exactly

@@ -7,7 +7,7 @@ import {
 } from '../conversationTools/generatedSaveDeclarations';
 import type { CallAnswerTarget } from './heardCallAnswer';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
-import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import { bindConversationSaveConfirmation } from './liveSaveConfirmation';
 import { runLiveSaveAction } from './runLiveSaveAction';
 import type { runLiveStoredSave } from './runLiveStoredSave';
 
@@ -26,21 +26,16 @@ export async function runLiveHeardAnswerSave(
   const { graph, conversation, confirm, answer } = input;
   const { uncertain } = input.saves;
   const { call, data } = input.save;
-  const { signal, utterance } = graph;
   if (!conversation || !confirm) return 'not_saved';
   const { text } = answer;
   const id = `heard-answer:${call.callId}:${answer.order}:${fingerprint(text)}`;
   if (uncertain.has(id)) return 'unknown';
   const { store, sessionId } = conversation;
-  const approval = bindLiveSaveConfirmation({
-    signal,
-    current: () =>
-      graph.current() &&
-      utterance.current() &&
-      store.treatment.isActive(sessionId) === true,
+  const approval = bindConversationSaveConfirmation({
+    graph,
+    conversation,
     confirm,
     protectedDataAvailable: input.protectedDataAvailable,
-    lease: () => store.treatment.lease(sessionId),
   });
   let dispatched = false;
   let saved = false;
