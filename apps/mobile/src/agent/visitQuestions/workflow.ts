@@ -43,6 +43,8 @@ import {
   reportProviderException,
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
+import { overviewVisitPeriodDays } from './overviewVisitPeriodEmptyProof';
+import { withVisitPeriodCorrection } from './visitReadCorrection';
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
 import { createOverviewVisitRecovery as visitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
@@ -109,7 +111,6 @@ export async function runVisitQuestionWorkflow(input: {
       })
     : undefined;
   const guidedTools = provider.capabilities.nativeVisitToolGuidance === true;
-  const nativeMinimum = provider.capabilities.nativeToolIntegerMinimum === true;
   const hasGenerated =
     input.generatedTools?.some(
       tool => tool.sourceKind === 'generated_artifact',
@@ -129,11 +130,14 @@ export async function runVisitQuestionWorkflow(input: {
       initialEvidenceCount: aliases.batch.items.length,
       toolCalling: provider.capabilities.toolCalling,
       maxEvidenceItems: budget.maxEvidenceItems,
-      healthContextTool: guidedTools
-        ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
-        : healthContext && nativeMinimum
-          ? withNativeHealthDayMinimum(healthContext)
-          : healthContext,
+      healthContextTool: withVisitPeriodCorrection(
+        guidedTools
+          ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
+          : healthContext && provider.capabilities.nativeToolIntegerMinimum
+            ? withNativeHealthDayMinimum(healthContext)
+            : healthContext,
+        input.directOverview === true ? overviewVisitPeriodDays : undefined,
+      ),
       generatedTools: input.generatedTools,
       notePeriodEvidence: item =>
         periodContent.set(item.evidenceId, item.content),
@@ -164,9 +168,7 @@ export async function runVisitQuestionWorkflow(input: {
     },
     provider,
     onModelStage: (stage, event) => providerDiagnostic('visit', stage, event),
-    onNativeToolDenial: guidedTools
-      ? visitNativeToolDenialObserver()
-      : undefined,
+    onNativeToolDenial: visitNativeToolDenialObserver(),
     request:
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',

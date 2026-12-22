@@ -1,4 +1,4 @@
-import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
+import type { JsonObject, LanguageModelResponse, ToolCall } from '@orot/model-runtime';
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { toLangChainMessages } from '../langchain/messages';
 import type { LocalActionTool } from './actionContracts';
@@ -73,7 +73,7 @@ export function validToolIdentities(
 }
 
 /**
- * Answers a call to a declared-result tool from its declaration alone. The
+ * Answers the selected call to a declared-result tool from its declaration alone. The
  * call is not an evidence lookup: `toolCalls` stays as it was, so it neither
  * uses the read budget nor satisfies a task that requires a lookup first.
  * A repeated call settles the turn: `withNativeTools` then lists no tool.
@@ -83,16 +83,15 @@ export function answerDeclaredResultTool<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
   response: LanguageModelResponse,
+  call: ToolCall | undefined,
 ): Partial<WorkflowState> | undefined {
   const { options } = context;
-  const [call] = response.toolCalls;
   const tool = options.declaredResultTools?.find((candidate) => candidate.id === call?.name);
   if (
     !tool ||
     !call?.id ||
     !options.provider.capabilities.toolCalling ||
     response.finishReason !== 'tool_calls' ||
-    response.toolCalls.length !== 1 ||
     utf8ByteLength(canonicalJson(response)) > executionLimit(state.budget, 'maxPayloadBytes')
   )
     return undefined;

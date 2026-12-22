@@ -3,12 +3,12 @@ import {
   type LiveMutation,
 } from './runLiveConversationTurn';
 import { runLiveSave, type LiveSave } from './runLiveSave';
-import type { LiveStoredSaveResult } from './runLiveStoredSave';
 import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
 import type { LiveOutsideConsent } from './liveOutsideConsentTurn';
+import type { LiveTurnResult, SettlementResult } from './liveTurnResult';
 import type { GroundedRagAnswer } from '../ragConversation/task';
 import {
   isLiveCommonPolicy,
@@ -16,10 +16,6 @@ import {
 } from '../voiceSettings/liveResponsesSettingsIdentity';
 
 type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
-type Result =
-  | NonNullable<Awaited<ReturnType<typeof runLiveConversationTurn>>>
-  | LiveStoredSaveResult
-  | LiveOutsideConsent;
 export type LiveCommonTurn = Pick<
   Graph,
   | 'workflow'
@@ -36,12 +32,6 @@ export type LiveCommonTurn = Pick<
   readonly nativeRetirement?: AbortSignal;
   readonly blockedRead?: () => string | undefined;
 };
-
-type SettlementResult = Result extends infer Owned
-  ? Owned extends { call: infer Receipt }
-    ? Omit<Owned, 'call'> & { readonly call: Omit<Receipt, 'args'> }
-    : never
-  : never;
 
 /** Exposed only by the future exact verified native and new Settings pair.
  * This is not inferred from old v2 health support or enablement flags. */
@@ -70,6 +60,7 @@ export function liveCommonConversationRun(
   ownerCurrent: () => boolean,
   confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave,
   conversation?: LiveConversation,
+  reportUnsaved?: () => void, // Nothing was saved and the call cannot say so.
 ) {
   let id: string | undefined;
   let active: object | undefined;
@@ -171,12 +162,13 @@ export function liveCommonConversationRun(
           !operation.signal.aborted &&
           ownerCurrent() &&
           port.current();
+        let unsaved = false;
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
             return;
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
-          const result: Result | undefined =
+          const result: LiveTurnResult | undefined =
             turn.outsideConsent ??
             (turn.save
               ? await runLiveSave({
@@ -193,6 +185,8 @@ export function liveCommonConversationRun(
                   confirm,
                   protectedDataAvailable,
                 ));
+          unsaved =
+            result?.status === 'stored_save' && result.outcome === 'not_saved';
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||
@@ -230,6 +224,7 @@ export function liveCommonConversationRun(
           return (await prepared.settle(dispatchCurrent)) === true;
         };
         const complete = (delivered: boolean) => {
+          if (unsaved && !delivered) reportUnsaved?.();
           turn.nativeRetirement?.removeEventListener('abort', retireOperation);
           if (active !== attachOwner || task !== operation) return;
           task = undefined;

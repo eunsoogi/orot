@@ -157,7 +157,10 @@ describe('Claude forced tool use follows define-tools', () => {
       tool_choice: unknown;
       tools: { strict?: boolean; input_schema: unknown }[];
     };
-    expect(body.tool_choice).toEqual({ type: 'auto' });
+    expect(body.tool_choice).toEqual({
+      type: 'auto',
+      disable_parallel_tool_use: true,
+    });
     expect(body.tools[0]?.strict).toBe(true);
     expect(documentedViolations(body.tools[0]?.input_schema)).toEqual([]);
   });

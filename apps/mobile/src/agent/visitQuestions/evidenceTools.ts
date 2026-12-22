@@ -2,10 +2,8 @@ import { conversationToolDescriptions } from '../../conversationTools/conversati
 import { createDirectVisitToolSeed } from './directVisitToolSeed';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { visitQuestionToolOffer } from './visitToolOffer';
-import {
-  localQueryDefinition,
-  queryInput,
-} from '../../conversationTools/evidenceSearchQuery';
+import { queryInput } from '../../conversationTools/evidenceSearchQuery';
+import { correctableVisitQuery } from './visitReadCorrection';
 import { visitConversationToolId } from './conversationEvidenceTool';
 import type {
   EvidenceBatch,
@@ -118,7 +116,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
         : appDataReads.memory,
     sourceKind,
     execution: 'local_read_only',
-    ...localQueryDefinition(sourceKind),
+    ...correctableVisitQuery(sourceKind),
     ...(documentsOnly && {
       description: conversationToolDescriptions[appDataReads.documents],
     }),

@@ -156,5 +156,8 @@ test.each([
   if (mode !== 'no event') observe(event);
   if (mode === 'failed' || mode === 'cancelled')
     observe({ ...event, status: mode });
-  expect(recovery.empty(value)).toBeUndefined();
+  // A failed read is reported as unread records, never as absent records.
+  if (mode === 'failed')
+    expect(recovery.empty(value)).toMatchObject({ recordsUnread: true });
+  else expect(recovery.empty(value)).toBeUndefined();
 });

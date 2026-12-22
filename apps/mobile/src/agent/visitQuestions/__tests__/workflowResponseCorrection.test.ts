@@ -92,9 +92,12 @@ describe('visit-question response correction', () => {
     expect(requests).toHaveLength(3);
   });
 
-  it('does not regenerate when a top-level citation is outside the current evidence', async () => {
+  it('regenerates once when a top-level citation is outside the current evidence and keeps a repeat hidden', async () => {
     const prepared = preparedContext();
     const { provider, requests } = makeProvider([
+      suggestionOutput('수면 변화와 관련해 어떤 점을 살펴보면 좋을까요?', [
+        'unknown-evidence',
+      ]),
       suggestionOutput('수면 변화와 관련해 어떤 점을 살펴보면 좋을까요?', [
         'unknown-evidence',
       ]),
@@ -107,10 +110,10 @@ describe('visit-question response correction', () => {
     });
 
     expect(result.status).toBe('rejected_output');
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(2);
   });
 
-  it('does not regenerate formatting when another question has an invalid evidence citation', async () => {
+  it('regenerates once when another question has an invalid evidence citation', async () => {
     const prepared = preparedContext();
     const { provider, requests } = makeProvider([
       suggestionOutput(
@@ -127,8 +130,8 @@ describe('visit-question response correction', () => {
       ...selected,
     });
 
-    expect(result.status).toBe('rejected_output');
-    expect(requests).toHaveLength(1);
+    expect(result.status).toBe('ready');
+    expect(requests).toHaveLength(2);
   });
 
   it('does not regenerate unsafe clinical clarification copy', async () => {

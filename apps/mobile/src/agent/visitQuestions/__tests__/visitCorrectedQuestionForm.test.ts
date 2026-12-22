@@ -136,7 +136,7 @@ describe.each(['on-device', 'selected-context-remote'] as const)(
           [a],
         ),
         'rejected_output',
-        2,
+        3,
       ],
       [
         'unused current root reference',

@@ -207,8 +207,8 @@ export async function runStagedNativeAnalysis<TResult>(
     if (outcome.status !== 'response')
       return { state: { ...finishModelFailure(context, outcome), modelCalls: next.modelCalls } };
     if (
-      outcome.response.toolCalls.length !== 1 ||
-      outcome.response.toolCalls[0]?.name !== tool.name
+      !outcome.response.toolCalls.length ||
+      outcome.response.toolCalls.some((call) => call.name !== tool.name)
     )
       return fail('invalid_output', 'The model did not call the chosen read.', next.modelCalls);
     const admitted = await consumeNativeToolCall(context, next, outcome.response, true);
