@@ -1,3 +1,4 @@
+import { visitPeriodEvidenceAvailable } from '../visitPeriodEvidencePolicy';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createManualHistoryRepository,
@@ -174,8 +175,20 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
       // action, including that one, still stops the memory made from them.
       for (const id of [questionId, 'synthetic-question-2']) {
         const kept = await records.get('visit_question', id);
-        if (action === 'correct') expect(kept).not.toBeNull();
-        else expect(kept).toBeNull();
+        if (action !== 'correct') {
+          expect(kept).toBeNull();
+          continue;
+        }
+        if (!kept) throw new Error('The saved question was removed.');
+        // Kept for the person only, never as evidence for a model.
+        await connection.database.transaction(async tx =>
+          expect(
+            await visitPeriodEvidenceAvailable(tx, {
+              kind: 'visit_question',
+              record: kept,
+            }),
+          ).toBe(false),
+        );
       }
       expect(
         (

@@ -12,6 +12,7 @@ import {
   subscribeVisitQuestionRemovals,
   visitQuestionRemovalsSettled,
 } from '../../storage/visitQuestionRemovalLog';
+import { restsOnEditedSource } from '../../storage/visitGeneratedSourcePolicy';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
 /** Fence one saved-list read with commit events instead of re-reading. Every
@@ -23,8 +24,8 @@ import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
  * hiding or restoring a conversation outdates a read that restored a
  * previous AI result from it (any conversation when the event names none).
  * A transcript correction changes no saved text; only a read that needs
- * current evidence checks it against the read's transcript evidence. With no such event the single snapshot is published without a
- * second read. */
+ * current evidence checks it against the read's transcript evidence. With no
+ * such event the single snapshot is published without a second read. */
 export function fenceSavedVisitQuestionRead(appointmentId: string) {
   let outdated = false;
   let corrections = 0;
@@ -80,8 +81,24 @@ export function fenceSavedVisitQuestionRead(appointmentId: string) {
   };
 }
 
-/** Reject questions that rest on a transcript corrected after they were saved. */
-export async function assertCurrentTranscript(
+/** Reject questions that rest on a transcript or an earlier AI result whose
+ * source was corrected after they were saved. */
+export async function assertCurrentEvidence(
+  records: RecordRepository,
+  rows: readonly VisitQuestion[],
+) {
+  await assertCurrentTranscript(records, rows);
+  const sources = rows.flatMap(row => row.generatedArtifactSources ?? []);
+  if (
+    sources.length &&
+    (await records.transaction(async (_writer, tx) =>
+      Boolean(tx && (await restsOnEditedSource(tx, sources))),
+    ))
+  )
+    throw new SavedVisitQuestionsReadError('changed_generated_source');
+}
+
+async function assertCurrentTranscript(
   records: RecordRepository,
   rows: readonly Pick<VisitQuestion, 'id' | 'evidenceSpanIds'>[],
 ) {

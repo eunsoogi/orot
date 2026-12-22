@@ -16,7 +16,7 @@ import { savedConversationCitations } from './savedVisitQuestionConversationSour
 import { registerSavedVisitPeriod } from './savedVisitQuestionHealthContext';
 import { readSavedGeneratedAccess } from './savedVisitGeneratedAccess';
 import {
-  assertCurrentTranscript,
+  assertCurrentEvidence,
   fenceSavedVisitQuestionRead,
 } from './savedVisitQuestionCommitFence';
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
@@ -54,7 +54,7 @@ export async function restoreSavedVisitQuestions(input: {
   readonly readHealthContext?: HealthContextReader;
   readonly data?: AiFeatureLocalData;
   readonly currentReadOnly?: () => boolean;
-  /** For model tools: reject a list whose transcript was corrected later. */
+  /** For model tools: reject a list whose sources were corrected later. */
   readonly currentEvidenceOnly?: true;
 }): Promise<RestoredSavedVisitQuestions> {
   const appointmentId = input.appointmentId.trim();
@@ -78,7 +78,7 @@ async function restoreFenced(
     appointmentId,
   );
   if (input.currentEvidenceOnly)
-    await assertCurrentTranscript(input.records, scoped);
+    await assertCurrentEvidence(input.records, scoped);
   const valid = scoped.filter(isValidSavedVisitQuestion);
   if (valid.length !== scoped.length)
     throw new SavedVisitQuestionsReadError('invalid_question');

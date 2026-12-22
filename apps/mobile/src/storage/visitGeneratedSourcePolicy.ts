@@ -48,6 +48,17 @@ export async function visitGeneratedSourcesAvailable(
   return true;
 }
 
+/** Such a question is kept for display only. It used to be deleted, so model
+ * evidence and tools must leave it out. */
+export async function restsOnEditedSource(
+  tx: SqlExecutor,
+  sources: VisitQuestion['generatedArtifactSources'],
+) {
+  for (const source of sources ?? [])
+    if (await sourceEdited(tx, source)) return true;
+  return false;
+}
+
 async function sourceEdited(
   tx: SqlExecutor,
   { kind, id }: NonNullable<VisitQuestion['generatedArtifactSources']>[number],
