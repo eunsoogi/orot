@@ -18,6 +18,9 @@ type Owner = { readonly id: string; readonly version: number };
 type Source = { readonly id: string; readonly owner: Owner };
 type Request = Source & {
   readonly currentRequestId: string;
+  /** A call saves without a retained request of its own. The original, its
+   * session and the at-most-once receipt are still proved here. */
+  readonly requestless?: boolean;
   readonly current: () => boolean;
 };
 
@@ -61,7 +64,7 @@ function readOriginal(tx: SqlExecutor, source: Source) {
 async function activeWriteRequest(tx: SqlExecutor, input: Request) {
   return (
     input.id !== input.currentRequestId &&
-    Boolean(
+    (input.requestless === true ||
       (
         await tx.execute(
           `SELECT 1 FROM conversation_requests
@@ -69,8 +72,7 @@ async function activeWriteRequest(tx: SqlExecutor, input: Request) {
              AND input_json IS NULL AND interruption_reason IS NULL`,
           [input.currentRequestId, input.owner.id, input.owner.version],
         )
-      ).rows.length,
-    )
+      ).rows.length > 0)
   );
 }
 

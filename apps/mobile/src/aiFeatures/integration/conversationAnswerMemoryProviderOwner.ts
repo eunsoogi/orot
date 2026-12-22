@@ -1,25 +1,23 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
-import { isRemoteAnswerMemoryProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { SelectedAiResolution } from './provider';
 
 type Owner = NonNullable<RagConversationObserver['templateProposalOwner']>;
 
-/** The existing native plan owner proves the exact account, model, foreground,
- * protected store, and retained request without a provider or catalog call. */
-export function conversationAnswerMemoryProviderOwner(
+/** The selected model may propose saving the user's own words, whichever
+ * provider it is. The exact-text, confirmation and storage checks decide. A
+ * call proves its owner with its own transcript instead. */
+export function userStatementOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
-  return selected.remoteProcessing &&
-    isRemoteAnswerMemoryProvider(selected.provider.id)
-    ? userStatementOwner(selected, observer)
-    : undefined;
+  return observer?.expectedVoiceSelection
+    ? undefined
+    : generatedResultOwner(selected, observer);
 }
 
-/** Whichever tool-calling model the user selected may propose saving the
- * user's own words; the exact-text, confirmation and storage checks decide.
- * Voice and protected local input keep their separate owners. */
-export function userStatementOwner(
+/** The app's proof that the selected account, model, foreground, protected
+ * store and retained request are still current. */
+export function generatedResultOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
@@ -27,7 +25,14 @@ export function userStatementOwner(
   if (
     !selected.provider.capabilities.toolCalling ||
     observer?.protectedLocalInput ||
-    observer?.expectedVoiceSelection ||
+    (observer?.expectedVoiceSelection &&
+      (observer.liveSaveCurrent?.() === false ||
+        observer.expectedVoiceSelection.providerId !== selected.provider.id ||
+        observer.expectedVoiceSelection.modelId !== selected.modelId)) ||
+    (observer?.expectedConversationModel &&
+      (observer.expectedConversationModel.providerId !== selected.provider.id ||
+        observer.expectedConversationModel.modelId !== selected.modelId ||
+        observer.expectedConversationModel.isCurrent?.() === false)) ||
     proof?.providerId !== selected.provider.id ||
     proof.modelId !== selected.modelId ||
     !proof.current()

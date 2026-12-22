@@ -139,6 +139,7 @@ export function liveCommonConversationStartup() {
 export function bindLiveCommonConversationStartup(input: {
   readonly confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave;
   readonly injected?: LiveCommonConversationPort;
+  readonly conversation?: import('./liveGeneratedTargets').LiveConversation;
   readonly readState: () => VoiceState | undefined;
   readonly ownsSystemCall: (id: string) => boolean;
   readonly current: () => boolean;
@@ -166,6 +167,7 @@ export function bindLiveCommonConversationStartup(input: {
       return Boolean(id && toolOwnerCurrent(id));
     },
     input.confirm,
+    input.conversation,
   );
   return {
     cancelCurrent: run.cancelCurrent,

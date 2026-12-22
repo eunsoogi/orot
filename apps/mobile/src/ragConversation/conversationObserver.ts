@@ -193,6 +193,8 @@ export type RagConversationObserver = Pick<
     readonly isCurrent?: () => boolean;
     readonly isDurablyCurrent?: () => Promise<boolean>;
   };
+  /** Issued only while a call saves one stored original after its on-screen approval. */
+  readonly liveSaveCurrent?: () => boolean;
   /** Voice binds its transcript to the exact selection approved before capture. */
   readonly expectedVoiceSelection?: {
     readonly providerId: string;

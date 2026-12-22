@@ -10,10 +10,22 @@ import {
 import type { ConversationToolPrecondition } from '../conversationTools/conversationToolPreconditions';
 import { conversationReadTargets } from '../conversationTools/conversationToolRequest';
 
+const storedOriginalSave = [
+  'generated-save-request',
+  'open-ended-request',
+  'answer-to-save',
+  'daily-report-to-bookmark',
+  'health-summary-to-bookmark',
+  'possibility-report-to-bookmark',
+  'visit-questions-to-bookmark',
+] as const satisfies ConversationToolRequest['contains'];
+
 /**
  * The request a voice call describes when it registers its tools. The call
  * registers once, at call start, before the user has said anything, so it
- * carries no finalized request and nothing to save or transcribe.
+ * carries no finalized request and nothing to transcribe. A save of a stored
+ * original is registered anyway: the app looks for the original only when the
+ * save is called, and answers that there is nothing to save when it has none.
  * Its realtime model supports tool calls. `searchConsent` reflects the
  * existing search permissions in the Conversation tab at call start.
  */
@@ -28,7 +40,7 @@ export function voiceCallToolRequest(
     searchConsent,
     // Older grants need a new consent before any additional read can be offered.
     readConsent: transfer?.map(tool => tool.name),
-    contains: readTargets,
+    contains: [...readTargets, ...storedOriginalSave],
   };
 }
 

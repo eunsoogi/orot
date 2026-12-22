@@ -8,8 +8,9 @@ import {
   bindPreparedRemoteAnswerArchive,
   conversationAnswerMemoryAdmission,
 } from './conversationAnswerMemoryAdmission';
-import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
+import { generatedResultOwner } from './conversationAnswerMemoryProviderOwner';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
+import { generatedSaveRequest } from './conversationSaveAvailability';
 
 type Input = Parameters<typeof conversationMutationExecution>[0];
 
@@ -48,8 +49,9 @@ export async function prepareConversationMutation(
       .catch(() => false)) === true;
   const visitAdmission =
     !signal.aborted &&
-    isOnDeviceAppDataSelection(selected) &&
-    observer?.visitQuestionsBookmark?.current()
+    observer?.visitQuestionsBookmark?.current() &&
+    generatedSaveRequest(observer) &&
+    generatedResultOwner(selected, observer)
       ? await observer.visitQuestionsBookmark
           .captureLinkAdmission()
           .catch(() => undefined)
@@ -67,9 +69,10 @@ export async function prepareConversationMutation(
     typeof input.remoteMemory === 'object' ? input.remoteMemory : undefined;
   if (
     !observer ||
+    isOnDeviceAppDataSelection(selected) ||
     !target ||
     signal.aborted ||
-    observer.inputOrigin !== 'composer' ||
+    !generatedSaveRequest(observer) ||
     observer.photoInput ||
     observer.selectedRecordingTranscript ||
     !observer.confirmHistorySave ||
@@ -88,7 +91,7 @@ export async function prepareConversationMutation(
   ) {
     return conversationMutationExecution(input);
   }
-  const owner = conversationAnswerMemoryProviderOwner(selected, observer);
+  const owner = generatedResultOwner(selected, observer);
   if (!owner || !target.current()) return conversationMutationExecution(input);
 
   const guard = conversationAnswerMemoryAdmission(owner, target, signal);
@@ -107,6 +110,7 @@ export async function prepareConversationMutation(
         ),
       },
     });
+    if (mutation.missingTarget) return mutation;
     retained = true;
     return {
       ...mutation,
@@ -140,12 +144,14 @@ async function protectedColdPossibilityObserver(
   const candidate = observer?.possibilityBookmark;
   if (!observer || !candidate?.requiresOriginalProof) return observer;
   const { selected } = input;
+  const local = isOnDeviceAppDataSelection(selected);
+  const owner = local ? undefined : generatedResultOwner(selected, observer);
   const witness = selected.onDeviceSelectionWitness;
   const expected = observer.expectedConversationModel;
   const current = () =>
     !signal.aborted &&
     candidate.current() &&
-    witness?.isCurrent() === true &&
+    (local ? witness?.isCurrent() === true : owner?.current() === true) &&
     (!expected ||
       (expected.providerId === selected.selection.providerId &&
         expected.modelId === selected.selection.modelId &&
@@ -164,16 +170,17 @@ async function protectedColdPossibilityObserver(
       current() &&
       lease?.id === candidate.lease.id &&
       lease.version === candidate.lease.version &&
-      isOnDeviceAppDataProvider(selected.provider.id) &&
-      isOnDeviceAppDataProvider(selected.selection.providerId) &&
-      selected.selection.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID &&
+      selected.provider.id === selected.selection.providerId &&
       selected.modelId === selected.selection.modelId &&
-      selected.option.privacyBoundary === 'on-device' &&
-      !selected.remoteProcessing &&
-      observer.inputOrigin === 'composer' &&
+      (local
+        ? isOnDeviceAppDataProvider(selected.selection.providerId) &&
+          selected.selection.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID &&
+          selected.option.privacyBoundary === 'on-device'
+        : await owner?.recheck(signal)) &&
+      current() &&
+      generatedSaveRequest(observer) &&
       !observer.photoInput &&
-      !observer.selectedRecordingTranscript &&
-      !observer.expectedVoiceSelection
+      !observer.selectedRecordingTranscript
     ) {
       const storage = await input.data.openConversationArtifactStorage?.();
       if (

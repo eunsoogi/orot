@@ -5,7 +5,7 @@ import type { RagConversationObserver } from '../../ragConversation/service';
 import type { ConversationSaveTargetFact } from '../../conversationTools/conversationToolRequest';
 import { admittedMutationAnswerIds } from './conversationMemoryReceipts';
 import {
-  conversationAnswerMemoryProviderOwner,
+  generatedResultOwner,
   userStatementOwner,
 } from './conversationAnswerMemoryProviderOwner';
 import { conversationEntryLanes } from './conversationEntryLanes';
@@ -72,9 +72,9 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     (input.remoteAnswerMemory ||
       input.remoteMemory === true ||
       plainAuthoredEntry);
-  const remoteOwner = allowRemoteAnswer
-    ? conversationAnswerMemoryProviderOwner(selected, observer)
-    : undefined;
+  const resultOwner = generatedResultOwner(selected, observer);
+  const remoteOwner =
+    !localModel && allowRemoteAnswer ? resultOwner : undefined;
   // The on-device model keeps its own approval path below.
   const authoredOwner =
     !localModel &&
@@ -120,7 +120,8 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     priorAuthoredMemoryAvailable({ data, observer, history }),
   );
   const report = observer?.reportBookmark;
-  const reportReady = reportBookmarkAvailable(observer, runId);
+  const owned = localModel || Boolean(resultOwner);
+  const reportReady = owned && reportBookmarkAvailable(observer, runId);
   const facts: Record<ConversationSaveTargetFact, unknown> = {
     'open-ended-request': !isolated,
     // OCR is not an authored statement. A bound earlier statement also
@@ -150,6 +151,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
       }),
     'prior-user-statement': prior,
     'answer-to-save':
+      owned &&
       (localModel || (allowRemoteAnswer && remoteOwner)) &&
       answerMemoryAvailable(answer),
     'daily-report-to-bookmark': reportReady && report?.kind === 'daily-report',
@@ -158,11 +160,13 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     // A report on screen takes precedence over a possibility candidate.
     'possibility-report-to-bookmark':
       reportReady && !report && observer?.possibilityBookmark,
-    'visit-questions-to-bookmark': visitQuestionsBookmarkAvailable(
-      observer,
-      runId,
-      input.visitQuestionsLinkAdmission,
-    ),
+    'visit-questions-to-bookmark':
+      owned &&
+      visitQuestionsBookmarkAvailable(
+        observer,
+        runId,
+        input.visitQuestionsLinkAdmission,
+      ),
   };
   return {
     facts,

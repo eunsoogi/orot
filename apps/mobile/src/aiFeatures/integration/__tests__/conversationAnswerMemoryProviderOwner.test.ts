@@ -1,9 +1,9 @@
 import {
-  conversationAnswerMemoryProviderOwner,
+  userStatementOwner,
   observeAnswerMemoryProviderOwner,
 } from '../conversationAnswerMemoryProviderOwner';
 
-type Args = Parameters<typeof conversationAnswerMemoryProviderOwner>;
+type Args = Parameters<typeof userStatementOwner>;
 const providerId = 'chatgpt-plan:synthetic';
 const modelId = 'synthetic-model';
 const selected = {
@@ -37,40 +37,40 @@ function fixture() {
   };
 }
 
-it('requires the live native plan account/model and does not absorb local-only or voice turns', () => {
+it('requires the live account and model of the selected provider and does not absorb local-only or voice turns', () => {
   const { owner, setLive } = fixture();
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    userStatementOwner(selected, {
       templateProposalOwner: owner,
     }),
   ).toBe(owner);
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    userStatementOwner(selected, {
       templateProposalOwner: owner,
       protectedLocalInput: true,
     }),
   ).toBeUndefined();
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    userStatementOwner(selected, {
       templateProposalOwner: owner,
       expectedVoiceSelection: { providerId, modelId },
     }),
   ).toBeUndefined();
   expect(
-    conversationAnswerMemoryProviderOwner(
+    userStatementOwner(
       { ...selected, modelId: 'different-model' },
       { templateProposalOwner: owner },
     ),
   ).toBeUndefined();
   expect(
-    conversationAnswerMemoryProviderOwner(
+    userStatementOwner(
       { ...selected, provider: { ...selected.provider, id: 'openai-api' } },
       { templateProposalOwner: owner },
     ),
   ).toBeUndefined();
   setLive(false);
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    userStatementOwner(selected, {
       templateProposalOwner: owner,
     }),
   ).toBeUndefined();

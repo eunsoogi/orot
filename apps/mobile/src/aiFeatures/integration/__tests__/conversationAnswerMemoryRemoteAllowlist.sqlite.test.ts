@@ -5,7 +5,7 @@ import {
 import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
-import { conversationAnswerMemoryProviderOwner } from '../conversationAnswerMemoryProviderOwner';
+import { userStatementOwner } from '../conversationAnswerMemoryProviderOwner';
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
@@ -14,9 +14,8 @@ import type { SelectedAiResolution } from '../provider';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 
 /**
- * The remote answer-memory list admits only the ChatGPT plan's native owner. A
- * test-only remote adapter and every API-key vendor get no memory action and no
- * saved answer, while every other condition of that gate stays as before.
+ * No provider list decides who may propose a save. Every tool-calling model
+ * whose current owner is proven may, and offering a save writes nothing.
  */
 type Ready = Extract<SelectedAiResolution, { status: 'ready' }>;
 const planId = 'chatgpt-plan:synthetic-client:synthetic-model';
@@ -68,40 +67,47 @@ const unlisted = [
   ...apiKeyProviders.map(descriptor => descriptor.id),
 ];
 
-it('keeps every other condition of the remote answer-memory gate', () => {
-  const offer = (
-    selected: Ready,
-    observer: RagConversationObserver = {
-      templateProposalOwner: owner(selected.provider.id),
-    },
-  ) => conversationAnswerMemoryProviderOwner(selected, observer);
-  const plan = remoteSelection(planId);
-  expect(offer(plan)).toBeDefined();
-  expect(offer({ ...plan, remoteProcessing: false })).toBeUndefined();
-  expect(
-    offer({
-      ...plan,
-      provider: {
-        ...plan.provider,
-        capabilities: { ...plan.provider.capabilities, toolCalling: false },
+it.each([...unlisted, planId])(
+  'proves the owner of the user’s statements for %s',
+  providerId => {
+    const offer = (
+      selected: Ready,
+      observer: RagConversationObserver = {
+        templateProposalOwner: owner(selected.provider.id),
       },
-    }),
-  ).toBeUndefined();
-  for (const observer of [
-    { templateProposalOwner: owner(planId), protectedLocalInput: true },
-    { templateProposalOwner: owner(planId), expectedVoiceSelection: {} },
-    { templateProposalOwner: owner('chatgpt-plan:other-client:other') },
-    { templateProposalOwner: { ...owner(planId), modelId: 'other-model' } },
-    { templateProposalOwner: owner(planId, false) },
-    {},
-  ] as RagConversationObserver[])
-    expect(offer(plan, observer)).toBeUndefined();
-  for (const providerId of unlisted)
-    expect(offer(remoteSelection(providerId))).toBeUndefined();
-});
+    ) => userStatementOwner(selected, observer);
+    const selected = remoteSelection(providerId);
+    const proof = owner(providerId);
+    expect(offer(selected)).toMatchObject({ providerId, modelId });
+    expect(
+      offer({
+        ...selected,
+        provider: {
+          ...selected.provider,
+          capabilities: {
+            ...selected.provider.capabilities,
+            toolCalling: false,
+          },
+        },
+      }),
+    ).toBeUndefined();
+    for (const observer of [
+      { templateProposalOwner: proof, protectedLocalInput: true },
+      {
+        templateProposalOwner: proof,
+        expectedVoiceSelection: { providerId, modelId },
+      },
+      { templateProposalOwner: owner('chatgpt-plan:other-client:other') },
+      { templateProposalOwner: { ...proof, modelId: 'other-model' } },
+      { templateProposalOwner: owner(providerId, false) },
+      {},
+    ] as RagConversationObserver[])
+      expect(offer(selected, observer)).toBeUndefined();
+  },
+);
 
 it.each([...unlisted, planId])(
-  'offers a remote answer-memory write only to the plan owner: %s',
+  'offers the stored-answer save to a proven tool-calling owner: %s',
   async providerId => {
     const box = await healthContextFixture();
     try {
@@ -177,9 +183,7 @@ it.each([...unlisted, planId])(
       });
       const actions =
         'actions' in mutation.execution ? mutation.execution.actions : [];
-      expect(actions.some(action => action.id === toolId)).toBe(
-        providerId === planId,
-      );
+      expect(actions.some(action => action.id === toolId)).toBe(true);
       expect(await storage.listSavedConversationAnswers()).toHaveLength(0);
       expect(confirm).not.toHaveBeenCalled();
       expect(selected.provider.generate).not.toHaveBeenCalled();

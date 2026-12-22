@@ -10,6 +10,7 @@ import {
   createLiveCommonHealthPort,
 } from '../createLiveCommonHealthPort';
 import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
+import { generatedSaveDeclaration } from '../../conversationTools/generatedSaveDeclarations';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { witness } from '../testSupport/fakeLiveCommonNative';
 import { liveCommonCatalog } from '../liveConversationReadCatalog';
@@ -128,8 +129,12 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
           expect(accepted).toHaveBeenCalledTimes(1);
           expect(
             accepted.mock.calls[0]?.[0].workflow.tools.map(tool => tool.id),
-          ).toEqual(registration.tools.map(tool => tool.name));
-          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 9 : 1);
+          ).toEqual(
+            registration.tools
+              .map(tool => tool.name)
+              .filter(name => !generatedSaveDeclaration(name)),
+          );
+          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 14 : 1);
           if (mode === 'valid-v4') {
             // Drift: the generated Live reads equal the stock Chat tools.
             const reads = accepted.mock.calls[0]![0].workflow.tools.slice(1);

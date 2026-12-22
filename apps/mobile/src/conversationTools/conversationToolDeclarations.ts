@@ -46,10 +46,17 @@ const action = <const Id extends string>(
   ...requires: ConversationToolPrecondition[]
 ) => ({ id, kind: 'action', requires, group }) as const;
 
-/** Every save acts on a request the app finalized from the user's words. */
+/** A save of the user's words acts on a request the app finalized. */
 const userSave = [
   'finalized-user-request',
   'user-authored-request',
+] as const satisfies readonly ConversationToolPrecondition[];
+
+/** A save of a stored original needs no finalized words from a call: the app
+ * picks the original and the user approves that original on screen. */
+const generatedSave = [
+  'generated-save-request',
+  'open-ended-request',
 ] as const satisfies readonly ConversationToolPrecondition[];
 
 /**
@@ -119,41 +126,37 @@ export const conversationToolDeclarations = Object.freeze({
   answer: action(
     'remember-conversation-answer',
     'save',
-    ...userSave,
-    'open-ended-request',
+    ...generatedSave,
     'answer-to-save',
+    'tool-calling-model',
   ),
   dailyReport: action(
     'remember-daily-report',
     'save',
-    ...userSave,
-    'open-ended-request',
+    ...generatedSave,
     'daily-report-to-bookmark',
-    'on-device-model',
+    'tool-calling-model',
   ),
   possibilities: action(
     'remember-possibilities-report',
     'save',
-    ...userSave,
-    'open-ended-request',
+    ...generatedSave,
     'possibility-report-to-bookmark',
-    'on-device-model',
+    'tool-calling-model',
   ),
   healthSummary: action(
     'remember-health-summary',
     'save',
-    ...userSave,
-    'open-ended-request',
+    ...generatedSave,
     'health-summary-to-bookmark',
-    'on-device-model',
+    'tool-calling-model',
   ),
   visitQuestions: action(
     'remember-visit-questions',
     'save',
-    ...userSave,
-    'open-ended-request',
+    ...generatedSave,
     'visit-questions-to-bookmark',
-    'on-device-model',
+    'tool-calling-model',
   ),
 } satisfies ConversationToolDeclarations);
 
