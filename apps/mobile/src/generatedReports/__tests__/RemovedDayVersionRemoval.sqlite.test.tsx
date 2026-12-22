@@ -10,6 +10,10 @@ import {
   savedRuns,
   second,
 } from '../../storage/testSupport/replacedDailyReport';
+import {
+  leaveUnverified,
+  rewriteRun,
+} from '../../storage/testSupport/unavailableSummaries';
 import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createGeneratedReportReader } from '../readers';
 import { generatedReportCopy as copy } from '../text';
@@ -109,10 +113,7 @@ test('Records deletes a closed older version and keeps the current version of it
   withRecords(
     async database => {
       // A rewritten row has no display receipt, so this version stays closed.
-      await database.execute(
-        "UPDATE symptom_summary_runs SET result_json = json_set(result_json, '$.modelId', 'synthetic-rewritten-model') WHERE id = ?",
-        [first],
-      );
+      await rewriteRun(database, first, '$.modelId', 'synthetic-rewritten');
     },
     async (ui, confirm, runs) => {
       await ui.findByTestId(`generated-report-summary:${second}`);
@@ -131,15 +132,22 @@ test('Records deletes a closed older version and keeps the current version of it
     },
   ));
 
-test('one confirmation in Records removes the day with its older versions', () =>
-  withRecords(
-    () => {},
-    async (ui, confirm, runs) => {
+test.each([
+  ['readable', () => {}],
+  [
+    'unavailable',
+    (database: Parameters<typeof replacedDay>[0]) =>
+      leaveUnverified(database, second),
+  ],
+])(
+  'one confirmation on a %s current version removes the day with its older versions',
+  (_name, change) =>
+    withRecords(change, async (ui, confirm, runs) => {
       await ui.findByTestId(`generated-report-summary:${first}`);
       await confirm(second);
       await waitFor(() =>
         expect(ui.queryByTestId(/^generated-report-summary:/u)).toBeNull(),
       );
       expect(await runs()).toEqual([]);
-    },
-  ));
+    }),
+);
