@@ -55,12 +55,19 @@ export function createConversationSessionVisibility(
     takeHideRollback(operation: ConversationRequestHideOperation) {
       return takeConversationHideRollback(database, operation);
     },
-    async activeSessionVersion(id: string) {
+    /** `displayOnly` reads the last committed version without waiting for a
+     * running write. Only opening a saved conversation may use it: its first
+     * page proves the version again. A send or a save waits on the writer. */
+    async activeSessionVersion(id: string, displayOnly = false) {
       await ensure();
-      const result = await database.execute(
-        'SELECT s.version FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0',
-        [id],
-      );
+      const read = (source: SqlDatabase) =>
+        source.execute(
+          'SELECT s.version FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0',
+          [id],
+        );
+      const result = displayOnly
+        ? await readCommittedScreen(database, read, 'one')
+        : await read(database);
       if (!result.rows.length) return null;
       const version = result.rows[0]?.version;
       if (

@@ -41,12 +41,15 @@ export function useRecentOrdinaryIndexMaintenance(
         return;
       }
       protectionRetry = 0;
-      const [summary, conversation, visits, notes] = await Promise.all([
-        import('./recentSummaryCatalogIndex'),
-        import('./recentConversationCatalogIndex'),
-        import('./recentVisitCatalogIndex'),
-        import('./recentManualCatalogIndex'),
-      ]);
+      const [summary, conversation, visits, notes, history] = await Promise.all(
+        [
+          import('./recentSummaryCatalogIndex'),
+          import('./recentConversationCatalogIndex'),
+          import('./recentVisitCatalogIndex'),
+          import('./recentManualCatalogIndex'),
+          import('./conversationSessionList'),
+        ],
+      );
       if (!current()) return;
       const steps = [
         [summary.recentSummaryFill, summary.advanceRecentSummaryIndex],
@@ -56,6 +59,11 @@ export function useRecentOrdinaryIndexMaintenance(
         ],
         [visits.recentVisitFill, visits.advanceRecentVisitIndex],
         [notes.recentManualFill, notes.advanceRecentManualIndex],
+        // Conversations used since the last pass return to History's index.
+        [
+          history.conversationSessionListPending,
+          history.advanceConversationSessionList,
+        ],
       ] as const;
       const next = steps[phase];
       if (!next) return;

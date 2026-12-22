@@ -174,7 +174,8 @@ export function createConversationSessionRetention(input: {
       const started = lifecycle;
       const storage = await input.openStorage();
       if (
-        (await storage.activeSessionVersion(durableId)) !== expectedVersion ||
+        (await storage.activeSessionVersion(durableId, true)) !==
+          expectedVersion ||
         !isCurrent() ||
         started !== lifecycle
       )
