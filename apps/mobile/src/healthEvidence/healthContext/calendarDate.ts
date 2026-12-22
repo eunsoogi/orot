@@ -87,6 +87,24 @@ export function shiftDate(date: string, days: number): string {
     .split('T')[0]!;
 }
 
+/**
+ * First civil day of a period named in months ("1 month", "1 year") that ends
+ * with `today`. It is the day after the same date `months` earlier, and a
+ * shorter month uses its last day. Screens that show the same period name must
+ * share this rule; `dayStart` turns the day into an instant in a timezone.
+ */
+export function calendarMonthsFirstDay(today: string, months: number): string {
+  const date = new Date(civilDateTime(today));
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - months);
+  // Day 0 of the following month is the last day of this one.
+  const last = new Date(date);
+  last.setUTCMonth(last.getUTCMonth() + 1, 0);
+  date.setUTCDate(Math.min(day, last.getUTCDate()));
+  return shiftDate(date.toISOString().split('T')[0]!, 1);
+}
+
 /** Binary-search local midnight without treating a civil day as a fixed duration. */
 export function dayStart(date: string, formatter: Intl.DateTimeFormat): number {
   const cache = starts.get(formatter) ?? new Map<string, number>();

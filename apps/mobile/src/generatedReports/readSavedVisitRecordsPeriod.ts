@@ -131,16 +131,6 @@ async function resolvePeriod(
     )) !== 'current'
   )
     return;
-  // Transcript corrections can invalidate the selected saved question without
-  // replacing its payload. Check only it and its own direct spans, not siblings.
-  const invalidated = await sql.execute(
-    `SELECT 1 FROM transcript_artifact_staleness
-     WHERE (artifact_kind = 'visit_question' AND artifact_id = ?)
-        OR (artifact_kind = 'evidence_span' AND artifact_id IN (SELECT value FROM json_each(?)))
-     LIMIT 1`,
-    [question.id, JSON.stringify(question.evidenceSpanIds)],
-  );
-  if (invalidated.rows.length) return;
   let matched: ReturnType<typeof parseHealthContextScope>;
   for (const raw of question.healthContextSources ?? []) {
     const saved = VisitQuestionHealthContextSourceSchema.safeParse(raw);

@@ -1,5 +1,6 @@
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveSelectorVersion } from './mobile-selector-version.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const REQUIRED_QUALIFYING_PAIRED_RUNS = 200;
@@ -117,6 +118,7 @@ export function compareShadowWithAuthoritative({
     schemaVersion: 1,
     comparisonStatus: 'completed',
     qualifying: true,
+    selectorVersion: shadowPlan.selectorVersion ?? null,
     prNumber,
     headSha: headSha ?? shadowPlan.headSha ?? null,
     baseSha: shadowPlan.baseSha ?? null,
@@ -146,19 +148,30 @@ export function compareShadowWithAuthoritative({
  * Evaluate whether the accumulated paired PR comparison ledger satisfies AC3:
  * at least 200 completed paired PR runs with zero missed failures.
  * Any single false negative keeps full testing mandatory until fixed and re-qualified.
+ * Only comparisons made by `selectorVersion` count: a fix starts a new sample, so neither clean runs
+ * nor misses of an earlier selector describe the current one.
  */
 export function evaluatePilotReadiness(
   records,
-  { requiredCompletedRuns = REQUIRED_QUALIFYING_PAIRED_RUNS } = {},
+  {
+    requiredCompletedRuns = REQUIRED_QUALIFYING_PAIRED_RUNS,
+    selectorVersion = resolveSelectorVersion(),
+  } = {},
 ) {
   const completed = [];
   let excludedIncompleteCount = 0;
+  let excludedOtherSelectorCount = 0;
   let totalFalseNegatives = 0;
   const failedComparisonShas = [];
 
   for (const record of records ?? []) {
     if (!record || record.comparisonStatus !== 'completed' || record.qualifying !== true) {
       excludedIncompleteCount += 1;
+      continue;
+    }
+    // A record without a version predates versioning and cannot be attributed to this selector.
+    if (!selectorVersion || record.selectorVersion !== selectorVersion) {
+      excludedOtherSelectorCount += 1;
       continue;
     }
     completed.push(record);
@@ -169,38 +182,23 @@ export function evaluatePilotReadiness(
     }
   }
 
-  if (totalFalseNegatives > 0) {
-    return {
-      readyForSelection: false,
-      fullTestingRequired: true,
-      reason: 'false-negative-detected',
-      completedRuns: completed.length,
-      requiredCompletedRuns,
-      excludedIncompleteCount,
-      totalFalseNegatives,
-      failedComparisonShas,
-    };
-  }
-  if (completed.length < requiredCompletedRuns) {
-    return {
-      readyForSelection: false,
-      fullTestingRequired: true,
-      reason: 'insufficient-qualifying-runs',
-      completedRuns: completed.length,
-      requiredCompletedRuns,
-      excludedIncompleteCount,
-      totalFalseNegatives: 0,
-      failedComparisonShas: [],
-    };
-  }
+  const reason =
+    totalFalseNegatives > 0
+      ? 'false-negative-detected'
+      : completed.length < requiredCompletedRuns
+        ? 'insufficient-qualifying-runs'
+        : 'qualified-zero-false-negatives';
+  const readyForSelection = reason === 'qualified-zero-false-negatives';
   return {
-    readyForSelection: true,
-    fullTestingRequired: false,
-    reason: 'qualified-zero-false-negatives',
+    readyForSelection,
+    fullTestingRequired: !readyForSelection,
+    reason,
+    selectorVersion,
     completedRuns: completed.length,
     requiredCompletedRuns,
     excludedIncompleteCount,
-    totalFalseNegatives: 0,
-    failedComparisonShas: [],
+    excludedOtherSelectorCount,
+    totalFalseNegatives,
+    failedComparisonShas,
   };
 }

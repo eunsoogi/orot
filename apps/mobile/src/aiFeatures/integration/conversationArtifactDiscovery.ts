@@ -1,3 +1,4 @@
+import { openSavedConversationParent } from './openSavedGeneratedParent';
 import { selectedVisitContent } from './rebindConversationVisitCandidates';
 import { registerBoundCaptureAuthority } from './boundCaptureAuthority';
 import { registerConversationParentReadOwner } from './conversationParentReadOwner';
@@ -29,10 +30,8 @@ type Metadata = ArtifactMetadata & { readonly type: 'conversation_turn' };
 type Content = { readonly question: string; readonly answer: string };
 function cursor(value: string | undefined): number | null {
   if (value === undefined) return null;
-  if (!/^[1-9]\d{0,15}$/u.test(value))
-    throw new RangeError('Invalid conversation cursor.');
   const key = Number(value);
-  if (!Number.isSafeInteger(key))
+  if (!/^[1-9]\d{0,15}$/u.test(value) || !Number.isSafeInteger(key))
     throw new RangeError('Invalid conversation cursor.');
   return key;
 }
@@ -114,6 +113,7 @@ export function createConversationArtifactDiscovery(input: {
   const discovery = {
     ...capture,
     read,
+    openSaved: openSavedConversationParent.bind(null, input),
     async revalidatePage(
       items: readonly { readonly id: string; readonly revision: string }[],
       signal: AbortSignal,
