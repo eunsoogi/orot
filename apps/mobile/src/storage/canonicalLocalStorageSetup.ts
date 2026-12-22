@@ -12,6 +12,7 @@ import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
 import { installRecentManualNoteTapSchema } from './recentManualNoteTapSchema';
 import { installRecentAgentMemoryTapSchema } from './recentAgentMemoryTapSchema';
 import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
+import { eraseEarlierRetiredAgentMemories } from './agentMemoryTextErasure';
 import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
 import { initializeMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
@@ -114,6 +115,10 @@ export async function completeCanonicalLocalStorageSetup(
         },
       );
       await summary.prepareRetentionGuards();
+      assertCurrent();
+      // The guards above are now the current ones on this connection. A failed
+      // cleanup rolls back and must not block opening; the next opening repeats it.
+      await eraseEarlierRetiredAgentMemories(database).catch(() => undefined);
     } else {
       // Keep standalone adapters on their existing Summary bootstrap contract.
       await summary.list();

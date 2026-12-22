@@ -22,6 +22,7 @@ import {
   isExactAgentMemoryRetired,
   writeExactAgentMemoryDeletion,
 } from './agentMemoryDeletionMarkers';
+import { eraseRetiredAgentMemory } from './agentMemoryTextErasure';
 import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 
 export function isExactDeletableAgentMemory(
@@ -90,8 +91,8 @@ export async function deleteExactAgentMemory(
       const record = decodeAgentMemoryRecord(exact.rows[0]?.record_json);
       const projected = projectDefaultSavedMemory(record);
       if (record.id !== id) return;
-      // An exact admitted projection with unverifiable provenance may be hidden,
-      // but it must not dispatch physical deletion and trigger source cascades.
+      // An exact admitted projection with unverifiable provenance is erased in
+      // place: a physical deletion would trigger source cascades.
       let physical =
         !!projected &&
         isExactDeletableAgentMemory(projected) &&
@@ -129,6 +130,10 @@ export async function deleteExactAgentMemory(
         );
         if (deleted.rowsAffected !== 1)
           throw new Error('Saved Memory revision did not delete exactly once.');
+        requireCurrent();
+      } else {
+        // The row stays, so the text goes from it in this same transaction.
+        await eraseRetiredAgentMemory(tx, id, serialized);
         requireCurrent();
       }
       changed = true;
