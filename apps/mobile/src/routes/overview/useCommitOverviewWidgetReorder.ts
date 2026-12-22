@@ -7,6 +7,8 @@ import {
 } from './commitOverviewWidgetMove';
 import { sameOverviewViewport } from './overviewWidgetGridMeasurement';
 
+/** Save one accepted move through the shared preference writer. A route, layout or
+ * storage change before the write leaves the stored order untouched. */
 export function useCommitOverviewWidgetReorder({
   choices,
   routeActive,

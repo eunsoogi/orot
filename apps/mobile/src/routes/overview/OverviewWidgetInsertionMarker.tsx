@@ -8,6 +8,8 @@ import type { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlot
 
 type Slot = ReturnType<typeof overviewWidgetInsertionSlots>[number];
 
+/** Show the exact drop slot behind the lifted card. It is measured as the drop
+ * target but never takes the drag touch. */
 export function OverviewWidgetInsertionMarker({
   marker,
   slot,

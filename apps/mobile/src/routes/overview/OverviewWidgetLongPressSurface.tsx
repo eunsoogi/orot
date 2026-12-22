@@ -28,6 +28,8 @@ const NativeSurface =
     ? requireNativeComponent<DragViewProps>('OverviewWidgetLongPressView')
     : null;
 
+/** Report a native one-finger hold anywhere on the card. Ordinary taps and scrolls
+ * pass through; the touch that became a drag must not also select a chart mark. */
 export function OverviewWidgetLongPressSurface({
   children,
   enabled,

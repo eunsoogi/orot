@@ -47,6 +47,8 @@ test.each([
   'fully clipped marker',
   'marker touching viewport',
   'partly visible marker',
+  'system cancellation',
+  'second finger',
 ] as const)('only the painted Overview drop persists: %s', async scenario => {
   const db = await openMigratedMemoryDatabase();
   mockRecords = createRecordRepository(db.database);
@@ -173,6 +175,11 @@ test.each([
         : scenario === 'outside grid'
           ? pointer(origin.x - 4, origin.y + 166)
           : at(scenario === 'same slot' ? 26 : 166);
+    // An interrupted hold stays retired even when its touch-up still arrives.
+    if (scenario === 'system cancellation')
+      await act(async () => handle().cancel());
+    if (scenario === 'second finger')
+      await fireEvent(grid(), 'touchStart', pointer(0, 0, 2));
     await act(async () => {
       handle().end(last);
       handle().end(last);

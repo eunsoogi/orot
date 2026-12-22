@@ -19,6 +19,8 @@ export function physicalOverviewSlotX(slot: Slot, width: number) {
   return I18nManager.isRTL ? width - slot.x - slot.width : slot.x;
 }
 
+/** Resolve where the finger holds the card in window points, or nothing when the
+ * native touch lies outside the measured card. */
 export function readOverviewWidgetPickup(
   slot: Slot,
   frame: OverviewDragGeometry['frame'],
@@ -52,6 +54,8 @@ export function overviewWidgetFingerPosition(
   };
 }
 
+/** Keep the pickup offset while the grid scrolls underneath. The held point stops
+ * at the visible viewport, so the card never leaves the reachable area. */
 export function locateLiftedOverviewWidget(
   anchor: Point,
   point: Point,
