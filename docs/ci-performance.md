@@ -38,6 +38,22 @@ Decision and safety properties:
 - **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored by exact key over OS/arch/macOS/Xcode build/SDK build, lockfiles, Pods/SwiftPM/vendor/codegen inputs, generated `Pods/Manifest.lock` + codegen outputs, and compile scripts/flags. Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. Full pre-release builds (`release.yml`, `ios-production-validation.yml`) remain independent.
 - **Disable switch**: Set repository variable `IOS_COMPILE_CACHE=off` (also accepts `false`, `0`, `disabled`, `none`, `clean`; unknown values fail safe to a clean build) to bypass restore, validation, CAS flags, and save without changing required check names or runner count.
 
+## Selected mobile tests and same-PR reuse (#4278)
+
+Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).
+
+`collect-mobile-qualification.mjs` read every completed `Unit Test` run from 2026-12-21 17:33 UTC to 2026-12-22 06:30 UTC:
+
+| Measure | Result | Required |
+| --- | ---: | ---: |
+| Completed selection comparisons | 45 | 200 |
+| Runs with a missed failure | 2 | 0 |
+| Comparisons that proposed reuse | 0 | 200 |
+
+Both misses are the same test, `backupContainerSnapshot.test.js`, in [50964439589](https://github.com/eunsoogi/orot/actions/runs/50964439589) and [50964438097](https://github.com/eunsoogi/orot/actions/runs/50964438097). These temporary measurement pull requests deleted `apps/mobile/e2e/backupContainerSnapshot.js`. The map records no lines under `apps/mobile/e2e/`, and the pilot selector ignored the deletion instead of requesting every test. The planner runs the complete suite for any path that the map does not record, but the recorded comparisons still count as misses until the pilot selector is corrected and measured again.
+
+Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
+
 ## Paged-list visibility failure after successful producer builds
 
 [Run 38694960845](https://github.com/eunsoogi/orot/actions/runs/38694960845), attempt 1, tested PR head `8a915197b514e76ede0832f44e28a6833012f5ae` at merge checkout `424da66cb6cabe28568399c46c2218a3257745c1`. Both producers used pinned Xcode 27 build 27A266a, macOS 27.0.1 arm64 and iOS 27 build 24A434. This execution planned one Debug, one Release and one Speech cohort, with no additional focused observations.

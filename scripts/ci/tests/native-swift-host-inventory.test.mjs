@@ -47,7 +47,7 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.equal(host.needs, 'selection');
   assert.equal(
     host.if,
-    "${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
+    "${{ !cancelled() && github.event_name != 'schedule' && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
   );
   assert.equal(
     unitWorkflow.jobs.selection.outputs.host_regressions,
@@ -70,7 +70,7 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.deepEqual(release.host_regressions.permissions, { contents: 'read' });
   assert.equal(release.host_regressions.if, undefined);
   assert.equal(release.host_regressions['continue-on-error'], undefined);
-  assert.deepEqual(release.publish.needs, ['verify', 'host_regressions']);
+  assert.deepEqual(release.publish.needs, ['verify', 'host_regressions', 'unit_suite', 'ios_compile']);
 
   const e2eHost = workflow('.github/workflows/e2e-test.yml').jobs.host_regressions;
   assert.equal(e2eHost.uses, './.github/workflows/ios-swift-host-regressions.yml');
