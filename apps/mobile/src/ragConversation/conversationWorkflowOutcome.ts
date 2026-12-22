@@ -3,7 +3,6 @@ import {
   forwardPossibilityCreation,
   type PossibilityAttempt,
 } from '../conversationTools/possibilityOriginalReceipt';
-import { providerProcessingLocation } from '@orot/model-runtime';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import {
   isUnavailableReadCoverage,
@@ -220,27 +219,20 @@ export async function conversationWorkflowOutcome(
       ),
     );
   }
-  // Only the active on-device Disease report owns this recovery. Keep other
-  // surfaces on their existing failure paths until their own copy is proven.
-  if (
-    possibilityAttempt &&
-    (options.explicitPossibilityChoice ||
-      (options.authoredCurrentRequest && options.typedPossibilityReport)) &&
-    !signal?.aborted &&
-    !options.workflow.execution.remoteProcessing &&
-    providerProcessingLocation(options.workflow.provider.capabilities) ===
-      'on-device' &&
-    'providerErrorCode' in result &&
-    result.providerErrorCode === 'context_limit'
-  )
-    return { status: 'failure', kind: 'provider_context_limit' };
+  // A Disease report that does not fit its context says so with every model.
+  // Keep other surfaces on their existing failure paths until their own copy
+  // is proven.
+  const code =
+    'providerErrorCode' in result ? result.providerErrorCode : undefined;
+  const requestedReport =
+    options.explicitPossibilityChoice ||
+    (options.authoredCurrentRequest && options.typedPossibilityReport);
   return failureFromWorkflow(
     result,
     possibilityAttempt &&
       !signal?.aborted &&
-      options.workflow.execution.remoteProcessing &&
-      'providerErrorCode' in result &&
-      result.providerErrorCode === 'report_context_limit'
+      (code === 'report_context_limit' ||
+        (requestedReport && code === 'context_limit'))
       ? 'report'
       : undefined,
   );
