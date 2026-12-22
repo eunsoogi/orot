@@ -62,7 +62,19 @@ Run 50680515940 had 22 cancelled test jobs, and 19 of them left no log. The othe
 | Isolation | `xcodebuild` ran for 9m22s before the app host started, and the first case then failed. |
 | Health observations | The UI runner started 4m45s after its test session, and the first case then failed. |
 
-Candidate run [50998862173](https://github.com/eunsoogi/orot/actions/runs/50998862173) then ran one Recording evidence case with stage limits. The test step ended as a failure, but only 50 seconds after the 20-minute limit. Attachment export used 3m16s of the cancellation period although its own limit was 15 seconds, so cleanup was still running when GitHub ended the job and no log was uploaded. Failed and cancelled test steps therefore upload their evidence first. The reason why the stop was late is not known from that run. Its Release `xcodebuild` took 12m00s, which is one sample and does not establish a saving.
+Candidate run [50998862173](https://github.com/eunsoogi/orot/actions/runs/50998862173) then ran one Recording evidence case with stage limits. The test step ended as a failure, but only 50 seconds after the 20-minute limit. Attachment export used 3m16s of the cancellation period although its own limit was 15 seconds, so cleanup was still running when GitHub ended the job and no log was uploaded. Failed and cancelled test steps therefore upload their evidence first. The reason why the stop was late is not known from that run.
+
+Run [51015666720](https://github.com/eunsoogi/orot/actions/runs/51015666720), attempt 4, used that upload order and still left no log. App preparation started 2m45s into the job and ended 4m30s after the limit. The early upload began 20 seconds before GitHub ended the job. Both runs show that evidence cannot wait until the test has stopped.
+
+The focused test job now uploads small checkpoints while it runs. Their times come from earlier jobs:
+
+- **5 minutes:** in 13 earlier jobs without the Speech runtime, Simulator boot ended between 1m43s and 5m32s, and one of them was still booting at 5 minutes. Both failed runs were in app preparation at that time.
+- **10 minutes:** one failed run had started its test case 1m37s earlier, and the other was still in app preparation.
+- **15 minutes:** this is the last checkpoint because an unfinished test is stopped at 17 minutes. Uploads after the tests took at most 11 seconds in 14 completed jobs.
+
+On a development Mac, 62 seconds of recording used 0.30 seconds of CPU time including its commands, about 0.5% of one core, and 53 MB of memory. A checkpoint used 8 KB. A sample is taken every 20 seconds and `ps` runs in every third one. The cost on a hosted runner is not measured yet; each sample records its own duration.
+
+Release `xcodebuild` took 720, 783 and 880 seconds in three hosted builds after the change, compared with 874, 841 and 830 seconds before it. The ranges overlap and the source revisions differ, so this shows no saving.
 
 So a wait without an end and slow test startup are two separate causes. The UI waits have no time limit of their own. In Recording evidence the fixture had already reported a failed setup, but the wait only accepts `ready`. The fixture does not log its error. Isolation and Local model in the same run logged `Canonical database open failed`, the failure tracked in #4308, so the same cause is likely but not observed directly. Why `recording-review-scroll` was missing is unknown. In the first two jobs, the median free memory during the UI case was 66 MB and 68 MB, with up to 2.1 GB in the compressor. That shows memory pressure but does not prove that it caused the slow startup. The 19 jobs without a log stay unexplained.
 
