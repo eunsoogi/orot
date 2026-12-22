@@ -1,10 +1,10 @@
 import {
+  calendarMonthsFirstDay,
   dateKey,
   dayFormatter,
   dayStart,
   shiftDate,
 } from '../healthEvidence/healthContext/calendarDate';
-import { subtractCalendarMonths } from '../healthkit/healthRecordsLibraryModel';
 
 export const healthRecordRangePresets = [
   'today',
@@ -39,15 +39,12 @@ function validDate(date: string) {
   );
 }
 
-/** One preset is exactly one calendar unit that ends with today. */
+/** One preset is exactly one calendar unit that ends with today. Month and year
+ * share the rule of the same period names in Health Records. */
 function presetStart(kind: Exclude<Preset, 'all'>, today: string) {
   if (kind === 'today') return today;
   if (kind === 'week') return shiftDate(today, -6);
-  const previous = subtractCalendarMonths(
-    new Date(today + 'T00:00:00Z'),
-    kind === 'month' ? 1 : 12,
-  );
-  return shiftDate(previous.toISOString().slice(0, 10), 1);
+  return calendarMonthsFirstDay(today, kind === 'month' ? 1 : 12);
 }
 
 export function localToday(now: Date, timeZone: string) {
