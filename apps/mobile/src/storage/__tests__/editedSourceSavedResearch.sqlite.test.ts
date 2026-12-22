@@ -1,11 +1,12 @@
 import '../../../test-support/mocks/conversationExecution';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import {
   savedAnswer,
   withSavedReports,
 } from '../testSupport/savedReportsOverOneRecord';
 import {
+  expectClosed,
+  expectRemoved,
   expectShown,
   generated,
   openRecordLink,
@@ -48,19 +49,7 @@ test.each(Object.entries(edits))(
           status: 'available',
           document: { records: [{ record }] },
         });
-
-        const registry = new LocalEvidenceReferenceRegistry();
-        const catalog = await opened.data.researchArtifactDiscovery!();
-        expect(await catalog.read('research-1')).toBeNull();
-        expect(await catalog.search({ query: '', limit: 10 })).toMatchObject({
-          items: [],
-        });
-        const summaries = await opened.data.summaryArtifactDiscovery!(registry);
-        expect(
-          await summaries.read('built-summary').catch(() => null),
-        ).toBeNull();
-        for (const id of ['report', 'chat'])
-          expect(await opened.storage.read(id).catch(() => null)).toBeNull();
+        await expectClosed(opened);
       },
     ),
 );
@@ -153,37 +142,12 @@ test('research built on edited research opens down to the current record', () =>
     },
   ));
 
-test('only a removed record is reported as missing', () =>
-  withSavedReports(
-    async f => {
-      await saveResearch(f);
-      await derived(f);
-    },
-    async opened => {
-      // Deleting a cited record still removes the result; take that rule away
-      // to read a link whose record is gone.
-      await opened.database.execute(
-        'DROP TRIGGER research_input_health_observation_delete',
-      );
-      await opened.database.execute(
-        "DELETE FROM health_observations WHERE id = 'inside'",
-      );
-      expect(await opened.tapFirstSource('report')).toMatchObject({
-        status: 'available',
-      });
-      expect((await openRecordLink(opened)).source).toEqual({
-        status: 'missing',
-      });
-    },
-  ));
-
 test.each([
   ['the result', 'DELETE FROM research_artifacts WHERE id = 1'],
   [
     'its conversation',
     "DELETE FROM conversation_artifact_sessions WHERE id = 'selected'",
   ],
-  ['the cited record', "DELETE FROM health_observations WHERE id = 'inside'"],
 ])('deleting %s removes a kept result and what was built on it', (_, sql) =>
   withSavedReports(
     async f => {
@@ -193,13 +157,7 @@ test.each([
     async opened => {
       await expectShown(opened);
       await opened.database.execute(sql);
-      expect(await opened.research.readSaved(1)).toBeNull();
-      expect(await opened.conversation('report').catch(() => null)).toBeNull();
-      expect(await opened.records('built-summary')).toBe('not listed');
-      const { rows } = await opened.database.execute(
-        "SELECT 1 FROM saved_report_source_edits WHERE report_kind = 'generated_research'",
-      );
-      expect(rows).toEqual([]);
+      await expectRemoved(opened);
     },
   ),
 );

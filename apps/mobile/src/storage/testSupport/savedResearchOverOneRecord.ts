@@ -1,4 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
+import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
@@ -53,15 +54,15 @@ export const generated = (
   };
 };
 
-/** One research result over `input`, and a report, an ordinary answer and a
+/** One research result over `inputs`, and a report, an ordinary answer and a
  * standalone summary that were built only on that result. */
 export async function saveResearch(
   f: Fixture,
-  input: SavedSummarySource = f.personal,
+  ...inputs: readonly SavedSummarySource[]
 ) {
   const research = createResearchArtifactStorage(f.db);
   await research.append(
-    [result([input])],
+    [result(inputs.length ? inputs : [f.personal])],
     await research.currentGeneration(),
     undefined,
     session,
@@ -114,16 +115,44 @@ export async function expectShown(opened: Opened) {
   expect(opened.unopened).not.toHaveBeenCalled();
 }
 
-/** The link to the cited source, inside the opened research result or inside
+/** Nothing of the research, or of what was built on it, is left. */
+export async function expectRemoved(opened: Opened) {
+  expect(await opened.research.readSaved(1)).toBeNull();
+  expect(await opened.conversation('report').catch(() => null)).toBeNull();
+  expect(await opened.records('built-summary')).toBe('not listed');
+  const { rows } = await opened.database.execute(
+    "SELECT 1 FROM saved_report_source_edits WHERE report_kind = 'generated_research'",
+  );
+  expect(rows).toEqual([]);
+}
+/** Kept for display only: no model, tool or new result can use it. */
+export async function expectClosed(opened: Opened) {
+  const { signal } = new AbortController();
+  expect(await opened.research.read(1)).toBeNull();
+  const catalog = await opened.data.researchArtifactDiscovery!();
+  expect(await catalog.read('research-1')).toBeNull();
+  expect((await catalog.search({ query: '', limit: 10 })).items).toEqual([]);
+  const registry = new LocalEvidenceReferenceRegistry();
+  const summaries = await opened.data.summaryArtifactDiscovery!(registry);
+  expect(await summaries.read('built-summary', signal)).toBeNull();
+  const answers = await opened.data.conversationArtifactDiscovery!(registry);
+  for (const id of ['report', 'chat']) {
+    expect(await opened.storage.read(id).catch(() => null)).toBeNull();
+    expect(await answers.read(id).catch(() => null)).toBeNull();
+  }
+}
+
+/** The link to one cited source, inside the opened research result or inside
  * the research that `from` links to. */
 export async function openRecordLink(
   opened: Opened,
   from?: EvidenceReference,
   id = 'report',
+  ordinal = 0,
 ) {
   const parent = await opened.tapFirstSource(id, 0, from);
   if (parent?.status !== 'available' || !('sources' in parent.document))
     throw new Error('The saved research did not open.');
-  const link = parent.document.sources[1];
+  const link = parent.document.sources[1 + ordinal];
   return { link, source: await opened.tapFirstSource(id, 0, link) };
 }

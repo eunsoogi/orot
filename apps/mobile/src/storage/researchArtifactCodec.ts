@@ -17,7 +17,7 @@ const unchanged = (id: string) =>
   `NOT EXISTS (SELECT 1 FROM research_artifact_invalid invalid WHERE invalid.id = ${id})`;
 
 /** SQL condition: research row `id` may serve a model, a tool or a new result.
- * One whose cited source was edited stays closed, also after the edit is undone. */
+ * One whose cited source was edited or deleted stays closed, also after an undo. */
 export const researchOpenToNewUse = (id: string) =>
   `${unchanged(id)} AND NOT ${reportSourceEdited('generated_research', `'research-' || ${id}`)}`;
 
@@ -26,7 +26,7 @@ export const readResearchArtifact = (tx: SqlExecutor, id: string) =>
   readRow(tx, id, researchOpenToNewUse('research_artifacts.id'));
 
 /** Display only: the snapshot as it was saved, whether or not a source it
- * cites was edited since. Hidden, removed and rewritten results stay closed. */
+ * cites was edited or deleted since. Hidden, removed and rewritten results stay closed. */
 export const readSavedResearch = (tx: SqlExecutor, id: string) =>
   readRow(tx, id, unchanged('research_artifacts.id'));
 

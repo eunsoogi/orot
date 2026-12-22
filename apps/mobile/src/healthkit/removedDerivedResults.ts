@@ -32,8 +32,7 @@ type Snapshot =
 
 /** Storage triggers remove Summary runs and saved reports (with research
  * results and every report derived from them) when a reviewed memory or AI
- * result that they cite goes. A cited record removes only research results and
- * what they support; other saved reports outlive it. Inside one
+ * result that they cite goes. They outlive a cited record. Inside one
  * commit, snapshot both before its first record write and compare after.
  * `summaryIds` and `artifactIds` are undefined (unknown) when SQL is
  * unavailable or a read failed. The existing HealthKit mode rechecks a table

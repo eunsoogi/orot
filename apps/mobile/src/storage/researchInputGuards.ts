@@ -8,6 +8,11 @@ import {
   jsonValueChangedPredicate,
   memoryContentChangedPredicate,
 } from './memoryContentChange';
+import { removeUncommittedAnswers } from './conversationSourceWithdrawals';
+import {
+  memoryRemovedWithSource,
+  setupMemoryRemovedWithSource,
+} from './memoryRemovedWithSource';
 import {
   ensureSavedReportSourceEdits,
   recordReportSourceEdits,
@@ -30,9 +35,30 @@ const retain = (where: string) =>
     citing(where, "'research-' || artifact_id AS id"),
   );
 
+/** A staged marker precedes the deletion, which can still fail. It leaves the
+ * saved results alone and only stops the running work that already read them. */
+const stopRunningUse = (where: string, present: ReadonlySet<unknown>) => {
+  const read = `record_kind = 'generated_research' AND record_id IN (${citing(where, "'research-' || artifact_id")})`;
+  return [
+    present.has('conversation_tool_events') &&
+      present.has('conversation_tool_dependencies') &&
+      `DELETE FROM conversation_tool_events WHERE (session_id, run_id, call_id) IN (
+        SELECT session_id, run_id, call_id FROM conversation_tool_dependencies WHERE ${read});`,
+    present.has('conversation_artifacts') &&
+      present.has('conversation_completions') &&
+      present.has('conversation_artifact_sources') &&
+      removeUncommittedAnswers(
+        `SELECT artifact_id FROM conversation_artifact_sources WHERE ${read}`,
+      ),
+  ]
+    .filter(Boolean)
+    .join('\n      ');
+};
+
 /** Keep saved research, like every other saved result, when a record it cites
- * is edited in place. Remove it when a cited source is deleted or when an AI
- * result it was built on is rewritten. */
+ * is edited or deleted, by the person or by Apple Health sync, or when a memory
+ * goes with its record. Remove it when the person deletes a reviewed memory it
+ * cites, or when an AI result it was built on is deleted or rewritten. */
 export async function setupResearchInputGuards(tx: SqlExecutor) {
   await ensureTypedDeletionMarkers(tx);
   await ensureSavedReportSourceEdits(tx);
@@ -46,6 +72,11 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     !present.has('research_artifact_periods')
   )
     return;
+  if (
+    present.has('agent_memory_records') &&
+    present.has('manual_history_entries')
+  )
+    await setupMemoryRemovedWithSource(tx);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS research_inputs_removed AFTER DELETE ON research_artifacts BEGIN
     DELETE FROM research_artifact_sources WHERE artifact_id = OLD.id;
     DELETE FROM research_artifact_periods WHERE artifact_id = OLD.id; END`);
@@ -55,6 +86,7 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
         [kind, value.table, 'payload_json'] as [string, string, string],
     ),
     ['manual_history', 'manual_history_entries', 'payload_json'],
+    ['meal_record', 'meal_entries', 'effective_at'],
     ['reviewed_memory', 'agent_memory_records', 'record_json'],
     ['generated_summary', 'symptom_summary_runs', 'result_json'],
     ['generated_conversation', 'conversation_artifacts', 'result_json'],
@@ -70,7 +102,9 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
             ? 'OLD.created_at IS NOT NEW.created_at OR OLD.model_name IS NOT NEW.model_name OR OLD.result_json IS NOT NEW.result_json'
             : table === 'conversation_artifacts'
               ? 'OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json'
-              : jsonValueChangedPredicate(`OLD.${column}`, `NEW.${column}`);
+              : table === 'meal_entries'
+                ? 'OLD.effective_at IS NOT NEW.effective_at'
+                : jsonValueChangedPredicate(`OLD.${column}`, `NEW.${column}`);
       const cited = `record_kind = '${kind}' AND record_id = OLD.id`;
       const when =
         event === 'UPDATE' ? `WHEN OLD.id IS NOT NEW.id OR ${changed}` : '';
@@ -78,10 +112,15 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
         tx,
         `CREATE TRIGGER ${name} AFTER ${event} ON ${table} ${when} BEGIN
         ${
-          event === 'UPDATE' && !kind.startsWith('generated_')
-            ? `${retain(`${cited} AND OLD.id IS NEW.id`)}
+          kind.startsWith('generated_')
+            ? remove(cited)
+            : kind !== 'reviewed_memory'
+              ? retain(cited)
+              : event === 'DELETE'
+                ? `${retain(`${cited} AND ${memoryRemovedWithSource('OLD.id')}`)}
+        ${remove(`${cited} AND NOT ${memoryRemovedWithSource('OLD.id')}`)}`
+                : `${retain(`${cited} AND OLD.id IS NEW.id`)}
         ${remove(`${cited} AND OLD.id IS NOT NEW.id`)}`
-            : remove(cited)
         } END`,
       );
     }
@@ -98,10 +137,16 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     'agent_memory_removed_sources',
   ]) {
     if (!present.has(table)) continue;
+    const removed = (kinds: string) =>
+      `record_id = NEW.source_id AND record_kind ${kinds} AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}`;
+    const records = removed(
+      "NOT IN ('generated_summary', 'generated_conversation', 'generated_research', 'reviewed_memory')",
+    );
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER research_${table}_removed AFTER INSERT ON ${table} BEGIN
-      ${remove(`record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}`)} END`,
+      ${remove(`${removed("= 'reviewed_memory'")} AND NOT ${memoryRemovedWithSource('NEW.source_id')}`)}
+      ${table === 'source_deletion_tombstones' ? retain(records) : stopRunningUse(records, present)} END`,
     );
   }
   for (const [table, kind, when] of [

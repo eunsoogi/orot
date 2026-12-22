@@ -78,7 +78,7 @@ export const summaryKeptForDisplayOnly = (id: string) =>
 
 /** The bookmarked originals in `items` that stay on display only: a Visit
  * Questions report closed by an edited or deleted source, and a report whose
- * saved run outlived a deleted record. They open from their saved links, but
+ * saved run outlived a deleted record or rests on closed research. They open from their saved links, but
  * must not be attached to a new question. */
 export async function bookmarksKeptForDisplayOnly(
   sql: SqlExecutor,
@@ -98,7 +98,9 @@ export async function bookmarksKeptForDisplayOnly(
       FROM (SELECT json_extract(value, '$.kind') AS kind, json_extract(value, '$.id') AS id FROM json_each(?)) item
       LEFT JOIN conversation_artifacts a ON a.id = item.id) pin
      WHERE (pin.kind = 'visit_questions' AND ${reportSourceEdited('generated_conversation', 'pin.id', true)})
-       OR ${summaryOutlivedRecord('coalesce(pin.run, pin.id)')}`,
+       OR ${summaryOutlivedRecord('coalesce(pin.run, pin.id)')}
+       OR EXISTS (SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = coalesce(pin.run, pin.id)
+         AND built.record_kind = 'generated_research' AND ${reportSourceEdited('generated_research', 'built.record_id')})`,
     [JSON.stringify(items.map(({ kind, id }) => ({ kind, id })))],
   );
   return new Set(rows.map(row => String(row.id)));
