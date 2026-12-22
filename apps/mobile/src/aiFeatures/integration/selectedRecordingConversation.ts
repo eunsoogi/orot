@@ -5,12 +5,8 @@ import {
   selectedMaterialTool,
   selectedMaterialCurrent,
 } from './selectedMaterialTool';
-import {
-  recordingSelectionRecipient,
-  sameRecordingRecipient,
-} from './recordingSelectionRecipient';
-import type { HoldRecordingTime } from './selectedRecordingTimestampProof';
-import { isolateSelectedRecordingTurnWith } from './selectedRecordingReply';
+import { recordingSelectionRecipient } from './recordingSelectionRecipient';
+import { isolateSelectedRecordingTurnWith } from './isolateSelectedSourceTurn';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
@@ -40,7 +36,6 @@ export type SelectedRecordingPorts = Pick<
 async function runSelectedRecordingConversation(
   input: SelectedRecordingPorts & {
     question: string;
-    submittedQuestion?: string;
     observer: RagConversationObserver;
     attachment: NonNullable<
       RagConversationObserver[
@@ -50,32 +45,23 @@ async function runSelectedRecordingConversation(
     >;
     consent: RagConversationServiceDependencies['consent'];
     signal: AbortSignal;
-    holdTimestamp?: HoldRecordingTime;
-    recipient?: import('../../ragConversation/conversationRecordingClarification').RecordingRecipient;
   },
 ): ReturnType<RagConversationServiceDependencies['ragRunner']> {
   const { signal, observer, attachment, question } = input;
   const file = 'sections' in attachment ? attachment : undefined;
-  // A remote timestamp reply needs revocation through the final database await.
-  if (
-    input.recipient?.remoteProcessing &&
-    (!input.consent.isAuthorizationCurrent ||
-      !input.consent.subscribeAuthorizationInvalidation)
-  )
-    return { status: 'failure', kind: 'consent_required' };
   const registry = new LocalEvidenceReferenceRegistry();
   const current = () =>
     !signal.aborted &&
     attachment.isCurrent() &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
   const protectedCurrent = async () => {
-    const witness = await input.holdTimestamp?.();
+    const witness = await attachment.holdRevision?.();
     try {
       return (
         current() &&
         (await (file?.protectedCurrent ?? currentRecordingProtection)()) &&
         current() &&
-        (!input.holdTimestamp || witness?.current() === true)
+        (!attachment.holdRevision || witness?.current() === true)
       );
     } finally {
       witness?.dispose();
@@ -92,24 +78,19 @@ async function runSelectedRecordingConversation(
     file,
     current,
     selectedAi: input.selectedAi,
-    holdTimestamp: input.holdTimestamp,
+    holdRevision: attachment.holdRevision,
     needsConfirmation: Boolean(attachment.confirm),
     verifyParent: async () => !verifyParent || (await verifyParent()),
   });
   if (!(await protectedCurrent())) return failure();
   if (
     !selected ||
-    // The picked revision adds an asynchronous read at the same boundary
-    // as timestamp replies. Remote consent must remain revocable through it.
+    // The picked revision adds an asynchronous read at this boundary.
+    // Remote consent must remain revocable through it.
     (attachment.holdRevision &&
       selected.remoteProcessing &&
       (!input.consent.isAuthorizationCurrent ||
-        !input.consent.subscribeAuthorizationInvalidation)) ||
-    (input.recipient &&
-      !sameRecordingRecipient(
-        input.recipient,
-        recordingSelectionRecipient(selected),
-      ))
+        !input.consent.subscribeAuthorizationInvalidation))
   )
     return { status: 'failure', kind: 'consent_required' };
   if (attachment.confirm) {

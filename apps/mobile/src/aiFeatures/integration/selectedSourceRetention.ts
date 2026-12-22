@@ -50,7 +50,7 @@ export function selectedSourceRetention(
         }),
     },
     registry,
-    question: input.submittedQuestion ?? question,
+    question,
     providerId: selected.provider.id,
     modelId: selected.modelId,
     signal,

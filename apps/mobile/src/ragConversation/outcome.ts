@@ -83,7 +83,7 @@ export type RagConversationOutcome =
     }
   | {
       readonly status: 'insufficient';
-      readonly guidance?: 'visit_goal' | 'recording_selector';
+      readonly guidance?: 'visit_goal';
       readonly visitNoSupportedTopic?: never;
     }
   | {
@@ -187,8 +187,6 @@ export function failureFromWorkflow(
           answer: t('ragConversation.possibilityClinicalClarification'),
           citations: [],
         };
-      if (result.clarification === 'recording_selector_required')
-        return { status: 'insufficient', guidance: 'recording_selector' };
       return result.message === 'No current evidence is available.'
         ? { status: 'no_evidence' }
         : { status: 'insufficient' };
