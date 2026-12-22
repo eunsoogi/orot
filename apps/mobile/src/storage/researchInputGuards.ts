@@ -9,10 +9,8 @@ import {
   memoryContentChangedPredicate,
 } from './memoryContentChange';
 import { removeUncommittedAnswers } from './conversationSourceWithdrawals';
-import {
-  memoryRemovedWithSource,
-  setupMemoryRemovedWithSource,
-} from './memoryRemovedWithSource';
+import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
+import { visitQuestionsTakenOut } from './conversationParentMutationTriggers';
 import {
   ensureSavedReportSourceEdits,
   recordReportSourceEdits,
@@ -55,10 +53,10 @@ const stopRunningUse = (where: string, present: ReadonlySet<unknown>) => {
     .join('\n      ');
 };
 
-/** Keep saved research, like every other saved result, when a record it cites
- * is edited or deleted, by the person or by Apple Health sync, or when a memory
- * goes with its record. Remove it when the person deletes a reviewed memory it
- * cites, or when an AI result it was built on is deleted or rewritten. */
+/** Keep saved research, like every other saved result, when a record or memory
+ * it cites is edited or deleted, by the person or by Apple Health sync, or when
+ * an AI result it was built on is deleted. Remove it when that AI result is
+ * rewritten. */
 export async function setupResearchInputGuards(tx: SqlExecutor) {
   await ensureTypedDeletionMarkers(tx);
   await ensureSavedReportSourceEdits(tx);
@@ -72,11 +70,12 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     !present.has('research_artifact_periods')
   )
     return;
-  if (
-    present.has('agent_memory_records') &&
-    present.has('manual_history_entries')
-  )
-    await setupMemoryRemovedWithSource(tx);
+  if (present.has('agent_memory_records'))
+    await onReviewedMemoryDeletion(
+      tx,
+      'research_input_reviewed_memory_delete',
+      id => retain(`record_kind = 'reviewed_memory' AND record_id = ${id}`),
+    );
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS research_inputs_removed AFTER DELETE ON research_artifacts BEGIN
     DELETE FROM research_artifact_sources WHERE artifact_id = OLD.id;
     DELETE FROM research_artifact_periods WHERE artifact_id = OLD.id; END`);
@@ -94,6 +93,7 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
   for (const [kind, table, column] of sources) {
     if (!present.has(table)) continue;
     for (const event of ['DELETE', 'UPDATE'] as const) {
+      if (kind === 'reviewed_memory' && event === 'DELETE') continue;
       const name = `research_input_${kind}_${event.toLowerCase()}`;
       const changed =
         table === 'agent_memory_records'
@@ -112,15 +112,12 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
         tx,
         `CREATE TRIGGER ${name} AFTER ${event} ON ${table} ${when} BEGIN
         ${
-          kind.startsWith('generated_')
-            ? remove(cited)
-            : kind !== 'reviewed_memory'
-              ? retain(cited)
-              : event === 'DELETE'
-                ? `${retain(`${cited} AND ${memoryRemovedWithSource('OLD.id')}`)}
-        ${remove(`${cited} AND NOT ${memoryRemovedWithSource('OLD.id')}`)}`
-                : `${retain(`${cited} AND OLD.id IS NEW.id`)}
-        ${remove(`${cited} AND OLD.id IS NOT NEW.id`)}`
+          event === 'DELETE' || !kind.startsWith('generated_')
+            ? retain(cited)
+            : kind === 'generated_summary'
+              ? remove(cited)
+              : `${remove(`${cited} AND NOT ${visitQuestionsTakenOut}`)}
+        ${retain(`${cited} AND ${visitQuestionsTakenOut}`)}`
         } END`,
       );
     }
@@ -137,34 +134,35 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
     'agent_memory_removed_sources',
   ]) {
     if (!present.has(table)) continue;
-    const removed = (kinds: string) =>
-      `record_id = NEW.source_id AND record_kind ${kinds} AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}`;
-    const records = removed(
-      "NOT IN ('generated_summary', 'generated_conversation', 'generated_research', 'reviewed_memory')",
-    );
+    const cited = `record_id = NEW.source_id AND record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', 'research_artifact_sources', 'source_identity')}`;
+    const name = `research_${table}_removed`;
+    const closing =
+      table === 'source_deletion_tombstones'
+        ? retain(cited)
+        : stopRunningUse(cited, present);
+    // Without a conversation store no running work can have read the results.
+    if (closing)
+      await replaceTriggerDefinition(
+        tx,
+        `CREATE TRIGGER ${name} AFTER INSERT ON ${table} BEGIN
+      ${closing} END`,
+      );
+    else await retireTriggerDefinitions(tx, [name]);
+  }
+  // A marker with a receipt only closes the summary, and the deletion of a
+  // parent keeps the research (see above). Any other marker still removes it.
+  if (present.has('conversation_invalid_summaries'))
     await replaceTriggerDefinition(
       tx,
-      `CREATE TRIGGER research_${table}_removed AFTER INSERT ON ${table} BEGIN
-      ${remove(`${removed("= 'reviewed_memory'")} AND NOT ${memoryRemovedWithSource('NEW.source_id')}`)}
-      ${table === 'source_deletion_tombstones' ? retain(records) : stopRunningUse(records, present)} END`,
+      `CREATE TRIGGER research_conversation_invalid_summaries_invalidated AFTER INSERT ON conversation_invalid_summaries
+      WHEN NOT ${reportSourceEdited('generated_summary', 'NEW.id')}
+        AND EXISTS (SELECT 1 FROM symptom_summary_runs parent WHERE parent.id = NEW.id) BEGIN
+      ${remove("record_kind = 'generated_summary' AND record_id = NEW.id")} END`,
     );
-  }
-  for (const [table, kind, when] of [
-    [
-      'conversation_invalid_summaries',
-      'generated_summary',
-      // A marker with a receipt only closes the summary; its text stays.
-      `WHEN NOT ${reportSourceEdited('generated_summary', 'NEW.id')}`,
-    ],
-    ['conversation_invalid_parents', 'generated_conversation', ''],
-  ] as const) {
-    if (!present.has(table)) continue;
-    await replaceTriggerDefinition(
-      tx,
-      `CREATE TRIGGER research_${table}_invalidated AFTER INSERT ON ${table} ${when} BEGIN
-      ${remove(`record_kind = '${kind}' AND record_id = NEW.id`)} END`,
-    );
-  }
+  // The triggers on the answer itself cover its deletion and its rewriting.
+  await retireTriggerDefinitions(tx, [
+    'research_conversation_invalid_parents_invalidated',
+  ]);
   // A saved research result stays as saved when a health row that only falls
   // inside its period is added, edited, moved, deleted, corrected or
   // logically removed. Directly cited sources keep the triggers above.
