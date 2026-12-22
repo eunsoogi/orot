@@ -56,6 +56,7 @@ export {
   runOwnedLiveGraphTool,
   type OwnedLiveGraphToolOptions,
 } from './multiAgent/ownedLiveGraphTool';
+export { bindOwnedLiveStoredTarget } from './multiAgent/ownedLiveStoredTarget';
 export {
   createLiveToolManifest,
   type LiveDelegation,

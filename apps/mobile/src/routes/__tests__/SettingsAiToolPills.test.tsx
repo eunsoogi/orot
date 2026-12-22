@@ -12,6 +12,13 @@ import type { ConversationToolDeclarations } from '../../conversationTools/conve
 import { appColors } from '../../layout/appColors';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
 
+const generatedSaves = [
+  'answer',
+  'dailyReport',
+  'possibilities',
+  'healthSummary',
+  'visitQuestions',
+];
 const pillsOf = (copyKey: string) =>
   within(screen.getByTestId(`settings-ai-tool-${copyKey}-pills`))
     .queryAllByTestId('app-pill')
@@ -43,13 +50,12 @@ test('route support shows as pills from the catalog, not as text fragments', asy
     .filter(row => row.live === 'pending')
     .map(row => row.copyKey);
   expect(pending).toEqual(
-    expect.arrayContaining([
-      'statedMemory',
-      'answer',
-      'recordingTranscript',
-      'visitQuestions',
-    ]),
+    expect.arrayContaining(['statedMemory', 'recordingTranscript']),
   );
+  for (const key of generatedSaves) {
+    expect(pending).not.toContain(key);
+    expect(pillsOf(key)).toEqual([filled('글 대화'), filled('음성 통화')]);
+  }
   for (const key of pending)
     expect(pillsOf(key)).toEqual([
       filled('글 대화'),
@@ -85,7 +91,7 @@ test('VoiceOver reads each row as one element with every route in words', async 
   ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
+  ).toMatch(/글 대화에서 지원\. 음성 통화에서 지원\.$/);
 
   // Pills are text inside the row element: no role, no own focus.
   for (const pill of within(health).getAllByTestId('app-pill')) {

@@ -3,8 +3,9 @@ import CryptoKit
 import Foundation
 
 /// The attested Live common catalog of one consent version. V3 is the stock
-/// health read alone; V4 adds the eight canonical Conversation reads in policy
-/// order. Every read stays bounded by its stock contract and never writes.
+/// health read alone; V4 adds the eight canonical Conversation reads and then the
+/// saves of a stored original, in policy order. Reads never write; a save is
+/// written by the app after its on-screen confirmation, never by this transport.
 struct LiveCommonToolCatalog: Equatable {
     static let resultLimit = 8192
     static let readItemLimit = 8
@@ -39,8 +40,9 @@ struct LiveCommonToolCatalog: Equatable {
         let external = LiveStockHealthAttestation.searches.filter {
             ($0["name"] as? String).map(searches.contains) == true
         }
-        guard !reads.isEmpty, external.count == searches.count else { return [] }
-        return [health] + reads + external
+        let saves = Self.saves
+        guard !reads.isEmpty, !saves.isEmpty, external.count == searches.count else { return [] }
+        return [health] + reads + saves + external
     }
 
     var names: [String] {
@@ -89,6 +91,9 @@ struct LiveCommonToolCatalog: Equatable {
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return RealtimeVoiceCanonicalHealthAdmission.validResult(raw)
         }
+        if saves.contains(where: { $0["name"] as? String == name }) {
+            return validSaveResult(name, raw)
+        }
         guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
               object.count == 3, object["tool"] as? String == name,
@@ -109,10 +114,15 @@ struct LiveCommonToolCatalog: Equatable {
     }
 
     private static var reads: [[String: Any]] {
-        guard let data = Data(base64Encoded: readBytes),
-              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == readDigest,
+        verified(readBytes, digest: readDigest, count: 8)
+    }
+
+    /// Decode generated declarations; any drift from the digest yields none.
+    static func verified(_ encoded: String, digest: String, count: Int) -> [[String: Any]] {
+        guard let data = Data(base64Encoded: encoded),
+              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == digest,
               let list = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-              list.count == 8, list.allSatisfy({
+              list.count == count, list.allSatisfy({
                   Set($0.keys) == ["description", "name", "parameters"] && ($0["name"] as? String)?.isEmpty == false &&
                       ($0["description"] as? String)?.isEmpty == false && $0["parameters"] is [String: Any]
               })
@@ -192,33 +202,4 @@ struct LiveCommonToolCatalog: Equatable {
         "bmNlSWQiOnsiZGVzY3JpcHRpb24iOiJBIGRpc2Nsb3NlZCBzb3VyY2UgSUQ6IGUgZm9sbG93ZWQgYnkgMSB0byAxMiBkaWdp" +
         "dHMuIiwidHlwZSI6InN0cmluZyJ9fSwicmVxdWlyZWQiOlsiZXZpZGVuY2VJZCJdLCJ0eXBlIjoib2JqZWN0In19XQ=="
     // END GENERATED LIVE READ CATALOG
-}
-
-/// The native Live tool table, in the generated catalog order.
-extension LiveNativeToolRegistry {
-    enum Name: String {
-        case canonicalHealthContext = "local-health-context"
-        case personalRecords = "local-personal-records"
-        case reviewedMemory = "local-reviewed-memory"
-        case medicalDocuments = "local-medical-documents"
-        case generatedArtifacts = "local-generated-artifacts"
-        case conversationArtifacts = "local-conversation-artifacts"
-        case researchArtifacts = "local-research-artifacts"
-        case artifactPersonalSource = "artifact-personal-source"
-        case artifactReviewedMemorySource = "artifact-reviewed-memory-source"
-        case publicWebSearch = "public-web-search"
-        case medicalSearch = "europe-pmc-publication-search"
-
-        var instruction: String {
-            switch self {
-            case .canonicalHealthContext:
-                "Request only the enabled local health context. Use only independently approved results."
-            case .publicWebSearch, .medicalSearch:
-                "Select only app-owned public topics. Never pass personal records, transcripts or identifiers to search."
-            default:
-                "Request only the enabled local records, memory and saved results relevant to the question. " +
-                    "These tools only read; never claim that a record was saved, changed or deleted."
-            }
-        }
-    }
 }

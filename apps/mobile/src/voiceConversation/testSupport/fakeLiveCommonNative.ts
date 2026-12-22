@@ -66,6 +66,10 @@ export function emitFakeLiveCommonBatch(
   challengeId: string,
   sessionId = 'native-session',
   callSocketEpoch = 'native-socket',
+  tool = {
+    name: 'local-health-context',
+    args: '{"topics":["measurements"],"days":7}',
+  },
 ) {
   const owner = {
     callId,
@@ -81,10 +85,9 @@ export function emitFakeLiveCommonBatch(
       {
         ...owner,
         socketEpoch: callSocketEpoch,
-        name: 'local-health-context',
+        ...tool,
         challengeId,
         toolCallId: 'tool-' + challengeId,
-        args: '{"topics":["measurements"],"days":7}',
       },
     ],
   });
@@ -231,6 +234,7 @@ export function emitFakeLiveReadyBatch(
   callId: string,
   registration: LiveCommonRegistration,
   challenge: string,
+  tool?: Parameters<typeof emitFakeLiveCommonBatch>[5],
 ) {
   DeviceEventEmitter.emit('VoiceRealtimeState', { callId, phase: 'listening' });
   DeviceEventEmitter.emit('VoiceRealtimeCommonToolsReady', {
@@ -239,7 +243,14 @@ export function emitFakeLiveReadyBatch(
     socketEpoch: 'native-socket',
     registration,
   });
-  emitFakeLiveCommonBatch(callId, registration, challenge);
+  emitFakeLiveCommonBatch(
+    callId,
+    registration,
+    challenge,
+    undefined,
+    undefined,
+    tool,
+  );
 }
 
 /** Delivers native's activation witness for one specific synthetic call. */

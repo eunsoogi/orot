@@ -19,6 +19,10 @@ const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
 const readStart = '    // BEGIN GENERATED LIVE READ CATALOG';
 const readEnd = '    // END GENERATED LIVE READ CATALOG';
 const reads = 'apps/mobile/src/voiceConversation/liveConversationReadDeclarations.ts';
+const saveFile = 'apps/mobile/ios/OrotMobile/LiveCommonSaveCatalog.swift';
+const saveStart = '    // BEGIN GENERATED LIVE SAVE CATALOG';
+const saveEnd = '    // END GENERATED LIVE SAVE CATALOG';
+const saves = 'apps/mobile/src/conversationTools/generatedSaveDeclarations.ts';
 const readOrder = [
   ['local-personal-records', 'personal_record'],
   ['local-reviewed-memory', 'reviewed_memory'],
@@ -143,6 +147,11 @@ export function liveReadCatalogBytes(rootPath) {
   return Buffer.from(sortedJson(descriptors), 'utf8');
 }
 
+/** The saves of a stored original, from the entries the text actions use. */
+export function liveSaveCatalogBytes(rootPath) {
+  return Buffer.from(sortedJson(load(rootPath, saves).generatedSaveDeclarations), 'utf8');
+}
+
 /** Keep the v5 addition sourced from the same definitions as Conversation. */
 export function liveSearchCatalogBytes(rootPath) {
   const queryPath = 'apps/mobile/src/agent/execution/publicWebQuery.ts';
@@ -206,6 +215,16 @@ export function expectedReadFile(rootPath) {
   );
 }
 
+export function expectedSaveFile(rootPath) {
+  return generate(
+    readFileSync(join(rootPath, saveFile), 'utf8'),
+    [saveStart, saveEnd],
+    liveSaveCatalogBytes(rootPath),
+    ['saveDigest', 'saveBytes'],
+    'Generated from the stock Conversation save declarations; do not edit.',
+  );
+}
+
 /** Regenerate only the exact Swift data constants; never rewrite the transport implementation. */
 export function expectedNativeFile(rootPath) {
   const native = readFileSync(join(rootPath, nativeFile), 'utf8');
@@ -230,6 +249,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const files = [
     [nativeFile, expectedNativeFile(root)],
     [readFile, expectedReadFile(root)],
+    [saveFile, expectedSaveFile(root)],
   ];
   if (process.argv[2] === '--write')
     for (const [file, { expected }] of files) writeFileSync(join(root, file), expected);

@@ -10,13 +10,32 @@ export function conversationAnswerMemoryProviderOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
-  const proof = observer?.templateProposalOwner;
   if (
     !selected.remoteProcessing ||
     !isRemoteAnswerMemoryProvider(selected.provider.id) ||
+    observer?.expectedVoiceSelection
+  )
+    return;
+  return generatedResultOwner(selected, observer);
+}
+
+/** A generated result stays local. This owner grants no authored-note rights. */
+export function generatedResultOwner(
+  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
+  observer?: RagConversationObserver,
+): Owner | undefined {
+  const proof = observer?.templateProposalOwner;
+  if (
     !selected.provider.capabilities.toolCalling ||
     observer?.protectedLocalInput ||
-    observer?.expectedVoiceSelection ||
+    (observer?.expectedVoiceSelection &&
+      (observer.liveSaveCurrent?.() === false ||
+        observer.expectedVoiceSelection.providerId !== selected.provider.id ||
+        observer.expectedVoiceSelection.modelId !== selected.modelId)) ||
+    (observer?.expectedConversationModel &&
+      (observer.expectedConversationModel.providerId !== selected.provider.id ||
+        observer.expectedConversationModel.modelId !== selected.modelId ||
+        observer.expectedConversationModel.isCurrent?.() === false)) ||
     proof?.providerId !== selected.provider.id ||
     proof.modelId !== selected.modelId ||
     !proof.current()

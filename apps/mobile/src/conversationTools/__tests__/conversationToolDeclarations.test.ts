@@ -152,7 +152,7 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
   const declarations: ConversationToolDeclarations = {
     ...conversationToolDeclarations,
     recordingTranscript: { ...recordingTranscript, requires: [] },
-    answer: { ...answer, kind: 'read', requires: ['answer-to-save'] },
+    answer: { ...answer, kind: 'read', requires: ['prior-user-statement'] },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
@@ -163,9 +163,11 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
   expect(base.registered).not.toContain(recordingTranscript.id);
   expect(liveToolPolicyFrom(declarations).policy[answer.id]).toEqual({
     kind: 'read',
-    live: 'answer-to-save',
+    live: 'prior-user-statement',
   });
-  expect(changed.catalog.livePending).toBe(base.catalog.livePending - 1);
+  // The recording read leaves pending; the save without its request enters it.
+  expect(base.rows.find(item => item.id === answer.id)?.live).toBe('available');
+  expect(changed.catalog.livePending).toBe(base.catalog.livePending);
 });
 
 test('a declaration without a Settings group does not compile', () => {

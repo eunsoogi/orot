@@ -21,6 +21,8 @@ import { conversationToolIds as ids } from '../../conversationTools/conversation
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
 import { describeConversationToolRequest } from '../../conversationTools/conversationToolRequest';
 import { conversationSaveTargets } from './conversationSaveTargets';
+import { missingGeneratedSave } from '../../conversationTools/generatedSaveRequest';
+import { t } from '../../i18n';
 type PhotoBind = Parameters<typeof bindConversationPhotoExecution>[3];
 /** Preserve the existing photo transfer contract while adding local-only actions. */
 export function conversationMutationExecution(input: {
@@ -156,10 +158,29 @@ export function conversationMutationExecution(input: {
       ...(visitBookmark ? visitBookmark.actions : []),
     ]),
   };
+  const disposeAnswerMemory = () => {
+    answerMemory?.dispose?.();
+    authoredMemory?.dispose();
+    priorAuthored?.dispose();
+  };
+  // Say so before the model can claim a save that has no stored original.
+  const missingTarget =
+    !photo &&
+    observer?.inputOrigin === 'composer' &&
+    !observer.selectedRecordingTranscript &&
+    missingGeneratedSave(question, execution.actions)
+      ? {
+          status: 'answer' as const,
+          citations: [],
+          answer: t('savedMemory.missingGeneratedTarget'),
+        }
+      : undefined;
+  if (missingTarget) disposeAnswerMemory();
   // Photo turns cannot silently use OCR as a user-authored history statement.
   return {
     /** The shared builder's decision the saves above were built from. */
     toolOffer: offer,
+    missingTarget,
     execution: photo
       ? bindConversationPhotoExecution(
           baseExecution,
@@ -173,11 +194,7 @@ export function conversationMutationExecution(input: {
           },
         )
       : execution,
-    disposeAnswerMemory() {
-      answerMemory?.dispose?.();
-      authoredMemory?.dispose();
-      priorAuthored?.dispose();
-    },
+    disposeAnswerMemory,
     memorySaved() {
       const receipt = settleConversationMemoryReceipt({
         authored:
