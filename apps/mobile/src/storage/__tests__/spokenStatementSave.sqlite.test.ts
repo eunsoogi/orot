@@ -109,11 +109,11 @@ test('the automatic-save setting is proven again in the write', () =>
       database,
       'authored-routine',
     );
-    const receipt = await enrollment.replace(
-      await enrollment.read(),
-      deviceEpoch,
-      () => true,
-    );
+    const enroll = async () => {
+      const previous = await enrollment.read();
+      return (await enrollment.replace(previous, deviceEpoch, () => true))!;
+    };
+    const receipt = await enroll();
     const standingApproval = {
       scope: 'authored-routine' as const,
       generation: receipt.generation,
@@ -124,11 +124,7 @@ test('the automatic-save setting is proven again in the write', () =>
     await enrollment.replace(receipt, null, () => true);
     await expect(save(spoken)).rejects.toThrow('no longer owns');
     expect(await history.list()).toEqual([]);
-    const renewed = await enrollment.replace(
-      await enrollment.read(),
-      deviceEpoch,
-      () => true,
-    );
+    const renewed = await enroll();
     await save({
       ...spoken,
       standingApproval: { ...standingApproval, generation: renewed.generation },

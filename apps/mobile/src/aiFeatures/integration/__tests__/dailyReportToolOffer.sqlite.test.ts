@@ -96,7 +96,7 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
       expect(offer.excluded).toContainEqual(
         expect.objectContaining({
           id: decl.id,
-          precondition: 'finalized-user-request',
+          precondition: decl.requires[0],
           reason: 'request-lacks-target',
         }),
       );
