@@ -35,15 +35,15 @@ export function createArtifactSourceTool(
   data: AiFeatureLocalData,
   registry: LocalEvidenceReferenceRegistry,
 ): EvidenceSearchTool {
-  const id =
+  const toolId =
     kind === 'personal_record'
       ? appDataReads.personalSource
       : appDataReads.memorySource;
   return {
-    id,
+    id: toolId,
     sourceKind: kind,
     execution: 'local_read_only',
-    description: conversationToolDescriptions[id],
+    description: conversationToolDescriptions[toolId],
     inputSchema: {
       type: 'object',
       additionalProperties: false,
