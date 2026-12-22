@@ -70,6 +70,13 @@ function headerPositions(top: ReturnType<typeof screen.getByTestId>) {
   );
 }
 
+/** The layout that really shows the page actions, so a test cannot pass on another one. */
+export function pageActionLayout(): 'top' | 'left' | 'right' | 'bottom' {
+  return screen.queryByTestId('navigation-top-chrome')
+    ? 'top'
+    : screen.getByTestId('navigation-page-action-surface').props.layoutMode;
+}
+
 /** Answer the bottom row's measurement with UIKit's icon width for page actions. */
 export async function measureBottomRow(windowWidth: number) {
   const surface = screen.queryByTestId('navigation-bar-native-surface', {
