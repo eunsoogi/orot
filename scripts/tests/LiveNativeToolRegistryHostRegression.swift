@@ -53,7 +53,7 @@ struct LiveNativeToolRegistryHostRegression {
         precondition(stock["name"] as? String == LiveNativeToolRegistry.Name.canonicalHealthContext.rawValue,
                      "stock descriptor names the registered tool")
         precondition(LiveNativeToolRegistry.Name(rawValue: "local-health-context") == .canonicalHealthContext, "table id")
-        precondition(LiveNativeToolRegistry.Name(rawValue: "remember-conversation-answer") == nil, "unregistered id")
+        precondition(LiveNativeToolRegistry.Name(rawValue: "save-past-health-history") == nil, "unregistered id")
         precondition(LiveCanonicalContextV3Transport.name == RealtimeVoiceCanonicalHealthAdmission.name, "transport name")
         precondition(LiveCanonicalContextV3Transport.revision == "canonical-health-context-v3", "manifest revision")
         print("table: local-health-context only")
@@ -145,7 +145,7 @@ struct LiveNativeToolRegistryHostRegression {
         print("admission: registered stock call only")
     }
 
-    /// V4 registers the stock health read plus the eight canonical reads, in order.
+    /// V4 registers the stock health read, the canonical reads and the saves, in order.
     @MainActor
     static func checkDispatch() {
         let valid = result([["evidenceId": "e1", "evidenceRevision": "v1", "content": "Slept 7h"]])
@@ -193,6 +193,7 @@ struct LiveNativeToolRegistryHostRegression {
         checkAdmission()
         checkReadCatalog()
         checkReadBoundary()
+        checkSaveCatalog()
         checkSettingsWitness()
         checkDispatch()
         print("live native tool registry: passed")
