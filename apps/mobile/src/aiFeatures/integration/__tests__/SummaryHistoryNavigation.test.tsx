@@ -114,11 +114,9 @@ test('keeps history in a measured region and restores saved content and provenan
     ]),
     read: jest.fn(async () => value),
   };
-  const generate = jest.fn();
   jest.mocked(createAiFeatureServices).mockReturnValue({
     conversationSessionOptions: () => ({}),
     summaryHistory: history,
-    generateDiseaseHypotheses: generate,
   } as unknown as AiFeatureServices);
   const onBack = jest.fn();
   const view = await render(
@@ -153,7 +151,6 @@ test('keeps history in a measured region and restores saved content and provenan
   expect(screen.getByTestId('summary-history-screen')).toBeTruthy();
   expect(screen.getByTestId('conversation-saved-summary-detail')).toBeTruthy();
   expect(history.read).toHaveBeenCalledWith('saved');
-  expect(generate).not.toHaveBeenCalled();
   expect(await screen.findByTestId('summary-history-screen')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(screen.queryByTestId('summary-history-screen')).toBeNull();
@@ -163,7 +160,6 @@ test('keeps history in a measured region and restores saved content and provenan
   );
   expect(await screen.findByRole('button', { name: /Synthetic/ })).toBeTruthy();
   expect(history.list).toHaveBeenCalled();
-  expect(generate).not.toHaveBeenCalled();
 });
 
 test('active conversation history does not repeat the saved AI results shortcut', async () => {

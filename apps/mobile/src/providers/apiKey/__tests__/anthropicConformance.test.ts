@@ -9,7 +9,7 @@ import {
   syntheticApiHttp,
 } from '../testSupport/syntheticApiHttp';
 import { visitQuestionResultSchema } from '../../../agent/visitQuestions/taskPrompt';
-import { diseaseHypothesisSchema } from '../../../diseaseHypotheses/diseaseResultSchema';
+import { conversationResultSchema } from '../../../ragConversation/literatureSchema';
 import { taskCitationSchema } from '../../../../../../packages/agent-runtime/src/multiAgent/citationSchema';
 
 /** Rules quoted from https://platform.claude.com/docs/en/build-with-claude/structured-outputs:
@@ -50,7 +50,7 @@ function documentedViolations(node: unknown, path = '$'): string[] {
 
 const appSchemas: Record<string, JsonObject> = {
   visitQuestions: visitQuestionResultSchema,
-  diseaseHypothesis: diseaseHypothesisSchema,
+  conversation: conversationResultSchema,
   emptyCitations: {
     type: 'object',
     properties: { citations: taskCitationSchema([]) },
