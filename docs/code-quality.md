@@ -122,7 +122,9 @@ pull request의 `Format check`, `Lint / JavaScript`, `Lint / TypeScript`, `Lint 
 
 main에서 실패가 나오면 그 검사만 이후 모든 pull request에서 전체 실행으로 돌아갑니다. 실패한 커밋을 포함한 main 커밋이 통과해야 다시 줄입니다. 검사를 건너뛴 실행은 통과로 세지 않습니다.
 
-[main-check-health.mjs](../scripts/ci/main-check-health.mjs)는 main의 최근 실행 100건을 한 번에 조회하고, 최신 실행부터 검사마다 결과가 나올 때까지 작업 기록을 읽습니다. 통과보다 늦게 끝난 이전 실행, 끝나지 않은 실행과 통과한 커밋에 들어 있지 않은 커밋의 실행도 읽습니다. workflow마다 최대 40건을 읽으며, 그 안에 확인하지 못한 검사는 전체 실행합니다. 목록이 잘리거나 순서가 어긋나거나 조회가 실패해도 같습니다. 이때 작업 요약의 이유는 `recovery-check-unavailable`과 원인을 함께 표시합니다.
+[main-run-history.mjs](../scripts/ci/main-run-history.mjs)는 main의 최근 실행 100건을 한 번에 조회하고, 최신 실행부터 검사마다 결과가 나올 때까지 작업 기록을 읽습니다. 통과보다 늦게 끝난 이전 실행, 끝나지 않은 실행과 통과한 커밋에 들어 있지 않은 커밋의 실행도 읽습니다. 한 번의 판정에서 최대 40건을 읽으며, 그 안에 확인하지 못한 검사는 전체 실행합니다. 목록이 잘리거나 순서가 어긋나거나 조회가 실패해도 같습니다. 이때 작업 요약의 이유는 `recovery-check-unavailable`과 원인을 함께 표시합니다. `Swift host regressions`의 복귀 판정도 같은 규칙을 쓰며, 세 workflow의 실행을 한 목록으로 합쳐 읽습니다. 이 판정에는 API 요청이 최대 43회 필요합니다.
+
+알려진 한계가 하나 있습니다. workflow마다 최신 100건보다 오래된 main 실행을 다시 실행하면 그 결과는 목록에 나타나지 않으므로, 그 재실행이 실패해도 판정에 반영되지 않습니다.
 
 모든 검사를 즉시 되돌리려면 저장소 변수 `OROT_FULL_QUALITY_CHECKS`를 `true`로 설정합니다. 비어 있거나 `false`인 값만 범위 선택을 허용합니다.
 
