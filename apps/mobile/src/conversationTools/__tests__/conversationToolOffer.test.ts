@@ -29,7 +29,9 @@ const keyOf = new Map<string, string>(
   declared.map(([key, tool]) => [tool.id, key]),
 );
 const reads =
-  'health records memory documents summaries conversations research recordSource memorySource';
+  'health records memory documents summaries conversations research recordSource memorySource recordingTranscript';
+// A shortcut names no recording, and a picked one is read by its own route.
+const unnamed = reads.replace(' recordingTranscript', '');
 const saves =
   'ordinaryMemory statedMemory priorStatement currentStatement answer dailyReport possibilities healthSummary visitQuestions';
 const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
@@ -42,9 +44,7 @@ const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 const mainOffers: Record<string, string> = {
   'composer plain': composer,
   'composer with search consent': `${reads} web literature ordinaryMemory statedMemory currentStatement`,
-  'composer literature only': `${reads} literature ordinaryMemory statedMemory currentStatement`,
-  'composer recording request': `${reads} recordingTranscript ordinaryMemory statedMemory currentStatement`,
-  'shortcut recording request': `${reads} statedMemory`,
+  'composer literature only': `${unnamed} literature ordinaryMemory statedMemory currentStatement`,
   'composer prior statement': `${reads} ordinaryMemory priorStatement currentStatement`,
   'composer answer to save': `${composer} answer`,
   'composer daily report on screen': `${composer} dailyReport`,
@@ -53,9 +53,9 @@ const mainOffers: Record<string, string> = {
   'composer visit questions on screen': `${composer} visitQuestions`,
   'composer remote model': `${reads} statedMemory`,
   'composer photo': reads,
-  'composer selected recording': `${reads} statedMemory`,
+  'composer selected recording': `${unnamed} statedMemory`,
   'composer current statement cue': `${reads} currentStatement`,
-  'shortcut plain': `${reads} statedMemory`,
+  'shortcut plain': `${unnamed} statedMemory`,
   'app-finalized voice utterance': `${reads} statedMemory currentStatement answer dailyReport`,
   'voice v3 call': 'health',
   'voice v4 call': `${reads} ${saves}`,
@@ -140,8 +140,9 @@ test('the feature never changes the result; only request facts do', () => {
     feature: 'voice-call',
   });
   expect(voice.offered).toEqual(offerConversationTools(everything).offered);
-  // A voice call registers before any request. The user's words or a stored
-  // original are resolved when their save is called.
+  // A voice call registers before any request. The user names a recording, and
+  // a save finds the user's words or a stored original, while the call runs, so
+  // all are offered.
   const call = offerConversationTools(voiceCallToolRequest());
   const lacking = call.excluded.filter(
     item => item.reason === 'request-lacks-target',
@@ -152,9 +153,7 @@ test('the feature never changes the result; only request facts do', () => {
       .filter(item => !lacking.includes(item))
       .map(item => item.reason),
   ).toEqual(['consent-absent', 'consent-absent']);
-  expect(lacking.map(item => keyOf.get(item.id))).toEqual([
-    'recordingTranscript',
-  ]);
+  expect(lacking).toEqual([]);
   // Search consent is read per recipient and never widened.
   expect(call.offers('public-web-search')).toBe(false);
   const web = offerConversationTools(
@@ -198,7 +197,10 @@ test('a route cannot add a tool the declarations lack or the request misses', ()
   }).tools.map(tool => tool.id);
   expect(tools).not.toContain('route-only-search');
   for (const id of tools) expect(keyOf.has(id)).toBe(true);
-  const offer = offerConversationTools(voiceCallToolRequest());
+  // A call that cannot look up saved recordings.
+  const offer = offerConversationTools(
+    voiceCallToolRequest([], undefined, undefined, false),
+  );
   expect(
     offer.select([
       { id: 'route-only-search' },

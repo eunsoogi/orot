@@ -39,7 +39,7 @@ const policyIds = (kind: 'read' | 'action') =>
     .sort();
 
 /** The widest text catalog the fixtures can build: every discovery, the
- * recording selector and both external reads. */
+ * saved recording read and both external reads. */
 function widestTextTools() {
   const base = fixture(true);
   const data = {

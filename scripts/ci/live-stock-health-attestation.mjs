@@ -33,6 +33,7 @@ const readOrder = [
   ['local-research-artifacts', 'generated_artifact'],
   ['artifact-personal-source', 'personal_record'],
   ['artifact-reviewed-memory-source', 'reviewed_memory'],
+  ['local-saved-recording-transcript', 'personal_record'],
 ];
 
 function load(rootPath, file, dependencies = {}) {
@@ -140,7 +141,7 @@ export function chatHealthDescriptorBytes(rootPath) {
   return liveDescriptorBytes(rootPath, liveNativeCatalog[0]);
 }
 
-/** The eight v4 read descriptors, in registration order, as one JSON array. */
+/** The v4 read descriptors, in registration order, as one JSON array. */
 export function liveReadCatalogBytes(rootPath) {
   const descriptors = liveNativeCatalog
     .slice(1)

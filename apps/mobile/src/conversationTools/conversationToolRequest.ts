@@ -67,6 +67,9 @@ export function describeConversationToolRequest(input: {
   readonly observer?: RequestObserver;
   readonly selected?: SelectedModel;
   readonly readTargets?: ReadTargets;
+  /** Saved recordings can be looked up by what the user says. A picked
+   * recording already answers the request, and a shortcut names none. */
+  readonly savedRecordings?: boolean;
   readonly saveTargets?: Partial<Record<ConversationSaveTargetFact, unknown>>;
   /** The request asks only for medical literature. */
   readonly literatureOnly?: boolean;
@@ -78,14 +81,16 @@ export function describeConversationToolRequest(input: {
     !observer.selectedRecordingTranscript;
   // A call that saves a stored original carries no finalized words.
   const storedTarget = observer?.liveSaveCurrent;
-  const composer = observer?.inputOrigin === 'composer';
   const facts: Partial<Record<ConversationRequestContent, unknown>> = {
     ...input.saveTargets,
     'finalized-user-request': !storedTarget,
     'user-authored-request': own,
     'generated-save-request': storedTarget ? storedTarget() : own,
     'recording-in-request':
-      !input.literatureOnly && composer && observer.recordingClarification,
+      input.savedRecordings &&
+      !input.literatureOnly &&
+      observer?.inputOrigin !== 'shortcut' &&
+      !observer?.selectedRecordingTranscript,
   };
   return {
     feature: storedTarget ? 'voice-call' : 'conversation',

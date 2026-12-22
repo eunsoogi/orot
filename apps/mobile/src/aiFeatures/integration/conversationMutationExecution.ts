@@ -29,7 +29,7 @@ export function conversationMutationExecution(input: {
   baseExecution: ReturnType<typeof executionOptions>;
   readFacts?: Pick<
     Parameters<typeof describeConversationToolRequest>[0],
-    'literatureOnly' | 'searchConsent' | 'readTargets'
+    'literatureOnly' | 'searchConsent' | 'readTargets' | 'savedRecordings'
   >;
   photo: RagConversationObserver['photoInput'];
   photoEvidence: Awaited<ReturnType<typeof prepareConversationPhoto>>;
