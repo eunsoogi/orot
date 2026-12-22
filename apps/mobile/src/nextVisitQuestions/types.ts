@@ -184,6 +184,8 @@ export type GenerationOutcome<TReference extends NextVisitEvidenceReference> =
         | 'unavailable'
         | 'budget_exceeded';
       readonly providerErrorCode?: import('@orot/model-runtime').ProviderErrorCode;
+      /** The run ended because no record could be read, not because of its answer. */
+      readonly recordsUnread?: true;
       readonly message: string;
       readonly caveats?: readonly EvidenceCaveat[];
     }

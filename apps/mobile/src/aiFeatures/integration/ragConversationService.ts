@@ -16,6 +16,7 @@ import { ragConversationFailure } from './ragConversationFailure';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
+import { spokenPossibilityFollowup } from './conversationEntryLanes';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
 import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
@@ -198,6 +199,7 @@ export function createRagConversationService(
           photoEvidence,
           entryContext: entry,
           inputOrigin: observer?.inputOrigin,
+          authoredCurrentRequest: spokenPossibilityFollowup(entry, observer),
           analysisSelection: selected,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,

@@ -1,7 +1,4 @@
-import {
-  runOwnedLiveGraphTool,
-  type LocalActionTool,
-} from '@orot/agent-runtime';
+import type { LocalActionTool } from '@orot/agent-runtime';
 import { appOrdinaryConversationMemory } from '../aiFeatures/integration/appOrdinaryConversationMemory';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { conversationToolIds as ids } from '../conversationTools/conversationToolDeclarations';
@@ -9,13 +6,14 @@ import {
   proposedStatement,
   statementSaveDeclaration,
 } from '../conversationTools/statementSaveDeclarations';
-import { t } from '../i18n';
 import { spokenStatement } from '../manualHistory/spokenStatement';
 import { declinesStatementRetention } from '../memory/userStatementMemory';
 import { createStandingAuthoredMemoryAdmission } from '../ragConversation/standingAuthoredMemoryAdmission';
+import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import type { StandingAuthoredMemoryApproval } from '../storage/standingAuthoredMemoryApproval';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
-import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import { bindConversationSaveConfirmation } from './liveSaveConfirmation';
+import { runLiveSaveAction } from './runLiveSaveAction';
 import type {
   LiveStoredSave,
   LiveStoredSaveResult,
@@ -50,11 +48,15 @@ export async function runLiveSpokenSave(
   const { graph, conversation, confirm } = input;
   const { uncertain } = input.saves;
   const { call, data, lines } = input.save;
-  const { workflow, signal, utterance } = graph;
+  const { utterance } = graph;
   const settled = (outcome: LiveSaveOutcome) =>
     ({ status: 'stored_save', call, outcome }) as const;
   const declared = statementSaveDeclaration(call.name);
   const write = data.saveSpokenStatement;
+  const automatic = call.name === ids.ordinaryMemory;
+  // The reply to this request is about the save, so a later "save that answer"
+  // must not mean it. The reply to a line nobody asked to save is an answer.
+  if (!automatic) await input.saves.answerAtRequest();
   if (
     !declared ||
     !write ||
@@ -76,16 +78,12 @@ export async function runLiveSpokenSave(
   if (uncertain.has(requestId)) return settled('unknown');
 
   const { store, sessionId } = conversation;
-  const approval = bindLiveSaveConfirmation({
-    signal,
-    current: () =>
-      graph.current() &&
-      utterance.current() &&
-      store.treatment.isActive(sessionId) === true,
+  const approval = bindConversationSaveConfirmation({
+    graph,
+    conversation,
     confirm,
     protectedDataAvailable: input.protectedDataAvailable,
   });
-  const automatic = declared.name === ids.ordinaryMemory;
   let standing: StandingAuthoredMemoryApproval | undefined;
   // Settings > saving without asking covers words the user just said, exactly
   // as it does for a typed message, and never an earlier statement.
@@ -144,36 +142,15 @@ export async function runLiveSpokenSave(
           },
         },
         operation,
-      );
+      ).catch(error => {
+        if (error instanceof UnwrittenSaveError) dispatched = false;
+        throw error;
+      });
       saved = Boolean(id);
       return { items: [], coverage: [], conflicts: [] };
     },
   };
-  try {
-    await runOwnedLiveGraphTool({
-      ...graph,
-      current: approval.current,
-      workflow: {
-        ...workflow,
-        actions: [action],
-        confirmTerminalLocalAction: async () =>
-          saved
-            ? {
-                committed: true,
-                value: {
-                  answer: t('historyDisplay.savedConversationMemory'),
-                  answerKind: 'conversation' as const,
-                },
-              }
-            : undefined,
-        beforeLocalAction: approval.guard(workflow.beforeLocalAction),
-      },
-    });
-  } catch {
-    // The receipt below, not the failure, decides what may be claimed.
-  } finally {
-    approval.dispose();
-  }
+  await runLiveSaveAction({ graph, approval, action, saved: () => saved });
   if (saved) return settled('saved');
   if (!dispatched) return settled('not_saved');
   uncertain.add(requestId);

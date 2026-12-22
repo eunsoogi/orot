@@ -92,9 +92,22 @@ enum NavigationActionTone {
     /// An unavailable action keeps its hue and only loses opacity; the button itself never changes.
     static func contentColor(for action: NavigationActionDescriptor, title: Bool = false) -> UIColor {
         let normal: UIColor = title && action.clearChrome ? .label : foregroundColor(for: action)
-        guard action.appearsUnavailable else { return normal }
         // White belongs to the prominent fill, which UIKit replaces while the button is disabled.
-        let base: UIColor = isProminent(action) && !action.clearChrome ? .label : normal
+        let whiteOnFill = action.appearsUnavailable && isProminent(action) && !action.clearChrome
+        return muted(whiteOnFill ? .label : normal, for: action)
+    }
+
+    /// Back, Home and the root tabs share the page actions' muted look. Only the accent marks
+    /// the selected tab here; its indicator is a separate view that never changes with this state.
+    static func navigationContentColor(for action: NavigationActionDescriptor) -> UIColor {
+        guard action.rootTab, action.selected else { return muted(.label, for: action) }
+        return muted(action.appearsUnavailable
+            ? NavigationGlassPalette.unavailableSelectedRootTabForeground
+            : NavigationGlassPalette.selectedRootTabForeground, for: action)
+    }
+
+    private static func muted(_ base: UIColor, for action: NavigationActionDescriptor) -> UIColor {
+        guard action.appearsUnavailable else { return base }
         let neutral = base == .label
         return UIColor { traits in
             let opacity = neutral && traits.accessibilityContrast != .high ? disabledNeutralOpacity : disabledTintedOpacity
@@ -141,5 +154,16 @@ enum NavigationGlassPalette {
             (31, 93, 184)
         }
         return rgbColor(red: color.0, green: color.1, blue: color.2)
+    }
+
+    /// The selection indicator darkens a light backdrop, more so with Increase Contrast or Reduce
+    /// Transparency. A deeper shade of the same hue stays above 3:1 there after muting.
+    static let unavailableSelectedRootTabForeground = UIColor { traits in
+        guard traits.userInterfaceStyle != .dark else {
+            return selectedRootTabForeground.resolvedColor(with: traits)
+        }
+        return traits.accessibilityContrast == .high
+            ? rgbColor(red: 21, green: 63, blue: 125)
+            : rgbColor(red: 25, green: 76, blue: 151)
     }
 }

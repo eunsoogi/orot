@@ -1,3 +1,4 @@
+import type { ToolCall } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { nativeReportContext } from './nativeReportContext';
 import type { ModelCallOutcome } from './modelCall';
@@ -145,6 +146,25 @@ export function finishUnavailableNativeCount<TResult>(context: RuntimeContext<TR
   return completeState();
 }
 
+/** A local read whose arguments the adapter refused against the offered schema.
+ * Only tools that opted into argument correction are returned. */
+export function correctableRejectedCall<TResult>(
+  context: RuntimeContext<TResult>,
+  outcome: ModelCallOutcome,
+): ToolCall | undefined {
+  if (outcome.status !== 'unavailable' || outcome.errorCode !== 'malformed_response') return;
+  const call = outcome.rejectedToolCall;
+  return context.options.tools.some(
+    (tool) =>
+      tool.id === call?.name &&
+      tool.execution === 'local_read_only' &&
+      tool.nativeArgumentCorrection !== undefined &&
+      isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind),
+  )
+    ? call
+    : undefined;
+}
+
 /** Maps local budget and provider failures without exposing request or evidence content. */
 export function finishModelFailure<TResult>(
   context: RuntimeContext<TResult>,
@@ -161,16 +181,7 @@ export function finishModelFailure<TResult>(
     // Keep the local payload ceiling distinct from provider-side invalid requests and settings errors.
     stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
   } else if (outcome.status === 'unavailable') {
-    const rejectedLookup =
-      outcome.errorCode === 'malformed_response' &&
-      outcome.rejectedToolSchema !== undefined &&
-      context.options.tools.some(
-        (tool) =>
-          tool.id === outcome.rejectedToolSchema &&
-          tool.execution === 'local_read_only' &&
-          tool.nativeArgumentCorrection !== undefined &&
-          isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind),
-      );
+    const rejectedLookup = correctableRejectedCall(context, outcome);
     if (rejectedLookup) {
       reportNativeToolDenial(context, 'arguments_rejected');
       stop(context, 'The model requested an invalid or unavailable tool.', 'invalid_output');
