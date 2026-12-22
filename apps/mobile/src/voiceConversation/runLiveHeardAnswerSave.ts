@@ -1,17 +1,14 @@
-import {
-  runOwnedLiveGraphTool,
-  type LocalActionTool,
-} from '@orot/agent-runtime';
+import type { LocalActionTool } from '@orot/agent-runtime';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { conversationToolIds as ids } from '../conversationTools/conversationToolDeclarations';
 import {
   acceptsGeneratedSaveTarget,
   generatedSaveDeclaration,
 } from '../conversationTools/generatedSaveDeclarations';
-import { t } from '../i18n';
 import type { CallAnswerTarget } from './heardCallAnswer';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
+import { runLiveSaveAction } from './runLiveSaveAction';
 import type { runLiveStoredSave } from './runLiveStoredSave';
 
 type Input = Parameters<typeof runLiveStoredSave>[0] & {
@@ -29,7 +26,7 @@ export async function runLiveHeardAnswerSave(
   const { graph, conversation, confirm, answer } = input;
   const { uncertain } = input.saves;
   const { call, data } = input.save;
-  const { workflow, signal, utterance } = graph;
+  const { signal, utterance } = graph;
   if (!conversation || !confirm) return 'not_saved';
   const { text } = answer;
   const id = `heard-answer:${call.callId}:${answer.order}:${fingerprint(text)}`;
@@ -80,31 +77,7 @@ export async function runLiveHeardAnswerSave(
       return { items: [], coverage: [], conflicts: [] };
     },
   };
-  try {
-    await runOwnedLiveGraphTool({
-      ...graph,
-      current: approval.current,
-      workflow: {
-        ...workflow,
-        actions: [action],
-        confirmTerminalLocalAction: async () =>
-          saved
-            ? {
-                committed: true,
-                value: {
-                  answer: t('historyDisplay.savedConversationMemory'),
-                  answerKind: 'conversation' as const,
-                },
-              }
-            : undefined,
-        beforeLocalAction: approval.guard(workflow.beforeLocalAction),
-      },
-    });
-  } catch {
-    // The receipt below, not the failure, decides what may be claimed.
-  } finally {
-    approval.dispose();
-  }
+  await runLiveSaveAction({ graph, approval, action, saved: () => saved });
   if (saved) return 'saved';
   if (!dispatched) return 'not_saved';
   uncertain.add(id);
