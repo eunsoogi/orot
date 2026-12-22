@@ -1,94 +1,43 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { watchEncounterOperation } from '../../encounterReview/encounterOperation';
 import type { ArchivedConversationAnswerTarget } from '../../ragConversation/archivedConversationAnswerTarget';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
 
-/** Archived action selection requires the positively owned local Apple model;
- * the independent existing remote history policy does not grant a write. */
-function archivedAnswerMemoryLocalOwner(observer?: RagConversationObserver) {
-  const model = observer?.expectedConversationModel;
-  const proof = observer?.templateProposalOwner;
-  return isOnDeviceAppDataProvider(model?.providerId) &&
-    model &&
-    proof?.providerId === model.providerId &&
-    proof.modelId === model.modelId &&
-    proof.current()
-    ? proof
-    : undefined;
-}
-
-/** The older live action requires existing admitted ID evidence;
- * an archive claim instead needs the exact local provider and terminal receipt. */
-function canSelectAnswerMemoryArchive(
-  archived: ArchivedConversationAnswerTarget | null | undefined,
-  localOwner: ReturnType<typeof archivedAnswerMemoryLocalOwner>,
-  remoteOwner:
-    Parameters<typeof observeAnswerMemoryProviderOwner>[0] | undefined,
-  terminalRunId: string | undefined,
-) {
-  return Boolean(
-    archived &&
-    !remoteOwner &&
-    terminalRunId &&
-    localOwner &&
-    archived.current(),
-  );
-}
-
-type RemoteOwner = Parameters<typeof observeAnswerMemoryProviderOwner>[0];
-const remoteArchiveOwners = new WeakMap<
-  ArchivedConversationAnswerTarget,
-  RemoteOwner
->();
+type Owner = Parameters<typeof observeAnswerMemoryProviderOwner>[0];
+const archiveOwners = new WeakMap<ArchivedConversationAnswerTarget, Owner>();
 
 /** Only the native-protected preparation path may bind the existing visible
- * target to an exact authorized remote owner. No target data leaves this map. */
-export function bindPreparedRemoteAnswerArchive(
+ * target to an exact authorized owner. No target data leaves this map. */
+export function bindPreparedAnswerArchive(
   target: ArchivedConversationAnswerTarget,
-  owner: RemoteOwner,
+  owner: Owner,
   current: () => boolean,
 ): ArchivedConversationAnswerTarget {
   const bound = { ...target, current };
-  remoteArchiveOwners.set(bound, owner);
+  archiveOwners.set(bound, owner);
   return bound;
 }
 
+/** A live answer needs existing admitted ID evidence; an archived one needs
+ * the owner that the preparation bound to it and a terminal receipt. */
 export function answerMemorySelection(input: {
   observer?: RagConversationObserver;
-  remoteOwner?: Parameters<typeof observeAnswerMemoryProviderOwner>[0];
+  providerOwner?: Owner;
   terminalRunId?: string;
-  onDeviceArchiveEligible?: boolean;
   admittedAnswerIds: ReadonlySet<string>;
 }) {
-  const { observer, remoteOwner, terminalRunId, admittedAnswerIds } = input;
+  const { observer, providerOwner, terminalRunId, admittedAnswerIds } = input;
   const archived = observer?.archivedAnswerMemoryTarget;
   const target =
     archived === undefined ? observer?.retainedHistory?.at(-1) : archived;
-  const localOwner = archived
-    ? archivedAnswerMemoryLocalOwner(observer)
-    : undefined;
-  const remoteArchiveEligible = Boolean(
-    archived &&
-    terminalRunId &&
-    remoteOwner &&
-    remoteArchiveOwners.get(archived) === remoteOwner &&
-    remoteOwner.current() &&
-    archived.current(),
-  );
-  const providerOwner =
-    archived && !remoteArchiveEligible ? localOwner : remoteOwner;
   const eligible =
     target &&
     (archived
-      ? remoteArchiveEligible ||
-        (input.onDeviceArchiveEligible === true &&
-          canSelectAnswerMemoryArchive(
-            archived,
-            localOwner,
-            remoteOwner,
-            terminalRunId,
-          ))
+      ? terminalRunId &&
+        providerOwner &&
+        archiveOwners.get(archived) === providerOwner &&
+        providerOwner.current() &&
+        archived.current()
       : admittedAnswerIds.has(target.id));
   return { archived, target, providerOwner, eligible };
 }
@@ -96,7 +45,7 @@ export function answerMemorySelection(input: {
 /** An archived selection is owned by its request and current target only.
  * Lock notifications and app phase take no part in the explicit save. */
 export function conversationAnswerMemoryAdmission(
-  owner: Parameters<typeof observeAnswerMemoryProviderOwner>[0] | undefined,
+  owner: Owner | undefined,
   target: ArchivedConversationAnswerTarget | undefined,
   request: AbortSignal,
 ) {

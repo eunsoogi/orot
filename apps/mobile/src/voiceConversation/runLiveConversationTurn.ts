@@ -22,7 +22,6 @@ export type LiveMutation = Pick<
   | 'selected'
   | 'history'
   | 'remoteMemory'
-  | 'remoteAnswerMemory'
 >;
 
 export async function runLiveConversationTurn(

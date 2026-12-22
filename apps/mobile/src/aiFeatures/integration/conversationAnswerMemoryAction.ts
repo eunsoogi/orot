@@ -32,8 +32,7 @@ export function conversationAnswerMemoryAction(input: {
   observer?: RagConversationObserver;
   admittedAnswerIds: ReadonlySet<string>;
   terminalRunId?: string;
-  onDeviceArchiveEligible?: boolean;
-  remoteOwner?: NonNullable<RagConversationObserver['templateProposalOwner']>;
+  providerOwner?: NonNullable<RagConversationObserver['templateProposalOwner']>;
 }) {
   const { data, observer, terminalRunId } = input;
   const owner = observer?.retentionSession;

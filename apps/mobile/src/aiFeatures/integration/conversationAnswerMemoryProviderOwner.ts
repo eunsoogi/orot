@@ -13,21 +13,24 @@ export function conversationAnswerMemoryProviderOwner(
   if (
     !selected.remoteProcessing ||
     !isRemoteAnswerMemoryProvider(selected.provider.id) ||
+    observer?.protectedLocalInput ||
     observer?.expectedVoiceSelection
   )
     return;
-  return generatedResultOwner(selected, observer);
+  return conversationSaveOwner(selected, observer);
 }
 
-/** A generated result stays local. This owner grants no authored-note rights. */
-export function generatedResultOwner(
+/** The app's proof that the selected account, model, foreground, protected
+ * store and retained request are still current. Any selected model that can
+ * call tools may ask to save a stored answer or result, wherever it runs; the
+ * exact original, the confirmation and the storage checks decide. */
+export function conversationSaveOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
   const proof = observer?.templateProposalOwner;
   if (
     !selected.provider.capabilities.toolCalling ||
-    observer?.protectedLocalInput ||
     (observer?.expectedVoiceSelection &&
       (observer.liveSaveCurrent?.() === false ||
         observer.expectedVoiceSelection.providerId !== selected.provider.id ||

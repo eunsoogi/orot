@@ -171,7 +171,6 @@ export async function runLiveStoredSave(input: {
         omitted: false,
         excludedQuestions: [],
       },
-      remoteAnswerMemory: true,
     });
     const { execution: bound } = prepared;
     if (!('actions' in bound)) return settled('not_saved');

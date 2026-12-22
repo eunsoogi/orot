@@ -124,18 +124,19 @@ test.each(['chatgpt-plan:synthetic', 'synthetic-tools'])(
         });
       const actions = (execution: ReturnType<typeof compose>['execution']) =>
         'actions' in execution ? execution.actions : [];
-      expect(
-        actions(compose(false).execution).some(action => action.id === toolId),
-      ).toBe(false);
-      expect(
-        actions(
-          compose({
-            intent: 'conversation',
-            entryKey: 'typed',
-            appointmentId: 'other',
-          }).execution,
-        ).some(action => action.id === toolId),
-      ).toBe(false);
+      // The entry a turn came from never decided the save for the on-device
+      // model, so it does not for another model either.
+      for (const entry of [
+        false,
+        {
+          intent: 'conversation' as const,
+          entryKey: 'typed',
+          appointmentId: 'other',
+        },
+      ])
+        expect(
+          actions(compose(entry).execution).some(({ id }) => id === toolId),
+        ).toBe(true);
       const mutation = compose({
         intent: 'conversation',
         entryKey: 'mounted-conversation',

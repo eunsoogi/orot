@@ -33,3 +33,7 @@ export function missingGeneratedSave(
   const match = references.find(([, expression]) => expression.test(target));
   return Boolean(match && !has(match[0]));
 }
+
+/** Whether the whole message only names a stored original to save. */
+export const namesGeneratedSave = (request: string) =>
+  missingGeneratedSave(request, []);

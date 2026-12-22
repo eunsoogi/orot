@@ -1,4 +1,5 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
+import { namesGeneratedSave } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
@@ -94,11 +95,24 @@ export function createConversationSummaryIntegration(input: {
           } as const;
         return input.sendRagMessage(...args);
       }
-      const protectedLocalInput =
+      const typed =
         originalObserver?.inputOrigin === 'composer' &&
-        !originalObserver.photoInput &&
-        ((originalObserver.protectedLocalInput === true &&
-          originalObserver.reportBookmark?.kind === 'daily-report') ||
+        !originalObserver.photoInput;
+      const dailySave =
+        typed &&
+        originalObserver.protectedLocalInput === true &&
+        originalObserver.reportBookmark?.kind === 'daily-report';
+      // "Save this answer" names a stored original and states nothing about
+      // the user, so every selected model gets it like any other message.
+      const memoryCommand =
+        typed &&
+        !dailySave &&
+        (intent.isReferentialHistoryCommand(question) ||
+          namesGeneratedSave(question));
+      const protectedLocalInput =
+        dailySave ||
+        (typed &&
+          !memoryCommand &&
           intent.hasConversationMemoryCommand(question));
       if (
         protectedLocalInput &&
@@ -137,7 +151,7 @@ export function createConversationSummaryIntegration(input: {
       }
       const scopedMemory = await rememberHealthSummarySection({
         question,
-        protectedRequest: protectedLocalInput,
+        protectedRequest: protectedLocalInput || memoryCommand,
         observer: originalObserver,
         signal: operationSignal,
         loadData: input.loadData,
@@ -151,10 +165,16 @@ export function createConversationSummaryIntegration(input: {
         scopedMemory === 'ordinary' && originalObserver
           ? { ...originalObserver, reportBookmark: undefined }
           : originalObserver;
-      if (protectedLocalInput || scopedMemory === 'whole-summary')
+      if (
+        protectedLocalInput ||
+        memoryCommand ||
+        scopedMemory === 'whole-summary'
+      )
         return input.sendRagMessage(question, history, signal, {
           ...observer,
-          protectedLocalInput: true,
+          ...(memoryCommand && scopedMemory !== 'whole-summary'
+            ? { memoryCommand }
+            : { protectedLocalInput: true }),
           suppressContextualOpening: true,
         });
       let context = original;

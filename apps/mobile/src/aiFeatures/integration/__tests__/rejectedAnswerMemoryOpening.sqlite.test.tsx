@@ -5,6 +5,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createRagConversationService } from '../ragConversationService';
 import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { currentModelOwner } from '../testSupport/currentModelOwner';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 import { mountVisibleAnswerReceiptFixture } from '../testSupport/mountVisibleAnswerReceiptFixture';
@@ -68,6 +69,7 @@ test.each(['apple', 'chatgpt'] as const)(
         status: 'complete',
         sources: f.saved.sources,
       });
+      const model = { providerId: provider.id, modelId: apple.modelId };
       const confirmation = jest.fn(async () => {
         await allow.reached;
         return true;
@@ -132,23 +134,10 @@ test.each(['apple', 'chatgpt'] as const)(
             ...observer,
             inputOrigin: 'composer',
             confirmHistorySave: confirmation,
-            ...(!remote ? { protectedLocalInput: true as const } : {}),
+            memoryCommand: true,
             suppressContextualOpening: true,
-            ...(remote
-              ? {
-                  expectedConversationModel: {
-                    providerId: provider.id,
-                    modelId: apple.modelId,
-                  },
-                  templateProposalOwner: {
-                    providerId: provider.id,
-                    modelId: apple.modelId,
-                    current: () => true,
-                    recheck: async () => true,
-                    watch: () => () => {},
-                  },
-                }
-              : {}),
+            expectedConversationModel: model,
+            templateProposalOwner: currentModelOwner(model),
           });
         },
       });

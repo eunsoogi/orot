@@ -7,7 +7,12 @@ type Confirm = NonNullable<
 >;
 
 export type ConversationMemoryReceipt =
-  MemoryAttempt | 'already_saved' | 'authored-not-saved' | 'generated-report';
+  | MemoryAttempt
+  | 'already_saved'
+  | 'authored-not-saved'
+  /** The user asked to remember something and the model called no save. */
+  | 'command-not-saved'
+  | 'generated-report';
 
 export function admittedMutationAnswerIds(
   history: {
