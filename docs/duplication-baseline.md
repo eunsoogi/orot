@@ -191,7 +191,6 @@
 - `apps/mobile/src/memory/testSupport/deletionAwareEvidenceTestSupport.ts` `packages/agent-runtime/__tests__/multiAgent-resume-checkpoint.test.ts` `a6cf14ef4c38886f055fc08e05ffabfa3f602e4d96cfe089355ea1c8594bce7c`
 - `apps/mobile/src/memory/testSupport/deletionAwareEvidenceTestSupport.ts` `packages/agent-runtime/__tests__/multiAgent-resume-checkpoint.test.ts` `faaac7b4262360a6486553809172b814c4b5aa1e6415b7a554e73c272ab51325`
 - `apps/mobile/src/memory/testSupport/deletionAwareEvidenceTestSupport.ts` `packages/agent-runtime/__tests__/multiAgent-run-cancellation.test.ts` `a6cf14ef4c38886f055fc08e05ffabfa3f602e4d96cfe089355ea1c8594bce7c`
-- `apps/mobile/src/providers/apiKey/apiKeyDocumentMedia.ts` `apps/mobile/src/providers/apiKey/apiKeyMedia.ts` `aeada80baef0673f3cca8d42eaa9fa67c0bfd655e766696cb474fc43f3f6204c`
 - `apps/mobile/src/providers/selection/__tests__/ChatGPTDisplayCatalog.test.tsx` `apps/mobile/src/routes/testSupport/settingsCatalogFixture.tsx` `696bbb899ca7b00fd85dce95d7091184206a080bc144b82a322b2fb6c5656985`
 - `apps/mobile/src/providers/selection/__tests__/NoProviderLogoCallSites.test.tsx` `apps/mobile/src/voiceSettings/testSupport/voiceSettingsLanguageAlternatives.tsx` `b5525ba037056edc674e470c05bea63c19da25f5108ce9ed3b64da881a40729a`
 - `apps/mobile/src/ragConversation/ConversationA2UITemporaryDate.tsx` `apps/mobile/src/ragConversation/ConversationA2UITemporaryDateTime.tsx` `98f34efc44e32a65f60c0ceb363e84591941dd9a5d737ff3b694a63e6c882bd3`

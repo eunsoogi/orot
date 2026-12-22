@@ -13,9 +13,9 @@ import {
 import {
   isExactSelectedFilePermission,
   isSelectedFileConsentScope,
-  isSelectedFilePair,
-  selectedFilePermission,
-  selectedFileScopePayload,
+  isSelectedFilePurpose,
+  selectedFileRequestTransfer,
+  selectedFileScopePayloads,
 } from './selectedFileConsentScope';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { isLiveVoiceAudioScope } from './liveVoiceSettingsIdentity';
@@ -205,10 +205,12 @@ export function settingsGrantCoversRequest(
           isExactDirectPhotoPermission(permission),
       )
     );
-  if (scope.purpose === selectedFilePermission.purpose)
+  if (isSelectedFilePurpose(scope.purpose)) {
+    // The retired policy names no current transfer, so it covers nothing.
+    const transfer = selectedFileRequestTransfer(identity, scope.policyVersion);
     return (
-      request.payload === selectedFileScopePayload &&
-      isSelectedFilePair(identity.providerId, identity.modelId) &&
+      transfer !== undefined &&
+      request.payload === selectedFileScopePayloads[transfer] &&
       isExactSelectedFilePermission({
         ...scope,
         sourceKinds: request.allowedScope.sourceKinds,
@@ -219,6 +221,7 @@ export function settingsGrantCoversRequest(
           isExactSelectedFilePermission(permission),
       )
     );
+  }
   if (
     scope.purpose === 'public_web_search' &&
     !isReusablePublicWebQuery(request)
