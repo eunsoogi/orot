@@ -6,8 +6,20 @@ import type { ConversationArtifact } from '../conversationArtifactCodec';
 
 export const date = '2026-10-05T00:00:00.000Z';
 
-export async function setup(databasePath?: string, sourceId?: string) {
-  const fixture = await healthContextFixture(sourceId, databasePath);
+export async function setup(
+  databasePath?: string,
+  sourceId?: string,
+  insideId?: string,
+) {
+  const fixture = await healthContextFixture(
+    sourceId,
+    databasePath,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    insideId,
+  );
   let projection = false;
   let strict: number | undefined;
   const sql: string[] = [];

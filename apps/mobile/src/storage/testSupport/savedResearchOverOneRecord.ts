@@ -121,9 +121,9 @@ export async function openRecordLink(
   from?: EvidenceReference,
   id = 'report',
 ) {
-  const parent = await opened.tapFirstSource(id, from);
+  const parent = await opened.tapFirstSource(id, 0, from);
   if (parent?.status !== 'available' || !('sources' in parent.document))
     throw new Error('The saved research did not open.');
   const link = parent.document.sources[1];
-  return { link, source: await opened.tapFirstSource(id, link) };
+  return { link, source: await opened.tapFirstSource(id, 0, link) };
 }

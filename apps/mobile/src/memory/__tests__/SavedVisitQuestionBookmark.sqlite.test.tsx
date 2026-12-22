@@ -164,15 +164,17 @@ test('only a displayed generated visit question can pin and reopen the typed ori
     await act(() => native.lock());
     expect(screen.getByText(questionText)).toBe(shown);
 
-    // Revoking the cited appointment hides both metadata and the exact original.
+    // Revoking the cited appointment keeps the link and the exact original.
     await f.db.execute(
       'INSERT INTO source_deletion_tombstones(source_id) VALUES (?)',
       [appointment.id],
     );
-    expect(await f.storage.listSavedGeneratedReportReferences()).toEqual([]);
+    expect(await f.storage.listSavedGeneratedReportReferences()).toEqual(
+      references,
+    );
     expect(
       await f.storage.readSavedVisitQuestionReference(artifactId, current),
-    ).toBeNull();
+    ).toEqual([{ id: 'generated', questionText, rationale }]);
   } finally {
     await view.unmount();
     AppState.currentState = previous;

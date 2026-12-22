@@ -19,7 +19,7 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 
-test('retains and reopens a conversation referencing a summary, then removes it with the source', async () => {
+test('retains and reopens a conversation referencing a summary, then closes both to new use when the source is deleted', async () => {
   await withReopenableDatabase(async connection => {
     const history = createManualHistoryRepository(connection.database);
     const entry = await history.create({
@@ -179,7 +179,16 @@ test('retains and reopens a conversation referencing a summary, then removes it 
     expect(followup?.priorDialogue?.[0]?.question).toContain('Find previous');
     expect(followup?.sources).toHaveLength(1);
     await history.delete(entry.id);
-    expect(await summary.read('summary')).toBeNull();
+    // The saved summary stays for display, but no tool can find or read it.
+    expect(await summary.read('summary')).toMatchObject({ id: 'summary' });
+    const discovery = await data.summaryArtifactDiscovery(
+      new LocalEvidenceReferenceRegistry(),
+    );
+    const { signal } = new AbortController();
+    expect(await discovery.read('summary', signal)).toBeNull();
+    expect(
+      await discovery.search({ query: '', limit: 20, signal }),
+    ).toMatchObject({ items: [] });
     expect(await storage.read('id-2')).toBeNull();
     expect(await storage.read('id-3')).toBeNull();
     const callsBeforeDeletedHistory = jest.mocked(runner).mock.calls.length;
@@ -213,7 +222,7 @@ test('retains and reopens a conversation referencing a summary, then removes it 
           ['id-2'],
         )
       ).rows,
-    ).toEqual([]);
+    ).toEqual([{ id: 'id-2' }]);
     sessions.dispose();
     connection.reopen();
     const reopenedStorage = createConversationArtifactStorage(
@@ -223,7 +232,7 @@ test('retains and reopens a conversation referencing a summary, then removes it 
     expect(await reopenedStorage.read('id-3')).toBeNull();
     expect(
       await createSymptomSummaryStorage(connection.database).read('summary'),
-    ).toBeNull();
+    ).toMatchObject({ id: 'summary' });
     expect((await reopenedStorage.read('id-4'))?.sources).toEqual([]);
   });
 });
