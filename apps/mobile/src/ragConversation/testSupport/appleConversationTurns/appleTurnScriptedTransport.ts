@@ -10,13 +10,14 @@ const complete = (text: string): LanguageModelResponse => ({
 
 /** The guided reply of a small request in a kept session. */
 function smallReply({ schema }: AppleNativeRequest): LanguageModelResponse {
+  if (schema?.kind === 'enum')
+    return { ...complete(''), structuredOutput: 'ALLOW' };
   const [field] = schema?.kind === 'object' ? schema.properties : [];
-  const reply = field?.schema.kind === 'enum' ? 'ALLOW' : '합성 첫 답변이에요.';
   return {
     ...complete(''),
     structuredOutput:
       field?.name === 'reply'
-        ? { reply }
+        ? { reply: '합성 첫 답변이에요.' }
         : { intent: 'ordinary', urgency: 'not-urgent' },
   };
 }

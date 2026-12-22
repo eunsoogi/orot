@@ -50,19 +50,19 @@ export function keptAside(
   const parameters = lookup
     ? lookupOnly(wire.nativeTools)
     : wire.nativeTools[0]?.parameters;
-  const schema: AppleNativeSchema = parameters ?? {
-    kind: 'object',
-    name: 'SeparateReply',
-    properties: [
-      {
-        name: 'reply',
-        schema: expectedReplies?.length
-          ? { kind: 'enum', name: 'ExpectedReply', values: expectedReplies }
-          : { kind: 'string' },
-        optional: false,
-      },
-    ],
-  };
+  // A choice between known replies needs no object around it, so it ends sooner.
+  const choice = !tool && expectedReplies?.length ? expectedReplies : undefined;
+  const schema: AppleNativeSchema =
+    parameters ??
+    (choice
+      ? { kind: 'enum', name: 'ExpectedReply', values: choice }
+      : {
+          kind: 'object',
+          name: 'SeparateReply',
+          properties: [
+            { name: 'reply', schema: { kind: 'string' }, optional: false },
+          ],
+        });
   const instructions = [
     ...request.messages.flatMap(message =>
       message.role === 'system' ? [appleTextContent(message.content)] : [],
@@ -71,7 +71,9 @@ export function keptAside(
       ? 'Reply only with {"type":"lookup","tool":"<tool name>","arguments":{...}} for one declared tool.'
       : tool
         ? `Return only the arguments of ${tool.name} as JSON. ${tool.description ?? ''}`
-        : 'Put the complete reply in the JSON field "reply".',
+        : choice
+          ? `Reply only with ${choice.map(reply => JSON.stringify(reply)).join(' or ')}.`
+          : 'Put the complete reply in the JSON field "reply".',
     ...(tool && !lookup ? responseFormatLines(schema) : []),
   ].join('\n');
   const input = appleConversationLines(request).map(line => line.text);
@@ -97,6 +99,10 @@ export function keptAside(
       keptAside: session,
     }),
     read(value, requestId) {
+      if (choice)
+        return typeof value === 'string' && choice.includes(value)
+          ? { ...answered, text: value }
+          : undefined;
       if (typeof value !== 'object' || value === null || Array.isArray(value))
         return;
       if (tool)

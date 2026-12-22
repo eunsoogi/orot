@@ -36,7 +36,7 @@ async function answered() {
 }
 async function small(
   kept: ReturnType<typeof keptConversation>,
-  output: Record<string, string>,
+  output: Record<string, string> | string,
   request = choice,
   invocation: object = aside,
 ) {
@@ -86,11 +86,16 @@ test('a rebuilt session reads known small instructions once', async () => {
 test('a review can return only the replies its caller accepts', async () => {
   const kept = await answered();
   const review = { messages: choice.messages };
-  const response = await small(kept, { reply: 'DENY' }, review, {
-    expectedReplies: ['ALLOW', 'DENY'],
-  });
+  const expected = { expectedReplies: ['ALLOW', 'DENY'] };
+  const response = await small(kept, 'DENY', review, expected);
   expect(response).toMatchObject({ text: 'DENY', finishReason: 'complete' });
+  // The reply alone, without an object around it, is the shortest output.
   expect(kept.wires[1]!.schema).toMatchObject({
-    properties: [{ schema: { kind: 'enum', values: ['ALLOW', 'DENY'] } }],
+    kind: 'enum',
+    values: ['ALLOW', 'DENY'],
   });
+  for (const other of ['MAYBE', { reply: 'ALLOW' }])
+    await expect(small(kept, other, review, expected)).rejects.toMatchObject({
+      code: 'GENERATION_FAILED',
+    });
 });

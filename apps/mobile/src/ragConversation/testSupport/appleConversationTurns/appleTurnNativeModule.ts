@@ -47,14 +47,12 @@ export function appleTurnStage(
 ): AppleTurnStage {
   const tools = request.nativeTools.map(tool => tool.name);
   if (request.keptAside) {
-    // One lookup of several tools is a choice, not one object.
+    // The review picks one known reply. A lookup picks one of several tools.
+    if (request.schema?.kind === 'enum') return 'first_reply_review';
     if (request.schema?.kind !== 'object') return 'required_lookup';
-    const fields = request.schema.properties;
-    return fields[0]?.name !== 'reply'
-      ? 'template_choice'
-      : fields[0].schema.kind === 'enum'
-        ? 'first_reply_review'
-        : 'first_reply';
+    return request.schema.properties[0]?.name === 'reply'
+      ? 'first_reply'
+      : 'template_choice';
   }
   if (tools.includes(TEMPLATE_TOOL)) return 'template_choice';
   if (
