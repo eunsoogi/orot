@@ -1,20 +1,22 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 type Storage = ReturnType<typeof createConversationArtifactStorage>;
-const model = { providerId: APPLE_PROVIDER_ID, modelId: apple.modelId };
+const selection = (providerId: string) => ({
+  providerId,
+  modelId: apple.modelId,
+});
 
 export async function prepareOwnedDailyBookmarkFixtureSession(
   storage: Storage,
-  device: boolean,
+  providerId?: string,
 ) {
-  if (device) {
+  if (providerId) {
     await storage.continuousSession(
-      model,
+      selection(providerId),
       'follow-up-session',
       '2035-01-01T12:00:00.000Z',
       new AbortController().signal,
@@ -29,7 +31,12 @@ export async function prepareOwnedDailyBookmarkFixtureSession(
 
 /** Keep exact persisted owner matching and the real binder; stub only native
  * selection observation and provider resolution (never inference). */
-export function dailyBookmarkDeviceSelectionFixture(storage: Storage) {
+export function dailyBookmarkSelectionFixture(
+  storage: Storage,
+  providerId: string,
+) {
+  const model = selection(providerId);
+  const generate = jest.fn();
   const restoreExecution = installNativeModule('ConversationExecutionModule', {
     begin: async () => true,
     end() {},
@@ -39,16 +46,17 @@ export function dailyBookmarkDeviceSelectionFixture(storage: Storage) {
     removeListeners() {},
   });
   return {
+    generate,
     options: {
       ...continuousSessionOption(
         async () => ({
           status: 'ready',
           selection: model,
           option: apple,
-          provider: apple.provider,
+          provider: { ...apple.provider, id: providerId, generate },
           modelId: model.modelId,
-          recipient: 'Synthetic local device',
-          remoteProcessing: false,
+          recipient: 'Synthetic model',
+          remoteProcessing: providerId !== apple.provider.id,
         }),
         async () => storage,
         () => () => () => true,

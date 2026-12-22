@@ -5,21 +5,24 @@ import {
   type ExecutionConsentPort,
   type OutboundProcessingRequest,
 } from '@orot/agent-runtime';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
-import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
+import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { createConversationDurableIdentity } from '../../ragConversation/conversationDurableIdentity';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import { t } from '../../i18n';
 import { operationRunId } from './featureRunIdentity';
+import { conversationSaveOwner } from './conversationAnswerMemoryProviderOwner';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import type { AiFeatureLocalData } from './localData';
 import type { requireSelectedAi } from './provider';
-import { classifyHealthSummaryMemory } from './classifyHealthSummaryMemory';
+import {
+  classifyHealthSummaryMemory,
+  savedSummaryConsent,
+} from './classifyHealthSummaryMemory';
 import { offerHealthSummarySections } from './offerHealthSummarySections';
 
-/** A request explicitly asks for an excerpt. The current, local model may select one
- * opaque offered slot, but cannot supply medical prose, a source ID, or a different action. */
+/** A request explicitly asks for an excerpt. The selected model, wherever it runs, may select
+ * one opaque offered slot, but cannot supply medical prose, a source ID, or a different action. */
 export async function rememberHealthSummarySection(input: {
   readonly observer?: RagConversationObserver;
   readonly question: string;
@@ -30,16 +33,16 @@ export async function rememberHealthSummarySection(input: {
   readonly consent: ExecutionConsentPort;
 }): Promise<RagConversationOutcome | 'ordinary' | 'whole-summary' | undefined> {
   const { observer, signal, loadData, select, consent } = input;
-  let dispatched = false;
+  // One text for every model and stage. It never says that nothing was sent.
   const denied = (): RagConversationOutcome => ({
     status: 'failure',
-    kind: signal.aborted
-      ? 'cancelled'
-      : dispatched
-        ? 'health_summary_section_unverified'
-        : 'protected_memory_not_saved',
+    kind: signal.aborted ? 'cancelled' : 'health_summary_section_unverified',
     discardUnverifiedDraft: true,
   });
+  const consentRequired = {
+    status: 'failure',
+    kind: 'consent_required',
+  } as const;
   const fallback = () =>
     input.protectedRequest ? denied() : ('ordinary' as const);
   const target = observer?.reportBookmark;
@@ -56,9 +59,7 @@ export async function rememberHealthSummarySection(input: {
     !scope ||
     retention?.id !== target.lease.id ||
     retention.version !== target.lease.version ||
-    !isOnDeviceAppDataProvider(expected?.providerId) ||
-    !expected ||
-    expected.modelId !== APPLE_FOUNDATION_MODEL_SELECTION_ID
+    !expected
   )
     return undefined;
   if (!scope.current() || signal.aborted) return fallback();
@@ -73,25 +74,19 @@ export async function rememberHealthSummarySection(input: {
   let ownsSectionIntent = false;
   try {
     const selected = await select();
-    const witness = selected.onDeviceSelectionWitness;
-    if (
-      !isOnDeviceAppDataProvider(selected.provider.id) ||
-      !isOnDeviceAppDataProvider(selected.selection.providerId) ||
-      selected.selection.modelId !== expected.modelId ||
-      selected.modelId !== expected.modelId ||
-      selected.option.privacyBoundary !== 'on-device' ||
-      !selected.provider.capabilities.toolCalling ||
-      selected.remoteProcessing ||
-      witness?.isCurrent() !== true
-    )
-      return fallback();
+    // The proof that every other save of this turn uses. Without it no save
+    // is possible, and the ordinary turn answers that for every model.
+    const owner = conversationSaveOwner(selected, observer);
+    if (!owner) return undefined;
     const current = () =>
       !signal.aborted &&
       !controller.signal.aborted &&
-      witness.isCurrent() &&
+      owner.current() &&
       scope.current() &&
       expected.isCurrent?.() !== false;
-    unwatch = witness.subscribe(stop);
+    unwatch = providerSelectionStore.subscribeChanges(() => {
+      if (!current()) stop();
+    });
     const source = {
       artifactId: target.artifactId,
       lease: target.lease,
@@ -104,7 +99,7 @@ export async function rememberHealthSummarySection(input: {
       (expected.isDurablyCurrent && !(await expected.isDurablyCurrent())) ||
       !current()
     )
-      return denied();
+      return fallback();
     const intent = await classifyHealthSummaryMemory({
       question: input.question,
       selected,
@@ -113,8 +108,14 @@ export async function rememberHealthSummarySection(input: {
       signal: controller.signal,
       consent,
     });
-    if (!current()) return { status: 'failure', kind: 'cancelled' };
+    // Leaving the app retires only the save. A message that asks for none
+    // goes on, and the ordinary turn checks its own model and permission.
+    if (!current())
+      return signal.aborted || input.protectedRequest
+        ? { status: 'failure', kind: 'cancelled' }
+        : 'ordinary';
     if (!intent) return fallback();
+    if (intent === 'consent_required') return consentRequired;
     if (intent !== 'section') return intent;
     ownsSectionIntent = true;
     const storage = await (
@@ -131,13 +132,8 @@ export async function rememberHealthSummarySection(input: {
       providerId: selected.provider.id,
       modelId: selected.modelId,
       recipient: selected.recipient,
-      remoteProcessing: false,
-      consentScope: {
-        purpose: 'record_conversation',
-        dataCategories: ['conversation', 'generated_artifacts'],
-        policyVersion: 'local-artifacts-v1',
-      },
-      allowedScope: { sourceKinds: ['generated_artifact'] },
+      remoteProcessing: selected.remoteProcessing,
+      ...savedSummaryConsent,
       payload,
       signal: controller.signal,
     } satisfies OutboundProcessingRequest;
@@ -148,7 +144,7 @@ export async function rememberHealthSummarySection(input: {
       providerId: request.providerId,
       modelId: request.modelId,
       recipient: request.recipient,
-      remoteProcessing: false,
+      remoteProcessing: request.remoteProcessing,
       consentScope: request.consentScope,
       allowedScope: request.allowedScope,
       budget: DEFAULT_MULTI_AGENT_BUDGET,
@@ -159,15 +155,19 @@ export async function rememberHealthSummarySection(input: {
       consent,
       controller.signal,
     );
+    if (grant.status === 'consent_required' && current())
+      return consentRequired;
     if (grant.status !== 'authorized') return denied();
     const admitted = () =>
       current() &&
       grant.isCurrent() &&
       consent.isAuthorizationCurrent?.(request) !== false;
+    if (!current()) return denied();
+    if ((await consent.authorize(request)) !== 'authorized')
+      return current() ? consentRequired : denied();
+    // A permission can only be watched once this request holds it.
     retireConsent = consent.subscribeAuthorizationInvalidation?.(request, stop);
     if (
-      !current() ||
-      (await consent.authorize(request)) !== 'authorized' ||
       !admitted() ||
       !(await source.confirmProtected()) ||
       !admitted() ||
@@ -178,7 +178,6 @@ export async function rememberHealthSummarySection(input: {
       ...observer,
       expectedConversationModel: { ...expected, isCurrent: admitted },
     });
-    dispatched = true;
     // Forward the exact approved slots through the same checked bridge as
     // the classifier. The feature still proves the saved section by reading it back.
     const result = await invokeProductionRequest(

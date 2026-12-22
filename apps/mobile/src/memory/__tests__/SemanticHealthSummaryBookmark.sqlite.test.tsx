@@ -1,4 +1,5 @@
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
+import { conversationModelConsent } from '../../agent/execution/testSupport/conversationModelConsent';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import {
   fireEvent,
@@ -29,9 +30,14 @@ import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixtu
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 jest.mock('../openSavedGeneratedReportReferences');
-test.each(['contextual', 'exact-local'] as const)(
-  'saves the completed Health Summary, never user-authored memory: %s',
-  async mode => {
+test.each([
+  ['contextual', 'on-device'],
+  ['contextual', 'cloud'],
+  ['exact-local', 'on-device'],
+  ['exact-local', 'cloud'],
+] as const)(
+  'saves the completed Health Summary, never user-authored memory: %s on %s',
+  async (mode, where) => {
     const f = await setup();
     // Mirror OP-SQLite's transaction admission on the synchronous test host.
     const transaction = f.database.transaction.bind(f.database);
@@ -96,7 +102,6 @@ test.each(['contextual', 'exact-local'] as const)(
           ],
         });
       });
-      const authorize = jest.fn(async () => 'authorized' as const);
       const { model, selectedAi } = healthSummarySectionSelectedModel(
         {
           ...apple,
@@ -110,14 +115,18 @@ test.each(['contextual', 'exact-local'] as const)(
             },
           },
         },
-        mode,
+        where,
       );
       const registry = new LocalEvidenceReferenceRegistry();
       const loadLocalData = async () => ({
         ...localData([]).data,
         openConversationArtifactStorage: async () => f.storage,
       });
-      const consent = { authorize };
+      const consent = conversationModelConsent(
+        model,
+        'Synthetic remote',
+        'saved-results',
+      );
       const observedTarget = jest.fn();
       const observedOutcome = jest.fn();
       const run = createRagConversationService({

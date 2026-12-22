@@ -2,7 +2,6 @@ import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import { namesStoredOriginal } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
 import { createConversationDailyReport } from './conversationDailyReport';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
@@ -98,29 +97,12 @@ export function createConversationSummaryIntegration(input: {
       const typed =
         originalObserver?.inputOrigin === 'composer' &&
         !originalObserver.photoInput;
-      const protectedLocalInput =
-        typed &&
-        originalObserver.protectedLocalInput === true &&
-        originalObserver.reportBookmark?.kind === 'daily-report';
       // Every selected model gets a remember request like any other message,
       // whether it states something or only names a stored original.
       const memoryCommand = namesStoredOriginal(question)
         ? typed
         : (typed || originalObserver?.spokenRequest === true) &&
           intent.hasConversationMemoryCommand(question);
-      if (
-        protectedLocalInput &&
-        !isOnDeviceAppDataProvider(
-          originalObserver?.expectedConversationModel?.providerId,
-        )
-      )
-        return {
-          status: 'failure',
-          kind: operationSignal.aborted
-            ? 'cancelled'
-            : 'protected_memory_not_saved',
-          discardUnverifiedDraft: true,
-        } as const;
       const reminder = memoryCommand
         ? intent.currentStatementReminder(question)
         : undefined;
@@ -143,14 +125,13 @@ export function createConversationSummaryIntegration(input: {
           suppressContextualOpening: true,
         });
       }
-      const saveRequest = protectedLocalInput || memoryCommand;
       const scopedMemory = await rememberHealthSummarySection({
         question,
-        protectedRequest: saveRequest,
+        protectedRequest: memoryCommand,
         observer: originalObserver,
         signal: operationSignal,
         loadData: input.loadData,
-        select: input.selectedAi,
+        select: input.selectText ?? input.selectedAi,
         consent: input.consent,
       });
       if (scopedMemory && typeof scopedMemory !== 'string') return scopedMemory;
@@ -160,12 +141,10 @@ export function createConversationSummaryIntegration(input: {
         scopedMemory === 'ordinary' && originalObserver
           ? { ...originalObserver, reportBookmark: undefined }
           : originalObserver;
-      if (saveRequest || scopedMemory === 'whole-summary')
+      if (memoryCommand || scopedMemory === 'whole-summary')
         return input.sendRagMessage(question, history, signal, {
           ...observer,
-          ...(memoryCommand && !protectedLocalInput
-            ? { memoryCommand }
-            : { protectedLocalInput: true }),
+          memoryCommand: true,
           suppressContextualOpening: true,
         });
       let context = original;

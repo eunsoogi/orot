@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
+import { conversationModelConsent } from '../../agent/execution/testSupport/conversationModelConsent';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import {
   apple,
@@ -35,15 +36,22 @@ import {
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { expectSavedHealthSummarySectionDetail } from '../testSupport/expectSavedHealthSummarySectionDetail';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
+import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 
 jest.mock('../openSavedGeneratedReportReferences');
 const active = Object.assign(() => true, {
   route: { isCurrent: () => true, subscribe: () => () => {} },
 });
-test.each(healthSummarySectionCases)(
-  'keeps only an explicitly requested generated section, or preserves normal routing: $mode ($question)',
+const everyModel = (['on-device', 'cloud'] as const).flatMap(where =>
+  healthSummarySectionCases
+    // Nothing leaves the device, so only a cloud model needs a permission.
+    .filter(({ mode }) => where === 'cloud' || mode !== 'no-artifact-consent')
+    .map(fixture => ({ ...fixture, where })),
+);
+test.each(everyModel)(
+  'keeps only an explicitly requested generated section, or preserves normal routing, on every model: $where $mode ($question)',
   async fixture => {
-    const { mode, question } = fixture;
+    const { mode, question, where } = fixture;
     const f = await setup();
     const previousState = AppState.currentState;
     AppState.currentState = 'active';
@@ -96,7 +104,7 @@ test.each(healthSummarySectionCases)(
       };
       const { model, selectedAi } = healthSummarySectionSelectedModel(
         option,
-        mode,
+        where,
       );
       const storage = createConversationArtifactStorage(
         f.db,
@@ -117,13 +125,28 @@ test.each(healthSummarySectionCases)(
         ...localData([]).data,
         openConversationArtifactStorage: async () => storage,
       });
-      const authorize = jest.fn(async () => {
-        if (mode === 'selection-before') await replaceSelection();
-        return 'authorized' as const;
+      const consent = conversationModelConsent(
+        model,
+        'Synthetic remote',
+        mode === 'no-artifact-consent' ? 'records-only' : 'saved-results',
+      );
+      const { authorize } = consent;
+      const permit = authorize.getMockImplementation()!;
+      authorize.mockImplementation(async request => {
+        if (
+          mode === 'selection-before' &&
+          JSON.stringify(request.payload).includes(section.summary)
+        )
+          await replaceSelection();
+        return permit(request);
       });
       const integration = createConversationSummaryIntegration({
-        consent: { authorize },
-        dependencies: {},
+        consent,
+        // A supplied selection store cannot prove the app's own selection.
+        dependencies:
+          mode === 'no-selection-proof'
+            ? { selectedAi: { selectionStore: providerSelectionStore } }
+            : {},
         selectedAi,
         registry: new LocalEvidenceReferenceRegistry(),
         loadData: loadLocalData,
@@ -173,14 +196,20 @@ test.each(healthSummarySectionCases)(
           section.summary,
         );
       }
-      if (['ordinary', 'authored', 'whole-summary', 'remote'].includes(mode)) {
+      if (
+        [
+          'ordinary',
+          'authored',
+          'whole-summary',
+          'no-selection-proof',
+        ].includes(mode)
+      ) {
         const delegated = run.mock.calls[0]?.[3];
         expect(run).toHaveBeenCalledTimes(1);
-        expect(Boolean(delegated?.reportBookmark)).toBe(
-          mode === 'whole-summary' || mode === 'remote',
-        );
-        // The remember request itself reaches the selected remote model.
-        if (mode === 'remote') expect(delegated?.memoryCommand).toBe(true);
+        const saves = mode === 'whole-summary' || mode === 'no-selection-proof';
+        expect(Boolean(delegated?.reportBookmark)).toBe(saves);
+        // A save request reaches the selected model as one, wherever it runs.
+        if (saves) expect(delegated?.memoryCommand).toBe(true);
         await screen.findByText('Ordinary synthetic reply');
         expect(read).not.toHaveBeenCalled();
         if (mode === 'ordinary') {
@@ -204,18 +233,38 @@ test.each(healthSummarySectionCases)(
             : { status: 'failure' },
         );
       }
-      expect(modelTools).toEqual(expectedHealthSummaryMemoryTools(mode));
-      if (mode === 'no-selection-proof')
-        expect(outcome).toMatchObject({ kind: 'protected_memory_not_saved' });
+      // Choosing a report template is another step with its own permission.
+      expect(
+        modelTools.filter(name => name !== 'propose_conversation_template'),
+      ).toEqual(expectedHealthSummaryMemoryTools(mode));
+      if (mode === 'malformed-tool')
+        expect(
+          await screen.findByText(
+            '건강 요약에서 고른 부분이 기억에 보관됐는지 확인하지 못했어요.',
+          ),
+        ).toBeTruthy();
       expect(alert).not.toHaveBeenCalled();
+      if (mode === 'no-artifact-consent') {
+        expect(outcome).toEqual({
+          status: 'failure',
+          kind: 'consent_required',
+        });
+        await screen.findByText(t('ragConversation.failureConsentRequired'));
+      }
       const rows = await storage.listSavedGeneratedReportReferences();
       if (mode !== 'selected' && mode !== 'protection-lost') {
         expect(rows).toEqual([]);
-        if (!modelTools.length) expect(authorize).not.toHaveBeenCalled();
+        if (mode === 'no-selection-proof')
+          expect(authorize).not.toHaveBeenCalled();
         return;
       }
       expect(authorize).toHaveBeenCalledWith(
-        expect.objectContaining({ remoteProcessing: false }),
+        expect.objectContaining({
+          remoteProcessing: where === 'cloud',
+          consentScope: expect.objectContaining({
+            policyVersion: 'local-artifacts-v1',
+          }),
+        }),
       );
       expect(
         await screen.findByText(

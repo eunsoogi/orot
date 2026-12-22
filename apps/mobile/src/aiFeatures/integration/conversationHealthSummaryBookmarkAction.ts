@@ -162,15 +162,7 @@ export function conversationHealthSummaryBookmarkAction(
               confirmProtected: possibility.confirmProtected,
             })
           : daily
-            ? await storage.bookmarkDailyReport({
-                ...parameters,
-                ...(ordinary?.confirmProtection && ordinary?.displayedReport
-                  ? {
-                      displayedReport: ordinary?.displayedReport,
-                      confirmArchivedProtection: ordinary?.confirmProtection,
-                    }
-                  : {}),
-              })
+            ? await storage.bookmarkDailyReport(parameters)
             : await storage.bookmarkHealthSummary(parameters);
         if (!saved) throw new Error('The original report is unavailable.');
         if (grant.operation) {
@@ -192,18 +184,9 @@ export function conversationHealthSummaryBookmarkAction(
                   bookmark.artifactId,
                   parameters.current,
                 );
-              const original = await storage.readSavedGeneratedReportReference(
+              return storage.readSavedGeneratedReportReference(
                 bookmark.artifactId,
                 parameters.current,
-              );
-              const displayed =
-                ordinary?.confirmProtection && ordinary?.displayedReport;
-              return (
-                original &&
-                (!displayed ||
-                  (original.runId === displayed.runId &&
-                    original.revision === displayed.revision &&
-                    original.context.identity.key === displayed.identityKey))
               );
             },
           };

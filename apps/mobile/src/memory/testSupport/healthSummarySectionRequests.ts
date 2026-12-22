@@ -37,8 +37,9 @@ export const healthSummarySectionCases = [
     mode: 'whole-summary',
     question: 'Keep a link to the entire health summary for later, please.',
   },
-  { mode: 'remote', question: originalQuestion },
   { mode: 'no-selection-proof', question: originalQuestion },
+  { mode: 'no-artifact-consent', question: originalQuestion },
+  { mode: 'no-artifact-consent', question: '앞에 정리한 내용은 무슨 뜻이야?' },
   { mode: 'malformed-tool', question: originalQuestion },
   { mode: 'protection-lost', question: originalQuestion },
   { mode: 'selection-before', question: originalQuestion },
@@ -125,10 +126,10 @@ export async function submitHealthSummaryMemoryMessage(question: string) {
 export function expectedHealthSummaryMemoryTools(
   mode: (typeof healthSummarySectionCases)[number]['mode'],
 ) {
-  if (mode === 'remote' || mode === 'no-selection-proof') return [];
-  if (mode === 'ordinary')
-    return ['classify-memory-request', 'propose_conversation_template'];
+  if (mode === 'no-selection-proof' || mode === 'no-artifact-consent')
+    return [];
   if (
+    mode === 'ordinary' ||
     mode === 'authored' ||
     mode === 'whole-summary' ||
     mode === 'selection-before' ||

@@ -2,14 +2,12 @@ import { handleExplicitVisitQuestionsBookmark } from './explicitVisitQuestionsBo
 import {
   latestReportArtifact,
   latestConversationPossibilityArtifact,
+  semanticReportBookmarkSender,
 } from './semanticReportBookmarkSender';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
-import type { dispatchConversationMessage } from './conversationVisitDispatch';
+import { confirmHistorySave } from './confirmHistorySave';
+import { dispatchConversationMessage } from './conversationVisitDispatch';
 import { explicitReportBookmarkCommand } from './explicitReportBookmarkCommand';
-import {
-  dispatchBoundReportComposer,
-  delegateLocalDailyReportCommand,
-} from './localDailyReportSemanticSender';
 import { Alert, AppState } from 'react-native';
 import {
   captureReportBookmarkOwner,
@@ -83,7 +81,8 @@ function matchesAdjacentReport(
   );
 }
 
-/** Only an explicit, whole-message, local command is handled; never ask a model to find a bookmark. */
+/** Only an explicit, whole-message, local command is handled; never ask a model to find a bookmark.
+ * The app saves the link itself whichever model is selected, so nothing is sent for the command. */
 export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
   const { store, id } = owner;
   const draftOwner = store.getSnapshot().sessions.find(row => row.id === id);
@@ -112,15 +111,34 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
           : 'savedMemory.generatedReportUnavailable',
       ),
     );
+  const confirmation = new AbortController();
+  let asking = false;
   const capture = captureReportBookmarkOwner({
     store,
     sessionId: id,
     current: owner.current,
+    // The question stays on screen while the app is away, so its buttons
+    // still work after the return. Nothing is written in the meantime.
+    parkDisplay: () => asking,
+    onLost: () => confirmation.abort(),
   });
+  const confirmDaily = async () => {
+    asking = true;
+    try {
+      return await confirmHistorySave(
+        t('savedMemory.generatedReportDaily'),
+        confirmation.signal,
+      );
+    } finally {
+      asking = false;
+    }
+  };
   const save = async (target: {
     readonly artifactId: string;
     readonly kind?: 'daily-report' | 'conversation-possibility';
     readonly runId?: string;
+    /** The person already chose this report in the picker. */
+    readonly picked?: true;
   }) => {
     const current = () => {
       const active = currentReportBookmarkOwner(owner);
@@ -154,6 +172,15 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
       return;
     }
     try {
+      if (
+        target.kind === 'daily-report' &&
+        !target.picked &&
+        !(await confirmDaily())
+      )
+        return;
+      // Leaving the report or changing the draft while the question was open
+      // retires the save, so a late press writes nothing.
+      if (!current()) return;
       const bookmarks = await openSavedGeneratedReportReferences();
       const parameters = { artifactId: target.artifactId, lease, current };
       const saved =
@@ -174,8 +201,8 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
       capture.close();
     }
   };
-  const saveDaily = (target: DailyTarget) =>
-    save({ ...target, kind: 'daily-report' });
+  const saveDaily = (target: DailyTarget, picked?: true) =>
+    save({ ...target, kind: 'daily-report', picked });
   if (adjacent) save(adjacent);
   else if (possibility)
     save({ artifactId: possibility, kind: 'conversation-possibility' });
@@ -188,7 +215,7 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
         ...selected.map(target => ({
           text: target.date,
           onPress: () => {
-            saveDaily(target);
+            saveDaily(target, true);
           },
         })),
         {
@@ -220,13 +247,17 @@ export function composerSendWithReportBookmark(
     if (
       handleExplicitVisitQuestionsBookmark(owner, () =>
         currentReportBookmarkOwner(owner),
-      )
+      ) ||
+      handleExplicitDailyReportBookmark(owner)
     )
       return;
-    const dispatch = (sender: typeof send) =>
-      dispatchBoundReportComposer(store, id, current, sender, prepare);
-    const legacy = () =>
-      handleExplicitDailyReportBookmark(owner) ? undefined : dispatch(send);
-    return delegateLocalDailyReportCommand(owner, send, dispatch, legacy);
+    const bound = semanticReportBookmarkSender(store, id, current, send);
+    return dispatchConversationMessage(
+      store,
+      id,
+      bound.send,
+      prepare,
+      current,
+    ).finally(bound.close);
   };
 }

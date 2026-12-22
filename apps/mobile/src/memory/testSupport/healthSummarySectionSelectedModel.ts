@@ -5,25 +5,36 @@ import {
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 
-/** Use the signed application's native selection owner except for the remote
- * negative, which supplies only a synthetic resolver receipt and never calls it. */
+/** The on-device model uses the app's own resolver. The cloud model is a
+ * synthetic resolver receipt with the few request controls that a ChatGPT plan
+ * model declares, so an unsupported control fails here too. */
 export function healthSummarySectionSelectedModel(
   option: ProviderSelectionOption,
-  mode: string,
+  where: 'on-device' | 'cloud',
 ) {
   const model =
-    mode === 'remote'
+    where === 'cloud'
       ? { providerId: 'chatgpt-plan:synthetic', modelId: 'synthetic-remote' }
       : { providerId: option.provider.id, modelId: option.modelId };
   jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(model);
   return {
     model,
     selectedAi: async () =>
-      mode === 'remote'
+      where === 'cloud'
         ? {
             status: 'ready' as const,
-            option,
-            provider: { ...option.provider, id: model.providerId },
+            option: {
+              ...option,
+              privacyBoundary: 'selected-context-remote' as const,
+            },
+            provider: {
+              ...option.provider,
+              id: model.providerId,
+              capabilities: {
+                ...option.provider.capabilities,
+                requestControls: [],
+              },
+            },
             selection: model,
             modelId: model.modelId,
             recipient: 'Synthetic remote',
@@ -32,9 +43,6 @@ export function healthSummarySectionSelectedModel(
         : requireSelectedAi(
             await resolveSelectedAiProvider({
               loadAppleOption: async () => option,
-              ...(mode === 'no-selection-proof'
-                ? { selectionStore: providerSelectionStore }
-                : {}),
             }),
           ),
   };

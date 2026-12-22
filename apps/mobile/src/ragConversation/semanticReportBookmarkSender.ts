@@ -36,7 +36,6 @@ export interface BoundReportBookmark {
   readonly current: () => boolean;
   readonly displayedReport?: import('../storage/dailyReportMemoryBookmark').DailyReportBookmarkTarget;
   readonly section?: ArchivedHealthSummarySection;
-  readonly confirmProtection?: () => Promise<boolean>;
 }
 export type BoundPossibilityBookmark = Readonly<{
   artifactId: string;
@@ -47,7 +46,7 @@ export type BoundPossibilityBookmark = Readonly<{
   requiresOriginalProof?: true;
 }>;
 /** Bind a single already-displayed, completed artifact before ordinary dispatch.
- * Protected summary sections receive a separate lease; the on-device model
+ * Protected summary sections receive a separate lease; the selected model
  * must resolve the current request before accessing that leased summary. */
 type Observer = NonNullable<Parameters<ConversationScreenProps['onSend']>[3]>;
 

@@ -27,7 +27,6 @@ export async function prepareConversationMutation(
     unprepared.remoteMemory !== false &&
     !unprepared.photo &&
     !observer?.selectedRecordingTranscript &&
-    !observer?.protectedLocalInput &&
     !observer?.memoryCommand &&
     !observer?.expectedVoiceSelection &&
     (!context ||
