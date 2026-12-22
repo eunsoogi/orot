@@ -52,6 +52,9 @@ const saved: SavedSymptomSummary = {
   modelName: '합성 요약 모델',
   modelId: 'synthetic-summary-model',
   providerId: 'synthetic-local',
+  // The cited records are this synthetic model's only input. History offers a
+  // saved result for reading only when its complete input set was recorded.
+  inputLineage: 'complete',
   analysis: syntheticSummary,
   sources: topics.map((topic, index) => ({
     reference: references[index]!,

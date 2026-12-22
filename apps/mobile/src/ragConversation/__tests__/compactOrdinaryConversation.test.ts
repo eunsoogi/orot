@@ -1,9 +1,12 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import {
   compactOrdinaryConversationTask,
+  conversationTaskForRequest,
   freshCompactOrdinaryConversationTask,
 } from '../compactOrdinaryConversation';
 import { restoreConversationTask } from '../conversationTaskVersions';
+import { freshConversationTask } from '../freshConversationTask';
+import type { RagConversationRunOptions } from '../service';
 import { ragConversationTask } from '../task';
 import { isObject } from '../taskHistory';
 
@@ -48,6 +51,25 @@ test('shrinks only optional frame guidance while keeping the existing result con
     compactOrdinaryConversationTask,
   );
 });
+
+test.each([false, true])(
+  'only the declared capability selects the smaller prompt (remote: %s)',
+  remoteProcessing => {
+    const select = (capabilities: object) =>
+      conversationTaskForRequest({
+        entryIntent: 'conversation',
+        authoredCurrentRequest: true,
+        workflow: {
+          provider: { capabilities },
+          execution: { remoteProcessing },
+        },
+      } as unknown as RagConversationRunOptions);
+    expect(select({ compactConversationPrompt: true })).toBe(
+      freshCompactOrdinaryConversationTask,
+    );
+    expect(select({})).toBe(freshConversationTask);
+  },
+);
 
 test('stages only whole recent dialogue and labels an omitted prefix', () => {
   const old = '오래된 대화'.repeat(400);

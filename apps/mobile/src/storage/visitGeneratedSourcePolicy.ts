@@ -63,7 +63,6 @@ async function sourceEdited(
   tx: SqlExecutor,
   { kind, id }: NonNullable<VisitQuestion['generatedArtifactSources']>[number],
 ) {
-  if (kind === 'generated_research') return false;
   await ensureSavedReportSourceEdits(tx);
   const { rows } = await tx.execute(
     `SELECT 1 WHERE ${reportSourceEdited(kind, '?')}`,

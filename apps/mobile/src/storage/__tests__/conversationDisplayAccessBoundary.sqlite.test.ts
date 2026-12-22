@@ -10,6 +10,7 @@ import {
   identity,
   lease,
 } from '../testSupport/conversationDisplayScene';
+import { withoutSummaryRowCheck } from '../testSupport/conversationHistoryDisplayFixture';
 
 /** Record tables and the period and summary inputs built from them. */
 const EVIDENCE_TABLES = [
@@ -76,9 +77,11 @@ test('display reads no record, evidence or period table', async () => {
         () => true,
       ),
     ).toBe(answer);
-    // Completed and saved answers read only conversation access metadata.
+    // Completed and saved answers read only conversation access metadata, and
+    // whether a summary that they were built on still has a row.
+    const read = o.statements.map(withoutSummaryRowCheck);
     for (const table of EVIDENCE_TABLES)
-      expect([table, reads(table, o.statements)]).toEqual([table, []]);
+      expect([table, reads(table, read)]).toEqual([table, []]);
   } finally {
     f.close();
   }

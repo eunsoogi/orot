@@ -12,7 +12,7 @@ const ordinal = (key: unknown): number => {
 
 /** Later operations have independent immutable fences. Legacy identities are never
  * backfilled; deleting health content must not make an old operation writable again. */
-export async function setupHistoryOperationReceipts(tx: SqlTransaction) {
+export async function setupHistoryOperationReceipts(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${table} (
     request_id TEXT NOT NULL, operation_run_id TEXT NOT NULL, operation_key TEXT NOT NULL,
     session_id TEXT NOT NULL, session_version INTEGER NOT NULL,

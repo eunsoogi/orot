@@ -15,7 +15,10 @@ import {
   liveResponsesRecipient,
 } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { canonicalLiveCommonRegistration } from '../ownedLiveConversationDeclarations';
-import { conversationActionCatalog } from '../testSupport/conversationActionCatalogFixture';
+import {
+  conversationActionCatalog,
+  conversationActionDefinitions,
+} from '../testSupport/conversationActionCatalogFixture';
 import {
   conversationToolDeclarations,
   conversationToolIds,
@@ -134,9 +137,14 @@ test('Live registers exactly the policy tools with the text declarations', () =>
     ...registeredLiveConversationTools,
   ]);
   const text = widestTextTools();
+  // Each registered save is byte for byte the action a typed request gets.
+  const definitions = [
+    ...text.map(conversationNativeToolDefinition),
+    ...conversationActionDefinitions(),
+  ];
   const expected = createLiveToolManifest(
     registeredLiveConversationTools.map(id =>
-      conversationNativeToolDefinition(text.find(tool => tool.id === id)!),
+      definitions.find(tool => tool.name === id)!,
     ),
   )?.declarations;
   expect(registration.tools).toEqual(expected);
@@ -148,7 +156,7 @@ test.each([
   { granted: ['europe-pmc-publication-search'] },
   { granted: [...searchGatedLiveConversationTools] },
 ])(
-  'common-tools-v5 registers only granted searches and excludes every write action: $granted',
+  'common-tools-v5 registers granted searches and every save: $granted',
   ({ granted }) => {
     const registration = canonicalLiveCommonRegistration(
       { policy: 'common-tools-v5' } as never,
@@ -156,12 +164,16 @@ test.each([
     );
     const names = registration.tools.map(tool => tool.name);
     expect(names).toEqual([...registeredLiveConversationTools, ...granted]);
-    // Every declared exclusion stays off Live, including each write action.
+    expect(
+      names.filter(name =>
+        declared.some(tool => tool.id === name && tool.kind === 'action'),
+      ),
+    ).toEqual(
+      declared.filter(tool => tool.kind === 'action').map(tool => tool.id),
+    );
+    // Every declared exclusion stays off Live, including the recording read.
     for (const tool of declared)
-      if (
-        tool.kind === 'action' ||
-        !liveConversationToolPolicy[tool.id].live.startsWith('registered')
-      )
+      if (!liveConversationToolPolicy[tool.id].live.startsWith('registered'))
         expect(names).not.toContain(tool.id);
   },
 );

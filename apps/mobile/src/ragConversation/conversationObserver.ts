@@ -90,6 +90,8 @@ export type RagConversationObserver = Pick<
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
   readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';
+  /** A voice turn: the request is the app's transcript of what the user said. */
+  readonly spokenRequest?: true;
   /** Private live Overview capability; null means the card has no settled selection. Never persisted. */
   readonly overviewVisitSelection?:
     | import('../routes/overview/overviewVisitSelection').OverviewVisitSelection
@@ -101,6 +103,9 @@ export type RagConversationObserver = Pick<
   readonly visitQuestionsBookmark?: import('./semanticReportBookmarkSender').BoundVisitQuestionsBookmark;
   /** A previously local-only input cannot acquire external search by fallback. */
   readonly protectedLocalInput?: true;
+  /** A typed request to remember something. The same steps serve every
+   * selected model, and only a stored save may be reported as saved. */
+  readonly memoryCommand?: true;
   /** Exact live composer capability to ask the selected model for a presentation hint. */
   readonly modelTemplateAdmission?: {
     /** Voice may re-enter this router only after releasing its exact failed report entry. */
@@ -192,6 +197,8 @@ export type RagConversationObserver = Pick<
     readonly isCurrent?: () => boolean;
     readonly isDurablyCurrent?: () => Promise<boolean>;
   };
+  /** Issued only while a call saves one stored original after its on-screen approval. */
+  readonly liveSaveCurrent?: () => boolean;
   /** Voice binds its transcript to the exact selection approved before capture. */
   readonly expectedVoiceSelection?: {
     readonly providerId: string;

@@ -11,7 +11,7 @@ import {
   selectArchivedHealthSummaryCitation,
   type ArchivedHealthSummaryOwner,
 } from './archivedHealthSummaryPresentation';
-import { assertConversationSourcesNotRemoved } from './conversationArtifactDependencies';
+import { assertArchivedCitationOpens } from './archivedCitationFence';
 import { selectArchivedCitation } from './selectArchivedCitation';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
@@ -239,7 +239,7 @@ export function createConversationProjectionReaders(
                 )
               : selected.source;
           if (!source) return null;
-          await assertConversationSourcesNotRemoved(tx, { sources: [source] });
+          await assertArchivedCitationOpens(tx, source, !!summary);
           return { source };
         },
       );

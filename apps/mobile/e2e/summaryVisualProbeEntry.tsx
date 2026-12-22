@@ -55,12 +55,14 @@ function SummaryVisualProbe() {
       active = false;
     };
   }, []);
-  if (!services)
+  // UI tests stop at this label, because the picker never appears after it.
+  if (failed)
     return (
-      <AppText>
-        {failed ? '합성 저장소를 열지 못했어요.' : '합성 저장소 준비 중'}
+      <AppText testID="summary-visual-fixture-state">
+        Synthetic summary setup failed
       </AppText>
     );
+  if (!services) return <AppText>합성 저장소 준비 중</AppText>;
   return <Routes services={services} />;
 }
 
@@ -115,11 +117,14 @@ function Routes({ services }: { services: Services }) {
                   );
                 }}
               />
-              {saveStatus ? (
-                <AppText testID={`summary-visual-save-${saveStatus}`}>
-                  {saveStatus === 'saved'
-                    ? '합성 요약을 저장했어요.'
-                    : '합성 요약을 저장하지 못했어요.'}
+              {saveStatus === 'saved' ? (
+                <AppText testID="summary-visual-save-saved">
+                  합성 요약을 저장했어요.
+                </AppText>
+              ) : null}
+              {saveStatus === 'failed' ? (
+                <AppText testID="summary-visual-fixture-state">
+                  Synthetic summary save failed
                 </AppText>
               ) : null}
               <AppButton

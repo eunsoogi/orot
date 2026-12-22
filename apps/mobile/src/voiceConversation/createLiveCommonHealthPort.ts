@@ -1,7 +1,6 @@
 import { registeredReadBoundary } from './liveRegisteredReadBoundary';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
-import type { LiveToolCall } from '@orot/agent-runtime';
 import { recordingChoiceByRequest } from '../conversationTools/savedRecordingTranscriptTool';
 import { prepareOwnedConversationReadSelection } from '../conversationTools/ownedConversationReadSelection';
 import { bindOwnedLiveConversationInvocation } from './ownedLiveConversationInvocation';
@@ -17,6 +16,11 @@ import {
   permitsRegisteredLiveTool,
 } from './ownedLiveConversationDeclarations';
 import { liveCommonCatalog } from './liveConversationReadCatalog';
+import { liveCommonCallOwner } from './liveCommonCallOwner';
+import { isLiveSaveTool } from './liveSaveCatalog';
+import { liveSaveTurn } from './liveSaveTurn';
+import type { LiveSpokenRequests } from './liveSpokenRequests';
+import { prepareLiveSaveSettlement } from './prepareLiveSaveSettlement';
 import { liveCommonExecution, liveCommonProvider } from './liveCommonPortScope';
 import type { LiveCommonConversationPort } from './liveCommonConversationRun';
 import {
@@ -42,6 +46,7 @@ export function createLiveCommonHealthPort(input: {
   readonly current: () => boolean;
   readonly toolOwnerCurrent: () => boolean;
   readonly protectedDataAvailable: () => Promise<boolean>;
+  readonly spoken?: Pick<LiveSpokenRequests, 'finalize'>;
   readonly openData: () => Promise<AiFeatureLocalData>;
 }): LiveCommonConversationPort {
   const { native, registration, settings } = input;
@@ -54,35 +59,22 @@ export function createLiveCommonHealthPort(input: {
   const isSearch = (id: string) =>
     input.search?.tools.some(candidate => candidate.id === id) === true;
   const catalog = liveCommonCatalog(registration.policy);
+  const reads = registration.tools.filter(tool => !isLiveSaveTool(tool.name));
   // Keep evidence aliases across reads of the same call.
   const registry = new LocalEvidenceReferenceRegistry();
   // One delegation is one spoken request of the user.
   const recordingChoice = recordingChoiceByRequest();
-  let observed: LiveToolCall | undefined;
-  let retirement: AbortController | undefined;
   let retained: CommonHealthSource | undefined;
-  const retired = new Set<string>();
-  const retireObserved = () => {
-    const pending = retirement;
-    observed = undefined;
-    retained = undefined;
-    retirement = undefined;
-    pending?.abort();
-  };
-  const clear = () => {
-    if (observed) retired.add(observed.challengeId);
-    retireObserved();
-  };
-  const owns = (call: LiveToolCall) =>
-    current() &&
-    input.toolOwnerCurrent() &&
-    call === observed &&
-    native.challenge(call);
+  const owner = liveCommonCallOwner(
+    () => current() && input.toolOwnerCurrent(),
+    native.challenge,
+  );
+  const { owns } = owner;
   const execution = liveCommonExecution(registration);
   return {
     commonToolsPolicy: registration.policy,
     current,
-    cancelCurrent: clear,
+    cancelCurrent: owner.clear,
     protectedDataAvailable: input.protectedDataAvailable,
     subscribe(callId, accept) {
       const detach = native.subscribe(
@@ -91,20 +83,9 @@ export function createLiveCommonHealthPort(input: {
         catalog.acceptsArguments,
         batch => {
           const call = batch.calls[0];
-          if (
-            !call ||
-            !current() ||
-            !input.toolOwnerCurrent() ||
-            retired.has(call.challengeId) ||
-            (observed && owns(observed))
-          )
-            return;
+          const nativeRetirement = call && owner.observe(call);
+          if (!call || !nativeRetirement) return;
           const boundary = registeredReadBoundary();
-          observed = call;
-          // A normal successor can arrive before the acknowledged predecessor's
-          // bridge promise resolves; only explicit retirement cancels that owner.
-          const ownerRetirement = new AbortController();
-          retirement = ownerRetirement;
           retained = undefined;
           const connect = async () => {
             if (!owns(call)) return;
@@ -117,6 +98,21 @@ export function createLiveCommonHealthPort(input: {
             if (!owns(call)) return;
             dataOpen();
             const scope = execution(call);
+            if (isLiveSaveTool(call.name)) {
+              const save = liveSaveTurn({
+                batch,
+                call,
+                data,
+                registration,
+                native,
+                nativeRetirement,
+                spoken: input.spoken,
+                owns,
+                workflow: { execution: scope, provider, consent },
+              });
+              if (save) accept(save);
+              return;
+            }
             const declaration = registration.tools.find(
               candidate => candidate.name === call.name,
             );
@@ -180,26 +176,23 @@ export function createLiveCommonHealthPort(input: {
               !invocation ||
               !matchesOwnedLiveConversationDeclarations(
                 invocation.tools,
-                registration.tools,
+                reads,
               ) ||
               !owns(call)
             )
               return;
-            const turnCatalog = ownedLiveTurnCatalog(
-              invocation.tools,
-              registration.tools,
-            );
+            const turnCatalog = ownedLiveTurnCatalog(registration.tools);
             accept({
               owner: batch.owner,
               blockedRead: boundary.blockedRead,
-              nativeRetirement: ownerRetirement.signal,
+              nativeRetirement,
               queuedCurrent: () => owns(call),
               utterance: { kind: 'context-free', current: () => owns(call) },
               nativeChallengeCurrent: candidate =>
                 stable(candidate) === stable(call) && owns(call),
               async select(declarations) {
                 return owns(call) &&
-                  stable(declarations) === stable(registration.tools) &&
+                  stable(declarations) === stable(reads) &&
                   native.attestTurn(call, turnCatalog) &&
                   owns(call)
                   ? batch
@@ -221,15 +214,24 @@ export function createLiveCommonHealthPort(input: {
           connect().catch(() => undefined);
         },
         id => {
-          if (observed?.challengeId === id) clear();
+          if (owner.call()?.challengeId === id) owner.clear();
         },
       );
       return () => {
-        retireObserved();
+        owner.release();
         detach();
       };
     },
     prepareSettlement(result, signal) {
+      if (result.status === 'stored_save')
+        return prepareLiveSaveSettlement({
+          call: owner.call(),
+          result,
+          signal,
+          native,
+          owns,
+          catalog,
+        });
       return prepareLiveCommonHealthSettlement({
         source: retained,
         result,

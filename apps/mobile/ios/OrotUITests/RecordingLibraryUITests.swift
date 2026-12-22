@@ -122,7 +122,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             if cleanup.exists {
                 // Wait for persisted fixture removal before terminating its owning host.
                 cleanup.tap()
-                UITestConditions.value(UITestConditions.element(app, "encounter-probe-report"), equals: "cleaned")
+                FixtureSetupUITestConditions.waitForReviewReport(app, equals: "cleaned")
             }
             app.terminate()
             XCUIDevice.shared.orientation = originalOrientation
@@ -135,7 +135,7 @@ final class RecordingLibraryUITests: OrotFailFastTestCase {
             "-OROT_REVIEW_MODE", "seed",
         ]
         app.launch()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
+        FixtureSetupUITestConditions.waitForReview(app)
         let row = app.buttons.matching(identifier: "recording-details-\(fixture):ui-review").firstMatch
         FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")
         row.tap()

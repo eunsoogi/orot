@@ -4,10 +4,13 @@ import {
   conversationArtifactDescendants,
   conversationParentMutationTriggers,
 } from './conversationParentMutationTriggers';
+import { memoryRemovedWithSource } from './memoryRemovedWithSource';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
 import { setupSavedReportSourceEdits } from './savedReportSourceEdits';
 import {
+  removeUncommittedAnswers,
+  retainCitingReports,
   setupConversationSourceWithdrawals,
   setupMarkedSummaryAnswers,
   withdrawCitedSources,
@@ -161,7 +164,6 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
   );
-  await ensureTypedDeletionMarkers(tx);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN
     INSERT OR IGNORE INTO conversation_artifact_removed_sessions (id) VALUES (OLD.id);
     DELETE FROM conversation_artifacts WHERE session_id = OLD.id; END`);
@@ -197,10 +199,24 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     const affectedRows = Object.keys(guards)
       .map(name => matches(name, '1'))
       .join(' OR ');
+    const committed = table === 'source_deletion_tombstones';
+    const cited = (recordKinds: string) =>
+      `${edges}.record_id = NEW.source_id AND ${edges}.record_kind ${recordKinds} AND ${markerMatchesArtifactSource(table, 'NEW.source_id', edges, 'identity')}`;
+    const records = cited(
+      "NOT IN ('generated_summary', 'generated_conversation', 'generated_research', 'reviewed_memory')",
+    );
+    // A staged marker precedes the deletion, which can still fail, so only
+    // the committed one closes the saved reports that cite the record.
+    const recordRemoval = committed
+      ? retainCitingReports(records, edges)
+      : removeUncommittedAnswers(
+          `SELECT artifact_id FROM ${edges} WHERE ${records}`,
+        );
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
-      ${withdrawCitedSources(`${edges}.record_id = NEW.source_id AND ${edges}.record_kind NOT IN ('generated_summary', 'generated_conversation', 'generated_research') AND ${markerMatchesArtifactSource(table, 'NEW.source_id', edges, 'identity')}`, edges, table === 'source_deletion_tombstones')}
+      ${withdrawCitedSources(`${cited("= 'reviewed_memory'")} AND NOT ${memoryRemovedWithSource('NEW.source_id')}`, edges, committed)}
+      ${recordRemoval}
       UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`,
     );
   }

@@ -31,7 +31,7 @@ export const featureVendorPolicy: Readonly<Record<string, FeatureVendorEntry>> =
     ],
     'agent/execution/appDataModelAllowlist.ts': [
       appData,
-      '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2 id:chatgpt-plan:=1 providers/apple#appleFoundationModelsProvider',
+      '@orot/provider-apple#APPLE_PROVIDER_ID id:APPLE_PROVIDER_ID=2 providers/apple#appleFoundationModelsProvider',
     ],
     'agent/execution/directPhotoConsentScope.ts': [
       photo,

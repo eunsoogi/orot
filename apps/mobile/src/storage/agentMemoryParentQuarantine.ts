@@ -19,6 +19,18 @@ export type ParentQuarantineSources = {
   marked: Array<Record<string, unknown>>;
 };
 
+/** The owning schema installs this at startup. Creating it during a read would
+ * move the schema cookie and refuse every saved report that is already listed.
+ * A standalone memory adapter without that startup still installs it on use. */
+export async function setupMemoryParentQuarantine(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS memory_parent_quarantine(memory_id TEXT NOT NULL, revision TEXT NOT NULL, PRIMARY KEY(memory_id,revision))',
+  );
+  await tx.execute(
+    'CREATE TRIGGER IF NOT EXISTS memory_parent_quarantine_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_parent_quarantine WHERE memory_id=OLD.id; END',
+  );
+}
+
 /** Parent policy is separate from deletion: it must hide derived memory without
  * deleting reviewed text or pretending an unavailable parent was recreated. */
 export async function memoryParentQuarantineSources(
@@ -94,12 +106,7 @@ export async function memoryParentAvailable(
     (await directMemoryParentsAvailable(tx, record))
   )
     return true;
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS memory_parent_quarantine(memory_id TEXT NOT NULL, revision TEXT NOT NULL, PRIMARY KEY(memory_id,revision))',
-  );
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS memory_parent_quarantine_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_parent_quarantine WHERE memory_id=OLD.id; END',
-  );
+  await setupMemoryParentQuarantine(tx);
   await tx.execute(
     'INSERT OR IGNORE INTO memory_parent_quarantine VALUES (?,?)',
     [record.id, revision(record)],

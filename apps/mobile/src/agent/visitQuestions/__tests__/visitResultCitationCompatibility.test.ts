@@ -29,7 +29,7 @@ type ResultFixture = {
 const cases = [
   ['provided', 'ready'],
   ['two-id-partial', 'ready'],
-  ['unused-current-id', 'rejected_output'],
+  ['unused-current-id', 'ready'],
   ['only-kind-omitted', 'ready'],
   ['only-mirror-omitted', 'ready'],
   ['both-omitted', 'ready'],
@@ -41,7 +41,7 @@ const cases = [
   ['null-mirror', 'unavailable'],
   ['wrong-explicit-citation', 'rejected_output'],
   ['duplicate-mirror', 'rejected_output'],
-  ['empty-mirror', 'rejected_output'],
+  ['empty-mirror', 'ready'],
   ['foreign-nested-id', 'rejected_output'],
   ['unsafe-without-mirror', 'rejected_output'],
   ['retired', 'refresh_required'],

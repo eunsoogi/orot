@@ -108,6 +108,12 @@ export function createResearchArtifactDiscovery(
         unavailableCount: page.unavailableCount,
       };
     },
+    /** Display of a tapped result; readers for new use may omit it. */
+    async openSaved(id: string) {
+      const value = identity(id);
+      const item = value === null ? null : await storage.readSaved(value);
+      return item ? detail(item) : null;
+    },
     async read(id: string, signal?: AbortSignal) {
       const value = identity(id);
       if (signal?.aborted || value === null) return null;
