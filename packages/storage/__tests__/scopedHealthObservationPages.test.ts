@@ -176,6 +176,8 @@ test('upgrades version nine while preserving saved rows and avoiding destructive
     });
     // Rebuilding owned integrity triggers is compatible; no other object may be dropped.
     const replacedTriggers = [
+      'visit_question_records_reject_removed_reference_insert',
+      'visit_question_records_reject_removed_reference_update',
       'source_records_delete_encounters_dependencies',
       'source_records_delete_health_observations_dependencies',
       'source_records_delete_symptom_entries_dependencies',
@@ -192,7 +194,7 @@ test('upgrades version nine while preserving saved rows and avoiding destructive
       replacedTriggers.map((name) => 'DROP TRIGGER IF EXISTS ' + name),
     );
     const triggers = await database.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'source_records'",
+      "SELECT name FROM sqlite_master WHERE type = 'trigger'",
     );
     expect(triggers.rows.map((row) => row.name)).toEqual(expect.arrayContaining(replacedTriggers));
     // The v19 schema adds only known metadata columns to the Memory table,

@@ -42,8 +42,9 @@ export const reportSourceEdited = (
     WHERE receipt.report_kind = '${kind}' AND receipt.report_id = ${id}${closedOnly ? ' AND receipt.closed = 1' : ''})`;
 
 /** SQL condition: the record that the citation `built` names is gone. A symptom
- * counts as gone from the moment its deletion is fenced, and a memory only
- * when it went with its record. */
+ * counts as gone from the moment its deletion is fenced, a memory only when it
+ * went with its record, and a visit question or answer also when its row
+ * outlived a deleted source (see keptVisitRecordSummaries). */
 const citedRecordGone = `CASE built.record_kind ${Object.entries({
   ...Object.fromEntries(
     Object.entries(STORAGE_TABLES).map(([kind, records]) => [
@@ -58,12 +59,21 @@ const citedRecordGone = `CASE built.record_kind ${Object.entries({
       `WHEN '${kind}' THEN NOT EXISTS (SELECT 1 FROM ${records} cited WHERE cited.id = built.record_id${
         kind === 'symptom_entry'
           ? ' AND NOT EXISTS (SELECT 1 FROM legacy_symptom_deleted fenced WHERE fenced.id = cited.id)'
-          : ''
+          : kind === 'visit_question' || kind === 'visit_question_record'
+            ? ' AND NOT EXISTS (SELECT 1 FROM source_deletion_tombstones fenced WHERE fenced.source_id = cited.id)'
+            : ''
       })`,
   )
   .join(
     ' ',
   )} WHEN 'reviewed_memory' THEN ${memoryRemovedWithSource('built.record_id')} ELSE 0 END`;
+
+/** The summaries that cite a visit question or answer which a deleted source
+ * left behind for display only. The row stays, so its fence `fenced` (an SQL
+ * condition on `built.record_id`) is the only sign. */
+export const keptVisitRecordSummaries = (fenced: string) =>
+  `SELECT built.summary_id FROM symptom_summary_sources built
+    WHERE built.record_kind IN ('visit_question', 'visit_question_record') AND ${fenced}`;
 
 /** SQL condition: summary `id` is kept although a record it cites is gone. */
 export const summaryOutlivedRecord = (id: string) =>
