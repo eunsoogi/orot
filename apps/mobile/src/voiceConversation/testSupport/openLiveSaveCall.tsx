@@ -36,6 +36,8 @@ export interface LiveSaveCall {
   replaceChallenge(challenge: string): void;
   results(): unknown[];
   transition: ReturnType<typeof mockOwnedToolVisibility>['transition'];
+  /** The device locks and its protected data closes. */
+  lock(): void;
 }
 
 /** Start a call on the shipping entry, port, native wrapper and on-screen
@@ -141,6 +143,7 @@ export async function openLiveSaveCall(
             ([, , bytes]) => JSON.parse(bytes),
           ),
         transition: visibility.transition,
+        lock: visibility.lock,
       });
       // A save on a call never becomes a typed request.
       expect(onSend).not.toHaveBeenCalled();

@@ -134,6 +134,9 @@ export function createConversationVisitTurn(deps: {
           : undefined;
       const kind =
         providerKind ??
+        ('recordsUnread' in result && result.recordsUnread
+          ? ('retrieval_failed' as const)
+          : undefined) ??
         (result.status === 'cancelled'
           ? 'cancelled'
           : result.status === 'no_appointment'

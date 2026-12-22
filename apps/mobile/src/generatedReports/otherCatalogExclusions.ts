@@ -14,7 +14,7 @@ import {
 import { deletePreparedVisitQuestions } from '../storage/deletePreparedVisitQuestions';
 
 /** A swipe never grants authority: only exact catalog rows enter confirmation.
- * They are available, or an older Daily Summary whose day has no current one. */
+ * They are available, or an unavailable older version of a Daily Summary. */
 export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
   if (!offersRemoval(row) || row.key !== `${row.origin}:${row.id}`)
     return false;
@@ -29,7 +29,7 @@ export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
 }
 
 const offersRemoval = (row: GeneratedReportRow) =>
-  !row.unavailable || row.removedDayVersion === true;
+  !row.unavailable || row.closedOlderVersion === true;
 
 // A read may compare the same catalog identity without acquiring write authority.
 export { exactRow as matchesCatalogRevision };
