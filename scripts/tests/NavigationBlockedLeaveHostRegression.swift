@@ -59,25 +59,34 @@ struct NavigationBlockedLeaveHostRegression {
     }
 
     /// The selected tab is drawn on its indicator: a translucent fill, or an opaque grey with Reduce Transparency.
-    static func verifySelectedTab(_ button: UIButton, available: UIColor, _ name: String) {
+    /// The icon and the title are coloured separately, so each one is checked on every backdrop.
+    static func verifySelectedTab(_ button: UIButton, available: (icon: UIColor, title: UIColor?), _ name: String) {
+        let content = Host.content(of: button)
+        guard let title = content.title, let availableTitle = available.title else {
+            preconditionFailure("\(name): the title must be mounted")
+        }
+        let parts: [(String, UIColor, UIColor)] = [("icon", content.icon.tintColor, available.icon),
+                                                   ("title", title.textColor, availableTitle)]
         for appearance in Host.appearances {
-            let muted = Host.content(of: button).icon.tintColor.resolvedColor(with: appearance.traits)
-            let full = available.resolvedColor(with: appearance.traits)
-            precondition(abs(Host.hue(muted) - Host.hue(full)) < 0.01, "\(name), \(appearance.name): the hue must stay")
             let fill = NavigationGlassPalette.selectedRootTabBackground.resolvedColor(with: appearance.traits)
             let surfaces = appearance.backdrops.map { ("plain", Host.channels($0)) }
                 + appearance.backdrops.map { ("indicator", Host.painted(fill, on: $0)) }
                 + [("reduced transparency", Host.channels(UIColor.systemGray4.resolvedColor(with: appearance.traits)))]
-            for (surface, channels) in surfaces {
-                let backdrop = UIColor(red: channels[0], green: channels[1], blue: channels[2], alpha: 1)
-                let drawn = Host.painted(muted, on: backdrop)
-                let readable = Host.contrast(drawn, Host.channels(backdrop))
-                let distance = Host.colorDistance(drawn, Host.painted(full, on: backdrop))
-                let label = "\(name), \(appearance.name), \(surface) \(channels.prefix(3).map { Int(($0 * 255).rounded()) })"
-                print("\(label): readable=\(readable) distance=\(distance)")
-                // Dark keeps the plain muted colour, whose luminance difference verify already checks.
-                let distinct = distance >= 20 || appearance.traits.userInterfaceStyle == .dark
-                precondition(readable >= 3 && distinct, "\(label): readable=\(readable) distance=\(distance)")
+            for (part, color, normal) in parts {
+                let muted = color.resolvedColor(with: appearance.traits)
+                let full = normal.resolvedColor(with: appearance.traits)
+                precondition(abs(Host.hue(muted) - Host.hue(full)) < 0.01, "\(name) \(part), \(appearance.name): the hue must stay")
+                for (surface, channels) in surfaces {
+                    let backdrop = UIColor(red: channels[0], green: channels[1], blue: channels[2], alpha: 1)
+                    let drawn = Host.painted(muted, on: backdrop)
+                    let readable = Host.contrast(drawn, Host.channels(backdrop))
+                    let distance = Host.colorDistance(drawn, Host.painted(full, on: backdrop))
+                    let label = "\(name) \(part), \(appearance.name), \(surface) \(channels.prefix(3).map { Int(($0 * 255).rounded()) })"
+                    print("\(label): readable=\(readable) distance=\(distance)")
+                    // Dark keeps the plain muted colour, whose luminance difference verify already checks.
+                    let distinct = distance >= 20 || appearance.traits.userInterfaceStyle == .dark
+                    precondition(readable >= 3 && distinct, "\(label): readable=\(readable) distance=\(distance)")
+                }
             }
         }
     }
@@ -135,7 +144,7 @@ struct NavigationBlockedLeaveHostRegression {
                 precondition(button.accessibilityTraits.contains(.selected) == (index == 2), "\(name): selected trait")
             }
             if state == .blocked {
-                verifySelectedTab(buttons[2], available: normal[2].icon, "\(name) selected tab")
+                verifySelectedTab(buttons[2], available: normal[2], "\(name) selected tab")
             }
             let current = buttons.map { $0.convert($0.bounds, to: bar) } + [indicator.frame]
             precondition(current == frames, "\(name): \(state) moved a tab from \(frames) to \(current)")
