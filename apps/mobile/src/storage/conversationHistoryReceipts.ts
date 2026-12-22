@@ -2,11 +2,12 @@ import { createManualHistoryEntry } from '@orot/domain';
 import {
   insertManualHistoryEntry,
   readManualHistoryEntry,
+  type SqlExecutor,
   type SqlTransaction,
 } from '@orot/storage';
 import { enqueueManualHistoryMemory } from './userStatementMemoryJobs';
 
-export async function setupConversationHistoryReceipts(tx: SqlTransaction) {
+export async function setupConversationHistoryReceipts(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_history_receipts ' +
       '(request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, entry_id TEXT NOT NULL, source_request_id TEXT NOT NULL)',
