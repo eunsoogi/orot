@@ -1,13 +1,11 @@
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import type { SavedSummarySource } from '../../diseaseHypotheses/savedSummaries';
+import type { SqlDatabase } from '@orot/storage';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { decodeSavedDailyReport } from '../../storage/dailyReportSavedDecode';
+import { readOnce } from '../../storage/readOnce';
 import { savedReportAccessWithdrawn } from '../../storage/savedReportDisplayAccess';
 import { reportSourceEdited } from '../../storage/savedReportSourceEdits';
 import { decodeSavedSymptomSummary } from '../../storage/symptomSummaryStorageCodec';
 import { visibleSummary } from '../../storage/symptomSummaryQuarantine';
-import type { AiFeatureLocalData } from './localData';
-import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { fingerprint } from './evidenceUtils';
 import {
@@ -18,31 +16,10 @@ import {
 const missing = { status: 'missing' } as const;
 const unavailable = { status: 'unavailable' } as const;
 
-/** Opens an earlier AI result that a saved report was built on, as it was
+/** Opens an earlier AI answer that a saved report was built on, as it was
  * saved. Current sources are not read: only a hidden, removed or deleted
  * result is missing. Its own links are left out because none of them was
- * registered for this view. Returns undefined for other source kinds. */
-export async function openSavedGeneratedParent(
-  source: Pick<SavedSummarySource, 'reference'> & {
-    readonly kind?: string;
-    readonly id?: string;
-  },
-  data: AiFeatureLocalData,
-  registry: LocalEvidenceReferenceRegistry,
-  signal: AbortSignal,
-): Promise<EvidenceSourceReadResult | undefined> {
-  if (!source.id) return;
-  const owner =
-    source.kind === 'generated_summary'
-      ? await data.summaryArtifactDiscovery?.(registry)
-      : source.kind === 'generated_conversation'
-        ? await data.conversationArtifactDiscovery?.(registry)
-        : undefined;
-  if (signal.aborted) return unavailable;
-  const opened = await owner?.openSaved?.(source.id);
-  return signal.aborted ? unavailable : opened;
-}
-
+ * registered for this view. openSavedSummaryParent follows the same rule. */
 export async function openSavedConversationParent(
   input: {
     readonly database: SqlDatabase;
@@ -194,16 +171,4 @@ function daily(id: string, serialized: string, identityKey: unknown) {
       ],
     },
   };
-}
-
-/** One read on the owning connection. */
-async function readOnce<T>(
-  database: SqlDatabase,
-  read: (tx: SqlExecutor) => Promise<T>,
-) {
-  let result!: T;
-  await database.transaction(async tx => {
-    result = await read(tx);
-  });
-  return result;
 }

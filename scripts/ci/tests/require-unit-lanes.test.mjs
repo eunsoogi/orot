@@ -17,6 +17,7 @@ function check(selected, overrides = {}) {
       SELECTION_RESULT: 'success',
       SELECTION_COMPLETE: 'true',
       UNIT_SELECTED: selected,
+      MOBILE_MODE: selected === 'true' ? 'full' : '',
       ...outcomes,
       ...overrides,
     },
@@ -27,6 +28,28 @@ test('requires every selected lane; accepts an explicit verified no-op', () => {
   assert.equal(check('true').status, 0);
   assert.equal(check('false').status, 0);
   assert.notEqual(check('false', { UNIT_PACKAGES: 'success' }).status, 0);
+});
+
+test('a selected mobile run needs its one job and proves the other shards were never started', () => {
+  const selected = {
+    MOBILE_MODE: 'selected',
+    MOBILE_SHARD_2: 'skipped',
+    MOBILE_SHARD_3: 'skipped',
+  };
+  assert.equal(check('true', selected).status, 0);
+  for (const result of ['failure', 'skipped', 'cancelled', ''])
+    for (const lane of ['MOBILE_SHARD_1', 'UNIT_PACKAGES'])
+      assert.notEqual(
+        check('true', { ...selected, [lane]: result }).status,
+        0,
+        `${lane} ${result}`,
+      );
+  for (const result of ['failure', 'cancelled', 'success', ''])
+    assert.notEqual(check('true', { ...selected, MOBILE_SHARD_2: result }).status, 0, result);
+  // Skipped shards without a selected plan are lost shards.
+  assert.notEqual(check('true', { ...selected, MOBILE_MODE: 'full' }).status, 0);
+  for (const mode of ['', 'partial'])
+    assert.notEqual(check('true', { MOBILE_MODE: mode }).status, 0, mode);
 });
 
 test('rejects failed selection, missing selection signals, and incomplete lane evidence', () => {

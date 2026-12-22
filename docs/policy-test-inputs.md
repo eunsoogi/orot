@@ -228,6 +228,14 @@
 | `scripts/ci/tests/mobile-change-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-direct-reader-inventory.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-jest-discovery.test.mjs` | `always` |
+| `scripts/ci/tests/mobile-selection-commands.test.mjs` | `always` |
+| `scripts/ci/tests/mobile-selection-evidence.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-history.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-inputs.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-plan.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-qualification.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-recovery.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-workflow.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-shadow-compare.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-shadow-selector.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-test-map-collector.test.mjs` | `apps/browserslist`, `apps/mobile/browserslist` |
