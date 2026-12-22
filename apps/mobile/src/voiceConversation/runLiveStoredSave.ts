@@ -15,6 +15,7 @@ import {
   liveGeneratedTargets,
   type LiveConversation,
 } from './liveGeneratedTargets';
+import type { LiveCallSaves } from './liveCallSaves';
 import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { bindLiveSaveConfirmation } from './liveSaveConfirmation';
 
@@ -31,13 +32,19 @@ export type LiveStoredSaveResult = Readonly<{
 }>;
 
 /** The stored original this tool can save, from the displayed conversation
- * alone. The model's arguments never choose it. */
-function storedOriginal(toolId: string, observer: RagConversationObserver) {
+ * alone. The model's arguments never choose it. Once the assistant has spoken,
+ * "this answer" means that speech, so an older stored answer is not a target. */
+function storedOriginal(
+  toolId: string,
+  observer: RagConversationObserver,
+  assistantSpoke: boolean,
+) {
   const { reportBookmark: report, archivedAnswerMemoryTarget: archived } =
     observer;
   const daily = report?.kind === 'daily-report';
   switch (toolId) {
     case ids.answer:
+      if (assistantSpoke) return;
       return archived === undefined
         ? observer.retainedHistory?.at(-1)?.id
         : archived?.id;
@@ -67,10 +74,10 @@ export async function runLiveStoredSave(input: {
   readonly confirm?: typeof confirmHistorySave;
   readonly conversation?: LiveConversation;
   readonly protectedDataAvailable: () => Promise<boolean>;
-  /** Originals of this call whose write has no receipt. Never write again. */
-  readonly uncertain: Set<string>;
+  readonly saves: LiveCallSaves;
 }): Promise<LiveStoredSaveResult> {
-  const { graph, conversation, confirm, uncertain } = input;
+  const { graph, conversation, confirm, saves } = input;
+  const { uncertain } = saves;
   const { call, data } = input.save;
   const { workflow, signal } = graph;
   const settled = (outcome: LiveSaveOutcome) =>
@@ -116,7 +123,7 @@ export async function runLiveStoredSave(input: {
       approval.current,
     );
     const { observer } = targets;
-    const id = storedOriginal(call.name, observer);
+    const id = storedOriginal(call.name, observer, saves.assistantSpoke());
     if (!id)
       return settled(approval.current() ? 'nothing_to_save' : 'not_saved');
     original = JSON.stringify([call.name, id]);

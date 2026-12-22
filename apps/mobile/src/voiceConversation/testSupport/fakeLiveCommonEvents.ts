@@ -58,6 +58,25 @@ export function emitFakeLiveReadyBatch(
   );
 }
 
+/** The assistant's first audio of an answer; native reports it in every app state. */
+export function emitFakeLiveSpeech(callId: string) {
+  DeviceEventEmitter.emit('VoiceRealtimeState', { callId, phase: 'speaking' });
+}
+
+/** One live caption line. Native sends these only while the app is in front. */
+export function emitFakeLiveCaption(
+  callId: string,
+  role: 'user' | 'assistant',
+  text: string,
+) {
+  DeviceEventEmitter.emit('VoiceRealtimeTranscript', {
+    callId,
+    itemId: role + '-line',
+    role,
+    text,
+  });
+}
+
 /** Delivers native's activation witness for one specific synthetic call. */
 export function emitFakeLiveSystemCall(callId: string, active: boolean) {
   DeviceEventEmitter.emit('VoiceRealtimeSystemCall', { callId, active });

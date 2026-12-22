@@ -8,6 +8,7 @@ import {
   type LiveStoredSaveResult,
 } from './runLiveStoredSave';
 import type { LiveConversation } from './liveGeneratedTargets';
+import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from '../ragConversation/task';
@@ -112,7 +113,7 @@ export function liveCommonConversationRun(
       subscribedPort = port;
       const attachOwner = {};
       active = attachOwner;
-      const uncertain = new Set<string>();
+      const saves = observeLiveCallSaves(callId);
       let sessionId: string | undefined;
       const start = (turn: LiveCommonTurn, admitted?: () => void) => {
         if (
@@ -182,7 +183,7 @@ export function liveCommonConversationRun(
                 confirm,
                 conversation,
                 protectedDataAvailable,
-                uncertain,
+                saves,
               })
             : await runLiveConversationTurn(
                 graph,
@@ -241,7 +242,7 @@ export function liveCommonConversationRun(
           () => complete(false),
         );
       };
-      fromNative = port.subscribe(callId, start);
+      fromNative = saves.closeWith(port.subscribe(callId, start));
     },
   };
 }
