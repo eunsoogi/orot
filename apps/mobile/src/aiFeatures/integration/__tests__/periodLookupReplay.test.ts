@@ -1,6 +1,5 @@
 import { conversationToolDefinitionsForProvider } from '../../../../../../packages/agent-runtime/src/multiAgent/guidedSchema';
 import { appDataReads } from '../../../conversationTools/appDataReads';
-import { healthContextToolDescription } from '../../../conversationTools/healthContextToolDefinition';
 import { restoreConversationTask } from '../../../ragConversation/conversationTaskVersions';
 import { continuationInput } from '../../../storage/conversationWorkflowContinuationIdentity';
 import { conversationWorkflowEvidenceCache } from '../conversationWorkflowEvidenceCache';
@@ -9,17 +8,18 @@ import { restoreColdRagConversationFactory } from '../restoreColdRagConversation
 import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
 import { noIO } from '../testSupport/conversationToolOfferRequests';
 
-// Captured from the task and actual retained declaration at d01f109752.
+// The tasks of d01f109752 with the one short health description that every
+// version now shares, captured when that description was introduced.
 // A change to today's factory must not silently change both sides of the test.
 const saved: Readonly<Record<string, string>> = {
-  '75': 'da2a19434388ec8f',
-  '76': 'fe15fc0e4accfd22',
-  '84': 'ca2afe0aaecad266',
-  '85': 'e58cd39dfef4d851',
-  '86': 'f5460247ae8b5ab3',
-  '87': 'f2d93024686a26c8',
-  '88': 'e4f7d88c2b7495c0',
-  '89': 'cba7b54fa5d3504b',
+  '75': '85c03d42c398de46',
+  '76': '3a8c3dc7c4778de3',
+  '84': '6081c88bd97a448f',
+  '85': '22f652f83bae17f4',
+  '86': 'c1533bb04576df6c',
+  '87': 'dd8c26c3e9ee8087',
+  '88': '471512d7931a0c6b',
+  '89': 'baa1b744815bde0',
 };
 
 test.each([...Object.keys(saved), '86p1', '87p1', '88p1', '89p1'])(
@@ -37,22 +37,12 @@ test.each([...Object.keys(saved), '86p1', '87p1', '88p1', '89p1'])(
     const health = f.options.tools.find(
       tool => tool.id === appDataReads.health,
     )!;
-    // Rebuild the stored identity from the original flat input and description,
-    // independently of the current task's tool selection and wrappers.
-    const tools = f.options.tools.map(tool =>
-      tool === health && (shared || historical)
-        ? {
-            ...tool,
-            description: healthContextToolDescription('rag', 'duration'),
-          }
-        : tool,
-    );
     const invocation = f.descriptor.reconstruction.invocation as Record<
       string,
       unknown
     >;
     invocation.task = JSON.parse(JSON.stringify(task));
-    f.descriptor.exactInput = continuationInput({ ...f.options, tools, task });
+    f.descriptor.exactInput = continuationInput({ ...f.options, task });
     const restored = await restoreColdRagConversationFactory({
       descriptor: f.descriptor,
       dependencies: f.dependencies,

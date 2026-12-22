@@ -1,7 +1,7 @@
 import { statementSaveDeclaration } from '../../conversationTools/statementSaveDeclarations';
 import { mixedAuthoredNote } from '../../memory/authoredNoteMemory';
 import {
-  authoredMemoryToolDescription,
+  authoredMemoryInputSchema,
   authoredMemoryToolParser,
 } from './conversationAuthoredMemoryToolDescription';
 import type { StandingAuthoredMemoryApproval } from '../../storage/standingAuthoredMemoryApproval';
@@ -124,12 +124,12 @@ export function conversationAuthoredMemoryAction(input: {
     id: actionId,
     version: actionVersion,
     completion: 'host_terminal',
-    description: authoredMemoryToolDescription(
+    description: declared.description,
+    inputSchema: authoredMemoryInputSchema(
       Boolean(standing),
       input.generalStanding === true,
       Boolean(mixedNote),
     ),
-    inputSchema: declared.inputSchema,
     parseInput: parse,
     async authorize(value, signal, operation) {
       if (

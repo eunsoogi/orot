@@ -133,7 +133,6 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   readonly proveStagedRepeatedRead?: (batch: EvidenceBatch) => string | undefined;
   readonly portableFinalEmbedsCitationIds?: true;
   readonly prepareStagedInitialLocalRead?: true;
-  readonly nativeToolDescriptions?: Readonly<Partial<Record<string, string>>>;
   readonly preferStructuredStagedFinal?: true | 'final_and_correction';
   readonly finalResultPartition?: {
     readonly by: 'source_kind';

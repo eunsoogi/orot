@@ -1,4 +1,8 @@
-import { parseArtifactView, artifactViewBatch } from './artifactViewBuilder';
+import {
+  parseArtifactView,
+  viewParameter,
+  artifactViewBatch,
+} from './artifactViewBuilder';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -29,14 +33,14 @@ export function withNextAppointmentView(
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=next_appointment to request the currently selected next appointment from At a Glance. Unavailable does not mean no appointment exists.',
     inputSchema: {
       ...querySchema,
       properties: {
         query: { type: 'string', minLength: 1, maxLength: 1000 },
-        view: { type: 'string', enum: ['health_overview', view] },
+        view: viewParameter(
+          ['health_overview', view],
+          'Use view=next_appointment to request the currently selected next appointment from At a Glance. Unavailable does not mean no appointment exists.',
+        ),
       },
     },
     parseInput,

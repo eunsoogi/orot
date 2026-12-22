@@ -148,18 +148,21 @@ describe('a synthetic declaration set', () => {
       kind: 'read',
       requires: ['tool-calling-model'],
       group: 'health',
+      description: 'A synthetic tool.',
     },
     web: {
       id: 'synthetic-web',
       kind: 'read',
       requires: ['tool-calling-model', 'search-consent'],
       group: 'search',
+      description: 'A synthetic tool.',
     },
     answer: {
       id: 'synthetic-answer',
       kind: 'action',
       requires: ['tool-calling-model'],
       group: 'save',
+      description: 'A synthetic tool.',
     },
   } as const satisfies ConversationToolDeclarations;
   const catalogFor = (

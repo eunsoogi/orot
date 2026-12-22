@@ -5,11 +5,6 @@ import type {
 import { appDataReads } from '../conversationTools/appDataReads';
 import { isObject } from './taskHistory';
 
-export const overviewConsultedHealthDescription = {
-  [appDataReads.health]:
-    'Read current imported health across its available history. Choose relevant topics and summary, weekly, or daily detail. The application resolves the available period. Do not provide a period or extra operations.',
-};
-
 /** The fixed unperiodized Overview request already owns its complete local
  * available window. Do not ask the SDK to invent bounds or computed queries.
  * Reject such arguments rather than erase them or widen an authored read. */
@@ -41,7 +36,6 @@ export function bindOverviewConsultedHealthRead({
     return;
   const narrowed: EvidenceSearchTool = {
     ...tool,
-    description: overviewConsultedHealthDescription[appDataReads.health],
     // Common LangChain validates the normalized topics/detail again before
     // dispatch. The original parser and reader still own scope and defaults.
     inputSchema: {

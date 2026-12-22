@@ -1,5 +1,6 @@
 import {
   parseArtifactView,
+  viewParameter,
   artifactViewCoverage,
   generatedArtifactViewReference,
   rejectsGeneratedArtifactViewRequest,
@@ -63,14 +64,14 @@ export function withOverviewDailyReportView(input: {
   );
   return {
     ...base,
-    description:
-      base.description +
-      ' Use view=overview_daily_report for the current saved Daily Report shown on Overview. No older substitute when unavailable.',
     inputSchema: {
       ...base.inputSchema,
       properties: {
         ...properties,
-        view: { type: 'string', enum: [view] },
+        view: viewParameter(
+          [view],
+          'Use view=overview_daily_report for the current saved Daily Report shown on Overview. No older substitute when unavailable.',
+        ),
       },
     },
     parseInput,

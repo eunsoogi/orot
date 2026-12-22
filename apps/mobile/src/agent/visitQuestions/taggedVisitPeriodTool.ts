@@ -1,5 +1,4 @@
 import { periodChoice } from '../../conversationTools/guidedHealthPeriod';
-import { healthContextToolDescription } from '../../conversationTools/healthContextToolDefinition';
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { healthNumericObjectToolSchema } from '../../healthEvidence/healthContext/numericRequest';
@@ -133,9 +132,6 @@ export function taggedVisitPeriodTool(
     ...tool,
     // The native integer guide cannot express the shared parser's positive bound implicitly.
     nativeToolIntegerMinimum: true,
-    description:
-      healthContextToolDescription('visit', 'tagged') +
-      ' Supply complete ISO instants with Z or a numeric UTC offset; date-only bounds are not accepted.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,

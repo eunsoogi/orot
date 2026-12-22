@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   addProviderJsonEvidence,
@@ -34,15 +35,15 @@ export function createArtifactSourceTool(
   data: AiFeatureLocalData,
   registry: LocalEvidenceReferenceRegistry,
 ): EvidenceSearchTool {
+  const id =
+    kind === 'personal_record'
+      ? appDataReads.personalSource
+      : appDataReads.memorySource;
   return {
-    id:
-      kind === 'personal_record'
-        ? appDataReads.personalSource
-        : appDataReads.memorySource,
+    id,
     sourceKind: kind,
     execution: 'local_read_only',
-    description:
-      'Follow a source evidenceId disclosed by a saved AI result. The original source is revalidated before it is returned.',
+    description: conversationToolDescriptions[id],
     inputSchema: {
       type: 'object',
       additionalProperties: false,

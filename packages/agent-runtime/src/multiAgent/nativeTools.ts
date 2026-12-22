@@ -86,16 +86,7 @@ export function withNativeTools<TResult>(
             : required
               ? { toolChoice: 'required' as const }
               : {}),
-          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities).map(
-            (definition) => {
-              const descriptions = context.options.task.nativeToolDescriptions;
-              const description =
-                descriptions && Object.hasOwn(descriptions, definition.name)
-                  ? descriptions[definition.name]
-                  : undefined;
-              return description ? { ...definition, description } : definition;
-            },
-          ),
+          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities),
         }
       : {}),
   };

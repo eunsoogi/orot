@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../../conversationTools/conversationToolDeclarations';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
@@ -102,14 +103,10 @@ test.each(appleVisitPeriodCases)(
       const nativeTool = serializeAppleRequest(first).nativeTools.find(
         tool => tool.name === 'local-health-context',
       );
-      expect(nativeTool?.description).toContain(
-        'Never send days or window at the top level.',
-      );
-      expect(nativeTool?.description).toContain(
-        'period {mode:"relative",days:7}',
-      );
-      expect(nativeTool?.description).not.toContain(
-        'Specify positive calendar days or an explicit window',
+      // The period grammar lives in the parameters, not in a description of
+      // this route's own.
+      expect(nativeTool?.description).toBe(
+        conversationToolDescriptions['local-health-context'],
       );
       const parameters = nativeTool?.parameters;
       if (parameters?.kind !== 'object')

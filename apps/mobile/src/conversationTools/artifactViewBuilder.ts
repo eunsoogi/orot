@@ -5,11 +5,32 @@ import type {
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
-import type { JsonValue } from '@orot/model-runtime';
+import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type {
   EvidenceSourceDocument,
   EvidenceSourceReadResult,
 } from '../aiFeatures/integration/evidenceSourceDocument';
+
+/** The `view` choices this request adds to a tool, and what they return. The
+ * tool keeps its shared description. */
+export function viewParameter(
+  views: readonly JsonValue[],
+  meaning: string,
+  prior?: JsonValue,
+): JsonObject {
+  const earlier =
+    prior &&
+    typeof prior === 'object' &&
+    'description' in prior &&
+    typeof prior.description === 'string'
+      ? prior.description + ' '
+      : '';
+  return {
+    type: 'string',
+    enum: [...views],
+    description: earlier + meaning,
+  };
+}
 
 /** Shape an explicit read-only tool view; the caller still owns admission, reads and registration. */
 export function parseArtifactView(

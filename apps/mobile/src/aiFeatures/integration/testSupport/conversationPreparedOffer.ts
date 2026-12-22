@@ -1,3 +1,4 @@
+import { idsOfSharedTools } from '../../../conversationTools/testSupport/sharedDescriptions';
 import { withNativeTools } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeTools';
 import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
 import {
@@ -201,8 +202,8 @@ export async function prepareTextOffer(request: TextOfferInput) {
       nativeHealthSchema: first.tools?.find(
         tool => tool.name === conversationToolIds.health,
       )?.inputSchema,
-      nativeIds: first.tools?.map(tool => tool.name) ?? [],
-      ids: [...options.tools, ...actions, ...declared].map(tool => tool.id),
+      nativeIds: idsOfSharedTools(first.tools ?? []),
+      ids: idsOfSharedTools([...options.tools, ...actions, ...declared]),
       /** What the request has something to act on, reads first. */
       bound: [...options.tools, ...actions].map(tool => tool.id),
       /** What every other listed tool answers without running anything. */

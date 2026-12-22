@@ -1,6 +1,6 @@
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
-import { artifactViewCoverage } from './artifactViewBuilder';
+import { artifactViewCoverage, viewParameter } from './artifactViewBuilder';
 import { appDataReads } from './appDataReads';
 import type { ConversationToolPreparationOwner } from './conversationToolContext';
 import {
@@ -121,12 +121,15 @@ export function withOverviewHeartRateView(
   };
   return {
     ...base,
-    description:
-      base.description +
-      ' With window.heartRate, view=overview_heart_rate reads the configured Overview daily mean inside the window, the only source of workout heart rate. view=overview_heart_rate_comparison with ordinary_average reads its Recent Changes; the window must span both weeks through the start of tomorrow.',
     inputSchema: {
       ...base.inputSchema,
-      properties: { ...properties, view: { type: 'string', enum: views } },
+      properties: {
+        ...properties,
+        view: viewParameter(
+          views,
+          'With window.heartRate, view=overview_heart_rate reads the configured Overview daily mean inside the window, the only source of workout heart rate. view=overview_heart_rate_comparison with ordinary_average reads its Recent Changes; the window must span both weeks through the start of tomorrow.',
+        ),
+      },
     },
     parseInput,
     async search(request) {

@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { createDirectVisitToolSeed } from './directVisitToolSeed';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { visitQuestionToolOffer } from './visitToolOffer';
@@ -119,8 +120,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
     execution: 'local_read_only',
     ...localQueryDefinition(sourceKind),
     ...(documentsOnly && {
-      description:
-        'Browse imported medical documents by topic or title. Only confirmed exam dates establish timing. Keep undated excerpts separate from trends.',
+      description: conversationToolDescriptions[appDataReads.documents],
     }),
     async search(request, runtime) {
       seed.clearKnownRepeat();

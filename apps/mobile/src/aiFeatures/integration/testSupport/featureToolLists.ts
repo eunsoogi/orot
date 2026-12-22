@@ -1,3 +1,4 @@
+import { idsOfSharedTools } from '../../../conversationTools/testSupport/sharedDescriptions';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { createVisitQuestionEvidenceAliases } from '../../../agent/visitQuestions/evidenceAliases';
 import { createVisitQuestionEvidenceSearchTools } from '../../../agent/visitQuestions/evidenceTools';
@@ -35,7 +36,7 @@ interface ListedFor {
 const listed = (step: {
   readonly tools: readonly { readonly id: string }[];
   readonly declaredResultTools?: readonly DeclaredResultTool[];
-}) => [...step.tools, ...(step.declaredResultTools ?? [])].map(tool => tool.id);
+}) => idsOfSharedTools([...step.tools, ...(step.declaredResultTools ?? [])]);
 
 const recording = (
   feature: 'recording-candidates' | 'recording-recap',
@@ -123,10 +124,12 @@ export const featureToolLists: Record<
   'voice call with v5 consent': async () =>
     voice(liveRequests['voice v5 call without search consent']),
   'Daily Summary': async ({ toolCalling = true, remote: cloud = false } = {}) =>
-    offerDailyReportTools({
-      toolCalling,
-      remoteProcessing: cloud,
-    }).definitions.map(tool => tool.name),
+    idsOfSharedTools(
+      offerDailyReportTools({
+        toolCalling,
+        remoteProcessing: cloud,
+      }).definitions,
+    ),
   'Visit Questions': async ({ toolCalling = true } = {}) =>
     listed(
       visitToolOptions(

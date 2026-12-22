@@ -1,3 +1,4 @@
+import { conversationToolDescriptions } from '../../conversationTools/conversationToolDeclarations';
 import { nativeToolParameterSchema } from '@orot/agent-runtime';
 import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
@@ -158,61 +159,55 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
     {
       id: appDataReads.health,
       name: appDataReads.health,
-      description: health.description,
+      description: conversationToolDescriptions[appDataReads.health],
       inputSchema: health.inputSchema,
     },
     {
       id: appDataReads.personal,
       name: appDataReads.personal,
-      description: personal.description,
+      description: conversationToolDescriptions[appDataReads.personal],
       inputSchema: personal.inputSchema,
     },
     {
       id: appDataReads.memory,
       name: appDataReads.memory,
-      description: memory.description,
+      description: conversationToolDescriptions[appDataReads.memory],
       inputSchema: memory.inputSchema,
     },
     {
       id: appDataReads.documents,
       name: appDataReads.documents,
-      description:
-        'Browse imported medical documents by topic or title. Only confirmed exam dates establish timing. Keep undated excerpts separate from trends.',
+      description: conversationToolDescriptions[appDataReads.documents],
       inputSchema: personal.inputSchema,
     },
     {
       id: appDataReads.generated,
       name: appDataReads.generated,
-      description:
-        'Find previously saved AI summaries, daily reports, or disease possibilities. These are historical generated interpretations, not verified medical facts.',
+      description: conversationToolDescriptions[appDataReads.generated],
       inputSchema: pagedArtifactQuerySchema(),
     },
     {
       id: appDataReads.conversation,
       name: appDataReads.conversation,
-      description:
-        'Find previously saved conversation answers for the report day. These are historical AI answers, not independent clinical facts.',
+      description: conversationToolDescriptions[appDataReads.conversation],
       inputSchema: pagedArtifactQuerySchema(),
     },
     {
       id: appDataReads.research,
       name: appDataReads.research,
-      description:
-        'Find previously saved local research records for the report day. No live web or literature search is performed.',
+      description: conversationToolDescriptions[appDataReads.research],
       inputSchema: pagedArtifactQuerySchema(),
     },
     {
       id: appDataReads.personalSource,
       name: appDataReads.personalSource,
-      description:
-        'Follow a source evidenceId disclosed by a saved AI result. The original source is revalidated before it is returned.',
+      description: conversationToolDescriptions[appDataReads.personalSource],
       inputSchema: artifactSourceSchema(),
     },
     {
       id: appDataReads.memorySource,
       name: appDataReads.memorySource,
-      description:
-        'Follow a source evidenceId disclosed by a saved AI result. The original reviewed memory is revalidated before it is returned.',
+      description: conversationToolDescriptions[appDataReads.memorySource],
       inputSchema: artifactSourceSchema(),
     },
   ];

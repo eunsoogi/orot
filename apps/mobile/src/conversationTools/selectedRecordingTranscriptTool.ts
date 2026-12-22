@@ -1,3 +1,5 @@
+import { plainQuerySchema } from './evidenceSearchQuery';
+import { conversationToolDescriptions } from './conversationToolDeclarations';
 import { conversationToolIds } from './conversationToolDeclarations';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
@@ -103,7 +105,19 @@ export function createSelectedRecordingTranscriptTool(
   return {
     ...tool,
     description:
-      'Search current transcript excerpts of the one saved recording the user selected for this Conversation turn. Return cited excerpts only. Do not guess the recording or claim complete coverage.',
+      conversationToolDescriptions['local-saved-recording-transcript'],
+    inputSchema: {
+      ...plainQuerySchema,
+      properties: {
+        query: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 1000,
+          description:
+            'What to find in the one recording the user attached to this question.',
+        },
+      },
+    },
     async search(request, runtime) {
       if (
         request.signal.aborted ||

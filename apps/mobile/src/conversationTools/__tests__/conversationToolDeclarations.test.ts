@@ -88,12 +88,14 @@ test('adding a declaration adds its row and Live policy entry', () => {
       kind: 'read',
       requires: [],
       group: 'memory',
+      description: 'A synthetic tool.',
     },
     syntheticWrite: {
       id: 'synthetic-write',
       kind: 'action',
       requires: ['search-consent'],
       group: 'save',
+      description: 'A synthetic tool.',
     },
   });
   const memory = added.catalog.groups.find(group => group.group === 'memory');
@@ -122,6 +124,7 @@ test('adding a declaration adds its row and Live policy entry', () => {
         kind: 'read',
         requires: [],
         group: 'memory',
+        description: 'A synthetic tool.',
       },
     }).missing,
   ).toEqual([

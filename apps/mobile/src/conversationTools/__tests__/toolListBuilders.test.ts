@@ -49,3 +49,26 @@ test('no module gives a reader an ID that the shared list does not declare', () 
     .filter(id => !declared.has(id));
   expect([...new Set(own)]).toEqual(temporaryException);
 });
+
+// `sharedToolList.test.ts` compares the descriptions of every built list. This
+// one also fails for a module that no list in the tests reaches.
+test('no module writes a second description of a shared tool', () => {
+  const second = maintainedSourceFiles(source)
+    .filter(file => !relative(source, file).includes('testSupport'))
+    .filter(file => {
+      const code = readFileSync(file, 'utf8');
+      return (
+        // A reader states its description beside its execution kind.
+        /execution: '(?:local|external)_read_only',\s*description:\s*['"`(]/u.test(
+          code,
+        ) ||
+        // A wrapper extends the description of the tool it wraps.
+        (code.includes('EvidenceSearchTool') &&
+          /\bdescription:\s*\w+(?:\.\w+)*\.description\s*\+/u.test(code)) ||
+        // A table of texts by tool ID.
+        /'(?:local|artifact|remember|save)-[a-z-]+':\s*['"`]\w+ /u.test(code)
+      );
+    })
+    .map(file => relative(source, file));
+  expect(second).toEqual(['agent/visitQuestions/conversationEvidenceTool.ts']);
+});

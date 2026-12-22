@@ -1,3 +1,4 @@
+import { idsOfSharedTools } from '../../../conversationTools/testSupport/sharedDescriptions';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
@@ -109,7 +110,7 @@ export function voiceOfferSnapshot({
     beforeRead: noIO,
   });
   return {
-    registered: registered.map(tool => tool.name),
+    registered: idsOfSharedTools(registered),
     bound: bound?.tools.map(tool => tool.id),
   };
 }
