@@ -64,6 +64,9 @@ export function describeConversationToolRequest(input: {
   readonly observer?: RequestObserver;
   readonly selected?: SelectedModel;
   readonly readTargets?: ReadTargets;
+  /** Saved recordings can be looked up by what the user says. A picked
+   * recording already answers the request, and a shortcut names none. */
+  readonly savedRecordings?: boolean;
   readonly saveTargets?: Partial<Record<ConversationSaveTargetFact, unknown>>;
   /** The request asks only for medical literature. */
   readonly literatureOnly?: boolean;
@@ -73,13 +76,15 @@ export function describeConversationToolRequest(input: {
   const own =
     observer?.inputOrigin === 'composer' &&
     !observer.selectedRecordingTranscript;
-  const composer = observer?.inputOrigin === 'composer';
   const facts: Partial<Record<ConversationRequestContent, unknown>> = {
     ...input.saveTargets,
     'finalized-user-request': true,
     'user-authored-request': own,
     'recording-in-request':
-      !input.literatureOnly && composer && observer.recordingClarification,
+      input.savedRecordings &&
+      !input.literatureOnly &&
+      observer?.inputOrigin !== 'shortcut' &&
+      !observer?.selectedRecordingTranscript,
   };
   return {
     feature: 'conversation',
