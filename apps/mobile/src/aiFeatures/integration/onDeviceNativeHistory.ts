@@ -1,6 +1,5 @@
 import {
   conversationSummaryFits,
-  estimatedMessagesTokens,
   nativeConversationSummaryFits,
   nativeTokenMeter,
   type ConversationContextPorts,
@@ -11,6 +10,7 @@ import type {
   ContextTokenPiece,
   LanguageModelProvider,
 } from '@orot/model-runtime';
+import { utf8ByteLength } from './evidenceUtils';
 import {
   fitsRemoteConversationHistory,
   type onDeviceConversationHistory,
@@ -34,6 +34,15 @@ function historyPieces({
       text: JSON.stringify({ question, answer }),
     })),
   ];
+}
+
+/** Most tokens the on-device tokenizer uses for ordinary conversation text.
+ * Measured on the host: one per digit, 0.6 per character of Korean prose, less
+ * than one per other ASCII character. The shared estimate charges Hangul three.
+ * Letters outside ASCII and Hangul syllables keep their UTF-8 byte cost. */
+function proseTokenCeiling(text: string) {
+  const other = text.replace(/[ -~가-힣]/g, '');
+  return text.length - other.length + utf8ByteLength(other);
 }
 
 /**
@@ -60,19 +69,13 @@ export function onDeviceNativeHistoryPorts(
   return {
     async fits(context) {
       // A model count takes the model away from the open conversation, whose
-      // next answer then rereads everything. Tables of digits can cost more than
-      // the estimate but never more than one token per character, so history that
-      // fits by known counts plus the larger of the two needs no new count.
+      // next answer then rereads everything. History that fits by known counts
+      // plus a ceiling for the rest needs no new count.
       const pieces = historyPieces(context);
       const known = meter.known(pieces);
       const upper = pieces.reduce(
         (total, { text }, index) =>
-          total +
-          (known[index] ??
-            Math.max(
-              text.length,
-              estimatedMessagesTokens([{ role: 'user', content: text }]),
-            )),
+          total + (known[index] ?? proseTokenCeiling(text)),
         0,
       );
       if (upper <= local.budget) return true;
