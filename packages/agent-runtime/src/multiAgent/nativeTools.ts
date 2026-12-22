@@ -19,6 +19,7 @@ import {
   rejectNativeToolSelection,
 } from './nativeToolAdmissionDiagnostic';
 import { correctNativeRead } from './nativeReadCorrection';
+import { parsedToolInput, selectNativeCall } from './nativeReadSelection';
 import { hasToolCallIdentity, toolPromptMessages } from './nativeToolMessages';
 import { scopedToolOffers } from './scopedToolOffers';
 export {
@@ -99,25 +100,23 @@ export async function consumeNativeToolCall<TResult>(
   suppressOpening = false,
   originalRequest?: LanguageModelRequest,
   matchesScope?: (input: JsonObject) => boolean,
+  /** The adapter already refused these arguments against the offered schema. */
+  schemaRejected = false,
 ): Promise<Partial<WorkflowState> | undefined> {
   if (!response.toolCalls.length) return undefined;
-  const call = response.toolCalls[0];
-  const action = call && context.options.actions?.find((value) => value.id === call.name);
-  const tool =
-    call &&
-    (availableEvidenceTools(context.options, state).find((value) => value.id === call.name) ??
-      action);
   const requiredKind = missingNativeEvidenceKind(context);
-  let input;
-  try {
-    input = tool?.parseInput(call?.arguments);
-  } catch {
-    input = undefined;
-  }
+  const reads = availableEvidenceTools(context.options, state);
+  // A correction answers for exactly one rejected read, so it never chooses among calls.
+  const { call, ambiguous } = matchesScope
+    ? { call: response.toolCalls[0], ambiguous: response.toolCalls.length !== 1 }
+    : selectNativeCall(response, reads, requiredKind);
+  const action = call && context.options.actions?.find((value) => value.id === call.name);
+  const tool = call && (reads.find((value) => value.id === call.name) ?? action);
+  const input = schemaRejected ? undefined : parsedToolInput(tool, call?.arguments);
   if (
     !context.options.provider.capabilities.toolCalling ||
     response.finishReason !== 'tool_calls' ||
-    response.toolCalls.length !== 1 ||
+    ambiguous ||
     !call?.id ||
     !tool ||
     (requiredKind !== undefined && (!('sourceKind' in tool) || tool.sourceKind !== requiredKind)) ||
@@ -133,7 +132,7 @@ export async function consumeNativeToolCall<TResult>(
       tool.nativeArgumentCorrection &&
       context.options.provider.capabilities.toolCalling &&
       response.finishReason === 'tool_calls' &&
-      response.toolCalls.length === 1 &&
+      !ambiguous &&
       (requiredKind === undefined || requiredKind === tool.sourceKind) &&
       isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind)
     ) {
@@ -141,6 +140,7 @@ export async function consumeNativeToolCall<TResult>(
         context,
         state,
         response,
+        call,
         tool,
         // Re-evaluate the offer without copying private task messages or the
         // previous handoff into a correction. Auxiliary calls cannot retry.
@@ -152,7 +152,10 @@ export async function consumeNativeToolCall<TResult>(
       );
       if (correction) return correction;
     }
-    return rejectNativeToolSelection(context, response, tool, requiredKind, Boolean(input));
+    return rejectNativeToolSelection(context, response, tool, requiredKind, {
+      ambiguous,
+      parsed: Boolean(input),
+    });
   }
   if (
     state.toolCalls >= executionLimit(state.budget, 'maxToolCalls') ||
@@ -165,7 +168,10 @@ export async function consumeNativeToolCall<TResult>(
     return completeState();
   }
   if (matchesScope && !matchesScope(input)) {
-    return rejectNativeToolSelection(context, response, tool, requiredKind, false);
+    return rejectNativeToolSelection(context, response, tool, requiredKind, {
+      ambiguous,
+      parsed: false,
+    });
   }
   let modelCalls = state.modelCalls;
   context.nativeToolMessages ??= [];

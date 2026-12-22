@@ -43,12 +43,13 @@ const cases = [
   ['single object', 'recovered', 'ready', 2],
   ['null mirror', 'repeat', 'rejected_output', 2],
   ['single object', 'unknown second', 'rejected_output', 2],
-  ['array object', 'none', 'rejected_output', 1],
+  ['array object', 'recovered', 'ready', 2],
   ['extra fields', 'none', 'rejected_output', 1],
   ['omitted', 'retired source', 'refresh_required', 1],
   ['null mirror', 'replay-only overage', 'ready', 2],
   ['single object', 'selected artifact scope', 'ready', 3],
-  ['unknown array', 'none', 'rejected_output', 1],
+  ['unknown array', 'recovered', 'ready', 2],
+  ['unknown array', 'repeat', 'rejected_output', 2],
   ['empty array', 'none', 'ready', 1],
 ] as const;
 
@@ -115,7 +116,11 @@ test.each(cases)(
             async countPieces(pieces) {
               return pieces.map(piece => {
                 if (piece.kind !== 'prompt' || !('text' in piece)) return 8;
-                if (!piece.text.includes('array of exact current evidenceId'))
+                if (
+                  !/array of exact current evidenceId|Copy each evidenceId exactly/u.test(
+                    piece.text,
+                  )
+                )
                   return 8;
                 repairCounted = true;
                 preservesQuestionOffer = piece.text.includes('evidence-1');
@@ -165,12 +170,16 @@ test.each(cases)(
             (args[1] === 'response_correction' ||
               /^task_(envelope|citations)/u.test(String(args[2]))),
         );
+        const readable = shape === 'array object' || shape === 'unknown array';
         if (calls > 1) {
           expect(repairCounted).toBe(true);
           expect(preservesQuestionOffer).toBe(true);
           const scoped = behavior === 'selected artifact scope';
-          expect(replaysRejected).toBe(scoped);
-          expect(replayedUntrustedCitation).toBe(scoped);
+          // A readable citation list is a wrong answer to rewrite, so it is replayed.
+          expect(replaysRejected).toBe(scoped || readable);
+          expect(replayedUntrustedCitation).toBe(
+            scoped || shape === 'unknown array',
+          );
           const writers = tx.requests.filter(
             request => request.responseFormat?.name === 'task_response',
           );
@@ -205,7 +214,7 @@ test.each(cases)(
           expect(events).toContainEqual([
             'visit',
             'validation',
-            'task_envelope_citations',
+            readable ? 'task_citations' : 'task_envelope_citations',
           ]);
         }
         if (shape === 'extra fields') {
@@ -215,11 +224,7 @@ test.each(cases)(
             'task_envelope_fields',
           ]);
         }
-        if (
-          shape === 'array object' ||
-          shape === 'unknown array' ||
-          behavior === 'unknown second'
-        ) {
+        if (behavior === 'unknown second') {
           expect(events).toContainEqual([
             'visit',
             'validation',

@@ -2,7 +2,7 @@ import { navigationText } from '../i18n/navigation';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
-export interface NavigationPageGlassAction extends NavigationGlassAction {
+export interface PausableNavigationAction extends NavigationGlassAction {
   /** Only the group is blocked for now, so the native button keeps its look. */
   readonly paused?: boolean;
 }
@@ -15,7 +15,7 @@ export interface NavigationPageGlassAction extends NavigationGlassAction {
 export function pageActionDescriptor(
   action: NavigationRouteAction,
   groupDisabled: boolean,
-): NavigationPageGlassAction {
+): PausableNavigationAction {
   return {
     id: `page:${action.id}`,
     label: action.navigationLabel ?? action.label,
