@@ -4,10 +4,12 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import type { EvidenceReference } from '@orot/agent-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
+import { createResearchArtifactDiscovery } from '../../aiFeatures/integration/researchArtifactDiscovery';
 import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
@@ -18,6 +20,7 @@ import { selectPossibilityCandidates } from '../../generatedReports/selectPossib
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { setup } from './conversationHistoryDisplayFixture';
@@ -153,6 +156,7 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
     () => state.owner,
   );
   const summaries = createSymptomSummaryStorage(database);
+  const research = createResearchArtifactStorage(database);
   const data: AiFeatureLocalData = {
     openConversationArtifactStorage: async () => storage,
     repository: { readRecord: repository.get },
@@ -169,6 +173,8 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
         registry,
         data,
       }),
+    researchArtifactDiscovery: async () =>
+      createResearchArtifactDiscovery(research),
     summaryArtifactDiscovery: async (
       registry: LocalEvidenceReferenceRegistry,
     ) =>
@@ -185,6 +191,7 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
     repository,
     storage,
     summaries,
+    research,
     data,
     state,
     unopened,
@@ -221,7 +228,8 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
       });
       return found.id;
     },
-    async tapFirstSource(id: string, ordinal = 0) {
+    /** One cited source of a result, or `link` inside that opened source. */
+    async tapFirstSource(id: string, ordinal = 0, link?: EvidenceReference) {
       const { signal } = new AbortController();
       const target = {
         sessionId: 'selected',
@@ -231,7 +239,7 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
       };
       const opened = await archive.resolve(target, ordinal, signal);
       return opened?.kind === 'detail'
-        ? archive.read(opened.owner, opened.reference, signal)
+        ? archive.read(opened.owner, link ?? opened.reference, signal)
         : null;
     },
   };

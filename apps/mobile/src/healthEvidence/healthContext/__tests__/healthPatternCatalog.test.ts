@@ -103,11 +103,30 @@ test('only actual complete nights with bounded source references can attest a re
     { ...recorded, observationCount: 1.5 },
     { ...recorded, observationCount: 28, selectedReferenceCount: 28 },
     { ...recorded, selectedReferenceCount: 0 },
-    { ...recorded, selectedReferenceCount: 65 },
+    { ...recorded, selectedReferenceCount: 113 },
     { ...recorded, planId: first.id },
     claim(recordedSleepPlan.id),
   ])
     expect(eligibleHealthPatternPlans(summary([item]))).toEqual([]);
+});
+
+test('many records or many days never hide a comparison of up to 8 weeks', () => {
+  const eightWeeks = (item: HealthPatternAvailability) =>
+    eligibleHealthPatternPlans({
+      status: 'ready',
+      window: { ...window, fromInclusive: '2026-09-23T04:00:00Z' },
+      availability: [item],
+    });
+  for (const plan of [first, second]) {
+    const daily = claim(plan.id, 27, 28);
+    expect(eightWeeks(daily)).toEqual([plan]);
+    expect(eightWeeks({ ...daily, selectedReferenceCount: 2000 })).toEqual([
+      plan,
+    ]);
+    // Fewer sources than days cannot open every counted day.
+    expect(eightWeeks({ ...daily, selectedReferenceCount: 109 })).toEqual([]);
+    expect(eightWeeks(claim(plan.id, 28, 28))).toEqual([]);
+  }
 });
 
 test('rank is stable for shuffled witnesses and prefers balanced observed comparison', () => {

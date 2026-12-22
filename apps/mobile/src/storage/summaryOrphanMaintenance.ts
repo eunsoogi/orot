@@ -1,6 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 import { closeSummaryStatements } from './conversationSourceWithdrawals';
 import { memoryRemovedWithSource } from './memoryRemovedWithSource';
+import { keptVisitRecordSummaries } from './savedReportSourceEdits';
 import {
   completeSummaries,
   completeSummaryDeletion,
@@ -27,6 +28,11 @@ export async function settleOrphanSummaries(
   // A result that is already closed is skipped, so later openings write nothing.
   const orphans = Object.entries(records)
     .map(([kind, table]) => missing(kind, table))
+    .concat(
+      keptVisitRecordSummaries(
+        'built.record_id IN (SELECT source_id FROM source_deletion_tombstones)',
+      ),
+    )
     .join(' UNION ');
   for (const statement of closeSummaryStatements(completeSummaries(orphans)))
     await tx.execute(statement);

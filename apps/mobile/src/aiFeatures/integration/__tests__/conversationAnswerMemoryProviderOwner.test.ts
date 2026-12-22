@@ -1,9 +1,9 @@
 import {
-  conversationAnswerMemoryProviderOwner,
+  conversationSaveOwner,
   observeAnswerMemoryProviderOwner,
 } from '../conversationAnswerMemoryProviderOwner';
 
-type Args = Parameters<typeof conversationAnswerMemoryProviderOwner>;
+type Args = Parameters<typeof conversationSaveOwner>;
 const providerId = 'chatgpt-plan:synthetic';
 const modelId = 'synthetic-model';
 const selected = {
@@ -37,40 +37,40 @@ function fixture() {
   };
 }
 
-it('requires the live native plan account/model and does not absorb local-only or voice turns', () => {
+it('requires the live account and model of the selected provider and the voice turn it was captured for', () => {
   const { owner, setLive } = fixture();
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    conversationSaveOwner(selected, {
       templateProposalOwner: owner,
     }),
   ).toBe(owner);
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    conversationSaveOwner(selected, {
       templateProposalOwner: owner,
-      protectedLocalInput: true,
+      expectedVoiceSelection: { providerId, modelId: 'other-model' },
     }),
   ).toBeUndefined();
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    conversationSaveOwner(selected, {
       templateProposalOwner: owner,
       expectedVoiceSelection: { providerId, modelId },
     }),
-  ).toBeUndefined();
+  ).toBe(owner);
   expect(
-    conversationAnswerMemoryProviderOwner(
+    conversationSaveOwner(
       { ...selected, modelId: 'different-model' },
       { templateProposalOwner: owner },
     ),
   ).toBeUndefined();
   expect(
-    conversationAnswerMemoryProviderOwner(
+    conversationSaveOwner(
       { ...selected, provider: { ...selected.provider, id: 'openai-api' } },
       { templateProposalOwner: owner },
     ),
   ).toBeUndefined();
   setLive(false);
   expect(
-    conversationAnswerMemoryProviderOwner(selected, {
+    conversationSaveOwner(selected, {
       templateProposalOwner: owner,
     }),
   ).toBeUndefined();

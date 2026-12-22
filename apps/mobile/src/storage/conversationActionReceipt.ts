@@ -6,6 +6,17 @@ export interface ConversationActionIdentity {
   readonly operationKey: string;
 }
 
+/** Receipts end with their session. */
+export async function setupConversationActionReceipts(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS conversation_action_receipts ' +
+      '(request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, identity_json TEXT NOT NULL)',
+  );
+  await tx.execute(
+    'CREATE TRIGGER IF NOT EXISTS conversation_action_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM conversation_action_receipts WHERE session_id = OLD.id; END',
+  );
+}
+
 /** Bind a domain receipt to its exact invocation in the same write transaction.
  * This does not authorize replay or recover an uncertain write. Legacy receipts
  * deliberately cannot acquire a new execution identity after the fact.
@@ -23,13 +34,7 @@ export async function bindConversationActionReceipt(
 ): Promise<void> {
   if (!input.operationRunId.trim() || !input.operationKey.trim())
     throw new Error('An exact action execution identity is required.');
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS conversation_action_receipts ' +
-      '(request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, identity_json TEXT NOT NULL)',
-  );
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS conversation_action_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM conversation_action_receipts WHERE session_id = OLD.id; END',
-  );
+  await setupConversationActionReceipts(tx);
   // Do not duplicate health prose into a tombstone that outlives history deletion.
   // Current source and domain entry content are checked separately in the transaction.
   const identity = input.authoredTerminal

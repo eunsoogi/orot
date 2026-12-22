@@ -2,15 +2,9 @@ import {
   healthPatternPlanFor,
   type HealthPatternPlan,
 } from './healthPatternCatalog';
-import {
-  maximumSelectedStepPackets,
-  type readHealthPatternStepMembership,
-} from './healthPatternStepAggregate';
+import type { readHealthPatternStepMembership } from './healthPatternStepAggregate';
 import { measuredAvailability } from './healthPatternSummaryCohort';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 
 const workoutProjection = {
   'workout-active-minutes': 'activeMinutes',
@@ -39,6 +33,7 @@ export function stepWorkoutPlan(plan: HealthPatternPlan) {
 export function pairStepWorkoutDays(
   steps: Awaited<ReturnType<typeof readHealthPatternStepMembership>>,
   workouts: ReadonlyMap<string, PatternWorkoutDay>,
+  memberLimit: number,
 ) {
   const pairs = [...steps].flatMap(([date, day]) => {
     const workout = workouts.get(date);
@@ -47,9 +42,8 @@ export function pairStepWorkoutDays(
   // Count all selected detail, including median ties; neither operand may be
   // clipped to fit. The later shared result cap counts only published refs.
   return pairs.reduce((sum, pair) => sum + pair.day.packetCount, 0) <=
-    maximumSelectedStepPackets &&
-    pairs.reduce((sum, pair) => sum + pair.workout.sessions, 0) <=
-      maximumSelectedWorkoutMembers
+    memberLimit &&
+    pairs.reduce((sum, pair) => sum + pair.workout.sessions, 0) <= memberLimit
     ? pairs
     : [];
 }
@@ -61,12 +55,14 @@ export function stepWorkoutAvailability(
     stepMembership: Awaited<ReturnType<typeof readHealthPatternStepMembership>>;
     workoutDays: ReadonlyMap<string, PatternWorkoutDay>;
   },
+  memberLimit: number,
   canSelect?: (plan: HealthPatternPlan) => boolean,
 ) {
   if (!canSelect) return [];
   const pairs = pairStepWorkoutDays(
     summary.stepMembership,
     summary.workoutDays,
+    memberLimit,
   );
   return Object.keys(workoutProjection).flatMap(outcome => {
     const plan = healthPatternPlanFor(

@@ -216,7 +216,7 @@ final class RecordingExportUITests: OrotFailFastTestCase {
             // The actual completion message remains part of the production scroll content.
             FormUITestConditions.reveal(element(app, identifier), in: app, scrollID: "recording-controls-scroll")
         }
-        UITestConditions.value(element(app, identifier), equals: expected)
+        UITestConditions.value(element(app, identifier), equals: expected, rejectingLabelPrefix: "failed")
     }
 
     @MainActor

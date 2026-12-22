@@ -79,7 +79,7 @@ export async function readSavedPatternAttachment(
     saved.id !== id ||
     !saved.healthPattern ||
     saved.citations === undefined ||
-    (await savedReportAccessWithdrawn(tx, id)) ||
+    (await savedReportAccessWithdrawn(tx, id, true)) ||
     !current()
   )
     return null;

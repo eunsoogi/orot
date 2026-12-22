@@ -47,7 +47,7 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.equal(host.needs, 'selection');
   assert.equal(
     host.if,
-    "${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
+    "${{ !cancelled() && github.event_name != 'schedule' && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
   );
   assert.equal(
     unitWorkflow.jobs.selection.outputs.host_regressions,
@@ -70,7 +70,12 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.deepEqual(release.host_regressions.permissions, { contents: 'read' });
   assert.equal(release.host_regressions.if, undefined);
   assert.equal(release.host_regressions['continue-on-error'], undefined);
-  assert.deepEqual(release.publish.needs, ['verify', 'host_regressions']);
+  assert.deepEqual(release.publish.needs, [
+    'verify',
+    'host_regressions',
+    'unit_suite',
+    'ios_compile',
+  ]);
 
   const e2eHost = workflow('.github/workflows/e2e-test.yml').jobs.host_regressions;
   assert.equal(e2eHost.uses, './.github/workflows/ios-swift-host-regressions.yml');
@@ -105,6 +110,17 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   // Conversation file validation and picker lifecycle host regressions run on this Mac job.
   assert.match(runner, /scripts\/tests\/ConversationFileValidationHostRegression\.swift/);
   assert.match(runner, /scripts\/tests\/ConversationFilePickerHostRegression\.swift/);
+  // Navigation action tone, shape and disabled appearance run on this Mac job.
+  assert.match(runner, /scripts\/tests\/navigation-action-appearance-host\.sh/);
+  const actionHost = readFileSync('scripts/tests/navigation-action-appearance-host.sh', 'utf8');
+  for (const [suite, product] of [
+    ['NavigationActionToneHostRegression', 'navigation-action-tone'],
+    ['NavigationPageIconShapeHostRegression', 'navigation-page-icon-shape'],
+    ['NavigationDisabledActionHostRegression', 'navigation-disabled-action'],
+  ]) {
+    assert.ok(actionHost.includes(`scripts/tests/${suite}.swift`), `Host must compile ${suite}`);
+    assert.ok(actionHost.includes(`\n"$orot_test_root/${product}"\n`), `Host must run ${product}`);
+  }
   // Recording export copies run here; protected-file cases skip only through the shared guard.
   assert.match(runner, /scripts\/tests\/recording-export-files-host\.sh/);
   assert.match(

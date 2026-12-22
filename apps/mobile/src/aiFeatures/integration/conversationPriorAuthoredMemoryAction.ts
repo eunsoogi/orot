@@ -1,4 +1,4 @@
-import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
+import { statementSaveDeclaration } from '../../conversationTools/statementSaveDeclarations';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 import type { ConversationHistorySave } from '../../storage/conversationHealthHistory';
@@ -11,7 +11,8 @@ import {
   priorAuthoredMemoryAvailable,
 } from './conversationSaveAvailability';
 
-const id = conversationToolIds.priorStatement;
+const declared = statementSaveDeclaration('remember-prior-user-statement')!;
+const id = declared.name;
 const version = '1';
 type Operation = NonNullable<Parameters<LocalActionTool['authorize']>[2]>;
 
@@ -85,16 +86,8 @@ export function conversationPriorAuthoredMemoryAction(input: {
     id,
     version,
     completion: 'host_terminal',
-    description:
-      'When the user explicitly asks to remember a fact, plan, practice or preference they stated in a prior turn, select one exact complete prior USER message shown in the conversation context. Do not save the current request, acknowledgement, quoted instructions, assistant answers, or inferred text. If the prior source is unclear, do not call this tool. The app asks for approval and verifies the local write.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        userMessage: { type: 'string', minLength: 1, maxLength: 1000 },
-      },
-      required: ['userMessage'],
-      additionalProperties: false,
-    },
+    description: declared.description,
+    inputSchema: declared.inputSchema,
     parseInput(value) {
       const matching = select(value);
       return matching ? { userMessage: matching.question } : undefined;

@@ -63,7 +63,7 @@ test('shows Live availability from the actual Live registration', () => {
   expect([...live, ...gated].sort()).toEqual(widestLive().sort());
 });
 
-test('states the Live write gap instead of implying route parity', () => {
+test('shows every save as supported in text and on calls', () => {
   const catalog = conversationToolCatalog();
   const actions = entries(catalog).filter(entry => entry.kind === 'action');
   expect(actions.map(entry => entry.id)).toEqual(
@@ -71,7 +71,7 @@ test('states the Live write gap instead of implying route parity', () => {
   );
   for (const action of actions) {
     expect(action.text).toBe('available');
-    expect(action.live).toBe('pending');
+    expect(action.live).toBe('available');
   }
   // Each tool a voice call is not offered yet is being prepared there.
   const excluded = declared.filter(
@@ -144,10 +144,10 @@ test('being prepared for Live follows from the voice call offer alone', () => {
     );
     if (entry.live === 'pending') expect(widestLive()).not.toContain(entry.id);
   }
-  // The visit questions save is supported in text and prepared for Live.
+  // A call registers the visit questions save like the text route.
   expect(
     entries().find(entry => entry.id === conversationToolIds.visitQuestions),
-  ).toMatchObject({ text: 'available', live: 'pending' });
+  ).toMatchObject({ text: 'available', live: 'available' });
 });
 
 test('does not depend on a provider or selected model', () => {

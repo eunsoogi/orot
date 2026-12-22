@@ -5,10 +5,7 @@ import {
   pairedPatternPressure,
   pressureSelectors,
 } from '../../healthEvidence/healthContext/healthPatternPairedPressure';
-import {
-  readSelectedPatternSleepOperand,
-  projectSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
 import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
 import {
   healthContextDays,
@@ -22,7 +19,11 @@ import {
   type ProtectedPatternOwner,
   readProtectedPatternSnapshot,
 } from './protectedPatternReadSnapshot';
-import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import {
+  buildSelectedPatternRegistry,
+  measuredRecords,
+} from './selectedPatternObservationRegistry';
+import { projectSelectedPatternSleepEvidence } from './selectedPatternSleepNightReceipt';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 export const canSelectPatternSleepPressure = (
@@ -111,26 +112,23 @@ export function createSelectedPatternSleepPressureReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, pressure, points } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
-      [
-        ...sleep.records,
-        ...points.map(({ record }) => ({
-          kind: 'health_observation' as const,
-          record,
-        })),
-      ],
-      input.signal,
+      [...sleep.records, ...measuredRecords(points)],
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternSleepOperand(
-      sleep,
+    const exposure = await projectSelectedPatternSleepEvidence({
+      database,
+      owner,
       scope,
-      references,
-    );
+      operand: sleep,
+      evidence,
+      snapshot,
+    });
     if (!exposure) return nonComparable;
     const outcome: HealthPatternSeries = {
       scope,
