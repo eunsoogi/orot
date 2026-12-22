@@ -1,7 +1,4 @@
-import {
-  registeredReadBoundary,
-  type RegisteredReadHandling,
-} from './liveRegisteredReadBoundary';
+import { registeredReadBoundary } from './liveRegisteredReadBoundary';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { LiveToolCall } from '@orot/agent-runtime';
@@ -38,7 +35,6 @@ export { canonicalLiveCommonRegistration } from './ownedLiveConversationDeclarat
 /** The registered catalog bounds reads independently of result transfer. */
 export function createLiveCommonHealthPort(input: {
   readonly native: Native;
-  readonly registeredReads?: RegisteredReadHandling;
   readonly registration: LiveCommonRegistration;
   readonly settings: Active;
   readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
@@ -100,11 +96,7 @@ export function createLiveCommonHealthPort(input: {
             (observed && owns(observed))
           )
             return;
-          const boundary = registeredReadBoundary(
-            batch.owner,
-            input.protectedDataAvailable,
-            input.registeredReads,
-          );
+          const boundary = registeredReadBoundary();
           observed = call;
           // A normal successor can arrive before the acknowledged predecessor's
           // bridge promise resolves; only explicit retirement cancels that owner.
