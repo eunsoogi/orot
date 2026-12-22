@@ -1,3 +1,4 @@
+import { questionShapeCorrection } from './questionShapeCorrection';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
 import type { DatedEvidenceOwner } from './questionDatedEvidence';
 import {
@@ -227,7 +228,7 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
           'Keep each questionText a concise Korean interrogative, preserve uncertainty and all citation and safety constraints, and return only the requested JSON.',
         ].join('\n');
       if (reason !== 'A visit question must end with a question mark.')
-        return undefined;
+        return questionShapeCorrection(reason);
       return [
         'The previous response failed local question-field validation.',
         'Rewrite the entire structured response using the same evidence and task constraints.',

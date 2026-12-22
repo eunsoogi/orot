@@ -89,6 +89,11 @@ describe('visit-question response correction', () => {
       ),
       singleSuggestionOutput('수면이 987시간 줄어든 점을 어떻게 볼까요?'),
       singleSuggestionOutput('수면 기록이 정확한지 어떻게 확인할까요?'),
+      JSON.stringify({
+        type: 'result',
+        value: { status: 'suggestions', questions: [] },
+        citations: ['evidence-1'],
+      }),
       singleSuggestionOutput(accepted),
     ]);
     const { selection, option } = selectedOption(provider, 'on-device');
@@ -99,7 +104,7 @@ describe('visit-question response correction', () => {
       providerOptions: [option],
     });
 
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(5);
     expect(result).toMatchObject({
       status: 'ready',
       questions: [{ questionText: accepted }],

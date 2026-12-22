@@ -1,10 +1,10 @@
-import type { LanguageModelMessage } from '@orot/model-runtime';
+import type { JsonObject, LanguageModelMessage } from '@orot/model-runtime';
 
 /** A metadata-only receipt has no citable item. Once the model has consumed it,
  * the metadata alone keeps its meaning; an evidence or conflict receipt is whole. */
 function settledResult(result: Extract<LanguageModelMessage, { role: 'tool' }>['result']) {
   if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
-  const { evidenceIds, conflicts, readMetadata } = result;
+  const { evidenceIds, conflicts, readMetadata } = result as JsonObject;
   return readMetadata !== undefined &&
     Array.isArray(evidenceIds) &&
     !evidenceIds.length &&
