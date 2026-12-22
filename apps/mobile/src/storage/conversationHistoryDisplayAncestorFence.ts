@@ -3,9 +3,13 @@ import { reportSourceEdited } from './savedReportSourceEdits';
 
 /** Check only negative, durable removal metadata of generated parents. There is no source body,
  * snapshot freshness, parent content, revision, or existence requirement.
- * Conversation parent edges are persisted at save and carry transitive Hide.
- * With `forNewUse`, a summary parent that was closed without a display receipt
- * counts as removed as well: the answer may be shown, but not used again. */
+ * For display, an answer with its own closing receipt stays: a parent that the
+ * person deleted or hid takes no other saved result along. Without a receipt,
+ * a removed parent still hides what an earlier build left behind.
+ * With `forNewUse`, receipts of the answer do not count, conversation parent
+ * edges carry transitive Hide, and a summary parent that was closed without a
+ * display receipt counts as removed as well: the answer may be shown, but not
+ * used again. */
 export async function suppressExplicitlyRemovedHistory(
   tx: SqlExecutor,
   ids: readonly string[],
@@ -34,6 +38,10 @@ export async function suppressExplicitlyRemovedHistory(
             })`,
     )
     .join(' OR ');
+  const kept = forNewUse
+    ? '0'
+    : reportSourceEdited('generated_conversation', 'p.root', true);
+  const hidden = forNewUse ? 's.hidden <> 0 OR ' : '';
   const { rows } = await tx.execute(
     `SELECT * FROM (WITH RECURSIVE ownership(root, artifact_id) AS (
        SELECT value, value FROM json_each(?)
@@ -42,7 +50,7 @@ export async function suppressExplicitlyRemovedHistory(
          ON e.artifact_id = p.artifact_id AND e.record_kind = 'generated_conversation'
      )
      SELECT DISTINCT p.root AS id FROM ownership p
-     WHERE EXISTS (SELECT 1 FROM conversation_artifact_sources WHERE artifact_id = p.artifact_id
+     WHERE NOT ${kept} AND (EXISTS (SELECT 1 FROM conversation_artifact_sources WHERE artifact_id = p.artifact_id
        AND ((record_kind = 'generated_summary' AND NOT ${summaryStays} AND EXISTS (
          SELECT 1 FROM conversation_invalid_summaries s WHERE s.id = record_id
        )) OR ${markers}))
@@ -51,10 +59,10 @@ export async function suppressExplicitlyRemovedHistory(
         OR EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id = p.artifact_id)
         OR EXISTS (SELECT 1 FROM conversation_artifacts a
            JOIN conversation_artifact_sessions s ON s.id = a.session_id
-           WHERE a.id = p.artifact_id AND (s.hidden <> 0 OR EXISTS (
+           WHERE a.id = p.artifact_id AND (${hidden}EXISTS (
              SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id = s.id
            )))
-     )))`,
+     ))))`,
     [JSON.stringify(ids)],
   );
   return rows.flatMap(row => (typeof row.id === 'string' ? [row.id] : []));

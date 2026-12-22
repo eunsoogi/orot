@@ -75,6 +75,14 @@ export async function exactAgentMemoryDeletionRevision(tx: SqlExecutor) {
   ).rows.map(row => row.source_id);
 }
 
+/** The same IDs for a read, which may run before the marker schema exists. */
+export async function retiredAgentMemoryIds(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'typed_deletion_markers'",
+  );
+  return new Set(rows.length ? await exactAgentMemoryDeletionRevision(tx) : []);
+}
+
 export async function writeExactAgentMemoryDeletion(
   tx: SqlExecutor,
   id: string,
