@@ -27,6 +27,7 @@ const watched = [
   'summary_period_policy',
   'conversation_invalid_summaries',
   'standalone_summary_body_receipts',
+  'saved_report_source_edits',
   'generated_summary_catalog_revisions',
   'daily_report_revisions',
   'daily_report_heads',
