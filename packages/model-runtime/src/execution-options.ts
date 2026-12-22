@@ -12,6 +12,11 @@ export interface ConversationInvocation {
   readonly aside?: true;
 }
 
+export interface LiveConversationOwner {
+  /** Drop any context kept for a live conversation. Safe to call at any time. */
+  readonly releaseConversation?: () => void;
+}
+
 /** Invocation-local steering; acceptance is not proof the successor applied the input. */
 export interface LanguageModelExecutionOptions {
   readonly signal?: AbortSignal;

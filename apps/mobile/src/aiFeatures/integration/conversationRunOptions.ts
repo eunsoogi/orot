@@ -22,8 +22,9 @@ export { modelCheckpointScope } from './conversationModelCheckpointScope';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { DefaultPublicSearchResult } from './defaultPublicSearch';
+import type { PublicSearchCharge } from './defaultPublicSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
-import { forLiveConversation } from '../../providers/liveConversation';
+import { inLiveTurn, type LiveTurn } from '../../providers/liveConversation';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
 import type * as Rag from '../../ragConversation/service';
@@ -40,12 +41,10 @@ export function conversationRunWorkflow<
   execution: T,
   current: () => Promise<boolean>,
   hasHistory: boolean,
-  search: { eager: DefaultPublicSearchResult; chargeEagerSearch: boolean },
-  session?: Parameters<typeof forLiveConversation>[1],
+  search: PublicSearchCharge & LiveTurn,
 ) {
-  const provider = forLiveConversation(execution.provider, session);
   return {
-    ...guardHistory({ ...execution, provider }, current, hasHistory),
+    ...guardHistory(inLiveTurn(execution, search), current, hasHistory),
     execution: {
       ...execution.execution,
       budget: budgetAfterPublicSearch(

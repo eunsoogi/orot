@@ -47,6 +47,10 @@ export const REMOTE_LOOKUP_ANSWER_WATCHDOG: LookupAnswerWatchdog = Object.freeze
 
 /** Adapter declarations that describe the wire and processing boundary only. */
 export interface LanguageModelDeclarations extends LanguageModelGuidance, ProcessingDeclaration {
+  /** Window tokens one Conversation turn needs beside its saved history: instructions,
+   * tools, response format, this turn's evidence and the reply. Saved history is
+   * summarized before it grows into this room. Omitted means no declared need. */
+  readonly conversationTurnReserveTokens?: number;
   /** The shared runtime may stop and retry a silent reply after a completed
    * lookup. The adapter reports progress through `onProgress` and cancels the
    * active request when the per-call signal aborts. */

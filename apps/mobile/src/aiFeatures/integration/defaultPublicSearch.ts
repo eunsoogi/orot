@@ -14,6 +14,12 @@ export type DefaultPublicSearchResult =
     }
   | { readonly status: 'unavailable'; readonly reason?: 'offline' };
 
+/** A finished search and whether its provider call counts against this turn. */
+export interface PublicSearchCharge {
+  readonly eager: DefaultPublicSearchResult;
+  readonly chargeEagerSearch: boolean;
+}
+
 /** Reserve the preflight provider call inside the feature's existing budget. */
 export function budgetAfterPublicSearch(
   budget: MultiAgentBudget,

@@ -5,12 +5,17 @@ import type {
 
 let releaseLast: (() => void) | undefined;
 
+/** The saved session that a live turn belongs to; absent outside a live turn. */
+export interface LiveTurn {
+  readonly session?: { readonly id: string; readonly version: number };
+}
+
 /** Tell the selected adapter which live conversation its requests belong to.
  * Only an adapter that can keep a conversation's context is wrapped; every
  * other provider keeps its own object. */
 export function forLiveConversation(
   provider: LanguageModelProvider,
-  session: { readonly id: string; readonly version: number } | undefined,
+  session: LiveTurn['session'],
   aside?: true,
 ): LanguageModelProvider {
   const { releaseConversation } = provider;
@@ -32,6 +37,17 @@ export function forLiveConversation(
       : {}),
   };
 }
+
+/** The same execution, with its requests marked as this live turn's. */
+export const inLiveTurn = <
+  Execution extends { readonly provider: LanguageModelProvider },
+>(
+  execution: Execution,
+  { session }: LiveTurn,
+): Execution => ({
+  ...execution,
+  provider: forLiveConversation(execution.provider, session),
+});
 
 /** The open conversation closed, changed or was deleted. */
 export function releaseLiveConversation() {
