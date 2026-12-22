@@ -111,10 +111,11 @@ test.each([83, 'beats/min'])(
       expect(verify).not.toHaveBeenCalled();
       await ui.unmount();
       await f.quarantine();
-      expect(await recent(f)).toBeUndefined();
-      expect(await f.read()).toBeNull();
-      expect(await selected?.read(new AbortController().signal)).toEqual({
-        status: 'unavailable',
+      // An unverified period stops new use, not what is already saved.
+      expect(await recent(f)).toBeDefined();
+      expect((await f.read())?.paragraphs).toContain(original);
+      expect(await selected?.read(new AbortController().signal)).toMatchObject({
+        status: 'available',
       });
     } finally {
       f.close();
