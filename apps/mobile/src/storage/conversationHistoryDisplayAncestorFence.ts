@@ -22,7 +22,8 @@ export async function suppressExplicitlyRemovedHistory(
               table === 'agent_memory_removed_sources'
                 ? `
             AND NOT (record_kind = 'generated_summary' AND ${reportSourceEdited('generated_summary', 'record_id')})
-            AND NOT (record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'record_id')})`
+            AND NOT (record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'record_id')})
+            AND NOT (record_kind = 'generated_research' AND ${reportSourceEdited('generated_research', 'record_id')})`
                 : ''
             })`,
     )
