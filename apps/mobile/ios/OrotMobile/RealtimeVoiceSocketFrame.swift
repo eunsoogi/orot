@@ -17,7 +17,7 @@ protocol RealtimeSocketPort: AnyObject {
     func close()
     func finishLive(sessionID: String)
     func prepareManagedCaptionClose(sessionID: String) -> Bool
-    func finishObservedLive(sessionID: String, completion: @escaping (Bool) -> Void)
+    func finishObservedLive(sessionID: String, late: @escaping ([String: Any]) -> Void, completion: @escaping (Bool) -> Void)
 }
 
 extension RealtimeSocketPort {
@@ -30,7 +30,7 @@ extension RealtimeSocketPort {
         false
     }
 
-    func finishObservedLive(sessionID: String, completion: @escaping (Bool) -> Void) {
+    func finishObservedLive(sessionID: String, late _: @escaping ([String: Any]) -> Void, completion: @escaping (Bool) -> Void) {
         finishLive(sessionID: sessionID)
         completion(false)
     }
@@ -154,7 +154,7 @@ struct LiveCaptionTerminalQueue {
 /// window of handed managed command identities, never output or error content.
 struct LiveSocketOwnedState {
     var prepared: String?
-    var completion: ((Bool) -> Void)?
+    var completion: ((Bool) -> Void)?, late: (([String: Any]) -> Void)?
     private var handedCommands: [(id: String, final: Bool)] = []
 
     mutating func markHandoff(_ write: RealtimeSocketWrite, recording: Bool) {
