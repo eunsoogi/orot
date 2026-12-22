@@ -1,5 +1,5 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
-import { namesGeneratedSave } from '../../conversationTools/generatedSaveRequest';
+import { namesStoredOriginal } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
@@ -105,10 +105,7 @@ export function createConversationSummaryIntegration(input: {
       // "Save this answer" names a stored original and states nothing about
       // the user, so every selected model gets it like any other message.
       const memoryCommand =
-        typed &&
-        !dailySave &&
-        (intent.isReferentialHistoryCommand(question) ||
-          namesGeneratedSave(question));
+        typed && !dailySave && namesStoredOriginal(question);
       const protectedLocalInput =
         dailySave ||
         (typed &&
@@ -149,9 +146,10 @@ export function createConversationSummaryIntegration(input: {
           suppressContextualOpening: true,
         });
       }
+      const saveRequest = protectedLocalInput || memoryCommand;
       const scopedMemory = await rememberHealthSummarySection({
         question,
-        protectedRequest: protectedLocalInput || memoryCommand,
+        protectedRequest: saveRequest,
         observer: originalObserver,
         signal: operationSignal,
         loadData: input.loadData,
@@ -165,14 +163,10 @@ export function createConversationSummaryIntegration(input: {
         scopedMemory === 'ordinary' && originalObserver
           ? { ...originalObserver, reportBookmark: undefined }
           : originalObserver;
-      if (
-        protectedLocalInput ||
-        memoryCommand ||
-        scopedMemory === 'whole-summary'
-      )
+      if (saveRequest || scopedMemory === 'whole-summary')
         return input.sendRagMessage(question, history, signal, {
           ...observer,
-          ...(memoryCommand && scopedMemory !== 'whole-summary'
+          ...(memoryCommand
             ? { memoryCommand }
             : { protectedLocalInput: true }),
           suppressContextualOpening: true,
