@@ -16,8 +16,11 @@ export type HeardCallAnswer = Readonly<{
 
 /** An answer spoken on a call has no stored original, so the approved caption
  * text is kept here as one. Its link stays in the shared table of saved
- * answers; removing the link or the conversation removes the text too. */
-async function setupHeardCallAnswers(tx: SqlExecutor) {
+ * answers; removing the link or the conversation removes the text too.
+ *
+ * Startup installs this. Creating it with the first save would move the schema
+ * version and refuse every saved report that is already listed. */
+export async function setupHeardCallAnswers(tx: SqlExecutor) {
   await setupConversationAnswerMemory(tx);
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS heard_call_answers (id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID',
@@ -54,7 +57,6 @@ async function save(
     };
     if (!answer.trim()) throw new Error('The answer has no text.');
     await requireOwner();
-    await setupHeardCallAnswers(tx);
     await tx.execute(
       'INSERT INTO heard_call_answers (id, session_id, answer) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING',
       [id, owner.id, answer],
@@ -84,6 +86,8 @@ const visible = `FROM heard_call_answers a
   JOIN conversation_artifact_generation g ON g.singleton = 1 AND g.generation = s.generation
   WHERE NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions WHERE id = s.id)`;
 
+/** Every database the app opens has the table from startup. Readers also run on
+ * a standalone storage adapter, which has saved links but no app startup. */
 async function hasHeardCallAnswers(sql: SqlExecutor) {
   const table = await sql.execute(
     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='heard_call_answers'",

@@ -23,6 +23,7 @@ import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { setupVisitPeriodPolicy } from './legacyVisitPeriodQuarantine';
 import { setupOfficialVisitPeriodPolicy } from './legacyOfficialVisitPeriodQuarantine';
 import { createResearchArtifactStorage } from './researchArtifactStorage';
+import { setupHeardCallAnswers } from './heardCallAnswerStore';
 import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
 
 import { localDatabaseCommitWaitSql } from './localDatabaseCommitWait';
@@ -109,6 +110,7 @@ export async function completeCanonicalLocalStorageSetup(
         async tx => {
           assertCurrent();
           await installRecentSummaryIndex(tx);
+          await setupHeardCallAnswers(tx);
           assertCurrent();
           await setupRecentCatalogMutationReceipt(tx);
         },

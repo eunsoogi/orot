@@ -1,5 +1,6 @@
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import { setupHeardCallAnswers } from '../heardCallAnswerStore';
 
 const text = '  합성 자막 답변\n그대로 ';
 const input = {
@@ -23,16 +24,14 @@ const withSession = (
       input.owner.id,
       await storage.currentGeneration(),
     );
+    await database.transaction(setupHeardCallAnswers);
     await run({
       storage,
       database,
       async kept() {
-        const table = await database.execute(
-          "SELECT 1 FROM sqlite_master WHERE name='heard_call_answers'",
+        const { rows } = await database.execute(
+          'SELECT answer FROM heard_call_answers',
         );
-        const { rows } = table.rows.length
-          ? await database.execute('SELECT answer FROM heard_call_answers')
-          : { rows: [] };
         return [
           (await storage.listSavedConversationAnswers()).length,
           await storage.readSavedConversationAnswer(input.id, () => true),

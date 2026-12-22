@@ -12,6 +12,7 @@ import type { ConversationSessions } from '../../ragConversation/conversationSes
 import { conversationTreatmentOwnership } from '../../ragConversation/conversationTreatmentOwnership';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import { setupHeardCallAnswers } from '../heardCallAnswerStore';
 import { visitQuestionsLinkMemoryDeviceOwner } from '../ordinaryConversationMemoryDeviceOwner';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { seedCalendarDailyReport } from './calendarDailyReportSeed';
@@ -124,6 +125,8 @@ export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
     undefined,
     settled.transactionWithSettlement,
   );
+  // The app's startup installs this before any call.
+  await database.transaction(setupHeardCallAnswers);
   const storage = createConversationArtifactStorage(
     database,
     owner => owner === database,
