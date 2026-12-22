@@ -46,6 +46,17 @@ export async function ensureRagEmbeddingDeletionSchema(
   }
 }
 
+/** The whole vector cache schema, in the caller's transaction. */
+export async function installRagEmbeddingSchema(executor: SqlExecutor) {
+  for (const ddl of [
+    embeddingSchema.models,
+    embeddingSchema.vectors,
+    embeddingSchema.modelIndex,
+  ])
+    await executor.execute(createEmbeddingSchemaIfAbsent(ddl));
+  await ensureRagEmbeddingDeletionSchema(executor);
+}
+
 export async function upsertRagEmbeddingSources(
   executor: SqlExecutor,
   chunkId: string,

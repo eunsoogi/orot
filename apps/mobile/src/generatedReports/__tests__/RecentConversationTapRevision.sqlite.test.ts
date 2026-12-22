@@ -9,7 +9,6 @@ import {
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { conversationParentMutationTriggers } from '../../storage/conversationParentMutationTriggers';
 import { listGeneratedReports } from '../catalog';
-import { ensureConversationWorkflowResumeSchema } from '../../storage/conversationWorkflowResumeSchema';
 import {
   readRecentConversationTapRevisions,
   verifyRecentConversationTapRevision,
@@ -81,7 +80,7 @@ test.each([
   'artifact delete',
   'missing guard',
   'restored schema',
-  'valid later workflow schema',
+  'later unrelated schema',
 ] as const)('retained Conversation proof refuses %s', async change => {
   const { f, verify, capture } = await fixture();
   try {
@@ -119,8 +118,10 @@ test.each([
       await f.db.execute(
         "DELETE FROM conversation_artifacts WHERE id='target'",
       );
-    } else if (change === 'valid later workflow schema') {
-      await ensureConversationWorkflowResumeSchema(f.db);
+    } else if (change === 'later unrelated schema') {
+      // The app installs its own schema at startup. Any later change is still
+      // refused, even one that leaves the report and its guards intact.
+      await f.db.execute('CREATE TABLE synthetic_later_table (id TEXT)');
       expect(await capture()).toBeDefined();
     } else {
       await f.db.execute('DROP TRIGGER conversation_parent_update');
