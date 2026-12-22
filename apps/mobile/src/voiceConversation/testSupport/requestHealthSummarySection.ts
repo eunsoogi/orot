@@ -163,8 +163,8 @@ export async function requestSection(
       outcome: await send.mock.results[0]!.value,
       spoken,
       questions: alert.mock.calls.length,
-      // Everything the model receives, except the local cancellation signal.
-      steps: generate.mock.calls.map(([{ signal: _signal, ...sent }]) => sent),
+      // Everything the model receives.
+      steps: generate.mock.calls.map(([sent]) => sent),
       kept: (await storage.listSavedGeneratedReportReferences()).map(
         ({ reportKind }) => reportKind,
       ),

@@ -39,7 +39,9 @@ test('the second request holds only the typed words and the parts of that summar
     instruction,
     { role: 'user', content: expect.any(String) },
   ]);
-  expect(JSON.parse(messages[1]!.content as string)).toEqual({
+  const [, sent] = messages;
+  if (sent?.role !== 'user') throw new Error('No request was sent');
+  expect(JSON.parse(String(sent.content))).toEqual({
     question: fixture.question,
     sections: [
       {
