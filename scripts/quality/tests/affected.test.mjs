@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -117,5 +117,20 @@ test('every enabled ESLint rule comes from a reviewed plugin that reads one file
       const plugin = name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : 'core';
       assert.ok(reviewed.has(plugin), `Unreviewed ESLint plugin: ${name}`);
     }
+  }
+});
+
+test('local ESLint rules inspect only the file they receive', () => {
+  // A rule that loads anything beyond its own helpers could depend on another repository file.
+  const plugin = resolve(root, 'apps/mobile/eslint/eslint-plugin-orot-design');
+  const sources = readdirSync(plugin, { recursive: true }).filter(
+    (path) => path.endsWith('.js') && !path.split('/').includes('node_modules'),
+  );
+  assert.ok(sources.includes('index.js') && sources.length > 5);
+  for (const path of sources) {
+    const source = readFileSync(join(plugin, path), 'utf8');
+    for (const [, name] of source.matchAll(/\brequire\s*\(\s*([^)]*)\)/g))
+      assert.match(name.trim(), /^'\.{1,2}\//, `${path} loads ${name}`);
+    assert.doesNotMatch(source, /^import\s|getFilesystem|parserServices/m, path);
   }
 });
