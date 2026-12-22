@@ -72,7 +72,9 @@ extension LiveNativeToolRegistryHostRegression {
         let tool = "local-saved-recording-transcript"
         func valid(_ items: [[String: String]], complete: Bool, unavailable: Any, extra: Bool = false) -> Bool {
             var body: [String: Any] = ["tool": tool, "items": items, "complete": complete, "unavailable": unavailable]
-            if extra { body["reason"] = "x" }
+            if extra {
+                body["reason"] = "x"
+            }
             let data = try! JSONSerialization.data(withJSONObject: body)
             return LiveCommonToolCatalog.validResult(tool, String(decoding: data, as: UTF8.self))
         }

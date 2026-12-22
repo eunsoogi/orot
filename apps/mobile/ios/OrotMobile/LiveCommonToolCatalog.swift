@@ -103,12 +103,7 @@ struct LiveCommonToolCatalog: Equatable {
         } else if object.count != 3 {
             return false
         }
-        return Set(items.compactMap { $0["evidenceId"] }).count == items.count && items.allSatisfy {
-            $0.count == 3 &&
-                ($0["evidenceId"]?.isEmpty == false) &&
-                ($0["evidenceRevision"]?.isEmpty == false) &&
-                ($0["content"]?.isEmpty == false)
-        }
+        return RealtimeVoiceCanonicalHealthAdmission.validItems(items)
     }
 
     private static func bytes(_ value: Any) -> Data? {
