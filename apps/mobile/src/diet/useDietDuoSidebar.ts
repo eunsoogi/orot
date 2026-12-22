@@ -52,13 +52,14 @@ export function useDietHomeSidebar({
     onPress: onAdd,
   };
   const exports = homeExportActions(exportRail);
-  const undoActions = pendingUndo ? [dietUndoNavigationAction(onUndo)] : [];
+  const undo = dietUndoNavigationAction(onUndo);
   // The shared dock shows a prefix and moves the rest to More. During selection
-  // a late undo joins the end, so it cannot push Delete out of its place; the
-  // undo bar in the page stays available for it.
+  // a late undo joins the end without bottom-row priority, so it cannot move
+  // Close, Share or Delete; the undo bar in the page stays available for it.
+  const lateUndo = { ...undo, navigationPriority: 'secondary' } as const;
   const actions = exportRail.selecting
-    ? [...exports, ...undoActions]
-    : [...undoActions, add, ...exports];
+    ? [...exports, ...(pendingUndo ? [lateUndo] : [])]
+    : [...(pendingUndo ? [undo] : []), add, ...exports];
   // Diet's root actions must remain at the top on wide no-rail layouts too.
   const admitted = useNavigationActionPlacement('all') === 'contextual';
   const hasDock = useNavigationRouteActions(

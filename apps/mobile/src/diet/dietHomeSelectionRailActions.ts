@@ -17,9 +17,9 @@ export interface DietHomeExportRail {
 }
 
 /**
- * Selection order is fixed: Delete, Share, Close. Busy or disabled state and the
+ * Selection order is fixed: Close, Share, Delete. Busy or disabled state and the
  * room on the rail never reorder it, so nothing else takes the place of Delete.
- * No action asks for bottom-row priority, which would skip Delete for Share.
+ * No action asks for bottom-row priority, which would skip Close for Share.
  */
 export function homeExportActions(
   rail: DietHomeExportRail,
@@ -42,15 +42,16 @@ export function homeExportActions(
   const { meals, photos, exporting, deleting } = rail;
   return [
     {
-      id: 'diet-export-delete',
-      label: t('diet.export.deleteSelected'),
-      accessibilityLabel: t('diet.export.deleteSelected'),
-      testID: 'diet-export-delete',
-      systemImageName: 'trash',
-      destructive: true,
-      disabled: !rail.canDelete || exporting || deleting,
-      busy: deleting,
-      onPress: rail.onDelete,
+      id: 'diet-export-cancel',
+      label: t('diet.cancel'),
+      accessibilityLabel: t('diet.cancel'),
+      accessibilityHint: t('diet.export.cancelHint'),
+      testID: 'diet-export-cancel',
+      systemImageName: 'xmark',
+      navigationPriority: 'secondary',
+      emphasis: 'secondary',
+      disabled: exporting || deleting,
+      onPress: rail.onCancel,
     },
     {
       id: 'diet-export-execute',
@@ -65,16 +66,15 @@ export function homeExportActions(
       onPress: rail.onExport,
     },
     {
-      id: 'diet-export-cancel',
-      label: t('diet.cancel'),
-      accessibilityLabel: t('diet.cancel'),
-      accessibilityHint: t('diet.export.cancelHint'),
-      testID: 'diet-export-cancel',
-      systemImageName: 'xmark',
-      navigationPriority: 'secondary',
-      emphasis: 'secondary',
-      disabled: exporting || deleting,
-      onPress: rail.onCancel,
+      id: 'diet-export-delete',
+      label: t('diet.export.deleteSelected'),
+      accessibilityLabel: t('diet.export.deleteSelected'),
+      testID: 'diet-export-delete',
+      systemImageName: 'trash',
+      destructive: true,
+      disabled: !rail.canDelete || exporting || deleting,
+      busy: deleting,
+      onPress: rail.onDelete,
     },
   ];
 }

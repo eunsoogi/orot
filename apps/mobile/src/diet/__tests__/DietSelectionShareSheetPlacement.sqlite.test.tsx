@@ -119,14 +119,14 @@ const invokeShare = () =>
   });
 
 const everyAction = [
-  'page:diet-export-delete',
-  'page:diet-export-execute',
   'page:diet-export-cancel',
+  'page:diet-export-execute',
+  'page:diet-export-delete',
 ];
 
 describe.each([
   ['room for every action', 258, everyAction],
-  ['too little room', 330, ['page:diet-export-delete', 'page:overflow']],
+  ['too little room', 330, ['page:diet-export-cancel', 'page:overflow']],
 ] as const)('with %s', (_, statusBottom, order) => {
   test.each(['cancelled', 'completed'] as const)(
     'actions stay in place from Share until the sheet is %s',
@@ -136,16 +136,20 @@ describe.each([
         const before = placement();
         expect(before.order).toEqual(order);
         expect(before.spoken).toHaveLength(order.length);
-        expect(before.spoken[0]).toBe('diet-export-delete');
+        expect(before.spoken[0]).toBe('diet-export-cancel');
         expect(before.railTopInset).toBeGreaterThanOrEqual(statusBottom);
 
         const { share, finish } = holdShare();
         await invokeShare();
         await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
-        expect(dock().props.actions[0]).toMatchObject({
-          id: 'page:diet-export-delete',
-          disabled: true,
-        });
+        // Every direct selection action is disabled in its own place.
+        expect(
+          dock()
+            .props.actions.filter(
+              (action: { id: string }) => action.id !== 'page:overflow',
+            )
+            .every((action: { disabled?: boolean }) => action.disabled),
+        ).toBe(true);
         expect(placement()).toEqual(before);
 
         // UIKit reports more than once while the sheet opens, stays and closes.
@@ -204,7 +208,7 @@ test('rotation still moves the actions while the sheet is shown', async () => {
     });
     expect(dock().props.railAvailableHeight).toBe(466);
     expect(dock().props.railTopInset).toBe(128);
-    expect(placement().order[0]).toBe('page:diet-export-delete');
+    expect(placement().order[0]).toBe('page:diet-export-cancel');
     await owner.publish(reading);
     expect(placement()).toEqual(before);
   } finally {
