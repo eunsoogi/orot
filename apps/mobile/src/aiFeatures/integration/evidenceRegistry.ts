@@ -46,6 +46,9 @@ export interface RegistryEntry {
   readonly original: EvidenceReference;
   readonly validate: ReferenceValidator;
   readonly readSource: SourceReader;
+  /** Opens the target as it is now for the person who tapped the link. No
+   * model, tool or capture read uses it, and a change never refuses it. */
+  readonly openSaved?: SourceReader;
 }
 /** Keeps raw local identifiers behind a turn-local citation that can be revalidated before use. */
 export class LocalEvidenceReferenceRegistry {
@@ -90,6 +93,7 @@ export class LocalEvidenceReferenceRegistry {
     readonly content: string;
     readonly validate: ReferenceValidator;
     readonly readSource: SourceReader;
+    readonly openSaved?: SourceReader;
   }): EvidenceItem {
     this.registerSensitiveIdentifier(input.reference.sourceId);
     this.registerSensitiveIdentifier(input.reference.evidenceId);
@@ -113,6 +117,7 @@ export class LocalEvidenceReferenceRegistry {
       original: { ...input.reference },
       validate: input.validate,
       readSource: input.readSource,
+      ...(input.openSaved && { openSaved: input.openSaved }),
     });
     this.toolReferences.add(reference);
     registerConversationCapture(this, reference, input.capture);

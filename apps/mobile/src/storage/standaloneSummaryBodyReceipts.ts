@@ -1,4 +1,5 @@
 import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
+import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
 import {
   healthPeriodDeletionGuards,
@@ -92,6 +93,13 @@ export async function setupStandaloneSummaryBodyReceipts(tx: SqlExecutor) {
     WHEN EXISTS (SELECT 1 FROM standalone_summary_body_receipts WHERE source_revision = 1)
     BEGIN ${retire(newPeriods)} END`,
   );
+  // A cited ID that is inserted again replaced its row without an UPDATE, so
+  // it is not the edited row that the receipt was issued for.
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS saved_report_edits_source_reinserted
+    AFTER INSERT ON health_observations
+    WHEN EXISTS (SELECT 1 FROM ${SAVED_REPORT_SOURCE_EDITS}) BEGIN
+    DELETE FROM ${SAVED_REPORT_SOURCE_EDITS} WHERE report_kind = 'generated_summary' AND report_id IN (
+      SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'health_observation' AND record_id = NEW.id); END`);
   for (const event of ['INSERT', 'UPDATE']) {
     const stalePeriods = `SELECT p.summary_id FROM symptom_summary_periods p
       JOIN health_observations h ON h.id = NEW.artifact_id

@@ -1,10 +1,17 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
-import { withdrawCitedSources } from './conversationSourceWithdrawals';
+import {
+  retainEditedReports,
+  withdrawCitedSources,
+} from './conversationSourceWithdrawals';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
-import { jsonValueChangedPredicate } from './memoryContentChange';
+import {
+  jsonValueChangedPredicate,
+  memoryContentChangedPredicate,
+} from './memoryContentChange';
 
-/** Attest only observed in-place quantity corrections for committed reports. */
+/** Attest observed in-place quantity corrections for committed reports. Any
+ * other same-ID edit keeps those reports too, but closes them to new use. */
 export async function setupConversationRecordGuards(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_quantity_corrections (
     artifact_id TEXT NOT NULL, record_id TEXT NOT NULL,
@@ -18,11 +25,12 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
       DELETE FROM conversation_quantity_corrections WHERE artifact_id = OLD.artifact_id AND record_id = OLD.record_id; END`);
 
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
+    const cited = `s.record_kind = '${kind}' AND s.record_id = OLD.id`;
     // A deleted cited row withdraws that evidence; the saved answer stays.
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
-      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id`)} END`,
+      ${withdrawCitedSources(cited)} END`,
     );
     const quantity = kind === 'health_observation';
     const committedDisplay = `SELECT 1 FROM conversation_artifacts a
@@ -47,7 +55,7 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     const preserveDisplay = quantity
       ? `AND NOT ((${healthObservationQuantityCorrection}) AND ${correctionExists})`
       : kind === 'appointment'
-        ? `AND (OLD.id IS NOT NEW.id OR NOT EXISTS (${committedDisplay}))`
+        ? `AND NOT EXISTS (${committedDisplay})`
         : '';
     const timeChanged = quantity
       ? 'OR OLD.effective_at IS NOT NEW.effective_at'
@@ -57,7 +65,26 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
       `CREATE TRIGGER conversation_source_changed_${kind} AFTER UPDATE ON ${table}
       WHEN OLD.id IS NOT NEW.id ${timeChanged} OR ${jsonValueChangedPredicate('OLD.payload_json', 'NEW.payload_json')} BEGIN
       ${recordedCorrection}
-      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id ${preserveDisplay}`)} END`,
+      ${retainEditedReports(`OLD.id IS NEW.id AND ${cited} ${preserveDisplay}`)}
+      ${withdrawCitedSources(`OLD.id IS NOT NEW.id AND ${cited}`)} END`,
     );
   }
+  for (const [kind, table] of [
+    ['manual_history', 'manual_history_entries'],
+    ['reviewed_memory', 'agent_memory_records'],
+  ] as const) {
+    await replaceTriggerDefinition(
+      tx,
+      `CREATE TRIGGER conversation_source_removed_${kind} AFTER DELETE ON ${table} BEGIN
+      ${withdrawCitedSources(`s.record_kind = '${kind}' AND s.record_id = OLD.id`)} END`,
+    );
+  }
+  // Vector or ranking changes leave source content unchanged; text or metadata changes close it to new use.
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER conversation_memory_changed AFTER UPDATE ON agent_memory_records
+    WHEN ${memoryContentChangedPredicate()} BEGIN
+    ${retainEditedReports(`OLD.id IS NEW.id AND s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id`)}
+    ${withdrawCitedSources(`OLD.id IS NOT NEW.id AND s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id`)} END`,
+  );
 }

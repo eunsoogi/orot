@@ -1,4 +1,5 @@
 import { possibilityConversationOnlyField } from '../../ragConversation/conversationReportPresentation';
+import { savedAnswerText } from '../../routes/overview/healthPatternWeekpartRule';
 import { conversationSavedHistoryDisplayOption } from './conversationSavedHistoryDisplayOption';
 import type { createConversationSessionStorage } from './conversationSessionStorage';
 import type { ReadPreviousConversationDisplay } from '../../ragConversation/usePreviousConversationDisplay';
@@ -32,7 +33,7 @@ export function conversationPreviousDisplayOption(
         ? [
             {
               question: row.question,
-              answer: row.answer,
+              answer: savedAnswerText(row),
               ...possibilityConversationOnlyField(
                 row.possibilityConversationOnly,
               ),

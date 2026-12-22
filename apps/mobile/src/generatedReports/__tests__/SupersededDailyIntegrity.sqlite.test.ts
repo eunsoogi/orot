@@ -94,11 +94,8 @@ test.each(cases)(
       const row = await find();
       if (!row) throw Error('Expected exact archived listing');
       const signal = new AbortController().signal;
-      const neverAdmitted =
-        scenario === 'missing predecessor receipt' ||
-        scenario === 'missing successor receipt' ||
-        scenario === 'prior invalidation';
-      if (neverAdmitted) {
+      // An explicit invalidation before the replacement is never undone by it.
+      if (scenario === 'prior invalidation') {
         expect(row.unavailable).toBe(true);
         expect(
           await reader.read(row, signal, undefined, undefined, true),
@@ -146,6 +143,14 @@ test.each(cases)(
           runId: later.runId,
         });
         expect(await read()).toEqual(original);
+        expect(unopened).not.toHaveBeenCalled();
+        return;
+      }
+      if (
+        scenario === 'missing predecessor receipt' ||
+        scenario === 'missing successor receipt'
+      ) {
+        // Being replaced is enough: the older, narrower receipt is optional.
         expect(unopened).not.toHaveBeenCalled();
         return;
       }
@@ -209,24 +214,21 @@ test.each(cases)(
         expect(foreign.transaction).not.toHaveBeenCalled();
         expect(await read()).not.toBeNull();
         return;
-      } else if (
-        scenario === 'predecessor body replacement' ||
-        scenario === 'successor body replacement'
-      ) {
-        await database.execute(
-          "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.fixtureChanged',1) WHERE id=?",
-          [
-            scenario === 'predecessor body replacement'
-              ? candidate.runId
-              : successor.runId,
-          ],
-        );
       } else {
-        await store.invalidate(
-          scenario === 'successor explicit invalidation'
-            ? successor.runId
-            : candidate.runId,
-        );
+        const changed = scenario.startsWith('successor')
+          ? successor.runId
+          : candidate.runId;
+        if (scenario.endsWith('replacement'))
+          await database.execute(
+            "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.fixtureChanged',1) WHERE id=?",
+            [changed],
+          );
+        else await store.invalidate(changed);
+      }
+      // What happens to the newer report never changes the older saved text.
+      if (scenario.startsWith('successor')) {
+        expect(await read()).toEqual(original);
+        return;
       }
       expect(await read()).toBeNull();
       expect(unopened).not.toHaveBeenCalled();
