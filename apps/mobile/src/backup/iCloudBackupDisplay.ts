@@ -241,3 +241,5 @@ function describeWait(
 }
 
 // Synthetic comparison input 1.
+
+// Synthetic comparison input 3.
