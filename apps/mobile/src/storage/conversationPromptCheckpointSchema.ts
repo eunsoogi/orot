@@ -1,3 +1,4 @@
+import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
 import { voiceCallMarkerSql } from './voiceCallPromptTurns';
 import { replaceTriggerDefinition } from './triggerDefinition';
@@ -35,6 +36,8 @@ const triggers = [
     ${coveringArtifact('NEW.id')}; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_source_withdrawn AFTER INSERT ON conversation_artifact_withdrawn_sources BEGIN
     ${coveringArtifact('NEW.artifact_id')}; END`,
+  `CREATE TRIGGER conversation_prompt_checkpoint_report_edited AFTER INSERT ON ${SAVED_REPORT_SOURCE_EDITS} WHEN NEW.report_kind = 'generated_conversation' BEGIN
+    ${coveringArtifact('NEW.report_id')}; END`,
   // A covered turn's request row can only make it ineligible by being
   // unfinished or by carrying submitted input; deleting it cannot.
   `CREATE TRIGGER conversation_prompt_checkpoint_request_added AFTER INSERT ON conversation_requests

@@ -216,13 +216,22 @@ export async function broadPossibilityDocumentReport(
         }),
       ).toEqual({ status: 'unavailable' });
       if (!span) throw new Error('The original synthetic evidence is missing.');
+      const edited = {
+        ...span,
+        text: span.text.replace(assertLongPage.omitted, '수정된 합성 행'),
+      };
       await repository.transaction(writer =>
-        writer.put('evidence_span', {
-          ...span,
-          text: span.text.replace(assertLongPage.omitted, '수정된 합성 행'),
-        }),
+        writer.put('evidence_span', edited),
       );
-      expect(await readSource()).toEqual({ status: 'unavailable' });
+      // The link opens the page as it is now.
+      expect(await readSource()).toMatchObject({
+        status: 'available',
+        document: {
+          records: expect.arrayContaining([
+            { kind: 'evidence_span', record: edited },
+          ]),
+        },
+      });
     }
     return { read, pages: spans.size, notices, rangeReceipts };
   } finally {

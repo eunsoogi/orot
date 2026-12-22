@@ -72,6 +72,8 @@ test.each([1, 2])(
         ).toHaveLength(1);
         expect(answer.comparison).not.toMatch(/\d+일분/u);
         expect(answer.retainedAnswer).not.toMatch(/\d+일분/u);
+        // The open Conversation shows this text; the mean appears once there too.
+        expect(answer.retainedAnswer?.match(/420분/gu)).toHaveLength(1);
         expect(answer.references.length).toBeGreaterThan(0);
         expect(answer.rule).not.toMatch(/주말|차이|진단|최소/u);
         expect(

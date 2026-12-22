@@ -213,7 +213,11 @@ export function createSavedVisitRecordsSource(
           sourceReader: data.repository,
           spanId: visitQuestion.spanId,
         });
-        const document = await registry.readSource(alias, reading);
+        const document = await registry.readSource(
+          alias,
+          reading,
+          'saved-source',
+        );
         return data.isCurrentDatabase?.() === true &&
           (await exact(records, database, reading))
           ? document

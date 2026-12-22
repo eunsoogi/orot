@@ -1,3 +1,4 @@
+import { reportSourceEdited } from './savedReportSourceEdits';
 import type { SqlDatabase } from '@orot/storage';
 import type { ConversationHistoryCursor } from '../ragConversation/conversationHistoryPage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
@@ -52,6 +53,7 @@ export function createPlainConversationContextReader(
            AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=s.id)
            AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
            AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents p WHERE p.id=a.id)
+           AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}
            AND NOT EXISTS (SELECT 1 FROM conversation_tool_events x WHERE x.session_id=s.id AND x.message_id=a.id)
            AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.session_id=s.id AND r.id=a.id
              AND (r.status <> 'completed' OR r.input_json IS NOT NULL))`,

@@ -114,9 +114,12 @@ test.each(['current', 'historical', 'locked', 'warm locked'] as const)(
       );
       if (!hasCurrentReference) {
         await f.revise();
+        // The saved text opens as out of date and cannot be pinned again.
         expect(
           await f.storage.readSavedHealthSummaryReference(artifactId, current),
-        ).toBeNull();
+        ).toMatchObject({
+          analysis: { savedSummary: { sourceChanged: true } },
+        });
         expect(await f.pin()).toBe(false);
       }
 
@@ -149,22 +152,20 @@ test.each(['current', 'historical', 'locked', 'warm locked'] as const)(
         const historicalNotice = screen.queryByText(
           generatedReportCopy.historicalHealthSummary,
         );
-        {
-          const body = await screen.findByText(original);
-          expect(body.props.numberOfLines).toBeUndefined();
-          const ordered = [
-            screen.getByRole('alert', { name: OMITTED_SUMMARY_CONTENT_NOTE }),
-            body,
-            screen.getByTestId('saved-generated-report-origin'),
-          ];
-          if (historicalNotice) ordered.unshift(historicalNotice);
-          // Host text order is the reader contract; native traversal is device evidence.
-          expect(
-            screen.getAllByText(/\S/u).filter(node => ordered.includes(node)),
-          ).toEqual(ordered);
-          for (const node of ordered) expect(node).toBeVisible();
-          expect(screen.queryByRole('button')).toBeNull();
-        }
+        const body = await screen.findByText(original);
+        expect(body.props.numberOfLines).toBeUndefined();
+        const ordered = [
+          screen.getByRole('alert', { name: OMITTED_SUMMARY_CONTENT_NOTE }),
+          body,
+          screen.getByTestId('saved-generated-report-origin'),
+        ];
+        if (historicalNotice) ordered.unshift(historicalNotice);
+        // Host text order is the reader contract; native traversal is device evidence.
+        expect(
+          screen.getAllByText(/\S/u).filter(node => ordered.includes(node)),
+        ).toEqual(ordered);
+        for (const node of ordered) expect(node).toBeVisible();
+        expect(screen.queryByRole('button')).toBeNull();
         // A saved report is shown as saved, with no "past result" notice.
         expect(historicalNotice).toBeNull();
         expect(screen.queryByRole('link')).toBeNull();
@@ -206,6 +207,9 @@ test.each([
       await f.db.execute('DELETE FROM standalone_summary_body_receipts');
     }
     await f.revise();
+    // An older database has the invalid marker without an edit receipt.
+    if (scenario === 'unattested')
+      await f.db.execute('DELETE FROM saved_report_source_edits');
     if (scenario === 'deleted-source')
       await f.repository.delete('health_observation', f.inside.id);
     if (scenario === 'deleted-session')
