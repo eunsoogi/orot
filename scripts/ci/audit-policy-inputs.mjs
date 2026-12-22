@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isNarrowablePath } from './check-scope.mjs';
-import { readTraces } from './policy-input-trace.mjs';
+import { readTraces, UNATTRIBUTED } from './policy-input-trace.mjs';
 import {
   ALWAYS,
   CATALOGUE_PATH,
@@ -17,8 +17,15 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, ''
 const MAX_INPUTS = 8;
 const covered = (inputs, path) => inputs.some((input) => inputMatches(input, path));
 
+const isRepositoryDirectory = (path) =>
+  statSync(join(ROOT, path), { throwIfNoEntry: false })?.isDirectory() === true;
+
 /** Reduce one test's reads to the inputs that can change without forcing a complete run. */
-export function relevantInputs({ files, lists, directories }) {
+export function relevantInputs(reads, isDirectory = isRepositoryDirectory) {
+  const { lists } = reads;
+  // Access checks and link lookups name directories without a mode, so ask the checkout.
+  const files = new Set([...reads.files].filter((path) => !isDirectory(path)));
+  const directories = [...reads.directories, ...reads.files].filter((path) => !files.has(path));
   // Git's index and history describe the whole tree, so any change can alter the result.
   if ([...files].some((path) => /^\.git\/(?:index|HEAD|packed-refs|objects|refs)/.test(path)))
     return { always: 'reads the Git tree', inputs: [] };
@@ -32,11 +39,11 @@ export function relevantInputs({ files, lists, directories }) {
       .map((path) => `${path}/**`),
   ];
   // Parents of a read file exist because of it. Any other directory probe needs its own entry.
-  for (const path of directories)
+  for (const path of new Set(directories))
     if (
       source(path) &&
       isNarrowablePath(`${path}/x`) &&
-      !inputs.some((input) => input.startsWith(`${path}/`)) &&
+      ![...files, ...inputs].some((input) => input.startsWith(`${path}/`)) &&
       !covered(inputs, `${path}/x`)
     )
       inputs.push(`${path}/**`);
@@ -63,6 +70,10 @@ export function summarizeInputs(inputs) {
 /** Compare observed reads with declared inputs and propose a corrected row for every test. */
 export function auditInputs(tests, reads, catalogue) {
   const problems = [];
+  if (reads.has(UNATTRIBUTED)) {
+    const { always, inputs } = relevantInputs(reads.get(UNATTRIBUTED));
+    for (const input of always ? [always] : inputs) problems.push(`${UNATTRIBUTED}: ${input}`);
+  }
   const rows = tests.map((test) => {
     const observed = reads.get(test);
     if (!observed) {
@@ -111,7 +122,7 @@ async function main() {
   });
   // Every traced process descends from the test runner, which therefore has the lowest ID.
   const runner = Math.min(...readdirSync(traces).map((name) => Number(name.split('.').at(-1))));
-  const { reads, unattributed } = readTraces(traces, ROOT, runner);
+  const reads = readTraces(traces, ROOT, runner);
   const catalogue = parseCatalogue(readFileSync(join(ROOT, CATALOGUE_PATH), 'utf8'));
   const { problems, rows } = auditInputs(tests, reads, catalogue);
   writeFileSync(join(output, 'observed-rows.md'), formatRows(rows) + '\n');
@@ -124,7 +135,6 @@ async function main() {
     ),
   );
   if (status !== 0) problems.push(`Traced policy tests exited with status ${status}`);
-  if (unattributed.length) problems.push(`${unattributed.length} traced processes have no parent`);
   console.log(
     `Audited ${reads.size} of ${tests.length} policy tests; ${problems.length} problems.`,
   );

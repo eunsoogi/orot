@@ -9,7 +9,12 @@ import {
   relevantInputs,
   summarizeInputs,
 } from '../audit-policy-inputs.mjs';
-import { decodeTraceString, parseTraceLine, readTraces } from '../policy-input-trace.mjs';
+import {
+  decodeTraceString,
+  parseTraceLine,
+  readTraces,
+  UNATTRIBUTED,
+} from '../policy-input-trace.mjs';
 import { parseCatalogue } from '../policy-test-inputs.mjs';
 
 const root = '/work/orot';
@@ -73,12 +78,15 @@ test('reads by nested programs belong to the test that started them', () => {
       'openat(AT_FDCWD</work/orot/apps>, "mobile/a.ts", O_RDONLY) = 3</work/orot/apps/mobile/a.ts>',
       'openat(AT_FDCWD</work/orot/apps>, "/etc/passwd", O_RDONLY) = 3</etc/passwd>',
     ]);
-    trace(99, ['openat(AT_FDCWD</>, "x", O_RDONLY) = -1 ENOENT']);
+    // The parent of this process never recorded its creation.
+    trace(99, ['openat(AT_FDCWD</work/orot>, "docs/orphan.md", O_RDONLY) = -1 ENOENT']);
     const result = readTraces(directory, root, 10);
-    assert.deepEqual([...result.reads.keys()], [name]);
-    assert.ok(result.reads.get(name).files.has('apps/mobile/a.ts'));
-    assert.ok(!result.reads.get(name).files.has('docs/runner.md'));
-    assert.deepEqual(result.unattributed, ['99']);
+    assert.deepEqual([...result.keys()], [name, UNATTRIBUTED]);
+    assert.ok(result.get(name).files.has('apps/mobile/a.ts'));
+    assert.ok(!result.get(name).files.has('docs/runner.md'));
+    assert.deepEqual([...result.get(UNATTRIBUTED).files], ['docs/orphan.md']);
+    const { problems } = auditInputs([], result, new Map());
+    assert.deepEqual(problems, [`${UNATTRIBUTED}: docs/orphan.md`]);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -97,6 +105,10 @@ test('only inputs that can change without a complete run need a declaration', ()
       ['apps', 'apps/mobile', 'packages/eval'],
     ),
   );
+  // A bare directory name is a probe of the directory, not a file that can be edited.
+  assert.deepEqual(relevantInputs(reads(['apps/mobile', 'apps/mobile/a.ts'])).inputs, [
+    'apps/mobile/a.ts',
+  ]);
   assert.deepEqual(inputs, {
     always: null,
     inputs: ['apps/mobile/a.ts', 'docs/**', 'packages/eval/**'],

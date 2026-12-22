@@ -6,6 +6,7 @@ const PATH_CALL =
   /^([a-z0-9_]+)\((?:(?:AT_FDCWD|\d+)(?:<((?:[^>\\]|\\.)*)>)?, )?"((?:[^"\\]|\\.)*)"/;
 const RESULT = / = (-?\d+)(?:<((?:[^>\\]|\\.)*)>)?(?: ([A-Z]+)\b[^=]*)?$/;
 const TEST_ARGUMENT = /"([^"]*scripts\/(?:ci|release|quality)\/tests\/[^"/]+\.test\.mjs)"/g;
+export const UNATTRIBUTED = 'unattributed process';
 // These calls create or change files; their targets are outputs rather than inputs.
 const WRITES = /^(?:mkdir|mknod|unlink|rmdir|chmod|fchmodat|chown|fchownat|lchown|utime|truncate)/;
 
@@ -71,8 +72,15 @@ export function readTraces(directory, root, runnerPid) {
   const relative = (path) =>
     path === root ? '.' : path.startsWith(`${root}/`) ? path.slice(root.length + 1) : null;
   const pending = [{ pid: String(runnerPid), cwd: root, owner: null }];
-  while (pending.length) {
-    let { pid, cwd, owner } = pending.pop();
+  const remaining = [...files.keys()];
+  while (pending.length || remaining.length) {
+    // A parent killed before its spawn call returns leaves a process without a known test.
+    // Its reads stay visible under one shared owner instead of disappearing from the audit.
+    let { pid, cwd, owner } = pending.pop() ?? {
+      pid: remaining.pop(),
+      cwd: root,
+      owner: UNATTRIBUTED,
+    };
     if (visited.has(pid)) continue;
     visited.add(pid);
     if (!files.has(pid)) continue;
@@ -97,6 +105,5 @@ export function readTraces(directory, root, runnerPid) {
         if (path !== null) reads.get(owner)[target].add(path);
     }
   }
-  // An unvisited trace means a process could not be attributed, so the audit would be incomplete.
-  return { reads, unattributed: [...files.keys()].filter((pid) => !visited.has(pid)) };
+  return reads;
 }
