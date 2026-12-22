@@ -52,16 +52,23 @@ async function seed(
   await records.sourceRecords.create(
     kind === 'recording'
       ? audioSourceRecord(removedSourceId)
-      : sourceRecord(removedSourceId),
+      : {
+          ...sourceRecord(removedSourceId),
+          contentHash: 'sha256:' + 'b'.repeat(64),
+        },
   );
   await records.sourceRecords.create({
     ...sourceRecord(keptSourceId),
     contentHash: 'sha256:' + 'c'.repeat(64),
   });
-  await records.evidenceSpans.create(
-    evidenceSpan('removed-span', removedSourceId),
-  );
-  await records.evidenceSpans.create(evidenceSpan('kept-span', keptSourceId));
+  for (const [id, sourceId] of [
+    ['removed-span', removedSourceId],
+    ['kept-span', keptSourceId],
+  ])
+    await records.evidenceSpans.create({
+      ...evidenceSpan(id, sourceId),
+      locator: { kind: 'text_range', startOffset: 0, endOffset: 15 },
+    });
   const questions = [
     question('question-1', appointment.id, 1, ['removed-span']),
     question('question-2', appointment.id, 2, ['kept-span']),
