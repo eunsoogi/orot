@@ -5,7 +5,6 @@ import { memoryMadeFromRecord } from '../testSupport/memoryMadeFromRecord';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
 import {
   expectClosed,
-  expectRemoved,
   expectShown,
   openRecordLink,
   saveResearch,
@@ -78,30 +77,61 @@ test.each(['source_record', 'manual_history'] as const)(
     ),
 );
 
-test.each(['removeMemory', 'forget'] as const)(
-  'deleting only the memory still removes research that cites it (%s)',
+test.each(['removeMemory', 'forget', 'hideMemory'] as const)(
+  'research that cites a memory outlives it when the person deletes only the memory (%s)',
   way =>
     withSavedReports(
       async f => {
         const made = await saveResearchOnMemory(f, 'source_record');
-        expect(await made[way]()).toBe(true);
-        // Deleting the recording afterwards brings nothing back.
-        await made.removeRecording();
+        await made[way]();
       },
-      opened => expectRemoved(opened),
+      async opened => {
+        await expectShown(opened);
+        await expectClosed(opened);
+        expect(
+          (await openRecordLink(opened, undefined, 'report', 1)).source,
+        ).toEqual({ status: 'missing' });
+        expect((await openRecordLink(opened)).source).toMatchObject({
+          status: 'available',
+        });
+      },
     ),
 );
 
-test('deleting an earlier AI result still removes research that cites it', () =>
+test('marking a memory of unknown origin removes no answer, not even one without a completion', () =>
   withSavedReports(
     async f => {
-      await saveResearch(f);
-      await f.db.execute(
-        "INSERT INTO research_artifact_sources VALUES (1, 'generated_summary', 'health-summary')",
+      const made = await saveResearchOnMemory(f, 'source_record');
+      const { rows } = await f.db.execute(
+        "SELECT result_json FROM conversation_artifacts WHERE id = 'report'",
       );
-      await f.db.execute(
-        "DELETE FROM symptom_summary_runs WHERE id = 'health-summary'",
+      const { sources, citations } = JSON.parse(String(rows[0]?.result_json));
+      const generatedOnly = sources.filter(
+        (source: { kind?: string }) => source.kind === 'generated_research',
       );
+      await f.save(
+        'draft',
+        {
+          sources: generatedOnly,
+          citations: citations.filter(
+            (citation: { sourceKind: string }) =>
+              citation.sourceKind === 'generated_artifact',
+          ),
+        },
+        false,
+      );
+      await made.hideMemory();
     },
-    opened => expectRemoved(opened),
+    async opened => {
+      const { rows } = await opened.database.execute(
+        "SELECT id FROM conversation_artifacts WHERE id = 'draft'",
+      );
+      expect(rows).toEqual([{ id: 'draft' }]);
+      expect(await opened.storage.read('draft').catch(() => null)).toBeNull();
+      await expectClosed(opened);
+      const markers = await opened.database.execute(
+        'SELECT DISTINCT marker_table FROM typed_deletion_markers',
+      );
+      expect(markers.rows).toEqual([{ marker_table: 'saved_agent_memory' }]);
+    },
   ));

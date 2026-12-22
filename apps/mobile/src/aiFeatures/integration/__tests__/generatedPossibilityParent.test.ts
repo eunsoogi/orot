@@ -78,6 +78,6 @@ test('an earlier saved possibility keeps its generated conversation parent and g
       }),
     ]);
     await conversations.deleteSession('session');
-    expect(await storage.read(savedId)).toBeNull();
+    expect(await storage.read(savedId)).toEqual(saved);
   });
 });

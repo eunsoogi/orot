@@ -2,10 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSavedSummaryParent } from '../../aiFeatures/integration/openSavedGeneratedParent';
-import {
-  canRemoveCatalogRow,
-  prepareOtherCatalogRemoval,
-} from '../../generatedReports/otherCatalogExclusions';
+import { prepareOtherCatalogRemoval } from '../../generatedReports/otherCatalogExclusions';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { validateDailyReportArtifact } from '../dailyReportArtifactValidation';
@@ -65,7 +62,7 @@ test('a day whose current Daily Summary is gone keeps its older versions closed'
     expect(await shown(f.database, first)).toBe('listed as unavailable');
   }));
 
-test('deleting the current version of a day leaves its older text on the device, closed', () =>
+test('deleting the current version of a day in Records leaves no older text on the device', () =>
   withReopenableDatabase(async f => {
     await replacedDay(f.database);
     const reader = createGeneratedReportReader(
@@ -81,16 +78,8 @@ test('deleting the current version of a day leaves its older text on the device,
       { current: () => true, confirmProtected: async () => true },
     );
     expect(await remove?.()).toBe(true);
-    const older = await find(first);
-    expect(older).toMatchObject({ unavailable: true });
-    // The list offers no way to delete a closed row.
-    expect(canRemoveCatalogRow(older)).toBe(false);
-    const { rows } = await f.database.execute(
-      'SELECT id, result_json FROM symptom_summary_runs',
-    );
-    expect(rows).toEqual([
-      { id: first, result_json: expect.stringContaining('Synthetic report') },
-    ]);
+    expect(await reader.list()).toEqual([]);
+    expect(await savedRuns(f.database)).toEqual([]);
   }));
 
 test.each([
