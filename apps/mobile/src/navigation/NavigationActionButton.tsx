@@ -12,6 +12,8 @@ interface NavigationActionButtonProps {
   readonly accessibilityLabel: string;
   readonly accessibilityHint?: string;
   readonly disabled: boolean;
+  /** Blocked for a moment only, so it must not flash as unavailable. */
+  readonly paused?: boolean;
   readonly busy?: boolean;
   readonly isDarkAppearance: boolean;
   readonly symbol?: string;
@@ -29,6 +31,7 @@ export function NavigationActionButton({
   accessibilityLabel,
   accessibilityHint,
   disabled,
+  paused = false,
   busy,
   isDarkAppearance,
   symbol = 'ellipsis',
@@ -79,7 +82,7 @@ export function NavigationActionButton({
         !clearChrome && destructive && styles.destructiveAction,
         // Filled inline fallbacks match the native capsule; fixed icon rails keep their geometry.
         !rail && !circular && (primary || destructive) && styles.filled,
-        disabled && styles.disabled,
+        disabled && !paused && styles.disabled,
       ]}
       testID={testID}
     >

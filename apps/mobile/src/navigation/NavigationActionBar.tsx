@@ -53,6 +53,8 @@ export type NavigationRailAnchor = 'default' | 'top' | 'bottom';
 export interface NavigationActionBarProps<Name extends string> {
   readonly controller: NavigationController<Name>;
   readonly leaveDisabled?: boolean;
+  /** Leaving is blocked for a moment only; the buttons keep their available look. */
+  readonly leavePaused?: boolean;
   readonly primaryAction?: NavigationPrimaryAction;
   readonly pageActions?: readonly NavigationRouteAction[];
   readonly routeBackAction?: NavigationRouteBackAction;
@@ -68,6 +70,7 @@ export interface NavigationActionBarProps<Name extends string> {
 export function NavigationActionBar<Name extends string>({
   controller,
   leaveDisabled = false,
+  leavePaused = !leaveDisabled,
   primaryAction,
   pageActions = [],
   routeBackAction,
@@ -120,6 +123,7 @@ export function NavigationActionBar<Name extends string>({
     controller,
     snapshot,
     backDisabled,
+    backPaused: leavePaused,
     routeBackAction,
     rootTabs,
   });
@@ -131,6 +135,7 @@ export function NavigationActionBar<Name extends string>({
   const fallbackBack = {
     accessibilityLabel: navigationText.back.accessibilityLabel,
     disabled: backDisabled,
+    paused: leavePaused,
     isDarkAppearance,
     symbol: 'chevron.backward',
     onPress: () =>
@@ -177,6 +182,7 @@ export function NavigationActionBar<Name extends string>({
         <RootTabActions
           controller={controller}
           disabled={backDisabled}
+          paused={leavePaused}
           rootTabs={rootTabs}
           hideSettings={chrome.moveSettings}
         />
