@@ -3,6 +3,8 @@ import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { completeCanonicalLocalStorageSetup } from '../canonicalLocalStorageSetup';
+import { installFirstWriteSchema } from '../firstWriteSchema';
+import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { firstWrites, registerResume } from '../testSupport/firstSchemaWrites';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
 
@@ -87,6 +89,25 @@ test('an earlier database gets the schema at one launch and keeps saved rows', (
       await launch(database);
       expect(await objects()).toContain('conversation_operation_journal');
       expect(await saved(database)).toEqual(before);
+    },
+  ));
+
+test('a launch over a database that has everything changes nothing', () =>
+  withSavedReports(
+    async f => {
+      await launch(guardedNativeDatabase(f.db));
+      await registerResume(f.db);
+    },
+    async ({ database }) => {
+      const state = async () => [await cookie(database), await saved(database)];
+      const changes = () => rows(database, 'SELECT total_changes() AS n');
+      const before = await state();
+      await launch(database);
+      expect(await state()).toEqual(before);
+      const written = await changes();
+      await database.transaction(installFirstWriteSchema);
+      expect(await changes()).toEqual(written);
+      expect(await state()).toEqual(before);
     },
   ));
 
