@@ -120,7 +120,7 @@ test.each([
       const run = createRagConversationService({
         selectedAi,
         consent,
-        queryConsent: consent,
+        queryConsent: { authorize: async () => 'authorized' },
         externalEvidence: { search },
         registry,
         loadLocalData,
