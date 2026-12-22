@@ -2,7 +2,6 @@ import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
 import { AppState } from 'react-native';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
-import { appDataReads } from '../../conversationTools/appDataReads';
 import { installFingerprint } from '../../storage/testSupport/vectorStore';
 import {
   pressCreateVisitQuestions,
@@ -12,6 +11,18 @@ import {
   visitModelKinds,
   type SyntheticVisitReply,
 } from './testSupport/syntheticVisitReplies';
+import {
+  clarify,
+  correctedDate,
+  goal,
+  health,
+  impossibleDate,
+  questions,
+  read,
+  refused,
+  search,
+  window,
+} from './testSupport/visitReplyParts';
 
 jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
   loadVisitQuestionsContext: async () =>
@@ -38,47 +49,6 @@ afterEach(() => {
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
-
-const answer = (value: object, evidenceIds: readonly string[] = []) => ({
-  text: JSON.stringify({ type: 'result', value, citations: evidenceIds }),
-});
-const questions = (evidenceId = 'evidence-1', rationale?: string) =>
-  answer(
-    {
-      status: 'suggestions',
-      questions: [
-        {
-          kind: 'confirmed_fact',
-          questionText:
-            '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?',
-          rationale: rationale ?? '최근 수면 기록을 의료진과 확인할 수 있어요.',
-          priority: 'routine',
-          evidenceIds: [evidenceId],
-        },
-      ],
-    },
-    [evidenceId],
-  );
-const clarify = (message: string) =>
-  answer({ status: 'needs_clarification', message });
-const goal = clarify('진료에서 무엇을 가장 확인하고 싶으세요?');
-const health = (args: object = {}) => ({
-  name: appDataReads.health,
-  args: { topics: ['sleep'], detail: 'summary', ...args },
-});
-const search = { name: appDataReads.personal, args: { query: '수면' } };
-const read: SyntheticVisitReply = { calls: [health()] };
-const window = {
-  fromInclusive: '2026-09-31T00:00:00Z',
-  toExclusive: '2026-10-05T00:00:00Z',
-  timeZone: 'UTC',
-};
-const impossibleDate = { calls: [health({ window })] };
-const correctedDate = {
-  calls: [
-    health({ window: { ...window, fromInclusive: '2026-10-01T00:00:00Z' } }),
-  ],
-};
 
 const recovered: readonly [
   string,
@@ -107,6 +77,21 @@ const recovered: readonly [
   ],
   ['a goal question over a record gap', 'gap', [read, goal, questions()]],
   ['a goal question over full records', 'complete', [read, goal, questions()]],
+  [
+    'a read beside a refused tool',
+    'gap',
+    [{ calls: [health(), refused] }, questions()],
+  ],
+  [
+    'a refused tool beside a read',
+    'complete',
+    [{ calls: [refused, health()] }, questions()],
+  ],
+  [
+    'a refused tool before the read',
+    'gap',
+    [{ calls: [refused] }, read, questions()],
+  ],
   [
     'a read with an impossible date',
     'gap',
