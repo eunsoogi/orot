@@ -1,18 +1,14 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { compareTimestamps, type HealthObservation } from '@orot/domain';
-import {
-  localQueryTimestampKey,
-  parseRecord,
-  type SqlExecutor,
-} from '@orot/storage';
-import { currentEvidenceCondition } from '../evidenceCandidateScope';
-import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
+import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
+import { workInTurns } from '../workInTurns';
 import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from './healthPatternPairing';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readSelectedPatternRecords } from './selectedPatternRecords';
 import {
-  maximumSelectedWorkoutMembers,
   readPatternWorkoutProjection,
   type PatternWorkoutDay,
 } from './healthPatternWorkoutAggregate';
@@ -31,7 +27,7 @@ export function isPatternWorkoutClock(
 ): metric is WorkoutClockMetric {
   return metric === 'workout-start-clock' || metric === 'workout-end-clock';
 }
-type WorkoutOperand = Readonly<{
+export type SelectedWorkoutOperand = Readonly<{
   scope: Scope;
   metric: WorkoutMetric;
   sourceKey: string;
@@ -54,7 +50,7 @@ export async function readSelectedPatternWorkoutOperand(
   metric: WorkoutMetric,
   pairedDates: ReadonlySet<string>,
   signal: AbortSignal,
-): Promise<WorkoutOperand | undefined> {
+): Promise<SelectedWorkoutOperand | undefined> {
   if (signal.aborted || !pairedDates.size || pairedDates.size > 92) return;
   const { from, to } = validateHealthContextWindow(scope.window);
   if (
@@ -75,74 +71,56 @@ export async function readSelectedPatternWorkoutOperand(
   if (
     signal.aborted ||
     !ids.length ||
-    ids.length > maximumSelectedWorkoutMembers ||
+    ids.length > selectedPatternMemberLimit(scope.window) ||
     ids.length !== expected.size
   )
     return;
-  const { rows } = await readSelectedEvidenceRows(
+  const originals = await readSelectedPatternRecords(
     tx,
-    `SELECT r.id, r.effective_at, r.payload_json FROM health_observations r
-     JOIN json_each(?) member ON member.value = r.id
-     WHERE ${currentEvidenceCondition('health_observation')}
-       AND length(CAST(r.payload_json AS BLOB)) <= 16384
-     ORDER BY r.id`,
-    [JSON.stringify(ids)],
+    ids,
     signal,
+    record =>
+      !!record.endedAt &&
+      !!record.workout &&
+      record.concept === 'workout_duration' &&
+      record.value.kind === 'quantity' &&
+      record.value.unit === 'min' &&
+      record.provenance.source?.system === 'healthkit' &&
+      record.provenance.origin === 'imported',
   );
-  if (signal.aborted || rows.length !== ids.length) return;
-  const originals = new Map<string, HealthObservation>();
-  for (const row of rows) {
-    if (
-      typeof row.id !== 'string' ||
-      !expected.delete(row.id) ||
-      typeof row.effective_at !== 'string' ||
-      typeof row.payload_json !== 'string'
-    )
-      return;
-    const record = parseRecord(
-      'health_observation',
-      JSON.parse(row.payload_json),
-    );
-    if (
-      record.id !== row.id ||
-      compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
-      !record.endedAt ||
-      !record.workout ||
-      record.concept !== 'workout_duration' ||
-      record.value.kind !== 'quantity' ||
-      record.value.unit !== 'min' ||
-      record.provenance.source?.system !== 'healthkit' ||
-      record.provenance.origin !== 'imported'
-    )
-      return;
-    originals.set(record.id, record);
-  }
+  if (!originals) return;
   let sourceKey: string | undefined;
-  const days: WorkoutOperand['days'][number][] = [];
-  for (const day of calendar) {
-    const aggregate = selected.get(day.date);
-    const lineage = aggregate?.lineage;
-    if (!aggregate || !lineage) continue;
-    if (sourceKey && sourceKey !== lineage.sourceKey) return;
-    sourceKey = lineage.sourceKey;
-    const items = lineage.ids.map(id => originals.get(id)!);
-    const fromAt = items
-      .map(record => record.effectiveAt)
-      .sort(compareTimestamps)[0]!;
-    const through = items
-      .map(record => record.endedAt!)
-      .sort(compareTimestamps)
-      .at(-1)!;
-    if (
-      (isPatternWorkoutClock(metric) &&
-        !matchesClockBounds(aggregate, fromAt, through)) ||
-      day.partial ||
-      compareTimestamps(fromAt, day.fromInclusive) < 0 ||
-      compareTimestamps(through, day.toExclusive) >= 0
-    )
-      return;
-    days.push({ from: fromAt, through, aggregate, ids: lineage.ids });
-  }
+  const days: SelectedWorkoutOperand['days'][number][] = [];
+  const complete = await workInTurns(
+    calendar,
+    () => !signal.aborted,
+    day => {
+      const aggregate = selected.get(day.date);
+      const lineage = aggregate?.lineage;
+      if (!aggregate || !lineage) return true;
+      if (sourceKey && sourceKey !== lineage.sourceKey) return false;
+      sourceKey = lineage.sourceKey;
+      const items = lineage.ids.map(id => originals.get(id)!);
+      const fromAt = items
+        .map(record => record.effectiveAt)
+        .sort(compareTimestamps)[0]!;
+      const through = items
+        .map(record => record.endedAt!)
+        .sort(compareTimestamps)
+        .at(-1)!;
+      if (
+        (isPatternWorkoutClock(metric) &&
+          !matchesClockBounds(aggregate, fromAt, through)) ||
+        day.partial ||
+        compareTimestamps(fromAt, day.fromInclusive) < 0 ||
+        compareTimestamps(through, day.toExclusive) >= 0
+      )
+        return false;
+      days.push({ from: fromAt, through, aggregate, ids: lineage.ids });
+    },
+    day => selected.get(day.date)?.lineage?.ids.length ?? 0,
+  );
+  if (!complete) return;
   if (!sourceKey || !days.length) return;
   return {
     scope,
@@ -157,9 +135,12 @@ export async function readSelectedPatternWorkoutOperand(
 }
 
 export function projectSelectedPatternWorkoutOperand(
-  operand: WorkoutOperand,
+  operand: SelectedWorkoutOperand,
   scope: Scope,
   referencesByRecordId: ReadonlyMap<string, EvidenceReference>,
+  dayReference: (
+    day: SelectedWorkoutOperand['days'][number],
+  ) => EvidenceReference | undefined,
 ): HealthPatternSeries | undefined {
   if (operand.scope !== scope) return;
   const { metric, sourceKey } = operand;
@@ -183,6 +164,9 @@ export function projectSelectedPatternWorkoutOperand(
       count: references.length,
       ...(isPatternWorkoutClock(metric) ? {} : { value }),
       references,
+      ...(references.length > 1
+        ? { dayReference: () => dayReference(day) }
+        : {}),
     });
   }
   return {

@@ -5,10 +5,13 @@ import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/o
 
 /**
  * The single place that names which providers may take part in app-data writes
- * and protected local reads: saving memory from a conversation, bookmarking Visit
- * Questions, remembering a Health Summary section, generating a recording title on
- * the device, the local Daily document, meal records, previously sent JPEGs
- * and protected local conversation input.
+ * and protected local reads: remembering a Health Summary section, generating a
+ * recording title on the device, the local Daily document, meal records,
+ * previously sent JPEGs and protected local conversation input.
+ *
+ * Saving a stored answer, a generated result or the user's own words is not on
+ * this list. The app picks and proves that original itself, so any selected
+ * tool-calling model may ask.
  *
  * These lists are planning decisions, not capabilities. A provider that declares
  * `processing: 'on-device'` still gets none of these permissions until it is added
@@ -20,13 +23,6 @@ import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/o
 const onDeviceAppDataProviderIds: ReadonlySet<string> = new Set([
   APPLE_PROVIDER_ID,
 ]);
-
-/** The ChatGPT plan's native owner can prove a remote answer-memory write; its
- * provider ids carry the issued client and model after this prefix. This list is
- * used by the answer-memory owner only and is not a general list of remote
- * providers that may write app data. Adding a provider to it, or to the on-device
- * list above, is a planning decision. */
-const remoteAnswerMemoryProviderPrefix = 'chatgpt-plan:';
 
 /** Whether this provider id may use the on-device app-data paths listed above. */
 export function isOnDeviceAppDataProvider(
@@ -67,9 +63,4 @@ export function isOnDeviceAnalysisSelection(selected: {
     isOnDeviceAppDataSelection(selected) &&
     isOnDeviceAppDataInstance(selected.provider)
   );
-}
-
-/** Whether a remote provider's native owner may prove an answer-memory write. */
-export function isRemoteAnswerMemoryProvider(providerId: string): boolean {
-  return providerId.startsWith(remoteAnswerMemoryProviderPrefix);
 }

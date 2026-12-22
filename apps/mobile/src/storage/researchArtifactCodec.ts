@@ -3,6 +3,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { retainedResearchMetadata } from '../aiFeatures/integration/retainedResearchSearch';
 import type { ResearchArtifact } from './researchArtifactStorage';
 import type { SqlExecutor } from '@orot/storage';
+import { reportSourceEdited } from './savedReportSourceEdits';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { requireNonPhotoSources } from '../conversationTools/conversationArtifactSources';
 
@@ -12,19 +13,43 @@ export function researchArtifactRowId(id: string): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+const unchanged = (id: string) =>
+  `NOT EXISTS (SELECT 1 FROM research_artifact_invalid invalid WHERE invalid.id = ${id})`;
+
+/** SQL condition: research row `id` may serve a model, a tool or a new result.
+ * One whose cited source was edited or deleted stays closed, also after an undo. */
+export const researchOpenToNewUse = (id: string) =>
+  `${unchanged(id)} AND NOT ${reportSourceEdited('generated_research', `'research-' || ${id}`)}`;
+
 /** The same transaction can validate a parent immediately before saving its descendant. */
-export async function readResearchArtifact(
+export const readResearchArtifact = (tx: SqlExecutor, id: string) =>
+  readRow(tx, id, researchOpenToNewUse('research_artifacts.id'));
+
+/** Display only: the snapshot as it was saved, whether or not a source it
+ * cites was edited or deleted since, its period can be verified or its inputs
+ * are all known. Hidden, removed and rewritten results stay closed. */
+export const readSavedResearch = (tx: SqlExecutor, id: string) =>
+  readRow(tx, id, unchanged('research_artifacts.id'), true);
+
+async function readRow(
   tx: SqlExecutor,
   id: string,
+  available: string,
+  display = false,
 ): Promise<ResearchArtifact | null> {
   const rowId = researchArtifactRowId(id);
   if (rowId === null) return null;
   const result = await tx.execute(
-    'SELECT snapshot_json FROM research_artifacts WHERE id = ? AND NOT EXISTS (SELECT 1 FROM research_artifact_invalid invalid WHERE invalid.id = research_artifacts.id)',
+    `SELECT snapshot_json FROM research_artifacts WHERE id = ? AND ${available}`,
     [rowId],
   );
-  const item = decodeResearchArtifact(rowId, result.rows[0]?.snapshot_json);
-  if (item && !(await legacyResearchPeriodAvailable(tx, item))) return null;
+  const item = decodeResearchArtifact(
+    rowId,
+    result.rows[0]?.snapshot_json,
+    display,
+  );
+  if (item && !display && !(await legacyResearchPeriodAvailable(tx, item)))
+    return null;
   if (item?.originSession) {
     const session = await tx.execute(
       'SELECT s.id FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON s.generation = g.generation WHERE g.singleton = 1 AND s.id = ? AND s.hidden = 0',
@@ -35,10 +60,12 @@ export async function readResearchArtifact(
   return item;
 }
 
-/** Revalidate persisted source links and reject unsupported text before exposing a saved snapshot. */
+/** Revalidate persisted source links and reject unsupported text before exposing a saved snapshot.
+ * Only a `display` read accepts a web result whose inputs are not fully known. */
 export function decodeResearchArtifact(
   id: unknown,
   serialized: unknown,
+  display = false,
 ): ResearchArtifact | null {
   if (
     typeof id !== 'number' ||
@@ -50,8 +77,9 @@ export function decodeResearchArtifact(
   try {
     const value = JSON.parse(serialized);
     const source = value.source;
-    // Older web rows without a complete input inventory cannot be safely exposed after source deletion.
+    // Nothing can say whether an unlisted input of an older web row was deleted.
     if (
+      !display &&
       source?.kind === 'public_web_search' &&
       (value.inputLineage !== 'complete' || !Array.isArray(value.inputSources))
     )

@@ -69,6 +69,12 @@ export function answerMemoryOutcome(
   outcome: RagConversationOutcome,
   receipt: ConversationMemoryReceipt,
 ): RagConversationOutcome {
+  // No save was called. A reply could still claim one, so say it was not
+  // saved; missing consent or any other failure stays what it is.
+  if (receipt === 'command-not-saved')
+    return outcome.status === 'answer'
+      ? answerMemoryOutcome(outcome, 'authored-not-saved')
+      : outcome;
   if (
     (receipt === 'not_saved' || receipt === 'authored-not-saved') &&
     outcome.status === 'failure' &&

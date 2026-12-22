@@ -1,14 +1,24 @@
 import { replaceHealthPeriodTrigger } from './healthPeriodDependencies';
 import type { SqlExecutor } from '@orot/storage';
 import { completeSummaryDeletion } from './summaryDeletionPolicy';
+import {
+  markEditedSummaries,
+  savedAnswer,
+} from './conversationSourceWithdrawals';
+import {
+  recordReportSourceEdits,
+  setupSavedReportSourceEdits,
+} from './savedReportSourceEdits';
+import { replaceTriggerDefinition } from './triggerDefinition';
 
 /** Install guards whenever either parent or descendant catalog opens, in the same database transaction. */
 export async function setupResearchArtifactGuards(tx: SqlExecutor) {
   const tables = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('research_artifacts', 'research_artifact_sources', 'research_artifact_periods', 'symptom_summary_sources', 'symptom_summary_runs', 'conversation_artifact_sources', 'conversation_artifacts', 'conversation_artifact_sessions', 'conversation_tool_dependencies', 'conversation_tool_events', 'visit_questions', 'agent_memory_removed_sources')",
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('research_artifacts', 'research_artifact_sources', 'research_artifact_periods', 'symptom_summary_sources', 'symptom_summary_runs', 'conversation_artifact_sources', 'conversation_artifacts', 'conversation_artifact_sessions', 'conversation_completions', 'conversation_invalid_summaries', 'conversation_tool_dependencies', 'conversation_tool_events', 'visit_questions', 'agent_memory_removed_sources')",
   );
   const present = new Set(tables.rows.map(row => row.name));
   if (!present.has('research_artifacts')) return;
+  await setupSavedReportSourceEdits(tx);
   if (present.has('conversation_artifact_sessions')) {
     await tx.execute(
       "CREATE TRIGGER IF NOT EXISTS research_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM research_artifacts WHERE json_extract(snapshot_json, '$.originSession') = OLD.id; END",
@@ -34,6 +44,7 @@ export async function setupResearchArtifactGuards(tx: SqlExecutor) {
         ]
       : []),
   ].join(' ');
+  await setupEditedResearch(tx, present, edges);
   const questions = present.has('visit_questions')
     ? `
     ${
@@ -70,4 +81,49 @@ export async function setupResearchArtifactGuards(tx: SqlExecutor) {
     END`,
     );
   }
+}
+
+/** A receipt on a research result, or on a saved AI result that research was
+ * built on, passes to everything built on it. The saved text of the whole
+ * chain stays; each result is closed to new use, and uncommitted answers and
+ * the tool calls that read the chain are removed as before. */
+async function setupEditedResearch(
+  tx: SqlExecutor,
+  present: ReadonlySet<unknown>,
+  edges: string,
+) {
+  if (!present.has('research_artifact_sources')) return;
+  const lineage = (kind: string) =>
+    `WITH RECURSIVE descendants(kind, id) AS (SELECT NEW.report_kind, NEW.report_id ${edges}) SELECT id FROM descendants WHERE kind = '${kind}'`;
+  const answers = lineage('generated_conversation');
+  const statements = [
+    present.has('conversation_tool_dependencies') &&
+      present.has('conversation_tool_events') &&
+      `DELETE FROM conversation_tool_events WHERE (session_id, run_id, call_id) IN (
+        WITH RECURSIVE descendants(kind, id) AS (SELECT NEW.report_kind, NEW.report_id ${edges})
+        SELECT t.session_id, t.run_id, t.call_id FROM conversation_tool_dependencies t
+        JOIN descendants d ON t.record_id = d.id AND t.record_kind = d.kind);`,
+    recordReportSourceEdits(
+      'generated_research',
+      lineage('generated_research'),
+    ),
+    ...(present.has('conversation_artifacts') &&
+    present.has('conversation_completions') &&
+    present.has('conversation_artifact_sources')
+      ? [
+          `DELETE FROM conversation_artifacts WHERE id IN (${answers}) AND NOT ${savedAnswer('conversation_artifacts.id')};`,
+          recordReportSourceEdits('generated_conversation', answers),
+        ]
+      : []),
+    present.has('conversation_invalid_summaries') &&
+      present.has('symptom_summary_sources') &&
+      markEditedSummaries(lineage('generated_summary')),
+  ].filter(Boolean);
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER research_report_source_edited AFTER INSERT ON saved_report_source_edits
+    WHEN NEW.closed = 1 AND (NEW.report_kind = 'generated_research' OR EXISTS (
+      SELECT 1 FROM research_artifact_sources WHERE record_kind = NEW.report_kind AND record_id = NEW.report_id)) BEGIN
+    ${statements.join('\n    ')} END`,
+  );
 }

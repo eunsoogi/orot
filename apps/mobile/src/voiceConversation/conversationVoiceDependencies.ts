@@ -158,6 +158,7 @@ export function conversationVoiceDependencies(input: {
                   },
                 }
               : {}),
+            spokenRequest: true,
             expectedVoiceSelection: {
               providerId: approved.provider.id,
               modelId: approved.modelId,
@@ -168,7 +169,11 @@ export function conversationVoiceDependencies(input: {
       if (signal.aborted) handle.cancel();
       const result = await handle.completion;
       if (owned.current?.handle === handle) owned.current = null;
-      if (result.status !== 'completed' || signal.aborted || !current(identity))
+      if (
+        (result.status !== 'completed' && result.status !== 'memory_saved') ||
+        signal.aborted ||
+        !current(identity)
+      )
         throw new Error('Voice answer unavailable');
       transcript({
         id: `${identity.turnId}:assistant`,

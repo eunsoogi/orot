@@ -5,7 +5,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { restoreConversationParentSource } from './restoreConversationParentSource';
 import { restoreConversationSummarySource } from './restoreConversationSummarySource';
-import { openSavedGeneratedParent } from './openSavedGeneratedParent';
+import { openSavedSource } from './openSavedSource';
 import { restoreResearchSource } from './restoreResearchSource';
 
 type Source = NonNullable<VisitQuestion['generatedArtifactSources']>[number];
@@ -93,7 +93,7 @@ export function registerSavedGeneratedSources(
         readSource,
         openSaved: async signal =>
           (data &&
-            (await openSavedGeneratedParent(
+            (await openSavedSource(
               { ...source, reference: savedGeneratedReference(source) },
               data,
               registry,

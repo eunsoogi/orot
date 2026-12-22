@@ -15,7 +15,7 @@ import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSuppo
 import { withRecordings } from '../testSupport/selectedRecordingSqliteFixture';
 
 test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
-  'only the exact on-device file can enter the shared graph: %s',
+  'only a current file with the permission its model needs enters the shared graph: %s',
   mode =>
     withRecordings(async data => {
       const fake = publicEvidenceFixture();
@@ -53,6 +53,27 @@ test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
       const retain = jest.fn();
       const search = jest.fn();
       const modelId = APPLE_FOUNDATION_MODEL_SELECTION_ID;
+      const selected = {
+        ...fake.selected,
+        provider,
+        option: {
+          ...fake.selected.option,
+          provider,
+          modelId,
+          privacyBoundary:
+            mode === 'PCC'
+              ? ('selected-context-remote' as const)
+              : ('on-device' as const),
+        },
+        selection: { providerId: provider.id, modelId },
+        modelId,
+        remoteProcessing: mode === 'PCC',
+        recipient: 'on-device',
+        onDeviceSelectionWitness: {
+          isCurrent: () => current,
+          subscribe: () => () => {},
+        },
+      };
       const service = createRagConversationService({
         consent: fake.consent,
         queryConsent: { authorize: async () => 'authorized' },
@@ -60,25 +81,7 @@ test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
         registry: new LocalEvidenceReferenceRegistry(),
         ragRunner: runRagConversationTurn,
         loadLocalData: async () => data,
-        selectedAi: async () => ({
-          ...fake.selected,
-          provider,
-          option: {
-            ...fake.selected.option,
-            provider,
-            modelId,
-            privacyBoundary:
-              mode === 'PCC' ? 'selected-context-remote' : 'on-device',
-          },
-          selection: { providerId: provider.id, modelId },
-          modelId,
-          remoteProcessing: mode === 'PCC',
-          recipient: 'on-device',
-          onDeviceSelectionWitness: {
-            isCurrent: () => current,
-            subscribe: () => () => {},
-          },
-        }),
+        selectedAi: async () => selected,
       });
       try {
         const result = await service(
@@ -91,6 +94,13 @@ test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
             selectedLocalFile: {
               sourceId: 'private-receipt',
               contentHash: 'sha256:' + 'a'.repeat(64),
+              mediaType: 'application/pdf',
+              // PCC arrives here without the file permission it needs.
+              route: {
+                selected,
+                current: () => current,
+                subscribe: () => () => {},
+              },
               sections: [
                 {
                   pageNumber: 1,

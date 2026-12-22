@@ -9,12 +9,12 @@ import type { ColdConversationSourceOwner } from './coldConversationSourceResolv
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureLocalData } from './localData';
 import { stableJson } from './evidenceUtils';
-import { openSavedGeneratedParent } from './openSavedGeneratedParent';
-import { isSelectedPatternLocator } from '../../storage/savedPatternAttachment';
-import { openSavedRecordSource } from './openSavedRecordSource';
+import { openSavedSource } from './openSavedSource';
 import { restoreRetainedSources } from './restoreRetainedSources';
-import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
+
+const isGeneratedResearch = (source: object) =>
+  'kind' in source && source.kind === 'generated_research';
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -87,9 +87,12 @@ export function createArchivedCitationService(
     };
     try {
       const entry = await selected(target, key.ordinal, signal);
+      // Any other reference can only be a link inside the cited research.
+      const linked =
+        !!entry && stableJson(entry.source.reference) !== stableJson(reference);
       if (
         !entry ||
-        stableJson(entry.source.reference) !== stableJson(reference) ||
+        (linked && !isGeneratedResearch(entry.source)) ||
         !(await selectedRecordingArchiveIsCurrent(
           entry.data,
           reference,
@@ -108,35 +111,17 @@ export function createArchivedCitationService(
           !!target.summary ||
           ('savedReportDisplay' in source &&
             source.savedReportDisplay === true);
-        if (savedReport && isPeriodSummarySource(source)) {
-          const query = entry.data.readHealthContext;
-          if (!query || signal.aborted) return unavailable;
-          const scope = source.scope;
-          const report = await query(scope.window, [scope.topic], signal);
-          return signal.aborted
-            ? unavailable
-            : {
-                status: 'available',
-                document: {
-                  sourceKind: 'health_context_period',
-                  scope,
-                  report,
-                },
-              };
-        }
-        if (savedReport && 'records' in source && source.records.length)
-          return openSavedRecordSource(source, entry.data, signal);
+        // A research result opens as it was saved from any answer.
         const registry = new LocalEvidenceReferenceRegistry();
-        const parent =
-          savedReport && !isSelectedPatternLocator(source.reference.locator)
-            ? await openSavedGeneratedParent(
-                source,
-                entry.data,
-                registry,
-                signal,
-              )
+        const opened =
+          savedReport || isGeneratedResearch(source)
+            ? await openSavedSource(source, entry.data, registry, signal)
             : undefined;
-        if (parent) return parent;
+        if (opened)
+          return linked && opened.status === 'available'
+            ? registry.readSource(reference, signal, 'saved-source')
+            : opened;
+        if (linked) return unavailable;
         const result = await restoreRetainedSources(
           [entry.source],
           registry,

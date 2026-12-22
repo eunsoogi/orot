@@ -189,8 +189,9 @@ test('production daily save and revise preserves exact historical metadata, neve
     expect(legacy?.conversationSources).toBeUndefined();
     await repository.delete('health_observation', observation.id);
     expect(
-      await reader.read(rows[0]!, new AbortController().signal),
-    ).toBeNull();
+      (await reader.read(rows[0]!, new AbortController().signal))?.dailyReport
+        ?.sections[0]?.content,
+    ).toBe('Second version');
   } finally {
     f.close();
   }

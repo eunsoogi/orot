@@ -15,6 +15,7 @@ import {
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { createNavigationController } from '../../navigation/navigationController';
+import type { NavigationReservedRegion } from '../../navigation/navigationGeometry';
 import { createNavigationRootTabs } from '../../navigation/rootTabs';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { MealDetailRoute } from '../MealDetailRoute';
@@ -34,8 +35,11 @@ type Reading =
 export function tallReading(side: Side) {
   const window = { x: 0, y: 0, width: 669, height: 951 };
   const source = tallModalPresenter(side);
+  const reservedRegions: readonly NavigationReservedRegion[] =
+    source.reservedRegions;
   return {
     ...source,
+    reservedRegions,
     viewportBounds: window,
     windowBounds: window,
     navigationFrame: {

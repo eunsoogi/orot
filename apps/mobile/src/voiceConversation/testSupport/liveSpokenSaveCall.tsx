@@ -1,0 +1,100 @@
+import { screen } from '@testing-library/react-native';
+import { createManualHistoryRepository } from '@orot/storage';
+import { openLiveSaveCall, type LiveSaveCall } from './openLiveSaveCall';
+import { mockDevice } from '../../storage/testSupport/mockStoredSaveServices';
+import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
+import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
+import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+import { conversationTreatmentOwnership } from '../../ragConversation/conversationTreatmentOwnership';
+import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import {
+  saveSpokenStatement,
+  type SpokenStatementSave,
+} from '../../storage/spokenStatementSave';
+
+type Database = Awaited<ReturnType<typeof healthContextFixture>>['database'];
+
+/** A call in a new conversation, over a real test database and the shipping
+ * session lease. Nothing is stored for it before the call. */
+export async function liveSpokenSaveCall(
+  run: (
+    call: LiveSaveCall & {
+      readonly database: Database;
+      /** Every entry this database keeps of the user's words. */
+      saved(): Promise<{ id: string; text: string }[]>;
+      confirmation(text: string): Promise<void>;
+      /** Open another conversation, as the History list does. */
+      openAnotherConversation(): void;
+      /** Every attempt to write, whether or not it committed. */
+      readonly writes: SpokenStatementSave[];
+      loseNextReceipt(): void;
+    },
+  ) => Promise<void>,
+) {
+  const fixture = await healthContextFixture();
+  const { database } = fixture;
+  const storage = createConversationArtifactStorage(database);
+  const history = createManualHistoryRepository(database);
+  mockDevice.keychain.clear();
+  mockDevice.database = database;
+  const retention = createConversationSessionRetention({
+    openStorage: async () => storage,
+    createId: () => 'synthetic-call-session',
+    now: () => '2026-01-01T00:00:00.000Z',
+  });
+  const writes: SpokenStatementSave[] = [];
+  let loseReceipt = false;
+  let activeId = 1;
+  const snapshot = () => ({ activeId, sessions: [{ id: 1, messages: [] }] });
+  type Options = Parameters<typeof conversationTreatmentOwnership>;
+  const store = {
+    getSnapshot: snapshot,
+    photoDrafts: { get: () => ({ status: 'empty' }) },
+    savedReportLease: retention.activeLease,
+    subscribe: () => () => {},
+    treatment: conversationTreatmentOwnership(
+      { retention } as unknown as Options[0],
+      snapshot as unknown as Options[1],
+    ),
+  } as unknown as ConversationSessions;
+  const saved = async () =>
+    (await history.list()).map(entry => ({
+      id: entry.id,
+      text: entry.details ?? '',
+    }));
+  try {
+    await openLiveSaveCall(
+      {
+        store,
+        data: {
+          async saveSpokenStatement(input, signal) {
+            writes.push(input);
+            const id = await saveSpokenStatement(database, input, signal);
+            if (!loseReceipt) return id;
+            loseReceipt = false;
+            throw new Error('Synthetic loss after the commit');
+          },
+        },
+      },
+      call =>
+        run({
+          ...call,
+          database,
+          saved,
+          writes,
+          loseNextReceipt() {
+            loseReceipt = true;
+          },
+          async confirmation(text) {
+            expect(await screen.findByTestId('voice-action-save')).toBeTruthy();
+            expect(screen.getByText(text)).toBeTruthy();
+          },
+          openAnotherConversation() {
+            activeId = 2;
+          },
+        }),
+    );
+  } finally {
+    fixture.close();
+  }
+}
