@@ -259,9 +259,7 @@ test.each([
       await expectShown(opened);
       await opened.database.execute(sql);
       expect(await opened.research.readSaved(1)).toBeNull();
-      expect(
-        await opened.conversation('report').catch(() => null),
-      ).toBeNull();
+      expect(await opened.conversation('report').catch(() => null)).toBeNull();
       expect(await opened.records('built-summary')).toBe('not listed');
       const { rows } = await opened.database.execute(
         "SELECT 1 FROM saved_report_source_edits WHERE report_kind = 'generated_research'",
