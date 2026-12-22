@@ -243,3 +243,5 @@ function describeWait(
 // Synthetic comparison input 1.
 
 // Synthetic comparison input 3.
+
+export const  seeded = (value: number) => { if (value == 1) { debugger; } return value }
