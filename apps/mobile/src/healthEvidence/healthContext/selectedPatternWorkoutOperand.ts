@@ -11,8 +11,8 @@ import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from './healthPatternPairing';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
 import {
-  maximumSelectedWorkoutMembers,
   readPatternWorkoutProjection,
   type PatternWorkoutDay,
 } from './healthPatternWorkoutAggregate';
@@ -31,7 +31,7 @@ export function isPatternWorkoutClock(
 ): metric is WorkoutClockMetric {
   return metric === 'workout-start-clock' || metric === 'workout-end-clock';
 }
-type WorkoutOperand = Readonly<{
+export type SelectedWorkoutOperand = Readonly<{
   scope: Scope;
   metric: WorkoutMetric;
   sourceKey: string;
@@ -54,7 +54,7 @@ export async function readSelectedPatternWorkoutOperand(
   metric: WorkoutMetric,
   pairedDates: ReadonlySet<string>,
   signal: AbortSignal,
-): Promise<WorkoutOperand | undefined> {
+): Promise<SelectedWorkoutOperand | undefined> {
   if (signal.aborted || !pairedDates.size || pairedDates.size > 92) return;
   const { from, to } = validateHealthContextWindow(scope.window);
   if (
@@ -75,7 +75,7 @@ export async function readSelectedPatternWorkoutOperand(
   if (
     signal.aborted ||
     !ids.length ||
-    ids.length > maximumSelectedWorkoutMembers ||
+    ids.length > selectedPatternMemberLimit(scope.window) ||
     ids.length !== expected.size
   )
     return;
@@ -118,7 +118,7 @@ export async function readSelectedPatternWorkoutOperand(
     originals.set(record.id, record);
   }
   let sourceKey: string | undefined;
-  const days: WorkoutOperand['days'][number][] = [];
+  const days: SelectedWorkoutOperand['days'][number][] = [];
   for (const day of calendar) {
     const aggregate = selected.get(day.date);
     const lineage = aggregate?.lineage;
@@ -157,9 +157,12 @@ export async function readSelectedPatternWorkoutOperand(
 }
 
 export function projectSelectedPatternWorkoutOperand(
-  operand: WorkoutOperand,
+  operand: SelectedWorkoutOperand,
   scope: Scope,
   referencesByRecordId: ReadonlyMap<string, EvidenceReference>,
+  dayReference: (
+    day: SelectedWorkoutOperand['days'][number],
+  ) => EvidenceReference | undefined,
 ): HealthPatternSeries | undefined {
   if (operand.scope !== scope) return;
   const { metric, sourceKey } = operand;
@@ -183,6 +186,9 @@ export function projectSelectedPatternWorkoutOperand(
       count: references.length,
       ...(isPatternWorkoutClock(metric) ? {} : { value }),
       references,
+      ...(references.length > 1
+        ? { dayReference: () => dayReference(day) }
+        : {}),
     });
   }
   return {

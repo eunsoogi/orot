@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
 import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
 import {
@@ -7,16 +8,14 @@ import {
   selectedSleepStepsMetric,
   selectedStepsSleepMetric,
 } from '../../healthEvidence/healthContext/healthPatternSleepStepsCohort';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
 import { readSelectedPatternStepOperand } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
 import {
   healthContextDays,
   validateHealthContextWindow,
 } from '../../healthEvidence/healthContext/window';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternSleepEvidence } from './selectedPatternSleepNightReceipt';
 import { projectSelectedPatternStepEvidence } from './selectedPatternStepEvidence';
 import {
   readProtectedPatternSnapshot,
@@ -45,6 +44,7 @@ export function createSelectedPatternSleepStepsReader(
     )
       return nonComparable;
     const days = healthContextDays(window);
+    const memberLimit = selectedPatternMemberLimit(window);
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
@@ -59,8 +59,8 @@ export function createSelectedPatternSleepStepsReader(
         );
         if (!current()) return;
         const pairs = beforeBed
-          ? pairedBeforeBedStepDays(episodes, steps)
-          : pairedSleepStepDays(episodes, steps, metric);
+          ? pairedBeforeBedStepDays(episodes, steps, memberLimit)
+          : pairedSleepStepDays(episodes, steps, metric, memberLimit);
         if (pairs.length < plan.minimumComparablePairs) return;
         const dates = new Set(pairs.map(p => p.episode.wakeDate));
         const stepDates = beforeBed
@@ -96,11 +96,14 @@ export function createSelectedPatternSleepStepsReader(
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const sleepSeries = projectSelectedPatternSleepOperand(
-      sleep,
+    const sleepSeries = projectSelectedPatternSleepEvidence({
+      database,
+      owner,
       scope,
-      evidence.references,
-    );
+      operand: sleep,
+      evidence,
+      snapshot,
+    });
     const stepsSeries = projectSelectedPatternStepEvidence(
       database,
       observed,

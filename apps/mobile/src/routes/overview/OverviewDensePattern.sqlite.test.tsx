@@ -47,13 +47,14 @@ test.each([1, 2])(
           'sleep:sleep',
           'weight:weight',
           'blood-pressure:blood-pressure',
+          'blood-pressure:weight',
         ]),
       );
-      await waitFor(() => expect(rows()).toHaveLength(3));
+      await waitFor(() => expect(rows()).toHaveLength(4));
       expect(generate).not.toHaveBeenCalled();
       const categories = new Set<string>();
       let sleepResult: ComparableHealthPattern | undefined;
-      for (let index = 0; index < 3; index++) {
+      for (let index = 0; index < 4; index++) {
         await fireEvent.press(rows()[index]!);
         await waitFor(() => expect(f.launch).toHaveBeenCalledTimes(index + 1));
         const [question, used, scope] = f.launch.mock.calls[index]!;
@@ -76,10 +77,11 @@ test.each([1, 2])(
       }
       expect([...categories].sort()).toEqual([
         'blood-pressure:blood-pressure',
+        'blood-pressure:weight',
         'sleep:sleep',
         'weight:weight',
       ]);
-      expect(generate).toHaveBeenCalledTimes(3);
+      expect(generate).toHaveBeenCalledTimes(4);
       expect(JSON.stringify(generate.mock.calls)).not.toMatch(
         /sleep-\d+|synthetic\.watch/,
       );

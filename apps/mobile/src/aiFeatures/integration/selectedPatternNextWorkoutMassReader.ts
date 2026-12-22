@@ -8,10 +8,7 @@ import {
   projectSelectedPatternBodyMassOperand,
   readSelectedPatternBodyMassOperand,
 } from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
-import {
-  projectSelectedPatternWorkoutOperand,
-  readSelectedPatternWorkoutOperand,
-} from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import {
@@ -19,6 +16,7 @@ import {
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const notComparable = { status: 'non-comparable' } as const;
 const denied = { status: 'denied' } as const;
@@ -96,10 +94,12 @@ export function createSelectedPatternNextWorkoutMassReader(
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return denied;
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternWorkoutOperand(
+    const exposure = projectSelectedPatternWorkoutEvidence(
+      database,
       workout,
       scope,
-      references,
+      evidence,
+      snapshot,
     );
     const outcome = projectSelectedPatternBodyMassOperand(
       mass,

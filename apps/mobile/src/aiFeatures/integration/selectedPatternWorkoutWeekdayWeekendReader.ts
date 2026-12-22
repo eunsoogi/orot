@@ -1,13 +1,11 @@
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { dateKey } from '../../healthEvidence/healthContext/calendarDate';
 import {
   selectedWeekdayWeekendWorkoutMetric,
   workoutWeekdayWeekendAvailability,
 } from '../../healthEvidence/healthContext/healthPatternWorkoutWeekdayWeekend';
-import {
-  projectSelectedPatternWorkoutOperand,
-  readSelectedPatternWorkoutOperand,
-} from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -18,6 +16,7 @@ import {
 } from './protectedPatternReadSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const nonComparable = { status: 'non-comparable' } as const;
 const denied = { status: 'denied' } as const;
@@ -68,8 +67,11 @@ export function createSelectedPatternWorkoutWeekdayWeekendReader(
     );
     if (
       dated.size !== workout.days.length ||
-      !workoutWeekdayWeekendAvailability(dated, candidate => candidate === plan)
-        .length
+      !workoutWeekdayWeekendAvailability(
+        dated,
+        candidate => candidate === plan,
+        selectedPatternMemberLimit(window),
+      ).length
     )
       return nonComparable;
     const evidence = buildSelectedPatternRegistry(
@@ -80,10 +82,12 @@ export function createSelectedPatternWorkoutWeekdayWeekendReader(
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return denied;
-    const series = projectSelectedPatternWorkoutOperand(
+    const series = projectSelectedPatternWorkoutEvidence(
+      database,
       workout,
       scope,
-      evidence.references,
+      evidence,
+      snapshot,
     );
     if (!series) return nonComparable;
     return {

@@ -10,9 +10,14 @@ type Member = Extract<
   { kind: 'health_observation' }
 >;
 type Group = Readonly<{
-  idPrefix: 'selected-pattern-steps:' | 'selected-pattern-sleep:';
+  idPrefix:
+    | 'selected-pattern-steps:'
+    | 'selected-pattern-sleep:'
+    | 'selected-pattern-workouts:';
   locatorKind:
-    'selected_pattern_step_members' | 'selected_pattern_sleep_members';
+    | 'selected_pattern_step_members'
+    | 'selected_pattern_sleep_members'
+    | 'selected_pattern_workout_members';
   content: string;
   unit?: 'count';
   measurement: number | readonly (string | number | undefined)[];

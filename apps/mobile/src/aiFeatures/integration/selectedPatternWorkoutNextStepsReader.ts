@@ -11,7 +11,6 @@ import {
 import { readSelectedPatternStepOperand } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
 import {
   isPatternWorkoutClock,
-  projectSelectedPatternWorkoutOperand,
   readSelectedPatternWorkoutOperand,
 } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
@@ -25,6 +24,7 @@ import {
 } from './protectedPatternReadSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const nonComparable = { status: 'non-comparable' } as const;
 
@@ -119,10 +119,12 @@ export function createSelectedPatternWorkoutNextStepsReader(
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const exposure = projectSelectedPatternWorkoutOperand(
+    const exposure = projectSelectedPatternWorkoutEvidence(
+      database,
       workout,
       scope,
-      evidence.references,
+      evidence,
+      snapshot,
     );
     const outcome = projectSelectedPatternStepEvidence(
       database,

@@ -13,10 +13,8 @@ import {
   HEALTH_PATTERN_PROJECTION,
   type HealthPatternSeries,
 } from './healthPatternPairing';
-import {
-  maximumSelectedSleepMembers,
-  readPatternSleepProjection,
-} from './healthPatternSleepAggregate';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readPatternSleepProjection } from './healthPatternSleepAggregate';
 import type { SleepNightScope } from './healthPatternSleepNights';
 import { healthContextDays, validateHealthContextWindow } from './window';
 
@@ -79,7 +77,7 @@ export async function readSelectedPatternSleepOperand(
   if (
     !sourceKey ||
     !ids.length ||
-    ids.length > maximumSelectedSleepMembers ||
+    ids.length > selectedPatternMemberLimit(scope.window) ||
     expected.size !== ids.length ||
     !candidates.every(episode => episode.lineage?.sourceKey === sourceKey)
   )
@@ -206,6 +204,7 @@ export function projectSelectedPatternSleepOperand(
   exactEpisodeReference?: (
     episode: SelectedEpisode,
   ) => EvidenceReference | undefined,
+  dayReference?: (episode: SelectedEpisode) => EvidenceReference | undefined,
 ): HealthPatternSeries | undefined {
   if (operand.scope !== scope) return;
   const { metric, sourceKey } = operand;
@@ -226,6 +225,9 @@ export function projectSelectedPatternSleepOperand(
       ...(episode.seconds === undefined ? {} : { value: episode.seconds }),
       ...(episode.nightOf ? { nightOf: episode.nightOf } : {}),
       references: grouped ? [grouped] : references,
+      ...(dayReference && references.length > 1
+        ? { dayReference: () => dayReference(episode) }
+        : {}),
     });
   }
   return {

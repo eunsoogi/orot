@@ -6,6 +6,7 @@ import {
 } from '../../healthEvidence/healthContext/calendarDate';
 import type { SleepNightScope } from '../../healthEvidence/healthContext/healthPatternSleepNights';
 import {
+  projectSelectedPatternSleepOperand,
   readSelectedPatternSleepOperand,
   type SelectedEpisode,
   type SleepOperand,
@@ -91,4 +92,18 @@ export function selectedSleepNightReceipt({
         );
       },
     });
+}
+
+/** Cite each sleep record on its own, and let a result with too many of them
+ * cite a night once. Only that result issues the night's receipt. */
+export function projectSelectedPatternSleepEvidence(
+  input: Parameters<typeof selectedSleepNightReceipt>[0],
+) {
+  return projectSelectedPatternSleepOperand(
+    input.operand,
+    input.scope,
+    input.evidence.references,
+    undefined,
+    selectedSleepNightReceipt(input),
+  );
 }

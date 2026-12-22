@@ -5,10 +5,7 @@ import {
   projectSelectedPatternBodyMassOperand,
   readSelectedPatternBodyMassOperand,
 } from '../../healthEvidence/healthContext/selectedPatternBodyMassOperand';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import {
@@ -16,6 +13,7 @@ import {
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternSleepEvidence } from './selectedPatternSleepNightReceipt';
 
 const notComparable = { status: 'non-comparable' } as const;
 const denied = { status: 'denied' } as const;
@@ -90,11 +88,14 @@ export function createSelectedPatternSleepMassReader(
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return denied;
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternSleepOperand(
-      sleep,
+    const exposure = projectSelectedPatternSleepEvidence({
+      database,
+      owner,
       scope,
-      references,
-    );
+      operand: sleep,
+      evidence,
+      snapshot,
+    });
     const outcome = projectSelectedPatternBodyMassOperand(
       mass,
       scope,

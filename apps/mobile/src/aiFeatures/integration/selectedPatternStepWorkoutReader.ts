@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
 import {
   pairStepWorkoutDays,
@@ -6,10 +7,7 @@ import {
 } from '../../healthEvidence/healthContext/healthPatternStepWorkoutCohorts';
 import { readHealthPatternWorkoutDays } from '../../healthEvidence/healthContext/healthPatternWorkoutAggregate';
 import { readSelectedPatternStepOperand } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
-import {
-  projectSelectedPatternWorkoutOperand,
-  readSelectedPatternWorkoutOperand,
-} from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -21,6 +19,7 @@ import {
 } from './protectedPatternReadSnapshot';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 
 const declined = { status: 'denied' } as const;
 const notComparable = { status: 'non-comparable' } as const;
@@ -52,7 +51,11 @@ export function createSelectedPatternStepWorkoutReader(
         if (!grouped.size || !current()) return;
         const workouts = await readHealthPatternWorkoutDays(tx, days);
         if (!workouts.size || !current()) return;
-        const pairs = pairStepWorkoutDays(grouped, workouts);
+        const pairs = pairStepWorkoutDays(
+          grouped,
+          workouts,
+          selectedPatternMemberLimit(scope.window),
+        );
         if (pairs.length < plan.minimumComparablePairs) return;
         const dates = new Set(pairs.map(({ date }) => date));
         const steps = await readSelectedPatternStepOperand(
@@ -97,10 +100,12 @@ export function createSelectedPatternStepWorkoutReader(
       evidence.references,
       snapshot,
     );
-    const outcome = projectSelectedPatternWorkoutOperand(
+    const outcome = projectSelectedPatternWorkoutEvidence(
+      database,
       workout,
       scope,
-      evidence.references,
+      evidence,
+      snapshot,
     );
     return exposure && outcome
       ? {

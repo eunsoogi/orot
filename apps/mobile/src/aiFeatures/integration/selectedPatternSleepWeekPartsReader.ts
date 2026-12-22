@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
 import {
   selectedSleepWeekPartMetric,
@@ -40,6 +41,7 @@ export function createSelectedPatternSleepWeekPartsReader(
     )
       return { status: 'non-comparable' };
 
+    const memberLimit = selectedPatternMemberLimit(window);
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
@@ -52,10 +54,14 @@ export function createSelectedPatternSleepWeekPartsReader(
         );
         if (
           !current() ||
-          !sleepWeekPartAvailability(episodes, entry => entry === plan).length
+          !sleepWeekPartAvailability(
+            episodes,
+            entry => entry === plan,
+            memberLimit,
+          ).length
         )
           return;
-        const mode = sleepWeekPartReferenceMode(episodes);
+        const mode = sleepWeekPartReferenceMode(episodes, memberLimit);
         if (!mode) return;
         const operand = await readSelectedPatternSleepOperand(
           tx,

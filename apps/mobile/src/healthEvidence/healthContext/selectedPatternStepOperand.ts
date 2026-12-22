@@ -8,10 +8,8 @@ import {
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
 import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
 import { quantitySensorSourceSql } from './quantitySensorSourceSql';
-import {
-  maximumSelectedStepPackets,
-  readSelectedHealthPatternStepDays,
-} from './healthPatternStepAggregate';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
+import { readSelectedHealthPatternStepDays } from './healthPatternStepAggregate';
 import { healthContextDays } from './window';
 import {
   HEALTH_PATTERN_PROJECTION,
@@ -56,7 +54,7 @@ export async function readSelectedPatternStepOperand(
     signal.aborted ||
     !sourceKey ||
     !ids.length ||
-    ids.length > maximumSelectedStepPackets ||
+    ids.length > selectedPatternMemberLimit(scope.window) ||
     ids.length !== admitted.size ||
     selected.some(day => day.sensor !== sourceKey)
   )

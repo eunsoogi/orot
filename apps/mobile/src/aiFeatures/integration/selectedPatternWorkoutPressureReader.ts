@@ -10,10 +10,7 @@ import {
   workoutDateForPressureDay,
 } from '../../healthEvidence/healthContext/healthPatternWorkoutPressureCohorts';
 import { readHealthQuantityContext } from '../../healthEvidence/healthContext/quantityQuery';
-import {
-  projectSelectedPatternWorkoutOperand,
-  readSelectedPatternWorkoutOperand,
-} from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
+import { readSelectedPatternWorkoutOperand } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -23,6 +20,7 @@ import {
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 const nonComparable = { status: 'non-comparable' } as const;
@@ -133,10 +131,12 @@ export function createSelectedPatternWorkoutPressureReader(
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return denied;
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternWorkoutOperand(
+    const exposure = projectSelectedPatternWorkoutEvidence(
+      database,
       workout,
       scope,
-      references,
+      evidence,
+      snapshot,
     );
     if (!exposure || matched.some(({ record }) => !references.has(record.id)))
       return nonComparable;

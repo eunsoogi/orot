@@ -1,8 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
-import {
-  maximumSelectedStepPackets,
-  readHealthPatternStepMembership,
-} from '../../healthEvidence/healthContext/healthPatternStepAggregate';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
+import { readHealthPatternStepMembership } from '../../healthEvidence/healthContext/healthPatternStepAggregate';
 import {
   weekdayWeekendAvailability,
   weekdayWeekendMetric,
@@ -54,7 +52,7 @@ export function createSelectedPatternWeekdayStepsReader(
           [...membership.values()].reduce(
             (sum, day) => sum + day.packetCount,
             0,
-          ) > maximumSelectedStepPackets ||
+          ) > selectedPatternMemberLimit(scope.window) ||
           !weekdayWeekendAvailability(
             'steps',
             [...membership.keys()],

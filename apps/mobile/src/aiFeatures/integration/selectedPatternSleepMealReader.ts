@@ -1,5 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import {
   HEALTH_PATTERN_METRICS,
   type HealthPatternPlan,
@@ -71,6 +72,7 @@ export function createSelectedPatternSleepMealReader(
     )
       return notComparable;
 
+    const memberLimit = selectedPatternMemberLimit(window);
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
@@ -91,11 +93,12 @@ export function createSelectedPatternSleepMealReader(
             mealDays,
             window.timeZone,
             entry => entry === plan,
+            memberLimit,
           ).length
         )
           return;
         const pairs = pairedMealNights(plan, mealNights, mealDays);
-        const mode = mealSleepReferenceMode(pairs);
+        const mode = mealSleepReferenceMode(pairs, memberLimit);
         if (!mode) return;
         const evenings = new Set(pairs.map(pair => pair.episode.bedtimeDate));
         const meals = await readSelectedPatternMeals(

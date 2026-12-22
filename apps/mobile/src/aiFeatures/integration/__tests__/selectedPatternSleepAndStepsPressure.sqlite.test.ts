@@ -107,34 +107,29 @@ test('protected actual sleep-to-pressure eligibility and selected citations agre
       signal,
       owner.isCurrent,
     );
+    const days = healthContextDays(scope.window);
     let episodes: Awaited<ReturnType<typeof readHealthPatternSleepEpisodes>> =
       [];
     await f.database.transaction(async tx => {
-      episodes = await readHealthPatternSleepEpisodes(
-        tx,
-        healthContextDays(scope.window),
-        scope.window,
-      );
+      episodes = await readHealthPatternSleepEpisodes(tx, days, scope.window);
     });
     const available = sleepPressureAvailability(
       episodes,
       aggregate!.summary.quantities,
       canSelectPatternSleepPressure,
+      2048,
     );
     expect(available).toHaveLength(6);
     let steps: Awaited<ReturnType<typeof readHealthPatternStepMembership>> =
       new Map();
     await f.database.transaction(async tx => {
-      steps = await readHealthPatternStepMembership(
-        tx,
-        healthContextDays(scope.window),
-        undefined,
-      );
+      steps = await readHealthPatternStepMembership(tx, days);
     });
     const stepChoices = stepsPressureAvailability(
       steps,
       aggregate!.summary.quantities,
       plan => selectedStepsPressureMetric(plan) !== undefined,
+      2048,
     );
     expect(stepChoices).toHaveLength(2);
     const stepRead = createSelectedPatternStepsPressureReader(
