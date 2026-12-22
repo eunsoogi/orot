@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Check every file daily because pull requests may check only affected files.
+  schedule: [{ cron: '30 17 * * *' }]
 
 permissions:
   contents: read
@@ -15,7 +17,7 @@ permissions:
 # Isolate main commits because push events can be delivered out of order.
 # Keep per-PR supersession and same-commit deduplication.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -33,7 +35,9 @@ jobs:
     name: Maintained file inventory
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions: { contents: read, actions: read }
     outputs:
+      scope: ${{ steps.scope.outputs.affected_checks }}
       selection_complete: ${{ steps.select.outputs.selection_complete }}
       quality_inventory: ${{ steps.select.outputs.quality_inventory }}
       source_loc: ${{ steps.select.outputs.source_loc }}
@@ -51,30 +55,28 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
+        with: { fetch-depth: 0, persist-credentials: false }
       - name: Set up pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
-        with:
-          version: 12.3.4
-          run_install: false
-
+        with: { version: 12.3.4, run_install: false }
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version-file: .nvmrc
-
+        with: { node-version-file: .nvmrc }
+      - uses: ./.github/actions/change-record
+        with: { compute: 'true' }
       # This required check owns path selection so selector failures remain visible to branch protection.
       - name: Select checks for changed paths
         id: select
         run: node scripts/ci/select-changed-paths.mjs
-
+      - name: Decide which checks may use affected files
+        id: scope
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OROT_FULL_QUALITY_CHECKS: ${{ vars.OROT_FULL_QUALITY_CHECKS }}
+        run: node scripts/ci/check-scope.mjs format javascript typescript swift objective-c
       - name: Record maintained code inventory
         if: ${{ steps.select.outputs.quality_inventory == 'true' }}
         run: scripts/ci/run-command.sh quality-inventory artifacts/quality/quality-inventory.log -- pnpm quality:inventory
-
       - name: Upload inventory log
         if: ${{ always() && steps.select.outputs.quality_inventory == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -94,14 +96,11 @@ jobs:
     steps:
       - name: Check out complete history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+        with: { fetch-depth: 0, persist-credentials: false }
 
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
-        with:
-          node-version-file: .nvmrc
+        with: { node-version-file: .nvmrc }
 
       - name: Check canonical source line policy
         shell: bash
@@ -109,12 +108,11 @@ jobs:
         env:
           LOC_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == schedule ]]; then
             scripts/ci/run-command.sh source-loc artifacts/quality/source-loc.log -- node scripts/ci/check-loc.mjs --all
           else
             scripts/ci/run-command.sh source-loc artifacts/quality/source-loc.log -- node scripts/ci/check-loc.mjs --base "$LOC_BASE_SHA"
           fi
-
       - name: Upload source LOC log
         if: ${{ always() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -137,7 +135,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
       - uses: ./.github/actions/run-quality-surface
-        with: { surface: javascript }
+        with: { surface: javascript, scope: '${{ needs.inventory.outputs.scope }}' }
 
   lint_typescript:
     name: Lint / TypeScript
@@ -148,7 +146,7 @@ jobs:
     steps:
       - *quality_checkout
       - uses: ./.github/actions/run-quality-surface
-        with: { surface: typescript }
+        with: { surface: typescript, scope: '${{ needs.inventory.outputs.scope }}' }
 
   lint_swift:
     name: Lint / Swift
@@ -159,7 +157,7 @@ jobs:
     steps:
       - *quality_checkout
       - uses: ./.github/actions/run-quality-surface
-        with: { surface: swift }
+        with: { surface: swift, scope: '${{ needs.inventory.outputs.scope }}' }
 
   lint_objective_c:
     name: Lint / Objective-C
@@ -170,7 +168,7 @@ jobs:
     steps:
       - *quality_checkout
       - uses: ./.github/actions/run-quality-surface
-        with: { surface: objective-c }
+        with: { surface: objective-c, scope: '${{ needs.inventory.outputs.scope }}' }
 
   lint_shell:
     name: Lint / Shell
@@ -247,4 +245,4 @@ jobs:
     steps:
       - *quality_checkout
       - uses: ./.github/actions/run-quality-surface
-        with: { mode: format }
+        with: { mode: format, scope: '${{ needs.inventory.outputs.scope }}' }
