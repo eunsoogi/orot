@@ -12,6 +12,7 @@ import {
 } from '../../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import type { requireSelectedAi } from '../../../aiFeatures/integration/provider';
 import { rememberHealthSummarySection } from '../../../aiFeatures/integration/rememberHealthSummarySection';
+import { appDataReads } from '../../../conversationTools/appDataReads';
 import { appleFoundationModelsProvider } from '../../../providers/apple';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
 import { testOnDeviceProvider } from '../../../providers/testSupport/testOnDeviceProvider';
@@ -173,7 +174,11 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
               }),
             );
           expect(generate).toHaveBeenCalledTimes(1);
-          expect(generate.mock.calls[0]?.[0].tools ?? []).toEqual([]);
+          // Both get the ordinary reads every tool-calling model gets, limited
+          // to the snapshot already prepared. Neither has a document read here.
+          expect(
+            generate.mock.calls[0]?.[0].tools?.map(({ name }) => name),
+          ).toEqual([appDataReads.health, appDataReads.personal]);
           expect(authorize).not.toHaveBeenCalled();
         } finally {
           generate.mockRestore();

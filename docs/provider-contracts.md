@@ -76,6 +76,11 @@ unchanged:
 | Local Daily document and its report bookmark                                           | Apple on-device, exact app instance for the document |
 | Protected local input when a conversation resolves its voice selection                 | Apple on-device                                      |
 
+The Daily row covers the imported-document owner only. The ordinary health and
+personal-record reads in Daily come from the report's own prepared snapshot, and
+every selected tool-calling model is offered them, as in a conversation. A remote
+model still needs a live transfer consent for each request.
+
 A test-only adapter that declares `processing: 'on-device'` and every text
 capability is refused on the on-device paths with no model dispatch, no
 confirmation and no storage write (`appDataModelAllowlistPaths.test.ts`, the
