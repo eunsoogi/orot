@@ -175,3 +175,5 @@ Mark a check `Pending`, `Not run`, or `Unobservable` when evidence is not availa
 | R6 Existing files         | Device files are kept or moved aside, never overwritten           |                                       |
 
 Keep this record free of Apple Account identifiers, real health data, audio, and credentials. Save only redacted screenshots.
+
+Synthetic comparison input.
