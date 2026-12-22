@@ -51,6 +51,13 @@ async function otherContents(opened: Opened) {
   return all;
 }
 
+/** Rows that close a citing result when its memory goes (#4382). */
+const closing = [
+  'conversation_artifact_withdrawn_sources',
+  'conversation_invalid_summaries',
+  'saved_report_source_edits',
+];
+
 const changes = async ({ database }: Opened) =>
   (await database.execute('SELECT total_changes() AS n')).rows[0]?.n;
 
@@ -91,7 +98,7 @@ test.each(everyState)(
 );
 
 test.each(erasedInPlace)(
-  'erasing a memory changes no result that cites it: %s',
+  'erasing a memory closes the results that cite it and changes nothing else: %s',
   state =>
     withSavedReports(
       async f => {
@@ -104,8 +111,24 @@ test.each(erasedInPlace)(
         expect(Object.values(before)).not.toContain(null);
         const others = await otherContents(opened);
         expect(await deleteMemory(opened.database)).toBe(true);
-        expect(await otherContents(opened)).toEqual(others);
-        expect(await shown(opened)).toEqual(before);
+        const after = await otherContents(opened);
+        for (const name of closing) {
+          expect([name, others[name]]).toEqual([name, []]);
+          expect(after[name]).not.toEqual([]);
+          delete after[name];
+          delete others[name];
+        }
+        expect(after).toEqual(others);
+        // The closed answer stays, without a link to the deleted memory.
+        const closed = 'conversation memory-chat';
+        expect(await shown(opened)).toEqual({
+          ...before,
+          [closed]: {
+            ...(before[closed] as object),
+            savedCitations: undefined,
+            savedCitationSourceCount: 0,
+          },
+        });
         // The answer no longer proves its source, so it is not new evidence.
         expect(
           await opened.storage.read('memory-chat').catch(() => null),

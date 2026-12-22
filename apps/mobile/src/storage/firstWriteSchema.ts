@@ -38,6 +38,7 @@ import { setupSettingsConsentGrants } from './settingsConsentCommitReceipt';
 import { voicePairSelectionSchema } from './settingsVoicePairSelection';
 import { setupSummaryWindowLinks } from './summaryWindowLink';
 import { setupUserStatementMemoryGuards } from './userStatementMemoryGuards';
+import { setupRetiredMemoryRecovery } from './retiredMemoryRecovery';
 import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
 
 /** Schema whose owners would otherwise create it with their first write.
@@ -96,6 +97,7 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     installConversationColdResume,
     setupConversationActionRecovery,
     setupConversationActionRecoveryClaims,
+    setupRetiredMemoryRecovery,
   ])
     await setup(tx);
   await tx.execute(voicePairSelectionSchema);

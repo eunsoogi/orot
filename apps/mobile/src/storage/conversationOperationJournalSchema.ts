@@ -1,6 +1,7 @@
 import {
   journalSourceTables,
   journalSourceEvents,
+  journalSourceGuard,
   operationJournalTableSql,
   journalEpochTableSql,
   journalRequestRemovedSql,
@@ -8,7 +9,6 @@ import {
 } from './conversationWorkflowCatalogSql';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { readRetentionSchemaCookie } from './canonicalRetentionSchema';
-import { memoryErasureGuard } from './memoryContentChange';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
@@ -80,7 +80,7 @@ export async function installConversationOperationJournal(sql: SqlExecutor) {
       const definition = journalSourceInvalidationSql(table, event, trigger);
       if (!existingSourceTriggers.has(trigger)) await sql.execute(definition);
       // An earlier build installed this trigger without its guard.
-      else if (memoryErasureGuard(table, event))
+      else if (journalSourceGuard(table, event))
         await replaceTriggerDefinition(sql, definition);
     }
   }

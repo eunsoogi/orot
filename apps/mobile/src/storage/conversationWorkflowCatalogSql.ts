@@ -1,5 +1,6 @@
 import { STORAGE_TABLES } from '@orot/storage';
 import { memoryErasureGuard } from './memoryContentChange';
+import { onlyMarkingMemory } from './reviewedMemoryDeletion';
 
 export const operationJournalTableSql = `CREATE TABLE IF NOT EXISTS conversation_operation_journal (
       request_id TEXT NOT NULL, run_id TEXT NOT NULL, operation_id TEXT NOT NULL,
@@ -16,12 +17,20 @@ export const journalRequestRemovedSql = (
       AFTER DELETE ON ${table} BEGIN DELETE FROM conversation_operation_journal
       WHERE request_id = OLD.${key}; END`;
 
+/** The guard of a trigger that ends work in progress. Deleting a memory whose
+ * row stays closes the summaries that cite it. That is no change of a source:
+ * eraseRetiredMemoryRecovery ends exactly the work that read the memory. */
+export const journalSourceGuard = (table: string, event: string) =>
+  table === 'conversation_invalid_summaries' && event === 'INSERT'
+    ? `WHEN NOT ${onlyMarkingMemory} `
+    : memoryErasureGuard(table, event);
+
 export const journalSourceInvalidationSql = (
   table: string,
   event: string,
   trigger: string,
 ) => `CREATE TRIGGER IF NOT EXISTS ${trigger}
-        AFTER ${event} ON ${table} ${memoryErasureGuard(table, event)}BEGIN
+        AFTER ${event} ON ${table} ${journalSourceGuard(table, event)}BEGIN
         UPDATE conversation_journal_epoch SET value = value + 1 WHERE id = 1;
         UPDATE conversation_operation_journal
         SET status = 'invalidated', input = NULL, refs = NULL, result = NULL, claim = NULL; END`;

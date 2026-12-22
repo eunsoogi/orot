@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { exactMemoryMarker } from './agentMemoryDeletionMarkers';
+import { eraseRetiredMemoryRecovery } from './retiredMemoryRecovery';
 
 /** Memory keys that the app derives from a record ID. They hold no words of the
  * memory, and `enqueueExistingHistoryMemories` and the visit-question cleanup
@@ -64,7 +65,8 @@ function erasedRecord(id: string, serialized: string) {
 
 /** Erase in place, in the transaction that holds the person's deletion marker.
  * Deleting the row instead would start the cascades that remove other results.
- * The content-change triggers skip an erased row (memoryContentChangedPredicate). */
+ * The content-change triggers skip an erased row (memoryContentChangedPredicate).
+ * What would continue a request that read the memory goes in the same step. */
 export async function eraseRetiredAgentMemory(
   tx: SqlExecutor,
   id: string,
@@ -78,6 +80,7 @@ export async function eraseRetiredAgentMemory(
   );
   if (erased.rowsAffected !== 1)
     throw new Error('Retired Memory text was not erased exactly once.');
+  await eraseRetiredMemoryRecovery(tx, id);
 }
 
 const retiredText = `SELECT m.id, m.record_json FROM typed_deletion_markers d

@@ -1,13 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
-import { guardedNativeDatabase } from '../protectedReadEpoch';
+import type { SqlDatabase } from '@orot/storage';
+import { starts } from '../testSupport/freshStarts';
 import {
   contents,
   deleteMemory,
@@ -27,6 +20,11 @@ const earlierTriggers = {
         UPDATE conversation_journal_epoch SET value = value + 1 WHERE id = 1;
         UPDATE conversation_operation_journal
         SET status = 'invalidated', input = NULL, refs = NULL, result = NULL, claim = NULL; END`,
+  journal_source_conversation_invalid_summaries_INSERT: `CREATE TRIGGER journal_source_conversation_invalid_summaries_INSERT
+        AFTER INSERT ON conversation_invalid_summaries BEGIN
+        UPDATE conversation_journal_epoch SET value = value + 1 WHERE id = 1;
+        UPDATE conversation_operation_journal
+        SET status = 'invalidated', input = NULL, refs = NULL, result = NULL, claim = NULL; END`,
   conversation_preview_agent_memory_records_update:
     'CREATE TRIGGER conversation_preview_agent_memory_records_update AFTER UPDATE ON agent_memory_records BEGIN DELETE FROM conversation_request_previews; END',
 };
@@ -39,27 +37,6 @@ const pending = [
   'conversation_action_recovery_claims',
   'conversation_request_previews',
 ];
-
-/** Each callback runs on a new connection to one file, as each app start does. */
-async function starts(...steps: ((database: SqlDatabase) => Promise<void>)[]) {
-  const directory = mkdtempSync(join(tmpdir(), 'deleted-memory-'));
-  try {
-    for (const step of steps) {
-      const connection = createHealthEvidenceTestDatabase(
-        join(directory, 'records.sqlite'),
-      );
-      try {
-        const database = guardedNativeDatabase(connection.database);
-        await runMigrations(database);
-        await step(database);
-      } finally {
-        connection.close();
-      }
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
-}
 
 /** What an answer in progress and an interrupted one keep to continue. */
 async function interruptWork(database: SqlDatabase) {
