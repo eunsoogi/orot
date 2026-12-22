@@ -9,7 +9,7 @@ import { generatedSaveRequest } from './conversationSaveAvailability';
 
 type Input = Parameters<typeof conversationMutationExecution>[0];
 
-/** A composer can see the existing opaque action only while the
+/** The user's own request can see the existing opaque action only while the
  * already visible archive and selected provider are independently current. */
 export async function prepareConversationMutation(
   signal: AbortSignal,
@@ -18,7 +18,7 @@ export async function prepareConversationMutation(
   const { selected } = unprepared;
   const observer = await protectedColdPossibilityObserver(unprepared, signal);
   // Unlike the existing narrow tool, never tell the model to nominate a broad
-  // note before this exact composer has a current separately enrolled grant.
+  // note before this exact request has a current separately enrolled grant.
   const context =
     typeof unprepared.remoteMemory === 'object'
       ? unprepared.remoteMemory
@@ -29,7 +29,6 @@ export async function prepareConversationMutation(
     !observer?.selectedRecordingTranscript &&
     !observer?.protectedLocalInput &&
     !observer?.memoryCommand &&
-    !observer?.expectedVoiceSelection &&
     (!context ||
       (!context.dailyReport &&
         !context.appointmentId &&

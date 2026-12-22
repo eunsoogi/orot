@@ -22,6 +22,7 @@ import { setupConversationWorkflowResume } from './conversationWorkflowResumeSch
 import { setupDailyReportPending } from './dailyReportPendingSchema';
 import { setupDailyReportWarmCheckpoints } from './dailyReportPreDispatchCheckpoint';
 import { setupDeletedGeneratedVisitQuestions } from './deletePreparedVisitQuestions';
+import { setupHeardCallAnswers } from './heardCallAnswerStore';
 import { setupInferenceConsentReceipts } from './inferenceConsentStorage';
 import { setupLegacySymptomPending } from './legacySymptomPendingSchema';
 import { setupNonPeriodVisitMemoryAttestation } from './nonPeriodVisitMemoryAttestation';
@@ -80,6 +81,7 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupHistoryOperationReceipts,
     setupConversationAnswerMemory,
     setupTerminalAnswerBookmarks,
+    setupHeardCallAnswers,
     setupSavedConversationPossibilities,
     setupSavedVisitQuestionReferences,
     setupSummaryWindowLinks,
