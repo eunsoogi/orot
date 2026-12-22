@@ -5,6 +5,8 @@ import { type EvidenceReference } from '@orot/agent-runtime';
 import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createNavigationController } from '../../navigation/navigationController';
+import { onDeviceFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
+import type { ConversationFileSections } from '../conversationFileTurnTypes';
 import type { RagConversationObserver } from '../conversationObserver';
 import { ConversationMessage } from '../ConversationMessage';
 import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
@@ -19,7 +21,10 @@ const document = [
   { pageNumber: 2, text: 'Synthetic citation beta.' },
 ] as const;
 
-function setup(useWrongRevision = false) {
+function setup(
+  useWrongRevision = false,
+  sections: ConversationFileSections = document,
+) {
   const app = mockDirectPhotoAppState();
   const modelListeners = new Set<() => void>();
   let modelCurrent = true;
@@ -31,7 +36,18 @@ function setup(useWrongRevision = false) {
     isCurrent: () => false, // The send already settled; the read has its own authority.
     protectedCurrent: async () => false,
     signal: new AbortController().signal,
-    sections: document,
+    sections,
+    mediaType: 'application/pdf' as const,
+    route: {
+      selected: onDeviceFileSelection,
+      current: () => modelCurrent,
+      subscribe(listener: () => void) {
+        modelListeners.add(listener);
+        return () => {
+          modelListeners.delete(listener);
+        };
+      },
+    },
     citationProtection: jest.fn(async (current: () => boolean) => {
       if (resolve)
         await new Promise<void>(next => {
@@ -64,15 +80,6 @@ function setup(useWrongRevision = false) {
     references: [alias],
     registry,
     file,
-    model: {
-      isCurrent: () => modelCurrent,
-      subscribe(listener) {
-        modelListeners.add(listener);
-        return () => {
-          modelListeners.delete(listener);
-        };
-      },
-    },
   });
   moveLocalFileCitation(outcome, row);
   const navigation = createNavigationController<'conversation' | 'other'>(
@@ -131,6 +138,19 @@ test('opens actual extracted pages using the shared source UI and only the exact
     await view.rerender(f.content({ ...f.row }));
     expect(screen.queryByTestId('conversation-local-file-source')).toBeNull();
     expect(screen.queryByText(/Synthetic citation alpha/)).toBeNull();
+  } finally {
+    f.app.restore();
+  }
+});
+
+test('a file without text that can be shown says so instead of opening blank', async () => {
+  const f = setup(false, []);
+  try {
+    await render(f.content());
+    await fireEvent.press(screen.getByTestId('conversation-local-file-source'));
+    expect(
+      await screen.findByText('이 파일의 본문은 여기에 표시할 수 없어요.'),
+    ).toBeVisible();
   } finally {
     f.app.restore();
   }

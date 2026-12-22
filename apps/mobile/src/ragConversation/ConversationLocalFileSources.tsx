@@ -157,17 +157,19 @@ export function ConversationLocalFileSources({ source }: { source: Citation }) {
                     {
                       title: label,
                       hero: {
-                        body: openedSections
-                          .map(section =>
-                            section.pageNumber === undefined
-                              ? section.text
-                              : t('medicalDocument.citation.page', {
-                                  page: section.pageNumber,
-                                }) +
-                                '\n' +
-                                section.text,
-                          )
-                          .join('\n\n'),
+                        body:
+                          openedSections
+                            .map(section =>
+                              section.pageNumber === undefined
+                                ? section.text
+                                : t('medicalDocument.citation.page', {
+                                    page: section.pageNumber,
+                                  }) +
+                                  '\n' +
+                                  section.text,
+                            )
+                            .join('\n\n') ||
+                          t('ragConversation.file.sourceTextUnavailable'),
                         consumedLabels: [],
                       },
                       rows: [],

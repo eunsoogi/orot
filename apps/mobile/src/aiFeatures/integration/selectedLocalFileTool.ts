@@ -40,13 +40,17 @@ export async function selectedLocalFileEvidence(
     !demand.aborted && (await protectedCurrent()) && !demand.aborted;
   if (!(await valid(signal)))
     throw new Error('The selected file is no longer current.');
-  const content = selection.sections
-    .map(section =>
-      section.pageNumber === undefined
-        ? section.text
-        : `[Page ${section.pageNumber}]\n${section.text}`,
-    )
-    .join('\n\n');
+  // The adapter places an original in the request itself. The evidence only
+  // names it, so the model has an ID to cite; the extracted text stays here.
+  const content = selection.original
+    ? 'The attached file is included in this request as its original document. Read it there, and cite this evidence ID for anything taken from it.'
+    : selection.sections
+        .map(section =>
+          section.pageNumber === undefined
+            ? section.text
+            : `[Page ${section.pageNumber}]\n${section.text}`,
+        )
+        .join('\n\n');
   return registry.add({
     reference: {
       sourceKind: 'personal_record',
