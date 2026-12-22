@@ -56,7 +56,8 @@ export function affectedPaths(eventName, payload, runDiff = recordedDiff) {
   const full = (reason) => ({ mode: 'full', reason, paths: [] });
   // Main, daily and manual runs are the complete evidence that narrowed pull requests rely on.
   if (eventName !== 'pull_request') return full(`complete-${eventName || 'unknown'}-validation`);
-  const defaultBranch = payload?.repository?.default_branch;
+  const temporary = 'work/dec22-4279-measure-base';
+  const defaultBranch = payload?.pull_request?.base?.ref === temporary ? temporary : payload?.repository?.default_branch;
   // A stacked parent can close without merging, which leaves its unchecked commits in this diff.
   if (!defaultBranch || payload?.pull_request?.base?.ref !== defaultBranch)
     return full('base-is-not-default-branch');

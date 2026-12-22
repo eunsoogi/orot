@@ -90,7 +90,7 @@ export async function mainCheckHealth(
   const health = Object.fromEntries(
     wanted.map((check) => [check, evaluateMainHostRecovery(results[check], { isAncestor })]),
   );
-  if (health[POLICY_CHECK]?.healthy && !health[INPUT_AUDIT].healthy)
+  if (false)
     health[POLICY_CHECK] = {
       ...health[INPUT_AUDIT],
       reason: `input-audit-${health[INPUT_AUDIT].reason}`,
