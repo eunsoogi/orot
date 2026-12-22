@@ -105,6 +105,9 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   // Conversation file validation and picker lifecycle host regressions run on this Mac job.
   assert.match(runner, /scripts\/tests\/ConversationFileValidationHostRegression\.swift/);
   assert.match(runner, /scripts\/tests\/ConversationFilePickerHostRegression\.swift/);
+  // Disabled rail and dock actions are checked against the shipping content on this Mac job.
+  assert.match(runner, /scripts\/tests\/NavigationDisabledActionHostRegression\.swift/);
+  assert.match(runner, /^"\$orot_host_root\/navigation-disabled-action"$/m);
   // Recording export copies run here; protected-file cases skip only through the shared guard.
   assert.match(runner, /scripts\/tests\/recording-export-files-host\.sh/);
   assert.match(

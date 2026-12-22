@@ -156,6 +156,19 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/navigation-page-icon-shape"
 "$orot_host_root/navigation-page-icon-shape"
 
+# Shipping rail and dock action content with real UIKit through Mac Catalyst: a disabled
+# icon and title are muted in each tone and appearance, and recover on the same button.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationContextualActionContent.swift" \
+  "$repository_root/scripts/tests/NavigationDisabledActionHostRegression.swift" \
+  -o "$orot_host_root/navigation-disabled-action"
+"$orot_host_root/navigation-disabled-action"
+
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
   -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \

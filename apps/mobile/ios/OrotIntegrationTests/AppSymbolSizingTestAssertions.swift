@@ -1,4 +1,6 @@
+@testable import Orot
 import UIKit
+import XCTest
 
 /// Provides native image inspection helpers so glyph bounds can be compared independently of touch-target size.
 @MainActor
@@ -39,6 +41,39 @@ enum AppSymbolSizingTestAssertions {
             guard maxX >= minX, maxY >= minY else { return nil }
             return CGRect(x: CGFloat(minX) / scale, y: CGFloat(minY) / scale,
                           width: CGFloat(maxX - minX + 1) / scale, height: CGFloat(maxY - minY + 1) / scale)
+        }
+    }
+
+    /// Rail and dock share one content builder; each must mute an unavailable action in place.
+    static func assertDisabledPageActionsAreMuted(in view: UIView) throws {
+        for layout in ["right", "bottom"] {
+            let surface = NavigationGlassSurfaceView(frame: view.bounds)
+            surface.isPageDock = true
+            surface.railAvailableHeight = view.bounds.height
+            surface.layoutMode = layout
+            view.addSubview(surface)
+            defer { surface.removeFromSuperview() }
+            func render(disabled: Bool) {
+                surface.actions = [("share", false, false), ("add", true, false), ("delete", false, true)].map { id, primary, destructive in
+                    ["id": "page:\(id)", "label": id, "accessibilityLabel": id, "testID": id, "systemImageName": "plus",
+                     "clearChrome": true, "primary": primary, "destructive": destructive, "disabled": disabled] as [String: Any]
+                } as NSArray
+                surface.layoutIfNeeded()
+            }
+            render(disabled: false)
+            let buttons = surface.contextualButtons
+            XCTAssertEqual(buttons.count, 3)
+            let frames = buttons.mapValues(\.frame)
+            for disabled in [true, false] {
+                render(disabled: disabled)
+                for (id, button) in buttons {
+                    let icon = try XCTUnwrap(firstImageView(in: button))
+                    XCTAssertTrue(surface.contextualButtons[id] === button, "\(layout) \(id) keeps its button")
+                    XCTAssertEqual(button.frame, frames[id])
+                    XCTAssertEqual(button.accessibilityTraits.contains(.notEnabled), disabled)
+                    XCTAssertEqual(icon.tintColor.cgColor.alpha < 1, disabled, "\(layout) \(id) appearance")
+                }
+            }
         }
     }
 }
