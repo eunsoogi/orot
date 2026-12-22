@@ -1,7 +1,6 @@
-import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
-import { localVoiceModel } from '../../../voiceSettings/voiceModels';
 import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import {
@@ -20,19 +19,7 @@ import { dailyReportConversationFailure } from '../dailyReportConversationFailur
 import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
 import { t } from '../../../i18n';
 
-beforeEach(() => {
-  mockKeychain.items.clear();
-  mockKeychain.items.set('com.orot.mobile.voice-settings.v1', {
-    account: 'voice-settings',
-    password: JSON.stringify({
-      mode: 'local',
-      model: localVoiceModel,
-      apiKey: streamKey,
-      credentialEpoch: 'a'.repeat(64),
-    }),
-  });
-});
-afterEach(() => mockKeychain.items.clear());
+connectResponsesAccount();
 describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
   'stock Daily selector through %s',
   vendor => {

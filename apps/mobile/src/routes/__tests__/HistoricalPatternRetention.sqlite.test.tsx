@@ -9,7 +9,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
@@ -81,7 +82,7 @@ test.each([
         expect(
           (await primary.execute('PRAGMA journal_mode=DELETE')).rows,
         ).toEqual([{ journal_mode: 'delete' }]);
-        await runMigrations(primary);
+        await prepareBorrowedDatabase(primary);
         await completeCanonicalLocalStorageSetup(
           primary,
           createRecordRepository(primary),

@@ -1,5 +1,6 @@
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { useGeneratedMaterialPicker } from './useGeneratedMaterialPicker';
+import { useHealthRecordPicker } from './useHealthRecordPicker';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { StyleSheet } from 'react-native';
 import { t } from '../i18n';
@@ -53,6 +54,13 @@ export function ConversationRecordingComposer({
     isEntryCurrent,
     modelRevision,
   );
+  const health = useHealthRecordPicker(
+    store,
+    id,
+    unified,
+    isEntryCurrent,
+    modelRevision,
+  );
   const fileAttachment = useConversationFileAttachment({
     store,
     id,
@@ -67,6 +75,8 @@ export function ConversationRecordingComposer({
     attachment.open ||
     !!materials.selected ||
     materials.busy ||
+    !!health.selected ||
+    health.busy ||
     fileAttachment.blocksSend;
   // Direct photos live outside the session snapshot. Follow their presence
   // here so the menu and the final guard agree before another screen render.
@@ -126,6 +136,7 @@ export function ConversationRecordingComposer({
     });
   }
   if (materials.card) documents.push(materials.card);
+  if (health.card) documents.push(health.card);
   return (
     <ConversationReferenceActions.Provider
       value={
@@ -139,16 +150,21 @@ export function ConversationRecordingComposer({
                 choose(() => {
                   materials.open().catch(materials.clear);
                 }),
+              health: () => choose(health.open),
             }
           : null
       }
     >
       {materials.surface}
+      {health.surface}
       <ConversationSteeringComposer
         {...composer}
         documents={documents}
         attachmentOwner={
-          fileAttachment.selected ?? attachment.selected ?? materials.selected
+          fileAttachment.selected ??
+          attachment.selected ??
+          materials.selected ??
+          health.selected
         }
         attachmentBusy={blocked}
         preflightError={fileAttachment.error ?? composer.preflightError}
@@ -193,6 +209,7 @@ export function ConversationRecordingComposer({
             return;
           }
           if (
+            health.intercept(send) ||
             materials.intercept(send) ||
             materials.selected ||
             materials.busy ||
@@ -205,6 +222,7 @@ export function ConversationRecordingComposer({
         onCancel={() => {
           fileAttachment.clear();
           materials.clear();
+          health.clear();
           attachment.clear();
           store.cancel(id);
         }}

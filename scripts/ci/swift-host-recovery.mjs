@@ -24,8 +24,8 @@ export function isSwiftHostJob(job) {
 }
 
 /** Reject forks, non-main branches, untrusted events, and incomplete run metadata. */
-export function isTrustedMainHostRun(run, repository) {
-  const allowedEvents = TRUSTED_HOST_WORKFLOWS[run?.path];
+export function isTrustedMainHostRun(run, repository, workflows = TRUSTED_HOST_WORKFLOWS) {
+  const allowedEvents = workflows[run?.path];
   return Boolean(
     Array.isArray(allowedEvents) &&
     allowedEvents.includes(run.event) &&
@@ -88,7 +88,7 @@ export function evaluateMainHostRecovery(observations, { isAncestor } = {}) {
   };
 }
 
-function gitIsAncestor(olderSha, newerSha, root = ROOT) {
+export function gitIsAncestor(olderSha, newerSha, root = ROOT) {
   if (!FULL_SHA.test(olderSha ?? '') || !FULL_SHA.test(newerSha ?? '')) return false;
   const result = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', olderSha, newerSha], {
     stdio: 'ignore',
@@ -96,7 +96,7 @@ function gitIsAncestor(olderSha, newerSha, root = ROOT) {
   return !result.error && result.status === 0;
 }
 
-function createGithubFetcher(token) {
+export function createGithubFetcher(token) {
   return async (path) => {
     const response = await fetch(`https://api.github.com/${path}`, {
       headers: {
