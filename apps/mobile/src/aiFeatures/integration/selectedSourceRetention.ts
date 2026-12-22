@@ -28,9 +28,10 @@ export function selectedSourceRetention(
         (async (candidate, saveSignal) => {
           if (saveSignal.aborted || !(await protectedCurrent()))
             throw new Error('Selected recording expired before retention.');
-          const committed = observer.selectedMaterial
-            ? candidate
-            : bindSelectedRecordingArchive(candidate);
+          const committed =
+            observer.selectedMaterial || observer.selectedHealthRecords
+              ? candidate
+              : bindSelectedRecordingArchive(candidate);
           await observer.onRetentionCandidate!(committed, saveSignal);
           const session = observer.retentionSession;
           if (

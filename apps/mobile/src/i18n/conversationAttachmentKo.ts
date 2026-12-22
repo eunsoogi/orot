@@ -59,6 +59,40 @@ export const conversationAttachmentKo = {
   'ragConversation.material.empty': '지금 선택할 수 있는 생성 자료가 없어요.',
   'ragConversation.material.blocked':
     '생성 자료는 아직 전송할 수 없어요. 글만 보내려면 자료를 제거해 주세요.',
+  'ragConversation.health.title': '건강 기록 선택',
+  'ragConversation.health.description':
+    '대화에 첨부할 기록을 직접 선택해요. 보내기 전에는 전송하지 않아요.',
+  'ragConversation.health.today': '오늘',
+  'ragConversation.health.week': '1주일',
+  'ragConversation.health.month': '1개월',
+  'ragConversation.health.year': '1년',
+  'ragConversation.health.all': '전체',
+  'ragConversation.health.custom': '직접 지정',
+  'ragConversation.health.from': '시작일',
+  'ragConversation.health.to': '종료일',
+  'ragConversation.health.dateValue': '{label} {date}',
+  'ragConversation.health.applied': '표시 기간: {from}부터 {to}까지',
+  'ragConversation.health.appliedAll': '표시 기간: 전체 날짜',
+  'ragConversation.health.invalidRange':
+    '시작일이 종료일보다 늦어요. 날짜를 다시 선택해 주세요.',
+  'ragConversation.health.count': '{count}개 선택함',
+  'ragConversation.health.clearChecked': '선택 해제',
+  'ragConversation.health.limit':
+    '한 번에 첨부할 수 있는 양을 넘었어요. 선택을 줄여 주세요.',
+  'ragConversation.health.changed':
+    '선택한 기록이 바뀌었거나 삭제됐어요. 목록에서 다시 선택해 주세요.',
+  'ragConversation.health.notReady':
+    '선택한 기록을 확인하지 못했어요. 기기 잠금을 확인하고 다시 시도해 주세요.',
+  'ragConversation.health.empty': '이 기간에 선택할 수 있는 기록이 없어요.',
+  'ragConversation.health.unavailable':
+    '건강 기록을 불러오지 못했어요. 기기 잠금을 확인하고 다시 시도해 주세요.',
+  'ragConversation.health.attach': '선택한 기록 첨부',
+  'ragConversation.health.label': '건강 기록 {count}개',
+  'ragConversation.health.remove': '첨부한 {label} 제거',
+  'ragConversation.health.blocked':
+    '첨부한 건강 기록이 바뀌었거나 삭제돼 보내지 않았어요. 첨부를 제거하고 다시 선택해 주세요.',
+  'ragConversation.health.tooLarge':
+    '선택한 건강 기록이 한 번에 보낼 수 있는 크기를 넘어 보내지 않았어요. 첨부를 제거하고 더 적은 기록을 선택해 주세요.',
   'ragConversation.recording.select': '저장된 녹음 선택',
   'ragConversation.recording.selectHelp': '대화에 첨부할 녹음을 선택해요.',
   'ragConversation.recording.remove': '선택한 녹음 제거',
