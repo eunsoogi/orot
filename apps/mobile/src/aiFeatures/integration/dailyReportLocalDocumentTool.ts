@@ -5,6 +5,7 @@ import { assertDailyAnalysisContext } from './dailyReportContextBudget';
 import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession } from './dailyLinkSession';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
+import { declaredResultTurn } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import { withDailyReadGuidance } from './dailyReportModelPrompt';
@@ -45,7 +46,7 @@ export function bindDailyReportLocalDocumentTool(
     day,
     [],
   );
-  const { definitions, declaredResults } = offerDailyReportTools({
+  const { definitions, declaredResults: declared } = offerDailyReportTools({
     toolCalling: true,
     remoteProcessing: false,
     hasLinks: Boolean(input.links),
@@ -107,10 +108,9 @@ export function bindDailyReportLocalDocumentTool(
         new Set<string>(),
         new Set<number>(),
       ];
+      const declaredResults = declaredResultTurn();
       const project = dailyQuoteProject(input.data, signal);
-      const spans = [...admitted.values()].flatMap(r =>
-        r.span ? [r.span] : [],
-      );
+      const spans = [...admitted.values()].flatMap(r => r.span ?? []);
       const quotes = await prepareDailyDocumentQuoteFlow(
         request,
         spans,
@@ -130,8 +130,9 @@ export function bindDailyReportLocalDocumentTool(
       while (owns(signal) && rounds++ <= MAX_DAILY_TOOL_ROUNDS) {
         const tools = continuation.openDailyReads(
           definitions,
-          declaredResults,
+          declared,
           name =>
+            !declaredResults.settled() &&
             !consumed.has(name) &&
             (!links?.isLinkTool(name) || links.isEligible(name)),
         );
@@ -156,13 +157,14 @@ export function bindDailyReportLocalDocumentTool(
           response.toolCalls,
           tools,
           ids,
-          declaredResults,
+          declared,
         );
         if (!accepted) return;
-        const { call, parsed } = accepted;
+        const { call, parsed, declared: result } = accepted;
         ids.add(call.id);
-        if (accepted.declared) {
-          const result = accepted.declared;
+        if (result) {
+          declaredResults.returned(response.toolCalls[0]!);
+          rounds--;
           messages = continuation.appendDailyReadResult(messages, call, result);
           continue;
         }

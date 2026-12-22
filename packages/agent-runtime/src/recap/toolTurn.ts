@@ -12,6 +12,7 @@ import type {
 } from '../multiAgent/contracts';
 import { validateEvidenceBatch } from '../multiAgent/evidence';
 import type { DeclaredResultTool } from '../multiAgent/declaredResultTools';
+import { declaredResultTurn } from '../multiAgent/declaredResultTurn';
 
 export type RecapToolStep =
   | { readonly status: 'continue'; readonly request: LanguageModelRequest }
@@ -41,11 +42,13 @@ export function recapToolTurn(input: {
 }): RecapToolTurn {
   const { execution, signal } = input;
   const exchange: LanguageModelMessage[] = [];
+  const declaredResults = declaredResultTurn();
   let toolCalls = 0;
   let offered = false;
   // This call and its continuation must both fit.
   const available = () =>
     input.definitions.length > 0 &&
+    !declaredResults.settled() &&
     toolCalls < execution.budget.maxToolCalls &&
     input.callsLeft() >= 2;
   const withTools = (request: LanguageModelRequest): LanguageModelRequest => {
@@ -87,7 +90,7 @@ export function recapToolTurn(input: {
       if (!tool) {
         // The declared result alone: nothing is read, and no parser checked
         // these arguments, so they are not sent back.
-        toolCalls += 1;
+        declaredResults.returned(call);
         return answer(request, { ...call, arguments: {} }, { ...declared!.result });
       }
       let parsed: JsonObject | undefined;

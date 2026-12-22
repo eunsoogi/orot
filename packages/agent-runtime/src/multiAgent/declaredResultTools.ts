@@ -2,6 +2,7 @@ import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { toLangChainMessages } from '../langchain/messages';
 import type { LocalActionTool } from './actionContracts';
+import { declaredResultTurn } from './declaredResultTurn';
 import type { EvidenceSearchTool } from './evidenceContracts';
 import { executionLimit } from './executionLimits';
 import { rejectNativeToolHandoff } from './nativeToolAdmissionDiagnostic';
@@ -75,6 +76,7 @@ export function validToolIdentities(
  * Answers a call to a declared-result tool from its declaration alone. The
  * call is not an evidence lookup: `toolCalls` stays as it was, so it neither
  * uses the read budget nor satisfies a task that requires a lookup first.
+ * A repeated call settles the turn: `withNativeTools` then lists no tool.
  * Undefined means another tool, or a response the ordinary admission rejects.
  */
 export function answerDeclaredResultTool<TResult>(
@@ -117,6 +119,7 @@ export function answerDeclaredResultTool<TResult>(
   messages.push(assistant);
   if (!appendNativeToolResultMessage(messages, call.id, { ...tool.result }))
     return rejectNativeToolHandoff(context, 'message_invalid');
+  (context.declaredResults ??= declaredResultTurn()).returned(call);
   return {
     modelCalls: state.modelCalls,
     phase: 'revised_response',

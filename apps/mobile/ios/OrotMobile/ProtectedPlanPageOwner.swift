@@ -35,6 +35,10 @@ final class ProtectedPlanPageOwner {
             var tools: Data?
             var policy: Data?
             var continuation: Data?
+            /// The final step after a tool result lists no tool.
+            var isClosing: Bool {
+                tools == nil && continuation != nil
+            }
         }
 
         let operation: Data

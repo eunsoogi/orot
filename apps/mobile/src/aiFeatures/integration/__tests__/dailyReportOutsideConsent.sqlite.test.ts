@@ -1,9 +1,17 @@
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   InMemoryFakeLanguageModelProvider,
+  providerSuccess,
   type LanguageModelRequest,
+  type LanguageModelResponse,
 } from '@orot/model-runtime';
 import { appDataReads } from '../../../conversationTools/appDataReads';
+import {
+  endlessInputs,
+  endlessToolCaller,
+  expectOneFinalStep,
+} from '../../../conversationTools/testSupport/endlessToolCalls';
+import { run as onDeviceReport } from '../testSupport/dailyReportContinuationCapacityFixture';
 import { createDailyReportService } from '../dailyReportService';
 import { DAILY_REMOTE_READ_CONSENT } from '../dailyReportToolOffer';
 import {
@@ -19,8 +27,12 @@ import {
 const covered: readonly string[] = DAILY_REMOTE_READ_CONSENT;
 const uncovered = dailyOfferedReads.filter(name => !covered.includes(name));
 
-/** Runs a remote report whose model first calls each given read. */
-async function report(calls: readonly string[]) {
+/** Runs a remote report whose model first calls each given read, or is a
+ * model of the test's own. */
+async function report(
+  calls: readonly string[],
+  reply?: (request: LanguageModelRequest) => LanguageModelResponse,
+) {
   const requests: LanguageModelRequest[] = [];
   const statements: string[] = [];
   let outcome: unknown;
@@ -37,6 +49,7 @@ async function report(calls: readonly string[]) {
     });
     jest.spyOn(provider, 'generate').mockImplementation(async request => {
       requests.push(request);
+      if (reply) return providerSuccess(reply(request));
       const name = calls[requests.length - 1];
       return {
         ok: true,
@@ -103,3 +116,29 @@ test('reads outside the remote consent return one declared result, read nothing 
   for (const request of requests)
     expect(request.tools?.map(tool => tool.name)).toEqual(dailyOfferedTools);
 });
+
+describe.each(endlessInputs)(
+  'a model that repeats a refused tool: %s',
+  (input, calls) => {
+    test('a remote report completes in one final step without tools', async () => {
+      const model = endlessToolCaller(input, () => '{"indexes":[0]}');
+      const { outcome } = await report([], model.reply);
+      expect(outcome).toMatchObject({ status: 'completed' });
+      expectOneFinalStep(model, calls);
+    });
+
+    test('an on-device report completes in one final step without tools', async () => {
+      const model = endlessToolCaller(input, () => '{"indexes":[0]}');
+      const { report: outcome } = await onDeviceReport(
+        8192,
+        0,
+        true,
+        undefined,
+        false,
+        model.reply,
+      );
+      expect(outcome).toMatchObject({ status: 'completed' });
+      expectOneFinalStep(model, calls);
+    });
+  },
+);

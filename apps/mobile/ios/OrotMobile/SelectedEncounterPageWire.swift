@@ -14,6 +14,8 @@ enum SelectedEncounterPageWire {
     private static let instructionDigest = "bf38073a2bda293b7555850e9620dfe3a16e6cff2d19a4731907c13f93cf9395"
     private static let schemaDigest = "515788328a3c5862ef5485fed5329cdc7905dc016ad0e2d938d7c08737929d48"
     private static let policyDigest = "0486e8b53bca2dcd91d850828f3443ec4133f1f00501d6dc3ff4933590fca965"
+    /// The policy of the final step: the read exchange stays and no tool is listed.
+    private static let closingPolicyDigest = "70ea42987d531817d21f61c4d15ab2113da4223d14300fc564fff9063600f239"
     /// Only the exact shared definitions can enter the native transport.
     private static let definitions = [
         "local-saved-recording-transcript": "fd5b954f5ee6c5b896c7ac57da2e5fe1f7a788045bce91b85981575801242730",
@@ -42,7 +44,9 @@ enum SelectedEncounterPageWire {
     }
 
     static func tools(_ roles: ProtectedPlanPageOwner.Binding.Roles) -> [ChatGPTResponsesToolDefinition]? {
-        guard let bytes = roles.tools else { return roles.policy == nil && roles.continuation == nil ? [] : nil }
+        guard let bytes = roles.tools else {
+            return roles.policy.map(digest) == (roles.isClosing ? closingPolicyDigest : nil) ? [] : nil
+        }
         guard let policy = roles.policy, digest(policy) == policyDigest,
               let raw = try? JSONDecoder().decode([String].self, from: bytes), !raw.isEmpty
         else { return nil }
@@ -120,8 +124,8 @@ enum SelectedEncounterPageWire {
     }
 
     static func matches(_ claim: SelectedEncounterPageClaim, source: String, raws: [String]) -> Bool {
-        let legacy = claim.roles.tools == nil
-        guard let offered = tools(claim.roles), raws.count == claim.revisions.count,
+        let legacy = claim.roles.tools == nil && !claim.roles.isClosing
+        guard tools(claim.roles) != nil, raws.count == claim.revisions.count,
               let instruction = String(data: claim.roles.instruction, encoding: .utf8),
               let marker = instruction.range(of: planningPrefix),
               digest(Data(instruction[..<marker.lowerBound].utf8)) == (legacy ? legacyInstructionDigest : instructionDigest),
@@ -140,7 +144,7 @@ enum SelectedEncounterPageWire {
             else { return false }
         }
         // Only the transcript read can bring evidence; the other tools answer a code.
-        let candidates = offered.isEmpty ? "" : "{\"id\":\"local-saved-recording-transcript\",\"sourceKind\":\"personal_record\",\"execution\":\"local_read_only\"}"
+        let candidates = legacy ? "" : "{\"id\":\"local-saved-recording-transcript\",\"sourceKind\":\"personal_record\",\"execution\":\"local_read_only\"}"
         let scope = "{\"canRequestEvidence\":\(!legacy),\"allowedScope\":{\"sourceKinds\":[\"personal_record\"],\"sourceIds\":[\(quote(source))]},\"candidateTools\":[\(candidates)],\"remainingModelCalls\":null,\"remainingToolCalls\":null,\"remainingResearchCycles\":null}"
         let transcript = "{\"request\":\"Extract reviewable medication and follow-up plan candidates.\",\"segments\":[\(segments.map(\.transcript).joined(separator: ","))]}"
         let citations = "Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n" +

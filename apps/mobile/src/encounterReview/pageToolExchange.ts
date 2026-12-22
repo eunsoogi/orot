@@ -66,15 +66,19 @@ export function pageToolExchange() {
         return;
       const base = request.messages.slice(0, first.messages.length);
       const history = request.messages.slice(first.messages.length, -2);
+      // The final step lists no tool and says so in its last instruction.
+      const closing = !request.tools?.length;
+      const policy = base.length - 1;
       const assistant = request.messages.at(-2),
         result = request.messages.at(-1);
       if (
         !same(previous, history) ||
-        !same(request.tools, first.tools) ||
+        !(closing || same(request.tools, first.tools)) ||
         !same(request.responseFormat, first.responseFormat) ||
         !base.every(
           (m, i) =>
             same(m, first!.messages[i]) ||
+            (closing && i === policy && m.role === 'system') ||
             (i === 2 &&
               m.role === 'user' &&
               typeof m.content === 'string' &&
@@ -97,10 +101,14 @@ export function pageToolExchange() {
       consumed += 2;
       previous = request.messages.slice(first.messages.length);
       pending = undefined;
+      const { tools, ...page } = first;
       return {
-        ...first,
+        ...page,
+        ...(!closing && { tools }),
         messages: [
-          ...first.messages,
+          ...(closing
+            ? [...first.messages.slice(0, policy), base[policy]!]
+            : first.messages),
           assistant,
           { ...result, result: projected },
         ],

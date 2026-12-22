@@ -44,6 +44,8 @@ export async function run(
   nativeAdmitted = false,
   error?: { index: number; code: string },
   retireAfterFirst = false,
+  /** A model of the test's own instead of the scripted reads. */
+  reply?: (request: LanguageModelRequest) => LanguageModelResponse,
 ) {
   const db = openSqliteTestDatabase(':memory:');
   const { database } = db;
@@ -85,6 +87,7 @@ export async function run(
           throw Object.assign(new Error('synthetic private'), {
             code: error.code,
           });
+        if (reply) return reply(request);
         const name = sequence[index];
         if (!name) return final;
         return {

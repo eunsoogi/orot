@@ -58,6 +58,7 @@ export function withNativeTools<TResult>(
         state.toolCalls === 0 &&
         state.evidenceReferences.length === 0));
   const available =
+    !context.declaredResults?.settled() &&
     offeredTools.length > 0 &&
     state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&
     state.modelCalls < executionLimit(state.budget, 'maxModelCalls') &&

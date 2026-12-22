@@ -1,4 +1,5 @@
 import {
+  declaredResultTurn,
   guardProviderAuthorization,
   type ExecutionConsentPort,
   type OutboundProcessingRequest,
@@ -56,7 +57,7 @@ export function bindDailyReportRemoteTools(input: {
   )
     return;
   const groups = input.factSourceIndexes;
-  const { definitions, declaredResults } = offerDailyReportTools({
+  const { definitions, declaredResults: declared } = offerDailyReportTools({
     toolCalling: true,
     remoteProcessing: true,
     hasLinks: false,
@@ -86,13 +87,16 @@ export function bindDailyReportRemoteTools(input: {
     > {
       const owns = () => !signal.aborted && input.current() && consentCurrent();
       const ids = new Set<string>();
+      const declaredResults = declaredResultTurn();
       let messages = initialRequest.messages;
       let rounds = 0;
       while (owns() && rounds++ <= MAX_REMOTE_TOOL_ROUNDS) {
+        // Once settled, the final step carries no tools at all.
+        const tools = declaredResults.settled() ? undefined : definitions;
         const offer: LanguageModelRequest =
-          rounds === 1
+          messages === initialRequest.messages
             ? initialRequest
-            : { ...initialRequest, messages, tools: definitions };
+            : { ...initialRequest, messages, tools };
         assertDailyAnalysisContext(offer, selected);
         const response = await invokeDailyAnalysis(
           nextProvider(),
@@ -110,14 +114,16 @@ export function bindDailyReportRemoteTools(input: {
         }
         const accepted = exactDailyReadCall(
           response.toolCalls,
-          definitions,
+          tools ?? [],
           ids,
-          declaredResults,
+          declared,
         );
         if (!accepted) return;
         const { call, parsed } = accepted;
         ids.add(call.id);
         if (accepted.declared) {
+          declaredResults.returned(response.toolCalls[0]!);
+          rounds -= 1;
           messages = appendDailyReadResult(messages, call, accepted.declared);
           continue;
         }

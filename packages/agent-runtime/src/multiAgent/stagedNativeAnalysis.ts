@@ -88,6 +88,8 @@ export async function runStagedNativeAnalysis<TResult>(
     !missingNativeEvidenceKind(context),
   );
   const canFinalize = closed && hasEvidence;
+  // No tool is offered any more, so there is nothing left to select.
+  if (!recovery && context.declaredResults?.settled()) return finish(state);
   if (
     auditedPolicy?.attemptFromOwnedInitialSeed &&
     !recovery &&

@@ -186,6 +186,10 @@ final class SelectedEncounterPageSession {
 private extension ProtectedPlanPageOwner.Binding {
     func samePage(_ other: Self) -> Bool {
         var lhs = roles, rhs = other.roles
+        if rhs.isClosing {
+            lhs.tools = nil
+            lhs.policy = rhs.policy
+        }
         lhs.continuation = nil
         rhs.continuation = nil
         return lhs == rhs && operation == other.operation && source == other.source && recordingRevision == other.recordingRevision &&
