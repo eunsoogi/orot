@@ -4,14 +4,16 @@ import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 import type { SavedSymptomSummary } from '../diseaseHypotheses/savedSummaries';
 
-/** Share committed body checks with the Memory bookmark without granting current evidence access. */
+/** Share committed body checks with the Memory bookmark without granting
+ * current evidence access. An unverified period only stops new use, so its
+ * policy row is required but not its status. */
 export async function readStandaloneSavedHealthSummaryRow(
   tx: SqlExecutor,
   identity: Pick<SavedSymptomSummary, 'id' | 'createdAt'>,
 ) {
   const { rows } = await tx.execute(
     `SELECT r.result_json, i.id IS NOT NULL AS source_revision FROM symptom_summary_runs r
-       JOIN summary_period_policy p ON p.summary_id = r.id AND p.status = 'current'
+       JOIN summary_period_policy p ON p.summary_id = r.id
        LEFT JOIN conversation_invalid_summaries i ON i.id = r.id
        LEFT JOIN standalone_summary_body_receipts b ON b.summary_id = r.id
        WHERE r.id = ? AND r.created_at = ? AND (${visibleSummary})
@@ -31,8 +33,8 @@ export async function readStandaloneSavedHealthSummaryRow(
 }
 
 /** A standalone archive selection is an exact committed row, not access to
- * current evidence. An observed in-place source edit keeps the body; an
- * ambiguous legacy invalidation never authorizes it. */
+ * current evidence. A marker keeps the body only with a receipt, which older
+ * markers gained once; see savedReportSourceEdits. */
 export async function readStandaloneSavedHealthSummary(
   database: SqlDatabase,
   identity: Pick<SavedSymptomSummary, 'id' | 'createdAt'>,

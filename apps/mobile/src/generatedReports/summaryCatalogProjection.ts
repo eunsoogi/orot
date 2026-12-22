@@ -34,7 +34,7 @@ export function summaryCatalogProjection(
   const presentation = indexed ? 'r.presentation' : summaryPresentation;
   const body = indexed ? 'r.body_ok' : summaryBody;
   const history = indexed ? 'r.history_ok' : summaryHistory;
-  const source = indexed ? 'recent_summary_catalog_v5' : 'symptom_summary_runs';
+  const source = indexed ? 'recent_summary_catalog_v6' : 'symptom_summary_runs';
   const visible = indexed ? visibleIndexedSummary : visibleSummary;
   const daily = tables.has('daily_report_revisions');
   const versioned = tables.has(summaryCatalogRevisions);
@@ -59,7 +59,7 @@ export function summaryCatalogProjection(
   // Possibility or the active daily report from the list: they are shown
   // as saved. A superseded daily run keeps its tombstone; deleted rows leave
   // the list on write.
-  const savedAsSaved = `(${presentation} = 'symptom_summary'${
+  const savedAsSaved = `(${presentation} IS 'symptom_summary'${
     daily
       ? ` OR (d.run_id IS NOT NULL AND ${
           tables.has('daily_report_heads')
@@ -67,9 +67,19 @@ export function summaryCatalogProjection(
             : '1'
         })`
       : ''
+  }${
+    // The recent feed also needs the receipt that the text is only out of
+    // date: a rewritten row has none and is not offered as a recent result.
+    !feed
+      ? ''
+      : tables.has(SAVED_REPORT_SOURCE_EDITS)
+        ? ` OR NOT ${reportSourceEdited('generated_summary', 'r.id')}`
+        : ' OR 1'
   })`;
+  // An unverified period stops new use, not display. Without known inputs the
+  // detail has no body to open, so that row stays unavailable.
   const quarantine = tables.has('summary_period_policy')
-    ? "EXISTS(SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='quarantined')"
+    ? `(EXISTS(SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='quarantined') AND NOT COALESCE((${history}),0))`
     : '1';
   // Metadata only: a positive reason from the original protected append may
   // keep this exact historical row selectable. The detail still requires a
@@ -83,7 +93,7 @@ export function summaryCatalogProjection(
       ? `d.run_id IS NULL
         AND ${presentation} = 'symptom_summary'
         AND (${history})
-        AND EXISTS (SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='current')
+        AND EXISTS (SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id)
         AND (EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)${tables.has(SAVED_REPORT_SOURCE_EDITS) ? ` OR ${reportSourceEdited('generated_summary', 'r.id')}` : ''})
         AND (${visible})`
       : '0';
