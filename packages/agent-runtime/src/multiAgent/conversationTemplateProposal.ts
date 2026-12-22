@@ -36,8 +36,9 @@ const openingFields = {
   opening: {
     type: 'string',
     description:
-      "After the choice: one short polite Korean sentence that only says you will look into what the user wrote, naming the user's own topic, " +
-      'in the form "(topic) 이야기를 함께 살펴볼게요." No answer, question, health fact, advice, reassurance, or completed work.',
+      '사용자가 말한 주제를 짚고 함께 살펴보겠다고만 말하는 짧은 한국어 존댓말 한 문장. ' +
+      '답, 질문, 조언, 건강 정보, 안심시키는 말은 쓰지 않는다. ' +
+      '예: 산책을 말했다면 "산책 이야기를 함께 살펴볼게요."',
   },
   openingLayout: {
     type: 'string',
