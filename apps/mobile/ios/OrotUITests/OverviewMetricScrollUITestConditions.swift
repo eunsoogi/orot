@@ -144,7 +144,7 @@ enum OverviewMetricScrollUITestConditions {
             let card = UITestConditions.element(app, identifier)
             XCTAssertTrue(card.waitForAppearance())
             revealCard(card, in: app, homeScroll: homeScroll, navigationOcclusion: navigation.toolbar)
-            OverviewMetricGeometryConditions.captureCard(card, in: app, testCase: testCase)
+            OverviewSleepCardUITestConditions.captureCard(card, in: app, testCase: testCase)
             if navigation.toolbar.frame.height > navigation.toolbar.frame.width {
                 XCTAssertLessThanOrEqual(card.frame.maxX, navigation.toolbar.frame.minX + 1, identifier)
             }

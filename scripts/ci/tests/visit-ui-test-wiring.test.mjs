@@ -74,3 +74,28 @@ test('the Overview metric reveal requires native hit testing of targets the prod
     /<View\s+accessible\s[\s\S]*?testID=\{`overview-widget-drag-\$\{choice\}`\}/u,
   );
 });
+
+test('the Sleep card checks read the stage timeline the product draws, with a bounded wait', () => {
+  const helper = uiTest('OverviewSleepCardUITestConditions.swift');
+  const timeline = source('apps/mobile/src/routes/overview/OverviewSleepStageTimeline.tsx');
+  assert.ok(helper.includes('"overview-sleep-interval-core"'));
+  assert.ok(timeline.includes('testID={`overview-sleep-interval-${point.stage}`}'));
+  assert.ok(helper.includes('"overview-sleep-duration-core"'));
+  assert.ok(timeline.includes('testID={`overview-sleep-duration-${stage}`}'));
+  // A reading that never appears must fail with its reason instead of using up the outer test timeout.
+  assert.match(helper, /guard interval\.waitForExistence\(timeout: \d+\) else/u);
+  assert.doesNotMatch(helper, /waitForAppearance/u);
+});
+
+test('every chart consumer case passes onboarding itself, so it can run alone or in any order', () => {
+  const cases = uiTest('ChartConsumerAcceptanceUITests.swift')
+    .split(/\n {4}func (?=test)/u)
+    .slice(1);
+  assert.equal(cases.length, 4);
+  for (const body of cases) {
+    const launch = body.indexOf('app.launch()');
+    const prepare = body.indexOf('RoutesAppearanceUITestConditions.prepare(app)');
+    const [name] = body.split('(');
+    assert.ok(launch >= 0 && prepare > launch && prepare < body.indexOf('openTab(app'), name);
+  }
+});

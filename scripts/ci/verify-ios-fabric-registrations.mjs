@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 
-// These app-shell and Schedule views always require Fabric descriptors, independent
+// These app-shell, reading order and Schedule views always require Fabric descriptors, independent
 // of the test profile. Do not pin the total count: unrelated installed views can vary.
 const required = new Map([
   ['OrotScheduleAnchorCommit', ['OrotScheduleAnchorCommitMarker', '@orot/mobile']],
   ['OrotScheduleTimeline', ['OrotScheduleTimelineComponent', '@orot/mobile']],
+  ['OrotReadingOrder', ['OrotReadingOrderComponent', '@orot/mobile']],
   ['RNSScreen', ['RNSScreenView', 'react-native-screens']],
   ['RNSScreenStack', ['RNSScreenStackView', 'react-native-screens']],
   ['RNSScreenStackHeaderConfig', ['RNSScreenStackHeaderConfig', 'react-native-screens']],

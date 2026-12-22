@@ -76,6 +76,9 @@
     "jsSrcsDir": "src/calendar",
     "ios": {
       "components": {
+        "OrotReadingOrder": {
+          "className": "OrotReadingOrderComponent"
+        },
         "OrotScheduleAnchorCommit": {
           "className": "OrotScheduleAnchorCommitMarker"
         },

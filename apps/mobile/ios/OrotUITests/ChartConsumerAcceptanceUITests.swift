@@ -27,11 +27,10 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [compact]), .completed)
         let compactTitleHeight = try verifyLongNextVisit(app)
-        // The synthetic Sleep card has no value, so it shows one status sentence instead of an empty plot.
-        let sleepStatus = UITestConditions.element(app, "overview-metric-status-sleep-message")
-        _ = try XCTUnwrap(FormUITestConditions.reveal(sleepStatus, in: app, scrollID: "navigation-route-scroll",
+        let sleepDuration = UITestConditions.element(app, "overview-sleep-duration-core")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(sleepDuration, in: app, scrollID: "navigation-route-scroll",
                                                       requireHittable: false))
-        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
+        OverviewSleepCardUITestConditions.verifyStages(in: UITestConditions.element(app, "overview-metric-sleep"), app: app)
 
         XCUIDevice.shared.orientation = .landscapeLeft
         let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -112,7 +111,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["calendar-title"])
     }
 
-    /// A Home metric without a value keeps one reachable status sentence at XXXL on both iPhone layouts.
+    /// A Home metric keeps its saved reading reachable inside its card at XXXL.
     @MainActor
     func testHomeLargeTextChartValuesRemainReachable() throws {
         let app = XCUIApplication()
@@ -125,6 +124,8 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
+        // Each case also runs alone on a fresh Simulator, where onboarding comes before Home.
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         let homeScroll = UITestConditions.element(app, "navigation-route-scroll")
@@ -133,22 +134,9 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         OverviewMetricScrollUITestConditions.revealCard(
             card, in: app, homeScroll: homeScroll, navigationOcclusion: navigation.toolbar,
         )
-        OverviewMetricGeometryConditions.captureCard(card, in: app, testCase: self)
-        // No sleep value: the card keeps one readable status sentence at XXXL and draws no empty plot.
-        let status = UITestConditions.element(app, "overview-metric-status-sleep-message")
-        XCTAssertTrue(status.exists, app.debugDescription)
-        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            status.label == "최근 14일과 오늘에 기록이 없어요."
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, status.label)
-        XCTAssertGreaterThanOrEqual(status.frame.minY, card.frame.minY - 1)
-        XCTAssertLessThanOrEqual(status.frame.maxY, card.frame.maxY + 1)
-        XCTAssertFalse(UITestConditions.element(app, "overview-metric-chart-sleep").exists)
+        // The saved hour of core sleep keeps its value, stage and time span readable at XXXL.
+        OverviewSleepCardUITestConditions.captureCard(card, in: app, testCase: self)
         XCTAssertFalse(app.staticTexts["표시할 기록이 없어요."].exists)
-        let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "home-large-text-empty-metric-status"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
     }
 
     /// Actual speech exposes provenance and both saved pressure values while the plot uses dark colors.
@@ -169,6 +157,7 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { app.terminate() }
+        try RoutesAppearanceUITestConditions.prepare(app)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try HealthRecordsBoundaryUITestConditions.tap(
             app, identifier: "records-open-health-library",

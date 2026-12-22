@@ -38,6 +38,7 @@ export const mapping = [
   '@"RNSScreenStackHeaderConfig": NSClassFromString(@"RNSScreenStackHeaderConfig"), // react-native-screens',
   '@"RNCSafeAreaProvider": NSClassFromString(@"RNCSafeAreaProviderComponentView"), // react-native-safe-area-context',
   '@"RNCSafeAreaView": NSClassFromString(@"RNCSafeAreaViewComponentView"), // react-native-safe-area-context',
+  '@"OrotReadingOrder": NSClassFromString(@"OrotReadingOrderComponent"), // @orot/mobile',
   '@"OrotScheduleAnchorCommit": NSClassFromString(@"OrotScheduleAnchorCommitMarker"), // @orot/mobile',
   '@"OrotScheduleTimeline": NSClassFromString(@"OrotScheduleTimelineComponent"), // @orot/mobile',
 ];
