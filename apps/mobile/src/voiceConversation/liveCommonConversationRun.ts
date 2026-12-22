@@ -110,7 +110,7 @@ export function liveCommonConversationRun(
       subscribedPort = port;
       const attachOwner = {};
       active = attachOwner;
-      const saves = observeLiveCallSaves(callId);
+      const saves = observeLiveCallSaves(callId, conversation);
       let sessionId: string | undefined;
       const start = (turn: LiveCommonTurn, admitted?: () => void) => {
         if (

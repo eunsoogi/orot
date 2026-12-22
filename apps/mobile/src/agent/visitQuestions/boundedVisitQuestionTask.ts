@@ -11,7 +11,11 @@ import {
   expandVisitClarificationSelection,
   visitClarificationIds as clarificationIds,
 } from './clarificationSelection';
-import { UNSUPPORTED_QUESTION_FACTS_REASON } from './taskValidation';
+import {
+  UNKNOWN_QUESTION_EVIDENCE_REASON,
+  UNSUPPORTED_QUESTION_FACTS_REASON,
+  unknownEvidenceCorrection,
+} from './taskValidation';
 import { visitEvidenceLookupMessages } from './taskPrompt';
 
 const boundedVisitSystemPrompt = [
@@ -68,7 +72,9 @@ export function boundedVisitQuestionTask(
         return 'Rewrite only supported, useful clinician decisions about management, symptom impact, evaluation choices or follow-up. Do not turn ordinary variation or missing comparability into a demand to verify the record. Preserve explicitly documented measurement errors or actual conflicts and the user’s explicit reliability question. Omit unrelated generic testing questions. Never invent a concern or pad a count; if no useful topic remains, return needs_clarification with one focused visit-goal question. Preserve all clinical, citation, consent and uncertainty constraints.';
       // All corrections share one retry and the original budget, consent and freshness checks.
       // Keep each measurement and unit from the same cited item; validation never converts units.
-      // Unsafe copy and invalid citation bindings remain terminal.
+      // Unsafe copy remains terminal.
+      if (reason === UNKNOWN_QUESTION_EVIDENCE_REASON)
+        return unknownEvidenceCorrection;
       if (reason === 'An uncited clarification must use app-owned wording.')
         return 'Rewrite the response. For each clarification, select a distinct offered clarificationId without prose or evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
       if (

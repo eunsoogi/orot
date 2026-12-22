@@ -12,7 +12,11 @@ import { consumeNativeToolCall } from './nativeTools';
 import { callConversationalResponder } from './conversationalResponder';
 import { prepareRevisionFinalization, isReadyToFinalize } from './revisionFinalization';
 import { planScopedFollowupRead } from './scopedFollowupRead';
-import { correctUntilSettled, finishModelFailure } from './taskResponseCorrection';
+import {
+  correctableRejectedCall,
+  correctUntilSettled,
+  finishModelFailure,
+} from './taskResponseCorrection';
 export { finishModelFailure } from './taskResponseCorrection';
 import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
 import { shouldStageOverflowingNativeInitialRead } from './stagedNativeInitialBudget';
@@ -144,9 +148,7 @@ export async function consumeTaskModelResponse<TResult>(
     return { ...result, modelCalls: Math.max(finalized.modelCalls, result.modelCalls ?? 0) };
   }
   const onTaskText = createTaskTextObserver(context, input);
-  if (onTaskText) {
-    reportTaskStreamEvent(context, { type: 'started' });
-  }
+  if (onTaskText) reportTaskStreamEvent(context, { type: 'started' });
   // Reserve at most one server continuation from the original graph budget.
   const liveBudget = {
     available: state.modelCalls < executionLimit(state.budget, 'maxModelCalls'),
@@ -188,6 +190,20 @@ async function consumeInitialOutcome<TResult>(
   originalRequest?: LanguageModelRequest,
 ): Promise<Partial<WorkflowState>> {
   if (!outcome) return completeState();
+  // An adapter that checks schemas gets the same correction as one that does not.
+  const refused = allowNativeTool ? correctableRejectedCall(context, outcome) : undefined;
+  if (refused) {
+    const corrected = await consumeNativeToolCall(
+      context,
+      state,
+      { text: '', finishReason: 'tool_calls', toolCalls: [refused] },
+      false,
+      originalRequest,
+      undefined,
+      true,
+    );
+    if (corrected) return corrected;
+  }
   if (outcome.status !== 'response') return finishModelFailure(context, outcome);
   if (allowNativeTool) {
     const toolCall = await consumeNativeToolCall(

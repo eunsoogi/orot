@@ -1,7 +1,10 @@
 import { bindResultPublication } from './workflowResultPublication';
 import { stagedResponderDecoderArgs } from './stagedResponderDecoder';
 import { attachStagedConsultedSources } from './stagedConsultedFinal';
-import { admitsResponseCorrection } from './responseCorrectionState';
+import {
+  admitsResponseCorrection,
+  scheduleInvalidResultCorrection,
+} from './responseCorrectionState';
 import { validateTaskResponseResult } from './validateTaskResponseResult';
 import { executionLimit } from './executionLimits';
 import { reportCoverageDiagnostics } from './coverageDiagnostics';
@@ -135,6 +138,14 @@ export async function consumeResponderResponse<TResult>(
     let taskClarificationMessage: string | undefined;
     try {
       const validation = context.options.task.validateResult(decoded.value as JsonValue, input);
+      if (
+        context.options.task.correctsResultOverIncompleteEvidence &&
+        validation.status === 'invalid' &&
+        input.evidence.items.length > 0 &&
+        admitsCorrection(validation.reason) &&
+        scheduleInvalidResultCorrection(context, validation.reason, decoded.citations.length)
+      )
+        return completeState();
       taskClarificationMessage = clarificationMessageFromValidation(validation);
     } catch {
       // A validator failure cannot make incomplete evidence sufficient.

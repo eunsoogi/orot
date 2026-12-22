@@ -9,9 +9,20 @@ export type LiveConversation = Pick<
   'store' | 'sessionId'
 >;
 
+/** The identity of the newest answer the open conversation stores. */
+export function newestStoredAnswer(conversation: LiveConversation | undefined) {
+  if (!conversation) return;
+  const { store, sessionId } = conversation;
+  const { sessions } = store.getSnapshot();
+  return sessions
+    .find(row => row.id === sessionId)
+    ?.messages.filter(message => message.role === 'assistant')
+    .at(-1)?.retainedTurnId;
+}
+
 /** Bind only what the open conversation displays now, while that session,
  * its saved lease and its display stay the same. Nothing here comes from a
- * caption or a tool argument. */
+ * tool argument, and an answer heard on the call is not stored here. */
 export function liveGeneratedTargets(
   conversation: LiveConversation,
   observer: RagConversationObserver,

@@ -143,23 +143,30 @@ test('research built on edited research opens down to the current record', () =>
   ));
 
 test.each([
-  ['the result', 'DELETE FROM research_artifacts WHERE id = 1'],
+  [
+    'the result',
+    'DELETE FROM research_artifacts WHERE id = 1',
+    ['report', 'chat', 'built-summary'] as const,
+  ],
   [
     'its conversation',
     "DELETE FROM conversation_artifact_sessions WHERE id = 'selected'",
+    ['built-summary'] as const,
   ],
-])('deleting %s removes a kept result and what was built on it', (_, sql) =>
-  withSavedReports(
-    async f => {
-      await saveResearch(f);
-      await derived(f);
-    },
-    async opened => {
-      await expectShown(opened);
-      await opened.database.execute(sql);
-      await expectRemoved(opened);
-    },
-  ),
+])(
+  'deleting %s removes a kept result, not what was built elsewhere',
+  (_, sql, kept) =>
+    withSavedReports(
+      async f => {
+        await saveResearch(f);
+        await derived(f);
+      },
+      async opened => {
+        await expectShown(opened);
+        await opened.database.execute(sql);
+        await expectRemoved(opened, kept);
+      },
+    ),
 );
 
 test('a hidden conversation keeps its result out of view', () =>

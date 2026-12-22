@@ -50,6 +50,8 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
         JSON.stringify(secondSearch),
         JSON.stringify(malformed),
         JSON.stringify(corrected),
+        // Only an unknown ID gets one more correction, and this model repeats it.
+        JSON.stringify(corrected),
       ],
       (_request, index) => {
         if (index === 2 && correction === 'cancelled') controller.abort();
@@ -86,7 +88,7 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
       expect(result.status).toBe(
         correction === 'valid' ? 'ready' : 'rejected_output',
       );
-      expect(requests).toHaveLength(4);
+      expect(requests).toHaveLength(correction === 'unknown' ? 5 : 4);
       expect(JSON.stringify(requests[3])).toContain(
         'only inside each supported question',
       );

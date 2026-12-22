@@ -226,8 +226,11 @@ export interface EvidenceSearchTool {
   /** Optional native generation shape. The domain schema still validates canonical inputs at dispatch. */
   readonly nativeToolInputSchema?: JsonObject;
   /** Opt in a read-only schema to one model correction. The gate compares only
-   * validated domain input with the rejected scope, without exposing it to a model. */
-  nativeArgumentCorrection?(rejected: unknown): ((parsed: JsonObject) => boolean) | undefined;
+   * validated domain input with the rejected scope, without exposing it to a model.
+   * `guidance` may restate that scope only in app-owned values, never rejected text. */
+  nativeArgumentCorrection?(
+    rejected: unknown,
+  ): (((parsed: JsonObject) => boolean) & { readonly guidance?: string }) | undefined;
   parseInput(value: unknown): JsonObject | undefined;
   search(
     request: EvidenceSearchRequest,

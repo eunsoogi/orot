@@ -165,8 +165,8 @@ export function createConversationSessionVisibility(
       await database.transaction(async tx => {
         sources = await finalizeHiddenConversation(tx, id, version, generation);
       });
-      // The hidden conversation was already announced; its removal can take
-      // saved questions with it (storage triggers), which their displays follow.
+      // The hidden conversation was already announced. Its removal leaves saved
+      // questions as they are, except those a storage trigger still removes.
       if (sources) drainVisitQuestionRemovals();
       return sources;
     },

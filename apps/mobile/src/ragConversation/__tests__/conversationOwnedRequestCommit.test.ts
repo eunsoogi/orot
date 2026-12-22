@@ -86,6 +86,30 @@ test('an answer returned without a durable completion is not delivered', async (
   }
 });
 
+test.each([
+  'committedAnswerMemory',
+  'alreadySavedAnswerMemory',
+  'missingSaveTarget',
+])('the app’s own reply to a save request is delivered: %s', async receipt => {
+  const { connection, sessions, storage } = await setup();
+  try {
+    const handle = sessions.sendOwnedPrompt(1, 'Question', async () => ({
+      status: 'answer',
+      answer: 'fixed reply',
+      citations: [],
+      [receipt]: true,
+    }));
+    expect(await handle.completion).toEqual({
+      status: 'save_reply',
+      answer: 'fixed reply',
+    });
+    expect(await storage.listCompletionIdentities()).toEqual([]);
+  } finally {
+    sessions.dispose();
+    connection.close();
+  }
+});
+
 test('a completed protected commit wins when cancellation arrives afterward', async () => {
   const { connection, sessions } = await setup();
   try {

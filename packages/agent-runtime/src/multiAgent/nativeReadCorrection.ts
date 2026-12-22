@@ -1,4 +1,9 @@
-import type { JsonObject, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
+import type {
+  JsonObject,
+  LanguageModelRequest,
+  LanguageModelResponse,
+  ToolCall,
+} from '@orot/model-runtime';
 import type { EvidenceSearchTool } from './evidenceContracts';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { executionLimit } from './executionLimits';
@@ -31,6 +36,7 @@ export async function correctNativeRead<T>(
   context: RuntimeContext<T>,
   state: WorkflowState,
   rejected: LanguageModelResponse,
+  call: ToolCall,
   tool: EvidenceSearchTool,
   build: (() => LanguageModelRequest) | undefined,
   consume: (
@@ -39,8 +45,7 @@ export async function correctNativeRead<T>(
     accept: (input: JsonObject) => boolean,
   ) => Promise<Partial<WorkflowState> | undefined>,
 ): Promise<Partial<WorkflowState> | undefined> {
-  const call = rejected.toolCalls[0];
-  if (!call || tool.execution !== 'local_read_only' || context.options.photoInput) return;
+  if (tool.execution !== 'local_read_only' || context.options.photoInput) return;
   if (
     !build ||
     !admitsArgumentCorrection(context, state) ||
@@ -53,7 +58,7 @@ export async function correctNativeRead<T>(
     return;
   const definition = build().tools?.find((t) => t.name === tool.id);
   if (!definition) return;
-  let accept: ((input: JsonObject) => boolean) | undefined;
+  let accept: ReturnType<NonNullable<EvidenceSearchTool['nativeArgumentCorrection']>>;
   try {
     accept = tool.nativeArgumentCorrection?.(call.arguments);
   } catch {
@@ -82,7 +87,8 @@ export async function correctNativeRead<T>(
       {
         role: 'system',
         content:
-          'Invalid lookup arguments. Correct the single call using its schema. Preserve the requested period, record types and source.',
+          'Invalid lookup arguments. Correct the single call using its schema. Preserve the requested period, record types and source.' +
+          (accept.guidance ? ` ${accept.guidance}` : ''),
       },
       { role: 'user', content: context.options.request },
     ],

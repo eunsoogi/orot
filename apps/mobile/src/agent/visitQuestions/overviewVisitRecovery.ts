@@ -8,6 +8,11 @@ import type {
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { visitQuestionPromptFor } from './compactVisitQuestionPrompt';
+import {
+  noTopicAfterCompleteRead,
+  NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
+} from './completeOverviewVisitContract';
+import { withVisitReadFailure } from './overviewVisitReadFailure';
 
 const retryReason =
   'Overview Visit requires record-backed clinician questions.';
@@ -15,7 +20,9 @@ const retryReason =
 function correctionFor(task: ReturnType<typeof visitQuestionPromptFor>) {
   return (reason: string) =>
     reason === retryReason
-      ? 'Prepare a short structured list of questions for the clinician using the same admitted evidence. Do not ask the user for a goal. Keep exact citations, scope, and safety checks; do not invent a topic.'
+      ? 'Prepare a short structured list of questions for the clinician using the same admitted evidence. Do not ask the user for a goal. Keep exact citations, scope, and safety checks; do not invent a topic. If the evidence supports no useful topic, return needs_clarification with message=' +
+        NO_SUPPORTED_OVERVIEW_VISIT_TOPIC +
+        ' and no citations.'
       : task.correctionInstructionForInvalidResult?.(reason);
 }
 
@@ -26,6 +33,19 @@ type VisitRecoveryInput = Readonly<{
 
 /** Direct remote uses the existing approval and exact result policy. */
 export function createOverviewVisitRecovery(
+  input: VisitRecoveryInput,
+  remote: boolean,
+  provider?: LanguageModelProvider,
+) {
+  const recovery = selectVisitRecovery(input, remote, provider);
+  return input.directOverview === true
+    ? withVisitReadFailure(recovery)
+    : recovery;
+}
+
+type LegacyRecovery = ReturnType<typeof createLegacyOverviewVisitRecovery>;
+
+function selectVisitRecovery(
   input: VisitRecoveryInput,
   remote: boolean,
   provider?: LanguageModelProvider,
@@ -49,7 +69,7 @@ export function createOverviewVisitRecovery(
   return {
     ...local,
     observe: (next: (event: ConversationToolEvent) => void) => next,
-    empty: () => undefined,
+    empty: (_result: Parameters<LegacyRecovery['empty']>[0]) => undefined,
   };
 }
 
@@ -92,6 +112,7 @@ function createLocalOverviewVisitRecovery(enabled: boolean) {
             return result;
           return { status: 'invalid', reason: retryReason } as const;
         },
+        correctsResultOverIncompleteEvidence: true as const,
         correctionInstructionForInvalidResult: correctionFor(task),
       };
     },
@@ -155,6 +176,8 @@ function createLegacyOverviewVisitRecovery(
         ...task,
         validateResult(...args: Parameters<typeof task.validateResult>) {
           admittedEmptyClarification = undefined;
+          const noTopic = noTopicAfterCompleteRead(...args);
+          if (noTopic) return noTopic;
           const result = task.validateResult(...args);
           if (
             result.status !== 'valid' ||
@@ -186,6 +209,7 @@ function createLegacyOverviewVisitRecovery(
           if (emptyRead) admittedEmptyClarification = result.value.message;
           return result;
         },
+        correctsResultOverIncompleteEvidence: true as const,
         correctionInstructionForInvalidResult: correctionFor(task),
       };
     },

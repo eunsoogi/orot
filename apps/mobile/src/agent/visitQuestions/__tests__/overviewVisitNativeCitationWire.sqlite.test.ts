@@ -9,11 +9,12 @@ import {
 import { runVisitQuestionWorkflow } from '../workflow';
 
 test.each([
-  ['evidence-1', 'ready'],
-  ['unoffered-fixture-id', 'rejected_output'],
+  ['evidence-1', 'ready', 1],
+  // Asked for once more; this model repeats the unknown ID.
+  ['unoffered-fixture-id', 'rejected_output', 2],
 ] as const)(
-  'native Visit emits each source selection only inside the question (%s -> %s)',
-  (evidenceId, expectedStatus) =>
+  'native Visit emits each source selection only inside the question (%s -> %s, %d calls)',
+  (evidenceId, expectedStatus, calls) =>
     withProtectedVisit(async fixture => {
       const tx = scriptedProvider(() => {
         return complete({
@@ -43,7 +44,7 @@ test.each([
         directOverview: true,
         confirmConsent,
       });
-      expect(tx.requests).toHaveLength(1);
+      expect(tx.requests).toHaveLength(calls);
       const request = tx.requests[0]!;
       expect(request.responseFormat?.name).toBe('task_response');
       const wire = serializeAppleRequest(request, 8192);

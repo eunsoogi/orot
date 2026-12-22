@@ -143,6 +143,7 @@ test.each([
       expect(transport.requests).toHaveLength(
         mode === 'mixed correction' ||
           mode === 'all invalid' ||
+          mode === 'foreign' ||
           mode === 'wrong date'
           ? 2
           : 1,

@@ -5,6 +5,7 @@ import {
   externalVisitSelectionResultSchema,
 } from './clarificationSelection';
 import { externalVisitQuestionResultSchema } from './taskPrompt';
+import { unknownEvidenceCorrection } from './taskValidation';
 import type { VisitQuestionTaskResult } from './taskContract';
 import { recoverVisitQuestionSubset } from './recoverVisitQuestionSubset';
 
@@ -129,7 +130,10 @@ export function withVisitResultCodec(
     }),
     ...(correctionInstructionForInvalidEnvelope && {
       correctionInstructionForInvalidEnvelope: reason => {
-        if (!correctionInstructionForInvalidEnvelope(reason)) return;
+        const instruction = correctionInstructionForInvalidEnvelope(reason);
+        // An unknown ID needs its own rule: copy a supplied ID, never a new one.
+        if (!instruction || instruction === unknownEvidenceCorrection)
+          return instruction;
         return 'Return type=result and value. Use current evidenceIds only inside each supported question, not an outer citations field. Use only supplied evidence and preserve all safety and Korean question constraints.';
       },
     }),

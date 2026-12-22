@@ -38,6 +38,10 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly stagedConsultedResult?: StagedConsultedResult;
   /** When a bound local result failed the task presentation contract, rebuild from its evidence instead of echoing the bad example. */
   omitRejectedResponseForInvalidResult?(reason: string): boolean;
+  /** Incomplete coverage normally ends a run that returned no usable result. Opt in to spend the
+   * one shared correction first when `validateResult` refuses that reply and evidence exists.
+   * Coverage rules for the corrected reply are unchanged. */
+  readonly correctsResultOverIncompleteEvidence?: true;
   /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
    * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
   embeddedResultCitationIds?(
