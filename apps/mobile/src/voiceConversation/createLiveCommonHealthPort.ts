@@ -2,6 +2,7 @@ import { registeredReadBoundary } from './liveRegisteredReadBoundary';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type { LiveToolCall } from '@orot/agent-runtime';
+import { recordingChoiceByRequest } from '../conversationTools/savedRecordingTranscriptTool';
 import { prepareOwnedConversationReadSelection } from '../conversationTools/ownedConversationReadSelection';
 import { bindOwnedLiveConversationInvocation } from './ownedLiveConversationInvocation';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -55,6 +56,8 @@ export function createLiveCommonHealthPort(input: {
   const catalog = liveCommonCatalog(registration.policy);
   // Keep evidence aliases across reads of the same call.
   const registry = new LocalEvidenceReferenceRegistry();
+  // One delegation is one spoken request of the user.
+  const recordingChoice = recordingChoiceByRequest();
   let observed: LiveToolCall | undefined;
   let retirement: AbortController | undefined;
   let retained: CommonHealthSource | undefined;
@@ -134,6 +137,7 @@ export function createLiveCommonHealthPort(input: {
             > = bindOwnedLiveConversationInvocation({
               data,
               registry,
+              recordingChoice: recordingChoice(call.delegationId),
               search: input.search,
               registration: registration.tools,
               current: () => owns(call),

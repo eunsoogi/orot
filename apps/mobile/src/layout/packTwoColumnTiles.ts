@@ -1,6 +1,7 @@
 /** Place the next tile in the earliest open column, left first on a tie.
+ * Tops never decrease in input order, so reading by position keeps that order.
  * The enclosing height includes the deepest tile, not the empty gutter. */
-export function packOverviewTiles(
+export function packTwoColumnTiles(
   heights: readonly number[],
   cardWidth: number,
   columnGap: number,

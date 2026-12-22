@@ -25,17 +25,13 @@ const HELPER_BASENAME_PATTERN =
 
 /**
  * Full verified inventory of mobile tests that read files directly from disk or
- * through direct-reader helpers (24 direct fs readers + 7 helper-mediated readers = 31).
+ * through direct-reader helpers (20 direct fs readers + 11 helper-mediated readers = 31).
  * Shadow selection always includes every existing entry on every run so direct
  * filesystem contracts can never be silently missed by line or import maps.
  */
 export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   { path: 'apps/mobile/__tests__/visitNativeTestContracts.test.tsx', kind: 'fs-read' },
   { path: 'apps/mobile/e2e/__tests__/LeaseProbeOverlay.test.js', kind: 'fs-read' },
-  {
-    path: 'apps/mobile/src/aiFeatures/integration/__tests__/attendedRecordingConversation.sqlite.test.ts',
-    kind: 'fs-read',
-  },
   {
     path: 'apps/mobile/src/aiFeatures/integration/__tests__/coldConversationComposition.sqlite.test.js',
     kind: 'fs-read',

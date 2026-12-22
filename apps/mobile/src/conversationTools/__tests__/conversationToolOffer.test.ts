@@ -29,7 +29,9 @@ const keyOf = new Map<string, string>(
   declared.map(([key, tool]) => [tool.id, key]),
 );
 const reads =
-  'health records memory documents summaries conversations research recordSource memorySource';
+  'health records memory documents summaries conversations research recordSource memorySource recordingTranscript';
+// A shortcut names no recording, and a picked one is read by its own route.
+const unnamed = reads.replace(' recordingTranscript', '');
 const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 
 // What the merge base offered for prepared synthetic requests, as copy keys
@@ -39,9 +41,7 @@ const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 const mainOffers: Record<string, string> = {
   'composer plain': composer,
   'composer with search consent': `${reads} web literature ordinaryMemory statedMemory currentStatement`,
-  'composer literature only': `${reads} literature ordinaryMemory statedMemory currentStatement`,
-  'composer recording request': `${reads} recordingTranscript ordinaryMemory statedMemory currentStatement`,
-  'shortcut recording request': `${reads} statedMemory`,
+  'composer literature only': `${unnamed} literature ordinaryMemory statedMemory currentStatement`,
   'composer prior statement': `${reads} ordinaryMemory priorStatement currentStatement`,
   'composer answer to save': `${composer} answer`,
   'composer daily report on screen': `${composer} dailyReport`,
@@ -50,9 +50,9 @@ const mainOffers: Record<string, string> = {
   'composer visit questions on screen': `${composer} visitQuestions`,
   'composer remote model': `${reads} statedMemory`,
   'composer photo': reads,
-  'composer selected recording': `${reads} statedMemory`,
+  'composer selected recording': `${unnamed} statedMemory`,
   'composer current statement cue': `${reads} currentStatement`,
-  'shortcut plain': `${reads} statedMemory`,
+  'shortcut plain': `${unnamed} statedMemory`,
   'app-finalized voice utterance': `${reads} statedMemory currentStatement answer dailyReport`,
   'voice v3 call': 'health',
   'voice v4 call': reads,
@@ -137,7 +137,8 @@ test('the feature never changes the result; only request facts do', () => {
     feature: 'voice-call',
   });
   expect(voice.offered).toEqual(offerConversationTools(everything).offered);
-  // A voice call registers before any request, so it lacks every target fact.
+  // A voice call registers before any request, so it lacks every save target.
+  // The user names a recording while the call runs, so that read is offered.
   const call = offerConversationTools(voiceCallToolRequest());
   const lacking = call.excluded.filter(
     item => item.reason === 'request-lacks-target',
@@ -149,7 +150,6 @@ test('the feature never changes the result; only request facts do', () => {
       .map(item => item.reason),
   ).toEqual(['consent-absent', 'consent-absent']);
   expect(lacking.map(item => keyOf.get(item.id))).toEqual([
-    'recordingTranscript',
     'ordinaryMemory',
     'statedMemory',
     'priorStatement',
