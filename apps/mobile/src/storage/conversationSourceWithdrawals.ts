@@ -24,7 +24,8 @@ export async function setupConversationSourceWithdrawals(tx: SqlExecutor) {
 
 const edges = 'conversation_artifact_sources';
 
-const savedAnswer = (
+/** SQL condition: `id` is a committed answer, not a task card or a draft. */
+export const savedAnswer = (
   id: string,
   condition = '',
 ) => `EXISTS (SELECT 1 FROM conversation_artifacts wa

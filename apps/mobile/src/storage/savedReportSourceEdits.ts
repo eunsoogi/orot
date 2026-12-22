@@ -1,7 +1,8 @@
 import type { SqlExecutor } from '@orot/storage';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
-type SavedReportKind = 'generated_summary' | 'generated_conversation';
+type SavedReportKind =
+  'generated_summary' | 'generated_conversation' | 'generated_research';
 
 const table = 'saved_report_source_edits';
 
@@ -40,6 +41,7 @@ export const summaryKeptForDisplayOnly = (id: string) =>
     SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = ${id} AND (
       built.record_kind = 'reviewed_memory'
       OR built.record_kind = 'generated_summary' AND EXISTS (SELECT 1 FROM conversation_invalid_summaries parent WHERE parent.id = built.record_id)
+      OR built.record_kind = 'generated_research' AND ${reportSourceEdited('generated_research', 'built.record_id')}
       OR built.record_kind = 'generated_conversation' AND ${reportSourceEdited('generated_conversation', 'built.record_id', true)})))`;
 
 /** Trigger statement: record receipts for the `id` column of `select`. An
@@ -63,28 +65,42 @@ export const recordReportSourceEdits = (
 export async function setupSavedReportSourceEdits(tx: SqlExecutor) {
   await ensureSavedReportSourceEdits(tx);
   const { rows } = await tx.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('symptom_summary_runs', 'conversation_artifacts', 'conversation_invalid_summaries')",
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('symptom_summary_runs', 'conversation_artifacts', 'research_artifacts', 'conversation_invalid_summaries')",
   );
   const present = new Set(rows.map(row => row.name));
-  for (const [owner, kind, name, changed] of [
+  for (const [owner, kind, name, changed, prefix] of [
     [
       'symptom_summary_runs',
       'generated_summary',
       'summary',
       'OLD.created_at IS NOT NEW.created_at OR OLD.model_name IS NOT NEW.model_name OR OLD.result_json IS NOT NEW.result_json',
+      '',
     ],
     [
       'conversation_artifacts',
       'generated_conversation',
       'conversation',
       'OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json',
+      '',
+    ],
+    [
+      'research_artifacts',
+      'generated_research',
+      'research',
+      'OLD.snapshot_json IS NOT NEW.snapshot_json',
+      // Citations name a research row by this prefix and its integer ID.
+      "'research-' || ",
     ],
   ] as const) {
     if (!present.has(owner)) continue;
     for (const [event, ids, when] of [
-      ['INSERT', 'NEW.id', ''],
-      ['DELETE', 'OLD.id', ''],
-      ['UPDATE', 'OLD.id, NEW.id', `WHEN OLD.id IS NOT NEW.id OR ${changed}`],
+      ['INSERT', `${prefix}NEW.id`, ''],
+      ['DELETE', `${prefix}OLD.id`, ''],
+      [
+        'UPDATE',
+        `${prefix}OLD.id, ${prefix}NEW.id`,
+        `WHEN OLD.id IS NOT NEW.id OR ${changed}`,
+      ],
     ] as const)
       await replaceTriggerDefinition(
         tx,

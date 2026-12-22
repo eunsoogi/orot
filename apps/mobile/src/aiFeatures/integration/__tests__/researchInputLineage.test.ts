@@ -155,7 +155,14 @@ test.each(['delete', 'correct'] as const)(
             'SELECT snapshot_json FROM research_artifacts',
           )
         ).rows,
-      ).toHaveLength(0);
+        // A correction keeps the saved text for display only.
+      ).toHaveLength(action === 'delete' ? 0 : 1);
+      expect(await storage.read(1)).toBeNull();
+      expect((await storage.readSaved(1))?.generatedText ?? null).toEqual(
+        action === 'delete'
+          ? null
+          : expect.stringContaining('Private synthetic detail'),
+      );
     });
   },
 );

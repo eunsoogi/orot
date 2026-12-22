@@ -3,6 +3,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { retainedResearchMetadata } from '../aiFeatures/integration/retainedResearchSearch';
 import type { ResearchArtifact } from './researchArtifactStorage';
 import type { SqlExecutor } from '@orot/storage';
+import { reportSourceEdited } from './savedReportSourceEdits';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { requireNonPhotoSources } from '../conversationTools/conversationArtifactSources';
 
@@ -12,15 +13,32 @@ export function researchArtifactRowId(id: string): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
+const unchanged = (id: string) =>
+  `NOT EXISTS (SELECT 1 FROM research_artifact_invalid invalid WHERE invalid.id = ${id})`;
+
+/** SQL condition: research row `id` may serve a model, a tool or a new result.
+ * One whose cited source was edited stays closed, also after the edit is undone. */
+export const researchOpenToNewUse = (id: string) =>
+  `${unchanged(id)} AND NOT ${reportSourceEdited('generated_research', `'research-' || ${id}`)}`;
+
 /** The same transaction can validate a parent immediately before saving its descendant. */
-export async function readResearchArtifact(
+export const readResearchArtifact = (tx: SqlExecutor, id: string) =>
+  readRow(tx, id, researchOpenToNewUse('research_artifacts.id'));
+
+/** Display only: the snapshot as it was saved, whether or not a source it
+ * cites was edited since. Hidden, removed and rewritten results stay closed. */
+export const readSavedResearch = (tx: SqlExecutor, id: string) =>
+  readRow(tx, id, unchanged('research_artifacts.id'));
+
+async function readRow(
   tx: SqlExecutor,
   id: string,
+  available: string,
 ): Promise<ResearchArtifact | null> {
   const rowId = researchArtifactRowId(id);
   if (rowId === null) return null;
   const result = await tx.execute(
-    'SELECT snapshot_json FROM research_artifacts WHERE id = ? AND NOT EXISTS (SELECT 1 FROM research_artifact_invalid invalid WHERE invalid.id = research_artifacts.id)',
+    `SELECT snapshot_json FROM research_artifacts WHERE id = ? AND ${available}`,
     [rowId],
   );
   const item = decodeResearchArtifact(rowId, result.rows[0]?.snapshot_json);
