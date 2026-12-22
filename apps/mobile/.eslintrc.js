@@ -35,6 +35,32 @@ module.exports = {
         'orot-design/no-raw-font-size': 'error',
         'orot-design/no-raw-border-radius': 'error',
         'orot-design/no-raw-spacing': 'error',
+        // Shared-module rules (docs/code-reuse.md). Each allow list names only the owner itself.
+        'orot-design/no-direct-native-modules': [
+          'error',
+          {
+            allow: [
+              'src/native/requireNativeModule.ts',
+              'src/providers/diagnostics.ts',
+            ],
+          },
+        ],
+        'orot-design/no-direct-provider-diagnostics': [
+          'error',
+          { allow: ['src/providers/diagnostics.ts'] },
+        ],
+        'orot-design/no-direct-app-state-listener': [
+          'error',
+          { allow: ['src/appEntry/appForeground.ts'] },
+        ],
+        'orot-design/no-raw-confirm-alert': [
+          'error',
+          { allow: ['src/ui/confirmDialog.ts'] },
+        ],
+        'orot-design/no-raw-date-formatting': [
+          'error',
+          { allow: ['src/i18n/'] },
+        ],
       },
     },
     {

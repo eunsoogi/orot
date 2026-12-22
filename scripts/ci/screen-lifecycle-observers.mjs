@@ -14,6 +14,7 @@ const hooks = new Map([
   ['useAppForeground', 'phase'],
   ['useAppState', 'phase'],
   ['useAppForegroundTransitions', 'phase'],
+  ['subscribeToMemoryWarnings', 'memory'],
   ['subscribeToLoss', 'lock'],
   ['subscribeRetainedAccessLifecycle', 'retained'],
   ['pendingPresentationRead', 'pending'],

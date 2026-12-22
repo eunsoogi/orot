@@ -2,6 +2,7 @@ import type { EvidenceItem } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { isObject } from './taskHistory';
+import { civilTimeFormatter } from '../i18n/civilTime';
 
 type Dose = { at: unknown; zone?: string };
 
@@ -74,7 +75,7 @@ export function citedDoses(
 function clock({ at, zone }: Dose) {
   if (typeof at !== 'string' || !Number.isFinite(Date.parse(at))) return;
   try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
+    const parts = civilTimeFormatter('en-GB', {
       timeZone: zone,
       hourCycle: 'h23',
       hour: '2-digit',

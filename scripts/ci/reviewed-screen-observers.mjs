@@ -49,7 +49,7 @@ export const reviewedScreenObservers = {
   'ios/OrotMobile/RecordingMeteringPermission.swift': 'scene scene',
   'ios/OrotMobile/RecordingModule.swift': 'scene scene',
   // Transport OS phase and lock events separately. Wait only for missing startup state.
-  'src/appEntry/appForeground.ts': 'app phase phase',
+  'src/appEntry/appForeground.ts': 'app app phase phase',
   'src/ragConversation/conversationExecutionNative.ts': 'bridge phase phase',
   'src/storage/nativeProtectedData.ts': 'bridge phase',
   // Admit a new protected action or resume only interrupted reads. Never clear settled data.
@@ -119,7 +119,7 @@ export const reviewedScreenObservers = {
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.
   'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
-  'src/diet/useRecentDietDays.ts': 'app',
+  'src/diet/useRecentDietDays.ts': 'memory',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
   // Abort only an unfinished read of the currently selected attachment.
   'src/ragConversation/ConversationLocalFileSources.tsx': 'execution',

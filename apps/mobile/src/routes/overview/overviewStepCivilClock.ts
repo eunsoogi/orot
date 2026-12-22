@@ -4,6 +4,7 @@ import {
   dayStart,
   shiftDate,
 } from '../../healthEvidence/healthContext/calendarDate';
+import { civilTimeFormatter } from '../../i18n/civilTime';
 
 export const stepCivilDayMs = 86_400_000;
 
@@ -13,7 +14,7 @@ export function sameTimeStepClockMatches(
   current: number,
   prior: number,
 ) {
-  const clock = new Intl.DateTimeFormat('en-GB', {
+  const clock = civilTimeFormatter('en-GB', {
     timeZone,
     hour12: false,
     hour: '2-digit',

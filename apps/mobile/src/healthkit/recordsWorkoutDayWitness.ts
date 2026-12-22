@@ -1,3 +1,5 @@
+import { civilTimeFormatter } from '../i18n/civilTime';
+
 export type WorkoutDayStatistics = Readonly<{
   sampleCount: number;
   minimum: number;
@@ -21,7 +23,7 @@ type WorkoutPeriodWitness = WorkoutDayStatistics & {
  * to avoid imposing 24-hour durations on the actual DST-sensitive local days.
  */
 function formatLocalDay(timeZone: string) {
-  const format = new Intl.DateTimeFormat('en-US', {
+  const format = civilTimeFormatter('en-US', {
     timeZone,
     calendar: 'gregory',
     numberingSystem: 'latn',
