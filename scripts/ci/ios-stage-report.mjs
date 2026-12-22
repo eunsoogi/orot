@@ -32,6 +32,10 @@ export function summarizeStages(entries, now = Date.now()) {
     const open = stages.findLast(
       (item) => item.outcome === 'interrupted' && same(item, { stage, bundle }),
     );
+    if (event === 'stopping') {
+      if (open) open.stopAfterSeconds = (at - startedAt) / 1000;
+      continue;
+    }
     const finished = { outcome, seconds: (at - startedAt) / 1000 };
     if (open) Object.assign(open, finished);
     else stages.push({ stage, bundle, startedAt, ...finished });

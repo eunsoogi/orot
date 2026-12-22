@@ -119,6 +119,7 @@ describe('workflow steps', { concurrency: true }, () => {
           records.map((record) => [record.stage, record.event, record.outcome]),
           [
             [stage, 'started', undefined],
+            [stage, 'stopping', 'timed-out'],
             [stage, 'finished', 'timed-out'],
           ],
         );
@@ -168,6 +169,7 @@ test('an XCTest invocation that never finishes fails and still collects its diag
       ]),
       [
         ['test-invocation', 'result.xcresult', 'started', undefined],
+        ['test-invocation', 'result.xcresult', 'stopping', undefined],
         ['test-invocation', 'result.xcresult', 'finished', 'timed-out'],
       ],
     );
@@ -220,4 +222,28 @@ test('every Mac test and build command runs through a limited stage and always u
     assert.match(list[upload].with.path, /\*\.jsonl/);
     assert.match(list[upload].with.path, /stage-times\.json|\*\.json(?:\n|$)/);
   }
+});
+
+test('an unfinished test uploads its evidence before slower collection and cleanup', () => {
+  for (const [list, cleanup] of [
+    [
+      workflow('.github/workflows/ios-focused.yml').jobs.execution.steps,
+      'Export integration evidence attachments',
+    ],
+    [
+      workflow('.github/actions/ios-test-cohort-run/action.yml').runs.steps,
+      'Remove only the owned destination',
+    ],
+  ]) {
+    const early = list.findIndex((step) => step.uses?.endsWith('/ios-unfinished-evidence'));
+    const run = list.findIndex((step) => /run-ios-stage\.mjs tests -- /.test(step.run ?? ''));
+    assert.equal(early, run + 1);
+    assert.equal(list[early + 1].name, cleanup);
+    assert.equal(list[early].if, 'failure() || cancelled()');
+  }
+  const { steps: evidence } = workflow('.github/actions/ios-unfinished-evidence/action.yml').runs;
+  assert.match(evidence[0].run, /ios-stage-report\.mjs/);
+  for (const step of evidence) assert.equal(step.if, 'always()');
+  for (const name of ['*.log', '*.json', '*.jsonl', '*.xcresult', 'results'])
+    assert.ok(evidence[1].with.path.includes('/' + name + '\n'), name);
 });

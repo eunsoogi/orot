@@ -113,6 +113,7 @@ test('the report names the interrupted stage and the case that never finished', 
     bundle: '01.xcresult',
     outcome: 'completed',
   });
+  entry('test-invocation', 'stopping', start + 96_000, start + 190_000, { bundle: '02.xcresult' });
   const stages = summarizeStages(readStages(env.OROT_JOB_STAGES), start + 195_000);
   assert.deepEqual(
     stages.map(({ stage, bundle, outcome, seconds }) => [stage, bundle, outcome, seconds]),
@@ -123,6 +124,7 @@ test('the report names the interrupted stage and the case that never finished', 
       ['test-invocation', '02.xcresult', 'interrupted', 99],
     ],
   );
+  assert.equal(stages.at(-1).stopAfterSeconds, 94);
   const tests = readTestTimes(
     [
       "Test Case '-[OrotIntegrationTests.First testPasses]' started.",

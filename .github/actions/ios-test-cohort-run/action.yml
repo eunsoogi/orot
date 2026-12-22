@@ -54,6 +54,12 @@ runs:
         PROFILE: ${{ inputs.profile }}
         TEST_RUN: ${{ steps.verify.outputs.test_run }}
       run: exec node scripts/ci/run-ios-stage.mjs tests -- scripts/ci/run-command.sh ios-cohort-tests artifacts/ios-cohort/tests.log -- node scripts/ci/run-ios-test-cohort.mjs "$COHORT" "$TEST_RUN" artifacts/ios-cohort/simulator-owner.json artifacts/ios-cohort/results
+    # A stalled host left no time for this after cleanup, so it comes first.
+    - if: failure() || cancelled()
+      uses: ./.github/actions/ios-unfinished-evidence
+      with:
+        name: ios-cohort-unfinished-${{ inputs.cohort }}
+        directory: artifacts/ios-cohort
     - name: Remove only the owned destination
       if: always()
       shell: bash

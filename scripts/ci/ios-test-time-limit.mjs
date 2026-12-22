@@ -36,6 +36,7 @@ export async function runLimitedTestInvocation(
       ? undefined
       : setTimeout(() => {
           timedOut = true;
+          recordStage({ ...entry, event: 'stopping', startedAt, at: Date.now() }, env);
           console.error('IOS_TEST_TIME_LIMIT stopping the unfinished test before the job limit');
           child.kill('SIGINT');
           killTimer = setTimeout(() => child.kill('SIGKILL'), graceMs);
