@@ -1,14 +1,13 @@
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
 import {
   selectedSleepWeekPartMetric,
   sleepWeekPartAvailability,
   sleepWeekPartReferenceMode,
 } from '../../healthEvidence/healthContext/healthPatternSleepWeekParts';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { projectSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepSeries';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -40,6 +39,7 @@ export function createSelectedPatternSleepWeekPartsReader(
     )
       return { status: 'non-comparable' };
 
+    const memberLimit = selectedPatternMemberLimit(window);
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
@@ -52,10 +52,14 @@ export function createSelectedPatternSleepWeekPartsReader(
         );
         if (
           !current() ||
-          !sleepWeekPartAvailability(episodes, entry => entry === plan).length
+          !sleepWeekPartAvailability(
+            episodes,
+            entry => entry === plan,
+            memberLimit,
+          ).length
         )
           return;
-        const mode = sleepWeekPartReferenceMode(episodes);
+        const mode = sleepWeekPartReferenceMode(episodes, memberLimit);
         if (!mode) return;
         const operand = await readSelectedPatternSleepOperand(
           tx,
@@ -69,16 +73,17 @@ export function createSelectedPatternSleepWeekPartsReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { operand, mode } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       operand.records,
-      input.signal,
+      input,
     );
     if (!evidence) return { status: 'non-comparable' };
-    const series = projectSelectedPatternSleepOperand(
+    const series = await projectSelectedPatternSleepOperand(
       operand,
       scope,
       evidence.references,
+      evidence.current,
       mode === 'episode'
         ? selectedSleepNightReceipt({
             database,

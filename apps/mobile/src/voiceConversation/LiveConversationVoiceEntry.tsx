@@ -8,6 +8,7 @@ import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
 import { useInferenceConsent } from '../agent/execution/useInferenceConsent';
 import type { ConversationVoiceProps } from './conversationVoiceDependencies';
 import { createRealtimeSettingsPermission } from './createRealtimeSettingsPermission';
+import { withTranscript } from './displayedTranscripts';
 import type { RealtimeTranscript } from './nativeRealtimeVoiceTypes';
 import { createRealtimeVoiceSession } from './realtimeVoiceSession';
 import { RealtimeVoiceSurface } from './RealtimeVoiceSurface';
@@ -108,18 +109,8 @@ export function LiveConversationVoiceEntry(
           );
       },
       transcript: event => {
-        if (mounted)
-          setTranscripts(prior =>
-            [
-              ...prior.filter(
-                item =>
-                  item.callId !== event.callId ||
-                  item.itemId !== event.itemId ||
-                  item.role !== event.role,
-              ),
-              { ...event, text: event.text.slice(0, 12000) },
-            ].slice(-20),
-          );
+        common.observeTranscript(event);
+        if (mounted) setTranscripts(prior => withTranscript(prior, event));
       },
     });
     owner.current = session;

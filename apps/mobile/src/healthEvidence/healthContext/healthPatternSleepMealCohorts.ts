@@ -46,9 +46,11 @@ export function pairedMealNights(
  * fits the shared budget, and as one openable night receipt above it. */
 export function mealSleepReferenceMode(
   pairs: ReturnType<typeof pairedMealNights>,
+  memberLimit: number,
 ) {
   return sleepWeekPartReferenceMode(
     pairs.map(pair => pair.episode),
+    memberLimit,
     pairs.length,
   );
 }
@@ -58,10 +60,11 @@ export function mealSleepAvailability(
   mealDays: ReadonlyMap<string, PatternMealDay>,
   timeZone: string,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
 ): HealthPatternAvailability[] {
   return plans.filter(canSelect).flatMap(plan => {
     const pairs = pairedMealNights(plan, nights, mealDays);
-    const mode = mealSleepReferenceMode(pairs);
+    const mode = mealSleepReferenceMode(pairs, memberLimit);
     if (!pairs.length || !mode) return [];
     return measuredAvailability(
       plan.exposure,

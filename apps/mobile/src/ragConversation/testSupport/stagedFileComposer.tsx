@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AttachmentChooserEnabled } from '../ConversationAttachmentChooser';
 import { ConversationRecordingComposer } from '../ConversationRecordingComposer';
 import * as fileNative from '../conversationFileNativeModule';
+import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { createConversationSessions } from '../conversationSessions';
 
 /**
@@ -21,7 +22,10 @@ export async function renderStagedFileComposer(
   const store = createConversationSessions(options);
   const id = store.getSnapshot().activeId;
   store.setDraft(id, draftText);
-  const send = jest.fn(async () => ({ status: 'unavailable' as const }));
+  const send = jest.fn<
+    ReturnType<ConversationScreenProps['onSend']>,
+    Parameters<ConversationScreenProps['onSend']>
+  >(async () => ({ status: 'unavailable' }));
   const photo = {
     status: 'empty' as const,
     onSelect: jest.fn(),
@@ -56,5 +60,5 @@ export async function renderStagedFileComposer(
     store.getSnapshot().sessions.find(item => item.id === id)?.draft;
   /** Re-renders with the store's latest session, e.g. to show the busy stop control. */
   const refresh = () => view.rerender(element());
-  return { store, id, view, draft, refresh };
+  return { store, id, view, draft, refresh, send };
 }

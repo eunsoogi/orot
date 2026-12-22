@@ -25,7 +25,7 @@ extension SavedDocumentNavigationUITests {
         ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
-        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let destination = UITestConditions.element(app, "records-open-imported-medical-documents")
         _ = try XCTUnwrap(FormUITestConditions.reveal(destination, in: app, scrollID: "navigation-route-scroll"))

@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type {
   MealMenuRecognitionConsent,
   MealMenuRecognitionTarget,
@@ -74,25 +74,26 @@ export function declineMealMenuAutoAnalysis(store: MealMenuAutoAnalysisStore) {
   return store.write({ state: 'off' });
 }
 
+/** Installed at startup; no row still reads as `unasked`. */
+export async function setupMealMenuAutoAnalysis(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS meal_menu_auto_analysis (' +
+      'singleton INTEGER PRIMARY KEY CHECK (singleton = 1), ' +
+      "state TEXT NOT NULL CHECK (state IN ('on', 'off')), " +
+      'granted_digest TEXT, ' +
+      "CHECK ((state = 'on') = (granted_digest IS NOT NULL)))",
+  );
+}
+
 export function createMealMenuAutoAnalysisStore(
   database: SqlDatabase,
 ): MealMenuAutoAnalysisStore {
   let ready: Promise<unknown> | undefined;
   const ensure = () =>
-    (ready ??= database
-      .transaction(async tx => {
-        await tx.execute(
-          'CREATE TABLE IF NOT EXISTS meal_menu_auto_analysis (' +
-            'singleton INTEGER PRIMARY KEY CHECK (singleton = 1), ' +
-            "state TEXT NOT NULL CHECK (state IN ('on', 'off')), " +
-            'granted_digest TEXT, ' +
-            "CHECK ((state = 'on') = (granted_digest IS NOT NULL)))",
-        );
-      })
-      .catch(error => {
-        ready = undefined;
-        throw error;
-      }));
+    (ready ??= database.transaction(setupMealMenuAutoAnalysis).catch(error => {
+      ready = undefined;
+      throw error;
+    }));
   return {
     async read() {
       await ensure();

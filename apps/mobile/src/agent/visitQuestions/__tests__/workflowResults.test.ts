@@ -25,9 +25,9 @@ function incompleteCoverageResult(
 }
 
 describe('visit-question workflow result mapping', () => {
-  it.each([false, true])(
-    'requires the exact question-citation union (unused citation: %s)',
-    async extra => {
+  it.each(['same', 'unused source', 'missing source'] as const)(
+    'keeps a valid list and shows only the sources of each question (envelope: %s)',
+    async envelope => {
       const prepared = preparedContext();
       const aliases = createVisitQuestionEvidenceAliases({
         ...prepared.evidence.batch,
@@ -48,24 +48,25 @@ describe('visit-question workflow result mapping', () => {
               citations: [used!],
             })),
           },
-          citations: extra ? [used!, unused!] : [used!],
+          citations:
+            envelope === 'same'
+              ? [used!]
+              : envelope === 'unused source'
+                ? [used!, unused!]
+                : [],
           coverage: aliases.batch.coverage,
           checkpoint: { evidenceReferences: [] } as never,
         },
       });
-      expect(result.status).toBe(extra ? 'rejected_output' : 'ready');
-      if (extra) {
-        expect(providerDiagnostic).toHaveBeenCalledWith(
-          'visit',
-          'validation',
-          'task_envelope_citations',
-        );
-      } else {
-        expect(jest.mocked(providerDiagnostic).mock.calls).toEqual([
-          ['visit', 'evidence_presentation', 'started'],
-          ['visit', 'evidence_presentation', 'completed'],
-        ]);
-      }
+      if (result.status !== 'ready') throw new Error('Expected a ready list.');
+      const source = aliases.originalOf(used!);
+      expect(result.questions.map(question => question.citations)).toEqual(
+        [0, 1, 2].map(() => [source]),
+      );
+      expect(jest.mocked(providerDiagnostic).mock.calls).toEqual([
+        ['visit', 'evidence_presentation', 'started'],
+        ['visit', 'evidence_presentation', 'completed'],
+      ]);
     },
   );
 

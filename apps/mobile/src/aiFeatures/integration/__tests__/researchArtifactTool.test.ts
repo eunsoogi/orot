@@ -184,17 +184,22 @@ test('a separate research snapshot is discoverable, readable and invalidates dep
       now,
       revalidateEvidence: async () => true,
     });
-    expect(
-      await records.get('visit_question', 'synthetic-question-1'),
-    ).not.toBeNull();
+    const question = await records.get(
+      'visit_question',
+      'synthetic-question-1',
+    );
+    expect(question).not.toBeNull();
+    const summary = await summaries.read('child-summary');
+    expect(summary).not.toBeNull();
     await research.remove(1);
     expect(await registry.readSource(result.items[0]!, signal)).toEqual({
       status: 'missing',
     });
+    // What was built on it stays as saved, but a new answer cannot use it.
     expect(await conversations.read('child-turn')).toBeNull();
-    expect(await summaries.read('child-summary')).toBeNull();
-    expect(
-      await records.get('visit_question', 'synthetic-question-1'),
-    ).toBeNull();
+    expect(await summaries.read('child-summary')).toEqual(summary);
+    expect(await records.get('visit_question', 'synthetic-question-1')).toEqual(
+      question,
+    );
   });
 });

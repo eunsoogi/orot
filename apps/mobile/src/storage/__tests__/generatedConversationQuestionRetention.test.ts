@@ -24,7 +24,7 @@ const reference = {
   reviewState: 'unreviewed' as const,
 };
 
-test('a produced conversation is saved as a question parent and its deletion removes the question', async () => {
+test('a produced conversation is saved as a question parent and its deletion keeps the question', async () => {
   await withMigratedDatabase(async connection => {
     const conversations = createConversationArtifactStorage(
       connection.database,
@@ -124,7 +124,8 @@ test('a produced conversation is saved as a question parent and its deletion rem
     expect(await records.get('visit_question', id)).toMatchObject({
       generatedArtifactSources: [{ id: parent.id, revision }],
     });
+    const kept = await records.get('visit_question', id);
     await conversations.deleteSession('parent-session');
-    expect(await records.get('visit_question', id)).toBeNull();
+    expect(await records.get('visit_question', id)).toEqual(kept);
   });
 });

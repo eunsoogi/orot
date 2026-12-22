@@ -5,7 +5,7 @@ import {
   type DirectPhotoOption,
 } from './directPhotoConsentScope';
 import {
-  canDiscloseSelectedFile,
+  disclosedFileTransfer,
   type SelectedFileOption,
 } from './selectedFileConsentScope';
 import {
@@ -83,12 +83,13 @@ export async function saveModelSettingsConsent(input: {
     photo.modelId === input.selection.modelId &&
     eligible(photo);
   const selectedFile = input.reviewedSelectedFileOption;
-  const selectedFileApproved =
+  const approvedFileTransfer =
     recipientMatches &&
     selectedFile !== undefined &&
     selectedFile.provider.id === input.selection.providerId &&
-    selectedFile.modelId === input.selection.modelId &&
-    canDiscloseSelectedFile(selectedFile);
+    selectedFile.modelId === input.selection.modelId
+      ? disclosedFileTransfer(selectedFile)
+      : undefined;
   const authority = settingsConsentAuthority(input.slot);
   const prior = await input.store.load();
   const expectedGeneration = reviewedGrantGeneration(input);
@@ -184,7 +185,7 @@ export async function saveModelSettingsConsent(input: {
             canDiscloseAnalysisPhoto,
           ),
           mealRecords: input.reviewedMealRecords === true && recipientMatches,
-          selectedFile: selectedFileApproved,
+          selectedFile: approvedFileTransfer,
         },
       ),
     }),

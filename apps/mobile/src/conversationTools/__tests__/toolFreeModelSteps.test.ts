@@ -60,7 +60,6 @@ const originalOwners = new Map([
   [mobile + 'agent/encounter/extraction.ts', 3968],
   [runtime + 'recap/extract.ts', 3968],
   [integration + 'sendConversationPhotoImage.ts', 3970],
-  [integration + 'sendConversationSelectedFile.ts', 3970],
   [integration + 'dailyReportModel.ts', 3942],
 ]);
 

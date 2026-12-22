@@ -12,6 +12,10 @@ export type {
 } from './liveCommonRegistrationTypes';
 import { isLiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
 
+/** Native names the socket each batch arrived on. */
+export type LiveCommonBatch = LiveToolBatch &
+  Readonly<{ owner: Readonly<{ socketEpoch: string }> }>;
+
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const identifier = (value: unknown): value is string =>
@@ -150,7 +154,7 @@ export function nativeLiveCommonConversation() {
       callId: string,
       registration: LiveCommonRegistration,
       acceptsArguments: (name: string, args: string) => boolean,
-      accept: (batch: LiveToolBatch) => void,
+      accept: (batch: LiveCommonBatch) => void,
       cancel: (challengeId: string) => void,
     ) {
       let activation: { sessionId: string; socketEpoch: string } | undefined;

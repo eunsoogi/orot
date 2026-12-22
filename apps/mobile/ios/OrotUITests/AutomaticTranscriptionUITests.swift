@@ -135,16 +135,13 @@ final class AutomaticTranscriptionUITests: OrotFailFastTestCase {
 
     @MainActor
     private func value(_ app: XCUIApplication, _ id: String, _ expected: String) {
-        UITestConditions.value(UITestConditions.element(app, id), equals: expected)
+        UITestConditions.value(UITestConditions.element(app, id), equals: expected, rejectingLabelPrefix: "failed")
     }
 
     @MainActor
     private func waitForPhase(_ app: XCUIApplication, _ expected: String) {
-        let phase = UITestConditions.element(app, "automatic-transcription-phase")
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            UITestConditions.text(phase) == expected
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, app.debugDescription)
+        // A failed phase is final; the later phases can no longer follow it.
+        value(app, "automatic-transcription-phase", expected)
     }
 
     @MainActor

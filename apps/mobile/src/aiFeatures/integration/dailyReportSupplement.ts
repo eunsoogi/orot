@@ -224,7 +224,8 @@ export function withDailyReportSupplement(
 
 // A used photo can change without a notice while the save commits, as a
 // direct database write does. Prove it again after the commit and fence a
-// run whose photo or meal set no longer holds, so it is never shown.
+// run whose photo or meal set no longer holds: nothing new uses it, while the
+// text that was saved stays on display.
 export async function afterSave(
   input: Readonly<{
     conversationSupplement?: DailyReportSupplement;

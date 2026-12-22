@@ -60,7 +60,11 @@ function MedicalDocumentImportProbeEntry() {
     };
   }, []);
   if (state === 'error')
-    return <Text>Photo journey appearance setup failed</Text>;
+    return (
+      <Text testID="medical-document-fixture-state">
+        Photo journey appearance setup failed
+      </Text>
+    );
   return state === 'ready' ? <App /> : null;
 }
 

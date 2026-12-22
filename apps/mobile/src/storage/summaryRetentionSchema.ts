@@ -1,4 +1,7 @@
-import { replaceTriggerDefinition } from './triggerDefinition';
+import {
+  replaceTriggerDefinition,
+  retireTriggerDefinitions,
+} from './triggerDefinition';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { settleOrphanSummaries } from './summaryOrphanMaintenance';
 import { setupLegacySummaryPeriodQuarantine } from './legacySummaryPeriodQuarantine';
@@ -7,15 +10,10 @@ import { setupSummaryParentMutationGuards } from './summaryParentMutationGuards'
 import { setupDailyReportHistoricalBodies } from './dailyReportHistoricalBody';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { setupResearchInputGuards } from './researchInputGuards';
-import {
-  completeSummaries,
-  completeSummaryDeletion,
-} from './summaryDeletionPolicy';
+import { completeSummaries } from './summaryDeletionPolicy';
 import { markEditedSummaries } from './conversationSourceWithdrawals';
-import {
-  memoryRemovedWithSource,
-  setupMemoryRemovedWithSource,
-} from './memoryRemovedWithSource';
+import { keptVisitRecordSummaries } from './savedReportSourceEdits';
+import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
 
 /** Install Summary's owned dependency guards within the caller's transaction. */
 export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
@@ -67,30 +65,29 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
       `CREATE TRIGGER ${name} AFTER DELETE ON ${table} BEGIN
       ${markEditedSummaries(completeSummaries(`SELECT summary_id FROM symptom_summary_sources WHERE record_kind = '${kind}' AND record_id = OLD.id`))} END`,
     );
+  // A visit question or answer stays when its source is deleted, so no row
+  // deletion reports it. Its fence closes the summaries that cite it.
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER summary_visit_record_kept AFTER INSERT ON source_deletion_tombstones BEGIN
+    ${markEditedSummaries(completeSummaries(keptVisitRecordSummaries('built.record_id = NEW.source_id')))} END`,
+  );
   // Memory may be opened after history. Install its deletion guard before either can write.
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
   );
-  await setupMemoryRemovedWithSource(tx);
   await setupSummaryParentMutationGuards(tx);
   await setupDailyReportHistoricalBodies(tx);
   await setupResearchArtifactGuards(tx);
   await setupResearchInputGuards(tx);
-  const citing =
-    "SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id";
-  await replaceTriggerDefinition(
-    tx,
-    `CREATE TRIGGER summary_memory_deleted AFTER DELETE ON agent_memory_records BEGIN
-    ${markEditedSummaries(completeSummaries(`${citing} AND ${memoryRemovedWithSource('OLD.id')}`))}
-    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${citing} AND NOT ${memoryRemovedWithSource('OLD.id')}); END`,
+  await onReviewedMemoryDeletion(tx, 'summary_memory_deleted', id =>
+    markEditedSummaries(
+      completeSummaries(
+        `SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = ${id}`,
+      ),
+    ),
   );
-  await replaceTriggerDefinition(
-    tx,
-    // A same-ID memory edit keeps the saved report; its marker closes it.
-    `CREATE TRIGGER summary_memory_changed AFTER UPDATE ON agent_memory_records
-    WHEN OLD.id IS NOT NEW.id BEGIN
-    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id); END`,
-  );
+  await retireTriggerDefinitions(tx, ['summary_memory_changed']);
   const sourceTables = {
     ...Object.fromEntries(
       Object.entries(STORAGE_TABLES).map(([kind, value]) => [

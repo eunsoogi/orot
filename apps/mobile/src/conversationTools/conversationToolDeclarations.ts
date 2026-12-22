@@ -114,13 +114,14 @@ export const conversationToolDeclarations = Object.freeze({
     ...userSave,
     'open-ended-request',
     'prior-user-statement',
-    'on-device-model',
+    'tool-calling-model',
   ),
   currentStatement: action(
     'remember-current-user-statement',
     'save',
     ...userSave,
     'statement-to-remember',
+    'tool-calling-model',
   ),
   answer: action(
     'remember-conversation-answer',
