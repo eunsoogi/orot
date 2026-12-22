@@ -9,15 +9,16 @@ import {
 
 type Fixture = Parameters<Parameters<typeof withSavedReports>[0]>[0];
 
-const parents = [
+type Parent = 'generated_conversation' | 'generated_summary';
+const parents: [Parent, string, string][] = [
   ['generated_conversation', 'typed', 'conversation_turn'],
   ['generated_summary', 'health-summary', 'symptom_summary'],
-] as const;
+];
 
 /** A report that was built only on another saved AI result. */
 async function saveChild(
   f: Fixture,
-  [kind, id, type]: (typeof parents)[number],
+  [kind, id, type]: [Parent, string, string],
 ) {
   const revision = fingerprint(
     kind === 'generated_summary'

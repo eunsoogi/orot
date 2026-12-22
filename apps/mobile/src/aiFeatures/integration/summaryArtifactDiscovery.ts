@@ -42,7 +42,8 @@ export function createSummaryArtifactDiscovery(input: {
     items: readonly { id: string; revision: string }[],
     signal: AbortSignal,
   ): Promise<boolean>;
-  openSaved(id: string): ReturnType<typeof openSavedSummaryParent>;
+  /** Display of a tapped parent; readers for new use may omit it. */
+  openSaved?(id: string): ReturnType<typeof openSavedSummaryParent>;
 } {
   return {
     openSaved: id => openSavedSummaryParent(input.database, id),

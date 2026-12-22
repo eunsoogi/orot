@@ -11,6 +11,7 @@ import { createConversationArtifactDiscovery } from '../../aiFeatures/integratio
 import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import type { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { firstDisplayablePossibility } from '../../generatedReports/firstDisplayablePossibility';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { selectPossibilityCandidates } from '../../generatedReports/selectPossibilityCandidates';
@@ -149,26 +150,30 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
     () => state.owner,
   );
   const summaries = createSymptomSummaryStorage(database);
-  const data = {
+  const data: AiFeatureLocalData = {
     openConversationArtifactStorage: async () => storage,
     repository: { readRecord: repository.get },
     // A changed source also queues its search index for a rebuild.
     loadStaleArtifacts: async () => [{ kind: 'health_observation' }],
-    conversationArtifactDiscovery: async registry =>
+    conversationArtifactDiscovery: async (
+      registry: LocalEvidenceReferenceRegistry,
+    ) =>
       createConversationArtifactDiscovery({
         database,
         storage,
         registry,
         data,
       }),
-    summaryArtifactDiscovery: async registry =>
+    summaryArtifactDiscovery: async (
+      registry: LocalEvidenceReferenceRegistry,
+    ) =>
       createSummaryArtifactDiscovery({
         database,
         storage: summaries,
         registry,
         data,
       }),
-  } as Partial<AiFeatureLocalData> as AiFeatureLocalData;
+  } as unknown as AiFeatureLocalData;
   const archive = createArchivedCitationService(async () => data);
   return {
     database,

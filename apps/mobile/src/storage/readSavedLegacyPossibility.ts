@@ -2,11 +2,14 @@ import type { SqlDatabase } from '@orot/storage';
 import { decodeConversationArtifact } from './conversationArtifactCodec';
 import type { ConversationArtifact } from './conversationArtifactTypes';
 import type { createConversationArtifactStorage } from './conversationArtifactStorage';
+import { readWithdrawnSourceIds } from './conversationSourceWithdrawals';
 import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
 
 /** An older Disease Possibility answer has no typed original, so Records shows
  * the row that the restored Conversation shows. Hide, deletion and a removed
- * parent still close it; a later change to its sources does not. */
+ * parent still close it; editing a source does not. A withdrawn source also
+ * closes it: that marker means the source was deleted, or was written before
+ * an edit could be told apart from a deletion. */
 export async function readSavedLegacyPossibility(
   database: SqlDatabase,
   storage: Pick<
@@ -25,6 +28,7 @@ export async function readSavedLegacyPossibility(
   const read: { saved: ConversationArtifact | null } = { saved: null };
   await database.transaction(async tx => {
     if (await savedReportAccessWithdrawn(tx, id)) return;
+    if ((await readWithdrawnSourceIds(tx, [id])).has(id)) return;
     const { rows } = await tx.execute(
       'SELECT result_json FROM conversation_artifacts WHERE id = ? AND session_id = ?',
       [id, lease.sessionId],

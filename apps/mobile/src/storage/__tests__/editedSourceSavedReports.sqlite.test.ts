@@ -129,7 +129,8 @@ test('a removed source is reported as missing, and its reports are not rebuilt',
         expect(await opened.conversation(id)).toBeNull();
       for (const id of ['typed', 'standalone-possibility', 'health-summary'])
         expect(await opened.records(id)).toBe('not listed');
-      expect(await opened.records('legacy')).toContain('First');
+      // Records tells an edit from a deletion; Conversation keeps the answer.
+      expect(await opened.records('legacy')).toBe('no body');
       expect(await opened.tapFirstSource('legacy')).toEqual({
         status: 'missing',
       });

@@ -101,7 +101,12 @@ export function SavedGeneratedReportDetail({
           isCurrent,
         );
         if (strict) {
-          if (onCurrentHealthSummary && isCurrent())
+          // An out-of-date summary is only shown; it starts no maintenance.
+          if (
+            strict.analysis.savedSummary?.sourceChanged !== true &&
+            onCurrentHealthSummary &&
+            isCurrent()
+          )
             onCurrentHealthSummary(isCurrent);
           return strict;
         }
