@@ -47,6 +47,15 @@ const openingFields = {
   },
 } as const;
 
+/** One sentence was asked for. A model can put a remark about the topic, also a health
+ * statement, before its offer to look into it. Only the last sentence goes on, so the
+ * reviewer judges exactly the one sentence that the app can show. */
+const lastSentence = (text: string) =>
+  text
+    .trim()
+    .split(/(?<=[.!?…。！？]["'”’)]*)\s*(?=\p{L})/u)
+    .at(-1)!;
+
 function parse(
   response: LanguageModelResponse,
   eligibleIntents: readonly ConversationTemplateProposal[],
@@ -213,7 +222,7 @@ async function generatePrelude(
   );
   if (!intent) return;
   if (intent !== 'ordinary' || args.urgency !== 'not-urgent') return { intent };
-  const text = typeof opening === 'string' && opening.length <= 240 ? opening.trim() : '';
+  const text = typeof opening === 'string' && opening.length <= 240 ? lastSentence(opening) : '';
   // The layout is only a presentation hint. A missing or unknown one is plain.
   return text
     ? { intent, unreviewedOpening: { text, layout: openingLayout === 'card' ? 'card' : 'plain' } }

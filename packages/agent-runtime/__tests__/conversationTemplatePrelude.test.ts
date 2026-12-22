@@ -64,3 +64,14 @@ test.each([
   const { result } = await prelude(args);
   expect(result).toEqual({ intent });
 });
+
+test.each([
+  [text, text],
+  [`피로는 흔한 문제입니다. ${text}`, text],
+  [`피로하시군요!${text}`, text],
+  // The reviewer then judges the sentence that would be shown.
+  [`${text} 우선 푹 쉬세요.`, '우선 푹 쉬세요.'],
+] as const)('hands on only the last sentence of an opening: %s', async (opening, last) => {
+  const { result } = await prelude({ ...ordinary, opening });
+  expect(result?.unreviewedOpening?.text).toBe(last);
+});
