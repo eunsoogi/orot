@@ -54,15 +54,15 @@ export function bindOwnedLiveConversationInvocation(input: {
   });
   // The shared builder decides what this voice call is offered; the search
   // snapshot supplies the recipients whose consent was on at call start.
-  const request = voiceCallToolRequest(
+  const registered = voiceCallToolRequest(
     input.search?.tools.map(tool => tool.id) ?? [],
     input.registration,
     readFacts.readTargets,
   );
   // A save of a stored original is admitted as its own turn, never here.
   const call = {
-    ...request,
-    contains: request.contains.filter(
+    ...registered,
+    contains: registered.contains.filter(
       fact => fact !== 'generated-save-request',
     ),
   };

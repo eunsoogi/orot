@@ -1,6 +1,6 @@
 import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { mockDevice } from '../../conversationTools/testSupport/mockStoredSaveServices';
+import { mockDevice } from '../../storage/testSupport/mockStoredSaveServices';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
 
 const tools = generatedSaveDeclarations.map(({ name }) => name);

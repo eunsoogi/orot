@@ -3,18 +3,18 @@ import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { calendarFixture } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
 import { settledTestConnection } from '../../assistantAppearance/testSupport/settledTestConnection';
-import type { GeneratedSaveToolId } from '../generatedSaveDeclarations';
+import type { GeneratedSaveToolId } from '../../conversationTools/generatedSaveDeclarations';
 import {
   savedVisitQuestionFixture,
   artifactId as visitId,
 } from '../../memory/testSupport/savedVisitQuestionFixture';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
-import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { visitQuestionsLinkMemoryDeviceOwner } from '../../storage/ordinaryConversationMemoryDeviceOwner';
-import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { seedCalendarDailyReport } from '../../storage/testSupport/calendarDailyReportSeed';
-import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
+import { createConversationArtifactStorage } from '../conversationArtifactStorage';
+import { visitQuestionsLinkMemoryDeviceOwner } from '../ordinaryConversationMemoryDeviceOwner';
+import { guardedNativeDatabase } from '../protectedReadEpoch';
+import { seedCalendarDailyReport } from './calendarDailyReportSeed';
+import { setup } from './conversationHistoryDisplayFixture';
 
 type Fixture = Awaited<ReturnType<typeof setup>>;
 

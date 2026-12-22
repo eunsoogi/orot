@@ -109,16 +109,14 @@ export type {
 export type { EvidenceSearchRuntime } from './multiAgent/evidenceContracts';
 export type { ConversationLayoutSkeleton } from './multiAgent/responderStreamEvent';
 export { DEFAULT_MULTI_AGENT_BUDGET, MAX_MULTI_AGENT_BUDGET } from './multiAgent/contracts';
-export type {
-  ConversationToolEvent,
-  ConversationToolStatus,
-  ToolSourceReference,
-} from './multiAgent/toolEvents';
 export {
   createConversationToolEventBuffer,
   inspectConversationToolEvent,
   projectConversationToolEvent,
   mergeConversationToolEvents,
+  type ConversationToolEvent,
+  type ConversationToolStatus,
+  type ToolSourceReference,
 } from './multiAgent/toolEvents';
 export type {
   LocalAppointmentQueryResult,

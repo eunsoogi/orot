@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState, NativeModules, Platform } from 'react-native';
 import { mockServices } from './mockLiveSaveServices';
-import { mockDevice } from '../../conversationTools/testSupport/mockStoredSaveServices';
+import { mockDevice } from '../../storage/testSupport/mockStoredSaveServices';
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
@@ -27,7 +27,7 @@ import {
   displayedOriginal,
   storedSaveOriginal,
   type StoredSaveOriginal,
-} from '../../conversationTools/testSupport/storedSaveOriginals';
+} from '../../storage/testSupport/storedSaveOriginals';
 
 /** Start a call on the shipping entry, port, native wrapper and on-screen
  * confirmation, over a synthetic transport and a real test database. */

@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/safeArea';
-import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
+import './mockLiveCallSettings';
 
 /** The Settings grant and local data a synthetic call opens. */
 export const mockServices = {
@@ -18,14 +18,6 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
     authorize: async () => 'authorized',
     reviewRead: jest.fn(),
     isAuthorizationCurrent: current,
-  }),
-}));
-jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
-  loadLiveCallSettings: async () => ({
-    model: mockLiveVoiceModelId,
-    apiKey: 'synthetic-no-network-key',
-    credentialEpoch: 'c'.repeat(64),
-    preferences: { schema: 1, language: 'auto', voice: 'default' },
   }),
 }));
 jest.mock('../../aiFeatures/integration/localData', () => ({

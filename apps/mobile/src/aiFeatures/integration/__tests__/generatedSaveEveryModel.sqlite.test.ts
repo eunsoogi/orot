@@ -2,7 +2,7 @@ import {
   displayedOriginal,
   storedSaveOriginal,
   type StoredSaveOriginal,
-} from '../../../conversationTools/testSupport/storedSaveOriginals';
+} from '../../../storage/testSupport/storedSaveOriginals';
 import { AppState, type AppStateStatus } from 'react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import {

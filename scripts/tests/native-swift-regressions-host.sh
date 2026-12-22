@@ -194,10 +194,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$live_native_sources/RealtimeVoiceToolLease.swift" \
   "$orot_host_root/LiveNativeHost.swift" \
   "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
-  "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
-  "$repository_root/scripts/tests/LiveNativeReadCatalogHostRegression.swift" \
-  "$repository_root/scripts/tests/LiveNativeReadBoundaryHostRegression.swift" \
-  "$repository_root/scripts/tests/LiveNativeSaveCatalogHostRegression.swift" \
+  "$repository_root"/scripts/tests/LiveNative*HostRegression.swift \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
 
