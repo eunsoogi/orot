@@ -113,3 +113,25 @@ test('a changed input of a declared test selects that test from the repository c
     }
   }
 });
+
+test('tests of source-wide rules run for any app source change', () => {
+  const live = loadCatalogue();
+  const scope = 'scripts/quality/tests/shared-module-scope.test.mjs';
+  const observers = named('screen-lifecycle-observers');
+  const rules = ['shared-date-rules', 'shared-module-rules'].map(
+    (name) => `scripts/quality/tests/${name}.test.mjs`,
+  );
+  // Rule fixtures read only the plugin and its configuration, which force a complete run.
+  for (const name of rules) assert.deepEqual(live.get(name), [TOOLS_ONLY], name);
+  for (const output of [
+    'A\0apps/mobile/src/calendar/newDate.ts\0',
+    'D\0apps/mobile/src/ui/confirmDialog.ts\0',
+    'R100\0apps/mobile/src/ui/a.ts\0packages/eval/src/a.ts\0',
+  ]) {
+    const result = plan(output, { tests: [scope, observers, ...rules], readCatalogue: () => live });
+    assert.equal(result.mode, 'affected');
+    assert.deepEqual(result.tests.toSorted(), [observers, scope].sort(), output);
+  }
+  for (const path of ['.eslintrc.js', 'eslint/eslint-plugin-orot-design/lib/moduleAccess.js'])
+    assert.equal(plan(`M\0apps/mobile/${path}\0`).mode, 'full', path);
+});

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import test from 'node:test';
 import {
   affectedPaths,
@@ -216,4 +217,32 @@ test('a failed input audit widens the policy tests', async () => {
   assert.equal(state[NARROWABLE_CHECKS.policy].healthy, false);
   assert.match(state[NARROWABLE_CHECKS.policy].reason, /^input-audit-/);
   assert.equal(state['Format check'].healthy, true);
+});
+
+test('the ESLint configuration and every local plugin file need complete lint and policy runs', async () => {
+  const directory = 'apps/mobile/eslint/eslint-plugin-orot-design';
+  const files = readdirSync(new URL(`../../../${directory}/`, import.meta.url), {
+    recursive: true,
+  });
+  const plugin = files.filter((name) => /\.\w+$/.test(name)).map((name) => `${directory}/${name}`);
+  for (const folder of ['rules/', 'lib/', 'index.js'])
+    assert.ok(
+      plugin.some((path) => path.startsWith(`${directory}/${folder}`)),
+      folder,
+    );
+  const checks = ['javascript', 'typescript', 'policy'];
+  // Allow lists live in the configuration. A new or deleted rule counts like an edited one.
+  for (const path of ['apps/mobile/.eslintrc.js', `${directory}/rules/new-rule.js`, ...plugin])
+    for (const status of ['A', 'M', 'D']) {
+      const scopes = await resolveCheckScopes(checks, {
+        eventName: 'pull_request',
+        payload: payload(),
+        runDiff: diff(['M', 'apps/mobile/src/App.tsx'], [status, path]),
+        readHealth: healthy,
+      });
+      for (const check of checks) {
+        assert.equal(scopes[check].mode, 'full', `${check} ${status} ${path}`);
+        assert.match(scopes[check].reason, /^global-input /);
+      }
+    }
 });
