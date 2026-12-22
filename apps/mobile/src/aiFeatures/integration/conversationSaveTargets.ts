@@ -4,7 +4,10 @@ import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQue
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { ConversationSaveTargetFact } from '../../conversationTools/conversationToolRequest';
 import { admittedMutationAnswerIds } from './conversationMemoryReceipts';
-import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
+import {
+  conversationAnswerMemoryProviderOwner,
+  conversationSaveOwner,
+} from './conversationAnswerMemoryProviderOwner';
 import { conversationEntryLanes } from './conversationEntryLanes';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
@@ -30,7 +33,6 @@ export interface ConversationSaveRequest {
   observer?: RagConversationObserver;
   question: string;
   history: FreshConversationHistory;
-  remoteAnswerMemory?: boolean;
   standingAuthoredNote?: boolean;
   visitQuestionsLinkAdmission?: CapturedVisitQuestionsLinkAdmission;
   remoteMemory?: boolean | ConversationEntryContext;
@@ -64,21 +66,23 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     ordinaryModelOwner?.providerId === selected.provider.id &&
     ordinaryModelOwner.modelId === selected.modelId &&
     ordinaryModelOwner.current();
-  const allowRemoteAnswer =
-    !isolated &&
-    (input.remoteAnswerMemory ||
-      input.remoteMemory === true ||
-      plainAuthoredEntry);
-  const remoteOwner = allowRemoteAnswer
-    ? conversationAnswerMemoryProviderOwner(selected, observer)
-    : undefined;
+  // One proof for every stored answer and result, and every selected model.
+  const owner = conversationSaveOwner(selected, observer);
+  // The user asked to save something already on screen, so nothing is picked
+  // from the message or the history instead.
+  const command = observer?.memoryCommand === true;
+  const planOwner =
+    !isolated && (input.remoteMemory === true || plainAuthoredEntry)
+      ? conversationAnswerMemoryProviderOwner(selected, observer)
+      : undefined;
   const authoredOwner =
-    remoteOwner ??
+    planOwner ??
     (!isolated && authoredPossibilityFollowup
       ? conversationAnswerMemoryProviderOwner(selected, observer)
       : undefined);
   const standingLane =
     !isolated &&
+    !command &&
     observer?.authorizeStandingAuthoredMemory &&
     observer.inputOrigin === 'composer' &&
     !observer.protectedLocalInput &&
@@ -104,8 +108,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     data,
     observer,
     terminalRunId: runId,
-    remoteOwner,
-    onDeviceArchiveEligible: localModel,
+    providerOwner: owner,
     admittedAnswerIds: admittedMutationAnswerIds(history, input.registry),
   };
   const prior = Boolean(
@@ -115,7 +118,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     priorAuthoredMemoryAvailable({ data, observer, history }),
   );
   const report = observer?.reportBookmark;
-  const reportReady = reportBookmarkAvailable(observer, runId);
+  const reportReady = owner && reportBookmarkAvailable(observer, runId);
   const facts: Record<ConversationSaveTargetFact, unknown> = {
     'open-ended-request': !isolated,
     // OCR is not an authored statement. A bound earlier statement also
@@ -123,11 +126,13 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     'health-history-to-save':
       !input.photo &&
       !observer?.protectedLocalInput &&
+      !command &&
       !(prior && localModel) &&
       conversationHistoryAvailable(data, observer),
     'ordinary-memory-to-propose':
       !input.photo &&
       !observer?.protectedLocalInput &&
+      !command &&
       !observer?.expectedVoiceSelection &&
       runId &&
       (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
@@ -144,27 +149,25 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
         terminal: authoredTerminal,
       }),
     'prior-user-statement': prior,
-    'answer-to-save':
-      (localModel || (allowRemoteAnswer && remoteOwner)) &&
-      answerMemoryAvailable(answer),
+    'answer-to-save': owner && answerMemoryAvailable(answer),
     'daily-report-to-bookmark': reportReady && report?.kind === 'daily-report',
     'health-summary-to-bookmark':
       reportReady && report && report.kind !== 'daily-report',
     // A report on screen takes precedence over a possibility candidate.
     'possibility-report-to-bookmark':
       reportReady && !report && observer?.possibilityBookmark,
-    'visit-questions-to-bookmark': visitQuestionsBookmarkAvailable(
-      observer,
-      runId,
-      input.visitQuestionsLinkAdmission,
-    ),
+    'visit-questions-to-bookmark':
+      owner &&
+      visitQuestionsBookmarkAvailable(
+        observer,
+        runId,
+        input.visitQuestionsLinkAdmission,
+      ),
   };
   return {
     facts,
     runId,
-    localModel,
     ordinaryModelOwner,
-    remoteOwner,
     authoredTerminal,
     standing,
     answer,

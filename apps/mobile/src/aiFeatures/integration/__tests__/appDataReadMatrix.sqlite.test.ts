@@ -3,6 +3,7 @@ import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { appDataReads } from '../../../conversationTools/appDataReads';
+import { generatedSaveDeclarations } from '../../../conversationTools/generatedSaveDeclarations';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { registeredLiveConversationTools } from '../../../voiceConversation/liveConversationToolPolicy';
 import { createDailyReportService } from '../dailyReportService';
@@ -25,9 +26,13 @@ test('inventory parity holds across text chat, Live v4, and Daily policy', async
   const catalog = Object.values(appDataReads);
   expect(catalog).toHaveLength(9);
   // A saved recording is read only when the user names it, so the Daily report,
-  // which runs without a user request, does not have that read.
+  // which runs without a user request, does not have that read. A call also
+  // registers the saves of stored originals after every read.
   const asked = [...catalog, conversationToolIds.recordingTranscript];
-  expect([...registeredLiveConversationTools]).toEqual(asked);
+  expect([...registeredLiveConversationTools]).toEqual([
+    ...asked,
+    ...generatedSaveDeclarations.map(({ name }) => name),
+  ]);
   expect(Object.keys(dailyReadPolicy).sort()).toEqual([...catalog].sort());
 
   const registry = new LocalEvidenceReferenceRegistry();

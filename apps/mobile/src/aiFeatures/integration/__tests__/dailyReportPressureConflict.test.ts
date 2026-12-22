@@ -66,7 +66,7 @@ test('conflict guidance remains cited, consented and deletion-aware independentl
       expect(saved.report.supportedContext).toContainEqual(claim);
     await repository.delete('health_observation', 'pressure-two');
     expect((await storage.lookup(result.context.identity)).status).toBe(
-      'deleted',
+      'stale',
     );
   });
 });

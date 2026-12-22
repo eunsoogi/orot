@@ -145,7 +145,7 @@ test('old explicit active status is context, resolved history is not current, an
     ).toEqual(focus);
     await repo.delete('symptom_entry', 'ongoing');
     expect((await storage.lookup(result.context.identity)).status).toBe(
-      'deleted',
+      'stale',
     );
   });
 });

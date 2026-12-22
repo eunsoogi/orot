@@ -10,13 +10,35 @@ export function conversationAnswerMemoryProviderOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
-  const proof = observer?.templateProposalOwner;
   if (
     !selected.remoteProcessing ||
     !isRemoteAnswerMemoryProvider(selected.provider.id) ||
-    !selected.provider.capabilities.toolCalling ||
     observer?.protectedLocalInput ||
-    observer?.expectedVoiceSelection ||
+    observer?.expectedVoiceSelection
+  )
+    return;
+  return conversationSaveOwner(selected, observer);
+}
+
+/** The app's proof that the selected account, model, foreground, protected
+ * store and retained request are still current. Any selected model that can
+ * call tools may ask to save a stored answer or result, wherever it runs; the
+ * exact original, the confirmation and the storage checks decide. */
+export function conversationSaveOwner(
+  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
+  observer?: RagConversationObserver,
+): Owner | undefined {
+  const proof = observer?.templateProposalOwner;
+  if (
+    !selected.provider.capabilities.toolCalling ||
+    (observer?.expectedVoiceSelection &&
+      (observer.liveSaveCurrent?.() === false ||
+        observer.expectedVoiceSelection.providerId !== selected.provider.id ||
+        observer.expectedVoiceSelection.modelId !== selected.modelId)) ||
+    (observer?.expectedConversationModel &&
+      (observer.expectedConversationModel.providerId !== selected.provider.id ||
+        observer.expectedConversationModel.modelId !== selected.modelId ||
+        observer.expectedConversationModel.isCurrent?.() === false)) ||
     proof?.providerId !== selected.provider.id ||
     proof.modelId !== selected.modelId ||
     !proof.current()
