@@ -3,6 +3,7 @@ import { createAgentMemory } from '@orot/agent-memory';
 import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { removeLocalSourceWithMemory } from '../../memory/removeSourceWithMemory';
 import { createLocalE5RagService } from '../../rag/localE5RagService';
+import { writeExactAgentMemoryDeletion } from '../agentMemoryDeletionMarkers';
 import { deleteExactAgentMemory } from '../agentMemoryExactDeletion';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import {
@@ -25,6 +26,7 @@ export function recordRemovals(
   database: SqlDatabase,
   repository: RecordRepository,
   memory: Awaited<ReturnType<typeof openMemory>>,
+  memoryId: string,
 ) {
   jest.mocked(openLocalStorage).mockResolvedValue(repository);
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
@@ -35,6 +37,24 @@ export function recordRemovals(
   return {
     /** Delete the recording, which takes its memory along. */
     removeRecording: () => removeLocalSourceWithMemory(recordingId, memory),
+    forget: () => memory.forget(memoryId),
+    /** Delete only the memory, as the saved-memory screen does. */
+    async removeMemory() {
+      const { rows } = await database.execute(
+        'SELECT record_json FROM agent_memory_records WHERE id = ?',
+        [memoryId],
+      );
+      return deleteExactAgentMemory(
+        database,
+        memoryId,
+        String(rows[0]?.record_json),
+        () => true,
+        true,
+      );
+    },
+    /** The deletion of a memory whose origin cannot be proven: the row stays
+     * behind a mark. */
+    hideMemory: () => writeExactAgentMemoryDeletion(database, memoryId),
   };
 }
 
@@ -69,21 +89,6 @@ export async function memoryMadeFromRecord(
   return {
     recordId,
     memoryId,
-    ...recordRemovals(database, repository, memory),
-    forget: () => memory.forget(memoryId),
-    /** Delete only the memory, as the saved-memory screen does. */
-    async removeMemory() {
-      const { rows } = await database.execute(
-        'SELECT record_json FROM agent_memory_records WHERE id = ?',
-        [memoryId],
-      );
-      return deleteExactAgentMemory(
-        database,
-        memoryId,
-        String(rows[0]?.record_json),
-        () => true,
-        true,
-      );
-    },
+    ...recordRemovals(database, repository, memory, memoryId),
   };
 }
