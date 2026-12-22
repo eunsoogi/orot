@@ -102,7 +102,7 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(
     screen.getByTestId('settings-ai-tool-statedMemory').props
       .accessibilityLabel,
-  ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
+  ).toMatch(/글 대화에서 지원\. 음성 통화에서 지원\.$/);
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
   ).toMatch(/음성 통화에서 지원\.$/);

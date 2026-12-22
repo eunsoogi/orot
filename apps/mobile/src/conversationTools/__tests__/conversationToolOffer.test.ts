@@ -30,13 +30,14 @@ const keyOf = new Map<string, string>(
 );
 const reads =
   'health records memory documents summaries conversations research recordSource memorySource';
-const saves = 'answer dailyReport possibilities healthSummary visitQuestions';
+const saves =
+  'ordinaryMemory statedMemory priorStatement currentStatement answer dailyReport possibilities healthSummary visitQuestions';
 const composer = `${reads} ordinaryMemory statedMemory currentStatement`;
 
 // What the merge base offered for prepared synthetic requests, as copy keys
 // in declaration order. #3938 moves where the decision is made, not the
 // result: a change here changes what a text or voice request is offered. A call
-// registers the saves of a stored original before any request.
+// registers every save before any request.
 // prettier-ignore
 const mainOffers: Record<string, string> = {
   'composer plain': composer,
@@ -139,8 +140,8 @@ test('the feature never changes the result; only request facts do', () => {
     feature: 'voice-call',
   });
   expect(voice.offered).toEqual(offerConversationTools(everything).offered);
-  // A voice call registers before any request, so it lacks every fact about
-  // the user's words. A stored original is resolved when its save is called.
+  // A voice call registers before any request. The user's words or a stored
+  // original are resolved when their save is called.
   const call = offerConversationTools(voiceCallToolRequest());
   const lacking = call.excluded.filter(
     item => item.reason === 'request-lacks-target',
@@ -153,10 +154,6 @@ test('the feature never changes the result; only request facts do', () => {
   ).toEqual(['consent-absent', 'consent-absent']);
   expect(lacking.map(item => keyOf.get(item.id))).toEqual([
     'recordingTranscript',
-    'ordinaryMemory',
-    'statedMemory',
-    'priorStatement',
-    'currentStatement',
   ]);
   // Search consent is read per recipient and never widened.
   expect(call.offers('public-web-search')).toBe(false);
@@ -205,7 +202,7 @@ test('a route cannot add a tool the declarations lack or the request misses', ()
   expect(
     offer.select([
       { id: 'route-only-search' },
-      { id: 'remember-current-user-statement' },
+      { id: 'local-saved-recording-transcript' },
     ]),
   ).toEqual([]);
 });

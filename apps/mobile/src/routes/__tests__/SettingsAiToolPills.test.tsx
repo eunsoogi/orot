@@ -12,7 +12,11 @@ import type { ConversationToolDeclarations } from '../../conversationTools/conve
 import { appColors } from '../../layout/appColors';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
 
-const generatedSaves = [
+const saves = [
+  'ordinaryMemory',
+  'statedMemory',
+  'priorStatement',
+  'currentStatement',
   'answer',
   'dailyReport',
   'possibilities',
@@ -49,10 +53,8 @@ test('route support shows as pills from the catalog, not as text fragments', asy
     .groups.flatMap(group => group.tools)
     .filter(row => row.live === 'pending')
     .map(row => row.copyKey);
-  expect(pending).toEqual(
-    expect.arrayContaining(['statedMemory', 'recordingTranscript']),
-  );
-  for (const key of generatedSaves) {
+  expect(pending).toContain('recordingTranscript');
+  for (const key of saves) {
     expect(pending).not.toContain(key);
     expect(pillsOf(key)).toEqual([filled('글 대화'), filled('음성 통화')]);
   }
@@ -86,7 +88,7 @@ test('VoiceOver reads each row as one element with every route in words', async 
     /글 대화에서 검색 동의 후 지원\. 음성 통화에서 검색 동의 후 지원\.$/,
   );
   expect(
-    screen.getByTestId('settings-ai-tool-statedMemory').props
+    screen.getByTestId('settings-ai-tool-recordingTranscript').props
       .accessibilityLabel,
   ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
   expect(
@@ -157,7 +159,7 @@ describe('a synthetic declaration set', () => {
     answer: {
       id: 'synthetic-answer',
       kind: 'action',
-      requires: ['finalized-user-request'],
+      requires: ['recording-in-request'],
       group: 'save',
     },
   } as const satisfies ConversationToolDeclarations;

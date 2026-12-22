@@ -59,13 +59,8 @@ export function bindOwnedLiveConversationInvocation(input: {
     input.registration,
     readFacts.readTargets,
   );
-  // A save of a stored original is admitted as its own turn, never here.
-  const call = {
-    ...registered,
-    contains: registered.contains.filter(
-      fact => fact !== 'generated-save-request',
-    ),
-  };
+  // Every save is admitted as its own turn, never here.
+  const call = { ...registered, contains: readFacts.readTargets };
   const offer = offerConversationTools(call);
   const candidates = offer.select([...tools, ...(input.search?.tools ?? [])]);
   if (new Set(candidates.map(tool => tool.id)).size !== candidates.length)
