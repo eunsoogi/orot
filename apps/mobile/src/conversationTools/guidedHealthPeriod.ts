@@ -3,6 +3,11 @@ import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { healthContextToolDescription } from './healthContextToolDefinition';
 import { healthArgumentCorrection } from './healthArgumentCorrection';
 import { appDataReads } from './appDataReads';
+import { isCompactHealthNumericSchema } from '../healthEvidence/healthContext/numericRequest';
+import {
+  healthNumericOperationSchema,
+  normalizeHealthNumericOperation,
+} from '../healthEvidence/healthContext/numericOperation';
 
 export function periodChoice(
   mode: string,
@@ -75,15 +80,29 @@ export function supportsGuidedPeriod(tool: EvidenceSearchTool) {
   return periodFields(tool) !== undefined;
 }
 
+/** The numeric operation is offered only on an admitted canonical reader. */
+export function supportsGuidedNumericOperation(tool: EvidenceSearchTool) {
+  return isCompactHealthNumericSchema(periodFields(tool)?.other.numeric);
+}
+
 /** All text adapters see the same choices. Only their wire conversion
  * decides whether to keep the hint. The reader owns all admission checks. */
 export function guidedConversationPeriod(
   tool: EvidenceSearchTool,
   legacy = false,
+  numericOperation = false,
 ): EvidenceSearchTool {
   const fields = periodFields(tool);
   if (!fields) return tool;
   const { window, other } = fields;
+  const typedNumeric =
+    numericOperation && isCompactHealthNumericSchema(other.numeric);
+  const unpackInput = (value: unknown) => {
+    const flat = unpack(value);
+    if (!typedNumeric || !record(flat) || !Object.hasOwn(flat, 'numeric'))
+      return flat;
+    return { ...flat, numeric: normalizeHealthNumericOperation(flat.numeric) };
+  };
   return {
     ...tool,
     nativeToolIntegerMinimum: true,
@@ -94,7 +113,7 @@ export function guidedConversationPeriod(
         Object.hasOwn(window.properties, 'heartRate'),
     ),
     nativeArgumentCorrection: rejected =>
-      healthArgumentCorrection(rejected, unpack(rejected), tool),
+      healthArgumentCorrection(rejected, unpackInput(rejected), tool),
     nativeToolInputSchema: {
       ...tool.inputSchema,
       properties: {
@@ -119,6 +138,7 @@ export function guidedConversationPeriod(
           ],
         },
         ...other,
+        ...(typedNumeric && { numeric: healthNumericOperationSchema() }),
         // A misspelled presentation choice must reach the common parser even
         // on transports that reject an enum mismatch before tool admission.
         // The domain enum is unchanged. Invalid detail can never reach search.
@@ -130,6 +150,6 @@ export function guidedConversationPeriod(
         }),
       },
     },
-    parseInput: value => tool.parseInput(unpack(value)),
+    parseInput: value => tool.parseInput(unpackInput(value)),
   };
 }

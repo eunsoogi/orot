@@ -42,7 +42,13 @@ const bases = [
   '88-ordered-p1-prefix',
   '89-ordered-p1-prefix',
 ];
-test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
+test.each(
+  bases.flatMap(base => [
+    base,
+    `79:${base}:100000`,
+    ...(base.includes('p1') ? [`79:${base}:100000:typed-numeric`] : []),
+  ]),
+)(
   'restores the saved period contract v%s without a new model call or read',
   async taskVersion => {
     const f = await coldRagFactoryFixture(undefined, data => {
@@ -126,6 +132,15 @@ test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
       run.provider.capabilities,
     );
     if (shared) {
+      if (taskVersion.endsWith(':typed-numeric'))
+        expect(declaration?.inputSchema).toHaveProperty(
+          'properties.numeric.anyOf',
+        );
+      else
+        expect(declaration?.inputSchema).toHaveProperty(
+          'properties.numeric.type',
+          'string',
+        );
       expect(declaration?.inputSchema).toHaveProperty(
         'properties.period.anyOf',
       );

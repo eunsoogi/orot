@@ -4,6 +4,7 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import { serializeAppleRequest } from '../../providers/apple/serializeRequest';
 import { anthropicRequestBody } from '../../providers/apiKey/anthropicRequestBody';
 import { geminiRequestBody } from '../../providers/apiKey/geminiRequestBody';
+import { healthNumericOperationSchema } from '../../healthEvidence/healthContext/numericOperation';
 import { healthContextToolDefinition } from '../../conversationTools/healthContextToolDefinition';
 import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
@@ -132,6 +133,15 @@ test.each([false, true])(
           geminiRequestBody(request).systemInstruction?.parts[0]?.text,
       ],
     ] as const;
+    if (health) {
+      const planTool = matched.requests
+        .flatMap(request => request.tools ?? [])
+        .find(tool => tool.name === healthContextToolDefinition('rag').id);
+      expect(planTool?.parameters).toHaveProperty(
+        'properties.numeric',
+        healthNumericOperationSchema(),
+      );
+    }
     const normalize = (wire: string | undefined) => wire?.replace(/\s+/gu, ' ');
     const orderedWire =
       'For a result, write type first, then value with answerKind before answer.';
@@ -175,6 +185,46 @@ test.each([false, true])(
       expect(common(planWire)).toContain(common(text));
       expect(JSON.stringify(request.messages)).toContain(planning);
       expect(normalize(instructions(request))).toContain(text);
+      if (health) {
+        const tool = request.tools?.find(
+          item => item.name === healthContextToolDefinition('rag').id,
+        );
+        expect(tool?.inputSchema).toHaveProperty(
+          'properties.numeric',
+          healthNumericOperationSchema(),
+        );
+        if (id === APPLE_PROVIDER_ID || id === APPLE_PCC_PROVIDER_ID) {
+          const schema = serializeAppleRequest(request).nativeTools.find(
+            item => item.name === tool?.name,
+          )?.parameters;
+          expect(schema).toMatchObject({
+            kind: 'object',
+            properties: expect.arrayContaining([
+              expect.objectContaining({
+                name: 'numeric',
+                optional: true,
+                schema: expect.objectContaining({ kind: 'union' }),
+              }),
+            ]),
+          });
+        } else if (id === 'anthropic-api') {
+          const wire = anthropicRequestBody('synthetic', request).tools?.find(
+            item => item.name === tool?.name,
+          );
+          expect(wire?.input_schema).toHaveProperty('properties.numeric.anyOf');
+        } else {
+          const wire = geminiRequestBody(
+            request,
+          ).tools?.[0]?.functionDeclarations.find(
+            item => item.name === tool?.name,
+          );
+          expect(wire?.parametersJsonSchema).toHaveProperty(
+            'properties.numeric',
+            healthNumericOperationSchema(),
+          );
+        }
+      }
+
       if (health) expect(text).toContain('Missing days are unknown, not zero');
       else expect(text).not.toContain('Missing days are unknown, not zero');
       expect(text).not.toContain('Use public-web-search');

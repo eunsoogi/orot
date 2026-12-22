@@ -1,6 +1,7 @@
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { parseHealthContextToolInput } from '../../conversationTools/healthContextTool';
+import { healthNumericOperationSchema } from '../../healthEvidence/healthContext/numericOperation';
 import {
   healthContextToolDefinition,
   withNativeHealthDayMinimum,
@@ -53,13 +54,35 @@ const options = (
     },
   }) as unknown as RagConversationRunOptions;
 
+// The original archived wire must remain identical. The new frozen identity
+// changes only numeric generation guidance, never period scope or parser defaults.
+function expectScopedTool(
+  actual: EvidenceSearchTool | undefined,
+  stock: EvidenceSearchTool | undefined,
+  typed: boolean,
+) {
+  if (!typed) {
+    expect(actual?.nativeToolInputSchema).toEqual(stock?.nativeToolInputSchema);
+    return;
+  }
+  expect(actual?.nativeToolInputSchema).toEqual({
+    ...stock?.nativeToolInputSchema,
+    properties: {
+      ...(stock?.nativeToolInputSchema?.properties as object),
+      numeric: healthNumericOperationSchema(),
+    },
+  });
+}
+
 test.each([false, true])(
   'scoped guided task retains the same typed period and correction, including cold replay (%s)',
   authored => {
     const request = options(authored);
     const stock = freshGuidedLookup(request);
     const scoped = scopeConversationTask(stock, request, evidence);
-    expect(scoped.taskVersion).toBe('79:' + stock.taskVersion + ':100000');
+    expect(scoped.taskVersion).toBe(
+      '79:' + stock.taskVersion + ':100000:typed-numeric',
+    );
     expect(scoped.systemPrompt).toContain('mode:"duration"');
     expect(scoped.systemPrompt).not.toContain('For Europe PMC');
     const restored = restoreConversationTask(scoped)!;
@@ -71,14 +94,22 @@ test.each([false, true])(
     );
     expect(restoreConversationTask(stock)).toBe(stock);
     const stockReader = guidedLookupTools(stock, request.workflow.tools)[0]!;
+    const legacy = restoreConversationTask({
+      ...scoped,
+      taskVersion: '79:' + stock.taskVersion + ':100000',
+    })!;
+    expect(legacy.systemPrompt).toBe(scoped.systemPrompt);
+    expectScopedTool(
+      guidedLookupTools(legacy, request.workflow.tools, true)[0],
+      stockReader,
+      false,
+    );
     const live = guidedReadOptions(scoped, request.workflow);
     for (const actual of [
       live.tools[0]!,
       guidedLookupTools(restored, request.workflow.tools)[0]!,
     ]) {
-      expect(actual.nativeToolInputSchema).toEqual(
-        stockReader.nativeToolInputSchema,
-      );
+      expectScopedTool(actual, stockReader, true);
       expect(actual.description).toBe(stockReader.description);
       expect(actual.parseInput({ period, topics: ['sleep'] })).toEqual({
         days: 14,
@@ -104,11 +135,13 @@ test('a remote request receives the scope but uses the same guided contract', ()
   const request = options(true, true);
   const stock = freshGuidedLookup(request);
   const scoped = scopeConversationTask(stock, request, evidence);
-  expect(scoped.taskVersion).toBe('79:' + stock.taskVersion + ':100000');
-  expect(
-    guidedReadOptions(scoped, request.workflow).tools[0]?.nativeToolInputSchema,
-  ).toEqual(
-    guidedLookupTools(stock, request.workflow.tools)[0]?.nativeToolInputSchema,
+  expect(scoped.taskVersion).toBe(
+    '79:' + stock.taskVersion + ':100000:typed-numeric',
+  );
+  expectScopedTool(
+    guidedReadOptions(scoped, request.workflow).tools[0],
+    guidedLookupTools(stock, request.workflow.tools)[0],
+    true,
   );
   expect(stock.taskVersion).toBe('86p1');
 });
@@ -137,7 +170,7 @@ test.each([
     const scoped = scopeConversationTask(stock, request, evidence);
     const restored = restoreConversationTask(scoped)!;
     expect(scoped.taskVersion).toBe(
-      '79:' + version + (guided ? ':100000' : ':000000'),
+      '79:' + version + (guided ? ':100000:typed-numeric' : ':000000'),
     );
     expect(restored.systemPrompt).toBe(scoped.systemPrompt);
     expect(restored.requiresEvidenceFromStream).toBe(
@@ -157,9 +190,10 @@ test.each([
       ),
     ).toBe(false);
     const restoredTools = guidedLookupTools(restored, request.workflow.tools);
-    expect(restoredTools[0]?.nativeToolInputSchema).toEqual(
-      guidedLookupTools(stock, request.workflow.tools)[0]
-        ?.nativeToolInputSchema,
+    expectScopedTool(
+      restoredTools[0],
+      guidedLookupTools(stock, request.workflow.tools)[0],
+      guided,
     );
     expect(restoreConversationTask(stock)).toBe(stock);
   },
@@ -198,7 +232,8 @@ test.each([
     const base = restore(baseVersion);
     if (!base) throw Error('Missing an exact shipped base');
     const scoped = scopeConversationTask(base, options(undefined), evidence);
-    expect(scoped.taskVersion).toBe(`79:${baseVersion}:100000`);
+    const numeric = baseVersion.includes('p1') ? ':typed-numeric' : '';
+    expect(scoped.taskVersion).toBe(`79:${baseVersion}:100000${numeric}`);
     const reopened = restore(scoped.taskVersion);
     const turn = { request: '어제 몇 걸음 걸었어?', evidence };
     expect(reopened?.systemPrompt).toBe(scoped.systemPrompt);

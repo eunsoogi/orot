@@ -126,13 +126,13 @@ export function guidedLookupTools(
   // The versioned Disease scout has its own closed schema, not a scoped legacy read.
   if (usesClosedPossibilityScout(task.taskVersion))
     return routedDiseaseNumericTools(task.taskVersion, tools);
-  const base = scopedConversationVersion(task.taskVersion)?.base;
-  const saved = restoreGuidedLookup(base ?? task.taskVersion);
+  const scoped = scopedConversationVersion(task.taskVersion);
+  const saved = restoreGuidedLookup(scoped?.base ?? task.taskVersion);
   if (!saved) return tools;
   const legacy = historical.includes(saved);
   return tools.map(tool => {
     if (legacy && !tool.nativeToolIntegerMinimum) return tool;
-    const guided = guidedConversationPeriod(tool, legacy);
+    const guided = guidedConversationPeriod(tool, legacy, scoped?.typedNumeric);
     // The old durable wrapper retained the description and parser, but
     // exposed the flat domain schema and no correction to the provider.
     if (legacy && persisted && guided !== tool)

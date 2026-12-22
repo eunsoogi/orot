@@ -6,7 +6,7 @@ import {
 import { freshGuidedLookup } from './guidedLookupTask';
 import type { RagConversationRunOptions } from './service';
 
-/** Run the stock guided task selection and owner binder before scoping only its prompt. */
+/** Run the stock guided task selection and owner binder before scoping its versioned prompt and reader guidance. */
 export function freshScopedConversationTask(
   options: RagConversationRunOptions,
   evidence: EvidenceBatch,

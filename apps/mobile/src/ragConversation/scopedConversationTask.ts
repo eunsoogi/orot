@@ -2,6 +2,7 @@ import type { EvidenceBatch, TaskResponderContract } from '@orot/agent-runtime';
 import { recordFirstResponsePrompt } from '../agent/execution/recordFirstResponsePrompt';
 import { observedRecordAnswerPolicy } from '../agent/execution/observedRecordAnswerPolicy';
 import { conversationToolDeclarations } from '../conversationTools/conversationToolDeclarations';
+import { supportsGuidedNumericOperation } from '../conversationTools/guidedHealthPeriod';
 import { PUBLIC_WEB_SOURCE_ID } from '../externalMedicalEvidence/publicWebSources';
 import {
   conversationAnswerRequirements,
@@ -179,7 +180,15 @@ export function scopeConversationTask(
       tool =>
         tool.sourceKind === 'generated_artifact' && savedPageTools.has(tool.id),
     );
-  const version = `79:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
+  // Freeze the new tool contract for fresh turns without changing any stored
+  // compact-string declaration or prompt. It is shared across providers.
+  const legacyVersion = `79:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
+  const numericVersion = legacyVersion + ':typed-numeric';
+  const version =
+    scopedConversationVersion(numericVersion) &&
+    available.some(supportsGuidedNumericOperation)
+      ? numericVersion
+      : legacyVersion;
   return scopedTask(task, scope, version, !omitGeneratedPagination);
 }
 
