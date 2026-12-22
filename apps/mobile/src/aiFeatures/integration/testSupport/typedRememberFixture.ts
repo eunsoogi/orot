@@ -37,6 +37,8 @@ export async function typedRemember(
     decline?: true;
     /** The automatic-save setting is on for a routine the user states. */
     automaticSave?: true;
+    /** The proof an already mounted conversation gave this send. */
+    owner?: RagConversationObserver['templateProposalOwner'];
   },
 ) {
   const f = await healthContextFixture();
@@ -168,7 +170,8 @@ export async function typedRemember(
       retentionSession: session,
       retentionRequestId: requestId,
       expectedConversationModel: { ...model, isCurrent: () => true },
-      templateProposalOwner: currentModelOwner(model),
+      templateProposalOwner:
+        'owner' in options ? options.owner : currentModelOwner(model),
       confirmHistorySave: confirm,
     };
     const outcome = await sendRagMessage(
