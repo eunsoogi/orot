@@ -79,11 +79,37 @@ const waitingFor = (id: string) =>
 const ownSteps =
   '(step.session_id, step.message_id) = (NEW.session_id, NEW.id)';
 
+const wait = (tx: SqlExecutor, requests: string, parameters: string[] = []) =>
+  tx.execute(
+    `INSERT OR IGNORE INTO typed_deletion_markers (marker_table, source_id, kind)
+      SELECT DISTINCT '${waiting}', id, 'conversation_request' FROM (${requests})`,
+    parameters,
+  );
+
+const modelInput = `SELECT request_id AS id FROM conversation_operation_journal WHERE input IS NOT NULL OR result IS NOT NULL
+    UNION ALL SELECT request_id FROM conversation_steering_bindings`;
+
+/** Builds without the trigger let a running answer save its input after the
+ * deletion, and a deleted row names no reader. So the first start with it, once
+ * a memory was ever deleted, lets every request with model input wait. */
+async function waitForEarlierDeletions(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'conversation_deleted_memory_recovery'",
+  );
+  if (rows.length) return;
+  await wait(
+    tx,
+    `SELECT id FROM (${modelInput})
+      WHERE EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker})`,
+  );
+}
+
 /** A running request keeps its rows until it stops: erasing them would cut the
  * answer. A waiting request that stops for good is emptied whatever it read. An
  * app that ended is covered too, because the next opening marks its running
  * requests as interrupted before any of them can continue. */
 export async function setupRetiredMemoryRecovery(tx: SqlExecutor) {
+  await waitForEarlierDeletions(tx);
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER conversation_deleted_memory_recovery AFTER UPDATE OF status ON conversation_requests
@@ -98,14 +124,15 @@ export async function setupRetiredMemoryRecovery(tx: SqlExecutor) {
   );
 }
 
-/** Every request that read the memory or still holds model input, and whether
- * it must keep that for now. */
-const requestsWithInput = `SELECT held.id, request.status, MAX(held.read) AS read,
+/** Every request that read the memory, holds model input or can still save some,
+ * and whether it must keep that for now. A running request may have passed its
+ * last evidence check, so it counts before it saved anything. */
+const concernedRequests = `SELECT held.id, request.status, MAX(held.read) AS read,
     request.status IS 'interrupted' AND ${continuesFromSnapshot('held.id')} AS continues,
     request.status IS 'interrupted' AND ${mayContinueHere('held.id')} AS here
   FROM (SELECT request_id AS id, 1 AS read FROM (${readings()}) WHERE memory_id = ?
-    UNION ALL SELECT request_id, 0 FROM conversation_operation_journal WHERE input IS NOT NULL OR result IS NOT NULL
-    UNION ALL SELECT request_id, 0 FROM conversation_steering_bindings) held
+    UNION ALL SELECT id, 0 FROM (${modelInput})
+    UNION ALL SELECT id, 0 FROM conversation_requests WHERE status IN ('active', 'interrupted')) held
   LEFT JOIN conversation_requests request ON request.id = held.id
   GROUP BY held.id`;
 
@@ -121,7 +148,10 @@ async function eraseRequests(tx: SqlExecutor, requests: readonly string[]) {
  * and of every finished request, whose data nothing reads again. A request that
  * can still continue names its evidence, so it stays unless it read the memory.
  * The recovery epoch stays: advancing it would also discard the recovery data
- * of every other request. `starting` says that no earlier process still runs. */
+ * of every other request. A request that this process can still run waits, also
+ * when it saved nothing yet: SQLite orders this transaction and each of its
+ * writes, so none of them outlives the request. `starting` says that no earlier
+ * process still runs. */
 export async function eraseRetiredMemoryRecovery(
   tx: SqlExecutor,
   memoryId: string,
@@ -133,20 +163,20 @@ export async function eraseRetiredMemoryRecovery(
     [JSON.stringify(tables)],
   );
   if (present.rows.length !== tables.length) return;
-  const { rows } = await tx.execute(requestsWithInput, [memoryId]);
+  const { rows } = await tx.execute(concernedRequests, [memoryId]);
   const erased: string[] = [];
+  const writing: string[] = [];
   for (const row of rows) {
     const id = String(row.id);
-    if (row.status !== 'active' && row.read === 1) erased.push(id);
-    else if (row.continues === 1) continue;
-    else if (row.status === 'active' || (row.here === 1 && !starting))
-      await tx.execute(
-        `INSERT OR IGNORE INTO typed_deletion_markers (marker_table, source_id, kind)
-          VALUES ('${waiting}', ?, 'conversation_request')`,
-        [id],
-      );
-    else erased.push(id);
+    const active = row.status === 'active';
+    const here = row.here === 1 && !starting;
+    if (active || here) writing.push(id);
+    if (!active && (row.read === 1 || !(here || row.continues === 1)))
+      erased.push(id);
   }
+  await wait(tx, 'SELECT value AS id FROM json_each(?)', [
+    JSON.stringify(writing),
+  ]);
   await eraseRequests(tx, erased);
 }
 

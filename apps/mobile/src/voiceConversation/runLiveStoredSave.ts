@@ -11,6 +11,7 @@ import { conversationToolIds as ids } from '../conversationTools/conversationToo
 import type { confirmHistorySave } from '../ragConversation/confirmHistorySave';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
 import type { GroundedRagAnswer } from '../ragConversation/task';
+import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import {
   liveGeneratedTargets,
   type LiveConversation,
@@ -189,9 +190,14 @@ export async function runLiveStoredSave(input: {
         actions: [
           {
             ...action,
-            execute(operation) {
+            async execute(operation) {
               dispatched = true;
-              return action.execute(operation);
+              try {
+                return await action.execute(operation);
+              } catch (error) {
+                if (error instanceof UnwrittenSaveError) dispatched = false;
+                throw error;
+              }
             },
           },
         ],

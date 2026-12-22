@@ -38,7 +38,7 @@ const interruptions: LiveSaveInterruptions<Call> = {
       await call.original.change();
       await approve();
     },
-    ['unknown'],
+    ['not_saved'],
   ],
 };
 

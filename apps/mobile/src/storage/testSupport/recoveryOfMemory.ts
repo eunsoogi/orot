@@ -39,7 +39,7 @@ export const addEvidence = (
 
 /** Raw IDs are stored apart from the text: a batch names its evidence by an
  * alias, and only the registry snapshot maps the alias to the memory. */
-function reconstruction(memoryId: string, words: string, read: boolean) {
+export function reconstruction(memoryId: string, words: string, read: boolean) {
   const registry = new LocalEvidenceReferenceRegistry();
   const record = addEvidence(registry, 'personal_record', 'some-record', words);
   // Every search candidate is registered, also one that no batch returned.
