@@ -208,9 +208,9 @@ test("an earlier build's recent list is rebuilt with the results it left out", (
           )
         ).rows.length
       )
-        await database.transaction(tx =>
-          advanceRecentSummaryIndex(tx, () => true),
-        );
+        await database.transaction(async tx => {
+          await advanceRecentSummaryIndex(tx, () => true);
+        });
       const listed = await database.execute(
         `SELECT id FROM ${recentSummaryTable} ORDER BY id`,
       );

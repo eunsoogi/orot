@@ -59,7 +59,9 @@ async function shown(database: SqlDatabase, id: string) {
     row,
     async () => reader,
     () => true,
-    target => opened.push(target),
+    target => {
+      opened.push(target);
+    },
     () => {},
     () => true,
   );
