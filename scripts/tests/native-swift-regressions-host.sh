@@ -181,16 +181,18 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 (cd "$repository_root" && node scripts/tests/extract-live-voice-call-host.mjs \
   "$orot_host_root/LiveVoiceSocketFrameHost.swift" "$orot_host_root/LiveVoiceBridgeHost.swift")
 live_call_sources=()
-for source in "$live_native_sources"/{Live,RealtimeVoice}*.swift; do
-  case "${source##*/}" in
-    RealtimeVoiceSocketFrame.swift | LiveVoiceGeometryObservation.swift) ;;
-    *) live_call_sources+=("$source") ;;
-  esac
+for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonToolCatalog LiveCommonV3SourcePins LiveContinuationAudioAttribution \
+  LiveConversationToolsSettingsWitness LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
+  RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallStop \
+  RealtimeVoiceCallTools RealtimeVoiceCanonicalHealthAdmission RealtimeVoiceCanonicalHealthMailbox RealtimeVoiceConnectingCue \
+  RealtimeVoiceNativeResultBatch RealtimeVoiceResultDispatchAuthority RealtimeVoiceSocket RealtimeVoiceToolLease VoiceSystemCallLifecycle \
+  AudioSessionOwnership; do
+  live_call_sources+=("$live_native_sources/$source.swift")
 done
 xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
   -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "${live_call_sources[@]}" "$live_native_sources"/{VoiceSystemCallLifecycle,AudioSessionOwnership}.swift \
+  "${live_call_sources[@]}" \
   "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
   "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,ParallelCallsHostRegression}.swift \
   -o "$orot_host_root/live-voice-parallel-calls"

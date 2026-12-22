@@ -60,6 +60,7 @@ function discoverHostInventory() {
     'scripts/tests/extract-continued-work-host.mjs',
     'scripts/tests/native-return-hosts.mjs',
     'scripts/tests/extract-live-native-host.mjs',
+    'scripts/tests/extract-live-voice-call-host.mjs',
     'scripts/tests/extract-recording-backup-stuck-host.mjs',
   ];
   for (const helper of helpers) {
