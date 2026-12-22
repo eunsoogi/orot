@@ -18,7 +18,7 @@ const guide = 'packages/agent-runtime/src/multiAgent/guidedSchema.ts';
 const readFile = 'apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift';
 const readStart = '    // BEGIN GENERATED LIVE READ CATALOG';
 const readEnd = '    // END GENERATED LIVE READ CATALOG';
-const reads = 'apps/mobile/src/voiceConversation/liveConversationReadDeclarations.ts';
+const reads = 'apps/mobile/src/conversationTools/conversationReadDeclarations.ts';
 const saveFile = 'apps/mobile/ios/OrotMobile/LiveCommonSaveCatalog.swift';
 const saveStart = '    // BEGIN GENERATED LIVE SAVE CATALOG';
 const saveEnd = '    // END GENERATED LIVE SAVE CATALOG';
@@ -67,7 +67,7 @@ function readEntry([id, sourceKind]) {
     sourceKind,
     execution: 'local_read_only',
     definition(rootPath) {
-      const declaration = load(rootPath, reads).liveConversationReadDeclarations.find(
+      const declaration = load(rootPath, reads).conversationReadDeclarations.find(
         ({ name }) => name === id,
       );
       return (

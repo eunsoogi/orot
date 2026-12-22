@@ -1,4 +1,4 @@
-import { liveConversationReadDeclarations } from '../voiceConversation/liveConversationReadDeclarations';
+import { conversationReadDeclarations } from './conversationReadDeclarations';
 import type { ConversationToolOffer } from './conversationToolOffer';
 import {
   readOutsideConsent,
@@ -14,13 +14,11 @@ import { statementSaveDeclarations } from './statementSaveDeclarations';
  * definition comes with its consent-checked adapter. */
 export const stockToolDefinitions: readonly ModelFacingTool[] = [
   healthContextToolDefinition('rag'),
-  ...liveConversationReadDeclarations.map(
-    ({ name, description, parameters }) => ({
-      id: name,
-      description,
-      inputSchema: parameters as unknown as ModelFacingTool['inputSchema'],
-    }),
-  ),
+  ...conversationReadDeclarations.map(({ name, description, parameters }) => ({
+    id: name,
+    description,
+    inputSchema: parameters as unknown as ModelFacingTool['inputSchema'],
+  })),
   ...statementSaveDeclarations.map(({ name, description, inputSchema }) => ({
     id: name,
     description,

@@ -1,29 +1,26 @@
-import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
-import { createVisitQuestionEvidenceAliases } from '../../agent/visitQuestions/evidenceAliases';
-import { createVisitQuestionEvidenceSearchTools } from '../../agent/visitQuestions/evidenceTools';
-import { visitToolOptions } from '../../agent/visitQuestions/visitToolOffer';
-import { createVisitHealthContext } from '../../agent/visitQuestions/healthContext';
-import { createConversationMediaToolSource } from '../../aiFeatures/integration/conversationMediaToolSource';
-import { offerDailyReportTools } from '../../aiFeatures/integration/dailyReportToolOffer';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { createHealthPatternToolSource } from '../../aiFeatures/integration/healthPatternSharedTools';
-import { prepareTextOffer } from '../../aiFeatures/integration/testSupport/conversationPreparedOffer';
+import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
+import { createVisitQuestionEvidenceAliases } from '../../../agent/visitQuestions/evidenceAliases';
+import { createVisitQuestionEvidenceSearchTools } from '../../../agent/visitQuestions/evidenceTools';
+import { visitToolOptions } from '../../../agent/visitQuestions/visitToolOffer';
+import { createVisitHealthContext } from '../../../agent/visitQuestions/healthContext';
+import { createConversationMediaToolSource } from '../conversationMediaToolSource';
+import { offerDailyReportTools } from '../dailyReportToolOffer';
+import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { createHealthPatternToolSource } from '../healthPatternSharedTools';
+import { prepareTextOffer } from './conversationPreparedOffer';
 import {
   composer,
   noIO,
   onDevice,
   remote,
   textData,
-} from '../../aiFeatures/integration/testSupport/conversationToolOfferRequests';
-import {
-  liveRequests,
-  voiceOfferSnapshot,
-} from '../../aiFeatures/integration/testSupport/conversationToolOfferProbe';
-import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
-import { passiveVisitGeneratedTools } from '../../agent/visitQuestions/testSupport/passiveVisitGeneratedFixture';
-import { prepareRecordingReviewTools } from '../recordingReviewTools';
-import type { DeclaredResultTool } from '../declaredToolResults';
-import { scope } from './recordingReviewFixtures';
+} from './conversationToolOfferRequests';
+import { liveRequests, voiceOfferSnapshot } from './conversationToolOfferProbe';
+import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
+import { passiveVisitGeneratedTools } from '../../../agent/visitQuestions/testSupport/passiveVisitGeneratedFixture';
+import { prepareRecordingReviewTools } from '../../../conversationTools/recordingReviewTools';
+import type { DeclaredResultTool } from '../../../conversationTools/declaredToolResults';
+import { scope } from '../../../conversationTools/testSupport/recordingReviewFixtures';
 
 const signal = new AbortController().signal;
 /** What a feature's tool list is built for: only what differs per case. */

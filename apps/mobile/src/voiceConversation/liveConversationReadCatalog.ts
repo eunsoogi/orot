@@ -1,7 +1,7 @@
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { outsideConsent } from '../conversationTools/declaredToolResults';
 import { liveSaveDescriptors } from './liveSaveCatalog';
-import { liveConversationReadDeclarations } from './liveConversationReadDeclarations';
+import { conversationReadDeclarations } from '../conversationTools/conversationReadDeclarations';
 import { liveStockHealthDescriptor } from './liveStockHealthDescriptor';
 import {
   createStockLiveToolCatalog,
@@ -20,7 +20,7 @@ export const liveReadResultItemLimit = 8;
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
-type Declaration = (typeof liveConversationReadDeclarations)[number];
+type Declaration = (typeof conversationReadDeclarations)[number];
 
 /** Bound the provider arguments to the declared keys; the stock parser still
  * owns every field's meaning before a read. This is validation, not approval. */
@@ -84,7 +84,7 @@ function acceptsReadResult(name: string) {
 }
 
 const readDescriptors: StockLiveToolDescriptor[] =
-  liveConversationReadDeclarations.map(declaration => ({
+  conversationReadDeclarations.map(declaration => ({
     declaration: {
       name: declaration.name,
       description: declaration.description,
@@ -174,4 +174,4 @@ export const liveReadOutsideConsent = (
   name: string,
 ) =>
   policy === 'common-tools-v3' &&
-  liveConversationReadDeclarations.some(read => read.name === name);
+  conversationReadDeclarations.some(read => read.name === name);

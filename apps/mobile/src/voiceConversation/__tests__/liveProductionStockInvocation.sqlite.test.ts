@@ -17,7 +17,7 @@ import {
   liveCommonCatalog,
   liveOutsideConsentResult,
 } from '../liveConversationReadCatalog';
-import { liveConversationReadDeclarations } from '../liveConversationReadDeclarations';
+import { conversationReadDeclarations } from '../../conversationTools/conversationReadDeclarations';
 
 jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
   liveConversationToolsAuthorization: () => ({
@@ -147,12 +147,12 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
                 reads.map(conversationNativeToolDefinition),
               )?.declarations,
             ).toEqual(
-              liveConversationReadDeclarations.map(
+              conversationReadDeclarations.map(
                 ({ sourceKind: _kind, ...wire }) => wire,
               ),
             );
             expect(reads.map(tool => tool.sourceKind)).toEqual(
-              liveConversationReadDeclarations.map(read => read.sourceKind),
+              conversationReadDeclarations.map(read => read.sourceKind),
             );
           }
         }
@@ -176,7 +176,7 @@ test('v3 admits every read call and only its outside-consent result', () => {
   const v3 = liveCommonCatalog('common-tools-v3');
   const v4 = liveCommonCatalog('common-tools-v4');
   expect(v3.manifest.tools).toEqual(v4.manifest.tools);
-  for (const { name } of liveConversationReadDeclarations) {
+  for (const { name } of conversationReadDeclarations) {
     const item = { evidenceId: 'e1', evidenceRevision: 'r1', content: 'x' };
     const read = JSON.stringify({ tool: name, items: [item], complete: true });
     const refused = liveOutsideConsentResult(name);

@@ -4,7 +4,7 @@ import { conversationToolDeclarations } from '../conversationToolDeclarations';
 import {
   featureToolLists,
   textToolList,
-} from '../testSupport/featureToolLists';
+} from '../../aiFeatures/integration/testSupport/featureToolLists';
 
 /**
  * Every AI feature's real tool list, with a model that calls tools and no

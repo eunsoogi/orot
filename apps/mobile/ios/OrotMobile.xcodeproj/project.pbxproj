@@ -2257,7 +2257,7 @@
 				"$(SRCROOT)/../src/healthEvidence/healthContext/types.ts",
 				"$(SRCROOT)/../src/healthEvidence/healthContext/numericRequest.ts",
 				"$(SRCROOT)/../../../packages/agent-runtime/src/multiAgent/guidedSchema.ts",
-				"$(SRCROOT)/../src/voiceConversation/liveConversationReadDeclarations.ts",
+				"$(SRCROOT)/../src/conversationTools/conversationReadDeclarations.ts",
 				"$(SRCROOT)/../src/conversationTools/generatedSaveDeclarations.ts",
 				"$(SRCROOT)/../src/conversationTools/statementSaveDeclarations.ts",
 				"$(SRCROOT)/../src/agent/execution/publicWebQuery.ts",
