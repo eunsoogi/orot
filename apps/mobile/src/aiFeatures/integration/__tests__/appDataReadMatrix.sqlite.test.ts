@@ -5,6 +5,7 @@ import { createConversationToolBundle } from '../../../conversationTools/convers
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { registeredLiveConversationTools } from '../../../voiceConversation/liveConversationToolPolicy';
+import { isLiveSaveTool } from '../../../voiceConversation/liveSaveCatalog';
 import { createDailyReportService } from '../dailyReportService';
 import { dailyReadPolicy } from '../dailyReportReadPolicy';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -22,7 +23,9 @@ import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSuppo
 test('inventory parity holds across text chat, Live v4, and Daily policy', async () => {
   const catalog = Object.values(appDataReads);
   expect(catalog).toHaveLength(9);
-  expect([...registeredLiveConversationTools]).toEqual(catalog);
+  expect(
+    registeredLiveConversationTools.filter(name => !isLiveSaveTool(name)),
+  ).toEqual(catalog);
   expect(Object.keys(dailyReadPolicy).sort()).toEqual([...catalog].sort());
 
   const registry = new LocalEvidenceReferenceRegistry();
