@@ -58,6 +58,28 @@ enum NavigationAppearanceHost {
         return (values.max()! + 0.05) / (values.min()! + 0.05)
     }
 
+    /// CIE76 distance. Unlike a luminance ratio it also sees a colour that turns darker and greyer.
+    static func colorDistance(_ first: [CGFloat], _ second: [CGFloat]) -> Double {
+        func lab(_ color: [CGFloat]) -> [Double] {
+            let rgb = color.map { channel -> Double in
+                let value = Double(channel)
+                return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            let xyz = [(0.4124 * rgb[0] + 0.3576 * rgb[1] + 0.1805 * rgb[2]) / 0.95047,
+                       0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2],
+                       (0.0193 * rgb[0] + 0.1192 * rgb[1] + 0.9505 * rgb[2]) / 1.08883]
+                .map { $0 > 0.008856 ? cbrt($0) : 7.787 * $0 + 16.0 / 116 }
+            return [116 * xyz[1] - 16, 500 * (xyz[0] - xyz[1]), 200 * (xyz[1] - xyz[2])]
+        }
+        return sqrt(zip(lab(first), lab(second)).map { ($0 - $1) * ($0 - $1) }.reduce(0, +))
+    }
+
+    static func hue(_ color: UIColor) -> CGFloat {
+        var hue: CGFloat = 0
+        precondition(color.getHue(&hue, saturation: nil, brightness: nil, alpha: nil))
+        return hue
+    }
+
     static func matches(_ first: UIColor, _ second: UIColor, _ traits: UITraitCollection) -> Bool {
         zip(channels(first.resolvedColor(with: traits)), channels(second.resolvedColor(with: traits)))
             .allSatisfy { abs($0 - $1) < 0.002 }

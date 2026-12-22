@@ -31,7 +31,7 @@ struct NavigationBlockedLeaveHostRegression {
     }
 
     /// Compares the drawn colours with the available ones in every appearance.
-    static func verify(_ button: UIButton, _ state: State, available: (icon: UIColor, title: UIColor?), _ name: String) {
+    static func verify(_ button: UIButton, _ state: State, available: (icon: UIColor, title: UIColor?), _ name: String, selected: Bool = false) {
         let content = Host.content(of: button)
         let pairs: [(String, UIColor, UIColor?)] = [("icon", content.icon.tintColor, available.icon),
                                                     ("title", content.title!.textColor, available.title)]
@@ -40,7 +40,8 @@ struct NavigationBlockedLeaveHostRegression {
                 let label = "\(name) \(part) \(state.rawValue), \(appearance.name)"
                 let same = Host.matches(color, normal!, appearance.traits)
                 precondition(same == (state != .blocked), "\(label): \(same ? "looks available" : "is muted")")
-                guard state == .blocked else { continue }
+                // verifySelectedTab covers the deeper shade that the selected tab uses in light appearance.
+                guard state == .blocked, !selected || appearance.traits.userInterfaceStyle == .dark else { continue }
                 let muted = color.resolvedColor(with: appearance.traits)
                 let full = normal!.resolvedColor(with: appearance.traits)
                 precondition(zip(Host.channels(muted), Host.channels(full)).prefix(3).allSatisfy { abs($0 - $1) < 0.002 },
@@ -55,6 +56,30 @@ struct NavigationBlockedLeaveHostRegression {
         }
         precondition(button.isEnabled == (state == .available), "\(name): \(state) must control the press")
         precondition(button.accessibilityTraits.contains(.notEnabled) == (state != .available), "\(name): VoiceOver state")
+    }
+
+    /// The selected tab is drawn on its indicator: a translucent fill, or an opaque grey with Reduce Transparency.
+    static func verifySelectedTab(_ button: UIButton, available: UIColor, _ name: String) {
+        for appearance in Host.appearances {
+            let muted = Host.content(of: button).icon.tintColor.resolvedColor(with: appearance.traits)
+            let full = available.resolvedColor(with: appearance.traits)
+            precondition(abs(Host.hue(muted) - Host.hue(full)) < 0.01, "\(name), \(appearance.name): the hue must stay")
+            let fill = NavigationGlassPalette.selectedRootTabBackground.resolvedColor(with: appearance.traits)
+            let surfaces = appearance.backdrops.map { ("plain", Host.channels($0)) }
+                + appearance.backdrops.map { ("indicator", Host.painted(fill, on: $0)) }
+                + [("reduced transparency", Host.channels(UIColor.systemGray4.resolvedColor(with: appearance.traits)))]
+            for (surface, channels) in surfaces {
+                let backdrop = UIColor(red: channels[0], green: channels[1], blue: channels[2], alpha: 1)
+                let drawn = Host.painted(muted, on: backdrop)
+                let readable = Host.contrast(drawn, Host.channels(backdrop))
+                let distance = Host.colorDistance(drawn, Host.painted(full, on: backdrop))
+                let label = "\(name), \(appearance.name), \(surface) \(channels.prefix(3).map { Int(($0 * 255).rounded()) })"
+                print("\(label): readable=\(readable) distance=\(distance)")
+                // Dark keeps the plain muted colour, whose luminance difference verify already checks.
+                let distinct = distance >= 20 || appearance.traits.userInterfaceStyle == .dark
+                precondition(readable >= 3 && distinct, "\(label): readable=\(readable) distance=\(distance)")
+            }
+        }
     }
 
     static let sequence: [State] = [.blocked, .available, .paused, .blocked, .paused, .available]
@@ -106,8 +131,11 @@ struct NavigationBlockedLeaveHostRegression {
             bar.layoutIfNeeded()
             precondition(zip(descendants(bar.contentView, UIButton.self), buttons).allSatisfy { $0 === $1 }, "\(name): tabs were rebuilt")
             for (index, button) in buttons.enumerated() {
-                verify(button, state, available: normal[index], "\(name) \(index == 2 ? "selected" : "other") tab")
+                verify(button, state, available: normal[index], "\(name) \(index == 2 ? "selected" : "other") tab", selected: index == 2)
                 precondition(button.accessibilityTraits.contains(.selected) == (index == 2), "\(name): selected trait")
+            }
+            if state == .blocked {
+                verifySelectedTab(buttons[2], available: normal[2].icon, "\(name) selected tab")
             }
             let current = buttons.map { $0.convert($0.bounds, to: bar) } + [indicator.frame]
             precondition(current == frames, "\(name): \(state) moved a tab from \(frames) to \(current)")

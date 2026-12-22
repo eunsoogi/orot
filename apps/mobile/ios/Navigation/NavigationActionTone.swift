@@ -100,7 +100,10 @@ enum NavigationActionTone {
     /// Back, Home and the root tabs share the page actions' muted look. Only the accent marks
     /// the selected tab here; its indicator is a separate view that never changes with this state.
     static func navigationContentColor(for action: NavigationActionDescriptor) -> UIColor {
-        muted(action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label, for: action)
+        guard action.rootTab, action.selected else { return muted(.label, for: action) }
+        return muted(action.appearsUnavailable
+            ? NavigationGlassPalette.unavailableSelectedRootTabForeground
+            : NavigationGlassPalette.selectedRootTabForeground, for: action)
     }
 
     private static func muted(_ base: UIColor, for action: NavigationActionDescriptor) -> UIColor {
@@ -151,5 +154,16 @@ enum NavigationGlassPalette {
             (31, 93, 184)
         }
         return rgbColor(red: color.0, green: color.1, blue: color.2)
+    }
+
+    /// The selection indicator darkens a light backdrop, more so with Increase Contrast or Reduce
+    /// Transparency. A deeper shade of the same hue stays above 3:1 there after muting.
+    static let unavailableSelectedRootTabForeground = UIColor { traits in
+        guard traits.userInterfaceStyle != .dark else {
+            return selectedRootTabForeground.resolvedColor(with: traits)
+        }
+        return traits.accessibilityContrast == .high
+            ? rgbColor(red: 21, green: 63, blue: 125)
+            : rgbColor(red: 25, green: 76, blue: 151)
     }
 }
