@@ -14,7 +14,7 @@ import {
 
 const adapters = ['chatgpt', 'claude', 'gemini', 'apple', 'pcc'] as const;
 
-async function heldReview(route: (typeof adapters)[number]) {
+async function heldReview(route: (typeof adapters)[number], fakeClock = false) {
   const f = fixture(
     choice({ intent: 'ordinary', opening: '함께 살펴볼게요.' }),
     true,
@@ -45,6 +45,7 @@ async function heldReview(route: (typeof adapters)[number]) {
   );
   opening.ready();
   await started.promise;
+  if (fakeClock) jest.useFakeTimers();
   let answerMayStart = false;
   const waiting = opening.settledOrLate!().then(() => {
     answerMayStart = true;
@@ -71,15 +72,17 @@ test.each(adapters)(
 test.each(adapters)(
   '%s: a late review never holds the answer request past the short grace',
   async route => {
-    const h = await heldReview(route);
-    const from = Date.now();
+    const h = await heldReview(route, true);
     try {
-      await h.waiting;
-      expect(Date.now() - from).toBeLessThan(PREPARED_REVIEW_GRACE_MS + 1_000);
+      await jest.advanceTimersByTimeAsync(PREPARED_REVIEW_GRACE_MS - 1);
+      expect(h.answerMayStart()).toBe(false);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(h.answerMayStart()).toBe(true);
       expect(h.f.input.observer.onTaskStreamEvent).not.toHaveBeenCalled();
     } finally {
       h.review.resolve();
       h.opening.dispose();
+      jest.useRealTimers();
     }
   },
 );

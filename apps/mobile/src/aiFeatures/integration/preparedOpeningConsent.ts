@@ -52,10 +52,10 @@ export function createPreparedOpeningConsent(
   };
 }
 
-/** How long the answer request waits for the review of a combined opening.
- * A review alone takes well under a second; a longer one is late and the answer
- * starts without it. */
-export const PREPARED_REVIEW_GRACE_MS = 1_500;
+/** How long the answer request waits for the review of a combined opening. On a Mac
+ * host a review took 0.3 to 0.9 s in its own session and up to 3.4 s in a kept one.
+ * A longer one is late: the answer starts without it, and answer text retires it. */
+export const PREPARED_REVIEW_GRACE_MS = 4_000;
 
 async function settledOrLate(done: Promise<void>, signal: AbortSignal) {
   let timer: ReturnType<typeof setTimeout> | undefined;
