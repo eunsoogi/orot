@@ -124,6 +124,9 @@ export function parseSimpleTranslationCatalog(sourceText) {
     return { mappable: false, reason: 'catalog-contains-computed-key' };
   }
 
+  // Keep the text that the token pattern does not read, so edits to it are never taken as no change.
+  const comments = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|\/\*[^]*?\*\/|\/\/.*/g;
+  const unread = (text) => text.replace(comments, (part) => (part[0] === '/' ? '' : part));
   const entries = new Map();
   const spreads = new Set();
   // Match top-level spreads (`...otherKo`) and string-keyed string values (single/double/multiline).
@@ -142,7 +145,8 @@ export function parseSimpleTranslationCatalog(sourceText) {
   if (entries.size === 0 && spreads.size === 0) {
     return { mappable: false, reason: 'catalog-no-extractable-keys' };
   }
-  return { mappable: true, entries, spreads };
+  const rest = unread(sourceText.replace(body, () => body.replace(tokenRe, '')));
+  return { mappable: true, entries, spreads, rest: rest.replace(/[\s,]/g, '') };
 }
 
 /**
@@ -165,6 +169,9 @@ export function extractChangedTranslationKeys(oldSource, newSource) {
   if (oldSpreads !== newSpreads) {
     return { mappable: false, reason: 'catalog-spread-structure-changed', changedKeys: [] };
   }
+  if (oldParsed.rest !== newParsed.rest) {
+    return { mappable: false, reason: 'catalog-unread-syntax-changed', changedKeys: [] };
+  }
 
   const changedKeys = [];
   const allKeys = new Set([...oldParsed.entries.keys(), ...newParsed.entries.keys()]);
@@ -176,12 +183,17 @@ export function extractChangedTranslationKeys(oldSource, newSource) {
   return { mappable: true, reason: 'translation-key-diff', changedKeys: changedKeys.sort() };
 }
 
-export function runGitUnifiedZeroDiff(baseSha, headSha, repoRoot) {
-  const res = spawnSync(
-    'git',
-    ['diff', '-U0', '--find-renames', '--no-ext-diff', `${baseSha}...${headSha}`],
-    { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
-  );
+/**
+ * Diff a branch from its merge base, or with `direct` the exact difference between two revisions.
+ * A merge base hides changes that only `baseSha` has, which matters when `baseSha` is not an ancestor.
+ */
+export function runGitUnifiedZeroDiff(baseSha, headSha, repoRoot, { direct = false } = {}) {
+  const range = direct ? [baseSha, headSha] : [`${baseSha}...${headSha}`];
+  const res = spawnSync('git', ['diff', '-U0', '--find-renames', '--no-ext-diff', ...range, '--'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (res.error || res.status !== 0) {
     throw new Error(res.stderr?.trim() || 'git diff failed');
   }
