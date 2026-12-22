@@ -136,10 +136,10 @@ struct NavigationDisabledActionHostRegression {
         }
 
         // Neither a pause of the whole group nor renewed availability may leave a muted glyph.
-        for next in [action(tone, disabled: true, paused: true), action(tone, disabled: true), action(tone, disabled: false)] {
-            NavigationContextualActionContent.update(button, for: next)
+        for (blocked, paused) in [(true, true), (true, false), (false, false)] {
+            NavigationContextualActionContent.update(button, for: action(tone, disabled: blocked, paused: paused))
             let current = rendered(button)
-            let expected = next.disabled && !next.paused ? disabled : enabled
+            let expected = blocked && !paused ? disabled : enabled
             for appearance in appearances {
                 precondition(matches(current.icon, expected.icon, appearance.traits), "\(tone.name): icon state")
                 precondition(matches(current.title, expected.title, appearance.traits), "\(tone.name): title state")
