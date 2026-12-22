@@ -3,8 +3,9 @@
 
 using namespace facebook::react;
 
-/// Gives VoiceOver its mounted children in React order instead of an order UIKit derives from frames.
-/// A text editor above the screen reports no accessibility frame, so a derived order can leave it last.
+/// Gives VoiceOver its mounted children in React order instead of an order UIKit derives from
+/// frames. A text editor above the screen reports no accessibility frame, so a derived order can
+/// leave it last.
 @interface OrotReadingOrderComponent : RCTViewComponentView
 @end
 
