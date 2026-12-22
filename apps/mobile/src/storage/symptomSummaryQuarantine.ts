@@ -12,19 +12,16 @@ import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { completeSummaryDeletion } from './summaryDeletionPolicy';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 
-/** Exact direct denial shared by the archive guard and Recent metadata writers.
- * Deleting a cited symptom keeps a saved result with known inputs on display,
- * as for any other record. Its closing marker and the freshness checks stop
- * new use. A result with unknown inputs stays private. */
-const directSources = (knownInputs: string) => `(NOT EXISTS (
+/** A cited symptom whose deletion started. A saved result with known inputs is
+ * left to its closing marker and the freshness checks, which stop new use. */
+const visibleDirectSummarySources = `(NOT EXISTS (
   SELECT 1 FROM symptom_summary_sources s
   JOIN legacy_symptom_deleted d ON s.record_kind = 'symptom_entry' AND d.id = s.record_id
   WHERE s.summary_id = r.id
-) OR ${knownInputs})`;
-export const visibleDirectSummarySources = directSources(`EXISTS (
+) OR EXISTS (
   SELECT 1 FROM symptom_summary_runs kept WHERE kept.id = r.id
     AND ${completeSummaryDeletion.replaceAll('result_json', 'kept.result_json')}
-)`);
+))`;
 
 const summarySymptomKey = (alias: string) =>
   localQueryTimestampKeyExpression(
@@ -46,9 +43,9 @@ export const visiblePeriodSummarySources = `NOT EXISTS (
   WHERE p.summary_id=r.id AND (${matchingSummarySymptomPeriod('h')})
 )`;
 
-/** The existing exact typed reviewed-memory ownership check; split solely so
- * the list writer can maintain denial-only metadata using the same rule. */
-export function reviewedMemoryFollowsSymptom(memory: string, symptom: string) {
+/** Whether a reviewed memory still rests on the symptom by its exact typed
+ * reference. */
+function reviewedMemoryFollowsSymptom(memory: string, symptom: string) {
   // json_each emits raw SQL text for JSON strings. A scalar string (even
   // one containing object-looking text) cannot witness a typed reference.
   const references = "'$.meta.provenance.sourceReferences'";
@@ -62,32 +59,18 @@ export function reviewedMemoryFollowsSymptom(memory: string, symptom: string) {
       AND (json_type(${object}, '$.kind') IS NOT 'text' OR trim(${kind}) = ''
         OR ${kind} = 'symptom_entry')))`;
 }
-function readReviewedSummarySources(memory: string) {
-  return `NOT EXISTS (
+const visibleReviewedSummarySources = `NOT EXISTS (
   SELECT 1 FROM symptom_summary_sources s JOIN agent_memory_records m ON m.id = s.record_id
-  JOIN json_each(${memory}, '$.meta.provenance.sourceIds') i
+  JOIN json_each(m.record_json, '$.meta.provenance.sourceIds') i
   JOIN legacy_symptom_deleted d ON d.id = i.value
   WHERE s.summary_id = r.id AND s.record_kind = 'reviewed_memory'
-    AND ${reviewedMemoryFollowsSymptom(memory, 'd.id')}
+    AND ${reviewedMemoryFollowsSymptom('m.record_json', 'd.id')}
 )`;
-}
 
-export const visibleReviewedSummarySources =
-  readReviewedSummarySources('m.record_json');
-/** Damaged historical memory cannot block an unrelated catalog writer. The
- * independent live read still decides visibility and never accepts its claims. */
-export const safeReviewedMemoryBody = (body: string) =>
-  `(CASE WHEN json_valid(${body}) THEN ${body} ELSE '{}' END)`;
-export const indexedReviewedSummarySources = readReviewedSummarySources(
-  safeReviewedMemoryBody('m.record_json'),
-);
-
-/** A pending deletion of a period's symptom or of a memory's source hides the
- * prose. A cited symptom keeps it for display; see visibleDirectSummarySources. */
+/** The rule for new use only: a pending deletion of a period's symptom or of a
+ * memory's source keeps the summary out of tools, history and reuse. Display
+ * never applies it, because the saved text outlives its sources. */
 export const visibleSummary = `${visibleDirectSummarySources} AND ${visibleReviewedSummarySources} AND ${visiblePeriodSummarySources}`;
-/** The same rule over the Recent index, whose rows already recorded whether
- * the inputs are known, so the page never reads a saved body. */
-export const visibleIndexedSummary = `${directSources('r.history_ok = 1')} AND ${visibleReviewedSummarySources} AND ${visiblePeriodSummarySources}`;
 
 /** Revalidate before writing so a completed model response cannot cross the fence. */
 export async function assertSummarySourceAvailable(
