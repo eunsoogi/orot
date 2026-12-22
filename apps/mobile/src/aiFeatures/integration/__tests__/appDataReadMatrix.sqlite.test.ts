@@ -3,6 +3,7 @@ import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { appDataReads } from '../../../conversationTools/appDataReads';
+import { generatedSaveDeclarations } from '../../../conversationTools/generatedSaveDeclarations';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { registeredLiveConversationTools } from '../../../voiceConversation/liveConversationToolPolicy';
 import { createDailyReportService } from '../dailyReportService';
@@ -22,7 +23,11 @@ import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSuppo
 test('inventory parity holds across text chat, Live v4, and Daily policy', async () => {
   const catalog = Object.values(appDataReads);
   expect(catalog).toHaveLength(9);
-  expect([...registeredLiveConversationTools]).toEqual(catalog);
+  // A call registers every shared read, then only the saves of stored originals.
+  expect([...registeredLiveConversationTools]).toEqual([
+    ...catalog,
+    ...generatedSaveDeclarations.map(({ name }) => name),
+  ]);
   expect(Object.keys(dailyReadPolicy).sort()).toEqual([...catalog].sort());
 
   const registry = new LocalEvidenceReferenceRegistry();
