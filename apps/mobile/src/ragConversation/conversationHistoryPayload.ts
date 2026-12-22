@@ -1,4 +1,5 @@
 import { hasConversationMemoryCommand } from '../manualHistory/conversationHistoryIntent';
+import type { RetainedConversationTask } from './conversationTaskState';
 import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationMessage } from './task';
 
@@ -74,4 +75,11 @@ export function retainedHistoryTurns(
       ? [{ question: message.content, id: answer.retainedTurnId }]
       : [];
   });
+}
+
+/** Call-end markers whose saved captions belong to this conversation's history. */
+export function savedCalls(cards: readonly RetainedConversationTask[] = []) {
+  return cards.flatMap(card =>
+    card.hasObservedVoiceCaptions ? [card.id] : [],
+  );
 }
