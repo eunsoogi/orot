@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isNarrowablePath } from './check-scope.mjs';
-import { readTraces, UNATTRIBUTED } from './policy-input-trace.mjs';
+import { readTraces } from './policy-input-trace.mjs';
 import {
   ALWAYS,
   CATALOGUE_PATH,
@@ -70,10 +71,6 @@ export function summarizeInputs(inputs) {
 /** Compare observed reads with declared inputs and propose a corrected row for every test. */
 export function auditInputs(tests, reads, catalogue) {
   const problems = [];
-  if (reads.has(UNATTRIBUTED)) {
-    const { always, inputs } = relevantInputs(reads.get(UNATTRIBUTED));
-    for (const input of always ? [always] : inputs) problems.push(`${UNATTRIBUTED}: ${input}`);
-  }
   const rows = tests.map((test) => {
     const observed = reads.get(test);
     if (!observed) {
@@ -101,40 +98,58 @@ export function formatRows(rows) {
     .join('\n');
 }
 
-async function main() {
-  const output = resolve(process.argv[2] ?? 'artifacts/policy-inputs');
-  const traces = join(output, 'traces');
-  mkdirSync(traces, { recursive: true });
-  const tests = listPolicyTests();
+/** Trace one test alone so that every process it starts belongs to it. */
+async function traceTest(test, directory) {
+  mkdirSync(directory, { recursive: true });
   // Kernel-level tracing also covers Git, shell, Ruby and other programs that tests start.
   const child = spawn(
     'strace',
     [
       ...['-f', '-ff', '-qq', '-y', '-s', '4096', '--seccomp-bpf'],
       ...['-e', 'trace=%file,%process,getdents64,fchdir', '-e', 'signal=none'],
-      ...['-o', join(traces, 'trace'), process.execPath, '--test', ...tests],
+      ...['-o', join(directory, 'trace'), process.execPath, '--test', test],
     ],
-    { cwd: ROOT, stdio: 'inherit' },
+    { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
   );
+  const output = [];
+  for (const stream of [child.stdout, child.stderr])
+    stream.on('data', (chunk) => output.push(chunk));
   const status = await new Promise((done, fail) => {
     child.on('error', fail);
     child.on('close', done);
   });
-  // Every traced process descends from the test runner, which therefore has the lowest ID.
-  const runner = Math.min(...readdirSync(traces).map((name) => Number(name.split('.').at(-1))));
-  const reads = readTraces(traces, ROOT, runner);
+  if (status !== 0) console.error(Buffer.concat(output).toString('utf8'));
+  return { status, reads: readTraces(directory, ROOT) };
+}
+
+async function main() {
+  const output = resolve(process.argv[2] ?? 'artifacts/policy-inputs');
+  const tests = listPolicyTests();
+  const reads = new Map();
+  const failed = [];
+  const queue = [...tests.entries()];
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [index, test] = next;
+      const result = await traceTest(test, join(output, 'traces', String(index)));
+      reads.set(test, result.reads);
+      if (result.status !== 0) failed.push(`${test}: exited with status ${result.status}`);
+    }
+  };
+  // The Node.js test runner uses the same number of concurrent files.
+  await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 1) }, worker));
   const catalogue = parseCatalogue(readFileSync(join(ROOT, CATALOGUE_PATH), 'utf8'));
   const { problems, rows } = auditInputs(tests, reads, catalogue);
   writeFileSync(join(output, 'observed-rows.md'), formatRows(rows) + '\n');
   writeFileSync(
     join(output, 'observed-inputs.json'),
     JSON.stringify(
-      Object.fromEntries([...reads].map(([test, value]) => [test, relevantInputs(value)])),
+      Object.fromEntries([...reads].sort().map(([test, value]) => [test, relevantInputs(value)])),
       null,
       1,
     ),
   );
-  if (status !== 0) problems.push(`Traced policy tests exited with status ${status}`);
+  problems.push(...failed);
   console.log(
     `Audited ${reads.size} of ${tests.length} policy tests; ${problems.length} problems.`,
   );

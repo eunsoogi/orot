@@ -53,17 +53,17 @@
 | `scripts/ci/tests/ios-auth-diagnostics-collection.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-auth-diagnostics-runner.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-automatic-start.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-browser-global-patches.test.mjs` | `apps/**` |
+| `scripts/ci/tests/ios-browser-global-patches.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-build-inventory.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-build-resolved-packages.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-build-warning-configuration.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/xcshareddata/xcschemes/OrotTests.xcscheme`, `apps/mobile/ios/OrotMobile/Info.plist` |
 | `scripts/ci/tests/ios-build-warning-gate.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-build-warning-signal.test.mjs` | `apps/mobile/package.yaml`, `packages/**` |
 | `scripts/ci/tests/ios-build-workflow-selection.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-bundle-warning-patches.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `packages/**` |
+| `scripts/ci/tests/ios-bundle-warning-patches.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj` |
 | `scripts/ci/tests/ios-candidate-dispatch.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-cocoapods-warning-disposition.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-codegen-empty-states.test.mjs` | `apps/**` |
+| `scripts/ci/tests/ios-codegen-empty-states.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-cohort-destination-checks.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-cache.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-config-inputs.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/src/calendar/**`, `apps/mobile/src/nutritionReference/foodSearchName.ts` |
@@ -74,7 +74,7 @@
 | `scripts/ci/tests/ios-core-viewport-profiles.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
 | `scripts/ci/tests/ios-dependency-patch-inputs.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-dependency-warning-repairs.test.mjs` | `apps/**` |
+| `scripts/ci/tests/ios-dependency-warning-repairs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-duo-rail-geometry.test.mjs` | `apps/mobile/ios/OrotUITests/NavigationGeometryReservedRegionMatcher.swift` |
 | `scripts/ci/tests/ios-e2e-concurrency.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-e2e-dispatch-policy.test.mjs` | `tools` |
@@ -100,7 +100,7 @@
 | `scripts/ci/tests/ios-generated-output-path-exclusion.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-health-cohort-budget.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-host-bootstrap.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-literature-action-reveal.test.mjs` | `apps/mobile/e2e/LiteratureSettingsProbe.tsx`, `apps/mobile/e2e/literatureVisualFixtures.ts`, `apps/mobile/ios/OrotUITests/**` |
+| `scripts/ci/tests/ios-literature-action-reveal.test.mjs` | `apps/mobile/e2e/LiteratureSettingsProbe.tsx`, `apps/mobile/e2e/literatureVisualFixtures.ts`, `apps/mobile/ios/OrotUITests/LiteratureActionGeometry.swift`, `apps/mobile/ios/OrotUITests/LiteratureActionReveal.swift`, `apps/mobile/ios/OrotUITests/LiteratureConsentUITestConditions.swift`, `apps/mobile/ios/OrotUITests/SummaryAndLiteratureUITests.swift` |
 | `scripts/ci/tests/ios-literature-ordinary-action.test.mjs` | `apps/mobile/ios/OrotUITests/SummaryAndLiteratureUITests.swift` |
 | `scripts/ci/tests/ios-literature-search-observation.test.mjs` | `apps/mobile/ios/OrotUITests/LiteratureConsentUITestConditions.swift`, `apps/mobile/ios/OrotUITests/SummaryAndLiteratureUITests.swift` |
 | `scripts/ci/tests/ios-navigation-current-route.test.mjs` | `apps/mobile/ios/OrotUITests/NavigationCurrentRouteObservation.swift` |
@@ -110,7 +110,7 @@
 | `scripts/ci/tests/ios-pinned-toolchain-policy.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `docs/development.md` |
 | `scripts/ci/tests/ios-plain-cohort-selection.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-pr-edit-payload.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-prebuilt-warning-patches.test.mjs` | `apps/**` |
+| `scripts/ci/tests/ios-prebuilt-warning-patches.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-product-input-digest.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-production-cache-save.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-production-cache.test.mjs` | `tools` |
@@ -133,7 +133,7 @@
 | `scripts/ci/tests/ios-ready-validation-evidence.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-recorded-phase.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-required-statuses.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-rnscreens-empty-state.test.mjs` | `apps/**` |
+| `scripts/ci/tests/ios-rnscreens-empty-state.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-rotation-control-selection.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-safe-area-mount-event.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-simulator-biometric-capabilities.test.mjs` | `tools` |
@@ -253,7 +253,7 @@
 | `scripts/ci/tests/openai-fixture-compilation-contract.test.mjs` | `apps/mobile/ios/OrotMobile/**`, `packages/provider-openai/Sources/OpenAIProvider/**` |
 | `scripts/ci/tests/physical-routing-diagnostic.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/Info.plist`, `apps/mobile/ios/OrotMobile/OrotMobile.entitlements`, `apps/mobile/ios/OrotMobile/OrotMobile.routing-diagnostic.entitlements` |
 | `scripts/ci/tests/pnpm-lockfile-cache-workflow.test.mjs` | `tools` |
-| `scripts/ci/tests/policy-input-audit.test.mjs` | `tools` |
+| `scripts/ci/tests/policy-input-audit.test.mjs` | `always` |
 | `scripts/ci/tests/policy-test-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/probe-ios-test-products.test.mjs` | `tools` |
 | `scripts/ci/tests/production-overview-saved-selectors.test.mjs` | `tools` |
@@ -307,14 +307,14 @@
 | `scripts/quality/tests/archive.test.mjs` | `tools` |
 | `scripts/quality/tests/inventory.test.mjs` | `tools` |
 | `scripts/quality/tests/lint-warning-gate.test.mjs` | `tools` |
-| `scripts/quality/tests/orot-design-adversarial-color.test.mjs` | `apps/**` |
-| `scripts/quality/tests/orot-design-adversarial-component.test.mjs` | `apps/**` |
-| `scripts/quality/tests/orot-design-adversarial-token.test.mjs` | `apps/**` |
-| `scripts/quality/tests/orot-design-color-rules.test.mjs` | `apps/**` |
-| `scripts/quality/tests/orot-design-component-rules.test.mjs` | `apps/**` |
+| `scripts/quality/tests/orot-design-adversarial-color.test.mjs` | `tools` |
+| `scripts/quality/tests/orot-design-adversarial-component.test.mjs` | `tools` |
+| `scripts/quality/tests/orot-design-adversarial-token.test.mjs` | `tools` |
+| `scripts/quality/tests/orot-design-color-rules.test.mjs` | `tools` |
+| `scripts/quality/tests/orot-design-component-rules.test.mjs` | `tools` |
 | `scripts/quality/tests/orot-design-scope.test.mjs` | `apps/eslint.config.cjs`, `apps/eslint.config.js`, `apps/eslint.config.mjs`, `apps/mobile/**`, `packages/**` |
-| `scripts/quality/tests/orot-design-style-context.test.mjs` | `apps/**` |
-| `scripts/quality/tests/orot-design-token-rules.test.mjs` | `apps/**` |
+| `scripts/quality/tests/orot-design-style-context.test.mjs` | `tools` |
+| `scripts/quality/tests/orot-design-token-rules.test.mjs` | `tools` |
 | `scripts/quality/tests/platform-partitions.test.mjs` | `always` |
 | `scripts/quality/tests/ui-copy-aliases.test.mjs` | `tools` |
 | `scripts/quality/tests/ui-copy-audit.test.mjs` | `always` |

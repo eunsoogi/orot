@@ -5,8 +5,6 @@ const NEW_PROCESS = /^(?:clone3?|v?fork)\(.*\) = (\d+)/;
 const PATH_CALL =
   /^([a-z0-9_]+)\((?:(?:AT_FDCWD|\d+)(?:<((?:[^>\\]|\\.)*)>)?, )?"((?:[^"\\]|\\.)*)"/;
 const RESULT = / = (-?\d+)(?:<((?:[^>\\]|\\.)*)>)?(?: ([A-Z]+)\b[^=]*)?$/;
-const TEST_ARGUMENT = /"([^"]*scripts\/(?:ci|release|quality)\/tests\/[^"/]+\.test\.mjs)"/g;
-export const UNATTRIBUTED = 'unattributed process';
 // These calls create or change files; their targets are outputs rather than inputs.
 const WRITES = /^(?:mkdir|mknod|unlink|rmdir|chmod|fchmodat|chown|fchownat|lchown|utime|truncate)/;
 
@@ -46,10 +44,6 @@ export function parseTraceLine(line, cwd) {
   const path = posix.resolve(base ? decodeTraceString(base) : cwd, decodeTraceString(text));
   const result = RESULT.exec(line);
   if (name === 'chdir') return result?.[1] === '0' ? { kind: 'cwd', path } : null;
-  if (name === 'execve') {
-    const tests = [...line.matchAll(TEST_ARGUMENT)].map((match) => match[1]);
-    return { kind: 'exec', paths: [path], test: tests.length === 1 ? tests[0] : null };
-  }
   if (/\bO_WRONLY\b/.test(line)) return null;
   // A directory's metadata only shows that it exists, unlike a listing of its entries.
   if (/\bst(?:x)?_mode=S_IFDIR\b/.test(line) || /\bO_DIRECTORY\b/.test(line))
@@ -59,50 +53,35 @@ export function parseTraceLine(line, cwd) {
   return { kind: 'read', paths: [path, ...opened] };
 }
 
-/**
- * Attribute every process's repository reads to the policy test that started it.
- * Failed lookups count as reads because adding that path would change the result.
- */
-export function readTraces(directory, root, runnerPid) {
+/** Combine the repository reads of every process that one policy test started. */
+export function readTraces(directory, root) {
   const files = new Map(
     readdirSync(directory).map((name) => [name.slice(name.lastIndexOf('.') + 1), name]),
   );
-  const reads = new Map();
-  const visited = new Set();
+  const reads = { files: new Set(), lists: new Set(), directories: new Set() };
   const relative = (path) =>
     path === root ? '.' : path.startsWith(`${root}/`) ? path.slice(root.length + 1) : null;
-  const pending = [{ pid: String(runnerPid), cwd: root, owner: null }];
-  const remaining = [...files.keys()];
+  // Process IDs grow, so the last entry is the first process of this test. A parent killed before
+  // its spawn call returns leaves a child without a recorded parent; it is still read here.
+  const remaining = [...files.keys()].sort((left, right) => right - left);
+  const pending = [];
   while (pending.length || remaining.length) {
-    // A parent killed before its spawn call returns leaves a process without a known test.
-    // Its reads stay visible under one shared owner instead of disappearing from the audit.
-    let { pid, cwd, owner } = pending.pop() ?? {
-      pid: remaining.pop(),
-      cwd: root,
-      owner: UNATTRIBUTED,
-    };
-    if (visited.has(pid)) continue;
-    visited.add(pid);
+    let { pid, cwd } = pending.pop() ?? { pid: remaining.pop(), cwd: root };
     if (!files.has(pid)) continue;
-    for (const line of readFileSync(join(directory, files.get(pid)), 'utf8').split('\n')) {
+    const lines = readFileSync(join(directory, files.get(pid)), 'utf8').split('\n');
+    files.delete(pid);
+    for (const line of lines) {
+      // The tracer prints the real directory for these calls, whatever the parent was doing.
+      const current = /\(AT_FDCWD<((?:[^>\\]|\\.)*)>/.exec(line)?.[1];
+      if (current) cwd = decodeTraceString(current);
       const event = parseTraceLine(line, cwd);
       if (!event) continue;
-      if (event.kind === 'process') {
-        pending.push({ pid: event.pid, cwd, owner });
-        continue;
+      if (event.kind === 'process') pending.push({ pid: event.pid, cwd });
+      else if (event.kind === 'cwd') cwd = event.path;
+      else {
+        const target = { list: 'lists', directory: 'directories' }[event.kind] ?? 'files';
+        for (const path of event.paths.map(relative)) if (path !== null) reads[target].add(path);
       }
-      if (event.kind === 'cwd') {
-        cwd = event.path;
-        continue;
-      }
-      if (event.kind === 'exec' && !owner && event.test)
-        owner = relative(posix.resolve(cwd, event.test));
-      if (!owner) continue;
-      if (!reads.has(owner))
-        reads.set(owner, { files: new Set(), lists: new Set(), directories: new Set() });
-      const target = { list: 'lists', directory: 'directories' }[event.kind] ?? 'files';
-      for (const path of event.paths.map(relative))
-        if (path !== null) reads.get(owner)[target].add(path);
     }
   }
   return reads;

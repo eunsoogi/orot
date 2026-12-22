@@ -9,12 +9,7 @@ import {
   relevantInputs,
   summarizeInputs,
 } from '../audit-policy-inputs.mjs';
-import {
-  decodeTraceString,
-  parseTraceLine,
-  readTraces,
-  UNATTRIBUTED,
-} from '../policy-input-trace.mjs';
+import { decodeTraceString, parseTraceLine, readTraces } from '../policy-input-trace.mjs';
 import { parseCatalogue } from '../policy-test-inputs.mjs';
 
 const root = '/work/orot';
@@ -59,34 +54,27 @@ test('system calls resolve against the calling directory and descriptors', () =>
   assert.equal(decodeTraceString('\\352\\260\\200 \\"a\\"'), '가 "a"');
 });
 
-test('reads by nested programs belong to the test that started them', () => {
+test('reads by every nested or orphaned program belong to the traced test', () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-policy-trace-'));
   const trace = (pid, lines) => writeFileSync(join(directory, `trace.${pid}`), lines.join('\n'));
   try {
-    trace(10, [
-      `execve("/bin/node", ["node", "--test", "${name}", "scripts/ci/tests/other.test.mjs"], 0x1) = 0`,
-      'openat(AT_FDCWD</work/orot>, "docs/runner.md", O_RDONLY) = 3</work/orot/docs/runner.md>',
-      'clone(child_stack=NULL, flags=CLONE_VFORK|SIGCHLD) = 11',
-    ]);
-    trace(11, [
-      `execve("/bin/node", ["node", "/work/orot/${name}"], 0x1) = 0`,
+    trace(9, [
+      `execve("/bin/node", ["node", "--test", "${name}"], 0x1) = 0`,
       'chdir("apps") = 0',
-      'vfork() = 12',
+      'vfork() = 10',
     ]);
-    trace(12, [
+    trace(10, [
       'execve("/bin/sh", ["sh", "-c", "cat mobile/a.ts"], 0x1) = 0',
-      'openat(AT_FDCWD</work/orot/apps>, "mobile/a.ts", O_RDONLY) = 3</work/orot/apps/mobile/a.ts>',
+      'access("mobile/a.ts", R_OK) = 0',
       'openat(AT_FDCWD</work/orot/apps>, "/etc/passwd", O_RDONLY) = 3</etc/passwd>',
     ]);
-    // The parent of this process never recorded its creation.
-    trace(99, ['openat(AT_FDCWD</work/orot>, "docs/orphan.md", O_RDONLY) = -1 ENOENT']);
-    const result = readTraces(directory, root, 10);
-    assert.deepEqual([...result.keys()], [name, UNATTRIBUTED]);
-    assert.ok(result.get(name).files.has('apps/mobile/a.ts'));
-    assert.ok(!result.get(name).files.has('docs/runner.md'));
-    assert.deepEqual([...result.get(UNATTRIBUTED).files], ['docs/orphan.md']);
-    const { problems } = auditInputs([], result, new Map());
-    assert.deepEqual(problems, [`${UNATTRIBUTED}: docs/orphan.md`]);
+    // The parent of this process was killed before it recorded the creation.
+    trace(99, [
+      'openat(AT_FDCWD</work/orot/docs>, "orphan.md", O_RDONLY) = -1 ENOENT',
+      'access("later.md", R_OK) = 0',
+    ]);
+    const { files } = readTraces(directory, root);
+    assert.deepEqual([...files].sort(), ['apps/mobile/a.ts', 'docs/later.md', 'docs/orphan.md']);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
