@@ -1,4 +1,5 @@
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { liveSaveDescriptors } from './liveSaveCatalog';
 import { liveConversationReadDeclarations } from './liveConversationReadDeclarations';
 import {
   liveStockHealthCatalog,
@@ -101,10 +102,11 @@ const readDescriptors: StockLiveToolDescriptor[] =
     },
   }));
 
-/** The common-tools-v4 catalog: health first, then the reads. */
+/** The common-tools-v4 catalog: health first, then the reads and the saves of
+ * a stored original. */
 export const liveConversationReadCatalog = createStockLiveToolCatalog(
   'canonical-conversation-reads-v4',
-  [liveStockHealthDescriptor, ...readDescriptors],
+  [liveStockHealthDescriptor, ...readDescriptors, ...liveSaveDescriptors],
 );
 
 const searchDescriptors = searchGatedLiveConversationTools.map(id => {
@@ -124,7 +126,12 @@ const searchDescriptors = searchGatedLiveConversationTools.map(id => {
 
 export const liveSearchCatalog = createStockLiveToolCatalog(
   'canonical-conversation-search-v5',
-  [liveStockHealthDescriptor, ...readDescriptors, ...searchDescriptors],
+  [
+    liveStockHealthDescriptor,
+    ...readDescriptors,
+    ...liveSaveDescriptors,
+    ...searchDescriptors,
+  ],
 );
 
 const catalogs = Object.freeze({

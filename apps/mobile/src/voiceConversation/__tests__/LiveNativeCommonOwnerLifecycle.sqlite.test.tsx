@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { AppState, NativeModules, Platform } from 'react-native';
 import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
-import { liveVoiceModelId as mockLiveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
+import '../testSupport/mockLiveCallSettings';
 import { openLiveAudioSettingsFixture } from '../testSupport/liveAudioSettingsFixture';
 import * as mockProtected from '../testSupport/liveResponsesProtectedFixture';
 import { LiveEntryWithStockVisibility } from '../testSupport/LiveEntryWithStockVisibility';
@@ -45,14 +45,6 @@ jest.mock('../../ragConversation/conversationExecutionNative', () => ({
     bridgeAvailable: true,
     protectedDataAvailable: mockProtection,
     subscribe: mockSubscribeProtection,
-  }),
-}));
-jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
-  loadLiveCallSettings: async () => ({
-    model: mockLiveVoiceModelId,
-    apiKey: 'synthetic-no-network-key',
-    credentialEpoch: 'c'.repeat(64),
-    preferences: { schema: 1, language: 'auto', voice: 'default' },
   }),
 }));
 jest.mock('../../aiFeatures/integration/localData', () => ({

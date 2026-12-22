@@ -5,6 +5,7 @@ import {
   conversationToolIds,
 } from '../../../conversationTools/conversationToolDeclarations';
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
+import { generatedSaveDeclaration } from '../../../conversationTools/generatedSaveDeclarations';
 import * as apple from '../../../providers/apple/nativeBridge';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
@@ -96,7 +97,9 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
       expect(offer.excluded).toContainEqual(
         expect.objectContaining({
           id: decl.id,
-          precondition: 'finalized-user-request',
+          precondition: generatedSaveDeclaration(decl.id)
+            ? 'generated-save-request'
+            : 'finalized-user-request',
           reason: 'request-lacks-target',
         }),
       );
