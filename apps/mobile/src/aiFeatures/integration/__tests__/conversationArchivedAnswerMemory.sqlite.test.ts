@@ -9,6 +9,7 @@ import type { ConversationSession } from '../../../ragConversation/conversationS
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { prepareConversationMutation } from '../prepareConversationMutation';
 import type { AiFeatureLocalData } from '../localData';
+import { currentModelOwner } from '../testSupport/currentModelOwner';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 const sessionId = 'owned-restored-conversation';
 const sourceId = 'latest-visible-ordinary';
@@ -50,7 +51,6 @@ async function actionSelection(
   observer: RagConversationObserver,
   data: Pick<AiFeatureLocalData, 'openConversationArtifactStorage'>,
   providerId = APPLE_PROVIDER_ID,
-  remoteProcessing = false,
   withProof = true,
 ) {
   const provider = { id: providerId, capabilities: { toolCalling: true } };
@@ -62,7 +62,7 @@ async function actionSelection(
       selected: {
         modelId,
         provider,
-        remoteProcessing,
+        remoteProcessing: providerId !== APPLE_PROVIDER_ID,
       },
       registry: { resolve: () => undefined },
       question,
@@ -80,13 +80,7 @@ async function actionSelection(
         ],
         expectedConversationModel: { providerId, modelId },
         templateProposalOwner: withProof
-          ? {
-              providerId,
-              modelId,
-              current: () => true,
-              recheck: async () => true,
-              watch: () => () => {},
-            }
+          ? currentModelOwner({ providerId, modelId })
           : undefined,
         ...observer,
       },
@@ -129,7 +123,6 @@ test.each([
       },
       data,
       APPLE_PROVIDER_ID,
-      false,
       mode !== 'missing native proof',
     );
     expect(execution.actions.some(tool => tool.id === toolId)).toBe(false);
@@ -213,12 +206,7 @@ test.each(
       );
       const data = { openConversationArtifactStorage: async () => storage };
       const observer = { archivedAnswerMemoryTarget, confirmHistorySave };
-      const action = await actionSelection(
-        observer,
-        data,
-        providerId,
-        providerId !== APPLE_PROVIDER_ID,
-      );
+      const action = await actionSelection(observer, data, providerId);
       try {
         const tool = action.execution.actions.find(item => item.id === toolId);
         if (!tool) throw new Error('Expected the local archived answer tool.');

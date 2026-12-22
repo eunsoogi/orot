@@ -12,6 +12,7 @@ import { saveConversationHealthHistory } from '../../../storage/conversationHeal
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createRagConversationService } from '../ragConversationService';
+import { currentModelOwner } from './currentModelOwner';
 import { apple, localData } from './featureServiceFixtures';
 import { healthContextFixture } from './healthContextPersistenceFixture';
 import { standingAuthoredRoutineGraphFixture } from './standingAuthoredRoutineGraphFixture';
@@ -167,12 +168,7 @@ export async function typedRemember(
       retentionSession: session,
       retentionRequestId: requestId,
       expectedConversationModel: { ...model, isCurrent: () => true },
-      templateProposalOwner: {
-        ...model,
-        current: () => true,
-        recheck: async () => true,
-        watch: () => () => {},
-      },
+      templateProposalOwner: currentModelOwner(model),
       confirmHistorySave: confirm,
     };
     const outcome = await sendRagMessage(

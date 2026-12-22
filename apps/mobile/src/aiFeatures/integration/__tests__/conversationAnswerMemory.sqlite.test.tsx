@@ -3,13 +3,15 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { mountVisibleAnswerReceiptFixture } from '../testSupport/mountVisibleAnswerReceiptFixture';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createRagConversationService } from '../ragConversationService';
-import { apple, localData } from '../testSupport/featureServiceFixtures';
+import { onDevice } from '../testSupport/conversationToolOfferRequests';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { conversationAnswerMemoryAction } from '../conversationAnswerMemoryAction';
 import { answerMemoryOutcome } from '../finishConversationWorkflow';
 import type { AiFeatureLocalData } from '../localData';
+import { currentModelOwner } from '../testSupport/currentModelOwner';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 
 const previous = {
@@ -187,17 +189,9 @@ test('a mounted composer renders only the selected local tool commit receipt', a
   };
   const authorize = jest.fn(async () => 'authorized' as const);
   const externalSearch = jest.fn();
-  const model = { providerId: apple.provider.id, modelId: apple.modelId };
+  const model = onDevice.selection;
   const send = createRagConversationService({
-    selectedAi: async () => ({
-      status: 'ready',
-      selection: { providerId: apple.provider.id, modelId: apple.modelId },
-      option: apple,
-      provider: apple.provider,
-      modelId: apple.modelId,
-      recipient: 'Synthetic device',
-      remoteProcessing: false,
-    }),
+    selectedAi: async () => onDevice,
     consent: { authorize },
     queryConsent: { authorize },
     externalEvidence: { search: externalSearch },
@@ -222,12 +216,7 @@ test('a mounted composer renders only the selected local tool commit receipt', a
         memoryCommand: true,
         suppressContextualOpening: true,
         expectedConversationModel: model,
-        templateProposalOwner: {
-          ...model,
-          current: () => true,
-          recheck: async () => true,
-          watch: () => () => {},
-        },
+        templateProposalOwner: currentModelOwner(model),
       }),
   });
   try {

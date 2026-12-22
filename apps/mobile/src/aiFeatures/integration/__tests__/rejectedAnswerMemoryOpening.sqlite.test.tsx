@@ -5,6 +5,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createRagConversationService } from '../ragConversationService';
 import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { currentModelOwner } from '../testSupport/currentModelOwner';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 import { mountVisibleAnswerReceiptFixture } from '../testSupport/mountVisibleAnswerReceiptFixture';
@@ -136,12 +137,7 @@ test.each(['apple', 'chatgpt'] as const)(
             memoryCommand: true,
             suppressContextualOpening: true,
             expectedConversationModel: model,
-            templateProposalOwner: {
-              ...model,
-              current: () => true,
-              recheck: async () => true,
-              watch: () => () => {},
-            },
+            templateProposalOwner: currentModelOwner(model),
           });
         },
       });
