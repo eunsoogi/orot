@@ -31,7 +31,7 @@ export const result = (inputSources: readonly SavedSummarySource[]) => ({
 export const session = { id: 'selected', version: 0 };
 
 export const generated = (
-  kind: 'generated_research' | 'generated_summary',
+  kind: 'generated_research' | 'generated_summary' | 'generated_conversation',
   id: string,
   type: string,
   saved: unknown,
@@ -115,11 +115,25 @@ export async function expectShown(opened: Opened) {
   expect(opened.unopened).not.toHaveBeenCalled();
 }
 
-/** Nothing of the research, or of what was built on it, is left. */
-export async function expectRemoved(opened: Opened) {
+/** The research is gone, and so is what `kept` does not name of the results
+ * that were built on it. */
+export async function expectRemoved(
+  opened: Opened,
+  kept: readonly ('report' | 'chat' | 'built-summary')[] = [],
+) {
   expect(await opened.research.readSaved(1)).toBeNull();
-  expect(await opened.conversation('report').catch(() => null)).toBeNull();
-  expect(await opened.records('built-summary')).toBe('not listed');
+  for (const id of ['report', 'chat'] as const) {
+    const answer = await opened.conversation(id).catch(() => null);
+    if (!kept.includes(id)) expect(answer).toBeNull();
+    else {
+      expect(answer).not.toBeNull();
+      expect(await opened.tapFirstSource(id)).toEqual({ status: 'missing' });
+    }
+  }
+  const summary = await opened.records('built-summary');
+  if (kept.includes('built-summary'))
+    expect(summary).toContain('Summary built on research');
+  else expect(summary).toBe('not listed');
   const { rows } = await opened.database.execute(
     "SELECT 1 FROM saved_report_source_edits WHERE report_kind = 'generated_research'",
   );
