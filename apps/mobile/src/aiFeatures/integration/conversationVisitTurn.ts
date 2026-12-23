@@ -130,7 +130,7 @@ export function createConversationVisitTurn(deps: {
       }
       const providerKind =
         'providerErrorCode' in result
-          ? providerFailureKind(result.providerErrorCode, 'report')
+          ? providerFailureKind(result.providerErrorCode)
           : undefined;
       const kind =
         providerKind ??
