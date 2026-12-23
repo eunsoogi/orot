@@ -5,6 +5,7 @@ import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
+import { conversationSourcesChanged } from '../../storage/continuationSourcesChanged';
 import { openConversationRecovery } from '../../storage/openConversationRecovery';
 import { runCommittedActionConversationWorkflow } from '../../ragConversation/runCommittedActionConversationWorkflow';
 import { readConversationColdCallIds } from '../../storage/optionalConversationColdCapture';
@@ -14,6 +15,7 @@ import {
   readColdRagCompletion,
 } from './coldRagCompletion';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
+import { createEvidenceRefusal } from './evidenceRefusal';
 import { runColdConversationWorkflow } from '../../ragConversation/runColdConversationWorkflow';
 import { conversationWorkflowOutcome } from '../../ragConversation/conversationWorkflowOutcome';
 import { conversationRunInvocation } from './conversationRunOptions';
@@ -116,10 +118,13 @@ export async function resumeColdRagConversation(input: {
     observer.onWorkflowPauseController(() => pause.requestPause());
     let possibilityAttempt: PossibilityAttempt | undefined;
     let explicitPossibilityChoice = false;
+    const evidenceRefusal = createEvidenceRefusal(factory.registry, () =>
+      conversationSourcesChanged(database, identity.requestId),
+    );
     const runInput = {
       database,
       descriptor,
-      options: factory.options,
+      options: evidenceRefusal.watch(factory.options),
       invocation: {
         ...conversationRunInvocation(
           observer,
@@ -216,6 +221,7 @@ export async function resumeColdRagConversation(input: {
         completion.localRetrievalFailed ||
         factory.bundle.localRetrievalFailed(),
       historyIsCurrent: factory.historyIsCurrent,
+      evidenceRefusal,
       reportIsCurrent: completion.reportReferences.length
         ? factory.historyIsCurrent
         : undefined,

@@ -17,7 +17,7 @@ import { getRagConversationCopy } from './copy';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
 import { OverviewComposerOmitsFooter } from './ConversationOverviewContent';
 import { conversationComposerDisabled } from './conversationComposerDisabled';
-import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import { composerSendWithReportBookmark } from './composerReportBookmarkSend';
 import type { ReportBookmarkVisibility } from './reportBookmarkOwnership';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type {

@@ -16,6 +16,7 @@ import {
   type ConversationFileReceipt,
 } from './conversationFileNativeModule';
 import type { ConversationFileRead } from './conversationFileReadValidation';
+import type { RagConversationFailureKind } from './outcome';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type {
   ConversationSender,
@@ -24,6 +25,7 @@ import type {
 
 export type ConversationFileTurnResult =
   | { readonly status: 'answer'; readonly text: string }
+  | { readonly status: 'failure'; readonly kind: RagConversationFailureKind }
   | {
       readonly status:
         | 'busy'
@@ -63,6 +65,7 @@ export async function runConversationFileTurn(input: {
   const owned = () => !signal.aborted && input.isCurrent();
   const current = () => owned() && permitted();
   let consumed = false;
+  let readCompleted = false;
   // A person's own stop stays silent. Losing the model or the consent is told
   // to them, and after the single-use read the file has to be chosen again.
   const interrupted = (): ConversationFileTurnResult => ({
@@ -129,6 +132,7 @@ export async function runConversationFileTurn(input: {
         result = extracted;
         return { status: 'unavailable' };
       }
+      readCompleted = true;
       const save = observer?.onRetentionCandidate;
       const answer = await input.send(
         draft.trim() ? submitted : t('ragConversation.file.readSelected'),
@@ -182,10 +186,18 @@ export async function runConversationFileTurn(input: {
           ? { status: 'answer', text: answer.answer }
           : answer.status === 'no_evidence' || answer.status === 'insufficient'
             ? { status: answer.status }
-            : { status: 'unavailable' };
+            : answer.status === 'failure'
+              ? answer.kind === 'cancelled'
+                ? { status: 'cancelled' }
+                : { status: 'failure', kind: answer.kind }
+              : { status: 'failure', kind: 'unavailable' };
       return answer;
     } catch (error) {
-      if (live()) result = { status: 'unavailable' };
+      // A successful read and a downstream answer failure have different recovery.
+      if (live())
+        result = readCompleted
+          ? { status: 'failure', kind: 'unavailable' }
+          : { status: 'unavailable' };
       throw error;
     } finally {
       storeSignal?.removeEventListener('abort', abort);

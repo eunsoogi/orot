@@ -158,7 +158,7 @@ test('the declared document input decides what is sent, not where the model runs
     turn.store.dispose();
   }));
 
-test('the same declared window ends an oversized file question the same way', () =>
+test('a rejected file question restores the draft and keeps each provider failure category', () =>
   withRecordings(async data => {
     const seen = [];
     for (const kind of fileTurnModels) {
@@ -173,9 +173,15 @@ test('the same declared window ends an oversized file question the same way', ()
       turn.store.dispose();
     }
     expect(seen[0]).toMatchObject({
-      result: { status: 'unavailable' },
+      result: { status: 'failure', kind: 'provider_context_limit' },
       draft: 'How many items are in the note?',
     });
-    expect(seen[1]).toEqual(seen[0]);
+    // Anthropic's stock adapter reports this synthetic HTTP invalid_request
+    // as configuration, not context_limit. Do not hide that distinction as
+    // a file acquisition failure just to make the provider result identical.
+    expect(seen[1]).toEqual({
+      ...seen[0],
+      result: { status: 'failure', kind: 'provider_configuration' },
+    });
     expect(seen[2]).toEqual(seen[0]);
   }));

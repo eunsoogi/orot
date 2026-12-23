@@ -30,5 +30,6 @@ export function lazyConversationContinuationStore(
     },
     paused: (checkpoint, reason) => ready().paused(checkpoint, reason),
     claim: signal => ready().claim(signal),
+    sourcesChanged: async () => (await store?.sourcesChanged?.()) ?? false,
   };
 }

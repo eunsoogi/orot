@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { ComposerInlineAction } from './ComposerInlineAction';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
 import { ConversationRecordingPicker } from './ConversationRecordingPicker';
-import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import { composerSendWithReportBookmark } from './composerReportBookmarkSend';
 import { useConversationFileAttachment } from './useConversationFileAttachment';
 import { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import type { ConversationScreenProps } from './ConversationScreenProps';

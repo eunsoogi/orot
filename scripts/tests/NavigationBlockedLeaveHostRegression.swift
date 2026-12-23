@@ -58,26 +58,65 @@ struct NavigationBlockedLeaveHostRegression {
         precondition(button.accessibilityTraits.contains(.notEnabled) == (state != .available), "\(name): VoiceOver state")
     }
 
+    /// The plain page colours, the same with the translucent indicator, and the opaque indicator of Reduce Transparency.
+    static func surfaces(in appearance: Host.Appearance) -> [(name: String, channels: [CGFloat])] {
+        let fill = NavigationGlassPalette.selectedRootTabBackground.resolvedColor(with: appearance.traits)
+        return appearance.backdrops.map { ("plain", Host.channels($0)) }
+            + appearance.backdrops.map { ("indicator", Host.painted(fill, on: $0)) }
+            + [("reduced transparency", Host.channels(UIColor.systemGray4.resolvedColor(with: appearance.traits)))]
+    }
+
     /// The selected tab is drawn on its indicator: a translucent fill, or an opaque grey with Reduce Transparency.
-    static func verifySelectedTab(_ button: UIButton, available: UIColor, _ name: String) {
+    /// The icon and the title are coloured separately, so each one is checked on every backdrop.
+    static func verifySelectedTab(_ button: UIButton, available: (icon: UIColor, title: UIColor?), _ name: String) {
+        let content = Host.content(of: button)
+        guard let title = content.title, let availableTitle = available.title else {
+            preconditionFailure("\(name): the title must be mounted")
+        }
+        let parts: [(String, UIColor, UIColor)] = [("icon", content.icon.tintColor, available.icon),
+                                                   ("title", title.textColor, availableTitle)]
         for appearance in Host.appearances {
-            let muted = Host.content(of: button).icon.tintColor.resolvedColor(with: appearance.traits)
-            let full = available.resolvedColor(with: appearance.traits)
-            precondition(abs(Host.hue(muted) - Host.hue(full)) < 0.01, "\(name), \(appearance.name): the hue must stay")
-            let fill = NavigationGlassPalette.selectedRootTabBackground.resolvedColor(with: appearance.traits)
-            let surfaces = appearance.backdrops.map { ("plain", Host.channels($0)) }
-                + appearance.backdrops.map { ("indicator", Host.painted(fill, on: $0)) }
-                + [("reduced transparency", Host.channels(UIColor.systemGray4.resolvedColor(with: appearance.traits)))]
-            for (surface, channels) in surfaces {
-                let backdrop = UIColor(red: channels[0], green: channels[1], blue: channels[2], alpha: 1)
-                let drawn = Host.painted(muted, on: backdrop)
-                let readable = Host.contrast(drawn, Host.channels(backdrop))
-                let distance = Host.colorDistance(drawn, Host.painted(full, on: backdrop))
-                let label = "\(name), \(appearance.name), \(surface) \(channels.prefix(3).map { Int(($0 * 255).rounded()) })"
-                print("\(label): readable=\(readable) distance=\(distance)")
-                // Dark keeps the plain muted colour, whose luminance difference verify already checks.
-                let distinct = distance >= 20 || appearance.traits.userInterfaceStyle == .dark
-                precondition(readable >= 3 && distinct, "\(label): readable=\(readable) distance=\(distance)")
+            let surfaces = Self.surfaces(in: appearance)
+            for (part, color, normal) in parts {
+                let muted = color.resolvedColor(with: appearance.traits)
+                let full = normal.resolvedColor(with: appearance.traits)
+                precondition(abs(Host.hue(muted) - Host.hue(full)) < 0.01, "\(name) \(part), \(appearance.name): the hue must stay")
+                for (surface, channels) in surfaces {
+                    let backdrop = UIColor(red: channels[0], green: channels[1], blue: channels[2], alpha: 1)
+                    let drawn = Host.painted(muted, on: backdrop)
+                    let readable = Host.contrast(drawn, Host.channels(backdrop))
+                    let distance = Host.colorDistance(drawn, Host.painted(full, on: backdrop))
+                    let label = "\(name) \(part), \(appearance.name), \(surface) \(channels.prefix(3).map { Int(($0 * 255).rounded()) })"
+                    print("\(label): readable=\(readable) distance=\(distance)")
+                    // Dark keeps the plain muted colour, whose luminance difference verify already checks.
+                    let distinct = distance >= 20 || appearance.traits.userInterfaceStyle == .dark
+                    precondition(readable >= 3 && distinct, "\(label): readable=\(readable) distance=\(distance)")
+                }
+            }
+        }
+    }
+
+    /// The dimmed and the ordinary selected tab are almost equally light with Increase Contrast and Reduce
+    /// Transparency, so without colour the other tabs show that leaving is blocked. Their luminance ratio must
+    /// not fall below these calculated values, rounded down, in the order of `surfaces(in:)`.
+    static let otherTabRatios = [2.46, 2.32, 2.11, 2.02, 1.80]
+
+    static func verifyOtherTab(_ button: UIButton, available: (icon: UIColor, title: UIColor?), _ name: String) {
+        let content = Host.content(of: button)
+        let parts: [(String, UIColor, UIColor)] = [("icon", content.icon.tintColor, available.icon),
+                                                   ("title", content.title!.textColor, available.title!)]
+        for appearance in Host.appearances where appearance.traits.userInterfaceStyle == .light && appearance.traits.accessibilityContrast == .high {
+            let surfaces = Self.surfaces(in: appearance)
+            precondition(surfaces.count == otherTabRatios.count, "\(name): every backdrop needs its value")
+            for (surface, lowest) in zip(surfaces, otherTabRatios) {
+                let backdrop = UIColor(red: surface.channels[0], green: surface.channels[1], blue: surface.channels[2], alpha: 1)
+                for (part, muted, full) in parts {
+                    let ratio = Host.contrast(Host.painted(muted.resolvedColor(with: appearance.traits), on: backdrop),
+                                              Host.painted(full.resolvedColor(with: appearance.traits), on: backdrop))
+                    let label = "\(name) \(part), \(appearance.name), \(surface.name) \(surface.channels.prefix(3).map { Int(($0 * 255).rounded()) })"
+                    print("\(label): dimmed to ordinary=\(ratio)")
+                    precondition(ratio >= lowest, "\(label): dimmed to ordinary=\(ratio), lowest=\(lowest)")
+                }
             }
         }
     }
@@ -135,7 +174,10 @@ struct NavigationBlockedLeaveHostRegression {
                 precondition(button.accessibilityTraits.contains(.selected) == (index == 2), "\(name): selected trait")
             }
             if state == .blocked {
-                verifySelectedTab(buttons[2], available: normal[2].icon, "\(name) selected tab")
+                verifySelectedTab(buttons[2], available: normal[2], "\(name) selected tab")
+                for index in buttons.indices where index != 2 {
+                    verifyOtherTab(buttons[index], available: normal[index], "\(name) other tab \(index)")
+                }
             }
             let current = buttons.map { $0.convert($0.bounds, to: bar) } + [indicator.frame]
             precondition(current == frames, "\(name): \(state) moved a tab from \(frames) to \(current)")

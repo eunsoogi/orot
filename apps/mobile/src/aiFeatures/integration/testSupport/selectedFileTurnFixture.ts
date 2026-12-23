@@ -13,6 +13,7 @@ import { createConversationSessions } from '../../../ragConversation/conversatio
 import type { ConversationSessionOptions } from '../../../ragConversation/conversationSessionTypes';
 import { currentConversationMessages } from '../../../ragConversation/currentConversationMessages';
 import { dispatchConversationFileSend } from '../../../ragConversation/dispatchConversationFileSend';
+import type { ConversationFileSections } from '../../../ragConversation/conversationFileTurnTypes';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
@@ -159,7 +160,10 @@ export function selectedFileTurn(
     removeFile: jest.fn(async () => null),
   };
   NativeModules.ConversationFilePickerModule = native;
-  const stage = (file: SyntheticFile, sections?: 'none') => {
+  const stage = (
+    file: SyntheticFile,
+    sections?: 'none' | ConversationFileSections,
+  ) => {
     const { receipt, base64, sections: text } = syntheticFiles[file];
     const { id: receiptId, mediaType, byteCount } = receipt;
     const row = {
@@ -167,7 +171,7 @@ export function selectedFileTurn(
       mediaType,
       byteCount,
       contentHash: 'sha256:' + 'a'.repeat(64),
-      ...(sections === 'none' ? {} : { sections: text }),
+      ...(sections === 'none' ? {} : { sections: sections ?? text }),
     };
     if (sections === 'none')
       native.consumeVerifiedLocalText.mockRejectedValue({
@@ -211,7 +215,7 @@ export function selectedFileTurn(
     ask(
       file: SyntheticFile,
       question = 'How many items are in the note?',
-      sections?: 'none',
+      sections?: 'none' | ConversationFileSections,
       target = store,
     ) {
       const receipt = stage(file, sections);

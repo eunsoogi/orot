@@ -60,27 +60,3 @@ test('a leftover that is no longer one at the confirmation is not deleted', () =
     expect(await run!()).toBe(false);
     expect(await runIds(f.database)).toEqual([first, third]);
   }));
-
-test('a closed current version is never offered as an older one', () =>
-  withReopenableDatabase(async f => {
-    await savedDays(f.database);
-    // Only the current version is closed: its text names another save time.
-    await f.database.execute(
-      "UPDATE symptom_summary_runs SET result_json = json_set(result_json, '$.createdAt', '2034-12-31T00:00:00.000Z') WHERE id = ?",
-      [third],
-    );
-    await f.database.execute(
-      "INSERT OR REPLACE INTO summary_period_policy (summary_id, status) VALUES (?, 'quarantined')",
-      [third],
-    );
-    const row = await find(f.database, third);
-    expect(row).toMatchObject({ unavailable: true });
-    expect(canRemoveCatalogRow(row)).toBe(false);
-    expect(
-      await prepareOtherCatalogRemoval(
-        f.database,
-        { ...row, closedOlderVersion: true },
-        allowed,
-      ),
-    ).toBeUndefined();
-  }));

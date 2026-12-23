@@ -11,6 +11,7 @@ import type { ConversationToolEvent } from '@orot/agent-runtime';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
+import { conversationSourcesChanged } from '../../storage/continuationSourcesChanged';
 import { openConversationRecovery } from '../../storage/openConversationRecovery';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
@@ -121,6 +122,8 @@ export function createColdConversationServices(
         ),
       };
     },
+    sourcesChanged: async (identity: ConversationContinuationIdentity) =>
+      conversationSourcesChanged(await openDatabase(), identity.requestId),
     async stop(identity: ConversationContinuationIdentity) {
       await createConversationArtifactStorage(
         await openDatabase(),

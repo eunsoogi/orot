@@ -24,7 +24,7 @@ export const savedMemoryKo = {
   'savedMemory.generatedReportHealthSummarySection':
     '건강 요약에서 보관한 부분',
   'savedMemory.generatedReportSectionUnverified':
-    '건강 요약에서 고른 부분이 기억에 보관됐는지 확인하지 못했어요. 외부로 전송하지 않았어요.',
+    '건강 요약에서 고른 부분이 기억에 보관됐는지 확인하지 못했어요.',
   'savedMemory.generatedReportHealthSummarySectionSaved':
     '건강 요약에서 고른 부분을 기억에 보관했어요.',
   'savedMemory.generatedReportSaved': '보고서 링크를 기억에 보관했어요.',
