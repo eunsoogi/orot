@@ -60,7 +60,6 @@ function completeSelectionReason(selection, reselect) {
   if (!reselect || selection.reason !== 'ci-tool-change') return selection.reason;
   try {
     const remaining = selection.paths.filter((path) => !isExcludedTool(path));
-    if (remaining.length === selection.paths.length) return selection.reason;
     const rest = remaining.length ? reselect(remaining) : null;
     return rest?.all ? rest.reason : null;
   } catch {
