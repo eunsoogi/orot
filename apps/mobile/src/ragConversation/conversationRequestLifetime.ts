@@ -7,6 +7,7 @@ import {
 } from './conversationContinuedWork';
 import { bindContinuedTextOwner } from './continuedTextOwner';
 import { registerConversationPause } from './conversationDeferredPause';
+import { keepConversationDecisionOpen } from './conversationOpenDecision';
 import { adoptConversationLifetimeLease } from './conversationLifetimeLeaseAdoption';
 import { takeWarmExecution } from './conversationWarmExecutionHandoff';
 import {
@@ -153,6 +154,8 @@ export function createConversationRequestLifetime(input: {
             entries,
             requestPause,
           ),
+        onDecisionKeptOpen: () =>
+          keepConversationDecisionOpen(owners.get(controller), entries, input),
         onWorkflowPaused: async (
           reason: ConversationCheckpointPauseReason = 'background-paused',
         ) =>

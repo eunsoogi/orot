@@ -16,16 +16,14 @@ export type BoundVisitQuestionsBookmark = Readonly<{
 }>;
 
 /** Capture a pre-send device-only Visit link admission and bind native
- * protected-data retirement so lock or backgrounding cancels pending saves. A
- * call keeps its question through an app switch and proves the foreground
- * itself, so only a lock retires the link there. */
+ * protected-data retirement so a lock cancels pending saves. Every save proves
+ * the foreground itself, so an app switch does not retire the link. */
 export function prepareSemanticVisitQuestionsBookmark(
   store: ConversationSessions,
   sessionId: number,
   lease: Readonly<{ id: string; version: number }>,
   visit: Readonly<{ artifactId: string; displayed: string }>,
   ownerCurrent: () => boolean,
-  keepThroughAppSwitch = false,
 ) {
   type DeviceModule =
     typeof import('../storage/ordinaryConversationMemoryDeviceOwner');
@@ -74,11 +72,7 @@ export function prepareSemanticVisitQuestionsBookmark(
         stopNative = undefined;
       };
       stopNative = native?.subscribe(event => {
-        if (
-          (event.kind === 'protectedData' && !event.available) ||
-          (event.kind === 'phase' && !keepThroughAppSwitch)
-        )
-          retire();
+        if (event.kind === 'protectedData' && !event.available) retire();
       });
       const bookmark: BoundVisitQuestionsBookmark = {
         ...visit,

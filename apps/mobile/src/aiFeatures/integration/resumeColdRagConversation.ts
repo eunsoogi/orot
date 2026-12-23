@@ -114,7 +114,7 @@ export async function resumeColdRagConversation(input: {
         : {}),
       signal,
     });
-    const pause = createMultiAgentPauseController();
+    const pause = createMultiAgentPauseController(observer.onDecisionKeptOpen);
     observer.onWorkflowPauseController(() => pause.requestPause());
     let possibilityAttempt: PossibilityAttempt | undefined;
     let explicitPossibilityChoice = false;
