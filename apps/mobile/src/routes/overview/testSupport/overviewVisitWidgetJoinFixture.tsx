@@ -1,15 +1,9 @@
 import { createAppointmentRepository } from '@orot/storage';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
-import { createConversationVisitTurn } from '../../../aiFeatures/integration/conversationVisitTurn';
-import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { loadSavedVisitQuestionState } from '../../../aiFeatures/integration/savedVisitQuestions';
-import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
 import { createAppointmentReminderRuntime } from '../../../appointmentReminders/AppointmentReminderContext';
-import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
+import { visitTurnPreparation } from './visitTurnPreparationFixture';
 import { theme } from '../../../nextVisitQuestions/testSupport/fixtures';
-import { createAppleSelectionOption } from '../../../providers/selection/options';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { ensureConversationArtifactSchema } from '../../../storage/conversationArtifactSchemaAdmission';
@@ -114,51 +108,7 @@ export async function openVisitWidgetJoinFixture() {
     release = r;
   });
   const row = f.prepared.appointment;
-  const registry = new LocalEvidenceReferenceRegistry();
-  const repository = createLocalHealthEvidenceRepository(db);
-  const option = createAppleSelectionOption('available');
-  const data = { ...localData([]).data, repository };
-  const loadSaved = (appointmentId: string) =>
-    loadSavedVisitQuestionState({
-      appointmentId,
-      records: f.records,
-      sourceReader: repository,
-      readHealthContext: f.read,
-      registry,
-    });
-  const register = jest.fn();
-  const run = createConversationVisitTurn({
-    loadLocalData: async () => data,
-    registry,
-    loadSaved,
-    registerSource: register,
-  });
-  const prepare: NonNullable<
-    ConversationScreenProps['prepareVisitQuestions']
-  > = (question, _history, signal, observer, context) =>
-    run({
-      question,
-      signal: signal!,
-      observer,
-      context,
-      resolveSelectedAi: async () => ({
-        status: 'ready',
-        provider: option.provider,
-        option,
-        modelId: option.modelId,
-        selection: {
-          providerId: option.provider.id,
-          modelId: option.modelId,
-        },
-        recipient: 'synthetic on-device',
-        remoteProcessing: false,
-      }),
-      confirmConsent: async () => false,
-    });
-  const services = {
-    resolveSource: registry.resolve.bind(registry),
-    registerVisitQuestionSource: register,
-  };
+  const { loadSaved, prepare, services } = visitTurnPreparation(f, db);
   const runtime = createAppointmentReminderRuntime(async () =>
     createAppointmentRepository(f.records, db),
   );

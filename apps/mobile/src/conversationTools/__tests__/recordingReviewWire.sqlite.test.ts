@@ -139,7 +139,7 @@ describe.each(['Apple page', 'Plan page', 'Apple recap'])('%s', route => {
       const expected = mode === 'valid' ? 2 : 1;
       if (route === 'Apple recap') {
         const input = recapInput();
-        const option = createAppleSelectionOption('available');
+        const option = createAppleSelectionOption('available', 4096);
         const selected = readySelection(
           { providerId: option.provider.id, modelId: option.modelId },
           [option],

@@ -71,7 +71,7 @@ export function featureSettingsRoute(realSelectionStore = false) {
               cancelSignIn: jest.fn(),
             },
             loadAppleOption: async () =>
-              createAppleSelectionOption('available'),
+              createAppleSelectionOption('available', 4096),
           },
         } as never
       }

@@ -73,7 +73,7 @@ async function openAppointmentRepository() {
 
 type ManualAppointmentInput = Parameters<AppointmentRepository['create']>[0];
 
-const selectedOption = createAppleSelectionOption('available');
+const selectedOption = createAppleSelectionOption('available', 4096);
 const selectionStore: ProviderSelectionStore = {
   load: async () => ({
     providerId: selectedOption.provider.id,
