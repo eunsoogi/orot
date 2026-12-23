@@ -37,7 +37,7 @@ export function analyzeMealPhotos(
   run: {
     readonly live: () => boolean;
     readonly consentValid: () => boolean;
-    readonly access: Pick<MealMenuAnalysisAccess, 'open'>;
+    readonly access?: Pick<MealMenuAnalysisAccess, 'open'>;
   },
   signal: AbortSignal,
   prepare: () => Promise<readonly string[] | null>,
@@ -47,7 +47,8 @@ export function analyzeMealPhotos(
     prepare,
     unprepared: { status: 'failed', reason: 'unavailable' },
     async admit() {
-      const live = () => !signal.aborted && run.live() && run.access.open();
+      const live = () =>
+        !signal.aborted && run.live() && run.access?.open() !== false;
       if (!live()) return { status: 'cancelled' };
       if (
         !run.consentValid() ||

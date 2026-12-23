@@ -133,7 +133,7 @@ test('a timeout after photos without food offers the search again', async () => 
   expect(screen.getByTestId('diet-menu-retry')).toBeTruthy();
 });
 
-test.each([undefined, 'on-device', 'private-cloud-compute'] as const)(
+test.each([undefined, 'on-device', 'remote'] as const)(
   'the consent names every photo and the split with one text for every model (%s)',
   async destination => {
     await render(

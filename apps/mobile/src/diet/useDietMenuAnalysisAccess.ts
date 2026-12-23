@@ -14,7 +14,7 @@ export function useDietMenuAnalysisAccess(onLeave: () => void) {
   const [protection] = useState(createNativeProtectedDataWitness);
   const [state] = useState(() =>
     createMealMenuAnalysisAccess({
-      away: () => AWAY.includes(AppState.currentState),
+      away: () => AWAY.includes(AppState.currentState ?? ''),
       background: () => AppState.currentState === 'background',
       readable: async () => (await protection?.readAvailability()) ?? null,
     }),
