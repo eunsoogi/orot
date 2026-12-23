@@ -165,6 +165,7 @@ async function runSelectedRecordingConversation(
       question,
       previousMessages: [],
       suppressA2UIPresentation: true,
+      selectedSource: true,
       loadCurrentEvidence: emptyConversationSnapshot,
       ...(evidence ? { selectedFileEvidence: evidence } : {}),
       rag: data.rag,
