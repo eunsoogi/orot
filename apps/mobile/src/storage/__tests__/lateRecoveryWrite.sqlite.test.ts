@@ -108,8 +108,11 @@ describe.each(Object.keys(writes))(
     test.each(Object.keys(states) as State[])(
       '%s',
       async state => {
-        const swept = await textLeftByDeletionAt(state, (database, type) =>
-          writes[name]!(database, type).catch(String),
+        const swept = await textLeftByDeletionAt(
+          state,
+          (database, type) => writes[name]!(database, type).catch(String),
+          // A preview that is already saved stays, as every saved result does.
+          { afterwards: false },
         );
         expect(swept).toMatchObject({ outcome: 'written', left: [] });
         expect(swept.deletions).toBeGreaterThan(10);

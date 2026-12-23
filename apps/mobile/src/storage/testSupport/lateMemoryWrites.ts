@@ -39,14 +39,20 @@ export type Flow = (
 const mostCalls = 1000;
 
 /** Delete the memory right before the k-th database call of a flow, for every
- * k, and once after its last call. The deletion is the one of the memory list, and no product check is
+ * k, and with `afterwards` once after its last call. The deletion is the one of the memory list, and no product check is
  * skipped. Returns the calls after which text stayed on the device: once the
  * request stopped, also when it only paused and the app stays open, or once the
  * app ended instead and started again. `outcomes` are the ends of the flows. */
 export async function textLeftByDeletionAt(
   state: State,
   flow: Flow,
-  typed: 'after the deletion' | 'as soon as possible' = 'after the deletion',
+  {
+    typed = 'after the deletion',
+    afterwards = true,
+  }: {
+    typed?: 'after the deletion' | 'as soon as possible';
+    afterwards?: boolean;
+  } = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'late-memory-write-'));
   const file = (name: string) => join(directory, `${name}.sqlite`);
@@ -154,7 +160,7 @@ export async function textLeftByDeletionAt(
     const left: number[] = [];
     const outcomes = new Set<string>();
     let deletions = 0;
-    for (let position = 1; position <= calls + 1; position++) {
+    for (let position = 1; position <= calls + Number(afterwards); position++) {
       const result = await run(position);
       if (result.deleted) deletions += 1;
       if (result.left) left.push(position);

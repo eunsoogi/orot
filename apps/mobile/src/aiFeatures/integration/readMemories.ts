@@ -39,7 +39,11 @@ export async function namingReadMemories<T>(
   try {
     return await capture();
   } catch (error) {
-    if (error instanceof Error) failures.set(error, read());
+    try {
+      if (error instanceof Error) failures.set(error, read());
+    } catch {
+      // The reason for the refusal matters more than the names.
+    }
     throw error;
   }
 }

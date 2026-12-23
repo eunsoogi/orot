@@ -14,7 +14,7 @@ test.each([
     const swept = await textLeftByDeletionAt(
       state,
       answerFromMemory('answer'),
-      'as soon as possible',
+      { typed: 'as soon as possible' },
     );
     expect(swept).toMatchObject({ outcome: 'result', left: [] });
     expect(swept.deletions).toBeGreaterThan(50);
