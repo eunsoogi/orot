@@ -149,5 +149,13 @@ export function rememberingModel(input: {
   const renewCall = () => {
     called = false;
   };
-  return { sendRagMessage, steps, offered, search, model, renewCall };
+  return {
+    sendRagMessage,
+    generate,
+    steps,
+    offered,
+    search,
+    model,
+    renewCall,
+  };
 }

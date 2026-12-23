@@ -98,10 +98,7 @@ test('deletes everything from Settings and shows it nowhere afterwards', async (
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const appointments = createAppointmentStore();
   const view = await render(
-    <App
-      loadAppointments={async () => appointments.repository}
-      loadRecordings={async () => []}
-    />,
+    <App loadAppointments={async () => appointments.repository} />,
   );
   const saved = async () =>
     (
