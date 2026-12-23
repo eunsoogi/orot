@@ -10,7 +10,7 @@ import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
-import { reportConversationException } from '../providers/conversationFailureDiagnostic';
+import { conversationRunFailure } from './conversationRunFailure';
 import { conversationInitialEvidence } from './conversationInitialEvidence';
 import { runContinuableConversationWorkflow } from './conversationWorkflowContinuation';
 import type {
@@ -235,16 +235,6 @@ export async function runRagConversationTurn(
       recovery?.finish(result.checkpoint.evidenceReferences, invocation.signal);
     return outcome;
   } catch (error) {
-    reportConversationException('conversation_run', error);
-    if (
-      invocation.signal?.aborted ||
-      (error instanceof Error && error.name === 'AbortError')
-    )
-      return { status: 'failure', kind: 'cancelled' };
-    providerDiagnostic('rag', stage, 'failed');
-    return {
-      status: 'failure',
-      kind: stage === 'data' ? 'retrieval_failed' : 'unavailable',
-    };
+    return conversationRunFailure(error, invocation.signal, stage);
   }
 }

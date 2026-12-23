@@ -1,7 +1,6 @@
 import { conversationHistorySources } from '../conversationHistorySources';
 import { ConversationHistoryFailure } from '../conversationHistoryFailure';
 import { ragConversationFailure } from '../ragConversationFailure';
-import { ContinuationSourcesChangedError } from '../../../storage/continuationSourcesChanged';
 import { providerDiagnostic } from '../../../providers/diagnostics';
 
 jest.mock('../../../providers/diagnostics', () => ({
@@ -111,14 +110,3 @@ test.each(['selection', 'workflow'] as const)(
     });
   },
 );
-
-// Only changed records get the text for changed records. Other refusals keep the general one.
-test.each([
-  [new ContinuationSourcesChangedError(), 'stale_evidence'],
-  [new Error('Workflow checkpoint changed.'), 'unavailable'],
-  [new Error('Original continuation owner unavailable.'), 'unavailable'],
-])('maps a refused continuation (%s) to %s', (error, kind) => {
-  expect(
-    ragConversationFailure(error, new AbortController().signal, 'workflow'),
-  ).toEqual({ status: 'failure', kind });
-});

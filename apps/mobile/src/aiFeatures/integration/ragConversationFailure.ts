@@ -2,7 +2,6 @@ import { reportConversationException } from '../../providers/conversationFailure
 import { reportConversationPreparationFailure } from './conversationHistoryFailure';
 import type { RagConversationOutcome } from '../../ragConversation/service';
 import { providerFailureKind } from '../../ragConversation/outcome';
-import { ContinuationSourcesChangedError } from '../../storage/continuationSourcesChanged';
 import { AiProviderSelectionError } from './provider';
 
 /** Preserve the failed boundary without exposing provider error details. */
@@ -16,8 +15,6 @@ export function ragConversationFailure(
   else reportConversationException('conversation_dispatch', error);
   if (signal.aborted || (error instanceof Error && error.name === 'AbortError'))
     return { status: 'failure', kind: 'cancelled' };
-  if (error instanceof ContinuationSourcesChangedError)
-    return { status: 'failure', kind: 'stale_evidence' };
   if (error instanceof AiProviderSelectionError)
     return {
       status: 'failure',
