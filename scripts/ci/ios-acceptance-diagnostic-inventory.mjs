@@ -8,8 +8,6 @@ export const compactLiveVoiceSpeechDiagnostic =
 
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
-  // The pinned native stack keeps the whole screen height while keyboard frames resize it through fractions of a point.
-  'OrotIntegrationTests/NavigationStackResizeIntegrationTests/testRepeatedKeyboardResizesKeepTheVisibleScreenAsTallAsTheStack',
   // Direct HealthKit selectors require an explicitly allocated empty medication catalog.
   'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationDoseChangesPreserveCursor',
   'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationSnapshotCompletes',
