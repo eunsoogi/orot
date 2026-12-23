@@ -32,14 +32,18 @@ Before, measured on 600 workflow runs from 2026-12-22T17:22Z to 2026-12-23T04:52
 | Selected a compile | 41 | 36.1 / 119.8 min |
 | Selected no compile | 24 | 14.4 / 19.6 min |
 
-After, by replaying the 76 recorded pull request selections (56 distinct commits) with the new rules on each commit's own tree:
+After, by replaying the 56 recorded pull request runs (56 distinct commits) with the new rules on each commit's own tree. Reruns repeated the Mac jobs of some runs, so these runs hold 76 compile jobs.
 
 | Selection | Before | After |
 | --- | ---: | ---: |
-| iOS compile | 76 | 49 |
-| Swift host regressions | 74 | 45 |
+| iOS compile, runs | 56 | 40 |
+| iOS compile, jobs including reruns | 76 | 49 |
+| Swift host regressions, runs | 54 | 36 |
+| Swift host regressions, jobs including reruns | 74 | 45 |
 
-The 27 dropped compiles come from 16 commits. In 13 of the 27 the change selected only review lists or policy tests that the compile job never loads, in 8 only sources of one test target, and in 6 both. A separate check with `plutil` found none of the dropped iOS paths in the app target, and no replayed commit lost its compile while an app input had changed. No recorded selection gained a compile.
+One commit was stacked on another pull request and is counted with the paths its own run compared. Compared with `main` instead, it also selects the host, which gives 37 runs and 46 jobs.
+
+The 27 dropped compile jobs come from 16 commits. In 13 of the 27 the change selected only review lists or policy tests that the compile job never loads, in 8 only sources of one test target, and in 6 both. A separate check with `plutil` found none of the dropped iOS paths in the app target, and no replayed commit lost its compile while an app input had changed. No recorded run gained a compile, and no replayed tree had a tool reference that could not be followed.
 
 The dropped compile jobs had used 81 Mac minutes across the 12 that were assigned a runner, with a queue median of 19.7 minutes and p90 of 33.5. The times after the change are not measured yet. A commit that no longer selects a compile should finish close to the 14.4 minute median above. That is an estimate, because those commits also differ in other ways, and it does not cover the shorter queue that the remaining jobs may see. Compare at least 40 later pull request commits before claiming a speedup.
 

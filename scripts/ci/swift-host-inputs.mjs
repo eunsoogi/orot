@@ -1,6 +1,8 @@
 import { basename } from 'node:path';
 import { isToolInput, toolClosure } from './ci-tool-closure.mjs';
+import { moduleReferences } from './module-references.mjs';
 import { scriptPhaseClosure } from './script-closure.mjs';
+import { preloadReferences, workflowReferences } from './workflow-references.mjs';
 import { testTargetSources } from './xcode-test-target-sources.mjs';
 
 const WORKFLOW = '.github/workflows/unit-test.yml';
@@ -64,11 +66,15 @@ export function swiftHostInputs(files) {
     .filter((path) => path.startsWith(HOST_TESTS))
     .map((path) => files.readFile(path));
   const job = hostJob(files.readFile(WORKFLOW));
-  const tools = toolClosure(files, [RUNNER], [job, ...texts]);
+  const tools = toolClosure(files, [RUNNER], { texts: [job, ...texts] });
+  tools.unresolved.push(...workflowReferences(job).unresolved, ...preloadReferences(job));
   if (tools.unresolved.length || texts.some((text) => UNBOUNDED_READ.test(text)))
     throw new Error('Swift host reads cannot be bounded');
-  for (const path of [...DECISION, ...scriptPhaseClosure(files, DECISION.slice(1))])
+  for (const path of [...DECISION, ...scriptPhaseClosure(files, DECISION.slice(1))]) {
+    if (moduleReferences(files.readFile(path)).unresolved.length)
+      throw new Error('Swift host decision cannot be followed');
     tools.paths.add(path);
+  }
   const mentioned = mentionedSwiftFiles(texts);
   const unread = new Set(
     [...testTargetSources(files, PROJECT, SCHEME)].filter(

@@ -67,6 +67,8 @@ test('reads that cannot be bounded keep the whole trees', () => {
     'node "scripts/ci/$tool.mjs"',
   ])
     assert.throws(() => inputsWith(RUNNER, added), /cannot be bounded/, added);
+  const decision = 'scripts/ci/swift-host-recovery.mjs';
+  assert.throws(() => inputsWith(decision, 'await import(name);'), /cannot be followed/);
   assert.throws(() =>
     swiftHostInputs({ ...checkout, readFile: (path) => (path.endsWith('.yml') ? '' : 'x') }),
   );
@@ -87,6 +89,14 @@ test('a tool change selects the host only for tools it reaches or files the tool
   assert.equal(reason(tool, 'apps/mobile/ios/OrotMobile/AppDelegate.swift'), 'host-input');
   assert.equal(reason(tool, 'pnpm-lock.yaml'), 'shared-dependency-change');
   assert.equal(reason(tool, '.github/unknown.yml'), 'unknown-github-configuration');
+  // Paths are classified in order, so only a file sorted after the tool is hidden by it.
+  for (const [action, hidden] of [
+    [tool, 'vendor/patches/example.patch'],
+    ['.github/actions/ios-native-toolchain/action.yml', 'pnpm-lock.yaml'],
+  ]) {
+    assert.notEqual(selectChecksForPaths([action, hidden]).reason, 'shared-dependency-change');
+    assert.equal(reason(action, hidden), 'shared-dependency-change');
+  }
   // Without a second selection, or when it fails, a complete selection keeps running the host.
   const selection = selectChecksForPaths([tool, 'docs/guide.md']);
   assert.equal(

@@ -13,8 +13,10 @@ const RESOLVE_SUFFIXES = [
   '/index.js',
 ];
 // Runtime imports only: `import type` and `export type` are erased before Node runs a module.
-export const RELATIVE_IMPORT =
-  /(?:\bimport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bexport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
+const IMPORT =
+  /(?:\bimport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bexport\s*(?!type\b)[^'"();]*?\bfrom\s*|\b(?:import|require(?:\s*\.\s*resolve)?)\s*\(\s*|\bimport\s+)/;
+export const RELATIVE_IMPORT = new RegExp(IMPORT.source + /['"](\.{1,2}\/[^'"]+)['"]/.source, 'g');
+export const PACKAGE_IMPORT = new RegExp(IMPORT.source + /['"]([^.'"][^'"]*)['"]/.source, 'g');
 // Scripts name the repository files they read or run, such as hashed build inputs or a Node entry.
 const REPOSITORY_PATH =
   /(?:^|[\s'"`/=(])((?:apps|packages|scripts|vendor)\/[\w@.+-]+(?:\/[\w@.+-]+)*\.[A-Za-z]+)(?=$|[\s'"`)\],;])/gm;

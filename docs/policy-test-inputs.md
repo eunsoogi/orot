@@ -72,6 +72,7 @@
 | `scripts/ci/tests/ios-compile-selection-cli.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-shared-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-tool-closure.test.mjs` | `always` |
+| `scripts/ci/tests/ios-compile-tool-references.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile.test.mjs` | `always` |
 | `scripts/ci/tests/ios-core-viewport-profiles.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |

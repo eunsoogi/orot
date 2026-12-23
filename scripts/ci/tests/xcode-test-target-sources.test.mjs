@@ -52,6 +52,14 @@ test('a test source that also joins or moves to the app target is not proven', (
   );
 });
 
+test('a test source that a target copies instead of compiling is not proven', () => {
+  const copied = projectText(SOURCES).replace(
+    'SUITests = {isa = PBXSourcesBuildPhase',
+    'SUITests = {isa = PBXResourcesBuildPhase',
+  );
+  assert.deepEqual(proven({ extra: { [PROJECT]: copied } }), PROVEN.slice(1));
+});
+
 test('a folder that the app uses keeps every file below it', () => {
   assert.deepEqual(proven({ sources: { ...SOURCES, UITests: ['App'] } }), PROVEN.slice(1));
 });

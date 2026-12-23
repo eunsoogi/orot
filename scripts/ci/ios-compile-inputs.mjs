@@ -45,6 +45,13 @@ export function scriptPhaseInputs(projectText) {
   return inputs;
 }
 
+/** The shell text of the project's script phases. */
+function scriptPhaseCommands(projectText) {
+  return [...projectText.matchAll(/\bshellScript = ("(?:[^"\\]|\\[\s\S])*"|\w+);/g)].map(
+    ([, text]) => (text.startsWith('"') ? JSON.parse(text) : text),
+  );
+}
+
 /** Sources directories of local Swift packages linked into the app Xcode project. */
 export function localSwiftPackageSourcePrefixes(projectText) {
   const projectDir = dirname(dirname(PROJECT_FILE));
@@ -76,7 +83,10 @@ export function compileInputsFrom(files) {
   const scriptInputs = scriptPhaseClosure(files, phases);
   for (const spec of codegen.specs) scriptInputs.add(spec);
   // The compile job, its actions, the Podfile and the project's script phases start everything else.
-  const tools = toolClosure(files, [IOS_COMPILE_WORKFLOW, PODFILE, ...phases], [projectText]);
+  const tools = toolClosure(files, [IOS_COMPILE_WORKFLOW, PODFILE, ...phases], {
+    texts: [projectText],
+    shellTexts: scriptPhaseCommands(projectText),
+  });
   return {
     scriptInputs,
     codegenDirectory: codegen.directory,
