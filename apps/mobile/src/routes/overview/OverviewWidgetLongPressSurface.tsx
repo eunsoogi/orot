@@ -89,7 +89,11 @@ export function OverviewWidgetLongPressSurface({
         }}
       >
         <ChartPointerPressAllowed.Provider value={allowChartPress}>
-          {children}
+          {/* React Native mounts a replaced middle child of a legacy native view
+              only when that view itself updates later. Without this one stable
+              native child, flattened card rows become its direct children and a
+              value that arrives after loading stays blank. */}
+          <View collapsable={false}>{children}</View>
         </ChartPointerPressAllowed.Provider>
       </NativeSurface>
     </View>
