@@ -70,13 +70,35 @@ export function checkoutComplete(root = ROOT) {
   );
 }
 
+// The check policy selects everything for these path kinds without looking at the other paths.
+const TOOL_REASONS = new Set(['ci-tool-change', 'local-action-change']);
+
+/** Return why a complete selection still needs the host, or null when only tools that the host does not
+ * reach caused it. The remaining paths are selected again, so a dependency or an unknown file that the
+ * tool change hid keeps its own reason. */
+function completeSelectionReason(selection, reselect) {
+  if (!reselect || !TOOL_REASONS.has(selection.reason) || !selection.paths.length)
+    return selection.reason;
+  try {
+    const others = selection.paths.filter(
+      (path) => !toolRoots.some((root) => path.startsWith(root)),
+    );
+    const remaining = others.length ? reselect(others) : null;
+    return remaining?.all ? remaining.reason : null;
+  } catch {
+    return selection.reason;
+  }
+}
+
 /** Decide whether Swift host regressions may be skipped.
- * Honors OROT_FORCE_SWIFT_HOST as an immediate rollback switch, fails closed on selection.all or empty diffs,
- * and returns 'unchanged' only when every changed path falls outside host inputs and complete() passes.
+ * Honors OROT_FORCE_SWIFT_HOST as an immediate rollback switch and fails closed on empty diffs and on
+ * complete selections, except the unreached tools above. Returns 'unchanged' only when every changed
+ * path falls outside host inputs and complete() passes.
  */
-export function hostReason(selection, force, complete = checkoutComplete) {
+export function hostReason(selection, force, complete = checkoutComplete, reselect = null) {
   if (force) return 'forced';
-  if (selection.all || !selection.paths.length) return selection.reason;
+  const required = selection.all ? completeSelectionReason(selection, reselect) : null;
+  if (required || !selection.paths.length) return required ?? selection.reason;
   if (selection.paths.some((path) => isHostInput(path))) return 'host-input';
   try {
     if (complete()) return 'unchanged';
@@ -91,9 +113,9 @@ export function hostReason(selection, force, complete = checkoutComplete) {
  */
 export async function resolveHostDecision(
   selection,
-  { force = false, complete = checkoutComplete, checkRecovery = null } = {},
+  { force = false, complete = checkoutComplete, checkRecovery = null, reselect = null } = {},
 ) {
-  const reason = hostReason(selection, force, complete);
+  const reason = hostReason(selection, force, complete, reselect);
   if (reason !== 'unchanged') return { run: true, reason };
   if (!checkRecovery) return { run: false, reason: 'unchanged' };
   try {

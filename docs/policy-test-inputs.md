@@ -310,7 +310,7 @@
 | `scripts/ci/tests/standard-adapter-registration.test.mjs` | `tools` |
 | `scripts/ci/tests/state-persistence-test-phases.test.mjs` | `tools` |
 | `scripts/ci/tests/swift-host-inputs.test.mjs` | `always` |
-| `scripts/ci/tests/swift-host-main-history.test.mjs` | `tools` |
+| `scripts/ci/tests/swift-host-main-history.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-recovery.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-selection.test.mjs` | `always` |
 | `scripts/ci/tests/transcription-profile-routing.test.mjs` | `tools` |

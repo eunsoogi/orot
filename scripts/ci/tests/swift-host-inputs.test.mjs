@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkoutFiles } from '../repository-files.mjs';
 import { swiftHostInputs } from '../swift-host-inputs.mjs';
-import { isHostInput } from '../swift-host-selection.mjs';
+import { selectChecksForPaths } from '../changed-paths-select.mjs';
+import { hostReason, isHostInput } from '../swift-host-selection.mjs';
 import { PROJECT } from './fixtures/xcode-project.mjs';
 
 const checkout = checkoutFiles('.');
@@ -71,4 +72,32 @@ test('reads that cannot be bounded keep the whole trees', () => {
   );
   for (const path of [UNREAD, PROJECT, 'scripts/ci/ios-test-inventory.mjs'])
     assert.equal(isHostInput(path, null), true, path);
+});
+
+test('a tool change selects the host only for tools it reaches or files the tool change hid', () => {
+  const reason = (...paths) =>
+    hostReason(selectChecksForPaths(paths), false, () => true, selectChecksForPaths);
+  const tool = 'scripts/ci/ios-test-inventory.mjs';
+  assert.equal(selectChecksForPaths([tool]).reason, 'ci-tool-change');
+  assert.equal(reason(tool), 'unchanged');
+  assert.equal(reason(tool, UNREAD, 'docs/guide.md'), 'unchanged');
+  assert.equal(reason('.github/actions/ios-native-toolchain/action.yml'), 'unchanged');
+  assert.equal(reason(tool, 'scripts/ci/run-command.sh'), 'host-input');
+  assert.equal(reason('.github/actions/ios-host-bootstrap/action.yml'), 'host-input');
+  assert.equal(reason(tool, 'apps/mobile/ios/OrotMobile/AppDelegate.swift'), 'host-input');
+  assert.equal(reason(tool, 'pnpm-lock.yaml'), 'shared-dependency-change');
+  assert.equal(reason(tool, '.github/unknown.yml'), 'unknown-github-configuration');
+  // Without a second selection, or when it fails, a complete selection keeps running the host.
+  const selection = selectChecksForPaths([tool, 'docs/guide.md']);
+  assert.equal(
+    hostReason(selection, false, () => true),
+    'ci-tool-change',
+  );
+  const failing = () => {
+    throw new Error('unavailable');
+  };
+  assert.equal(
+    hostReason(selection, false, () => true, failing),
+    'ci-tool-change',
+  );
 });

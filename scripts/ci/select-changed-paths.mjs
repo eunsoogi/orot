@@ -92,7 +92,11 @@ async function main() {
       process.env.GITHUB_ACTIONS === 'true' || process.env.SWIFT_HOST_RECOVERY_CHECK === 'true'
         ? () => checkMainHostRecovery({ env: process.env })
         : null;
-    const decision = await resolveHostDecision(selection, { force, checkRecovery });
+    const decision = await resolveHostDecision(selection, {
+      force,
+      checkRecovery,
+      reselect: selectChecksForPaths,
+    });
     const details = decision.recovery?.failedRunId
       ? ` failed_run=${decision.recovery.failedRunId} failed_sha=${decision.recovery.failedSha}`
       : '';
