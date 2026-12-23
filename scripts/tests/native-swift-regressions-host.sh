@@ -76,14 +76,6 @@ xcrun swiftc -parse-as-library "$memory_sources/SavedMemoryShareAccess.swift" \
   -o "$orot_host_root/memory-access"
 "$orot_host_root/memory-access"
 
-# Recording export copies with the shared protected-file guard: on a host that cannot
-# create or read protected files those cases are skipped with a reason; the rest still run.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
-
-# Recording backup eligibility: a recording excluded moments earlier reads as included,
-# in this process and in a second one, once the recording store returns. Same skip guard.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
-
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")
 xcrun swiftc "$orot_host_root/ContinuedWork.swift" \
@@ -130,9 +122,6 @@ xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
   "$repository_root/scripts/tests/MaterialSwipeArtworkHostRegression.m" \
   -o "$orot_host_root/material-swipe-artwork"
 "$orot_host_root/material-swipe-artwork"
-
-# Shipping navigation action tone, page-icon shape and disabled appearance through Mac Catalyst.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
 
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -240,6 +229,9 @@ xcrun swiftc -parse-as-library \
   "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \
   -o "$orot_host_root/http-event-stream"
 "$orot_host_root/http-event-stream"
+
+# The checks that have a script of their own. Add a new *-host.sh there.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/standalone-host-checks.sh"
 
 # FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \

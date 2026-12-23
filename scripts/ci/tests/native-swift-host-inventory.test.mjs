@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { workflow } from './fixtures/ios-workflow.mjs';
 import { iosTestInventory } from '../ios-test-inventory.mjs';
 
-test('host regressions retain every migrated test outside the iOS inventory', () => {
+const standaloneList = 'scripts/tests/standalone-host-checks.sh';
+
+/** The Mac job runner together with the list of standalone checks that it starts. */
+function hostRunner() {
   const runner = readFileSync('scripts/tests/native-swift-regressions-host.sh', 'utf8');
+  assert.ok(runner.includes(`\nTMPDIR="$orot_host_root" "$repository_root/${standaloneList}"\n`));
+  return runner + readFileSync(standaloneList, 'utf8');
+}
+
+test('host regressions retain every migrated test outside the iOS inventory', () => {
+  const runner = hostRunner();
   const candidates = {
     MedicationDoseCursorTests: [
       'testCatalogShrinkageAndEmptyVisibilityRetainDeletionScope',
@@ -100,6 +109,8 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
     );
   }
   assert.deepEqual(unitWorkflow.permissions, { contents: 'read' });
+  // The Keychain and SQLCipher checks compile installed and patched packages.
+  assert.ok(host.steps.some((step) => step.uses === './.github/actions/ios-host-dependencies'));
   const commands = host.steps.filter((step) => step.run).map((step) => step.run);
   assert.deepEqual(commands, [
     'swift scripts/tests/host-file-protection-capability.swift',
@@ -151,6 +162,39 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
       assert.ok(!inventory.includes(`OrotIntegrationTests/${suite}/${method}`));
     }
   }
+});
+
+/** Names of the host checks that a runner script starts. A mention in a comment does not count. */
+function startedHostChecks(runner) {
+  const commands = runner.replace(/^\s*#.*$/gm, '').replaceAll('\\\n', ' ');
+  return [
+    ...commands.matchAll(
+      /^\s*(?:\w+="[^\n]*?"\s+)*"\$repository_root\/scripts\/tests\/([\w-]+-host\.sh)"\s*$/gm,
+    ),
+  ].map((match) => match[1]);
+}
+
+test('the Mac job starts every host check, so none can exist without running', () => {
+  const existing = readdirSync('scripts/tests').filter(
+    (file) => file.endsWith('-host.sh') && file !== 'native-swift-regressions-host.sh',
+  );
+  assert.deepEqual(startedHostChecks(hostRunner()).toSorted(), existing.toSorted());
+});
+
+test('a host check that is only mentioned, disabled or excused does not count as started', () => {
+  const line = (rest) => `${rest}\n`;
+  const check = '"$repository_root/scripts/tests/example-host.sh"';
+  assert.deepEqual(startedHostChecks(line(check)), ['example-host.sh']);
+  assert.deepEqual(startedHostChecks(line(`TMPDIR="$root" ${check}`)), ['example-host.sh']);
+  assert.deepEqual(startedHostChecks(line(`A="$(b)/c" \\\n  ${check}`)), ['example-host.sh']);
+  for (const rest of [
+    `# ${check}`,
+    `echo ${check}`,
+    `${check} || true`,
+    `false && ${check}`,
+    `if false; then ${check}; fi`,
+  ])
+    assert.deepEqual(startedHostChecks(line(rest)), [], rest);
 });
 
 test('the native workout period producer does not send regular discrete samples to the series iterator', () => {

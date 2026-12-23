@@ -50,6 +50,8 @@ macOS에서 배송 Swift 소스의 복약 용량 커서와 주입된 native tool
 scripts/tests/native-swift-regressions-host.sh
 ```
 
+`scripts/tests/*-host.sh` 검사는 모두 `scripts/tests/standalone-host-checks.sh`를 통해 이 스크립트가 실행해야 하며, 빠진 검사가 있으면 `native-swift-host-inventory.test.mjs`가 실패합니다. Keychain과 SQLCipher 검사는 설치된 패치 패키지를 컴파일하므로 먼저 `pnpm install --frozen-lockfile`을 실행하고, 로컬에서는 Homebrew의 `openssl@3`과 `pkgconf`가 필요합니다.
+
 이 검사는 실제 Foundation Models SDK, HealthKit 또는 iOS 브리지 동작을 대신 검증하지 않습니다. 해당 경계는 iOS 테스트에 유지합니다.
 
 ### 건강 기록 도구 호출 시간 측정
