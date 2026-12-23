@@ -14,6 +14,7 @@ import { createTreatmentSourceResolver } from './resolveTreatmentSource';
 import { restoreConversationTaskCards } from './restoreConversationTaskCards';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createConversationSessionStorage } from './conversationSessionStorage';
+import { createConversationMediaToolSource } from './conversationMediaToolSource';
 import { createConversationStoredPhotos } from '../../ragConversation/conversationStoredPhotos';
 import { conversationPhotoPreparationOption } from './conversationPhotoPreparation';
 import { discardConfirmedConversationPhoto } from '../../medicalDocuments/discardConfirmedConversationPhoto';
@@ -37,6 +38,15 @@ export function createConversationSessionOptions(
     writeDirectPhotoReply: async (...args) =>
       (await openStorage()).writeDirectPhotoReply(...args),
     storeDirectPhoto: storedPhotos.store,
+    // Photo and file turns get the typed turn's tools from the same
+    // registry, so a cited record opens like any other conversation source.
+    ...(input.consent && {
+      mediaTools: createConversationMediaToolSource({
+        loadLocalData: input.loadLocalData,
+        registry: input.registry,
+        consent: input.consent,
+      }),
+    }),
     readPreviousDisplay: conversationPreviousDisplayOption(openStorage),
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(openStorage),
     readPlainContextPage: async (...args) =>
@@ -46,6 +56,7 @@ export function createConversationSessionOptions(
       input.selectText ?? input.selectedAi,
       openStorage,
       input.captureSelectionWitness,
+      input.selectRetainedSession,
     ),
     restoreSteering: restoreConversationSteering(openStorage),
     coldResume: input.coldResume,

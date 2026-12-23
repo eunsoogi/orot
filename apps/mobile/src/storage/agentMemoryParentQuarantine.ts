@@ -12,9 +12,30 @@ import {
   decodeAgentMemoryRecord,
 } from './agentMemoryStorageRecords';
 
+export type ParentQuarantineSources = {
+  ids: Set<string>;
+  present: Set<unknown>;
+  quarantinedIds: Set<string>;
+  marked: Array<Record<string, unknown>>;
+};
+
+/** The owning schema installs this at startup. Creating it during a read would
+ * move the schema cookie and refuse every saved report that is already listed.
+ * A standalone memory adapter without that startup still installs it on use. */
+export async function setupMemoryParentQuarantine(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS memory_parent_quarantine(memory_id TEXT NOT NULL, revision TEXT NOT NULL, PRIMARY KEY(memory_id,revision))',
+  );
+  await tx.execute(
+    'CREATE TRIGGER IF NOT EXISTS memory_parent_quarantine_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_parent_quarantine WHERE memory_id=OLD.id; END',
+  );
+}
+
 /** Parent policy is separate from deletion: it must hide derived memory without
  * deleting reviewed text or pretending an unavailable parent was recreated. */
-export async function memoryParentQuarantineSources(tx: SqlExecutor) {
+export async function memoryParentQuarantineSources(
+  tx: SqlExecutor,
+): Promise<ParentQuarantineSources> {
   const tables = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('research_period_policy','summary_period_policy','visit_period_policy','memory_parent_quarantine','memory_period_attestation','agent_memory_records','tool_period_policy','conversation_tool_events','conversation_tool_lineage')",
   );
@@ -50,22 +71,31 @@ export async function memoryParentQuarantineSources(tx: SqlExecutor) {
     for (const row of rows.rows)
       ids.add(`generated-artifact:generated_conversation:${row.message_id}`);
   }
-  return { ids, present };
+  // Load existing quarantine markers once per scan so row loops avoid N+1 lookups.
+  const marked = present.has('memory_parent_quarantine')
+    ? (
+        await tx.execute(
+          'SELECT memory_id,revision FROM memory_parent_quarantine ORDER BY memory_id,revision',
+        )
+      ).rows
+    : [];
+  const quarantinedIds = new Set(
+    marked.flatMap(row =>
+      typeof row.memory_id === 'string' ? [row.memory_id] : [],
+    ),
+  );
+  return { ids, present, quarantinedIds, marked };
 }
 
 /** Decisions are bound to the exact memory, never a shared period trust key. */
 export async function memoryParentAvailable(
   tx: SqlExecutor,
   record: PersistedMemoryRecord,
+  sources?: ParentQuarantineSources,
 ) {
-  const { ids, present } = await memoryParentQuarantineSources(tx);
-  if (present.has('memory_parent_quarantine')) {
-    const old = await tx.execute(
-      'SELECT memory_id FROM memory_parent_quarantine WHERE memory_id=?',
-      [record.id],
-    );
-    if (old.rows.length) return false;
-  }
+  const loaded = sources ?? (await memoryParentQuarantineSources(tx));
+  const { ids, present, quarantinedIds } = loaded;
+  if (quarantinedIds.has(record.id)) return false;
   let opaque = memoryPeriodIds(record).length > 0;
   if (opaque && present.has('memory_period_attestation')) {
     opaque = !(await memoryPeriodsAttested(tx, record));
@@ -76,39 +106,32 @@ export async function memoryParentAvailable(
     (await directMemoryParentsAvailable(tx, record))
   )
     return true;
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS memory_parent_quarantine(memory_id TEXT NOT NULL, revision TEXT NOT NULL, PRIMARY KEY(memory_id,revision))',
-  );
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS memory_parent_quarantine_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_parent_quarantine WHERE memory_id=OLD.id; END',
-  );
+  await setupMemoryParentQuarantine(tx);
   await tx.execute(
     'INSERT OR IGNORE INTO memory_parent_quarantine VALUES (?,?)',
     [record.id, revision(record)],
   );
+  present.add('memory_parent_quarantine');
+  quarantinedIds.add(record.id);
   return false;
 }
 
 /** Include parent-policy changes in the existing live-engine refresh fence. */
 export async function memoryParentQuarantineRevision(tx: SqlExecutor) {
-  let { ids, present } = await memoryParentQuarantineSources(tx);
-  if (present.has('agent_memory_records')) {
-    await unavailableMemoryMetadata(tx);
-    ({ ids, present } = await memoryParentQuarantineSources(tx));
+  let sources = await memoryParentQuarantineSources(tx);
+  if (sources.present.has('agent_memory_records')) {
+    const unavailable = await unavailableMemoryMetadata(tx, undefined, sources);
+    // Re-read only when a row was unavailable and may have inserted a new marker.
+    if (unavailable.length > 0)
+      sources = await memoryParentQuarantineSources(tx);
   }
-  const marked = present.has('memory_parent_quarantine')
-    ? (
-        await tx.execute(
-          'SELECT memory_id,revision FROM memory_parent_quarantine ORDER BY memory_id,revision',
-        )
-      ).rows
-    : [];
-  return JSON.stringify([[...ids].sort(), marked]);
+  return JSON.stringify([[...sources.ids].sort(), sources.marked]);
 }
 
 export async function unavailableMemoryMetadata(
   tx: SqlExecutor,
   observe?: (id: string, serialized: string) => void,
+  sources?: ParentQuarantineSources,
 ) {
   const rows = await tx.execute(
     'SELECT id, record_json FROM agent_memory_records ORDER BY id',
@@ -120,10 +143,11 @@ export async function unavailableMemoryMetadata(
     recovery: 'review_again';
   }[] = [];
   const retired = new Set(await exactAgentMemoryDeletionRevision(tx));
+  const parentSources = sources ?? (await memoryParentQuarantineSources(tx));
   for (const row of rows.rows) {
     if (retired.has(row.id)) continue;
     const record = decodeAgentMemoryRecord(row.record_json);
-    if (!(await memoryParentAvailable(tx, record))) {
+    if (!(await memoryParentAvailable(tx, record, parentSources))) {
       if (row.id === record.id && typeof row.record_json === 'string')
         observe?.(record.id, row.record_json);
       result.push({
@@ -142,10 +166,12 @@ export async function quarantinedMemoryRecords(tx: SqlExecutor) {
   const rows = await tx.execute(
     'SELECT id, record_json FROM agent_memory_records ORDER BY id',
   );
+  const parentSources = await memoryParentQuarantineSources(tx);
   const result: PersistedMemoryRecord[] = [];
   for (const row of rows.rows) {
     const record = decodeAgentMemoryRecord(row.record_json);
-    if (!(await memoryParentAvailable(tx, record))) result.push(record);
+    if (!(await memoryParentAvailable(tx, record, parentSources)))
+      result.push(record);
   }
   return result;
 }

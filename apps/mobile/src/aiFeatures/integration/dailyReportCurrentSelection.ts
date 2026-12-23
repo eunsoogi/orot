@@ -1,4 +1,5 @@
 import { bindDailyReportLocalDocumentTool } from './dailyReportLocalDocumentTool';
+import { bindDailyReportRemoteTools } from './dailyReportRemoteTools';
 import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import { hasSevereReportBloodPressure } from './dailyReportGuidance';
 import { prepareDailyReportFacts } from './dailyReportPreparedFacts';
@@ -117,8 +118,7 @@ export async function selectCurrentDailyReportFacts(
             runId,
             snapshot,
             factSourceIndexes: prepared.factSourceIndexes,
-            alreadyProjectedObservationIndexes:
-              prepared.alreadyProjectedObservationIndexes,
+            completeProjectedIndexes: prepared.completeProjectedIndexes,
             links: input.links,
             day: calendar.context,
             data: input.data,
@@ -147,6 +147,24 @@ export async function selectCurrentDailyReportFacts(
       !recipientFacts.facts.some(fact => fact.role === 'evidence')
     )
       return { status: 'failed' as const, code: 'source_unavailable' as const };
+    const remoteIndexMap = recipientFacts
+      ? new Map(recipientFacts.indexes.map((c, e) => [c, e]))
+      : undefined;
+    const remoteTools =
+      allowAnalysis && selected.remoteProcessing && remoteIndexMap
+        ? bindDailyReportRemoteTools({
+            selected,
+            snapshot,
+            factSourceIndexes: prepared.factSourceIndexes,
+            remoteIndexMap,
+            day: calendar.context,
+            data: input.data,
+            current: () =>
+              currentOwner() &&
+              input.conversationSupplement?.current() !== false,
+            reprove: async s => ((await revalidate(s)) ? proven : null),
+          })
+        : undefined;
     const selection = await selectDailyReportFacts({
       selected,
       consent: input.consent,
@@ -167,6 +185,7 @@ export async function selectCurrentDailyReportFacts(
       dispatchAuthority: input.dispatchAuthority,
       revalidate,
       localDocumentTool,
+      remoteTools,
     });
     if (!currentOwner())
       return { status: 'failed' as const, code: 'cancelled' as const };

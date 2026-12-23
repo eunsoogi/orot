@@ -10,6 +10,8 @@ struct NavigationActionDescriptor: Equatable {
     let testID: String
     let systemImageName: String?
     let disabled: Bool
+    /// The whole group is briefly blocked, as during a page transition, but this action is available.
+    let paused: Bool
     let busy: Bool
     let primary: Bool
     /// Danger tone and Duo rail slot ("default", "top" or "bottom") from the page action.
@@ -21,6 +23,11 @@ struct NavigationActionDescriptor: Equatable {
     let showsTitleWithSystemImage: Bool
     let titleBelowImage: Bool
     let layoutWidth: CGFloat?
+
+    /// A pause must not flash every button; only an action that cannot be used looks unavailable.
+    var appearsUnavailable: Bool {
+        disabled && !paused
+    }
 
     init?(_ value: Any) {
         guard
@@ -40,6 +47,7 @@ struct NavigationActionDescriptor: Equatable {
         self.testID = testID
         systemImageName = payload["systemImageName"] as? String
         disabled = payload["disabled"] as? Bool ?? false
+        paused = payload["paused"] as? Bool ?? false
         busy = payload["busy"] as? Bool ?? false
         primary = payload["primary"] as? Bool ?? false
         destructive = payload["destructive"] as? Bool ?? false

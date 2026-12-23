@@ -48,7 +48,6 @@ test('same protected Overview selection restores settled siblings while Visit fa
     row: appointment,
     runtime,
     Possibility,
-    Summary,
     Visit,
     held,
     release,
@@ -95,17 +94,10 @@ test('same protected Overview selection restores settled siblings while Visit fa
     await store.synchronizeModel();
     view = await render(
       <AppointmentReminderProvider runtime={runtime}>
-        <Summary />
         <Possibility />
       </AppointmentReminderProvider>,
     );
 
-    const summary = await screen.findByTestId(
-      'overview-artifact-health-summary-create',
-    );
-    await waitFor(() => expect(summary).toBeEnabled());
-    await fireEvent.press(summary);
-    expect(await screen.findByTestId('health-summary-card')).toBeVisible();
     const possibility = await screen.findByTestId(
       'overview-create-possibility',
     );
@@ -115,14 +107,12 @@ test('same protected Overview selection restores settled siblings while Visit fa
     expect(await screen.findByText(answer.observations)).toBeVisible();
     await view.rerender(
       <AppointmentReminderProvider runtime={runtime}>
-        <Summary />
         <Possibility />
         <Visit />
       </AppointmentReminderProvider>,
     );
     expect(await screen.findByText(f.question.questionText)).toBeVisible();
     expect(await screen.findByText(answer.observations)).toBeVisible();
-    expect(screen.getByTestId('health-summary-card')).toBeVisible();
     sql.length = 0;
     receipts.length = 0;
     const activeId = store.getSnapshot().activeId;
@@ -144,7 +134,6 @@ test('same protected Overview selection restores settled siblings while Visit fa
       'INSERT INTO conversation_requests (id, session_id, session_version, question,',
     ]);
     expect(await screen.findByText(answer.observations)).toBeVisible();
-    expect(screen.getByTestId('health-summary-card')).toBeVisible();
     expect(
       store.getSnapshot().sessions.find(row => row.id === activeId)?.error,
     ).toBe('');
@@ -156,7 +145,6 @@ test('same protected Overview selection restores settled siblings while Visit fa
     expect(store.getSnapshot().activeId).toBe(activeId);
     expect(store.savedReportLease(activeId)).toEqual(lease);
     expect(await screen.findByText(answer.observations)).toBeVisible();
-    expect(screen.getByTestId('health-summary-card')).toBeVisible();
     expect(screen.getByTestId('overview-saved-visit-questions')).toBeVisible();
     expect(await f.records.list('visit_question')).toEqual(before);
     available = false;
@@ -165,7 +153,6 @@ test('same protected Overview selection restores settled siblings while Visit fa
         cb({ kind: 'protectedData', available: false });
     });
     expect(screen.getByText(answer.observations)).toBeVisible();
-    expect(screen.getByTestId('health-summary-card')).toBeVisible();
   } finally {
     release();
     await view?.unmount();

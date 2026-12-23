@@ -76,6 +76,13 @@ export function startPreparedRagOpening(
     !observer?.selectedRecordingTranscript &&
     !observer?.expectedVoiceSelection &&
     !observer?.photoInput;
+  const possibilityReport =
+    entryContext?.intent === 'possibilities' &&
+    !observer?.photoInput &&
+    ((observer?.inputOrigin === 'shortcut' &&
+      entryContext.entryKey !== 'restored') ||
+      (observer?.inputOrigin === 'composer' &&
+        entryContext.typedPossibilityReport === true));
   const opening = startRagConversationOpening(
     selected,
     request,
@@ -85,6 +92,7 @@ export function startPreparedRagOpening(
     context.current,
     allowA2UI,
     ordinaryEntry,
+    possibilityReport ? true : undefined,
   );
   return {
     done: opening.done,

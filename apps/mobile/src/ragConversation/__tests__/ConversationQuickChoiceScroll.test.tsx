@@ -64,7 +64,7 @@ test.each(['latest', 'earlier', 'explicit-model-check'] as const)(
           onSend={sender}
           onBack={jest.fn()}
           onOpenSource={jest.fn()}
-          retainedActions={{ healthSummary: choices.onOpenHealthSummary }}
+          retainedActions={{ possibilities: choices.onOpenDiseaseHypotheses }}
         />
       );
     }
@@ -109,7 +109,7 @@ test.each(['latest', 'earlier', 'explicit-model-check'] as const)(
       end.mockClear();
       offset.mockClear();
       await fireEvent.press(
-        screen.getByTestId('conversation-open-health-summary'),
+        screen.getByTestId('conversation-open-possibilities'),
       );
       const session = () =>
         store

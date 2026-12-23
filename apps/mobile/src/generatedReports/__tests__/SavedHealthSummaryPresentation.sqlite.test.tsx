@@ -55,14 +55,19 @@ test('a validated saved Health Summary opens through Records with shared section
       expect(screen.queryByRole('link')).toBeNull();
       expect(screen.queryByTestId('health-summary-period')).toBeNull();
       expect(openCitation).not.toHaveBeenCalled();
+      // Summary creation was retired: a saved summary offers no regenerate
+      // control, and opening it leaves the stored row unchanged.
+      expect(screen.queryByTestId('regenerate-summary')).toBeNull();
+      expect(
+        (await reader.list()).find(item => item.id === f.saved.id),
+      ).toEqual(row);
       await act(async () => {
         await f.quarantine();
         notifyLocalSourceDeleted();
       });
-      expect(
-        await screen.findByText('현재 열 수 없는 자료예요.'),
-      ).toBeVisible();
-      expect(screen.queryByText('심박 기록')).toBeNull();
+      // An unverified period stops new use and leaves the saved text open.
+      expect(await screen.findByText('심박 기록')).toBeVisible();
+      expect(screen.queryByText('현재 열 수 없는 자료예요.')).toBeNull();
       expect(openCitation).not.toHaveBeenCalled();
     } finally {
       await view.unmount();

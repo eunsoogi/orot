@@ -2,26 +2,16 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  isBuildManifest,
-  isCodegenSpec,
+  IOS_COMPILE_CHECK,
+  IOS_COMPILE_WORKFLOW,
+  isIosCompileInput,
   loadCompileInputs as loadInputs,
 } from './ios-compile-inputs.mjs';
 import { resolveChangedPaths } from './select-changed-paths.mjs';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-export const IOS_COMPILE_WORKFLOW = '.github/workflows/ios-compile.yml';
-export const IOS_COMPILE_CHECK = 'iOS app compile';
+export { IOS_COMPILE_CHECK, IOS_COMPILE_WORKFLOW, isIosCompileInput };
 
-// Native sources and project, vendored native packages, and the CI tools and actions that prepare
-// the build. docs/code-quality.md lists why each group is an input.
-const NATIVE_PREFIXES = Object.freeze([
-  'apps/mobile/ios/',
-  'vendor/',
-  '.github/actions/',
-  'scripts/ci/',
-  'scripts/nutrition-reference/',
-]);
-const NATIVE_FILES = new Set([IOS_COMPILE_WORKFLOW, 'apps/mobile/app.json']);
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 function normalizePath(value) {
   if (typeof value !== 'string' || !value || /[\0\r\n]/.test(value)) return null;
@@ -31,12 +21,6 @@ function normalizePath(value) {
 
 export function loadCompileInputs(root = ROOT) {
   return loadInputs(root);
-}
-
-export function isIosCompileInput(path, inputs) {
-  if (NATIVE_FILES.has(path) || isBuildManifest(path) || inputs.scriptInputs.has(path)) return true;
-  if (NATIVE_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
-  return isCodegenSpec(path, inputs.codegenDirectory);
 }
 
 /** Pull requests compile only for native inputs; main, manual and unknown comparisons always compile. */
@@ -65,7 +49,7 @@ export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
     : { compile: false, reason: paths.length ? 'no-native-inputs' : 'no-changes', paths: [] };
 }
 
-function main() {
+async function main() {
   const eventName = process.env.GITHUB_EVENT_NAME ?? '';
   let payload = null;
   try {
@@ -74,6 +58,23 @@ function main() {
     // Missing event details take the full compile path through an incomplete comparison.
   }
   const selection = selectIosCompile(eventName, payload);
+  if (eventName === 'push') {
+    try {
+      const { findCompile } = await import('./ios-compile-proof.mjs');
+      const proof = await findCompile(process.env, payload);
+      if (proof.reuse === true) {
+        selection.compile = false;
+        selection.reason = proof.reason || 'verified-real-compile';
+      } else {
+        selection.compile = true;
+        selection.reason = proof.reason || 'full-push-compile';
+      }
+    } catch {
+      selection.compile = true;
+      selection.reason = 'unavailable-compile-proof';
+      console.log('iOS compile decision=build reason=unavailable-compile-proof');
+    }
+  }
   process.stdout.write(
     'iOS compile selection: event=' +
       (eventName || 'unknown') +
@@ -91,10 +92,9 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    main();
-  } catch {
+  // Avoid top-level await so dynamic proof loading can never deadlock module evaluation.
+  main().catch(() => {
     process.stderr.write('iOS compile selection failed; the required check must fail safe.\n');
     process.exitCode = 1;
-  }
+  });
 }

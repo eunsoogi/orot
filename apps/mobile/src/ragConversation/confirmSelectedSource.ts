@@ -1,7 +1,7 @@
 import { confirmDialog } from '../ui/confirmDialog';
 import { Alert } from 'react-native';
 import { t } from '../i18n';
-import type { RecordingRecipient } from './conversationRecordingClarification';
+import type { RecordingRecipient } from '../aiFeatures/integration/recordingSelectionRecipient';
 
 export function confirmSelectedSource(
   label: string,
@@ -25,6 +25,10 @@ export function confirmSelectedSource(
     confirmLabel: t('ragConversation.photo.consentApprove'),
     signal,
   });
+}
+
+export function oversizedHealthRecords() {
+  Alert.alert(t('ragConversation.health.tooLarge'));
 }
 
 export function unsupportedSelectedSource() {

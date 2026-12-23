@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlResult, SqlValue } from '@orot/storage';
+import { openSqliteThreadConnection } from './sqliteThreadConnection';
 
 declare const __dirname: string;
 
@@ -12,11 +13,16 @@ const ts = require('typescript');
 
 /** Uses the installed shipping JS transaction scheduler, not a copied lock.
  * The proxy models one native FIFO over a real synthetic file database. SQL runs
- * on Node's JS thread here, so timings cannot prove native worker/Hermes costs. */
-export function openOpSqliteFileQueue() {
+ * on Node's JS thread here, so timings cannot prove native worker/Hermes costs.
+ * With `threaded`, SQL runs on the connection's own worker thread instead, as
+ * op-sqlite runs each connection on its own native thread. */
+export function openOpSqliteFileQueue(options: { threaded?: boolean } = {}) {
   const directory = fs.mkdtempSync(path.join(tmpdir(), 'active-tool-queue-'));
   const filename = path.join(directory, 'synthetic.sqlite');
-  const handle = new DatabaseSync(filename);
+  const thread = options.threaded
+    ? openSqliteThreadConnection(filename)
+    : undefined;
+  const handle = thread ? undefined : new DatabaseSync(filename);
   const events: { event: string; at: number }[] = [];
   const mark = (event: string) => events.push({ event, at: performance.now() });
   let afterControl: ((query: string) => void) | undefined;
@@ -25,6 +31,7 @@ export function openOpSqliteFileQueue() {
   let worker: ((query: string, elapsedMs: number) => void) | undefined;
   let tail = Promise.resolve();
   function executeSync(query: string, bindings: SqlValue[] = []): SqlResult {
+    if (thread) return thread.executeSync(query, bindings);
     const statement = handle.prepare(query);
     if (statement.columns().length) return { rows: statement.all(...bindings) };
     const result = statement.run(...bindings);
@@ -42,21 +49,29 @@ export function openOpSqliteFileQueue() {
     execute(query: string, bindings?: SqlValue[]) {
       const aggregate = query.includes('WITH days(date, from_key, to_key)');
       if (aggregate) mark('aggregate_submitted');
+      const executeOnThread = async () => {
+        const started = performance.now();
+        const value = await thread!.execute(query, bindings);
+        worker?.(query, performance.now() - started);
+        return value;
+      };
       const executeOnTurn = () =>
-        new Promise<SqlResult>((resolve, reject) => {
-          nextTurn(() => {
-            try {
-              if (aggregate) mark('aggregate_worker_start');
-              const started = performance.now();
-              const value = executeSync(query, bindings);
-              worker?.(query, performance.now() - started);
-              if (aggregate) mark('aggregate_worker_end');
-              resolve(value);
-            } catch (error) {
-              reject(error);
-            }
-          });
-        });
+        thread
+          ? executeOnThread()
+          : new Promise<SqlResult>((resolve, reject) => {
+              nextTurn(() => {
+                try {
+                  if (aggregate) mark('aggregate_worker_start');
+                  const started = performance.now();
+                  const value = executeSync(query, bindings);
+                  worker?.(query, performance.now() - started);
+                  if (aggregate) mark('aggregate_worker_end');
+                  resolve(value);
+                } catch (error) {
+                  reject(error);
+                }
+              });
+            });
       const result = tail.then(() =>
         beforeWorker
           ? beforeWorker(query).then(executeOnTurn)
@@ -70,7 +85,7 @@ export function openOpSqliteFileQueue() {
       return result;
     },
     flushPendingReactiveQueries: async () => undefined,
-    close: () => handle.close(),
+    close: () => (thread ? thread.close() : handle.close()),
   };
   // Compile the installed dependency without changing it or Jest's transforms.
   const source = fs.readFileSync(
@@ -117,7 +132,8 @@ export function openOpSqliteFileQueue() {
     },
     async close() {
       await tail;
-      handle.close();
+      if (thread) await thread.close();
+      else handle.close();
       fs.rmSync(directory, { recursive: true, force: true });
     },
   };

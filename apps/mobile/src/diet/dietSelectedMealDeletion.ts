@@ -11,6 +11,7 @@ import {
   type MealExportChoice,
 } from './mealPhotoExport';
 import type { MealPhotoNative } from './mealPhotoNative';
+import { readCommittedScreen } from '../storage/committedScreenRead';
 
 const retired = Symbol('selected meal deletion retired');
 
@@ -39,7 +40,11 @@ export function createSelectedMealDeletion(
       date: string,
       range: { from: string; to: string },
     ) {
-      const day = await readMealDay(database, date, range.from, range.to);
+      const day = await readCommittedScreen(
+        database,
+        reader => readMealDay(reader, date, range.from, range.to),
+        'one',
+      );
       if (authority) recordDietDayOwner(day, () => authority.current(database));
       for (const meal of day.meals) owners.set(meal, database);
       return day;

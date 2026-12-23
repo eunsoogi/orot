@@ -16,11 +16,14 @@ export type ProviderErrorCode =
   | 'duplicate_provider'
   | 'internal_error'
   | 'malformed_response'
+  | 'output_length_limit'
+  | 'report_context_limit'
   | 'required_tool_missing'
   | 'response_stalled'
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'
+  | 'provider_catalog_refresh_required'
   | 'rate_limited'
   | 'safety_refusal'
   | 'unsupported_capability'
@@ -29,7 +32,7 @@ export interface ProviderError {
   readonly code: ProviderErrorCode;
   readonly message: string;
   readonly retryable: boolean;
-  readonly rejectedToolSchema?: string;
+  readonly rejectedToolCall?: ToolCall;
   /** Present only when a provider preserves an explicit OS no-internet error. */
   readonly connectivity?: 'offline';
 }
@@ -109,10 +112,8 @@ export interface LanguageModelRequest {
   readonly tools?: readonly ToolDefinition[];
   /** A disabled declaration is not permission to call it. Omission keeps the normal selection. */
   readonly toolChoice?: 'required' | 'none';
-  /** Only the versioned Conversation writer marks its leading user blocks as history or new input.
-   * `historyBlocks` counts the user messages after the system messages that carry history, one
-   * per earlier exchange, so a cache boundary of one turn stays a block boundary in the next turn.
-   * Omitted with history means one block. */
+  /** Versioned Conversation writer only. The history blocks are earlier user
+   * turns after the system messages; keep each cache boundary. Omitted means one block. */
   readonly conversationPrefix?: {
     readonly hasHistory: boolean;
     readonly historyBlocks?: number;
@@ -121,7 +122,6 @@ export interface LanguageModelRequest {
   readonly maxOutputTokens?: number;
   readonly temperature?: number;
 }
-
 export type LanguageModelFinishReason =
   'complete' | 'content_filtered' | 'length_limit' | 'tool_calls';
 
@@ -140,12 +140,12 @@ export type LanguageModelStreamEvent =
   | { readonly type: 'text_snapshot'; readonly text: string }
   | { readonly type: 'tool_call'; readonly toolCall: ToolCall }
   | { readonly type: 'completed'; readonly response: LanguageModelResponse };
-
 export interface LanguageModelProvider {
   readonly kind: 'language-model';
   readonly id: ProviderId;
   readonly displayName: string;
   readonly capabilities: LanguageModelCapabilities;
+  readonly reportOutputMaximum?: (modelId: string) => number | null | undefined;
   /** Optional isolated public-query transport; model/account policy can still reject a request. */
   readonly searchPublicWeb?: PublicWebSearch;
   retireToolCallback?(

@@ -13,7 +13,8 @@ import type { OverviewReportKind } from '../OverviewReportNavigation';
 /** Hold the real request at the synthetic provider so the assertion cannot
  * accidentally sample a saved body or an ordinary composer send. */
 export async function checkPushedAnalysis<A extends unknown[], R>(
-  kind: OverviewReportKind,
+  // Only Disease Possibility still generates from a pushed analysis view.
+  kind: 'possibilities',
   provider: jest.Mock<Promise<R>, A>,
   body: string,
   siblingDetailTestId?: string,
@@ -35,7 +36,7 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
   const root = screen.getByTestId('navigation-route-scroll');
   const launcher = (name: OverviewReportKind) =>
     screen.getByTestId('overview-open-analysis-' + name);
-  const other = kind === 'possibilities' ? 'health-summary' : 'possibilities';
+  const other = 'health-summary';
   // The live summary launcher now opens Pattern Finder, while legacy callers
   // still exercise their earlier sibling in compatibility fixtures.
   const siblingDetail = siblingDetailTestId ?? 'overview-analysis-' + other;
@@ -45,10 +46,7 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
     nativeEvent: { contentOffset: { y: 120, x: 0 } },
   });
   await fireEvent.press(launcher(kind));
-  const action =
-    kind === 'possibilities'
-      ? 'overview-create-possibility'
-      : 'overview-artifact-health-summary-create';
+  const action = 'overview-create-possibility';
   const detail = () => screen.getByTestId('overview-analysis-' + kind);
   await waitFor(() => expect(screen.getByTestId(action)).toBeEnabled());
   let pressed: Promise<unknown> | undefined;

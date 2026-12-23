@@ -1,18 +1,23 @@
+import { possibilityConversationOnlyField } from './conversationReportPresentation';
 import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
 import type { DisplayMessage } from './conversationDisplayMessage';
 
-/** Publish only a committed artifact's typed display stamp. Overview must still
- * re-read the exact saved turn under its own native protection and provenance. */
+/** Display metadata comes only from the committed artifact. A reply-only stamp
+ * keeps a retried reply as prose; reports still require the owned saved-turn read. */
 export function savedPossibilityDisplayStamp(
   artifact: Pick<
     ConversationArtifact,
-    'createdAt' | 'possibilityOriginal' | 'possibilityOverviewOriginal'
+    | 'createdAt'
+    | 'possibilityOriginal'
+    | 'possibilityOverviewOriginal'
+    | 'possibilityConversationOnly'
   >,
 ): Pick<
   DisplayMessage,
   | 'committedPossibilityOriginal'
   | 'committedPossibilityCreatedAt'
   | 'committedOverviewPossibilityCreatedAt'
+  | 'possibilityConversationOnly'
 > {
   return artifact.possibilityOriginal
     ? {
@@ -21,5 +26,5 @@ export function savedPossibilityDisplayStamp(
       }
     : artifact.possibilityOverviewOriginal
       ? { committedOverviewPossibilityCreatedAt: artifact.createdAt }
-      : {};
+      : possibilityConversationOnlyField(artifact.possibilityConversationOnly);
 }

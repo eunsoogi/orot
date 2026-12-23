@@ -4,7 +4,10 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import { parseHealthContextToolInput } from '../../../conversationTools/healthContextTool';
 import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
-import { appleVisitPeriodCases } from '../testSupport/appleVisitPeriodCases';
+import {
+  appleVisitPeriodCases,
+  correctedVisitPeriodCases,
+} from '../testSupport/appleVisitPeriodCases';
 import { modelResponseFixture } from '../testSupport/modelResponseFixture';
 import {
   makeProvider,
@@ -13,6 +16,12 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
+
+test('Visit uses the shared bounded health definition before native adaptation', () => {
+  expect(healthContextToolDefinition('visit')).toEqual(
+    healthContextToolDefinition('disease'),
+  );
+});
 
 test.each(appleVisitPeriodCases)(
   'Visit native period callback: %s',
@@ -178,12 +187,14 @@ test.each(appleVisitPeriodCases)(
       );
     }
     if (!parsedPeriod) {
-      expect(result.status).toBe('rejected_output');
+      // The scripted reply to the one correction holds no read either.
+      const corrected = correctedVisitPeriodCases.has(_name);
+      expect(result.status).toBe(corrected ? 'unavailable' : 'rejected_output');
       expect(search).not.toHaveBeenCalled();
       expect(readiness).toBe(0);
       expect(
         apple ? generate.mock.calls.length : ordinary.requests.length,
-      ).toBe(1);
+      ).toBe(corrected ? 2 : 1);
       return;
     }
     expect(result.status).toBe('ready');

@@ -4,7 +4,6 @@ import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
 import { parseCitedSearch } from './anthropicSearch';
 import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
-import { buildAnthropicDocumentRequest } from './apiKeyDocumentRequest';
 import {
   anthropicRequestBody,
   anthropicResponseConfig,
@@ -56,13 +55,21 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
     };
   },
+  reportModelRequest(apiKey, modelId) {
+    return {
+      url: `${baseUrl}/models/${encodeURIComponent(modelId)}`,
+      method: 'GET',
+      headers: headers(apiKey),
+    };
+  },
   parseModels: parseAnthropicCatalogPage,
-  generateRequest(apiKey, modelId, request) {
+  inlineDocuments: true,
+  generateRequest(apiKey, modelId, request, document) {
     return {
       url: `${baseUrl}/messages`,
       method: 'POST',
       headers: headers(apiKey),
-      body: JSON.stringify(anthropicRequestBody(modelId, request)),
+      body: JSON.stringify(anthropicRequestBody(modelId, request, document)),
     };
   },
   photoRequest(key, model, text, photos, responseFormat) {
@@ -89,15 +96,6 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       }),
     };
   },
-  documentRequest(key, model, text, document) {
-    return buildAnthropicDocumentRequest(
-      baseUrl + '/messages',
-      headers(key),
-      model,
-      text,
-      document,
-    );
-  },
   search: {
     request(key, model, query) {
       return {
@@ -117,13 +115,13 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     parse: parseCitedSearch,
   },
   stream: {
-    request(apiKey, modelId, request) {
+    request(apiKey, modelId, request, document) {
       return {
         url: `${baseUrl}/messages`,
         method: 'POST',
         headers: { ...headers(apiKey), accept: 'text/event-stream' },
         body: JSON.stringify({
-          ...anthropicRequestBody(modelId, request),
+          ...anthropicRequestBody(modelId, request, document),
           stream: true,
         }),
       };
@@ -177,6 +175,11 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },
       request,
+      json.stop_reason === 'max_tokens'
+        ? 'generation_length'
+        : json.stop_reason === 'model_context_window_exceeded'
+          ? 'context_window'
+          : undefined,
     );
   },
   classifyFailure(status, json) {

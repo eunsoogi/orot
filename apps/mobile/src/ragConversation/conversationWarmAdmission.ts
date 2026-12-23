@@ -10,6 +10,8 @@ import type {
 export interface WarmConversationSelectionProof {
   current(): boolean;
   recheckOwner(signal: AbortSignal): Promise<boolean>;
+  /** Proves a save, but does not admit the separate template routing call. */
+  readonly savesOnly?: true;
 }
 export type WarmConversationPreparation = WarmConversationSelectionProof & {
   readonly kind: 'warm-local';
@@ -24,6 +26,7 @@ export function createConversationWarmAdmission(
   epoch: () => number,
   strict: (id: number, signal?: AbortSignal) => Promise<boolean>,
   update: (id: number, change: Partial<ConversationSession>) => void,
+  reportSelection = strict,
 ) {
   return {
     async prepareLocalReportModel(id: number, signal: AbortSignal) {
@@ -75,7 +78,9 @@ export function createConversationWarmAdmission(
       id: number,
       signal?: AbortSignal,
       allowed = false,
+      report = false,
     ): Promise<boolean | WarmConversationPreparation> {
+      const select = report ? reportSelection : strict;
       const started = epoch();
       const lease = options.retention?.activeLease(id);
       const activeOwner = () => {
@@ -111,11 +116,11 @@ export function createConversationWarmAdmission(
         !options.prepareWarmSend ||
         !hasOwner()
       )
-        return strict(id, signal);
+        return select(id, signal);
       try {
         const proof = await options.prepareWarmSend(lease, signal);
         if (!hasOwner()) return false;
-        if (!proof) return strict(id, signal);
+        if (!proof) return select(id, signal);
         if (!proof.current()) return false;
         // Cosmetic same-owner model checks do not invalidate an active request.
         return {

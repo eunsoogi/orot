@@ -5,17 +5,10 @@ import {
   type StartupPossibility,
   type StartupPossibilityStamp,
 } from './startupReportHandoff';
-import type { ReadSummary } from './OverviewHealthSummaryResult';
 import type { GeneratedReportDetail } from '../../generatedReports/types';
 import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import type { SqlDatabase } from '@orot/storage';
-import { createConversationProjectionReaders } from '../../storage/conversationHistoryPresentation';
 import { readStartupOverviewSavedSession } from '../../storage/startupOverviewSavedSession';
-import {
-  createOverviewHealthSummaryStorage,
-  readOverviewHealthSummary,
-  summaryReadMessage,
-} from './overviewHealthSummaryRead';
 import { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
 import { shownReportPresence } from './shownReportPresence';
 import type {
@@ -25,7 +18,7 @@ import type {
 export type { StartupOverviewReportProgress, StartupOverviewReports };
 
 type Options = Parameters<typeof readStartupOverviewSavedSession>[0] & {
-  readonly selected: ReadonlySet<'summary' | 'possibility'>;
+  readonly selected: ReadonlySet<'possibility'>;
   /** Each settled read, so a slow report never holds its sibling. */
   readonly onProgress?: (progress: StartupOverviewReportProgress) => void;
 };
@@ -34,7 +27,6 @@ const unavailable = { status: 'unavailable' } as const;
 const empty = { status: 'verified-empty' } as const;
 function failedReports(): StartupOverviewReports {
   return {
-    summary: unavailable,
     possibility: unavailable,
     current: () => false,
     confirm: async () => false,
@@ -80,7 +72,6 @@ export async function readStartupOverviewReports(
       dispose();
     };
     return {
-      summary: empty,
       possibility: empty,
       current,
       confirm: async () => current(),
@@ -98,46 +89,9 @@ export async function readStartupOverviewReports(
     checked.retire();
     dispose();
   };
-  let summaryOriginal: ReadSummary | null | undefined;
   let possibilityOriginal: StartupPossibility | undefined;
   let possibilityStamp: StartupPossibilityStamp | undefined;
   let possibilityArtifactId: string | undefined;
-  const exactGuard = async () => {
-    if (!current()) throw new Error('Startup report display owner retired.');
-  };
-  const openSummary = async () =>
-    createOverviewHealthSummaryStorage(
-      database,
-      createConversationProjectionReaders(database, exactGuard),
-      current,
-      'preview',
-    );
-  const readSummary = async (): Promise<StartupOverviewReports['summary']> => {
-    const value = await readOverviewHealthSummary(
-      openSummary,
-      checked.lease,
-      undefined,
-      current,
-    );
-    if (value === null) {
-      summaryOriginal = null;
-      return empty;
-    }
-    if (value?.status !== 'saved') return unavailable;
-    if (!value.previous) summaryOriginal = value;
-    shown.showArtifact(value.target.turnId);
-    shown.showSummary(value.target.summary?.id);
-    // Only the live widget may act on saved sources.
-    const { reference, analysis, archivedSectionCitations } = value.result;
-    return {
-      status: 'ready',
-      result: { reference, analysis, archivedSectionCitations },
-      ...(value.previous && {
-        previous: true,
-        unrecoverable: value.unrecoverable,
-      }),
-    };
-  };
   const readPossibility = async (): Promise<
     StartupOverviewReports['possibility']
   > => {
@@ -184,42 +138,27 @@ export async function readStartupOverviewReports(
   };
   const confirm = async () =>
     current() && (await checked.confirm()) && current();
-  // Reads stay concurrent; only the handoff below waits for both.
+  // Each settled read is published at once; the handoff below waits for it.
   let progress: StartupOverviewReportProgress = { current };
   const settle =
-    <K extends 'summary' | 'possibility'>(lane: K) =>
+    <K extends 'possibility'>(lane: K) =>
     (value: StartupOverviewReports[K]) => {
       if (!signal.aborted && current())
         input.onProgress?.((progress = { ...progress, [lane]: value }));
       return value;
     };
   try {
-    // Failures remain scoped: an unavailable sibling is never positive empty.
-    const [summary, possibility] = await Promise.all([
-      selected.has('summary')
-        ? observeColdOverview(
-            'healthSummary',
-            'read',
-            traceStartupCard('health_summary', readSummary, database),
-            value => value.status,
-          )
-            .catch(error => ({
-              ...reportedAs('startup_summary', unavailable)(error),
-              message: summaryReadMessage(false, error),
-            }))
-            .then(settle('summary'))
-        : unavailable,
-      selected.has('possibility')
-        ? observeColdOverview(
-            'possibility',
-            'read',
-            traceStartupCard('possibility', readPossibility, database),
-            value => value.status,
-          )
-            .catch(reportedAs('startup_possibility', unavailable))
-            .then(settle('possibility'))
-        : unavailable,
-    ]);
+    // A failed read is unavailable, never a positive empty.
+    const possibility = selected.has('possibility')
+      ? await observeColdOverview(
+          'possibility',
+          'read',
+          traceStartupCard('possibility', readPossibility, database),
+          value => value.status,
+        )
+          .catch(reportedAs('startup_possibility', unavailable))
+          .then(settle('possibility'))
+      : unavailable;
     // A deletion counts as a change until source discovery succeeds.
     shown.settle().catch(() => {});
     if (!(await confirm())) {
@@ -233,14 +172,13 @@ export async function readStartupOverviewReports(
           checked.lease,
           () => current() && checked.unchanged(),
           {
-            summary: summaryOriginal,
             possibility: possibilityOriginal,
             possibilityStamp,
             possibilityArtifactId,
           },
         )
       : undefined;
-    return { summary, possibility, current, confirm, retire, handoff };
+    return { possibility, current, confirm, retire, handoff };
   } catch (error) {
     reportedAs('startup_reports', undefined)(error);
     retire();

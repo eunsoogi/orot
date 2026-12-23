@@ -58,10 +58,9 @@ test('runs a full-inventory lint leaf for every language surface on Linux', () =
   }
 
   // Static job IDs preserve each protected context while the composite shares setup and check execution.
-  assert.ok(qualitySurfaceAction.includes('pnpm quality:inventory'));
   assert.match(
     qualitySurfaceAction,
-    /pnpm lint -- --platform linux --surface "\$\{\{ inputs\.surface \}\}"/,
+    /pnpm lint -- --platform linux --surface "\$\{\{ inputs\.surface \}\}" \$\{AFFECTED:\+"\$AFFECTED"\}/,
   );
   assert.match(
     qualitySurfaceAction,
@@ -78,6 +77,10 @@ test('publishes inventory and canonical source LOC as separate Linux checks', ()
   const loc = jobBlock(codeWorkflow, 'source_loc');
 
   assert.match(inventory, /name: Maintained file inventory/);
+  assert.match(
+    inventory,
+    /node scripts\/ci\/check-scope\.mjs format javascript typescript swift objective-c/,
+  );
   assert.match(inventory, /runs-on: ubuntu-24\.04/);
   assert.ok(inventory.includes('pnpm quality:inventory'));
   assert.ok(inventory.includes('quality-inventory.log'));
@@ -91,7 +94,7 @@ test('publishes inventory and canonical source LOC as separate Linux checks', ()
   );
   assert.match(
     loc,
-    /if \[\[ "\$GITHUB_EVENT_NAME" == workflow_dispatch \]\]; then[\s\S]*?scripts\/ci\/check-loc\.mjs --all[\s\S]*?else[\s\S]*?scripts\/ci\/check-loc\.mjs --base "\$LOC_BASE_SHA"/,
+    /if \[\[ "\$GITHUB_EVENT_NAME" == workflow_dispatch \|\| "\$GITHUB_EVENT_NAME" == schedule \]\]; then[\s\S]*?scripts\/ci\/check-loc\.mjs --all[\s\S]*?else[\s\S]*?scripts\/ci\/check-loc\.mjs --base "\$LOC_BASE_SHA"/,
   );
   assert.doesNotMatch(loc, /git merge-base origin\/main HEAD/);
 });
@@ -148,11 +151,7 @@ test('keeps formatting, unit, and policy checks as independent Linux leaves', ()
   assert.ok(policyJob, 'missing policy-test leaf');
   assert.ok(policyJob.includes('name: CI, release, and quality gate tests'));
   assert.match(policyJob, /runs-on: ubuntu-24\.04/);
-  assert.ok(
-    policyJob.includes(
-      'scripts/ci/tests/*.test.mjs scripts/release/tests/*.test.mjs scripts/quality/tests/*.test.mjs',
-    ),
-  );
+  assert.ok(policyJob.includes('node scripts/ci/run-policy-tests.mjs'));
   assert.doesNotMatch(policyJob, /^\s+needs:/m);
   // Separate contexts let branch protection identify failures by responsibility.
   assert.doesNotMatch(unitTestWorkflow, /^\x20{2}gate_tests:/m);
@@ -174,7 +173,7 @@ test('pins the policy-test Ruby runtime and keeps its logs outside checkout inve
   );
   assert.ok(
     gate.includes(
-      'run: scripts/ci/run-command.sh gate-tests "$RUNNER_TEMP/orot-gate-tests/gate-tests.log" -- node --test scripts/ci/tests/*.test.mjs scripts/release/tests/*.test.mjs scripts/quality/tests/*.test.mjs',
+      'run: scripts/ci/run-command.sh gate-tests "$RUNNER_TEMP/orot-gate-tests/gate-tests.log" -- node scripts/ci/run-policy-tests.mjs ${AFFECTED:+"$AFFECTED"}',
     ),
   );
   assert.ok(gate.includes('path: ${{ runner.temp }}/orot-gate-tests/'));
@@ -191,9 +190,10 @@ test('uses singular workflow names and matching paths with direct checks and can
   assert.match(e2eWorkflow, /^name: E2E Test$/m);
   for (const workflow of [codeWorkflow, unitTestWorkflow, policyCheckWorkflow]) {
     assert.ok(workflow.replace(/^ {4}#.*\n/gm, '').includes(staticTriggers));
+    // A daily run must not cancel release evidence from a push of the same main commit.
     assert.equal(
       yaml.load(workflow).concurrency.group,
-      "${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}",
+      `\${{ github.workflow }}-\${{ github.event.pull_request.number || (github.event_name == 'schedule' && github.run_id) || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}`,
     );
     assert.ok(workflow.includes('cancel-in-progress: true'));
     assert.match(workflow, /^permissions:\n[ ]{2}contents: read/m);

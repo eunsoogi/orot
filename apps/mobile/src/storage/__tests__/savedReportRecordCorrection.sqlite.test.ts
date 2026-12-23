@@ -16,10 +16,14 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { bindArchivedVisitBookmark } from '../archivedVisitBookmarkIdentity';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
+import {
+  possibilityOriginal,
+  savedAnswer as answer,
+} from '../testSupport/savedReportsOverOneRecord';
 import { setup } from '../testSupport/conversationHistoryDisplayFixture';
 
 test.each(['deletion', 'provenance change'] as const)(
-  'saved possibility and Visit reports allow quantity correction, then reject %s',
+  'saved possibility and Visit reports after a value correction and then a %s',
   verifySavedReports,
 );
 
@@ -29,14 +33,6 @@ async function verifySavedReports(
   const directory = mkdtempSync(join(tmpdir(), 'saved-report-record-'));
   const path = join(directory, 'reports.sqlite');
   const f = await setup(path);
-  const answer =
-    'First observation\nSecond section\nThird section\nFourth section\nFifth section';
-  let offset = 0;
-  const ranges = answer.split('\n').map(line => {
-    const bounds = [offset, offset + line.length] as const;
-    offset += line.length + 1;
-    return bounds;
-  });
   const corrected = {
     ...f.inside,
     value: { kind: 'quantity' as const, amount: 82, unit: 'bpm' },
@@ -47,11 +43,7 @@ async function verifySavedReports(
       entryIntent: 'possibilities',
       sources: [f.personal],
       citations: [f.personal.reference],
-      possibilityOriginal: {
-        version: 1,
-        revision: fingerprint([1, answer, ranges]),
-        ranges,
-      },
+      possibilityOriginal,
     });
     await f.repository.put('appointment', appointment);
     const appointmentRevision = fingerprint(
@@ -101,7 +93,6 @@ async function verifySavedReports(
   } finally {
     f.close();
   }
-
   const connection = createHealthEvidenceTestDatabase(path);
   try {
     const database = guardedNativeDatabase(connection.database);
@@ -216,28 +207,40 @@ async function verifySavedReports(
     if (invalidation === 'deletion') {
       await repository.delete('health_observation', corrected.id);
     } else {
-      // The same ID, amount and unit must not preserve a receipt when only
-      // provenance changes, even after a previously accepted correction.
       await repository.put('health_observation', {
         ...corrected,
         provenance: { ...corrected.provenance, origin: 'derived' },
       });
     }
-    expect(await read()).toEqual({ status: 'unavailable' });
-    expect(await storage.readSavedPossibilityDetail(selection)).toBeNull();
-    expect(
+    const preview = await storage.readArchivedVisitBookmarkPreview({
+      marker: bindArchivedVisitBookmark(
+        visitRow.archivedVisitBookmark,
+        target.sessionVersion,
+      ),
+      lease: selection.lease,
+      current: () => allowed && owner,
+    });
+    const detail = await storage.readSavedPossibilityDetail(selection);
+    const links = [
+      await read(),
       await archive.read(visitCitation.owner, visitCitation.reference, signal),
-    ).toEqual({ status: 'unavailable' });
-    expect(
-      await storage.readArchivedVisitBookmarkPreview({
-        marker: bindArchivedVisitBookmark(
-          visitRow.archivedVisitBookmark,
-          target.sessionVersion,
-        ),
-        lease: selection.lease,
-        current: () => allowed && owner,
-      }),
-    ).toBeNull();
+    ];
+    if (invalidation === 'deletion') {
+      // Only the deleted record's own link says that it is gone.
+      expect(links).toEqual(Array(2).fill({ status: 'missing' }));
+    } else {
+      for (const link of links)
+        expect(link).toMatchObject({
+          status: 'available',
+          document: {
+            records: [{ record: { provenance: { origin: 'derived' } } }],
+          },
+        });
+    }
+    expect(detail).toMatchObject({ savedArtifact: { answer } });
+    expect(preview).toMatchObject({
+      questions: [{ questionText: 'Original synthetic question' }],
+    });
     expect(reopenData).not.toHaveBeenCalled();
   } finally {
     connection.close();

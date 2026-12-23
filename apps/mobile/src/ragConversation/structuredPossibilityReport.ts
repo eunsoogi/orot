@@ -66,6 +66,19 @@ export function requestsFreshConsultedPossibility(
   );
 }
 
+/** The current owned writer may echo its matching presentation label once.
+ * Remove only that exact prefix; every remaining character is validated. */
+export function stripOwnedPossibilitySectionLabel(field: string, body: string) {
+  const index = fields.indexOf(field);
+  if (index < 0) return body;
+  const label = `## ${possibilityReportTemplate().sections[index]}`;
+  for (const newline of ['\n', '\r\n']) {
+    const prefix = label + newline;
+    if (body.startsWith(prefix)) return body.slice(prefix.length);
+  }
+  return body;
+}
+
 function serializeReport(value: JsonValue) {
   if (
     !isObject(value) ||
@@ -161,11 +174,7 @@ export function withStructuredPossibilityReport(
       if ('literature' in value || 'localClaims' in value) {
         const result = base.validateResult(value, input);
         if (result.status !== 'valid') return result;
-        const report = renderMixedEvidenceAnswer(
-          value,
-          input.evidence.items,
-          input.request,
-        )!;
+        const report = renderMixedEvidenceAnswer(value, input)!;
         // Never restore discarded free-text medical claims. Only the already source-validated answer is presented.
         return {
           ...result,

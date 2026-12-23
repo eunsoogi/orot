@@ -11,8 +11,9 @@ import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../healthEvidence/healthContext/scope';
 
-/** Policy belongs to the exact persisted question, never to a caller-supplied period source. */
-async function setup(tx: SqlExecutor) {
+/** Policy belongs to the exact persisted question, never to a caller-supplied period source.
+ * Startup installs it so that checking the first question changes no schema. */
+export async function setupVisitPeriodPolicy(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS visit_period_policy (question_id TEXT NOT NULL, revision TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(question_id,revision))',
   );
@@ -29,7 +30,7 @@ export async function markCurrentVisitPeriod(
   tx: SqlExecutor,
   question: VisitQuestion,
 ) {
-  await setup(tx);
+  await setupVisitPeriodPolicy(tx);
   await tx.execute(
     "INSERT OR IGNORE INTO visit_period_policy VALUES (?,?,'current')",
     [question.id, fingerprint(question)],
@@ -42,7 +43,7 @@ export async function legacyVisitPeriodAvailable(
   tx: SqlExecutor,
   question: VisitQuestion,
 ) {
-  await setup(tx);
+  await setupVisitPeriodPolicy(tx);
   for (const source of question.healthContextSources ?? [])
     await appendVisitQuestionPeriod(tx, question.id, source);
   const revision = fingerprint(question);
@@ -60,6 +61,20 @@ export async function legacyVisitPeriodAvailable(
   return available;
 }
 
+/** Observe the exact stored status without setup, settlement or aggregate reads. */
+export async function readStoredVisitPeriodStatus(
+  tx: SqlExecutor,
+  questionId: string,
+  revision: string,
+) {
+  const policy = await tx.execute(
+    'SELECT status FROM visit_period_policy WHERE question_id=? AND revision=?',
+    [questionId, revision],
+  );
+  if (!policy.rows.length) return 'unsettled';
+  return policy.rows[0]?.status === 'current' ? 'current' : 'closed';
+}
+
 /** The same evaluator is used by normal settlement and by the selected
  * recent detail, whose policy proof must never be changed by its own read. */
 async function evaluateVisitPeriod(
@@ -74,12 +89,9 @@ async function evaluateVisitPeriod(
     ))
   )
     return { available: false, settled: true };
-  const policy = await tx.execute(
-    'SELECT status FROM visit_period_policy WHERE question_id=? AND revision=?',
-    [question.id, revision],
-  );
-  if (policy.rows.length)
-    return { available: policy.rows[0]?.status === 'current', settled: true };
+  const status = await readStoredVisitPeriodStatus(tx, question.id, revision);
+  if (status !== 'unsettled')
+    return { available: status === 'current', settled: true };
   let available = true;
   for (const source of question.healthContextSources ?? []) {
     if (!['measurements', 'activity'].includes(source.scope.topic)) continue;

@@ -171,9 +171,12 @@ it('a stale durable request cannot write or send a success receipt', async () =>
   }
 });
 
-it('a previously local-only typed summary never sends or falsely claims a save', async () => {
+it('a typed command goes to the selected model and is never saved on the way', async () => {
   const f = await setup();
-  const downstream = jest.fn();
+  const downstream = jest.fn(async () => ({
+    status: 'failure' as const,
+    kind: 'consent_required' as const,
+  }));
   const select = jest.fn();
   const authorize = jest.fn();
   try {
@@ -183,20 +186,20 @@ it('a previously local-only typed summary never sends or falsely claims a save',
       loadData: f.load,
       selectedAi: select,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: downstream,
       sendRagMessage: downstream,
       loadSavedVisitQuestions: jest.fn(),
     });
-    const local = await sendRagMessage(question, [], signal, observer, {
-      intent: 'health-summary',
-      entryKey: 'synthetic-summary',
+    const outcome = await sendRagMessage(question, [], signal, observer, {
+      intent: 'possibilities',
+      entryKey: 'synthetic-possibilities',
     });
-    expect(local).toEqual({
-      status: 'failure',
-      kind: 'protected_memory_not_saved',
-      discardUnverifiedDraft: true,
+    expect(outcome).toEqual({ status: 'failure', kind: 'consent_required' });
+    // The possibility entry on screen does not bind a memory command.
+    expect(downstream).toHaveBeenCalledWith(question, [], signal, {
+      ...observer,
+      memoryCommand: true,
+      suppressContextualOpening: true,
     });
-    expect(downstream).not.toHaveBeenCalled();
     expect(select).not.toHaveBeenCalled();
     expect(authorize).not.toHaveBeenCalled();
     expect(await createManualHistoryRepository(f.database).list()).toEqual([]);

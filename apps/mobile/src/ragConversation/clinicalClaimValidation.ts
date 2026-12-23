@@ -1,5 +1,9 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { containsDefinitiveClinicalClaim } from '../diseaseHypotheses/clinicalClaimGuard';
+import {
+  parsePossibilityConversationReport,
+  possibilityReportTemplate,
+} from './conversationReportTemplate';
 
 // These patterns cover recognizable prohibited advice, not all possible model wording.
 const numericDiseaseProbability =
@@ -15,6 +19,48 @@ export function hasUnsupportedClinicalClaim(
   return unsupportedClinicalClaimReason(answer, input) !== undefined;
 }
 
+/** Only the app-issued structured report can prove the exact uncertainty field. */
+export function hasUnsupportedPossibilityClinicalClaim(
+  answer: string,
+  input: TaskResponderInput,
+): boolean {
+  return unsupportedClinicalClaimReason(answer, input, true) !== undefined;
+}
+
+// Closed, complete Korean limitations. No named conditions, quoted clauses,
+// generic negation or suffix matching. A whole second sentence must not hide.
+const recordSubject =
+  '(?:이 기록|이 자료|현재 기록|현재 자료|제공된 기록|제공된 자료)';
+const completeLimitation = new RegExp(
+  String.raw`^(?:${recordSubject}만으로(?:는)? (?:확진을 내릴 수 없(?:어요|습니다|다)|확진할 근거가 없(?:어요|습니다|다))|${recordSubject}(?:은|는) (?:특정 질환의 )?확진(?:의)? 근거가 되지 않(?:아요|습니다|는다))\.?$`,
+  'u',
+);
+
+function withoutStandalonePossibilityLimitation(answer: string) {
+  const report = parsePossibilityConversationReport(answer);
+  const headings = possibilityReportTemplate().sections;
+  const unknowns = report?.sections[3];
+  if (
+    !report ||
+    !unknowns ||
+    report.sections.length !== headings.length ||
+    !report.sections.every(
+      (section, index) => section.title === headings[index],
+    ) ||
+    !completeLimitation.test(unknowns.content.trim())
+  )
+    return answer;
+  const marker = `\n## ${unknowns.title}\n`;
+  const position = answer.indexOf(marker);
+  if (position < 0) return answer;
+  const start = position + marker.length;
+  const end = start + unknowns.content.length;
+  if (answer.slice(start, end) !== unknowns.content) return answer;
+  // The clinical certainty matcher alone uses this view. The report and its
+  // evidence, numeric and medication checks retain the original text.
+  return answer.slice(0, start) + answer.slice(end);
+}
+
 type ClinicalClaimRejection =
   | 'owned_writer_disease_odds'
   | 'owned_writer_medication_change'
@@ -24,13 +70,17 @@ type ClinicalClaimRejection =
 export function unsupportedClinicalClaimReason(
   answer: string,
   input: TaskResponderInput,
+  structuredPossibility = false,
 ): ClinicalClaimRejection | undefined {
   if (numericDiseaseProbability.test(answer))
     return 'owned_writer_disease_odds';
   if (medicationChangeInstruction.test(answer))
     return 'owned_writer_medication_change';
-  if (!containsDefinitiveClinicalClaim(answer)) return;
-  const unsupported = answer.split(/(?<=[.!?\n])/u).some(sentence => {
+  const certaintyText = structuredPossibility
+    ? withoutStandalonePossibilityLimitation(answer)
+    : answer;
+  if (!containsDefinitiveClinicalClaim(certaintyText)) return;
+  const unsupported = certaintyText.split(/(?<=[.!?\n])/u).some(sentence => {
     if (!containsDefinitiveClinicalClaim(sentence)) return false;
     // Citation validation still owns source identity; this grammar is not semantic fact checking.
     const sourceReport =

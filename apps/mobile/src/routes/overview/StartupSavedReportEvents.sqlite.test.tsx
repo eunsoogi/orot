@@ -9,21 +9,16 @@ import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { commitHealthKitChanges } from '../../healthkit/commitHealthKitChanges';
-import {
-  sourceDeletionDetailsInDispatch,
-  subscribeLocalSourceDeletion,
-} from '../../storage/localDataClearEvents';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   startedToolEvent,
   syntheticTurn,
 } from '../../storage/testSupport/toolAppendAttributionFixture';
-import * as summaryRead from './overviewHealthSummaryRead';
 import * as possibilityRead from '../../generatedReports/readLatestOwnedPossibility';
 
-const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-// Any per-event existence query: a Summary run or a report artifact row.
+// Any per-event existence query: a saved summary run or a report artifact
+// row.
 const presenceCheck =
   /FROM symptom_summary_runs WHERE id|FROM conversation_artifacts a\s+WHERE a\.id/;
 const possibilityEmpty =
@@ -34,9 +29,7 @@ const possibilityEmpty =
  * events that remove or restore it are reflected. */
 test.each([
   ['possibility', 'unrelated HealthKit deletion'],
-  ['summary', 'unrelated HealthKit deletion'],
   ['possibility', 'cited HealthKit deletion'],
-  ['summary', 'in-period HealthKit deletion'],
   ['possibility', 'hide and undo'],
   ['predecessor', 'predecessor hidden'],
   ['predecessor', 'tool event during read'],
@@ -52,7 +45,6 @@ test.each([
   const scene = installOverviewNativeSceneFixture();
   const controller = new AbortController();
   const actualPossibilityRead = possibilityRead.readLatestOwnedPossibility;
-  const summaryReads = jest.spyOn(summaryRead, 'readOverviewHealthSummary');
   const possibilityReads = jest.spyOn(
     possibilityRead,
     'readLatestOwnedPossibility',
@@ -73,7 +65,6 @@ test.each([
       );
     });
   try {
-    summaryReads.mockClear();
     possibilityReads.mockClear();
     if (event === 'tool event during read') {
       // The unstamped one-pass read starts with the active lease. Let it
@@ -127,13 +118,9 @@ test.each([
     }
     const preview = await mountStartupPreview(database);
     try {
-      const shown = () =>
-        mode === 'summary'
-          ? screen.queryByTestId('health-summary-card')
-          : screen.queryByText(answer.observations);
+      const shown = () => screen.queryByText(answer.observations);
       expect(shown()).toBeVisible();
-      const reads = () =>
-        summaryReads.mock.calls.length + possibilityReads.mock.calls.length;
+      const reads = () => possibilityReads.mock.calls.length;
       const before = reads();
       const from = preview.states.length;
       if (event.startsWith('unrelated HealthKit deletion')) {
@@ -153,26 +140,13 @@ test.each([
         expect(preview.states.slice(from)).not.toContain('loading');
         expect(reads()).toBe(before);
         expect(checks).toEqual([]);
-      } else if (event === 'in-period HealthKit deletion') {
-        // The fixture's record that the Summary's period only counted. The
-        // Summary was valid when it was saved and stays (#3142).
-        const reported: (ReadonlySet<string> | undefined)[] = [];
-        const stop = subscribeLocalSourceDeletion(() => {
-          reported.push(sourceDeletionDetailsInDispatch()?.summaryIds);
-        });
-        await healthKitDelete('inside');
-        stop();
-        expect(reported.map(ids => ids?.size)).toEqual([0]);
-        const { rows } = await database.execute(
-          'SELECT COUNT(*) AS n FROM symptom_summary_runs',
-        );
-        expect(Number(rows[0]?.n)).toBe(1);
-        expect(shown()).toBeVisible();
       } else if (event === 'cited HealthKit deletion') {
         // The synthetic record the saved Possibility cites.
         await healthKitDelete('synthetic-cited');
-        await waitFor(() => expect(shown()).toBeNull());
-        expect(screen.getByText(possibilityEmpty)).toBeVisible();
+        // The saved text stays, with no loading state or empty notice.
+        expect(shown()).toBeVisible();
+        expect(screen.queryByText(possibilityEmpty)).toBeNull();
+        expect(preview.states.slice(from)).not.toContain('loading');
       } else if (event === 'hide and undo') {
         let version = 0;
         await act(async () => {
@@ -205,13 +179,11 @@ test.each([
         // The exact earlier body was selected and read once under the active lease.
         expect(possibilityReads).toHaveBeenCalledTimes(1);
       }
-      expect(screen.queryByText(summaryError)).toBeNull();
       expect(screen.queryByText(possibilityError)).toBeNull();
     } finally {
       await preview.unmount();
     }
   } finally {
-    summaryReads.mockRestore();
     possibilityReads.mockRestore();
     controller.abort();
     seeded.close();

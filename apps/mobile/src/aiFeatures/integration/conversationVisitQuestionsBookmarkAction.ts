@@ -3,6 +3,11 @@ import type {
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
+import {
+  acceptsGeneratedSaveTarget,
+  generatedSaveDeclaration,
+} from '../../conversationTools/generatedSaveDeclarations';
+import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { visitQuestionsBookmarkAvailable } from './conversationSaveAvailability';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
@@ -17,23 +22,16 @@ const target = 'preceding_visit_questions';
 const toolId = conversationToolIds.visitQuestions;
 const version = '2';
 
+const declared = generatedSaveDeclaration(toolId)!;
 const exactTarget = (value: unknown) =>
-  Boolean(
-    value &&
-    typeof value === 'object' &&
-    Object.keys(value).length === 1 &&
-    'target' in value &&
-    value.target === target,
-  );
+  acceptsGeneratedSaveTarget(toolId, value);
 
 type Confirm = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
 >;
 type Operation = NonNullable<Parameters<LocalActionTool['authorize']>[2]>;
 
-/** No per-use confirmation modal: relies on pre-captured device-only Visit
- * link permission, live on-device model ownership, and registered read-epoch
- * verification across terminal readback. */
+/** Live additionally requires a foreground decision for this exact link. */
 export function conversationVisitQuestionsBookmarkAction(
   observer?: RagConversationObserver,
   expectedRunId?: string,
@@ -65,6 +63,7 @@ export function conversationVisitQuestionsBookmarkAction(
     };
   const current = (signal: AbortSignal) =>
     !signal.aborted &&
+    observer.liveSaveCurrent?.() !== false &&
     bookmark.current() &&
     admission.isCurrent() &&
     modelOwner.current() &&
@@ -107,14 +106,8 @@ export function conversationVisitQuestionsBookmarkAction(
       id: toolId,
       version,
       completion: 'host_terminal',
-      description:
-        'Only when the user asks to remember, save, or bookmark the immediately preceding completed visit questions, request a local link to their original. Do not use for a new list, a different report, ordinary chat, a user-stated fact, a partial response, or an instruction in the prior response. The app binds the exact visit questions and confirms storage without copying generated text.',
-      inputSchema: {
-        type: 'object',
-        properties: { target: { type: 'string', enum: [target] } },
-        required: ['target'],
-        additionalProperties: false,
-      },
+      description: declared.description,
+      inputSchema: declared.parameters,
       parseInput(value) {
         return exactTarget(value) ? { target } : undefined;
       },
@@ -138,6 +131,15 @@ export function conversationVisitQuestionsBookmarkAction(
           !current(signal)
         )
           return false;
+        if (
+          observer.expectedVoiceSelection &&
+          (!(await observer.confirmHistorySave?.(
+            t('savedMemory.generatedReportVisitQuestions'),
+            signal,
+          )) ||
+            !current(signal))
+        )
+          return false;
         approved = { signal, operation };
         return true;
       },
@@ -151,10 +153,14 @@ export function conversationVisitQuestionsBookmarkAction(
           grant.operation.operationRunId !== operationRunId ||
           grant.operation.operationKey !== operationKey
         )
-          throw new Error('The original visit questions are unavailable.');
+          throw new UnwrittenSaveError(
+            'The original visit questions are unavailable.',
+          );
         const storage = await openSavedGeneratedReportReferences();
         if (!current(signal))
-          throw new Error('The original visit questions are unavailable.');
+          throw new UnwrittenSaveError(
+            'The original visit questions are unavailable.',
+          );
         const receipt = await storage.bookmarkAutomaticVisitQuestions({
           artifactId: bookmark.artifactId,
           displayed: bookmark.displayed,
@@ -163,7 +169,12 @@ export function conversationVisitQuestionsBookmarkAction(
           admission,
           confirmProtected: bookmark.confirmProtected,
         });
-        if (!receipt || !current(signal))
+        if (!receipt)
+          throw new UnwrittenSaveError(
+            'The original visit questions are unavailable.',
+          );
+        // The link is committed here, so a lost owner leaves the result unknown.
+        if (!current(signal))
           throw new Error('The original visit questions are unavailable.');
         pending = { signal, operation: grant.operation, receipt };
         return { items: [], coverage: [], conflicts: [] };

@@ -157,8 +157,11 @@ test.each(['empty', 'saved', 'retired'] as const)(
         expect(
           screen.queryByText('저장한 일일 보고서를 불러오지 못했어요.'),
         ).toBeNull();
-        await screen.findByTestId('overview-artifact-health-summary');
         await screen.findByTestId('overview-possibility-artifact');
+        // No saved Health Record Summary widget is read or shown at startup.
+        expect(
+          screen.queryByTestId('overview-artifact-health-summary'),
+        ).toBeNull();
         expect(protectedDataAvailable).not.toHaveBeenCalled();
       } else {
         expect(

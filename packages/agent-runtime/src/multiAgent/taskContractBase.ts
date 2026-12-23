@@ -1,3 +1,4 @@
+import type { JsonValue } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import type { EvidenceReference } from './evidenceContracts';
 import type { InitialToolResponseContract } from './initialToolResponseContract';
@@ -8,6 +9,8 @@ import type { StagedConsultedResult } from './stagedConsultedFinal';
 export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** App-owned fresh tasks can preserve the raw planner catalog without a second native schema copy. */
   readonly portableResearchPlanner?: true;
+  /** App-owned report generation can use the selected external adapter's default at every stage. */
+  readonly providerDefaultReportOutput?: true;
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */
   readonly stageNativeRevisionOnBudgetOverflow?: true;
   /** Let an overflowing local 4K first required read use the same staged plan. */
@@ -26,7 +29,35 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly stagedConsultedResult?: StagedConsultedResult;
   /** When a bound local result failed the task presentation contract, rebuild from its evidence instead of echoing the bad example. */
   omitRejectedResponseForInvalidResult?(reason: string): boolean;
+  /** Incomplete coverage normally ends a run that returned no usable result. Opt in to spend the
+   * one shared correction first when `validateResult` refuses that reply and evidence exists.
+   * Coverage rules for the corrected reply are unchanged. */
+  readonly correctsResultOverIncompleteEvidence?: true;
+  /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
+   * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
+  embeddedResultCitationIds?(
+    value: unknown,
+    input?: TaskResponderInput,
+  ): readonly string[] | undefined;
+  /** The live app owner can attest the exact consulted source of a selected
+   * request. An absent or empty redundant citation list is not new evidence. */
+  appOwnedConsultedCitationIds?(
+    value: unknown,
+    input: TaskResponderInput,
+  ): readonly string[] | undefined;
+  /** Decode a missing mirror without changing the established native writer schema or prompt. */
+  readonly keepResultCitationWire?: true;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;
+  /** A typed task may prove a reduced result using only citations bound from the intact response.
+   * Used only after the existing correction returns the same recoverable task failure. */
+  recoverCorrectedSubset?(
+    value: JsonValue,
+    input: TaskResponderInput,
+    citations: readonly EvidenceReference[],
+    reason: string,
+  ): { readonly value: JsonValue; readonly citationIds: readonly string[] } | undefined;
+  /** Exception for an opted-in port: a nonempty unique subset of exact nested IDs is only a redundant mirror. */
+  readonly acceptPartialEmbeddedCitationMirror?: true;
 }

@@ -98,13 +98,15 @@ export async function readRecentManualNoteTipStamps(
   ids: readonly string[],
 ) {
   if (!ids.length) return new Map<string, string>();
+  // Drive from the bounded page IDs via CROSS JOIN so SQLite uses the primary
+  // key instead of scanning every manual note through manual_history_kind_date_idx.
   const rows = (
     await tx.execute(
-      `SELECT h.id,CAST(r.stamp AS TEXT) AS stamp FROM ${sourceTable} h
+      `SELECT h.id,CAST(r.stamp AS TEXT) AS stamp FROM json_each(?) wanted
+       CROSS JOIN ${sourceTable} h ON h.id=wanted.value
        JOIN ${receipt} r ON r.id=h.id
        JOIN ${sequence} s ON s.singleton=1 AND typeof(s.value)='integer' AND s.value>=r.stamp
        WHERE ${exactManualNote('h')}
-         AND h.id IN (SELECT value FROM json_each(?))
          AND NOT EXISTS (SELECT 1 FROM ${sourceTable} successor WHERE successor.supersedes_id=h.id)`,
       [JSON.stringify(ids)],
     )

@@ -124,7 +124,14 @@ test.each([
       const resolve = jest
         .mocked(resolveSelectedAiProvider)
         .mockImplementation(async (_options, _display, purpose) => {
-          if (purpose === 'conversation-text') return text.input.selected;
+          // The report wrapper keeps the ordinary text choice for this adapter;
+          // the separate image-catalog read below can still be unavailable.
+          if (
+            purpose === 'conversation-text' ||
+            (typeof purpose === 'object' &&
+              purpose.basePurpose === 'conversation-text')
+          )
+            return text.input.selected;
           if (entry === 'changed model') return changed.input.selected;
           if (entry === 'changed recipient')
             return { ...f.selected, recipient: 'different recipient' };
@@ -171,6 +178,14 @@ test.each([
       const lines = runner.mock.calls[0]![0].conversationPhotoContext;
       if (used) expect(lines?.[0]).toContain('손등의 붉은 부위');
       else expect(lines).toBeUndefined();
+      if (entry === 'catalog unavailable')
+        expect(resolve.mock.calls.map(([, , purpose]) => purpose)).toEqual([
+          expect.objectContaining({
+            kind: 'report',
+            basePurpose: 'conversation-text',
+          }),
+          undefined,
+        ]);
       if (ordinary) expect(resolve).toHaveBeenCalledTimes(1);
     } finally {
       f.close();

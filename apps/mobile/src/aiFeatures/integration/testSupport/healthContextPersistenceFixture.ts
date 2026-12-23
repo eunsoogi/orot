@@ -36,6 +36,8 @@ export async function healthContextFixture(
   ) => ReturnType<
     typeof createHealthEvidenceTestDatabase
   > = createHealthEvidenceTestDatabase,
+  /** The cited record's ID, for example one that an Apple Health sync owns. */
+  insideId = 'inside',
 ) {
   const connection = await openMigratedConnection(openDatabase(databasePath));
 
@@ -63,7 +65,7 @@ export async function healthContextFixture(
     });
   }
   const observation = healthObservation(
-    'inside',
+    insideId,
     'heart_rate',
     '2026-10-01T01:00:00Z',
   );

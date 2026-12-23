@@ -10,6 +10,7 @@ import {
   createLiveCommonHealthPort,
 } from '../createLiveCommonHealthPort';
 import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
+import { isLiveSaveTool } from '../liveSaveCatalog';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import { witness } from '../testSupport/fakeLiveCommonNative';
 import { liveCommonCatalog } from '../liveConversationReadCatalog';
@@ -43,7 +44,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
           })),
         };
       });
-    // V3 stays the health-only catalog; V4 registers the eight reads after it.
+    // V3 stays the health-only catalog; V4 registers the reads after it.
     const policy = mode === 'valid-v4' ? 'common-tools-v4' : 'common-tools-v3';
     const registration = canonicalLiveCommonRegistration({
       ...witness,
@@ -54,6 +55,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
       sessionId: 'native-session',
       delegationId: 'owned-delegation',
       responseId: 'completed-response',
+      socketEpoch: 'native-socket',
     };
     const call = {
       ...owner,
@@ -128,8 +130,12 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
           expect(accepted).toHaveBeenCalledTimes(1);
           expect(
             accepted.mock.calls[0]?.[0].workflow.tools.map(tool => tool.id),
-          ).toEqual(registration.tools.map(tool => tool.name));
-          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 9 : 1);
+          ).toEqual(
+            registration.tools
+              .map(tool => tool.name)
+              .filter(name => !isLiveSaveTool(name)),
+          );
+          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 19 : 1);
           if (mode === 'valid-v4') {
             // Drift: the generated Live reads equal the stock Chat tools.
             const reads = accepted.mock.calls[0]![0].workflow.tools.slice(1);
@@ -159,7 +165,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
   },
 );
 
-test('only a v4 registration admits the eight conversation reads', () => {
+test('only a v4 registration admits the conversation reads', () => {
   const args = (name: string) =>
     name.startsWith('artifact-')
       ? '{"evidenceId":"synthetic-evidence"}'

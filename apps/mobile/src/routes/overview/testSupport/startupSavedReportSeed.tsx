@@ -1,18 +1,9 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
-import { apple } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { completeCanonicalLocalStorageSetup } from '../../../storage/canonicalLocalStorageSetup';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
-import { useOverviewHealthSummaryArtifact } from '../useOverviewHealthSummaryArtifact';
 import {
   installProtection,
   now,
@@ -21,12 +12,7 @@ import {
 } from './overviewPossibilityFixture';
 
 export type StartupSeedMode =
-  | 'possibility'
-  | 'summary'
-  | 'no session'
-  | 'no conversation'
-  | 'predecessor'
-  | 'summary rollover';
+  'possibility' | 'no session' | 'no conversation' | 'predecessor';
 
 /** Seed one synthetic saved report through the stock generation path, then
  * point the archive's active model at the conversation that a cold launch
@@ -34,7 +20,6 @@ export type StartupSeedMode =
  * conversation' never saves one, so the pointer table does not exist.
  * 'predecessor' saves a Possibility, then rolls over to another model whose
  * new empty conversation displays it through the predecessor edge.
- * 'summary rollover' does the same for a saved Health Record Summary.
  * Callers must mock react-native-keychain and conversationExecutionNative. */
 export async function seedStartupSavedReport(
   mode: StartupSeedMode,
@@ -49,27 +34,16 @@ export async function seedStartupSavedReport(
   } = {},
 ) {
   const possibility = mode === 'possibility' || mode === 'predecessor';
-  const summary = mode === 'summary' || mode === 'summary rollover';
-  const rollover = mode === 'predecessor' || mode === 'summary rollover';
-  const summaryFixture = summary
-    ? await overviewHealthSummaryFixture(
-        volume.databasePath,
-        volume.periodObservations,
-      )
-    : undefined;
-  const f =
-    summaryFixture ??
-    (await healthContextFixture(
-      undefined,
-      volume.databasePath,
-      undefined,
-      volume.periodObservations,
-      volume.seedPeriod,
-    ));
-  installProtection(summary);
-  const model = summary
-    ? { providerId: apple.provider.id, modelId: apple.modelId }
-    : { providerId: 'sample', modelId: 'sample' };
+  const rollover = mode === 'predecessor';
+  const f = await healthContextFixture(
+    undefined,
+    volume.databasePath,
+    undefined,
+    volume.periodObservations,
+    volume.seedPeriod,
+  );
+  installProtection();
+  const model = { providerId: 'sample', modelId: 'sample' };
   jest.mocked(getGenericPassword).mockResolvedValue({
     service: 'com.orot.mobile.provider-selection.v1',
     username: 'provider-selection',
@@ -107,36 +81,6 @@ export async function seedStartupSavedReport(
     expect(await screen.findByText(answer.observations)).toBeVisible();
     await seed.unmount();
   }
-  if (summaryFixture) {
-    const seeded = createConversationSessions(
-      summaryFixture.services.conversationSessionOptions!(),
-    );
-    function SeedSummary() {
-      return (
-        useOverviewHealthSummaryArtifact({
-          active: true,
-          store: seeded,
-          services: summaryFixture!.services,
-          openStorage: summaryFixture!.openStorage,
-          onOpenSource: jest.fn(),
-          onLinkError: jest.fn(),
-        }) ?? null
-      );
-    }
-    await seeded.synchronizeModel();
-    const seed = await render(<SeedSummary />);
-    try {
-      const create = screen.getByTestId(
-        'overview-artifact-health-summary-create',
-      );
-      await waitFor(() => expect(create).toBeEnabled());
-      await fireEvent.press(create);
-      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-    } finally {
-      await seed.unmount();
-      seeded.dispose();
-    }
-  }
   if (mode !== 'no conversation')
     await storage.continuousSession(
       mode === 'no session' ? { providerId: 'other', modelId: 'other' } : model,
@@ -172,9 +116,8 @@ export async function seedStartupSavedReport(
     Screen,
     /** The live widget's citation handler. */
     onOpenCitation,
-    /** The evidence fixture, and the Summary fixture's services. */
+    /** The evidence fixture. */
     fixture: f,
-    summaryFixture,
     close: () => {
       store.dispose();
       f.close();

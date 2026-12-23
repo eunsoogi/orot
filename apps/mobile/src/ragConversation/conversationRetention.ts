@@ -16,10 +16,13 @@ export type HistoricalDialogueParent = {
 
 /** Private candidate: persistent identities remain on-device and never enter a model request. */
 export interface ConversationRetentionCandidate {
+  readonly mediaCurrent?: () => boolean;
   readonly question: string;
   readonly submittedInput?: import('./conversationSubmittedInput').ConversationSubmittedInput;
   readonly answer: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
+  /** A current typed request saved a Conversation reply, not a report. */
+  readonly possibilityConversationOnly?: true;
   readonly possibilityOverviewOriginal?: import('../conversationTools/overviewPossibilityOriginal').StoredOverviewPossibilityOriginal;
   readonly possibilityPhotoSources?: import('../diseaseHypotheses/possibilityPhotoSources').PossibilityPhotoSources;
   /** Local layout only; not provider history or authority. */
@@ -63,6 +66,7 @@ export function withoutLiveMemoryAdvice(
 ) {
   return {
     ...candidate,
+    mediaCurrent: undefined,
     proactiveMemory: undefined,
     replyPreferenceSpan: undefined,
     authoredRoutineSpan: undefined,

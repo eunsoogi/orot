@@ -1,10 +1,12 @@
+import type { ToolCall } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
+import { nativeReportContext } from './nativeReportContext';
 import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { buildAdmittedStagedFinal, usesStructuredStagedAdmission } from './stagedFinalAdmission';
 import { buildTaskRequest } from './requests';
 import { adaptStagedConsultedRequest, hasStagedConsultedProof } from './stagedConsultedFinal';
-import { fitsSelectedAnalysisContext } from './nativeContextTokens';
+import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import { consumeResponderResponse } from './responses';
 import {
   canceled,
@@ -26,6 +28,7 @@ export async function runTaskCorrection<TResult>(
   input: TaskResponderInput,
   instruction: string,
   precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'] | undefined,
+  mayRecover?: true,
 ): Promise<Partial<WorkflowState>> {
   const consulted = hasStagedConsultedProof(input);
   const previous =
@@ -52,6 +55,8 @@ export async function runTaskCorrection<TResult>(
     canceled(context);
     return { ...completeState(), modelCalls: state.modelCalls };
   }
+  if (correctionRequest.status === 'context_admission_unavailable')
+    return { ...finishUnavailableNativeCount(context), modelCalls: state.modelCalls };
   if (correctionRequest.status === 'budget_exceeded') {
     stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
     return { ...completeState(), modelCalls: state.modelCalls };
@@ -76,9 +81,9 @@ export async function runTaskCorrection<TResult>(
   }
   if (
     consulted &&
-    !(await fitsSelectedAnalysisContext(
-      context.options.provider,
-      context.options.execution,
+    !nativeReportContext(context.options.provider, context.options.execution) &&
+    !(await fitsSelectedTaskAnalysisContext(
+      context.options,
       wire,
       state.budget.contextWindowTokens,
     ))
@@ -122,9 +127,42 @@ export async function runTaskCorrection<TResult>(
       input,
       true,
       true,
+      mayRecover,
     )),
     modelCalls: correctionState.modelCalls,
   };
+}
+
+/** A failed preflight does not authorize a model call or imply a measured overage. */
+export function finishUnavailableNativeCount<TResult>(context: RuntimeContext<TResult>) {
+  if (context.signal.aborted || context.timedOut()) canceled(context);
+  else {
+    context.outcome = {
+      status: 'unavailable',
+      reason: 'The native context count could not be verified.',
+      providerErrorCode: 'provider_unavailable',
+    };
+  }
+  return completeState();
+}
+
+/** A local read whose arguments the adapter refused against the offered schema.
+ * Only tools that opted into argument correction are returned. */
+export function correctableRejectedCall<TResult>(
+  context: RuntimeContext<TResult>,
+  outcome: ModelCallOutcome,
+): ToolCall | undefined {
+  if (outcome.status !== 'unavailable' || outcome.errorCode !== 'malformed_response') return;
+  const call = outcome.rejectedToolCall;
+  return context.options.tools.some(
+    (tool) =>
+      tool.id === call?.name &&
+      tool.execution === 'local_read_only' &&
+      tool.nativeArgumentCorrection !== undefined &&
+      isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind),
+  )
+    ? call
+    : undefined;
 }
 
 /** Maps local budget and provider failures without exposing request or evidence content. */
@@ -143,16 +181,7 @@ export function finishModelFailure<TResult>(
     // Keep the local payload ceiling distinct from provider-side invalid requests and settings errors.
     stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
   } else if (outcome.status === 'unavailable') {
-    const rejectedLookup =
-      outcome.errorCode === 'malformed_response' &&
-      outcome.rejectedToolSchema !== undefined &&
-      context.options.tools.some(
-        (tool) =>
-          tool.id === outcome.rejectedToolSchema &&
-          tool.execution === 'local_read_only' &&
-          tool.nativeArgumentCorrection !== undefined &&
-          isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind),
-      );
+    const rejectedLookup = correctableRejectedCall(context, outcome);
     if (rejectedLookup) {
       reportNativeToolDenial(context, 'arguments_rejected');
       stop(context, 'The model requested an invalid or unavailable tool.', 'invalid_output');

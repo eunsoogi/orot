@@ -5,7 +5,7 @@ import type { ConversationScreenProps } from '../ConversationScreenProps';
 
 jest.mock('../useConversationEntryIntent', () => ({
   conversationEntryForSession: jest.fn(() => ({
-    intent: 'health-summary',
+    intent: 'possibilities',
     entryKey: 'entry',
   })),
   consumeConversationEntryForSession: jest.fn(),
@@ -14,27 +14,17 @@ jest.mock('../useConversationEntryIntent', () => ({
 beforeEach(() => jest.clearAllMocks());
 
 test.each([false, true])(
-  'cancellation consumes intent only if the summary committed: %s',
-  async committed => {
+  'only a settled, uncancelled turn consumes the entry intent (cancelled: %s)',
+  async cancelled => {
     const controller = new AbortController();
-    const settled = jest.fn();
-    const send: ConversationScreenProps['onSend'] = async (
-      _question,
-      _history,
-      _signal,
-      observer,
-    ) => {
-      controller.abort();
-      observer?.onSummarySaveSettled?.(committed);
+    const send: ConversationScreenProps['onSend'] = async () => {
+      if (cancelled) controller.abort();
       return { status: 'no_evidence' };
     };
     const store = createConversationSessions();
-    await entryIntentSender(store, 1, send)('summary', [], controller.signal, {
-      onSummarySaveSettled: settled,
-    });
-    expect(settled).toHaveBeenCalledWith(committed);
+    await entryIntentSender(store, 1, send)('question', [], controller.signal);
     expect(consumeConversationEntryForSession).toHaveBeenCalledTimes(
-      committed ? 1 : 0,
+      cancelled ? 0 : 1,
     );
     store.dispose();
   },

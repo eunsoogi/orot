@@ -227,12 +227,12 @@ export function createDailyReportStorage(
       guard.dispose();
     }
   }
-  /** Fence a committed run whose sources a caller proved changed after the
-   * commit, through the same ancestry fence as a replaced run. A later
-   * lookup reads it as stale and shows no report body. */
+  /** Fence a committed run whose sources a caller could not prove after the
+   * commit, as for a replaced run. A later lookup reads it as stale, so
+   * nothing new uses it, while its saved text stays on display. */
   async function invalidate(runId: string) {
     await ensure();
-    await invalidateDailyReportRun(database, runId);
+    await database.transaction(tx => invalidateDailyReportRun(tx, runId));
   }
   return { lookup, save, invalidate };
 }

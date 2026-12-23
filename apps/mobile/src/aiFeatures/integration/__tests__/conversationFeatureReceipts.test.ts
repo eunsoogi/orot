@@ -12,10 +12,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { createConversationVisitTurn } from '../conversationVisitTurn';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
-import { createHealthSummaryService } from '../healthSummaryService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../testSupport/featureServiceFixtures';
-import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 
 jest.mock('../visitQuestionsRouteOperations', () => ({
   defaultVisitQuestionRouteOperations: {
@@ -114,50 +111,6 @@ test('visit turn forwards the original receipt through its selected option befor
   f.finish();
   await work;
   expect(onProviderReceipt).toHaveBeenCalledTimes(1);
-});
-
-test('summary service preserves processing callback before its final model result', async () => {
-  const f = processingProvider();
-  const onProviderReceipt = jest.fn();
-  const onExecutionState = jest.fn();
-  const service = createHealthSummaryService({
-    selectedAi: async () => selectedReportProvider(f.provider, true) as never,
-    loadData: async () => ({
-      ...localData([]).data,
-      readHealthContext: jest.fn(),
-    }),
-    registry: new LocalEvidenceReferenceRegistry(),
-    consent: {
-      authorize: async request => {
-        executionNeedsDecision(request.signal);
-        return 'authorized';
-      },
-    },
-    createRunId: () => 'synthetic-summary',
-    runner: (async options => {
-      // The synthetic runner exercises the same consent port before dispatch.
-      await options.consent.authorize({
-        signal: new AbortController().signal,
-      } as never);
-      await options.provider.generate({ messages: [] } as never);
-      return { status: 'failure' } as never;
-    }) as typeof runDiseaseHypothesisAnalysis,
-  });
-  const work = service(
-    { question: 'Synthetic summary request' },
-    new AbortController().signal,
-    { onProviderReceipt, onExecutionState },
-  );
-  await f.ready;
-  expect(onExecutionState.mock.calls.slice(0, 2)).toEqual([
-    ['decision'],
-    ['working'],
-  ]);
-  expect(onProviderReceipt).not.toHaveBeenCalled();
-  f.acknowledge();
-  expect(onProviderReceipt).toHaveBeenCalledWith('response_started');
-  f.finish();
-  await work;
 });
 
 test('real report service observes processing after consent and before output', async () => {

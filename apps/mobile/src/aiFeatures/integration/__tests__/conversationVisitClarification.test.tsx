@@ -113,7 +113,7 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
       toolCalls: [
         {
           id: 'synthetic-search',
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '수면 기록' },
         },
       ],
@@ -188,7 +188,7 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
       await waitFor(() =>
         expect(screen.getByTestId('inline-visit-review')).toBeTruthy(),
       );
-      expect(screen.getByDisplayValue(question)).toBeTruthy();
+      expect(screen.getByText(question)).toBeTruthy();
       expect(validate.mock.calls.some(([refs]) => refs.length > 0)).toBe(true);
     } else {
       const expected =
@@ -199,7 +199,7 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
             : t('ragConversation.failureValidation');
       await waitFor(() => expect(screen.getByText(expected)).toBeTruthy());
       expect(screen.queryByTestId('inline-visit-review')).toBeNull();
-      expect(screen.queryByDisplayValue(question)).toBeNull();
+      expect(screen.queryByText(question)).toBeNull();
       expect(loadLocalData).not.toHaveBeenCalled();
       expect(
         screen.queryByText('합성 방문 목표를 먼저 알려 주시겠어요?'),
@@ -227,7 +227,7 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
       await waitFor(() =>
         expect(screen.getByTestId('inline-visit-review')).toBeVisible(),
       );
-      expect(screen.getByDisplayValue(question)).toBeTruthy();
+      expect(screen.getByText(question)).toBeTruthy();
       expect(searchEvidence).toHaveBeenCalledTimes(2);
       expect(sendRagMessage).not.toHaveBeenCalled();
     }

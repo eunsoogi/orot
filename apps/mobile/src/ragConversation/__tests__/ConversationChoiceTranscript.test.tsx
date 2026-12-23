@@ -47,7 +47,6 @@ test('all four chat choices remain in one transcript and allow a report follow-u
         }}
         retainedActions={{
           possibilities: actions.onOpenDiseaseHypotheses,
-          healthSummary: actions.onOpenHealthSummary,
           visitQuestions: actions.onOpenVisitQuestions,
         }}
       />
@@ -91,7 +90,6 @@ test('all four chat choices remain in one transcript and allow a report follow-u
   await waitFor(() => expect(store.getSnapshot().sessions[0].busy).toBe(false));
   for (const [index, button] of [
     'conversation-open-possibilities',
-    'conversation-open-health-summary',
     'conversation-open-visit-questions',
   ].entries()) {
     await fireEvent.press(screen.getByTestId(button));
@@ -103,9 +101,9 @@ test('all four chat choices remain in one transcript and allow a report follow-u
     );
   }
   expect(store.getSnapshot().sessions).toHaveLength(1);
-  expect(store.getSnapshot().sessions[0].messages).toHaveLength(12);
+  expect(store.getSnapshot().sessions[0].messages).toHaveLength(10);
   expect(screen.getAllByTestId('conversation-assistant-message')).toHaveLength(
-    6,
+    5,
   );
   expect(screen.getByText('Synthetic daily-report result')).toBeTruthy();
   expect(screen.queryByTestId('inline-daily-report-task')).toBeNull();

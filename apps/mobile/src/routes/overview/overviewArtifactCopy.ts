@@ -30,11 +30,4 @@ export const overviewArtifactCopy: Record<OverviewArtifactIntent, WidgetCopy> =
       create: 'overview.widget.possibility.create',
       generating: 'overview.widget.possibility.generating',
     },
-    'health-summary': {
-      empty: 'overview.widget.summary.empty',
-      loading: 'overview.widget.summary.loading',
-      error: 'overview.widget.summary.error',
-      create: 'overview.widget.summary.create',
-      generating: 'overview.widget.summary.generating',
-    },
   };

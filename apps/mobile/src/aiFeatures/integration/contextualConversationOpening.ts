@@ -19,6 +19,7 @@ import type { RagConversationObserver } from '../../ragConversation/service';
 import { validateInitialConversationResponse } from '../../ragConversation/initialResponse';
 import type { SelectedAiResolution } from './provider';
 import { operationRunId } from './featureRunIdentity';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 
 /** Start only at a new live send boundary, never cold workflow restoration. The owning
  * observer fences Stop/newer requests; reviewed opening text is never saved as an answer. */
@@ -33,6 +34,7 @@ export function startContextualConversationOpening(input: {
   isCurrent?: () => boolean;
   isEvidenceCurrent?: () => Promise<boolean>;
   diagnosticFeature?: OpeningDiagnosticAttribution;
+  reportOutput?: true;
   allowA2UIPresentation?: boolean;
   authoredContext?: AuthoredContextualOpeningProof;
 }) {
@@ -68,6 +70,12 @@ export function startContextualConversationOpening(input: {
       onObservation: (stage, outcome) =>
         reportOpening(stage, outcome, input.diagnosticFeature),
       provider: input.selected.provider,
+      ...(input.reportOutput === true
+        ? {
+            reportOutput: true,
+            nativeReportContext: selectedAppleReportContext(input.selected),
+          }
+        : {}),
       execution: {
         operationRunId: id,
         providerId: input.selected.provider.id,
@@ -180,6 +188,7 @@ export function startRagConversationOpening(
   isEvidenceCurrent?: () => Promise<boolean>,
   allowA2UIPresentation = false,
   ordinaryComposer = false,
+  reportOutput?: true,
 ) {
   const requestId = observer?.retentionRequestId;
   const lease = observer?.retentionSession;
@@ -216,6 +225,7 @@ export function startRagConversationOpening(
     isEvidenceCurrent,
     allowA2UIPresentation,
     authoredContext,
+    ...(reportOutput ? { reportOutput } : {}),
     consentScope: evidenceConsentScope({
       purpose: 'record_conversation',
       generatedArtifacts: false,

@@ -3,7 +3,10 @@ import {
   hasPendingWorkoutMetadata,
 } from '../storage/protectedReadEpoch';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { sourceDeletionDetailsInDispatch } from '../storage/localDataClearEvents';
+import {
+  sourceDeletionDetailsInDispatch,
+  type LocalSourceDeletionOrigin,
+} from '../storage/localDataClearEvents';
 import {
   loadWorkoutPeriodCohort,
   type PeriodWorkout,
@@ -12,6 +15,7 @@ import {
 import { workoutReadDiagnostics } from './workoutReadDiagnostics';
 import type { WorkoutPeriodResult } from './workoutPeriodNativeRead';
 import type { HealthMetricReadState } from './healthMetricReadOwner';
+import { recordsObservationCategory } from './recordsObservationChanges';
 
 export type RecordsWorkoutMonthState = HealthMetricReadState<
   Extract<WorkoutPeriodResult, { status: 'available' }>
@@ -91,25 +95,46 @@ export function recordsWorkoutPeriodForWindow(
   return { fromInclusive, toExclusive: new Date(end + 1).toISOString() };
 }
 
-/** Trust only deletion facts supplied by this commit, including intermediate
- * edits. Unscoped deletions and unknown IDs require fresh workout membership. */
-export function isUnrelatedRecordsWorkoutDeletion(ids?: ReadonlySet<string>) {
-  const records = sourceDeletionDetailsInDispatch()?.records;
-  return Boolean(
-    ids &&
-    records &&
-    [...ids].every(id => {
-      const row = records.get(id);
-      return (
-        row &&
-        [row, ...(row.later ?? [])].every(
-          version =>
-            version.kind === 'health_observation' &&
-            (version.concept === 'step_count' ||
-              version.concept === 'body_mass'),
+/** Attested observations outside the workout and raw pulse cohort cannot
+ * change its native quantities. Unknown facts and other versions retain
+ * the existing conservative withdrawal. */
+export function isUnrelatedRecordsWorkoutDeletion(
+  ids?: ReadonlySet<string>,
+  origin?: LocalSourceDeletionOrigin,
+) {
+  const details = sourceDeletionDetailsInDispatch();
+  const records = details?.records;
+  if (!ids || !records) return false;
+  let needsOwnerProof = false;
+  const unrelated = [...ids].every(id => {
+    const row = records.get(id);
+    return (
+      row &&
+      [row, ...(row.later ?? [])].every(version => {
+        if (version.kind !== 'health_observation') return false;
+        if (version.concept === 'step_count' || version.concept === 'body_mass')
+          return true;
+        const category = recordsObservationCategory(version.concept);
+        if (
+          !category ||
+          category === 'workouts' ||
+          category === 'heart_rate' ||
+          (category === 'sleep'
+            ? version.observationKind !== 'other'
+            : version.observationKind !== 'measurement' ||
+              version.numeric !== true)
         )
-      );
-    }),
+          return false;
+        needsOwnerProof = true;
+        return true;
+      })
+    );
+  });
+  return (
+    unrelated &&
+    (!needsOwnerProof ||
+      (origin === 'healthkit' &&
+        details?.healthKitRemovalOwner?.mayRefresh() === true))
   );
 }
 

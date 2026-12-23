@@ -2,11 +2,20 @@ import { navigationText } from '../i18n/navigation';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
-/** One descriptor is used for both UIKit measurement and the displayed action. */
+export interface PausableNavigationAction extends NavigationGlassAction {
+  /** Only the group is blocked for now, so the native button keeps its look. */
+  readonly paused?: boolean;
+}
+
+/**
+ * One descriptor is used for both UIKit measurement and the displayed action.
+ * `groupDisabled` blocks every action at once, as each page transition does. An
+ * available action is then only paused, so it does not flash as unavailable.
+ */
 export function pageActionDescriptor(
   action: NavigationRouteAction,
-  disabled: boolean,
-): NavigationGlassAction {
+  groupDisabled: boolean,
+): PausableNavigationAction {
   return {
     id: `page:${action.id}`,
     label: action.navigationLabel ?? action.label,
@@ -16,7 +25,8 @@ export function pageActionDescriptor(
       ? { accessibilityHint: action.accessibilityHint }
       : {}),
     testID: action.testID,
-    disabled: disabled || action.disabled,
+    disabled: groupDisabled || action.disabled,
+    ...(groupDisabled && !action.disabled ? { paused: true } : {}),
     busy: action.busy,
     primary: !action.destructive && action.emphasis !== 'secondary',
     destructive: Boolean(action.destructive),

@@ -34,11 +34,10 @@ const ordinaryAnswer = '합성 설명';
 
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
-    (['possibilities', 'health-summary', 'daily-report'] as const).flatMap(
-      entry =>
-        (['unavailable', 'failure', 'cancel'] as const).map(
-          ending => [adapter, entry, ending] as const,
-        ),
+    (['possibilities', 'daily-report'] as const).flatMap(entry =>
+      (['unavailable', 'failure', 'cancel'] as const).map(
+        ending => [adapter, entry, ending] as const,
+      ),
     ),
   ),
 )(
@@ -83,7 +82,6 @@ test.each(
       },
       selectedAi: select,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
       sendRagMessage: ordinary,
       loadSavedVisitQuestions: jest.fn(),
     });

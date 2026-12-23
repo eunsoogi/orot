@@ -6,7 +6,9 @@ import type {
   EvidenceNeed,
   EvidenceSearchTool,
   MultiAgentBudget,
+  TaskResponderContract,
 } from './contracts';
+import { mayDeriveResultCitations } from './citationSchema';
 
 const requestPromptTemplate = ChatPromptTemplate.fromMessages([
   ['system', '{systemPrompt}'],
@@ -86,4 +88,18 @@ function promptMessage(message: LanguageModelMessage): BaseMessage {
     return new AIMessage(message.content);
   }
   throw new Error('Tool result messages must remain existing LangChain messages.');
+}
+
+/** Match the system's result instruction to the selected task's citation wire. */
+export function taskResultInstruction<TResult>(
+  contract: TaskResponderContract<TResult>,
+  compact: boolean,
+): string {
+  if (contract.appOwnedConsultedCitationIds && !contract.requireAllEvidenceCitations)
+    return 'Return type=result and a schema-valid value. The app retains the exact consulted source when it owns one; for multiple sources, cite the evidence actually used.';
+  if (mayDeriveResultCitations(contract))
+    return 'Return type=result and a schema-valid value. The app collects source IDs from the value; do not repeat them.';
+  return compact
+    ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
+    : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.';
 }

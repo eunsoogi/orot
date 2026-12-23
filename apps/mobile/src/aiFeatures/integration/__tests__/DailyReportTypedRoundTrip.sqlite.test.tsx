@@ -56,7 +56,7 @@ test('typed Daily request renders its report and preserves it after durable reop
             {
               id: 'proposal',
               name: 'propose_conversation_template',
-              arguments: { intent: 'daily-report' },
+              arguments: { intent: 'daily-report', urgency: 'not-urgent' },
             },
           ],
           finishReason: 'tool_calls' as const,

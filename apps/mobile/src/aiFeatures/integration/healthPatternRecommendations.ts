@@ -4,6 +4,13 @@ import {
   type ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
+import { evidenceConsentScope } from './evidenceConsentScope';
+import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import {
+  healthPatternTimeRange,
+  type HealthPatternToolSource,
+} from './healthPatternSharedTools';
+import { bindScopedAppReads } from './scopedAppReads';
 import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
 import {
   eligibleHealthPatternPlans,
@@ -13,10 +20,11 @@ import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext
 import type { SuggestedHealthPatternPlan } from './healthPatternQuestionWording';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { operationRunId } from './featureRunIdentity';
-import type { requireSelectedAi } from './provider';
+import type { PatternAiSelector } from './selectedHealthPatternTypes';
 import { patternRecommendationTask } from './healthPatternRecommendationTask';
 import { createPreparedHealthPatternSummaries } from './preparedHealthPatternSummary';
 import { warmConversationProviderGuard } from './warmConversationProviderGuard';
+import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
 
 export interface HealthPatternRecommendationRequest {
   readonly summary: HealthPatternRecommendationSummary;
@@ -25,12 +33,15 @@ export interface HealthPatternRecommendationRequest {
   readonly isCurrent: () => boolean;
 }
 
-/** Existing app-selected analysis graph, no detailed records, tools, or
- * checkpoints. A retained Settings grant can admit preparation without UI;
- * no newly displayed data or fallback provider ever follows a denial. */
+/** Existing app-selected analysis graph without checkpoints. The model gets
+ * the shared tool list, bound to the selected period; the request itself
+ * carries no detailed records. A retained Settings grant can admit
+ * preparation without UI; no newly displayed data or fallback provider ever
+ * follows a denial. */
 export function createPatternRecommendations(
   consent: ExecutionConsentPort,
-  selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>,
+  selectedAi: PatternAiSelector,
+  tools: HealthPatternToolSource,
   captureSelection = () => providerSelectionStore.liveWitness(),
   prepared = createPreparedHealthPatternSummaries(),
 ) {
@@ -55,54 +66,87 @@ export function createPatternRecommendations(
       const task = patternRecommendationTask(summary);
       const selection = captureSelection();
       if (!task || !selection?.()) return await fallback();
-      const selected = await selectedAi();
+      const selected = await selectedAi(
+        signal,
+        () => ownerCurrent() && selection(),
+      );
+      const account = apiOptionOwner(selected.option);
       const selectedCurrent = () =>
         ownerCurrent() &&
         selection() &&
         (selected.remoteProcessing
-          ? isSettingsOnlyExecutionConsent(consent)
+          ? isSettingsOnlyExecutionConsent(consent) &&
+            account?.isCurrent() !== false
           : selected.onDeviceSelectionWitness?.isCurrent() === true);
       if (!selectedCurrent()) return await fallback();
       const { contextProfile, contextWindowTokens, nativeContextAdmission } =
         analysisWorkflowBudget(selected.option);
+      const registry = new LocalEvidenceReferenceRegistry();
+      const shared = await tools({ selected, registry });
+      if (!selectedCurrent()) return await fallback();
+      const generatedArtifacts = shared.tools.some(
+        tool => tool.sourceKind === 'generated_artifact',
+      );
+      const owner = {
+        execution: {
+          operationRunId: operationRunId(),
+          providerId: selected.provider.id,
+          modelId: selected.modelId,
+          recipient: selected.recipient,
+          remoteProcessing: selected.remoteProcessing,
+          // The same Health Summary settings purpose the feature already uses.
+          consentScope: evidenceConsentScope({
+            purpose: 'symptom_summary',
+            generatedArtifacts,
+            external: false,
+            publicWeb: false,
+          }),
+          allowedScope: {
+            sourceKinds: [
+              'personal_record' as const,
+              'reviewed_memory' as const,
+              ...(generatedArtifacts ? (['generated_artifact'] as const) : []),
+            ],
+            timeRange: healthPatternTimeRange(summary.window),
+          },
+          budget: {
+            ...DEFAULT_MULTI_AGENT_BUDGET,
+            contextProfile,
+            contextWindowTokens,
+            nativeContextAdmission,
+            // A tool call, its result and the final proposal.
+            maxModelCalls: 3,
+            // One bounded tool result page beside the small proposal.
+            maxPayloadBytes: 16 * 1024,
+            maxOutputTokens: 384,
+            timeoutMs: 15_000,
+          },
+        },
+        provider: warmConversationProviderGuard(
+          selected.provider,
+          selectedCurrent,
+          summaryCurrent,
+        ),
+        tools: shared.tools,
+        revalidateEvidence: async (
+          references: Parameters<typeof registry.revalidateEvidence>[0],
+          revalidationSignal: AbortSignal,
+        ) =>
+          selectedCurrent() &&
+          (await summaryCurrent()) &&
+          (references.length === 0 ||
+            (await registry.revalidateEvidence(
+              references,
+              revalidationSignal,
+            ))) &&
+          selectedCurrent(),
+      };
       const result = await runMultiAgentWorkflow(
         {
           ...task,
-          execution: {
-            operationRunId: operationRunId(),
-            providerId: selected.provider.id,
-            modelId: selected.modelId,
-            recipient: selected.recipient,
-            remoteProcessing: selected.remoteProcessing,
-            // Same existing Health Summary settings purpose, narrower payload.
-            consentScope: {
-              purpose: 'symptom_summary',
-              dataCategories: ['health_records'],
-              policyVersion: 'local-records-v1',
-            },
-            allowedScope: { sourceKinds: ['personal_record'] },
-            budget: {
-              ...DEFAULT_MULTI_AGENT_BUDGET,
-              contextProfile,
-              contextWindowTokens,
-              nativeContextAdmission,
-              maxModelCalls: 1,
-              maxPayloadBytes: 8 * 1024,
-              maxOutputTokens: 384,
-              timeoutMs: 15_000,
-            },
-          },
-          provider: warmConversationProviderGuard(
-            selected.provider,
-            selectedCurrent,
-            summaryCurrent,
-          ),
+          ...owner,
           initialEvidence: { items: [], coverage: [], conflicts: [] },
-          tools: [],
-          revalidateEvidence: async references =>
-            references.length === 0 &&
-            selectedCurrent() &&
-            (await summaryCurrent()),
+          tools: bindScopedAppReads(owner),
           consent,
         },
         { signal },

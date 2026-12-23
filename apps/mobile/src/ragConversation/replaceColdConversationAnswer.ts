@@ -56,7 +56,6 @@ export function replaceColdConversationAnswer(input: {
               : {}),
             healthSources: outcome.healthSources,
             completion: outcome.completion,
-            healthSummary: outcome.healthSummary,
             visitQuestions: outcome.visitQuestions,
             sourceOwner: Object.freeze({ ...owner }),
             retainedTurnId: input.committed ? input.requestId : undefined,

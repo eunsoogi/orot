@@ -154,10 +154,16 @@ public struct ChatGPTResponsesResult: Equatable, Sendable {
     }
 }
 
+public enum ChatGPTResponsesProgress: String, Equatable, Sendable {
+    case reasoning
+    case toolArguments = "tool_arguments" // Raw values are the bridge's progress kinds.
+}
+
 public enum ChatGPTResponsesEvent: Equatable, Sendable {
     /// The service reports a response in progress; never synthesized from transport readiness.
     case responseStarted(String)
     case textDelta(String)
+    case progress(ChatGPTResponsesProgress) // Content-free model output; keep-alives never produce it.
     case toolCall(ChatGPTResponsesFunctionCall)
     case completed(ChatGPTResponsesResult)
 }

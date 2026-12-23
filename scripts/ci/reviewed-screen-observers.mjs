@@ -12,6 +12,8 @@ export const reviewedScreenObservers = {
   // Publish scene ownership, lock epochs and window readiness. No window overlays.
   'ios/OrotMobile/AppDelegate.swift': 'lock lock scene scene scene scene',
   'ios/OrotMobile/ConversationExecutionModule.swift': 'bridge bridge lock lock lock scene',
+  // Cancel in-flight protected file reads on lock; leave settled replies unchanged.
+  'ios/OrotMobile/ConversationFilePicker.swift': 'lock',
   'ios/OrotMobile/ConversationNativeSceneOwnership.swift': 'scene scene',
   'ios/OrotMobile/DailyReportPresentationReadiness.swift': 'scene scene scene scene scene scene',
   // Protect active photo file work, cleanup, thumbnail reads and selected-page issuance.
@@ -47,7 +49,7 @@ export const reviewedScreenObservers = {
   'ios/OrotMobile/RecordingMeteringPermission.swift': 'scene scene',
   'ios/OrotMobile/RecordingModule.swift': 'scene scene',
   // Transport OS phase and lock events separately. Wait only for missing startup state.
-  'src/appEntry/appForeground.ts': 'app phase phase',
+  'src/appEntry/appForeground.ts': 'app app phase phase',
   'src/ragConversation/conversationExecutionNative.ts': 'bridge phase phase',
   'src/storage/nativeProtectedData.ts': 'bridge phase',
   // Admit a new protected action or resume only interrupted reads. Never clear settled data.
@@ -117,8 +119,10 @@ export const reviewedScreenObservers = {
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.
   'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
-  'src/diet/useRecentDietDays.ts': 'app',
+  'src/diet/useRecentDietDays.ts': 'memory',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
+  // Abort only an unfinished read of the currently selected attachment.
+  'src/ragConversation/ConversationLocalFileSources.tsx': 'execution',
   'src/routes/RetainedDietRoot.tsx': 'lock phase',
   // Resume actual commit notifications or unfinished pagination; retain the loaded page.
   'src/generatedReports/useCommittedReportReread.ts': 'lock phase',
@@ -141,7 +145,6 @@ export const reviewedScreenObservers = {
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
   'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
-  'src/ragConversation/conversationLiveObservers.ts': 'execution phase',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
@@ -177,6 +180,8 @@ export const reviewedScreenObservers = {
   // Admit only pending History and Recent Changes opens. Settled routes own their contents.
   'src/routes/overview/overviewAllHistoryPresence.ts': 'lock',
   'src/routes/overview/overviewRecentChangesRegistration.ts': 'lock phase',
+  // Retire only an open source sheet whose original database/route owner changed.
+  'src/routes/overview/useRecentComparisonSourceSheet.tsx': 'phase',
   // Wait for startup, resume unfinished metric work or guard an explicit save retry.
   'src/routes/overview/awaitOverviewWorkoutStartupPhase.ts': 'execution',
   'src/routes/overview/startupCanonicalReportPresentation.ts': 'phase',
@@ -186,4 +191,7 @@ export const reviewedScreenObservers = {
   // Disarm stale Live decisions and protected tool work. No approval on return.
   'src/voiceConversation/LiveActionConfirmation.tsx': 'phase',
   'src/voiceConversation/liveCommonConversationStartup.ts': 'execution',
+  // An app switch expires a decided or unasked write only. The displayed decision
+  // stays usable, and a press after the return proves its target again.
+  'src/voiceConversation/liveSaveConfirmation.ts': 'phase',
 };

@@ -188,6 +188,7 @@ export function localData(records: readonly PersistedMemoryRecord[]): {
       rag: rag as never,
       memoryStorage,
       readCandidates: jest.fn(async () => completeCandidates),
+      findSavedRecordings: jest.fn(async () => []),
       loadCurrentChunks: jest.fn(async () => []),
       findIdentifiers: jest.fn(async () => []),
       loadStaleArtifacts: jest.fn(async () => []),

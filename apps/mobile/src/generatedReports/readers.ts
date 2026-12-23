@@ -9,6 +9,7 @@ import { readSelected } from './readSelectedGeneratedReport';
 import {
   bindCatalogRowOwner,
   catalogRowOwner,
+  fullRecordsDailyTap,
   bindSelectedRecentSummary,
   selectedRecentSummary,
 } from './catalogRowOwner';
@@ -123,6 +124,8 @@ export function createGeneratedReportReader(
       retainedDisplay,
     ) {
       // Direct selections can outlive both the listing and the original reader.
+      const dailyTap = fullRecordsDailyTap(row);
+      if (dailyTap && dailyTap !== database) return null;
       const listedBy = catalogRowOwner(row);
       const admitted = () =>
         !signal.aborted &&
@@ -134,7 +137,8 @@ export function createGeneratedReportReader(
       // A retained list can outlive a same-ID rewrite. Compare the selected
       // revision on both sides of the body read, never adopt a newer result.
       const verify = recent
-        ? () => recent.database === database && recent.verify(current)
+        ? () =>
+            recent.database === database && recent.verify(current, 'display')
         : retainedDisplay && owns && row.removalVersion && !row.unavailable
           ? async () =>
               current() &&
@@ -187,6 +191,9 @@ export function createGeneratedReportReader(
           prepareHistorical,
           admitted,
           owns && (() => owns(database)),
+          Boolean(
+            retainedDisplay && verify && dailyTap === database && current(),
+          ),
         );
         displayed =
           result !== null &&

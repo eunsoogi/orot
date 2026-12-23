@@ -91,7 +91,10 @@ test('stock rich Plan tabs and app notice reopen from the same protected reply',
               {
                 id: 'proposal',
                 name: 'propose_conversation_template',
-                arguments: JSON.stringify({ intent: 'ordinary' }),
+                arguments: JSON.stringify({
+                  intent: 'ordinary',
+                  urgency: 'not-urgent',
+                }),
               },
             ],
           });

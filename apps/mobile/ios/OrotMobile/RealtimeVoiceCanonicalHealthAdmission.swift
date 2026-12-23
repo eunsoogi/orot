@@ -89,7 +89,7 @@ struct RealtimeVoiceCanonicalHealthAdmission: Equatable {
         else { return nil }
         var tool = declaration
         tool["type"] = "function"
-        return ["type": "responses", "responses": ["model": backendModel, "tools": [tool]]]
+        return ["type": "responses", "responses": ["model": backendModel, "tools": [tool], "parallel_tool_calls": false]]
     }
 
     /// Native bounds the opaque structured arguments; the exact shared canonical
@@ -107,7 +107,12 @@ struct RealtimeVoiceCanonicalHealthAdmission: Equatable {
               object.count == 2, object["tool"] as? String == name,
               let items = object["items"] as? [[String: String]], (1 ... 5).contains(items.count)
         else { return false }
-        return Set(items.compactMap { $0["evidenceId"] }).count == items.count && items.allSatisfy {
+        return validItems(items)
+    }
+
+    /// Every projected read item names one distinct source and carries its text.
+    static func validItems(_ items: [[String: String]]) -> Bool {
+        Set(items.compactMap { $0["evidenceId"] }).count == items.count && items.allSatisfy {
             $0.count == 3 &&
                 ($0["evidenceId"]?.isEmpty == false) &&
                 ($0["evidenceRevision"]?.isEmpty == false) &&

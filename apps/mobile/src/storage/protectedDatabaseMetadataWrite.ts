@@ -15,6 +15,7 @@ import {
   type ProtectedReadEpoch,
 } from './protectedReadLease';
 import { observeRecentAggregateSyncCommit } from './recentAggregateSyncReceipt';
+import { aroundSynchronousCommit } from './screenReadCommitGate';
 import { markSettlementFailure } from './settlementFailureDiagnostics';
 import {
   proveStepAnchorTable,
@@ -137,7 +138,8 @@ export function createProtectedDatabaseMetadataWrite({
                   // The last ownership check and the commit are one synchronous
                   // boundary, even when transaction outcomes come from native.
                   failureBoundary = 'settlement';
-                  tx.commit();
+                  // A running screen read is answered by the writer instead.
+                  aroundSynchronousCommit(() => tx.commit());
                   commitRequested = true;
                 }
               }

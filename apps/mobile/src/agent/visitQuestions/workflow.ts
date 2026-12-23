@@ -2,15 +2,21 @@ import {
   visitTaskBudget,
   visitQuestionPromptFor,
 } from './compactVisitQuestionPrompt';
-import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { reportNativeContext } from '../../providers/reportNativeContext';
+import {
+  visitQuestionProviderUnavailable,
+  visitQuestionRecipientRequired,
+} from './visitQuestionProviderFailure';
 import { visitBaseConsentScope } from '../execution/inferenceConsentScopes';
 import { withMealRecordScope } from '../execution/conversationSettingsPermissions';
 import * as directVisit from './directOverviewVisitEvidence';
-import type {
-  MultiAgentWorkflowOptions,
-  OutboundProcessingRequest,
-  EvidenceSearchTool,
-  EvidenceItem,
+import {
+  bindNativeReportContext,
+  type ExecutionConsentPort,
+  type MultiAgentWorkflowOptions,
+  type OutboundProcessingRequest,
+  type EvidenceSearchTool,
+  type EvidenceItem,
 } from '@orot/agent-runtime';
 import type { AiWorkflowObserver } from '../workflowActivity';
 import { createExecutionConsentRegistry } from '../execution/consentRegistry';
@@ -20,13 +26,14 @@ import type {
 } from '../../providers/selection/types';
 import { resolveProviderSelection } from '../../providers/selection/providerSelection';
 import { visitRecommendationRequirements } from '../../providers/selection/options';
-import { t } from '../../i18n';
 import { createVisitQuestionEvidenceAliases } from './evidenceAliases';
 import { createVisitQuestionEvidenceSearchTools } from './evidenceTools';
 import type { VisitQuestionContextResult } from './evidenceService';
-import { createVisitQuestionTaskResponder } from './taskContract';
-import type { VisitQuestionTaskResult } from './taskContract';
-import type { VisitQuestionEvidenceItem } from './taskContract';
+import {
+  createVisitQuestionTaskResponder,
+  type VisitQuestionTaskResult,
+  type VisitQuestionEvidenceItem,
+} from './taskContract';
 import { createVisitToolEventMapper } from './workflowToolEvents';
 import { createQuestionIdentity } from '../../nextVisitQuestions/questionIdentity';
 import { mapVisitQuestionWorkflowResult } from './workflowResults';
@@ -35,18 +42,21 @@ import {
   reportProviderException,
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
+import { overviewVisitPeriodDays } from './overviewVisitPeriodEmptyProof';
+import { withVisitPeriodCorrection } from './visitReadCorrection';
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
-import { createOverviewVisitRecovery } from './overviewVisitRecovery';
+import { createOverviewVisitRecovery as visitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
-type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
+import { withNativeHealthDayMinimum } from '../../conversationTools/healthContextToolDefinition';
 export async function runVisitQuestionWorkflow(input: {
-  readonly prepared: ReadyContext;
+  readonly prepared: Extract<VisitQuestionContextResult, { status: 'ready' }>;
   readonly request?: string;
   readonly directOverview?: boolean;
   readonly generatedTools?: readonly EvidenceSearchTool[];
   readonly selection: ProviderSelection | null;
   readonly providerOptions: readonly ProviderSelectionOption[];
   readonly recipient?: string;
+  readonly nativeReportContext?: ReturnType<typeof reportNativeContext>;
   readonly consent?: ExecutionConsentPort;
   readonly confirmConsent?: (
     request: OutboundProcessingRequest,
@@ -72,34 +82,23 @@ export async function runVisitQuestionWorkflow(input: {
     input.providerOptions,
     visitRecommendationRequirements,
   );
-  if (!resolution.ok) {
-    if (resolution.reason === 'provider-unavailable') {
-      return {
-        status: 'provider_unavailable',
-        message:
-          resolution.message ??
-          t('visitQuestions.workflow.providerUnavailable'),
-      } as const;
-    }
+  if (!resolution.ok || !selectedOption) {
+    if (!resolution.ok && resolution.reason === 'provider-unavailable')
+      return visitQuestionProviderUnavailable(resolution.message);
     return { status: 'provider_selection_required' } as const;
   }
-  if (!selectedOption)
-    return { status: 'provider_selection_required' } as const;
   const remoteProcessing =
     selectedOption.privacyBoundary === 'selected-context-remote';
   const requestedRecipient = input.recipient?.trim();
   if (
     remoteProcessing &&
     (!requestedRecipient || requestedRecipient.length > 256)
-  ) {
-    return {
-      status: 'consent_required',
-      message: t('visitQuestions.workflow.consent.accountRequired'),
-    } as const;
-  }
+  )
+    return visitQuestionRecipientRequired();
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
-  const overview = createOverviewVisitRecovery(input, remoteProcessing);
+  const { provider } = resolution;
+  const overview = visitRecovery(input, remoteProcessing, provider);
   const { evidence } = input.prepared;
   const aliases = createVisitQuestionEvidenceAliases(evidence.batch);
   const periodContent = new Map<string, string>();
@@ -110,27 +109,35 @@ export async function runVisitQuestionWorkflow(input: {
         revalidate: references => input.prepared.revalidateEvidence(references),
       })
     : undefined;
-  const guidedTools =
-    resolution.provider.capabilities.nativeVisitToolGuidance === true;
+  const guidedTools = provider.capabilities.nativeVisitToolGuidance === true;
+  const hasGenerated =
+    input.generatedTools?.some(
+      tool => tool.sourceKind === 'generated_artifact',
+    ) === true;
   const buildTools = (healthContext: EvidenceSearchTool | undefined) =>
     createVisitQuestionEvidenceSearchTools({
       aliases,
-      searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
+      searchEvidence: (query, limit, kind, signal, runtime, ...selection) =>
         input.prepared.searchEvidence(
           query,
-          maxEvidenceItems,
-          sourceKind,
+          limit,
+          kind,
           signal,
           runtime,
+          ...selection,
         ),
       initialEvidenceCount: aliases.batch.items.length,
-      nativeQueryGuidance:
-        guidedTools &&
-        selectedOption.provider.capabilities.toolCalling === true,
+      onDevice: !remoteProcessing,
+      toolCalling: provider.capabilities.toolCalling,
       maxEvidenceItems: budget.maxEvidenceItems,
-      healthContextTool: guidedTools
-        ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
-        : healthContext,
+      healthContextTool: withVisitPeriodCorrection(
+        guidedTools
+          ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
+          : healthContext && provider.capabilities.nativeToolIntegerMinimum
+            ? withNativeHealthDayMinimum(healthContext)
+            : healthContext,
+        input.directOverview === true ? overviewVisitPeriodDays : undefined,
+      ),
       generatedTools: input.generatedTools,
       notePeriodEvidence: item =>
         periodContent.set(item.evidenceId, item.content),
@@ -147,42 +154,33 @@ export async function runVisitQuestionWorkflow(input: {
       recipient: recipient!,
       remoteProcessing,
       consentScope: withMealRecordScope(
-        visitBaseConsentScope(
-          input.generatedTools?.some(
-            tool => tool.sourceKind === 'generated_artifact',
-          ) === true,
-        ),
+        visitBaseConsentScope(hasGenerated),
         input.includesMeals === true,
       ),
       allowedScope: {
         sourceKinds: [
           'personal_record',
           'reviewed_memory',
-          ...(input.generatedTools?.some(
-            tool => tool.sourceKind === 'generated_artifact',
-          )
-            ? ['generated_artifact' as const]
-            : []),
+          ...(hasGenerated ? ['generated_artifact' as const] : []),
         ],
       },
       budget,
     },
-    provider: resolution.provider,
+    provider,
     onModelStage: (stage, event) => providerDiagnostic('visit', stage, event),
-    onNativeToolDenial: guidedTools
-      ? visitNativeToolDenialObserver()
-      : undefined,
+    onNativeToolDenial: visitNativeToolDenialObserver(),
     request:
       input.request ??
       '다음 외래 진료에서 확인할 질문을 현재 기록 근거와 함께 준비해 주세요.',
     context: input.prepared.appointmentContext,
     task: overview.task(
       visitQuestionPromptFor(
-        createVisitQuestionTaskResponder(),
+        createVisitQuestionTaskResponder(aliases.originalOf),
         budget,
         resolution.provider.capabilities,
         item => periodContent.get(item.evidenceId) === item.content,
         Boolean(input.generatedTools?.length),
+        !remoteProcessing ? 'local' : guidedTools ? 'legacy' : 'api',
       ),
     ),
     initialEvidence: aliases.batch,
@@ -202,6 +200,9 @@ export async function runVisitQuestionWorkflow(input: {
         : input.prepared.revalidateEvidence(current, { allowEmpty: true });
     },
   };
+  const nativeReport =
+    input.nativeReportContext ?? reportNativeContext(selectedOption);
+  if (nativeReport) bindNativeReportContext(options.execution, nativeReport);
   try {
     providerDiagnostic('visit', 'workflow', 'started');
     const run = await directVisit.runVisitWithDirectEvidence(

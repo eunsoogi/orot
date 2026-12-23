@@ -1,6 +1,6 @@
 import { stagedResponderDecoderArgs } from './stagedResponderDecoder';
 import { attachStagedConsultedSources } from './stagedConsultedFinal';
-import { scheduleInvalidResultCorrection } from './responseCorrectionState';
+import { validateTaskResponseResult } from './validateTaskResponseResult';
 import { executionLimit } from './executionLimits';
 import { reportCoverageDiagnostics } from './coverageDiagnostics';
 import { clarificationMessageFromValidation } from './clarificationResult';
@@ -14,8 +14,10 @@ import { completeState, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { decodeTaskResponse } from './taskResponseDecoding';
+import { scheduleInvalidResultCorrection } from './responseCorrectionState';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
+import { omitsAuditedCitationEnvelopeEcho } from './auditedLocalStagedCompletion';
 export async function consumeResponderResponse<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -23,6 +25,7 @@ export async function consumeResponderResponse<TResult>(
   input: TaskResponderInput,
   revised: boolean,
   correctionAttempted = false,
+  correctionMayRecover?: true,
 ): Promise<Partial<WorkflowState>> {
   if (context.signal.aborted) {
     context.outcome = context.timedOut()
@@ -60,6 +63,8 @@ export async function consumeResponderResponse<TResult>(
         if (instruction?.trim()) {
           // The same one-shot correction path rechecks budget, freshness and final validation.
           context.responseCorrectionInstruction = instruction.trim();
+          if (omitsAuditedCitationEnvelopeEcho(context, input, reason))
+            context.responseCorrectionOmitRejectedResponse = true;
           return completeState();
         }
       } catch {}
@@ -128,6 +133,14 @@ export async function consumeResponderResponse<TResult>(
     let taskClarificationMessage: string | undefined;
     try {
       const validation = context.options.task.validateResult(decoded.value as JsonValue, input);
+      if (
+        context.options.task.correctsResultOverIncompleteEvidence &&
+        !correctionAttempted &&
+        validation.status === 'invalid' &&
+        input.evidence.items.length > 0 &&
+        scheduleInvalidResultCorrection(context, validation.reason, decoded.citations.length)
+      )
+        return completeState();
       taskClarificationMessage = clarificationMessageFromValidation(validation);
     } catch {
       // A validator failure cannot make incomplete evidence sufficient.
@@ -141,8 +154,8 @@ export async function consumeResponderResponse<TResult>(
     };
     return completeState();
   }
-  const citations = citationReferences(decoded.citations, input.evidence);
-  if (!citations) {
+  const bound = citationReferences(decoded.citations, input.evidence);
+  if (!bound) {
     if (!correctionAttempted) {
       try {
         const instruction = context.options.task.correctionInstructionForInvalidEnvelope?.(
@@ -161,32 +174,16 @@ export async function consumeResponderResponse<TResult>(
     );
     return completeState();
   }
-  let validation;
-  try {
-    // Exhaustive batch tasks cannot silently accept an otherwise valid result with missing sources.
-    validation =
-      context.options.task.requireAllEvidenceCitations &&
-      citations.length !== input.evidence.items.length
-        ? {
-            status: 'invalid' as const,
-            reason: 'Every supplied evidence item must be cited.',
-          }
-        : context.options.task.validateResult(decoded.value as JsonValue, input, citations);
-  } catch {
-    validation = {
-      status: 'invalid' as const,
-      reason: 'Task validation failed.',
-    };
-  }
-  if (validation.status === 'invalid') {
-    if (
-      !correctionAttempted &&
-      scheduleInvalidResultCorrection(context, validation.reason, citations.length)
-    )
-      return completeState();
-    stop(context, 'The task result did not pass local validation.', 'invalid_output');
-    return completeState();
-  }
+  const checked = validateTaskResponseResult(
+    context,
+    decoded.value as JsonValue,
+    input,
+    bound,
+    correctionAttempted,
+    correctionMayRecover,
+  );
+  if (!checked) return completeState();
+  const { validation, citations } = checked;
   if (
     validation.status === 'valid' &&
     context.options.task.citationsCoverResult &&

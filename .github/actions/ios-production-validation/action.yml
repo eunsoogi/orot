@@ -1,5 +1,11 @@
 name: Build and inspect the production app
 description: Build the default app and retain its SDK and Keychain boundaries independently of test executors.
+# Coordinate this action and its policy tests with the dependency cache experiment.
+inputs:
+  github_token:
+    description: GitHub token for dry-run diagnostics and main-ref bounded cache retention.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -58,9 +64,11 @@ runs:
       shell: bash
       run: scripts/ci/run-command.sh apple-production-boundary artifacts/ios-focus/apple-production-boundary.log -- node scripts/ci/verify-apple-model-product.mjs production apps/mobile/ios/build-production/Build/Products/Debug-iphonesimulator/Orot.app
     - name: Record completed production build obligations
+      id: production_receipt
       shell: bash
       run: node scripts/ci/ios-production-receipt.mjs write artifacts/ios-focus/production-receipt.json artifacts/production-defaults/defaults-receipt.json
     - name: Save verified production outputs
+      id: production_cache_save
       # This cache contains only the production app and Pods. OAuth's separate products and tests remain final-gate obligations.
       if: success() && steps.production_cache_restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -69,3 +77,22 @@ runs:
           apps/mobile/ios/build-production
           apps/mobile/ios/Pods
         key: ${{ steps.production_cache_restore.outputs.cache-primary-key }}
+    - name: Retain latest verified production cache
+      # Bounded apply runs only on non-fork, non-PR refs/heads/main after a verified receipt and save.
+      if: always()
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        OROT_PRODUCTION_REPOSITORY_FORK: ${{ github.event.repository.fork }}
+        OROT_PRODUCTION_CACHE_PRIMARY_KEY: ${{ steps.production_cache_restore.outputs.cache-primary-key }}
+        OROT_PRODUCTION_CACHE_MATCHED_KEY: ${{ steps.production_cache_restore.outputs.cache-matched-key }}
+        OROT_PRODUCTION_CACHE_HIT: ${{ steps.production_cache_restore.outputs.cache-hit }}
+        OROT_PRODUCTION_CACHE_SAVE_OUTCOME: ${{ steps.production_cache_save.outcome }}
+        OROT_PRODUCTION_APP_REUSABLE: ${{ steps.production_cache.outputs.app_reusable }}
+        OROT_PRODUCTION_RECEIPT_OUTCOME: ${{ steps.production_receipt.outcome }}
+      run: |
+        mode="--dry-run"
+        if [[ "${GITHUB_REF:-}" == "refs/heads/main" && "${GITHUB_EVENT_NAME:-}" != "pull_request" && "${GITHUB_EVENT_NAME:-}" != "pull_request_target" && "${OROT_PRODUCTION_REPOSITORY_FORK:-}" != "true" && "${OROT_PRODUCTION_RECEIPT_OUTCOME:-}" == "success" && "${OROT_PRODUCTION_CACHE_SAVE_OUTCOME:-}" == "success" ]]; then
+          mode="--apply"
+        fi
+        scripts/ci/run-command.sh production-cache-retention artifacts/ios-focus/production-cache-retention.log -- node scripts/ci/ios-production-retention-cli.mjs "$mode" --diagnostic-only

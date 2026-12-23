@@ -42,7 +42,7 @@ it.each(['invalid_output', 'cancelled', 'stale_source'] as const)(
   },
 );
 
-it('uses the scoped plain transformation only for the selected Apple identity', async () => {
+it('uses the scoped tool transformation only for the selected Apple identity', async () => {
   const input = recapInput();
   const option = createAppleSelectionOption('available');
   jest
@@ -70,7 +70,7 @@ it('uses the scoped plain transformation only for the selected Apple identity', 
   expect(options.provider.capabilities).toMatchObject({
     streaming: false,
     structuredOutput: false,
-    toolCalling: false,
+    toolCalling: true,
   });
   expect(options.execution.modelId).toBe(option.modelId);
 });
@@ -207,3 +207,43 @@ it.each(['load', 'selection'] as const)(
     expect(extractTranscriptRecap).not.toHaveBeenCalled();
   },
 );
+
+it('gives the automatic recap the shared reads only, without asking for anything', async () => {
+  const input = recapInput();
+  const signal = new AbortController().signal;
+  const authorize = jest.fn(async () => 'authorized' as const);
+  jest
+    .mocked(extractTranscriptRecap)
+    .mockResolvedValueOnce({ status: 'no_questions' });
+  const completion = createRecapCompletion({
+    loadInput: async () => input,
+    loadCurrent: async () => input,
+    consent: { authorize },
+    resolveSelected: async () => {
+      const { selection, option } = selectedOption(
+        new InMemoryFakeLanguageModelProvider({ id: 'selected' }),
+        'on-device',
+      );
+      return readySelection(selection, [option]);
+    },
+    onOutcome: async () => undefined,
+  });
+  await completion(input.recordingSourceId, input.segments, signal);
+  const { conversationToolDeclarations } = jest.requireActual<
+    typeof import('../../conversationTools/conversationToolDeclarations')
+  >('../../conversationTools/conversationToolDeclarations');
+  const reads: string[] = Object.values(conversationToolDeclarations)
+    .filter(tool => tool.kind === 'read')
+    .map(tool => tool.id);
+  const options = jest.mocked(extractTranscriptRecap).mock.calls[0][0];
+  const ids = (options.tools ?? []).map(tool => tool.id);
+  expect(ids).toContain(conversationToolDeclarations.recordingTranscript.id);
+  // Reads only: a save needs a finalized user request.
+  expect(ids.every(id => reads.includes(id))).toBe(true);
+  expect(options.execution.allowedScope).toEqual({
+    sourceKinds: ['personal_record'],
+    sourceIds: [input.recordingSourceId],
+  });
+  // Preparing the tools asks for no consent and shows no prompt.
+  expect(authorize).not.toHaveBeenCalled();
+});

@@ -74,7 +74,7 @@ test.each([false, true])(
       toolCalls: [
         {
           id: 'overview-synthetic-read',
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '합성 수면 기록' },
         },
       ],
@@ -151,9 +151,7 @@ test.each([
     callId: 'synthetic-read',
     order: 0,
     toolName:
-      mode === 'wrong tool'
-        ? 'local-health-context'
-        : 'visit-question-personal-record-search',
+      mode === 'wrong tool' ? 'local-health-context' : 'local-personal-records',
     status: 'completed',
     inputSummary: { sourceKind: 'personal_record' },
     sources: [],
@@ -165,5 +163,8 @@ test.each([
   if (mode !== 'no event') observe(event);
   if (mode === 'failed' || mode === 'cancelled')
     observe({ ...event, status: mode });
-  expect(recovery.empty(value)).toBeUndefined();
+  // A failed read is reported as unread records, never as absent records.
+  if (mode === 'failed')
+    expect(recovery.empty(value)).toMatchObject({ recordsUnread: true });
+  else expect(recovery.empty(value)).toBeUndefined();
 });

@@ -5,6 +5,10 @@ export const voiceConversationKo = {
   'ragConversation.voice.muted': '마이크가 꺼져 있어요.',
   'ragConversation.voice.resume': '다시 듣기',
   'ragConversation.voice.interrupt': '답변 중단하고 말하기',
+  'ragConversation.voice.unsavedTitle': '기억에 저장하지 않았어요.',
+  'ragConversation.voice.unsavedMessage':
+    '확인하는 동안 통화나 저장할 내용이 바뀌었어요. 필요하면 다시 요청해 주세요.',
+  'ragConversation.voice.unsavedClose': '확인',
   'ragConversation.voice.endCall': '음성 대화 종료',
   'ragConversation.voice.showObservedCaptions': '저장된 자막 보기',
   'ragConversation.voice.hideObservedCaptions': '자막 닫기',
@@ -12,7 +16,9 @@ export const voiceConversationKo = {
   'ragConversation.voice.unavailableObservedCaptions':
     '자막을 불러올 수 없어요.',
   'ragConversation.voice.observedCaptionsNotice':
-    '통화 중 확인된 일부 자막입니다. 전체 전사는 아닙니다.',
+    '통화 중 받은 자막이에요. 일부가 빠지거나 실제로 들린 말과 다를 수 있어요.',
+  'ragConversation.voice.observedCaptionsTruncated':
+    '저장된 자막은 여기까지예요. 이후 통화 내용은 저장되지 않았어요.',
   'ragConversation.voice.observedUser': '나',
   'ragConversation.voice.observedAssistant': 'AI',
   'ragConversation.voice.endedDuration': '{minutes}분 {seconds}초',

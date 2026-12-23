@@ -3,6 +3,11 @@ import type { AgentSavedMemory } from './unifiedSavedMemories';
 import type { SqlDatabase } from '@orot/storage';
 import { bindSavedAgentMemoryDeletion } from './savedAgentMemoryDeletion';
 import { observeSavedMemoryRead } from './savedMemoryReadDiagnostics';
+import { readCommittedScreen } from '../storage/committedScreenRead';
+import {
+  ensureAgentMemorySchema,
+  readyAgentMemorySchemaFor,
+} from '../storage/agentMemorySchema';
 
 /** Browse protected storage only on demand, without preparing a model or provider. */
 export async function loadSavedLocalMemories() {
@@ -35,14 +40,26 @@ export async function readSavedLocalMemoryDatabase(
     'saved_memory_read',
     async (): Promise<AgentSavedMemory[]> => {
       if (!canRead()) throw new Error('Saved memory list owner retired.');
-      const exact = new Map<string, string>();
-      const storage = new SqlCipherAgentMemoryStorage(
+      // Schema setup writes, so it stays on the writer, once per connection.
+      await ensureAgentMemorySchema(database);
+      // One committed snapshot on the screen reader; deletion stays on the writer.
+      const { exact, memories, hidden } = await readCommittedScreen(
         database,
-        (id, serialized) => exact.set(id, serialized),
-        canRead,
+        async reader => {
+          await readyAgentMemorySchemaFor(database, reader);
+          const admitted = new Map<string, string>();
+          const storage = new SqlCipherAgentMemoryStorage(
+            reader,
+            (id, serialized) => admitted.set(id, serialized),
+            canRead,
+          );
+          return {
+            exact: admitted,
+            memories: await listSavedMemories(storage),
+            hidden: await storage.listUnavailableMetadata(),
+          };
+        },
       );
-      const memories = await listSavedMemories(storage);
-      const hidden = await storage.listUnavailableMetadata();
       if (!canRead()) throw new Error('Saved memory list owner retired.');
       const hiddenIds = new Set(hidden.map(row => row.id));
       const visible = memories.filter(row => !hiddenIds.has(row.id));

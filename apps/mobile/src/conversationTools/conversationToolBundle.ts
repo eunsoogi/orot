@@ -1,10 +1,12 @@
-import { conversationToolIds } from './conversationToolDeclarations';
+import {
+  createSavedRecordingTranscriptTool,
+  type RecordingChoiceTurn,
+} from './savedRecordingTranscriptTool';
 import {
   withOverviewDailyReportView,
   type OverviewDailyReportLookup,
   type CaptureOverviewDailyReportProtection,
 } from './overviewDailyReportView';
-import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
 import { withOverviewPossibilityView } from './overviewPossibilityView';
 import { withOverviewStepView } from './overviewStepView';
 import { withOverviewHeartRateView } from './overviewHeartRateView';
@@ -26,30 +28,11 @@ import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/e
 import type { createResearchInputTracker } from '../aiFeatures/integration/researchInputTracker';
 import { conversationGeneratedTools } from '../aiFeatures/integration/conversationGeneratedTools';
 import { observeLocalSearchFailures } from '../aiFeatures/integration/observeLocalSearchFailures';
-import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import {
   bindFeatureEvidenceRevalidation,
   executionOptions,
   toolsFor,
 } from '../aiFeatures/integration/featureServiceExecution';
-
-/** This tool asks for an exact user reply without opening storage or returning metadata. */
-const recordingClarificationTool: EvidenceSearchTool = {
-  id: conversationToolIds.recordingTranscript,
-  description:
-    'When the user explicitly asks to read a saved recording transcript, use this tool to ask which recording they mean. Do not use for unrelated health records.',
-  sourceKind: 'personal_record',
-  execution: 'local_read_only',
-  inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-  parseInput: value =>
-    value !== null &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 0
-      ? {}
-      : undefined,
-  search: async () => ({ status: 'recording_selector_required' }),
-};
 
 /** A failed local retrieval remains distinguishable from an empty source set. */
 export function createConversationToolBundle(input: {
@@ -60,6 +43,8 @@ export function createConversationToolBundle(input: {
   readonly externalTools?: readonly ConversationEvidenceTool[];
   readonly publicSearchSucceeded: boolean;
   readonly literatureOnly?: boolean;
+  /** A voice call keeps one across the reads of the same user request. */
+  readonly recordingChoice?: RecordingChoiceTurn;
   readonly preparationOwner?: ConversationToolPreparationOwner;
   readonly selected?: ReturnType<typeof requireSelectedAi>;
   readonly overviewDailyReport?: OverviewDailyReportLookup;
@@ -89,6 +74,7 @@ export function createConversationToolBundle(input: {
   // literature-only restriction. It cannot infer a grant from the observer.
   const readFacts = {
     readTargets: conversationReadTargets(input.data),
+    savedRecordings: Boolean(input.data.findSavedRecordings),
     literatureOnly: input.literatureOnly,
     searchConsent: eligibleExternal.map(tool => tool.id),
   };
@@ -100,7 +86,6 @@ export function createConversationToolBundle(input: {
     }),
   );
   const receipt = input.observer?.preparedVisitReceipt;
-  const summary = input.observer?.overviewSummaryReceipt;
   const possibility = input.observer?.possibilityReceipt;
   const turn = input.preparationOwner;
   const tools = offer.select([
@@ -162,19 +147,13 @@ export function createConversationToolBundle(input: {
           const prepared = receipt
             ? withPreparedVisitView(tool, { ...common, receipt })
             : tool;
-          const withSummary = summary
-            ? withOverviewHealthSummaryView(prepared, {
-                ...common,
-                receipt: summary,
-              })
-            : prepared;
           // These views extend one canonical conversation-artifact schema.
           const withPossibility = possibility
-            ? withOverviewPossibilityView(withSummary, {
+            ? withOverviewPossibilityView(prepared, {
                 ...common,
                 receipt: possibility,
               })
-            : withSummary;
+            : prepared;
           return input.overviewDailyReport &&
             input.captureOverviewDailyReportProtection
             ? withOverviewDailyReportView({
@@ -188,8 +167,14 @@ export function createConversationToolBundle(input: {
               })
             : withPossibility;
         }),
-        ...(offer.offers(conversationToolIds.recordingTranscript)
-          ? [recordingClarificationTool]
+        ...(readFacts.savedRecordings
+          ? [
+              createSavedRecordingTranscriptTool(
+                input.data,
+                input.registry,
+                input.recordingChoice,
+              ),
+            ]
           : []),
       ]),
       () => {

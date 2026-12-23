@@ -5,28 +5,24 @@ import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { useRetainedRouteOwner } from '../../navigation/useRetainedRouteOwner';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
-import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
+import type { OverviewSourceNavigation } from './overviewSourceNavigation';
 import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
-import {
-  OverviewReportDetail,
-  type OverviewReportKind,
-} from './OverviewReportNavigation';
+import { OverviewReportDetail } from './OverviewReportNavigation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
 import { useOverviewReportHandoff } from './useOverviewReportHandoff';
 
-/** Native route owns navigation and action authority; shared report stores still own its data. */
+/** Native route owns navigation and action authority; shared report stores still own its data.
+ * Only Disease Possibility uses this route: Health Record Summary was removed. */
 export function OverviewReportNativeRoute({
-  kind,
   ownership,
   isCurrent,
   services,
   onOpenSource,
 }: {
-  readonly kind: OverviewReportKind;
   readonly ownership: NavigationRouteOwnership;
   readonly isCurrent?: () => boolean;
   readonly services: AiFeatureServices;
-  readonly onOpenSource: SummarySourceNavigation['onOpenSource'];
+  readonly onOpenSource: OverviewSourceNavigation['onOpenSource'];
 }) {
   const store = useConversationSessions();
   const retained = useCallback(
@@ -39,7 +35,11 @@ export function OverviewReportNativeRoute({
     retained,
   );
   const runtimeActive = useAppRuntimeActive();
-  useReportDetailProgress(store, kind, route.active && runtimeActive);
+  useReportDetailProgress(
+    store,
+    'possibilities',
+    route.active && runtimeActive,
+  );
   const startup = useStartupOverviewReportViews();
   const reports = useOverviewOwnedHealthWidgets({
     ...route,
@@ -56,10 +56,8 @@ export function OverviewReportNativeRoute({
     runtimeActive,
   );
   const body =
-    kind === 'health-summary'
-      ? ((keepStaged('summary') ? startup.summary : undefined) ??
-        reports.summary)
-      : ((keepStaged('possibility') ? startup.possibility : undefined) ??
-        reports.possibility);
-  return <OverviewReportDetail kind={kind}>{body}</OverviewReportDetail>;
+    (keepStaged() ? startup.possibility : undefined) ?? reports.possibility;
+  return (
+    <OverviewReportDetail kind="possibilities">{body}</OverviewReportDetail>
+  );
 }

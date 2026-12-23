@@ -16,13 +16,11 @@ export type StartupOverviewReportOwner = {
  * error states rather than waiting or classifying absent authority as empty. */
 export function StartupOverviewReportPreparation({
   owner,
-  summary,
   possibility,
   children,
   attempt = 0,
 }: {
   owner?: StartupOverviewReportOwner | undefined;
-  summary: boolean;
   possibility: boolean;
   children: ReactNode;
   attempt?: number;
@@ -32,24 +30,21 @@ export function StartupOverviewReportPreparation({
   const [changes, setChanges] = useState(0);
   const [receipt, setReceipt] = useState<{
     owner?: StartupOverviewReportOwner | undefined;
-    summary: boolean;
     possibility: boolean;
     input: StartupOverviewReportInput;
     attempt: number;
     changes: number;
   }>();
   useEffect(() => {
-    if ((!summary && !possibility) || !owner) return;
+    if (!possibility || !owner) return;
     const controller = new AbortController();
     const publish = (input: StartupOverviewReportInput) => {
       if (!controller.signal.aborted)
-        setReceipt({ owner, summary, possibility, input, attempt, changes });
+        setReceipt({ owner, possibility, input, attempt, changes });
     };
     const unavailable = () => publish({ state: 'unavailable' });
     let final = false;
-    const selected = new Set<'summary' | 'possibility'>();
-    if (summary) selected.add('summary');
-    if (possibility) selected.add('possibility');
+    const selected = new Set<'possibility'>(['possibility']);
     readStartupOverviewReports({
       ...owner,
       selected,
@@ -73,20 +68,19 @@ export function StartupOverviewReportPreparation({
         unavailable();
       });
     return () => controller.abort();
-  }, [owner, summary, possibility, attempt, changes]);
+  }, [owner, possibility, attempt, changes]);
   const exact =
     receipt &&
     receipt.owner === owner &&
     receipt.attempt === attempt &&
     receipt.changes === changes &&
-    receipt.summary === summary &&
     receipt.possibility === possibility;
   return (
     <StartupOverviewReportInputs.Provider
       value={
         exact
           ? receipt.input
-          : owner || (!summary && !possibility)
+          : owner || !possibility
             ? { state: 'loading' }
             : { state: 'unavailable' }
       }
@@ -114,7 +108,6 @@ export function StartupOverviewSelectedReportPreparation({
     <StartupOverviewReportPreparation
       attempt={attempt}
       owner={selection?.state === 'resolved' ? owner : undefined}
-      summary={expected?.has('healthSummary') === true}
       possibility={expected?.has('possibility') === true}
     >
       {children}

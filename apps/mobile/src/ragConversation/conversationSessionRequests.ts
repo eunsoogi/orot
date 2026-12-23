@@ -7,8 +7,8 @@ import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
 import { getRagConversationFailureCopy } from './copy';
 import * as turnActivity from './conversationTurnActivity';
-import type { ConversationActivityTracker } from './conversationActivity';
 import {
+  type ConversationActivityTracker,
   activityNotifier,
   createConversationActivity as createActivity,
 } from './conversationActivity';
@@ -17,13 +17,13 @@ import { conversationHistoryPayload } from './conversationHistoryPayload';
 import { publishConversationAnswer } from './conversationDailyReportMemoryJobs';
 import { prepareConversationRequest } from './conversationRequestStart';
 import { bindRequestCancel } from './conversationRequestIdentity';
-import { ownsOutcome } from './conversationOutcomeOwnership';
+import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
 import { startConversationRetainedRequest as startRetainedRequest } from './conversationPhotoRequestStart';
 import type { ConversationExecutionAdapter } from './conversationExecutionLease';
 import type { createConversationRequestPreview as requestPreview } from './conversationRequestPreview';
-import { conversationPreviewSetup } from './conversationPreviewSetup';
+import { bindConversationPreview as bindPreview } from './conversationPreviewSetup';
 import {
   createRetainConversationPartial as retainPartialFor,
   createConversationStopHandler,
@@ -35,7 +35,6 @@ import type {
   ConversationSessionOptions,
   PendingTurn,
 } from './conversationSessionTypes';
-/** Owns composer and explicit-prompt lifetimes without letting late results clear a newer retry. */
 export function createConversationSessionRequests(
   find: (id: number) => ConversationSession,
   update: (id: number, change: Partial<ConversationSession>) => void,
@@ -82,6 +81,7 @@ export function createConversationSessionRequests(
     steering,
     ordinaryMemory,
   };
+  const preparePreview = bindPreview(find, update);
   const stop = createConversationStopHandler({ ...ownership, retainPartial });
   const cancel = (...args: Parameters<typeof stop>) => {
     ordinaryMemory.discard(args[0]);
@@ -104,6 +104,7 @@ export function createConversationSessionRequests(
       hasPhoto = false,
       onOwner?: (cancel: () => boolean) => void,
       visitRetryOf?: number,
+      currentFileDraft?: PendingTurn['localFileDraft'],
     ) {
       const session = find(id);
       const start = prepareConversationRequest(
@@ -111,9 +112,11 @@ export function createConversationSessionRequests(
         () => ++messageId,
         explicitQuestion,
         hasPhoto,
+        currentFileDraft,
       );
       if (!start) return;
       const { request, responseId, change, copy, memoryMode } = start;
+      const currentFile = Boolean(request.localFileDraft);
       const { question, userMessageId } = request;
       const fail = failureReporter(find, update, request, retainPartial, id);
       const history = conversationHistoryPayload(session.messages, question);
@@ -123,7 +126,9 @@ export function createConversationSessionRequests(
       snapshots.set(id, snapshot);
       controllers.set(id, controller);
       pendingTurns.set(id, request);
-      const memory = ordinaryMemory.begin(id, question, signal, memoryMode);
+      const memory = currentFile
+        ? undefined
+        : ordinaryMemory.begin(id, question, signal, memoryMode);
       onOwner?.(bindRequestCancel(controllers, id, controller, cancel));
       update(id, { ...change, requestActivity: snapshot.getSnapshot() });
       const current = () =>
@@ -134,9 +139,10 @@ export function createConversationSessionRequests(
       let preview: ReturnType<typeof requestPreview> | undefined;
       let photoInput: Awaited<ReturnType<typeof startRetainedRequest>>;
       try {
-        retained = retention
-          ? await beginTurn(retention, id, controller.signal, onSend)
-          : undefined;
+        retained =
+          retention && !currentFile
+            ? await beginTurn(retention, id, controller.signal, onSend)
+            : undefined;
         if (current() && (retained || hasPhoto))
           photoInput = await startRetainedRequest({
             id,
@@ -150,14 +156,7 @@ export function createConversationSessionRequests(
         if (!current()) return;
         snapshot.waiting();
         update(id, { requestActivity: snapshot.getSnapshot() });
-        preview = conversationPreviewSetup({
-          id,
-          retained,
-          current,
-          find,
-          update,
-          error: copy.previewSaveFailed,
-        });
+        preview = preparePreview(id, retained, current, copy.previewSaveFailed);
         activity = turnActivity.createConversationTurnActivity({
           id,
           userMessageId,
@@ -191,6 +190,7 @@ export function createConversationSessionRequests(
           !ownsOutcome(current(), controllers.get(id) === controller, request)
         )
           return;
+        if (!acceptMedia(outcome, id, cancel)) return;
         lifetime.outcome(controller, outcome);
         if (outcome.status === 'failure' || outcome.status === 'unavailable') {
           const failure =
@@ -212,6 +212,7 @@ export function createConversationSessionRequests(
             request.committed && retained ? retained.toolMessageId : undefined,
           retentionUnavailable: Boolean(retained && !request.committed),
           retainedRequest: retained,
+          currentFile,
           restorePromptToComposer: request.restorePromptToComposer,
           find,
           update,

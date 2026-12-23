@@ -59,6 +59,15 @@ export async function resumeColdRagConversation(input: {
     const descriptor = opened?.descriptor;
     if (!descriptor || signal.aborted)
       throw new Error('Cold continuation unavailable.');
+    const checkSelection = async (
+      resolve: RagConversationServiceDependencies['selectedAi'],
+    ) => {
+      const selected = await resolveConversationSelection(observer, resolve);
+      if (signal.aborted) throw new Error('Cold selection cancelled.');
+      if (!selected) throw new Error('Cold selection changed.');
+      return selected;
+    };
+    const selectReport = deps.selectedAiForReport;
     const factory = await restoreColdRagConversationFactory({
       descriptor,
       signal,
@@ -67,14 +76,10 @@ export async function resumeColdRagConversation(input: {
         ...deps,
         consent: background.consent(deps.consent, observer),
         queryConsent: background.consent(deps.queryConsent, observer),
-        selectedAi: async () => {
-          const selected = await resolveConversationSelection(
-            observer,
-            deps.selectedAi,
-          );
-          if (!selected) throw new Error('Cold selection changed.');
-          return selected;
-        },
+        selectedAi: () => checkSelection(deps.selectedAi),
+        selectedAiForReport:
+          selectReport &&
+          (active => checkSelection(() => selectReport(active))),
       },
       readKnownCallIds: () =>
         readConversationColdCallIds(
@@ -128,10 +133,17 @@ export async function resumeColdRagConversation(input: {
       validateSelection: factory.validateSelection,
       onSteeringReady: observer.onSteeringReady,
       onAdmittedContext: (context: JsonValue | undefined) => {
-        if (opened?.actionRecovery || factory.submittedInput || signal.aborted)
+        const intent =
+          !opened?.actionRecovery &&
+          !factory.submittedInput &&
+          !signal.aborted &&
+          coldPossibilityIntent(context, completion.entryContext);
+        if (!intent) {
+          if (factory.admitNativeReport)
+            throw new Error('Cold report owner unavailable.');
           return;
-        const intent = coldPossibilityIntent(context, completion.entryContext);
-        if (!intent) return;
+        }
+        factory.admitNativeReport?.bind();
         possibilityAttempt = armPossibilityAttempt(context, descriptor.request);
         // Typed turns can arm a report attempt without becoming an app action.
         explicitPossibilityChoice =

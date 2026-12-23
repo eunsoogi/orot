@@ -1,4 +1,5 @@
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
+import type { DatedEvidenceOwner } from './questionDatedEvidence';
 import {
   QUESTION_DECISION_RELEVANCE_REASON,
   clarificationQuestionsForContext,
@@ -11,8 +12,11 @@ import { asQuestionObject } from './questionShape';
 import {
   appointmentDateFromContext,
   hasUnsafeClinicalAdvice,
+  UNKNOWN_QUESTION_EVIDENCE_REASON,
   UNSUPPORTED_QUESTION_FACTS_REASON,
+  unknownEvidenceCorrection,
   validateVisitQuestionTaskResult,
+  visitEnvelopeCorrection,
 } from './taskValidation';
 import {
   visitQuestionResultSchema,
@@ -109,7 +113,7 @@ export type VisitQuestionTaskValidation<TResult> =
   | { readonly status: 'needs_clarification'; readonly message: string };
 
 /** Builds the app-owned contract shape consumed by the shared multi-agent runtime. */
-export function createVisitQuestionTaskResponder() {
+export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
   return {
     taskType: 'visit-question-recommendation',
     taskVersion: '1',
@@ -159,6 +163,7 @@ export function createVisitQuestionTaskResponder() {
           questionText ?? '',
           input.evidence.items,
           appointmentDateFromContext(input.context),
+          owner,
         ) &&
         !hasUnsafeClinicalAdvice(questionText ?? '');
       return questionText && isSafePreview ? questionText : undefined;
@@ -188,29 +193,17 @@ export function createVisitQuestionTaskResponder() {
         },
       ];
     },
-    correctionInstructionForInvalidEnvelope(
-      reason: string,
-    ): string | undefined {
-      // Regenerate malformed syntax only; the runtime still validates every returned citation.
-      if (
-        reason !== 'The task responder returned an invalid envelope: citations.'
-      )
-        return undefined;
-      return 'Return the complete result envelope with citations as an array of exact current evidenceId strings used by the questions. Include their unique union without unused or invented IDs. Use only supplied evidence and preserve all safety and Korean question constraints.';
-    },
+    correctionInstructionForInvalidEnvelope: visitEnvelopeCorrection,
     correctionInstructionForInvalidResult(reason: string): string | undefined {
       if (reason === QUESTION_DECISION_RELEVANCE_REASON)
         return 'Rewrite only supported, useful clinician decisions about management, symptom impact, evaluation choices or follow-up. Do not turn ordinary variation or missing comparability into a demand to verify the record. Preserve explicitly documented measurement errors or actual conflicts and the user’s explicit reliability question. Omit unrelated generic testing questions. Never invent a concern or pad a count; if no useful topic remains, return needs_clarification with one focused visit-goal question. Preserve all clinical, citation, consent and uncertainty constraints.';
       // All corrections share one retry and the original budget, consent and freshness checks.
       // Keep each measurement and unit from the same cited item; validation never converts units.
-      // Unsafe copy and invalid citation bindings remain terminal; incomplete evidence may request safe wording.
+      // Unsafe copy remains terminal.
+      if (reason === UNKNOWN_QUESTION_EVIDENCE_REASON)
+        return unknownEvidenceCorrection;
       if (reason === 'An uncited clarification must use app-owned wording.')
         return 'Rewrite the response. For each clarification, copy a distinct questionText and rationale pair exactly from the app-owned list in the user message, with no evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
-      if (
-        reason ===
-        'Partial evidence requires both supported and clarification questions.'
-      )
-        return 'Rewrite the response with both confirmed_fact questions supported by current citations and clarification questions copied exactly from the app-owned list. Do not assume missing personal information.';
       if (
         reason ===
         'Conflicting or absent evidence requires clarification-only questions.'
@@ -237,7 +230,7 @@ export function createVisitQuestionTaskResponder() {
     },
     validateResult(value: JsonValue, input: VisitQuestionResponderInput) {
       const result = validateQuestionDecisionRelevance(
-        validateVisitQuestionTaskResult(value, input),
+        validateVisitQuestionTaskResult(value, input, owner),
         input,
       );
       reportVisitQuestionValidation(result, input.evidence);

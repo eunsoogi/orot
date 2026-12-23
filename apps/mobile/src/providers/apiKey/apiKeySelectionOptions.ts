@@ -132,7 +132,7 @@ export async function loadApiKeyCatalogOptions(
 
 /** Both the picker and a saved text send use the same epoch-bound transport.
  * Only a fresh catalog can create a separate direct-photo capability. */
-function apiKeyOption(
+export function apiKeyOption(
   descriptor: ApiKeyProviderDescriptor,
   model: ApiModelSummary,
   store: ApiKeyCredentialStore,

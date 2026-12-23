@@ -12,7 +12,9 @@ import {
 import {
   isExactSelectedFilePermission,
   isSelectedFileConsentScope,
-  selectedFilePermission,
+  isSelectedFilePurpose,
+  isStorableSelectedFilePermission,
+  reviewedSelectedFilePermissions,
 } from './selectedFileConsentScope';
 import {
   isLiveVoiceAudioScope,
@@ -132,11 +134,7 @@ export function settingsPermissionsForFeature(
           (direct || isRemotePlatformImageTarget(providerId))
             ? analysisPhotoPermissions
             : []),
-          ...(reviewed.selectedFile &&
-          providerId &&
-          apiKeyProviderDescriptor(providerId)?.wire.documentRequest
-            ? [selectedFilePermission]
-            : []),
+          ...reviewedSelectedFilePermissions(providerId, reviewed.selectedFile),
         ]
       : feature === 'calendar'
         ? // No calendar grant exists for a provider that cannot classify events.
@@ -203,6 +201,12 @@ export function isCatalogDomainPermission(
   value: SettingsConsentPermission,
   providerId?: string,
 ): boolean {
+  if (isSelectedFilePurpose(value.purpose))
+    return (
+      feature === 'conversation' &&
+      domain === 'model' &&
+      isStorableSelectedFilePermission(value, providerId)
+    );
   const candidates =
     domain === 'model'
       ? feature === 'voice-responses' && providerId === liveResponsesProviderId
@@ -215,7 +219,6 @@ export function isCatalogDomainPermission(
             directPhoto: true,
             mealRecords: true,
             analysisPhotos: true,
-            selectedFile: true,
           })
       : feature !== 'conversation'
         ? []

@@ -1,135 +1,61 @@
-import type { LanguageModelProvider, ProviderError } from '@orot/model-runtime';
-import {
-  connectionErrorKind,
-  fetchApiHttpTransport,
-  providerErrorFor,
-} from './apiKeyHttp';
-import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
-import type {
-  ApiKeyWireFormat,
-  SelectedApiDocument,
-} from './apiKeyProviderTypes';
+import type { LanguageModelProvider } from '@orot/model-runtime';
+import type { SelectedApiDocument } from './apiKeyProviderTypes';
 
 /** Conservative 10 MiB recipient budget for validated inline PDF or UTF-8 TXT documents. */
 export const CONVERSATION_API_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
 
-export interface ApiDocumentSendInput {
-  readonly document: SelectedApiDocument;
-  readonly text: string;
-  readonly signal: AbortSignal;
-  readonly isCurrent: () => boolean;
-  readonly beforeNativeStart?: () => boolean;
-  readonly onFailure?: (error: ProviderError) => void;
-}
-
+/**
+ * The document capability an adapter declares for one live provider instance.
+ * Its presence, never where the model runs, decides that a file travels as the
+ * original.
+ */
 export interface DirectFilePort {
   readonly model: string;
   readonly recipient: string;
-  readonly maximumBytes: number;
-  send(input: ApiDocumentSendInput): Promise<string | null>;
+  /**
+   * The same model with one original bound for one question. Every request it
+   * makes carries the document once, inline. Nothing is uploaded, referenced or
+   * marked for a vendor cache, and the original provider stays without it.
+   * Returns null when the document is outside the declared formats or size.
+   */
+  withDocument(document: SelectedApiDocument): LanguageModelProvider | null;
 }
 
 const documentPorts = new WeakMap<LanguageModelProvider, DirectFilePort>();
 
-/** A copied provider cannot inherit the original instance's approval-only document port. */
+/** A copied provider cannot inherit the original instance's document port. */
 export function apiDocumentPort(provider: LanguageModelProvider) {
   return documentPorts.get(provider);
 }
 
-/** Binds a private approval-only document transport to a live API-key provider instance. */
+function admissibleDocument(document: SelectedApiDocument) {
+  return (
+    (document.mediaType === 'application/pdf' ||
+      document.mediaType === 'text/plain') &&
+    Number.isSafeInteger(document.byteCount) &&
+    document.byteCount > 0 &&
+    document.byteCount <= CONVERSATION_API_DOCUMENT_MAX_BYTES &&
+    Boolean(document.base64) &&
+    (document.mediaType !== 'text/plain' || Boolean(document.utf8Text))
+  );
+}
+
+/** Declares inline documents for a live API-key provider instance. */
 export function bindApiDocument(
   provider: LanguageModelProvider,
-  options: ApiKeyProviderOptions,
-  build: NonNullable<ApiKeyWireFormat['documentRequest']>,
+  route: Pick<DirectFilePort, 'model' | 'recipient'>,
+  operations: (
+    document: SelectedApiDocument,
+  ) => Pick<LanguageModelProvider, 'generate' | 'stream'>,
 ) {
-  const {
-    descriptor,
-    modelId,
-    requestKey,
-    transport = fetchApiHttpTransport,
-  } = options;
-  const send: DirectFilePort['send'] = async ({
-    document,
-    text,
-    signal,
-    isCurrent,
-    beforeNativeStart,
-    onFailure,
-  }) => {
-    const current = () => !signal.aborted && isCurrent();
-    const report = (error: ProviderError) => {
-      if (!current()) return;
-      try {
-        onFailure?.(error);
-      } catch {
-        /* Failure observation must not alter return handling. */
-      }
-    };
-    const validMedia =
-      document.mediaType === 'application/pdf' ||
-      document.mediaType === 'text/plain';
-    const validBytes =
-      Number.isSafeInteger(document.byteCount) &&
-      document.byteCount > 0 &&
-      document.byteCount <= CONVERSATION_API_DOCUMENT_MAX_BYTES &&
-      Boolean(document.base64) &&
-      (document.mediaType !== 'text/plain' ||
-        (typeof document.utf8Text === 'string' &&
-          document.utf8Text.length > 0));
-    if (!validMedia || !validBytes || text.length > 4000 || !current()) {
-      return null;
-    }
-    try {
-      const key = await requestKey();
-      if (!key) {
-        report({
-          code: 'credential_unavailable',
-          message: `${descriptor.displayName} is not connected.`,
-          retryable: false,
-        });
-        return null;
-      }
-      if (!current()) return null;
-      const request = build(key, modelId, text, document);
-      if (!current() || beforeNativeStart?.() === false || !current()) {
-        return null;
-      }
-      const response = await transport(request, signal);
-      if (!current()) return null;
-      if (response.status < 200 || response.status >= 300) {
-        report(
-          providerErrorFor(
-            descriptor.wire.classifyFailure(response.status, response.json),
-            descriptor.displayName,
-          ),
-        );
-        return null;
-      }
-      const result = descriptor.wire.parseGenerate(response.json, {
-        messages: [],
-      });
-      if (!result.ok) {
-        report(result.error);
-        return null;
-      }
-      return result.value.finishReason === 'complete' &&
-        !result.value.toolCalls.length
-        ? result.value.text.trim() || null
-        : null;
-    } catch (error) {
-      report(
-        providerErrorFor(connectionErrorKind(error), descriptor.displayName),
-      );
-      return null;
-    }
-  };
   documentPorts.set(
     provider,
     Object.freeze({
-      model: modelId,
-      recipient: descriptor.recipient,
-      maximumBytes: CONVERSATION_API_DOCUMENT_MAX_BYTES,
-      send,
+      ...route,
+      withDocument: (document: SelectedApiDocument) =>
+        admissibleDocument(document)
+          ? { ...provider, ...operations(document) }
+          : null,
     }),
   );
 }

@@ -7,7 +7,6 @@ import { setConversationEntryForSession } from '../useConversationEntryIntent';
 const actions = {
   possibilities: jest.fn(),
   visitQuestions: jest.fn(),
-  healthSummary: jest.fn(),
 };
 
 test('entry-specific visit preparation stays in the canonical slot without dropping context', async () => {
@@ -42,11 +41,7 @@ test('entry-specific visit preparation stays in the canonical slot without dropp
     screen
       .getAllByRole('button')
       .map(button => button.props.accessibilityLabel),
-  ).toEqual([
-    '질병 가능성 요청하기',
-    '진료 질문 준비하기',
-    '건강 기록 요약하기',
-  ]);
+  ).toEqual(['질병 가능성 요청하기', '진료 질문 준비하기']);
   expect(store.getSnapshot().sessions).toHaveLength(1);
 });
 

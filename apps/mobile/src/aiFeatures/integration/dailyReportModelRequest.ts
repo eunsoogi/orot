@@ -1,8 +1,12 @@
 import type {
   LanguageModelRequest,
   StructuredOutputFormat,
+  ToolDefinition,
 } from '@orot/model-runtime';
-import { dailyReportModelPrompt } from './dailyReportModelPrompt';
+import {
+  dailyReportModelPrompt,
+  withDailyReadGuidance,
+} from './dailyReportModelPrompt';
 import type {
   ReportModelContext,
   ReportModelFact,
@@ -68,29 +72,41 @@ export function buildDailyReportModelRequest(input: {
   };
   readonly reportContext?: ReportModelContext;
   readonly facts: readonly ReportModelFact[];
+  readonly tools?: readonly ToolDefinition[];
 }): LanguageModelRequest {
   // Native adapters translate this one service format. Prompt-only adapters
   // already receive the same fields and constraints from dailyReportModelPrompt.
+  const hasTools = Boolean(input.tools?.length);
+  const basePrompt = dailyReportModelPrompt(input.allowAnalysis !== false);
+  const guidedSystem = hasTools
+    ? withDailyReadGuidance(
+        [{ role: 'system', content: basePrompt }],
+        input.tools!.length,
+      )
+        .map(m =>
+          m.role !== 'tool' && typeof m.content === 'string' ? m.content : '',
+        )
+        .join('\n')
+    : basePrompt;
+  const messages: LanguageModelRequest['messages'] = [
+    { role: 'system', content: guidedSystem },
+    {
+      role: 'user',
+      content: JSON.stringify({
+        context: input.reportContext,
+        facts: input.facts.map((fact, index) => ({
+          index,
+          text: fact.text,
+          role: fact.role ?? 'evidence',
+        })),
+      }),
+    },
+  ];
   return {
     ...(input.selected?.provider.capabilities.structuredOutput
       ? { responseFormat: dailyReportResponseFormat }
       : {}),
-    messages: [
-      {
-        role: 'system',
-        content: dailyReportModelPrompt(input.allowAnalysis !== false),
-      },
-      {
-        role: 'user',
-        content: JSON.stringify({
-          context: input.reportContext,
-          facts: input.facts.map((fact, index) => ({
-            index,
-            text: fact.text,
-            role: fact.role ?? 'evidence',
-          })),
-        }),
-      },
-    ],
+    messages,
+    tools: input.tools,
   };
 }

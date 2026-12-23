@@ -7,7 +7,7 @@ import {
   updateMeal,
 } from '@orot/storage';
 import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
-import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
+import { officialDish } from '../testSupport/officialDish';
 import { mealFoodSnapshot } from '../mealFoodSnapshot';
 import { renameMenuItem } from '../mealEdits';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -23,18 +23,7 @@ import {
 } from '../testSupport/mealMenuRecognitionTestSupport';
 
 const food = (name: string, code: string) =>
-  nutritionReferenceFoodFromRow(
-    {
-      name,
-      code,
-      kind: 0,
-      tier: 0,
-      serving_reference: '100g',
-      nutrient_basis: '100g',
-      energy_kcal: 8300,
-    },
-    'kr-food-2099-01-01',
-  );
+  officialDish(name, '100g', '100g', 83, { code });
 
 async function fixture() {
   const f = await lookupFixture();
@@ -57,7 +46,9 @@ async function fixture() {
   jest
     .mocked(mealPhotoNative)
     .mockReturnValue(fakeNative({ matchMealPhotoExamples: match }).native);
-  const search = jest.fn(async () => [ordinary, known]);
+  const search = jest.fn(async (query: string) =>
+    query === '김밥류' ? [] : [ordinary, known],
+  );
   const resolveCatalog = createMealMenuCatalogResolver(async () => ({
     search,
   }));
@@ -111,11 +102,13 @@ test.each(['없음', '김밥류'])(
   },
 );
 
+const customFoodId = '00000000-0000-4000-9000-000000000900';
+
 test('a correction or deletion while matching removes stale history at the write boundary', async () => {
   const f = await fixture();
   try {
     await createCustomFood(f.database, {
-      id: '00000000-0000-4000-9000-000000000900',
+      id: customFoodId,
       name: '김밥류',
       servingLabel: '100g',
       servingAmount: 100,
@@ -137,8 +130,8 @@ test('a correction or deletion while matching removes stale history at the write
     expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
       expect.objectContaining({
         name: '김밥류',
-        foodRef: null,
-        nutrientsPerServing: expect.objectContaining({ energyKcal: null }),
+        foodRef: { kind: 'custom_food', id: customFoodId },
+        nutritionSource: 'user_custom',
       }),
     ]);
     expect(

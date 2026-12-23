@@ -34,8 +34,13 @@ enum UITestConditions {
         return wait(for: [condition], cancelled: cancelled) == .completed
     }
 
-    /// One snapshot retains the original label-or-value oracle without rejecting a slow successful read.
-    static func value(_ element: XCUIElement, equals expected: String, cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) {
+    /// Wait for SpringBoard to return the app to foreground before reading live AX geometry.
+    static func waitForForeground(_ app: XCUIApplication) {
+        XCTAssertEqual(wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)]), .completed)
+    }
+
+    /// One snapshot keeps slow reads and lets callers report a known terminal failure immediately.
+    static func value(_ element: XCUIElement, equals expected: String, rejectingLabelPrefix: String? = nil, cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) {
         var lastObservation: (label: String, value: String?)?
         let predicate = NSPredicate { _, _ in
             guard let snapshot = try? element.snapshot() else {
@@ -43,12 +48,14 @@ enum UITestConditions {
                 return false
             }
             lastObservation = (snapshot.label, snapshot.value as? String)
-            return snapshot.label == expected || snapshot.value as? String == expected
+            return snapshot.label == expected || snapshot.value as? String == expected ||
+                (rejectingLabelPrefix.map { snapshot.label.hasPrefix($0) } ?? false)
         }
         // Passing a live element to XCTest can cause extra hierarchy queries unrelated to this oracle.
         let condition = XCTNSPredicateExpectation(predicate: predicate, object: nil)
-        XCTAssertEqual(wait(for: [condition], cancelled: cancelled), .completed,
-                       "Expected \(expected); last observation \(String(describing: lastObservation))")
+        let settled = wait(for: [condition], cancelled: cancelled) == .completed
+        XCTAssertTrue(settled && (lastObservation?.label == expected || lastObservation?.value == expected),
+                      "Expected \(expected); last observation \(String(describing: lastObservation))")
     }
 
     static func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
@@ -234,9 +241,9 @@ enum UITestConditions {
     }
 }
 
+@MainActor
 extension XCUIElement {
     /// Shares the completion-based existence policy with callers using a fluent element query.
-    @MainActor
     func waitForAppearance() -> Bool {
         UITestConditions.exists(self)
     }

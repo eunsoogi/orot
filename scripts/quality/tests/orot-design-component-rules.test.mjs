@@ -16,6 +16,21 @@ runRule('no-raw-rn-text', {
   ],
 });
 
+runRule('no-raw-rn-text-input', {
+  valid: [
+    "import { PillTextInput } from '../layout/PillTextInput';",
+    "import type { TextInput, TextInputProps } from 'react-native';",
+    "import { type TextInput, View } from 'react-native';",
+    "import { TextInput } from 'custom-inputs';",
+  ],
+  invalid: [
+    invalid("import { TextInput, View } from 'react-native';", 'raw'),
+    invalid("import { TextInput as RNInput } from 'react-native';", 'raw'),
+    invalid("const { TextInput } = require('react-native');", 'raw'),
+    invalid("import * as RN from 'react-native';\n<RN.TextInput />;", 'raw'),
+  ],
+});
+
 runRule('no-dynamic-type-clamping', {
   valid: [
     '<AppText allowFontScaling>본문</AppText>;',

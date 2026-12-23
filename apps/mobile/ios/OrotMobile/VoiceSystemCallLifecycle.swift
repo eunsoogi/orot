@@ -66,7 +66,6 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
         case captionBufferUnavailable = "caption_buffer_unavailable"
         case captionTerminalAcknowledged = "caption_terminal_acknowledged"
         case captionTerminalUnconfirmed = "caption_terminal_unconfirmed"
-        case captionTerminalForegroundLost = "caption_terminal_foreground_lost"
     }
 
     static let diagnosticsEnabled = ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS")

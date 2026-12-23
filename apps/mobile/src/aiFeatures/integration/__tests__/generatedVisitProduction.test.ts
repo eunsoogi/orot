@@ -124,8 +124,9 @@ test.each(generatedVisitModes)(
         expect(requests).toHaveLength(3);
         expect(requests[0]?.tools?.map(tool => tool.name)).toEqual([
           ...(sixth ? ['local-health-context'] : []),
-          'visit-question-personal-record-search',
-          'visit-question-reviewed-memory-search',
+          'local-personal-records',
+          'local-reviewed-memory',
+          'local-medical-documents',
           'local-conversation-artifacts',
           'artifact-personal-source',
           'artifact-reviewed-memory-source',
@@ -224,13 +225,14 @@ test.each(generatedVisitModes)(
           }),
         ]),
       });
+      const kept = await records.get('visit_question', questionId);
       await storage.deleteSession('session');
-      expect(await records.get('visit_question', questionId)).toBeNull();
+      expect(await records.get('visit_question', questionId)).toEqual(kept);
       await storage.deleteSession('uncited-session');
       expect(
         await generated.validate([source], new AbortController().signal),
       ).toBe(false);
-      expect(await records.get('visit_question', questionId)).toBeNull();
+      expect(await records.get('visit_question', questionId)).toEqual(kept);
     });
   },
 );

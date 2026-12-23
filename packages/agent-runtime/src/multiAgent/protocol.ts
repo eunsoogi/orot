@@ -12,7 +12,7 @@ import { JsonOutputParser } from '@langchain/core/output_parsers';
 import type { JsonObject } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
 import { guidedSchema } from './guidedSchema';
-import { taskCitationSchema } from './citationSchema';
+import { mayDeriveResultCitations, taskCitationSchema } from './citationSchema';
 import { formatResearcherPrompt } from './prompts';
 
 export type TaskRoleOutput<TResult> =
@@ -55,6 +55,7 @@ export function taskResponseSchema<TResult>(
   jsonPrompt?: true,
 ): JsonObject {
   const ids = input?.evidence.items.map((item) => item.evidenceId) ?? [];
+  const embedded = mayDeriveResultCitations(contract);
   const schema = {
     title: 'TaskResponse',
     description:
@@ -84,7 +85,7 @@ export function taskResponseSchema<TResult>(
           'Use when supplied evidence supports the task result, including task-defined uncertainty or clarification.',
         type: 'object',
         additionalProperties: false,
-        required: ['type', 'value', 'citations'],
+        required: embedded ? ['type', 'value'] : ['type', 'value', 'citations'],
         properties: {
           type: { type: 'string', enum: ['result'] },
           value: guidedSchema(
@@ -96,13 +97,14 @@ export function taskResponseSchema<TResult>(
             ids,
             contract.requireAllEvidenceCitations,
             contract.constrainCitationIds,
+            embedded,
+            Boolean(contract.appOwnedConsultedCitationIds),
           ),
         },
       },
     ],
   } as JsonObject;
-  // Native tools own research turns. Tasks with no available research also generate
-  // only a final result, avoiding an irrelevant union branch in guided generation.
+  // Native tools or unavailable research need only the final result schema.
   return nativeResearch || input?.research?.canRequestEvidence === false
     ? (schema.anyOf as JsonObject[])[1]!
     : schema;
@@ -205,8 +207,8 @@ export function buildTaskMessages<TResult>(
   for (const message of messages) {
     if (message.role !== 'system' && message.role !== 'user') return undefined;
   }
-  // The closed portable view already carries every opaque ID next to its fact.
-  if (usesEmbeddedCitationIds) return messages;
+  // These contracts already carry each opaque ID in the task's own evidence representation.
+  if (usesEmbeddedCitationIds || mayDeriveResultCitations(contract)) return messages;
   return [
     ...messages,
     {

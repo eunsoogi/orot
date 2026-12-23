@@ -15,7 +15,7 @@ import { notifyConversationVisibilityChanged } from './conversationVisibilityEve
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
-import { settleConversationSessionList } from './conversationSessionList';
+import { readCommittedScreen } from './committedScreenRead';
 import {
   readConversationSessionTitles,
   type SavedSessionTitle,
@@ -55,12 +55,19 @@ export function createConversationSessionVisibility(
     takeHideRollback(operation: ConversationRequestHideOperation) {
       return takeConversationHideRollback(database, operation);
     },
-    async activeSessionVersion(id: string) {
+    /** `displayOnly` reads the last committed version without waiting for a
+     * running write. Only opening a saved conversation may use it: its first
+     * page proves the version again. A send or a save waits on the writer. */
+    async activeSessionVersion(id: string, displayOnly = false) {
       await ensure();
-      const result = await database.execute(
-        'SELECT s.version FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0',
-        [id],
-      );
+      const read = (source: SqlDatabase) =>
+        source.execute(
+          'SELECT s.version FROM conversation_artifact_sessions s JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation WHERE s.id = ? AND s.hidden = 0',
+          [id],
+        );
+      const result = displayOnly
+        ? await readCommittedScreen(database, read, 'one')
+        : await read(database);
       if (!result.rows.length) return null;
       const version = result.rows[0]?.version;
       if (
@@ -76,25 +83,24 @@ export function createConversationSessionVisibility(
       limit = 50,
     ) {
       await ensure();
-      // Settle one bounded batch left pending by writes or an upgrade. The page
-      // is exact either way; settling only keeps later pages on the index.
-      await settleConversationSessionList(database);
-      let page!: Awaited<ReturnType<typeof listConversationSessionPage>>;
-      let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
-      // One read: each row's title belongs to the version it is listed with.
-      await database.transaction(async tx => {
-        page = await listConversationSessionPage(tx, cursor, limit);
-        titles = await readConversationSessionTitles(tx, page.items);
+      return readCommittedScreen(database, async reader => {
+        let page!: Awaited<ReturnType<typeof listConversationSessionPage>>;
+        let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
+        // One read: each row's title belongs to the version it is listed with.
+        await reader.transaction(async tx => {
+          page = await listConversationSessionPage(tx, cursor, limit);
+          titles = await readConversationSessionTitles(tx, page.items);
+        });
+        return {
+          ...page,
+          items: page.items.map(
+            (item): typeof item & { readonly title?: SavedSessionTitle } => {
+              const title = titles.get(item.id);
+              return title ? { ...item, title } : item;
+            },
+          ),
+        };
       });
-      return {
-        ...page,
-        items: page.items.map(
-          (item): typeof item & { readonly title?: SavedSessionTitle } => {
-            const title = titles.get(item.id);
-            return title ? { ...item, title } : item;
-          },
-        ),
-      };
     },
     async readSessionTitles(
       sessions: readonly { readonly id: string; readonly version: number }[],
@@ -102,11 +108,13 @@ export function createConversationSessionVisibility(
       if (sessions.length > 50)
         throw new RangeError('Invalid conversation title request.');
       await ensure();
-      let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
-      await database.transaction(async tx => {
-        titles = await readConversationSessionTitles(tx, sessions);
+      return readCommittedScreen(database, async reader => {
+        let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
+        await reader.transaction(async tx => {
+          titles = await readConversationSessionTitles(tx, sessions);
+        });
+        return titles;
       });
-      return titles;
     },
     hideSession: createHideOwnedConversationSession(database, ensure),
     async undoHiddenSession(
@@ -157,8 +165,8 @@ export function createConversationSessionVisibility(
       await database.transaction(async tx => {
         sources = await finalizeHiddenConversation(tx, id, version, generation);
       });
-      // The hidden conversation was already announced; its removal can take
-      // saved questions with it (storage triggers), which their displays follow.
+      // The hidden conversation was already announced. Its removal leaves saved
+      // questions as they are, except those a storage trigger still removes.
       if (sources) drainVisitQuestionRemovals();
       return sources;
     },

@@ -31,6 +31,7 @@ test('six canonical same-sensor sleep to following-day pressure offers retain ex
     episodes,
     [high, low],
     plan => sleepPressureOperands(plan) !== undefined,
+    2048,
   );
   expect(options).toHaveLength(6);
   expect(options).toEqual(
@@ -59,6 +60,7 @@ test('mismatched sibling date, timestamp, or sensor cannot qualify the pressure'
       episodes,
       [high, { ...low, source: 'healthkit:other' }],
       () => true,
+      2048,
     ),
   ).toEqual([]);
   const otherInstant = {
@@ -68,14 +70,15 @@ test('mismatched sibling date, timestamp, or sensor cannot qualify the pressure'
   expect(
     pairedPatternPressure([high, otherInstant], 'systolic-pressure')?.points,
   ).toEqual([]);
-  expect(sleepPressureAvailability(episodes, [high, low], () => false)).toEqual(
-    [],
-  );
+  expect(
+    sleepPressureAvailability(episodes, [high, low], () => false, 2048),
+  ).toEqual([]);
   expect(
     sleepPressureAvailability(
       episodes.map(row => ({ ...row, memberCount: 512 })),
       [high, low],
       () => true,
+      2048,
     ),
   ).toEqual([]);
 });

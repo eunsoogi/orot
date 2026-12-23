@@ -133,6 +133,62 @@ final class MedicalDocumentFileStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("\(kept).pdf")), bytes)
     }
 
+    /// Compare-and-stage requires an exact byte hash and binds restore/commit to a one-use receipt.
+    func testStageIncarnationVerifiesHashAndUsesOneTimeReceipt() throws {
+        let root = try protectedRoot()
+        let id = UUID().uuidString.lowercased()
+        let store = MedicalDocumentFileStore(rootDirectory: root)
+        try store.store(data: bytes, identifier: id, fileExtension: "pdf")
+        let hash = MedicalDocumentFileStore.contentHash(bytes)
+
+        let restoreReceipt = try store.stageIncarnation(id, expectedContentHash: hash)
+        XCTAssertEqual(try names(root), [".pending-delete-\(id).pdf"])
+        try store.restoreIncarnation(receiptID: restoreReceipt)
+        XCTAssertEqual(try names(root), ["\(id).pdf"])
+        XCTAssertThrowsError(try store.restoreIncarnation(receiptID: restoreReceipt)) { error in
+            XCTAssertEqual(error as? MedicalDocumentFileStoreFailure, .staleReceipt)
+        }
+
+        let commitReceipt = try store.stageIncarnation(id, expectedContentHash: hash)
+        try store.commitIncarnation(receiptID: commitReceipt)
+        XCTAssertEqual(try names(root), [])
+        XCTAssertThrowsError(try store.commitIncarnation(receiptID: commitReceipt)) { error in
+            var code: String?
+            MedicalDocumentImportErrorMapper.reject({ received, _, _ in code = received }, error: error)
+            XCTAssertEqual(code, "STALE_DOCUMENT")
+        }
+    }
+
+    /// Hash mismatch, ambiguous files, replacement collisions, and absent-original no-op receipts never delete another file.
+    func testStageIncarnationProtectsReplacedOrAmbiguousFiles() throws {
+        let root = try protectedRoot()
+        let id = UUID().uuidString.lowercased()
+        let store = MedicalDocumentFileStore(rootDirectory: root)
+        let replacement = Data("Synthetic replacement document".utf8)
+        let originalHash = MedicalDocumentFileStore.contentHash(bytes)
+        let replacementHash = MedicalDocumentFileStore.contentHash(replacement)
+
+        // Absent original mints a no-op receipt that cannot delete a file written later under the same UUID.
+        let noopReceipt = try store.stageIncarnation(id, expectedContentHash: originalHash)
+        try store.store(data: replacement, identifier: id, fileExtension: "pdf")
+        try store.commitIncarnation(receiptID: noopReceipt)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("\(id).pdf")), replacement)
+
+        // Hash mismatch refuses to stage without touching the replacement file.
+        XCTAssertThrowsError(try store.stageIncarnation(id, expectedContentHash: originalHash)) { error in
+            XCTAssertEqual(error as? MedicalDocumentFileStoreFailure, .incarnationMismatch)
+        }
+        XCTAssertEqual(try names(root), ["\(id).pdf"])
+
+        // Restore never overwrites a replacement permanent file written under the same UUID.
+        let receipt = try store.stageIncarnation(id, expectedContentHash: replacementHash)
+        try store.store(data: bytes, identifier: id, fileExtension: "pdf")
+        XCTAssertThrowsError(try store.restoreIncarnation(receiptID: receipt)) { error in
+            XCTAssertEqual(error as? MedicalDocumentFileStoreFailure, .cleanupFailed)
+        }
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("\(id).pdf")), bytes)
+    }
+
     private func protectedRoot() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("medical-store-\(UUID().uuidString)", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }

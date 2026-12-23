@@ -51,7 +51,7 @@ export async function generateDailyReportWithCalendar(
     let selected = await providerSelection();
     if (request.signal.aborted || selected.status === 'cancelled')
       return fail('cancelled');
-    if (selected.status !== 'ready') return fail('provider_unavailable');
+    if (selected.status !== 'ready') return fail(selected.code);
     const preparedSelection = selected;
     let snapshot: Awaited<ReturnType<typeof readInitial>>;
     let prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
@@ -146,7 +146,7 @@ export async function generateDailyReportWithCalendar(
       // Keep the dispatched proof; the atomic save still checks retained
       // records, epochs, Calendar, cancellation and the current owner.
       const latest = await reportData
-        .postProviderProof(request.signal, refresh.inspect)
+        .postProviderProof(request.signal, refresh.inspectAfterDispatch)
         .catch(() => ({
           status: request.signal.aborted
             ? ('retired' as const)

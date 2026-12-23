@@ -7,6 +7,7 @@ import { createSavedConversationPossibilityReference } from './savedConversation
 import { createConversationPossibilityOriginalReader } from './readConversationPossibilityOriginal';
 import { createArchivedPairedDetailsOwner } from './archivedPairedDetailsOwner';
 import { createConversationAnswerMemory } from './conversationAnswerMemoryStore';
+import { createHeardCallAnswers } from './heardCallAnswerStore';
 import { createConversationArtifactAppend } from './conversationArtifactAppend';
 import { readConversationGeneration as generation } from './conversationGeneration';
 import { createConversationWarmLeaseReader } from './conversationWarmLease';
@@ -16,6 +17,7 @@ import { createPlainConversationContextReader } from './plainConversationContext
 import { createConversationStoredPhotoLinks } from './conversationStoredPhotoLinks';
 import { createDirectPhotoReplyWriter } from './conversationDirectPhotoReplies';
 import { conversationTimelinePages } from './conversationTimelinePages';
+import { createConversationDisplayReads } from './conversationDisplayReads';
 import { continuousConversationStorage } from './continuousConversationStorage';
 import { conversationSteeringHistory } from './conversationSteeringHistory';
 import { conversationWorkflowContinuationOpener } from './conversationWorkflowContinuationOpener';
@@ -35,6 +37,7 @@ import { createConversationRequestStorage } from './conversationRequestStorage';
 import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
+import { readCommittedScreen } from './committedScreenRead';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -61,7 +64,6 @@ export function createConversationArtifactStorage(
     );
   const tools = createConversationToolEventStorage(database, ensure);
   const append = createConversationArtifactAppend(database, ensure);
-  const listTimeline = conversationTimelinePages(database, ensure);
   const generatedReferences = createSavedGeneratedReportReferences(
     database,
     ensure,
@@ -72,9 +74,12 @@ export function createConversationArtifactStorage(
     ensure,
     isCurrentDatabase,
   );
+  const storedAnswers = createConversationAnswerMemory(database, ensure);
+  const projections = createConversationProjectionReaders(database, ensure);
   const storage = {
     ...generatedReferences,
-    ...createConversationAnswerMemory(database, ensure),
+    ...storedAnswers,
+    ...createHeardCallAnswers(database, ensure, ownsDatabase, storedAnswers),
     ...possibilities,
     async listSavedGeneratedReportReferences() {
       const [existing, conversation] = await Promise.all([
@@ -112,13 +117,23 @@ export function createConversationArtifactStorage(
       database,
       isCurrentDatabase,
     ),
-    listTimeline,
     writeDirectPhotoReply: createDirectPhotoReplyWriter(database, ensure),
     ...createConversationStoredPhotoLinks(database, ensure),
-    ...createConversationProjectionReaders(database, ensure),
+    ...projections,
+    // Opening a session reads its rows on the screen reader (#4065); without
+    // one, the writer's own reader answers exactly as before.
+    readSessionPresentationMany: (
+      ...args: Parameters<typeof projections.readSessionPresentationMany>
+    ) =>
+      readCommittedScreen(database, reader =>
+        (reader === database
+          ? projections
+          : createConversationProjectionReaders(reader, ensure)
+        ).readSessionPresentationMany(...args),
+      ),
     readPlainContextPage: createPlainConversationContextReader(
       database,
-      listTimeline,
+      conversationTimelinePages(database, ensure),
     ),
     continuousSession: continuousConversationStorage(database, ensure),
     readConversationDisplayPredecessor,
@@ -135,6 +150,7 @@ export function createConversationArtifactStorage(
     ...createConversationPromptCheckpoints(database, ensure, ownsDatabase),
     ...createConversationRequestStorage(database, ensure),
     ...createConversationTaskCardStorage(database, ensure),
+    ...createConversationDisplayReads(database, ensure),
     ...tools,
     ...createFilteredToolPeriodStorage(database, ensure),
     ...createConversationSessionVisibility(database, ensure),
@@ -213,13 +229,18 @@ export function createConversationArtifactStorage(
       ids?: readonly string[],
     ) {
       await ensure();
-      return listConversationArtifactPage(
+      return readCommittedScreen(
         database,
-        sessionId,
-        cursor,
-        limit,
-        kind,
-        ids,
+        reader =>
+          listConversationArtifactPage(
+            reader,
+            sessionId,
+            cursor,
+            limit,
+            kind,
+            ids,
+          ),
+        'one',
       );
     },
   };

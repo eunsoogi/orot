@@ -1,8 +1,8 @@
 import Foundation
+import React
 #if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
     import FoundationModels
 #endif
-import React
 
 /// Keep bridge NSError metadata and event packets consistent across request paths.
 func appleFoundationModelsPacket(_ type: String, _ code: String?, _ message: String?, _ status: String?) -> NSDictionary {
@@ -76,8 +76,8 @@ func appleFoundationModelsNativeFailure(_ error: Error) -> NSError {
 }
 
 /// Share one closed failure without retaining SDK debug data or token counts.
-func appleContextLimitFailure() -> NSError {
-    appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nil)
+func appleContextLimitFailure(nativeWindowUnready: Bool = false) -> NSError {
+    appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nativeWindowUnready ? "modelNotReady" : nil)
 }
 
 #if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
@@ -180,3 +180,48 @@ public extension AppleFoundationModelsModule {
         rejectApplePromise(reject, appleFoundationModelsFailure("APPLE_MODEL_UNAVAILABLE", "Native token counting is unavailable.", "unsupportedOS"))
     }
 }
+
+public extension AppleFoundationModelsModule {
+    @objc func dailyProtectionEpoch() -> NSString {
+        OrotAppleProtectionEpoch() as NSString
+    }
+}
+
+#if os(iOS)
+    public extension AppleFoundationModelsModule {
+        @objc(generateEncounterPage:requestId:receipt:page:resolver:rejecter:)
+        func generateEncounterPage(_ payload: NSDictionary, requestId: String, receipt: [AnyHashable: Any],
+                                   page: Int, resolver resolve: @escaping RCTPromiseResolveBlock,
+                                   rejecter reject: @escaping RCTPromiseRejectBlock)
+        {
+            guard payload["modelRoute"] == nil, payload["profile"] == nil,
+                  payload["dailyOwner"] == nil, payload["dailyProtection"] == nil,
+                  let mode = payload["mode"] as? String, ["structured", "mixed"].contains(mode),
+                  let owner = try? JSONSerialization.data(withJSONObject: [receipt, page], options: [.sortedKeys]), let prompt = payload["prompt"] as? String
+            else {
+                rejectApplePromise(reject, appleFoundationModelsFailure("INVALID_REQUEST", "Invalid protected page request.", nil))
+                return
+            }
+            let results = payload["nativeToolResults"] as? [[String: Any]] ?? []
+            let calls = payload["nativeToolCalls"] as? [[String: Any]] ?? []
+            guard results.count == calls.count, calls.count <= 1,
+                  calls.isEmpty || (mode == "mixed" && calls.first?["name"] as? String == "local-saved-recording-transcript")
+            else {
+                rejectApplePromise(reject, appleFoundationModelsFailure("INVALID_REQUEST", "Invalid page continuation.", nil))
+                return
+            }
+            let turn = NSMutableDictionary(dictionary: payload as? [String: Any] ?? [:])
+            if let output = results.first?["result"], let bytes = try? JSONSerialization.data(withJSONObject: output) {
+                turn["prompt"] = prompt + "\nTool result: " + String(decoding: bytes, as: UTF8.self)
+            }
+            generateBound(turn, requestId: requestId, resolve: resolve, reject: reject, pageOwner: owner) { [weak self] consume in
+                guard let registry = self?.moduleRegistry else { return false }
+                return OrotAppleTranscriptPages.validateModelReceipt(
+                    receipt, page: page, consume: consume && results.isEmpty, moduleRegistry: registry,
+                ) { rows, source in
+                    AppleTranscriptPageProjection.matches(prompt: prompt, rows: rows, source: source, results: results)
+                }
+            }
+        }
+    }
+#endif

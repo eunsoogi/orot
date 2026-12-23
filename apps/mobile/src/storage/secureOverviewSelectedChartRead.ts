@@ -13,6 +13,7 @@ import {
   type OverviewSleepCommitReceipt,
 } from '../routes/overview/overviewSleepCommits';
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
+import { observeStoredRecordsRead } from './storedRecordsSeenDate';
 import {
   readSelectedOverviewProjection,
   type SelectedOverviewSnapshot,
@@ -28,6 +29,11 @@ export type RunSecureOverviewChart = <T>(
   retryInitialContention?: boolean,
   scope?: { beforeRead?: (owner: DB) => void; current?: () => boolean },
 ) => Promise<OverviewReadOutcome>;
+
+/** Every projected metric is built from at least one stored observation; an
+ * empty selection or a day without readings leaves the metric out. */
+const hasStoredReading = ({ chart }: SelectedOverviewSnapshot) =>
+  Object.values(chart.metrics).some(Boolean);
 
 /** Own the full selected snapshot and its commit observers across the protected
  * read, handing them off only when the runner publishes that snapshot. */
@@ -45,6 +51,7 @@ export function createSecureOverviewSelectedChartRead(
     ) => {
       let receipt: OverviewSleepCommitReceipt | undefined;
       let pointCommits: OverviewPointCommitReceipt | undefined;
+      const noteRead = observeStoredRecordsRead();
       return run(
         async tx => {
           const snapshot = await readSelectedOverviewProjection(
@@ -70,7 +77,10 @@ export function createSecureOverviewSelectedChartRead(
           return { ...snapshot, sleepCommits: receipt, pointCommits };
         },
         signal,
-        publish,
+        (...published) => {
+          publish(...published);
+          noteRead(hasStoredReading(published[0]));
+        },
         true,
         onInitialProtectionDenied,
         reborrow,

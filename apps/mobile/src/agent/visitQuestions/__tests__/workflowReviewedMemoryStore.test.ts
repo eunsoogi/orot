@@ -130,7 +130,7 @@ test('keeps valid dated memory and drops malformed provenance from the graph Sto
       toolCalls: [
         {
           id: 'reviewed-memory-search',
-          name: 'visit-question-reviewed-memory-search',
+          name: 'local-reviewed-memory',
           arguments: { query: '지난 진료 기억' },
         },
       ],

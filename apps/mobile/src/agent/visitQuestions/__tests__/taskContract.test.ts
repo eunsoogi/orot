@@ -72,7 +72,7 @@ function response(overrides: Record<string, unknown> = {}) {
 }
 
 describe('visit question task responder', () => {
-  const responder = createVisitQuestionTaskResponder();
+  const responder = createVisitQuestionTaskResponder(aliases.originalOf);
 
   it('maps exact evidence IDs to current source-linked citations', () => {
     const validation = responder.validateResult(response(), input);

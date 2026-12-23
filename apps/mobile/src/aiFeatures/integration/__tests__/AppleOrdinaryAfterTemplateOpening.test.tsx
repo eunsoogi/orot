@@ -50,7 +50,7 @@ test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
             {
               id: 'native-ordinary',
               name: 'propose_conversation_template',
-              arguments: { intent: 'ordinary' },
+              arguments: { intent: 'ordinary', urgency: 'not-urgent' },
             },
           ],
         };

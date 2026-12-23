@@ -27,11 +27,13 @@ export async function conversationInitialEvidence(
     : local;
   return options.targetVisitEvidence ||
     options.dailyReportEvidence?.length ||
-    options.photoEvidence?.length
+    options.photoEvidence?.length ||
+    options.selectedFileEvidence?.length
     ? includeConversationTargets(
         combined,
         options.targetVisitEvidence,
         [
+          ...(options.selectedFileEvidence ?? []),
           ...(options.photoEvidence ?? []),
           ...(options.dailyReportEvidence ?? []),
         ],

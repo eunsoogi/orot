@@ -1,7 +1,10 @@
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { notifyExplicitHealthDataRefresh } from './explicitHealthDataRefresh';
 import { notifyWorkoutObservationSelectionCommitted } from './foregroundWorkoutObservation';
-import type { HealthKitAutoSyncResult } from './autoSync';
+import {
+  refreshHealthKitAutoSyncSelection,
+  type HealthKitAutoSyncResult,
+} from './autoSync';
 import { getHealthKitSyncProgress } from './syncProgress';
 import {
   bindHealthKitSyncLocalResult,
@@ -191,5 +194,39 @@ export async function configureLocalHealthKitAutoSync(
     // The Settings view may close before authorization or importing settles.
     // The persisted operation, not its screen, owns the refresh notice.
     if (committed) notifyExplicitHealthDataRefresh();
+  }
+}
+
+/** Re-runs the saved HealthKit automatic sync selection without showing an OS
+ * authorization prompt again, sharing the same single-flight progress stream. */
+export async function retryLocalHealthKitAutoSync(
+  selected: readonly HealthKitAutoSyncFeature[],
+): Promise<HealthKitAutoSyncResult> {
+  if (selected.length === 0) {
+    return { status: 'skipped', attemptedFeatures: [] };
+  }
+  try {
+    const [
+      { healthKit },
+      { openLocalStorage, isCurrentLocalRecordRepository },
+    ] = await Promise.all([import('.'), import('../storage/secureDatabase')]);
+    const repository = await openLocalStorage();
+    const result = await refreshHealthKitAutoSyncSelection({
+      repository,
+      healthKit,
+      now: () => new Date().toISOString(),
+      progressOwnerCurrent: () => isCurrentLocalRecordRepository(repository),
+      refreshMedicationDoseHistory: selected.includes('medications'),
+      replayWorkoutHistoryAfterReview: selected.includes('workouts'),
+    });
+    if (
+      result.status !== 'skipped' &&
+      isCurrentLocalRecordRepository(repository)
+    )
+      notifyExplicitHealthDataRefresh();
+    return result;
+  } catch {
+    reportHealthImportDiagnostic('sync_failed_after_selection');
+    return { status: 'retryable', attemptedFeatures: [] };
   }
 }

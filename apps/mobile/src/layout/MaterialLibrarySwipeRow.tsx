@@ -31,6 +31,7 @@ export const materialLibraryOutline = {
 export function MaterialLibraryFace({
   children,
   divider,
+  flushFace = false,
   nativeEditing = false,
   offset,
   testID,
@@ -38,6 +39,8 @@ export function MaterialLibraryFace({
 }: {
   readonly children: ReactNode;
   readonly divider: boolean;
+  /** Omits the horizontal row inset when the child surface owns its own bounds (e.g. grid tiles). */
+  readonly flushFace?: boolean;
   readonly nativeEditing?: boolean;
   readonly offset?: Animated.Value;
   readonly reservesFullSizeDelete?: boolean;
@@ -57,6 +60,7 @@ export function MaterialLibraryFace({
     <Animated.View
       style={[
         styles.face,
+        flushFace && styles.flushFace,
         reservesFullSizeDelete && styles.fullSizeDeleteFace,
         divider && styles.reserveDivider,
         contour && { borderRadius: contour.radius },
@@ -86,6 +90,7 @@ export function MaterialLibrarySwipeRow({
   children,
   disabled,
   divider,
+  flushFace = false,
   revealed,
   onRevealedChange,
   testID,
@@ -98,6 +103,7 @@ export function MaterialLibrarySwipeRow({
   readonly children: ReactNode;
   readonly disabled: boolean;
   readonly divider: boolean;
+  readonly flushFace?: boolean;
   readonly revealed: boolean;
   readonly onRevealedChange: (open: boolean) => void;
   readonly testID: string;
@@ -120,6 +126,7 @@ export function MaterialLibrarySwipeRow({
       >
         <MaterialLibraryFace
           divider={divider}
+          flushFace={flushFace}
           nativeEditing={revealed && !disabled}
           testID={faceTestID}
           reservesFullSizeDelete={nativeDeleteAppearance === 'full-size-delete'}
@@ -148,6 +155,7 @@ export function MaterialLibrarySwipeRow({
       {offset => (
         <MaterialLibraryFace
           divider={divider}
+          flushFace={flushFace}
           offset={offset}
           testID={faceTestID}
         >
@@ -163,6 +171,7 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     paddingHorizontal: faceInset,
   },
+  flushFace: { paddingHorizontal: 0 },
   fullSizeDeleteFace: {
     minHeight: fullSizeDeleteMinRowHeight,
     justifyContent: 'center',

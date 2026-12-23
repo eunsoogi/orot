@@ -112,7 +112,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
             toolCalls: [
               {
                 id: 'synthetic-visit-search',
-                name: 'visit-question-personal-record-search',
+                name: 'local-personal-records',
                 arguments: { query: '수면 기록' },
               },
             ],
@@ -211,7 +211,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
       await act(async () => main.open());
       if (outcome === 'ready') {
         expect(await screen.findByTestId('inline-visit-review')).toBeTruthy();
-        expect(screen.getByDisplayValue(question)).toBeTruthy();
+        expect(screen.getByText(question)).toBeTruthy();
         expect(searchEvidence).toHaveBeenCalledTimes(1);
       } else {
         const key =

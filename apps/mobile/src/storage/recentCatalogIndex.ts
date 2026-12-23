@@ -14,20 +14,9 @@ export type RecentCatalogIndex = Readonly<{
     table: string;
     id: string;
     triggerKey?: string;
-    /** The exact related IDs become unavailable on an insert. */
-    denyOnInsert?: boolean;
-    /** Refresh a bounded eligibility field without re-decoding the source body. */
-    updateCached?: {
-      field: string;
-      expression: string;
-      newExpression?: string;
-      denyOnInsert?: boolean;
-    };
-    updateWhen?: string;
     target?: {
       column: string;
       source: string;
-      relatedIds?: (record: string, row: 'NEW' | 'OLD') => string;
     };
   }[];
 }>;
@@ -37,42 +26,23 @@ function declareTriggers(index: RecentCatalogIndex) {
   return sources.flatMap(owner =>
     (['INSERT', 'UPDATE', 'DELETE'] as const).map(operation => {
       const name = `${table}_${owner.table}${owner.triggerKey ? '_' + owner.triggerKey : ''}_${operation.toLowerCase()}`;
-      const selector = (row: 'NEW' | 'OLD') => `${row}.${owner.id}`;
       const match = owner.target ?? { column: 'id', source: id };
-      const targetPredicate = (column: string, row: 'NEW' | 'OLD') => {
-        const value = selector(row);
-        const related = owner.target?.relatedIds?.(value, row);
-        return related ? `${column} IN (${related})` : `${column}=${value}`;
-      };
+      const matches = (column: string, row: 'NEW' | 'OLD') =>
+        `${column}=${row}.${owner.id}`;
       const refresh = (row: 'NEW' | 'OLD') =>
-        `DELETE FROM ${table} WHERE ${targetPredicate(match.column, row)};
-         INSERT OR REPLACE INTO ${table} (${columns}) ${projection} AND ${targetPredicate(match.source, row)};`;
+        `DELETE FROM ${table} WHERE ${matches(match.column, row)};
+         INSERT OR REPLACE INTO ${table} (${columns}) ${projection} AND ${matches(match.source, row)};`;
       const baseOwner = owner.table === source && !owner.triggerKey;
-      const remove = `DELETE FROM ${table} WHERE ${targetPredicate(match.column, 'OLD')};`;
-      const compact = owner.updateCached;
-      const updateCached = (
-        row: 'NEW' | 'OLD',
-        distinct = false,
-        deny = false,
-      ) =>
-        `UPDATE ${table} SET ${compact!.field}=${deny ? '0' : row === 'NEW' ? (compact!.newExpression ?? compact!.expression) : compact!.expression}
-         WHERE ${targetPredicate(match.column, row)}${distinct ? ' AND OLD.' + owner.id + ' IS NOT NEW.' + owner.id : ''};`;
-      const body = compact
-        ? operation === 'INSERT'
-          ? updateCached('NEW', false, compact.denyOnInsert)
-          : operation === 'UPDATE'
-            ? updateCached('OLD', true) + updateCached('NEW')
-            : updateCached('OLD')
-        : operation === 'INSERT'
-          ? owner.denyOnInsert
-            ? `DELETE FROM ${table} WHERE ${targetPredicate(match.column, 'NEW')};`
-            : refresh('NEW')
+      const remove = `DELETE FROM ${table} WHERE ${matches(match.column, 'OLD')};`;
+      const body =
+        operation === 'INSERT'
+          ? refresh('NEW')
           : operation === 'UPDATE'
             ? remove + (baseOwner ? '' : refresh('OLD')) + refresh('NEW')
             : remove + (baseOwner ? '' : refresh('OLD'));
       return {
         name,
-        sql: `CREATE TRIGGER IF NOT EXISTS ${name} AFTER ${operation} ON ${owner.table}${operation === 'UPDATE' && owner.updateWhen ? ' WHEN ' + owner.updateWhen : ''} BEGIN ${body} END`,
+        sql: `CREATE TRIGGER IF NOT EXISTS ${name} AFTER ${operation} ON ${owner.table} BEGIN ${body} END`,
       };
     }),
   );
