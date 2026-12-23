@@ -10,7 +10,6 @@ export const capabilityScenarios = [
   'sleep-import',
   'unified-import',
   'calendar',
-  'apple-foundation-models',
   'automatic-transcription',
   'metering',
   'paged-records',

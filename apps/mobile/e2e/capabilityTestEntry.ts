@@ -44,9 +44,6 @@ export function registerCapabilityTestEntry(
     case 'calendar':
       require('./calendarProbeEntry');
       break;
-    case 'apple-foundation-models':
-      require('./appleFoundationModelsProbeEntry');
-      break;
     case 'automatic-transcription':
       require('./automaticTranscriptionProbeEntry');
       break;
