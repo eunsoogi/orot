@@ -177,10 +177,13 @@ test('rounds the actual difference per component, not the rounded ends (AC-C4)',
   );
 });
 
-test('the spoken line names both components for each period', async () => {
-  await renderChanges(project([[2, 128, 82]], [[9, 132, 80]]), false);
+test('the spoken line names both components for each period in whole numbers', async () => {
+  await renderChanges(project([[2, 128.2, 82]], [[9, 132, 79.6]]), false);
   expect(row().props.accessibilityLabel).toContain(
     '이전 7일. 2026-12-01–2026-12-07. 수축기 128, 이완기 82 mmHg. 기록된 날: 1일/7일. 최근 7일',
+  );
+  expect(row().props.accessibilityLabel).toContain(
+    '수축기 132, 이완기 80 mmHg. 기록된 날: 1일/7일',
   );
 });
 
