@@ -4,6 +4,7 @@ import {
   workoutDurationSqlAmount,
   workoutDurationUnit,
 } from '../../healthkit/workoutDurationAggregation';
+import { overviewObservationMemberSql } from '../overviewObservationMembers';
 import { provenDayJoin } from './quantityDaySchema';
 import { quantitySensorSourceSql } from './quantitySensorSourceSql';
 import { defaultQuantityObservationEvidence } from '../defaultObservationEvidence';
@@ -107,8 +108,13 @@ export function healthQuantityDailySql(
   const rankedSum = poolWorkoutDuration
     ? `coalesce(sum(amount ORDER BY at_key DESC, id) FILTER (WHERE concept = '${workoutDurationConcept}'), sum(amount))`
     : 'sum(amount)';
+  const captureMembers =
+    presentation === 'overview-display' && !indexedLatest && mode === 'raw';
+  const comparisonQuantity = `((${normalizedConcept}) = 'body_mass' AND ${unit} = 'kg')
+    OR ((${normalizedConcept}) = 'heart_rate' AND ${unit} = 'count/min')
+    OR ((${normalizedConcept}) = '${workoutDurationConcept}' AND ${unit} = '${workoutDurationUnit}')`;
   const rankedDaily = `dated AS (
-        SELECT id, at, at_key, concept, unit, amount, sensor, date${filling ? ', ingested_key' : ''} FROM observations
+        SELECT id, at, at_key, concept, unit, amount, sensor, date${filling ? ', ingested_key' : ''}${captureMembers ? ', source_member' : ''} FROM observations
       ), ranked AS (
         SELECT d.*, row_number() OVER (
           PARTITION BY d.date, d.concept, d.unit, d.sensor ORDER BY d.at_key DESC, d.id
@@ -119,6 +125,7 @@ export function healthQuantityDailySql(
           ${rankedSum} AS total, max(CASE WHEN newest = 1 THEN amount END) AS latest,
           min(CASE WHEN newest = 1 THEN at END) AS last_at,
           ${filling ? 'max(ingested_key) AS newest_ingested_key,' : ''}${selectedParameter === undefined ? '' : '\n          CASE WHEN count(*) = 1 THEN min(id) END AS record_id,'}
+          ${captureMembers ? 'json_group_array(source_member ORDER BY id) FILTER (WHERE source_member IS NOT NULL) AS source_members,' : ''}
           min(at_key || hex(id) || '"' || at) AS first_row
         FROM ranked GROUP BY date, concept, unit, sensor
       )`;
@@ -161,7 +168,7 @@ export function healthQuantityDailySql(
       observations AS MATERIALIZED (
         SELECT d.date, r.id, r.effective_at AS at, ${at} AS at_key,
           ${normalizedConcept} AS concept, ${unit} AS unit, ${amount} AS amount,
-          ${sensor} AS sensor${filling ? `, ${ingestion} AS ingested_key` : ''}
+          ${sensor} AS sensor${filling ? `, ${ingestion} AS ingested_key` : ''}${captureMembers ? `, CASE WHEN ${comparisonQuantity} THEN ${overviewObservationMemberSql} END AS source_member` : ''}
         FROM ${reading ? 'missing_days' : 'days'} d CROSS JOIN health_observations r
         WHERE ${at} >= d.from_key AND ${at} < d.to_key
           AND ${at} >= ?2 AND ${at} < ?3 AND ${admitted} ${ingestionFilter}${pointFilter ? ` ${pointFilter}` : ''}

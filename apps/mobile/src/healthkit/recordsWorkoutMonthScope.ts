@@ -15,6 +15,7 @@ import {
 import { workoutReadDiagnostics } from './workoutReadDiagnostics';
 import type { WorkoutPeriodResult } from './workoutPeriodNativeRead';
 import type { HealthMetricReadState } from './healthMetricReadOwner';
+import { recordsObservationCategory } from './recordsObservationChanges';
 
 export type RecordsWorkoutMonthState = HealthMetricReadState<
   Extract<WorkoutPeriodResult, { status: 'available' }>
@@ -94,9 +95,9 @@ export function recordsWorkoutPeriodForWindow(
   return { fromInclusive, toExclusive: new Date(end + 1).toISOString() };
 }
 
-/** Only attested Resting/Walking HealthKit measurements are unrelated to the
- * workout-linked raw heart-rate cohort. Missing facts and other versions
- * retain the existing conservative withdrawal. */
+/** Attested observations outside the workout and raw pulse cohort cannot
+ * change its native quantities. Unknown facts and other versions retain
+ * the existing conservative withdrawal. */
 export function isUnrelatedRecordsWorkoutDeletion(
   ids?: ReadonlySet<string>,
   origin?: LocalSourceDeletionOrigin,
@@ -104,7 +105,7 @@ export function isUnrelatedRecordsWorkoutDeletion(
   const details = sourceDeletionDetailsInDispatch();
   const records = details?.records;
   if (!ids || !records) return false;
-  let needsDerivedProof = false;
+  let needsOwnerProof = false;
   const unrelated = [...ids].every(id => {
     const row = records.get(id);
     return (
@@ -113,21 +114,25 @@ export function isUnrelatedRecordsWorkoutDeletion(
         if (version.kind !== 'health_observation') return false;
         if (version.concept === 'step_count' || version.concept === 'body_mass')
           return true;
+        const category = recordsObservationCategory(version.concept);
         if (
-          version.observationKind !== 'measurement' ||
-          version.numeric !== true ||
-          (version.concept !== 'resting_heart_rate' &&
-            version.concept !== 'walking_heart_rate_average')
+          !category ||
+          category === 'workouts' ||
+          category === 'heart_rate' ||
+          (category === 'sleep'
+            ? version.observationKind !== 'other'
+            : version.observationKind !== 'measurement' ||
+              version.numeric !== true)
         )
           return false;
-        needsDerivedProof = true;
+        needsOwnerProof = true;
         return true;
       })
     );
   });
   return (
     unrelated &&
-    (!needsDerivedProof ||
+    (!needsOwnerProof ||
       (origin === 'healthkit' &&
         details?.healthKitRemovalOwner?.mayRefresh() === true))
   );

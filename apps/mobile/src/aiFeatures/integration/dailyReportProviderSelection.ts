@@ -102,7 +102,7 @@ export async function selectDailyReportProvider(
           : (reason ?? 'provider_unavailable'),
       );
       reportDailyModelDiagnostic('selection', 'unavailable');
-      const kind = providerFailureKind(metadata, 'report');
+      const kind = providerFailureKind(metadata);
       const code: DailyReportFailureCode =
         kind === 'provider_authentication' ||
         kind === 'provider_rate_limited' ||

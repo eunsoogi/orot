@@ -14,10 +14,10 @@ import {
 import { deletePreparedVisitQuestions } from '../storage/deletePreparedVisitQuestions';
 
 /** A swipe never grants authority: only exact catalog rows enter confirmation.
- * They are available, or an unavailable older version of a Daily Summary. */
+ * An unavailable row is one too, so that saved text which cannot be read can
+ * always be deleted. The offer never changes what opens. */
 export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
-  if (!offersRemoval(row) || row.key !== `${row.origin}:${row.id}`)
-    return false;
+  if (row.key !== `${row.origin}:${row.id}`) return false;
   if (row.origin === 'conversation')
     return isConversationMaterialKind(row.kind);
   if (!row.removalVersion) return false;
@@ -27,9 +27,6 @@ export function canRemoveCatalogRow(row: GeneratedReportRow): boolean {
         row.kind === 'daily_report'
     : row.origin === 'visit' && row.kind === 'visit_questions';
 }
-
-const offersRemoval = (row: GeneratedReportRow) =>
-  !row.unavailable || row.closedOlderVersion === true;
 
 // A read may compare the same catalog identity without acquiring write authority.
 export { exactRow as matchesCatalogRevision };
@@ -78,7 +75,7 @@ export async function exactRow(
     (!active || active()) &&
     current &&
     current.origin !== 'memory' &&
-    offersRemoval(current) &&
+    // A row that closed or opened since it was listed is not the chosen one.
     current.unavailable === row.unavailable &&
     current.origin === row.origin &&
     current.kind === row.kind &&
@@ -151,7 +148,8 @@ export async function prepareOtherCatalogRemoval(
   };
 }
 
-/** Deleting the current Daily Summary of a day deletes its older versions too.
+/** Deleting the current Daily Summary of a day, readable or not, deletes its
+ * older versions too.
  * Token-only legacy health summary turns can omit indexed source lineage. */
 async function deleteSummary(tx: SqlExecutor, row: GeneratedReportRow) {
   const versions =
