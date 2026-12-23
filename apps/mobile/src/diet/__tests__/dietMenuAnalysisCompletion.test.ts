@@ -9,7 +9,7 @@ import {
 import type { MealMenuRecognitionOutcome } from '../mealMenuRecognition';
 import { passedGate } from '../testSupport/dietMenuAnalysisSupport';
 
-const sent = { photoCount: 1, sentCount: 1 };
+const sent = { photoCount: 1, sentCount: 1, usedCount: 1 };
 const found = (mealId: string): MealMenuRecognitionOutcome => ({
   ...sent,
   mealId,
@@ -154,7 +154,7 @@ test('the saved meal detail receives its own auto-fill counts before returning',
     added: 2,
     overflow: 3,
     photoCount: 4,
-    sentCount: 3,
+    usedCount: 3,
   };
   const leave = jest.fn(async () => {
     expect(session.getState()).toMatchObject({
@@ -176,6 +176,7 @@ test('the saved meal detail receives its own auto-fill counts before returning',
           overflow: 3,
           photoCount: 4,
           sentCount: 3,
+          usedCount: 3,
         },
       ],
     },

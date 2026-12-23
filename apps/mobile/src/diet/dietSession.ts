@@ -41,7 +41,8 @@ export interface DietMenuResult {
   readonly added: number;
   readonly overflow: number;
   readonly photoCount: number;
-  readonly sentCount: number;
+  /** Photos the names come from; fewer than all after a stop on the way. */
+  readonly usedCount: number;
 }
 
 export interface DietSessionState {

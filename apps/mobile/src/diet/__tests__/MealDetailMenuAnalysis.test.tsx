@@ -154,7 +154,7 @@ test('a found result shows once with the check request', async () => {
       added: 2,
       overflow: 0,
       photoCount: 1,
-      sentCount: 1,
+      usedCount: 1,
     },
   });
   await renderDetail();

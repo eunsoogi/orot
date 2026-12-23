@@ -17,8 +17,9 @@ import { DietMenuAnalysisProgress } from './DietMenuAnalysisProgress';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import type { MealMenuRecognitionRun } from './mealMenuRecognition';
+import { useDietMenuAnalysisPhotos } from './useDietMenuAnalysisPhotos';
 
-/** Each saved meal gets one request, after consent for this account and model.
+/** Each saved meal is analyzed in bounded requests, after consent for this account and model.
  * Skip, Back, lock or leaving the app cancel active requests. Saved menus stay.
  * The completion action runs once, even if the screen closed first. */
 export function DietMenuAnalysisRoute({
@@ -38,7 +39,11 @@ export function DietMenuAnalysisRoute({
   const [agreeing, setAgreeing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [finished, setFinished] = useState(0);
-  const [photoCounts, setPhotoCounts] = useState<readonly number[]>([]);
+  const { photoCount, reached, onPhotos, stopped } = useDietMenuAnalysisPhotos(
+    repository,
+    request,
+    finished,
+  );
   const mounted = useRef(false);
   const controller = useRef<AbortController | null>(null);
   const [protection] = useState(createNativeProtectedDataWitness);
@@ -83,9 +88,10 @@ export function DietMenuAnalysisRoute({
         onProgress: count => {
           if (mounted.current) setFinished(count);
         },
+        onPhotos,
       })
       .then(finish, () => finish(null));
-  }, [finish, ports, request, session]);
+  }, [finish, onPhotos, ports, request, session]);
 
   useEffect(() => {
     mounted.current = true;
@@ -93,9 +99,9 @@ export function DietMenuAnalysisRoute({
       mounted.current = false;
       controller.current?.abort();
       // Closing settles this screen even when a cancelled provider resolves later.
-      finish(null);
+      finish(stopped());
     };
-  }, [finish]);
+  }, [finish, stopped]);
 
   useEffect(() => {
     if (phase === 'progress') start();
@@ -121,20 +127,6 @@ export function DietMenuAnalysisRoute({
       stop?.();
     };
   }, [protection]);
-
-  useEffect(() => {
-    if (!request || request.mealIds.length === 0) return;
-    let current = true;
-    Promise.all(request.mealIds.map(id => repository.readMeal(id)))
-      .then(meals => {
-        if (current)
-          setPhotoCounts(meals.map(meal => meal?.photos.length ?? 0));
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [repository, request]);
 
   useNavigationLeaveStateRegistration({
     canLeave: !agreeing,
@@ -227,7 +219,8 @@ export function DietMenuAnalysisRoute({
       <DietMenuAnalysisProgress
         finished={finished}
         onSkip={skip}
-        photoCount={photoCounts[Math.min(finished, total - 1)] ?? null}
+        photoCount={photoCount}
+        reached={reached}
         total={total}
       />
     );

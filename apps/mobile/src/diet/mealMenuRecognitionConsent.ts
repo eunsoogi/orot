@@ -14,13 +14,15 @@ import type { InferenceConsentReceipts } from '../agent/execution/rememberedInfe
  * The receipt is the SHA-256 of the existing permission key, which binds the provider
  * (including the account or active credential epoch when supplied), the model, the
  * disclosed recipient and this scope. A different account, key or model therefore asks
- * again. Receipts live in the existing `inference_consent_receipts` table, so "외부 전송
+ * again. The policy version changes with the disclosed amount: `v1` promised at most three
+ * photos per meal, so its receipts do not cover `v2`, which discloses every photo.
+ * Receipts live in the existing `inference_consent_receipts` table, so "외부 전송
  * 동의 내역" clears them with every other remembered permission.
  */
 export const mealMenuRecognitionConsentScope = Object.freeze({
   purpose: 'meal_menu_recognition',
   dataCategories: Object.freeze(['meal_photo']),
-  policyVersion: 'clean-meal-photos-names-only-v1',
+  policyVersion: 'clean-meal-photos-names-only-v2',
 });
 
 export interface MealMenuRecognitionTarget {

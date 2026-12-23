@@ -27,8 +27,8 @@ export function mealsSavedSummary(
  * Ends one analysis screen exactly once, also after it was already closed by `<` (then
  * `leave` is null). The meals are stored before analysis starts, so every path reloads the
  * 식단 screens and only decides what the person sees next:
- * - `detail`: the found count for the meal detail underneath (failures are stored on the
- *   meal by the engine and shown from there);
+ * - `detail`: the found count for the meal detail underneath, and how many photos were
+ *   used when the work stopped on the way (the failure itself is stored on the meal);
  * - `saved`: the saved alert with the menu line, then the 식단 list;
  * - `settings`: straight back.
  */
@@ -56,23 +56,25 @@ export async function completeDietMenuAnalysis({
     return;
   }
   if (request.next === 'detail') {
-    const found = run?.outcomes.find(
-      outcome =>
-        outcome.mealId === request.mealIds[0] && outcome.status === 'found',
+    const outcome = run?.outcomes.find(
+      item =>
+        item.mealId === request.mealIds[0] &&
+        (item.status === 'found' ||
+          (item.status === 'failed' && item.usedCount > 0)),
     );
+    const found = outcome?.status === 'found' ? outcome : null;
     session.changed({
       analysis: null,
-      menuResult:
-        found?.status === 'found'
-          ? {
-              mealId: found.mealId,
-              trigger: request.trigger,
-              added: found.added,
-              overflow: found.overflow,
-              photoCount: found.photoCount,
-              sentCount: found.sentCount,
-            }
-          : null,
+      menuResult: outcome
+        ? {
+            mealId: outcome.mealId,
+            trigger: request.trigger,
+            added: found?.added ?? 0,
+            overflow: found?.overflow ?? 0,
+            photoCount: outcome.photoCount,
+            usedCount: outcome.usedCount,
+          }
+        : null,
     });
     await leave?.();
     return;

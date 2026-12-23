@@ -14,12 +14,15 @@ export function DietMenuAnalysisProgress({
   finished,
   total,
   photoCount,
+  reached = 0,
   onSkip,
 }: {
   readonly finished: number;
   readonly total: number;
   /** Photos of the meal being sent now, when known. */
   readonly photoCount: number | null;
+  /** Photos up to the request on its way. It is shown, never announced per request. */
+  readonly reached?: number;
   readonly onSkip: () => void;
 }) {
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -76,9 +79,10 @@ export function DietMenuAnalysisProgress({
               ) : null}
               {photoCount ? (
                 <Text style={styles.photos} testID="diet-analysis-photos">
-                  {photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT
-                    ? t('diet.analysis.photosFirstThreeOnDevice', {
+                  {reached > 0 && photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT
+                    ? t('diet.analysis.photosReachedOnDevice', {
                         count: photoCount,
+                        done: reached,
                       })
                     : t('diet.analysis.photosAnalyzingOnDevice', {
                         count: photoCount,

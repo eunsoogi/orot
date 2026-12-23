@@ -7,6 +7,7 @@ import {
 } from './mealMenuAutoAnalysisSetting';
 import {
   runMealMenuRecognition,
+  type MealMenuPhotoProgress,
   type MealMenuRecognitionRun,
 } from './mealMenuRecognition';
 import {
@@ -30,6 +31,7 @@ export interface DietMenuAnalysisRunInput {
   readonly photoInput: SupportedPhotoInput;
   readonly signal: AbortSignal;
   readonly onProgress?: (finished: number, total: number) => void;
+  readonly onPhotos?: (progress: MealMenuPhotoProgress) => void;
 }
 
 /** What the 식단 screens need from the menu analysis engine (PR 5a), as one seam for tests. */
@@ -95,7 +97,7 @@ export function createDietMenuAnalysisPorts(
         current: () => routeCurrent() && fences.get(input)?.() === true,
       }).catch(() => false),
     decline: () => declineMealMenuAutoAnalysis(deps.setting),
-    run: ({ mealIds, photoInput, signal, onProgress }) =>
+    run: ({ mealIds, photoInput, signal, onProgress, onPhotos }) =>
       runMealMenuRecognition({
         mealIds,
         photoInput,
@@ -106,6 +108,7 @@ export function createDietMenuAnalysisPorts(
         signal,
         isCurrent: fences.get(photoInput) ?? (() => false),
         onProgress,
+        onPhotos,
       }),
     automatic: async () => {
       const stored = await deps.setting.read();
