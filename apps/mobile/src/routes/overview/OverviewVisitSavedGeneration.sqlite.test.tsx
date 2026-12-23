@@ -11,19 +11,13 @@ import { AppState } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
 import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
-import { createConversationVisitTurn } from '../../aiFeatures/integration/conversationVisitTurn';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
-import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
 import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,
 } from '../../appointmentReminders/AppointmentReminderContext';
-import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
+import { visitTurnPreparation } from './testSupport/visitTurnPreparationFixture';
 import { theme } from '../../nextVisitQuestions/testSupport/fixtures';
-import { createAppleSelectionOption } from '../../providers/selection/options';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
@@ -66,52 +60,11 @@ test.each([
     const generatedText = '어떤 내용을 다음 진료에서 확인하면 좋을까요?';
     const generatedRationale = '진료 목표를 먼저 확인할 수 있어요.';
     const row = f.prepared.appointment;
-    const registry = new LocalEvidenceReferenceRegistry();
-    const repository = createLocalHealthEvidenceRepository(db);
-    const option = createAppleSelectionOption('available');
-    const data = { ...localData([]).data, repository };
-    const loadSaved = (appointmentId: string) =>
-      loadSavedVisitQuestionState({
-        appointmentId,
-        records: f.records,
-        sourceReader: repository,
-        readHealthContext: f.read,
-        registry,
-      });
-    const register = jest.fn();
-    const run = createConversationVisitTurn({
-      loadLocalData: async () => data,
-      registry,
-      loadSaved,
-      registerSource: register,
-    });
-    const prepare: NonNullable<
-      ConversationScreenProps['prepareVisitQuestions']
-    > = (question, _history, signal, observer, context) =>
-      run({
-        question,
-        signal: signal!,
-        observer,
-        context,
-        resolveSelectedAi: async () => ({
-          status: 'ready',
-          provider: option.provider,
-          option,
-          modelId: option.modelId,
-          selection: {
-            providerId: option.provider.id,
-            modelId: option.modelId,
-          },
-          recipient: 'synthetic on-device',
-          remoteProcessing: false,
-        }),
-        confirmConsent: async () => false,
-      });
+    const { registry, loadSaved, prepare, services } = visitTurnPreparation(
+      f,
+      db,
+    );
     const generate = jest.mocked(defaultVisitQuestionRouteOperations.generate);
-    const services = {
-      resolveSource: registry.resolve.bind(registry),
-      registerVisitQuestionSource: register,
-    };
     const runtime = createAppointmentReminderRuntime(async () =>
       createAppointmentRepository(f.records, db),
     );

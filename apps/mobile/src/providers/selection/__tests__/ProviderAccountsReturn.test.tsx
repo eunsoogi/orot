@@ -28,7 +28,7 @@ test('account settings Back retains the selected account and model choices while
     signOut: jest.fn(),
     cancelSignIn: jest.fn(),
   };
-  const apple = createAppleSelectionOption('available');
+  const apple = createAppleSelectionOption('available', 4096);
   const loadAppleOption = async () => apple;
   const view = await renderHook(
     ({ refreshKey }: { refreshKey: number }) =>
@@ -79,7 +79,8 @@ test('a retired account request cannot publish failure or readiness after a cred
     signOut: jest.fn(),
     cancelSignIn: jest.fn(),
   };
-  const loadAppleOption = async () => createAppleSelectionOption('available');
+  const loadAppleOption = async () =>
+    createAppleSelectionOption('available', 4096);
   const { result } = await renderHook(() =>
     useProviderSelectionAccounts({
       chatGPTServices: services,
