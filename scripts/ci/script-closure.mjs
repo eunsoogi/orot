@@ -13,10 +13,8 @@ const RESOLVE_SUFFIXES = [
   '/index.js',
 ];
 // Runtime imports only: `import type` and `export type` are erased before Node runs a module.
-const IMPORT =
-  /(?:\bimport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bexport\s*(?!type\b)[^'"();]*?\bfrom\s*|\b(?:import|require(?:\s*\.\s*resolve)?)\s*\(\s*|\bimport\s+)/;
-export const RELATIVE_IMPORT = new RegExp(IMPORT.source + /['"](\.{1,2}\/[^'"]+)['"]/.source, 'g');
-export const PACKAGE_IMPORT = new RegExp(IMPORT.source + /['"]([^.'"][^'"]*)['"]/.source, 'g');
+const RELATIVE_IMPORT =
+  /(?:\bimport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bexport\s*(?!type\b)[^'"();]*?\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)['"](\.{1,2}\/[^'"]+)['"]/g;
 // Scripts name the repository files they read or run, such as hashed build inputs or a Node entry.
 const REPOSITORY_PATH =
   /(?:^|[\s'"`/=(])((?:apps|packages|scripts|vendor)\/[\w@.+-]+(?:\/[\w@.+-]+)*\.[A-Za-z]+)(?=$|[\s'"`)\],;])/gm;
@@ -25,7 +23,7 @@ const toPosix = (path) => path.replaceAll('\\', '/');
 export const inside = (path) => !path.startsWith('..') && !path.startsWith('/');
 export const repositoryJoin = (...parts) => toPosix(normalize(join(...parts)));
 
-export function resolveImport(paths, from, specifier) {
+function resolveImport(paths, from, specifier) {
   const target = repositoryJoin(dirname(from), specifier);
   if (!inside(target)) return [];
   const found = RESOLVE_SUFFIXES.map((suffix) => target + suffix).find(

@@ -20,18 +20,19 @@ test('the main fingerprint and the pull request selection agree on every change'
     [APP]: '',
     [UI_TEST]: '',
     '.github/workflows/ios-compile.yml': 'run: scripts/ci/compile-ios-app.sh\n',
-    'scripts/ci/compile-ios-app.sh': 'node scripts/ci/reached.mjs\n',
-    'scripts/ci/reached.mjs': '',
-    'scripts/ci/test-inventory.mjs': '',
+    'scripts/ci/tool.mjs': '',
+    'scripts/ci/tests/tool.test.mjs': '',
   };
   const base = put(start);
   const payload = { pull_request: { base: { sha: base }, head: { sha: base } } };
   for (const [path, text, compiles] of [
     [UI_TEST, '// changed\n', false],
-    ['scripts/ci/test-inventory.mjs', '// changed\n', false],
+    ['scripts/ci/tests/tool.test.mjs', '// changed\n', false],
+    ['scripts/ci/mobile-direct-reader-inventory.mjs', '// new\n', false],
     ['docs/notes.md', 'changed\n', false],
     [APP, '// changed\n', true],
-    ['scripts/ci/reached.mjs', '// changed\n', true],
+    ['scripts/ci/tool.mjs', '// changed\n', true],
+    ['scripts/ci/new-tool', 'new\n', true],
     [PROJECT, projectText(sources, { settings: 'changed' }), true],
     ['apps/mobile/ios/UITests/UnlistedUITests.swift', '// new\n', true],
   ]) {
@@ -44,9 +45,4 @@ test('the main fingerprint and the pull request selection agree on every change'
     assert.equal(compile, compiles, path);
     assert.equal(fingerprint(changed, { cwd: root }) !== before, compiles, path);
   }
-  // An unresolved import makes every path an input, for the fingerprint as well.
-  const broken = { ...start, 'scripts/ci/reached.mjs': "import './gone.mjs';\n" };
-  const key = fingerprint(put(broken), { cwd: root });
-  const other = put({ ...broken, 'docs/notes.md': 'changed again\n' });
-  assert.notEqual(fingerprint(other, { cwd: root }), key);
 });

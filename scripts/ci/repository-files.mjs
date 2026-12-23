@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const UNTRACKED_DIRECTORIES = new Set(['.git', 'node_modules', 'Pods']);
 // Input derivation reads these from every commit, so they come from one Git process.
 const COMMONLY_READ =
-  /(?:^|\/)package\.json$|^(?:scripts|\.github)\/|^apps\/mobile\/ios\/.+\.(?:m|mm|h|pbxproj|xcscheme)$/;
+  /(?:^|\/)package\.json$|^scripts\/nutrition-reference\/|^apps\/mobile\/ios\/.+\.(?:m|mm|h|pbxproj|xcscheme)$/;
 const blobs = new Map();
 
 export const git = (cwd, ...args) =>

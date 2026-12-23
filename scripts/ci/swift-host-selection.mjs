@@ -2,16 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkoutFiles } from './repository-files.mjs';
-import { isHostTool, swiftHostInputs } from './swift-host-inputs.mjs';
+import { isExcludedTool, isMacCheckTool } from './mac-check-exclusions.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-// Host tests and iOS sources count as whole trees: the runner builds a temporary Package.swift, reads
-// source fragments through Node helpers and resolves transitive ObjC headers. Workflows also count.
+// Include whole trees: the runner builds a temporary Package.swift, reads
+// source fragments through Node helpers and resolves transitive ObjC headers. Test-target sources stay
+// inputs because the runner names their folder. CI tools and actions join in isMacCheckTool.
 const roots = ['apps/mobile/ios/', 'scripts/tests/', '.github/workflows/'];
-// Narrowed to the tools the host job reaches, or whole when its reads cannot be bounded.
-const toolRoots = ['scripts/ci/', '.github/actions/'];
 const anchors = [
   'scripts/tests/native-swift-regressions-host.sh',
   'scripts/tests/host-file-protection-capability.swift',
@@ -23,27 +21,12 @@ const anchors = [
   '.nvmrc',
 ];
 
-let rootInputs;
-
-/** Derive the host's inputs from this checkout once. Null keeps the whole trees. */
-function hostInputs() {
-  if (rootInputs === undefined) {
-    try {
-      rootInputs = swiftHostInputs(checkoutFiles(ROOT));
-    } catch {
-      rootInputs = null;
-    }
-  }
-  return rootInputs;
-}
-
-/** Match native and host test trees, workflows, the tools the host job reaches, and Swift, manifest and
- * toolchain files anywhere, except files the host is proven not to read. */
-export function isHostInput(path, inputs = hostInputs()) {
-  if (inputs?.unread.has(path)) return false;
+/** Match whole native, test, CI, action and workflow trees, except the reviewed tool exclusions, plus
+ * Swift, manifest and toolchain files anywhere. */
+export function isHostInput(path) {
   return (
     roots.some((root) => path.startsWith(root)) ||
-    (inputs ? isHostTool(path, inputs) : toolRoots.some((root) => path.startsWith(root))) ||
+    isMacCheckTool(path) ||
     /(?:^|\/)(?:Package\.swift|Package\.resolved|\.swift-version|\.xcode-version|\.tool-versions|\.nvmrc|\.swiftformat|\.swiftpm\/.*|.*\.xcconfig|.*\.swift)$/.test(
       path,
     )
@@ -62,7 +45,7 @@ export function checkoutComplete(root = ROOT) {
       maxBuffer: 32 * 1024 * 1024,
     })
       .split('\0')
-      .filter((path) => isHostInput(path)),
+      .filter(isHostInput),
   );
   return (
     anchors.every((file) => files.has(file)) &&
@@ -70,21 +53,16 @@ export function checkoutComplete(root = ROOT) {
   );
 }
 
-// The check policy selects everything for these path kinds without looking at the other paths.
-const TOOL_REASONS = new Set(['ci-tool-change', 'local-action-change']);
-
-/** Return why a complete selection still needs the host, or null when only tools that the host does not
- * reach caused it. The remaining paths are selected again, so a dependency or an unknown file that the
- * tool change hid keeps its own reason. */
+/** Return why a complete selection needs the host, or null when only excluded tools caused it. A CI tool
+ * change selects every check without looking at the other paths, so the remaining paths are selected
+ * again and keep their own reason. */
 function completeSelectionReason(selection, reselect) {
-  if (!reselect || !TOOL_REASONS.has(selection.reason) || !selection.paths.length)
-    return selection.reason;
+  if (!reselect || selection.reason !== 'ci-tool-change') return selection.reason;
   try {
-    const others = selection.paths.filter(
-      (path) => !toolRoots.some((root) => path.startsWith(root)),
-    );
-    const remaining = others.length ? reselect(others) : null;
-    return remaining?.all ? remaining.reason : null;
+    const remaining = selection.paths.filter((path) => !isExcludedTool(path));
+    if (remaining.length === selection.paths.length) return selection.reason;
+    const rest = remaining.length ? reselect(remaining) : null;
+    return rest?.all ? rest.reason : null;
   } catch {
     return selection.reason;
   }
@@ -92,14 +70,14 @@ function completeSelectionReason(selection, reselect) {
 
 /** Decide whether Swift host regressions may be skipped.
  * Honors OROT_FORCE_SWIFT_HOST as an immediate rollback switch and fails closed on empty diffs and on
- * complete selections, except the unreached tools above. Returns 'unchanged' only when every changed
- * path falls outside host inputs and complete() passes.
+ * selection.all, except for excluded tools. Returns 'unchanged' only when every changed path falls
+ * outside host inputs and complete() passes.
  */
 export function hostReason(selection, force, complete = checkoutComplete, reselect = null) {
   if (force) return 'forced';
   const required = selection.all ? completeSelectionReason(selection, reselect) : null;
   if (required || !selection.paths.length) return required ?? selection.reason;
-  if (selection.paths.some((path) => isHostInput(path))) return 'host-input';
+  if (selection.paths.some(isHostInput)) return 'host-input';
   try {
     if (complete()) return 'unchanged';
   } catch {

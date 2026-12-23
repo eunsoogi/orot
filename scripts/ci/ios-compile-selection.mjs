@@ -7,7 +7,7 @@ import {
   isIosCompileInput,
   loadCompileInputs as loadInputs,
 } from './ios-compile-inputs.mjs';
-import { resolveChangedPaths } from './changed-path-comparison.mjs';
+import { resolveChangedPaths } from './select-changed-paths.mjs';
 
 export { IOS_COMPILE_CHECK, IOS_COMPILE_WORKFLOW, isIosCompileInput };
 
@@ -46,8 +46,6 @@ export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
   } catch {
     return { compile: true, reason: 'compile-inputs-unavailable', paths };
   }
-  if (compileInputs.tools.unresolved.length)
-    return { compile: true, reason: 'compile-inputs-unresolved', paths };
   const matched = paths.filter((path) => isIosCompileInput(path, compileInputs)).sort();
   return matched.length
     ? { compile: true, reason: 'native-inputs-changed', paths: matched }

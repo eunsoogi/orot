@@ -67,12 +67,11 @@
 | `scripts/ci/tests/ios-cohort-destination-checks.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-cache.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-config-inputs.test.mjs` | `always` |
+| `scripts/ci/tests/ios-compile-fail-safe.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-inputs.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-proof.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-selection-cli.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-shared-inputs.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-compile-tool-closure.test.mjs` | `always` |
-| `scripts/ci/tests/ios-compile-tool-references.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile.test.mjs` | `always` |
 | `scripts/ci/tests/ios-core-viewport-profiles.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
@@ -221,6 +220,8 @@
 | `scripts/ci/tests/live-stock-health-attestation.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/**`, `apps/mobile/ios/OrotMobile/**`, `apps/mobile/src/agent/**`, `apps/mobile/src/aiFeatures/**`, `apps/mobile/src/conversationTools/**`, `apps/mobile/src/healthEvidence/**`, `apps/mobile/src/voiceConversation/**`, `packages/agent-runtime/src/multiAgent/**` |
 | `scripts/ci/tests/local-model-artifact-policy.test.mjs` | `tools` |
 | `scripts/ci/tests/local-model-test-phases.test.mjs` | `tools` |
+| `scripts/ci/tests/mac-check-exclusions.test.mjs` | `always` |
+| `scripts/ci/tests/mac-check-rule-comparison.test.mjs` | `always` |
 | `scripts/ci/tests/main-check-health.test.mjs` | `tools` |
 | `scripts/ci/tests/material-swipe-delete-copy.test.mjs` | `apps/mobile/ios/Navigation/ConversationHistoryView.swift`, `apps/mobile/ios/Navigation/MaterialSwipeActionArtwork.h`, `apps/mobile/ios/Navigation/NavigationGlassViewManager.m`, `apps/mobile/ios/OrotMobile/NativeInterfaceCopy.strings`, `apps/mobile/src/layout/SwipeActionIconTiles.tsx` |
 | `scripts/ci/tests/medical-appointment-probe-entry.test.mjs` | `apps/mobile/e2e/e2eRouterEntry.tsx`, `apps/mobile/e2e/medicalAppointmentClassificationProbeEntry.tsx`, `apps/mobile/e2e/medicalAppointmentNavigationProbeEntry.tsx`, `apps/mobile/e2e/selectEntryRoute.js` |
@@ -310,8 +311,8 @@
 | `scripts/ci/tests/staged-e2e-validation.test.mjs` | `tools` |
 | `scripts/ci/tests/standard-adapter-registration.test.mjs` | `tools` |
 | `scripts/ci/tests/state-persistence-test-phases.test.mjs` | `tools` |
-| `scripts/ci/tests/swift-host-inputs.test.mjs` | `always` |
-| `scripts/ci/tests/swift-host-main-history.test.mjs` | `always` |
+| `scripts/ci/tests/swift-host-exclusions.test.mjs` | `tools` |
+| `scripts/ci/tests/swift-host-main-history.test.mjs` | `tools` |
 | `scripts/ci/tests/swift-host-recovery.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-selection.test.mjs` | `always` |
 | `scripts/ci/tests/transcription-profile-routing.test.mjs` | `tools` |
