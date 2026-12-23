@@ -32,6 +32,8 @@ Before, measured on 600 workflow runs from 2026-12-22T17:22Z to 2026-12-23T04:52
 | Selected a compile | 41 | 36.1 / 119.8 min |
 | Selected no compile | 24 | 14.4 / 19.6 min |
 
+The baseline medians here (14.4 minutes without a compile, 36.1 with one) and the medians per kind of commit in #4484 (JavaScript only 18.7 minutes, native 20.9) differ because this table groups commits by whether the old selector actually requested the Mac compile, while #4484 groups them by what the commit changed, and the timed subsets differ (24 and 41 commits here, 32 JavaScript and 33 native commits there).
+
 After, by replaying the 56 recorded pull request runs (56 distinct commits) with the new rules on each commit's own tree. Reruns repeated the Mac jobs of some runs, so these runs hold 76 compile jobs.
 
 | Selection | Before | After |
@@ -131,7 +133,7 @@ The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparis
 
 ## Mobile shard workers and transform cache (#4468)
 
-The mobile unit tests now run in five shards instead of three, and pull requests start from saved transformed code. The slowest shard job took a median of 12.8 minutes before. The first pull request run with five shards took 8.3. More workers and duration-balanced shards were measured again with five shards and rejected.
+The mobile unit tests now run in five shards instead of three, and pull requests start from saved transformed code. The slowest shard job took a median of 12.8 minutes before. The first two pull request runs with five shards took 8.3 and 7.2. More workers and duration-balanced shards were measured again with five shards and rejected.
 
 **Baseline.** In 61 successful pull request runs with three shards from 2026-12-22T17:22Z to 2026-12-23T04:52Z, the slowest shard job had a median of 12.8 minutes and a p90 of 13.9. Its test step had a median of 12.3 minutes. Setup used about 25 seconds.
 
@@ -148,13 +150,15 @@ Three rounds in run [51301469372](https://github.com/eunsoogi/orot/actions/runs/
 | Cache and `maxWorkers: '100%'` | 0.914 of cache alone (0.869 to 0.931), faster 15 of 15 | 5.5, 7.0, 5.5 min | Rejected |
 | Cache and recorded durations | slowest shard 1.06, 0.94 and 1.01 of cache alone | 6.3, 7.2, 6.0 min | Rejected |
 
-**Five instead of three.** Calculated for the same 15 machines and unchanged settings, the slowest test step falls from a median of 12.2 to 8.0 minutes and a p90 of 14.1 to 8.9. In the first pull request run, [51301469255](https://github.com/eunsoogi/orot/actions/runs/51301469255), the slowest shard job took 8.3 minutes. The five jobs used 32.0 runner minutes together, against 31.3 for the medians of the three earlier jobs. Each full run occupies two more runners at the same time.
+**Five instead of three.** Calculated for the same 15 machines and unchanged settings, the slowest test step falls from a median of 12.2 to 8.0 minutes and a p90 of 14.1 to 8.9. In the first pull request run, [51301469255](https://github.com/eunsoogi/orot/actions/runs/51301469255), the slowest shard job took 8.3 minutes. In the second, [51314877028](https://github.com/eunsoogi/orot/actions/runs/51314877028), every shard restored a saved cache and the slowest took 7.2. In the first run the five jobs used 32.0 runner minutes together, against 31.3 for the medians of the three earlier jobs. Each full run occupies two more runners at the same time.
+
+**Goal.** CI has one goal per kind of commit instead of one factor for all (owner decision, 2026-12-23, #4484). A commit without native changes should finish its required checks in about 6.5 minutes with five shards, down from about 14. That number is calculated and has not been reached or confirmed yet. In the two pull request runs before the merge, the slowest shard job alone took 8.3 and 7.2 minutes. Hosted runs after the merge will be compared with the goal here. The number of shards stays at five unless the owner decides otherwise from those numbers.
 
 **Workers.** With every core in use, `screenReadCommitLock.sqlite.test.ts` failed in one of 46 earlier shard runs. The case that requires a save within 120 ms failed, and two later cases reached the 15 second limit. The log did not keep the first assertion message, so contention is the likely cause, not a proven one. The test did not fail in 300 earlier shard runs at 75%, 13 of which failed for other tests. It also passed in all three rounds with five shards, but three rounds cannot rule out so rare a failure. Such a failure blocks a pull request until a rerun, so one core stays free for a gain of 0.4 to 0.6 minutes. The option can be measured again once such tests no longer depend on a free core.
 
 **Recorded durations.** Assigning files by the times of an earlier run ended later than Jest's own path split in two of three rounds. Over every combination of the measured machines, the slowest shard changes from a median of 7.20 to 7.15 minutes. The speed of the machines decides the wait more than the split. Jest's path split therefore stays, and no duration record has to be kept.
 
-**Cache.** One shard's entry is about 41 MB compressed. Restoring took at most 3 seconds and saving about 2. The daily `main` run saves five entries, about 205 MB a day. The repository already held 10.6 to 10.9 GB, mostly iOS compile caches of about 360 MB each. GitHub evicts the least recently used entries first. Pull requests never save an entry.
+**Cache.** One shard's entry is about 41 MB compressed. Restoring took at most 3 seconds and saving about 2. The daily `main` run saves five entries, about 205 MB a day. The repository already held 10.6 to 10.9 GB, mostly iOS compile caches of about 360 MB each. GitHub evicts the least recently used entries first. Pull requests never save an entry. In a sample of 48 test files with one worker on a developer's Mac, the cache cut the fixed cost of loading and transforming from 57 to 20 seconds (#4484). That sample overstates the gain of a full shard, whose files share modules.
 
 A change of the lockfile, a patch or the Jest and Babel setup starts a new key. Such inputs changed on eight days between 2026-12-09 and 2026-12-23, and pull requests run without saved code until the next daily run. A policy test cuts and corrupts every saved file and proves that Jest transforms it again.
 
