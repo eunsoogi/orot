@@ -175,7 +175,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     recordingReviewReflow,
     activeTranscriptionReflow,
     savedRecordingsSelectionSummary,
-    'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation',
   ]);
   // Only cases with an iPhone counterpart also belong to Core or fixtures.
   assert.ok(iPhoneFixtures.includes(homeSummary));

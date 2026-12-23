@@ -27,6 +27,7 @@ import {
   createSyntheticDiet,
   syntheticRecording,
 } from './pageActionPlacesFixture';
+import { RotationGeometryRequest } from './RotationGeometryRequest';
 
 type Settings = Readonly<Record<string, unknown>>;
 
@@ -147,14 +148,24 @@ function DietPlaces() {
 
 /** Shows one page with synthetic data, so a UI test can measure its real action frames. */
 export function PageActionPlacesProbe({ settings }: { settings: Settings }) {
-  if (settings.OROT_PAGE_ACTIONS === 'diet') return <DietPlaces />;
-  if (settings.OROT_PAGE_ACTIONS !== 'recording')
+  const page = settings.OROT_PAGE_ACTIONS;
+  if (page !== 'diet' && page !== 'recording')
     throw new Error('Unsupported page action scenario');
   return (
-    <RecordingPlaces
-      narrow={settings.OROT_PAGE_ACTIONS_LANE === 'narrow'}
-      startDelayMs={Number(settings.OROT_PAGE_ACTIONS_START_DELAY_MS ?? 0)}
-    />
+    <>
+      {page === 'diet' ? (
+        <DietPlaces />
+      ) : (
+        <RecordingPlaces
+          narrow={settings.OROT_PAGE_ACTIONS_LANE === 'narrow'}
+          startDelayMs={Number(settings.OROT_PAGE_ACTIONS_START_DELAY_MS ?? 0)}
+        />
+      )}
+      {/* Absent unless the Duo test asks UIKit to rotate the window. */}
+      <RotationGeometryRequest
+        session={settings.OROT_TEST_ROTATION_GEOMETRY_SESSION}
+      />
+    </>
   );
 }
 

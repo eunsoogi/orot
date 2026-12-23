@@ -114,14 +114,18 @@ final class PageActionPlaces {
         let root = try app.snapshot()
         let known = Set(actions + [delete, Self.more, "diet-undo-action"] + Self.neighbors)
         var controls: [Control] = []
-        func visit(_ node: XCUIElementSnapshot) {
+        // On an open Duo in landscape the application element keeps the portrait size, so use the window.
+        var window: CGRect?
+        func visit(_ node: XCUIElementSnapshot, in owner: CGRect?) {
+            let owner = node.elementType == .window ? node.frame : owner
             if node.elementType == .button, known.contains(node.identifier), !controls.contains(where: { $0.id == node.identifier }) {
                 controls.append(Control(id: node.identifier, frame: node.frame, enabled: node.isEnabled))
+                window = window ?? owner
             }
-            node.children.forEach(visit)
+            node.children.forEach { visit($0, in: owner) }
         }
-        visit(root)
-        return Sample(window: root.frame, controls: controls)
+        visit(root, in: nil)
+        return Sample(window: window ?? root.frame, controls: controls)
     }
 
     private static func same(_ left: Sample, _ right: Sample) -> Bool {
@@ -150,65 +154,87 @@ final class PageActionPlaces {
     }
 }
 
-/// Opens an iPhone Duo and proves each layout by the window that the app really has.
-/// A new Simulator starts closed, and its outer display keeps a portrait window.
+/// Rotates the app window on an open iPhone Duo and proves each layout by the window UIKit has.
+/// A new Simulator starts closed. iOS 27.1 supports neither reading nor setting the hinge from
+/// a test, so the Duo must be open before the test, for example with Open in Device Hub.
 @MainActor
-enum OpenDuoUITestConditions {
+final class OpenDuoWindow {
     /// The outer display is 466 points wide and the inner display is 669 points wide.
     static let innerShortSide: CGFloat = 650
 
-    /// Call before launch. The hinge and the orientation go back after the test.
-    static func open(testCase: XCTestCase) {
-        testCase.addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
-        XCUIDevice.shared.orientation = .portrait
-        // XCUIHinge is new in Xcode 27.3, the first release with this compiler.
-        #if compiler(>=6.4.4)
-            guard let hinge = XCUIDevice.shared.hinge else { return }
-            let original = hinge.angle
-            testCase.addTeardownBlock { @MainActor in XCUIDevice.shared.hinge?.angle = original }
-            hinge.angle = .pi
-        #endif
+    private let app: XCUIApplication
+    private let session = UUID().uuidString
+    private var state = "no window was measured"
+
+    var arguments: [String] {
+        ["-OROT_TEST_ROTATION_GEOMETRY_SESSION", session]
     }
 
-    static func rotate(_ app: XCUIApplication, landscape: Bool) throws {
-        XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
-        try requireWindow(app, landscape: landscape)
+    init(_ app: XCUIApplication) {
+        self.app = app
     }
 
-    /// Never accepts the hinge angle or the requested orientation in place of the window.
-    static func requireWindow(_ app: XCUIApplication, landscape: Bool) throws {
-        let deadline = Date(timeIntervalSinceNow: 20)
-        var window = CGSize.zero
-        repeat {
-            window = app.frame.size
-            if isInner(window), (window.width > window.height) == landscape {
-                return
-            }
-            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
-        } while Date() < deadline
-        let wanted = landscape ? "landscape" : "portrait"
-        let cause = isInner(window) ? "The Duo is open but its window did not rotate" : "The Duo is not open"
-        XCTFail("\(cause). Wanted a \(wanted) window with a short side of at least \(innerShortSide), got \(window). " +
-            "Requested orientation \(XCUIDevice.shared.orientation.rawValue), hinge: \(hingeState)")
-        throw NSError(domain: "OpenDuo", code: 1)
+    /// The app rotates once after each launch: landscape first, then portrait.
+    func show(landscape: Bool) throws {
+        XCTAssertTrue(app.buttons["page-action-places-control"].waitForExistence(timeout: 30), app.debugDescription)
+        // The Duo has to be open already, in either orientation.
+        try requireWindow(landscape: nil)
+        for mode in ["start", landscape ? "request" : "portrait"] {
+            _ = try press("rotation-transition-request") { $0["mode"] as? String == mode && $0["status"] as? String == "sampled" }
+        }
+        try requireWindow(landscape: landscape)
+        let receipt = try press("rotation-transition-request") { $0["mode"] as? String == "read" }
+        XCTAssertEqual((receipt["error"] as? [String: Any])?.count, 0, "UIKit refused to rotate the window: \(receipt)")
     }
 
-    static func assertInnerWindows(_ places: PageActionPlaces) {
+    func assertInnerWindows(_ places: PageActionPlaces) {
         for (name, sample) in places.samples {
-            XCTAssertTrue(isInner(sample.window.size), "The Duo was not open in \(name): \(sample.window.size)")
+            XCTAssertTrue(Self.isInner(sample.window.size), "The Duo was not open in \(name): \(sample.window.size)")
         }
         XCTAssertEqual(Set(places.samples.map(\.sample.landscape)), [false, true], "Both layouts need a measured window")
     }
 
-    private static func isInner(_ window: CGSize) -> Bool {
-        min(window.width, window.height) >= innerShortSide
+    /// UIKit and the accessibility tree must agree on the window, so the frames are of this layout.
+    private func requireWindow(landscape: Bool?) throws {
+        let deadline = Date(timeIntervalSinceNow: 20)
+        repeat {
+            let receipt = try press("rotation-geometry-request") { $0["windowGeometry"] is [String: Any] }
+            let bounds = (receipt["windowGeometry"] as? [String: Any])?["windowBounds"] as? [String: Double] ?? [:]
+            let window = CGSize(width: bounds["width"] ?? 0, height: bounds["height"] ?? 0)
+            let tree = app.windows.containing(.any, identifier: "rotation-geometry-request").firstMatch.frame.size
+            state = "UIKit window \(window), accessibility window \(tree)"
+            if Self.isInner(window), tree == window, landscape.map({ (window.width > window.height) == $0 }) ?? true {
+                return
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
+        } while Date() < deadline
+        let wanted = landscape.map { $0 ? "landscape " : "portrait " } ?? ""
+        try fail("Wanted an open Duo with a \(wanted)window of at least \(Self.innerShortSide) points on the short side")
     }
 
-    private static var hingeState: String {
-        #if compiler(>=6.4.4)
-            XCUIDevice.shared.hinge.map { "\($0.angle) radians" } ?? "this device has no hinge"
-        #else
-            "this Xcode cannot open it, use Xcode 27.3 or later or an open Duo"
-        #endif
+    /// Each press gives one new receipt from the window of the app.
+    private func press(_ id: String, until ready: ([String: Any]) -> Bool) throws -> [String: Any] {
+        let control = app.staticTexts[id]
+        guard control.waitForExistence(timeout: 10) else { try fail("No \(id)") }
+        let before = control.label
+        control.tap()
+        let deadline = Date(timeIntervalSinceNow: 10)
+        while Date() < deadline {
+            let label = control.label
+            if label != before, let receipt = try? JSONSerialization.jsonObject(with: Data(label.utf8)) as? [String: Any], ready(receipt) {
+                return receipt
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        try fail("No new receipt from \(id), last \(control.label)")
+    }
+
+    private func fail(_ reason: String) throws -> Never {
+        XCTFail("\(reason). Last measurement: \(state). \(app.debugDescription)")
+        throw NSError(domain: "OpenDuoWindow", code: 1)
+    }
+
+    private static func isInner(_ window: CGSize) -> Bool {
+        min(window.width, window.height) >= innerShortSide
     }
 }
