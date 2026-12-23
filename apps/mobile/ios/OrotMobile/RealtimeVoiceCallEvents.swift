@@ -101,7 +101,12 @@ extension RealtimeVoiceCall {
     }
 
     func receiveManagedResponses(_ event: [String: Any]) {
-        guard let bridge = managedResponses, !bridge.isSuspendedForMute else { return }
+        guard let bridge = managedResponses else { return }
+        if bridge.isSuspendedForMute {
+            guard let id, let liveSessionID, let liveSocketEpoch, liveIsCurrent() else { return }
+            bridge.observeWhileMuted(event, owner: .init(callID: id, sessionID: liveSessionID, epoch: liveSocketEpoch))
+            return
+        }
         guard let callID = id, let sessionID = liveSessionID, let epoch = liveSocketEpoch,
               ready, !paused, token != nil, managedExecutionAllowed(), liveIsCurrent()
         else {
@@ -112,7 +117,7 @@ extension RealtimeVoiceCall {
         let current: () -> Bool = { [weak self, weak bridge] in
             guard let self, let bridge else { return false }
             return managedResponses === bridge && id == callID && liveSessionID == sessionID && liveSocketEpoch == epoch
-                && ready && !paused && token != nil && managedExecutionAllowed() && liveIsCurrent()
+                && mayWriteManagedResult() && liveIsCurrent()
         }
         bridge.receive(event, owner: owner, current: current) { [weak self] frames, approved, ticket in
             guard let self else { ticket?.retire(); return }
@@ -122,6 +127,17 @@ extension RealtimeVoiceCall {
                 ticket?.retire()
             }
         }
+    }
+}
+
+extension RealtimeVoiceCall {
+    /// Results need live audio. The one exception is the rest of a result that had begun to leave
+    /// when the call was muted; stopping there would make its delivery unknown.
+    func mayWriteManagedResult() -> Bool {
+        if ready, !paused, token != nil, managedExecutionAllowed() {
+            return true
+        }
+        return managedResponses?.finishesMutedWrite == true && foreground()
     }
 }
 
