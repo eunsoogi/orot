@@ -12,6 +12,7 @@ import { conversationToolIds as ids } from '../../conversationTools/conversation
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
 import {
   interruptStoredWrite,
+  interruptTransaction,
   interruptWrite,
   type WriteMoment,
 } from '../testSupport/aroundLiveSaveWrite';
@@ -137,6 +138,39 @@ describe.each(moments)('a stored original interrupted right %s', moment => {
     },
   );
 });
+
+// The writer refuses these before its commit, so the app knows the outcome.
+test.each([
+  'INSERT INTO saved_conversation_answer_refs',
+  'INSERT INTO saved_conversation_answer_terminal_receipts',
+])(
+  'a stored answer interrupted inside its transaction can be saved again: %s',
+  async statementText => {
+    await liveStoredSaveCall(ids.answer, async call => {
+      const interrupt = jest.fn(() =>
+        cancelFakeLiveChallenge(call.callId, 'first'),
+      );
+      interruptTransaction(call.original.connection, statementText, interrupt);
+      await call.ask('first');
+      await call.confirmation();
+      await approve();
+      await waitFor(() => expect(call.reports()).toHaveLength(1));
+      expect(interrupt).toHaveBeenCalledTimes(1);
+      expect(call.reports()).toEqual([['first', 'not_saved']]);
+      expect(await call.original.saved()).toEqual([]);
+      expect(call.results()).toEqual([]);
+      // The same call may ask again, and only a new approval stores it.
+      await call.ask('second');
+      await call.confirmation();
+      await approve();
+      await waitFor(() =>
+        expect(call.results()).toEqual([{ tool: ids.answer, status: 'saved' }]),
+      );
+      expect(await call.original.saved()).toHaveLength(1);
+      expect(call.reports()).toHaveLength(1);
+    });
+  },
+);
 
 test('a save that never started is reported as not saved', async () => {
   await liveSpokenSaveCall(async call => {

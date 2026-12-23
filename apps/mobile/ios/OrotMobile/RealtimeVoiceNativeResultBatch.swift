@@ -131,6 +131,17 @@ final class LiveNativeResultBatch {
         finish(acknowledged: false)
     }
 
+    var isUnsent: Bool {
+        !terminal && pending == nil && next == 0
+    }
+
+    /// Take the whole batch back while no frame was handed over. The socket drops its queued frames.
+    func withdraw() -> Bool {
+        guard isUnsent else { return false }
+        retire()
+        return true
+    }
+
     private func finish(acknowledged: Bool) {
         guard !terminal else { return }
         terminal = true
@@ -167,9 +178,9 @@ extension LiveResponsesAdmission {
     /// all in one ordered batch. The receipt then reopens the call for its next request.
     /// Without a continuation the answers only close calls of a question that was left.
     func queueAnswers(_ answers: [(request: Request, text: String)], continuation: String?, current: @escaping () -> Bool,
-                      send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> Bool
+                      send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> LiveNativeResultBatch?
     {
-        guard let send, let serialV3, let first = answers.first?.request, Thread.isMainThread else { return false }
+        guard let send, let serialV3, let first = answers.first?.request, Thread.isMainThread else { return nil }
         return MainActor.assumeIsolated {
             // No grant is consulted: nothing was read, and `current` still pins the exact call.
             let recipient = LiveNativeResultBatch.Recipient(provider: "", model: backendModel, accountEpoch: "", grantGeneration: "")
@@ -186,9 +197,9 @@ extension LiveResponsesAdmission {
                                                             serialV3.acknowledgeBatch(requests)
                                                         }
                                                     }, owns: { _ in current() })
-            else { return false }
-            guard send(batch) else { batch.retire(); return false }
-            return true
+            else { return nil }
+            guard send(batch) else { batch.retire(); return nil }
+            return batch
         }
     }
 }

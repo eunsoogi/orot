@@ -55,3 +55,28 @@ export function interruptStoredWrite(
   const name = bookmarks[tool];
   writers[name] = interruptWrite(writers[name]!, moment, interrupt);
 }
+
+/** Interrupt inside the write's own transaction, right after it ran the first
+ * statement that contains `text`; nothing is committed at that point. */
+export function interruptTransaction(
+  connection: StoredSaveOriginal['connection'],
+  text: string,
+  interrupt: () => void,
+) {
+  const transaction = connection.transaction;
+  let armed = true;
+  connection.transaction = operation =>
+    transaction(tx =>
+      operation({
+        ...tx,
+        async execute(query, params) {
+          const result = await tx.execute(query, params);
+          if (armed && query.includes(text)) {
+            armed = false;
+            interrupt();
+          }
+          return result;
+        },
+      }),
+    );
+}

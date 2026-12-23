@@ -206,8 +206,10 @@ final class LiveResponsesToolBridge {
             let continuation = UUID().uuidString; issuedContinuation = admission.serialV3 == nil ? nil : continuation
             attribution?.beginContinuationIfPresent(delegationID: pending.first?.delegationID, continuationID: issuedContinuation)
             if notRun || results.count != 1 {
-                interruptions.round.answering = notRun
-                let queued = notRun ? admission.queueAnswers(results, continuation: continuation, current: permitted, send: sendBatch) :
+                if notRun {
+                    interruptions.round.answers = admission.queueAnswers(results, continuation: continuation, current: permitted, send: sendBatch)
+                }
+                let queued = notRun ? interruptions.round.answers != nil :
                     admission.queueProofBatch(results, expected: expected, continuation: issuedContinuation, current: permitted, send: sendBatch)
                 return queued ? () : retire()
             }

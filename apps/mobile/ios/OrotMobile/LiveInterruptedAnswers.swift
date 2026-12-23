@@ -54,15 +54,29 @@ extension LiveResponsesToolBridge {
     /// Answers alone start no response. They may queue beside a result, which keeps its own checks.
     func sendOwedAnswers() {
         guard !isSuspendedForMute, !retired else { return }
-        while true {
-            let next = interruptions.owed.compactMap { owed in owed.outcome.map { (owed.request, $0.answer) } }.prefix(8)
-            guard !next.isEmpty else { return }
-            interruptions.owed.removeAll { owed in next.contains { $0.0 == owed.request } }
+        interruptions.queued.removeAll { queued in !MainActor.assumeIsolated { queued.batch.isUnsent } }
+        // One batch each, so an answer has either left or can still be taken back.
+        while let index = interruptions.owed.firstIndex(where: { $0.outcome != nil }) {
+            let owed = interruptions.owed.remove(at: index)
             let current = { [weak self] in
                 guard let self else { return false }
                 return !retired && admission.backendAllowed()
             }
-            guard admission.queueAnswers(Array(next), continuation: nil, current: current, send: sendBatch) else { retire(); return }
+            guard let outcome = owed.outcome,
+                  let batch = admission.queueAnswers([(owed.request, outcome.answer)], continuation: nil, current: current, send: sendBatch)
+            else { retire(); return }
+            interruptions.queued.append((owed, batch))
+        }
+    }
+
+    /// An answer waits for the end of the mute unless a part of it was already handed over, also
+    /// when earlier audio still holds it in the queue. Its outcome stays the one that was reported.
+    func withdrawUnsentAnswers() {
+        let unsent = interruptions.queued.filter { queued in MainActor.assumeIsolated { queued.batch.withdraw() } }
+        interruptions.queued = []
+        interruptions.owed = unsent.map(\.owed) + interruptions.owed
+        if let answers = interruptions.round.answers, MainActor.assumeIsolated({ answers.withdraw() }) {
+            interruptions.round.answers = nil
         }
     }
 }

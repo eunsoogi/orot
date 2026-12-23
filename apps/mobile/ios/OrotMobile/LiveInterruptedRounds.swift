@@ -16,8 +16,8 @@ struct LiveInterruptedRounds {
         /// Someone spoke before the app was asked, so these calls may no longer run.
         var withdrawn = false
         var launched = false
-        /// Not-run answers and their continuation are queued; they hold no record.
-        var answering = false
+        /// Queued not-run answers and their continuation; they hold no record.
+        var answers: LiveNativeResultBatch?
         /// Frames of this round that wait until an interrupted save is answered.
         var afterSaves: (() -> Void)?
         var ticket: LiveNativeResultDispatchAuthority.Ticket?
@@ -32,6 +32,8 @@ struct LiveInterruptedRounds {
     /// Questions that no longer run tools, including those opened while muted.
     var setAside = Set<String>()
     var owed: [Owed] = []
+    /// Owed answers in the socket queue, which a mute takes back while they are unsent.
+    var queued: [(owed: Owed, batch: LiveNativeResultBatch)] = []
     var held: [(event: [String: Any], replay: () -> Void)] = []
     var hold: UUID?
     /// Mute arrived after a first frame had left; its receipt ends the round.
@@ -57,7 +59,7 @@ extension LiveResponsesToolBridge {
 
     private var isWriting: Bool {
         settlesInterruptions && delegation != nil && !isFinished &&
-            (interruptions.round.answering || interruptions.round.ticket?.hasHandedFrame == true)
+            (interruptions.round.answers != nil || interruptions.round.ticket?.hasHandedFrame == true)
     }
 
     /// Only the frames that follow an already handed one may go out while muted.
@@ -145,6 +147,7 @@ extension LiveResponsesToolBridge {
     func suspendForMute() -> Bool {
         guard !isSuspendedForMute else { return true }
         guard !retired, admission.serialV3 != nil, admission.backendAllowed() else { return false }
+        withdrawUnsentAnswers()
         if isWriting {
             interruptions.endsAtReceipt = true
         } else if delegation != nil {
