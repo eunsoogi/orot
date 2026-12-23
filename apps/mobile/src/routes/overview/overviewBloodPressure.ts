@@ -1,3 +1,7 @@
+import {
+  combineObservationMembers,
+  setObservationMembers,
+} from '../../healthEvidence/overviewObservationMembers';
 import { compareHealthKitTimestamps } from '../../healthkit/commonObservations/time';
 import {
   pairBloodPressureComponents,
@@ -57,6 +61,7 @@ type Admitted = {
   readonly sensor: string;
   readonly identified: boolean;
   readonly name: string | null;
+  readonly components: readonly OverviewBloodPressureComponent[];
 };
 
 const usable = (value: number) => Number.isFinite(value) && value > 0;
@@ -101,6 +106,7 @@ function admitPairs(components: readonly OverviewBloodPressureComponent[]) {
       sensor: systolic.sensor,
       identified: Boolean(systolic.identifier),
       name: systolic.name,
+      components: [systolic, diastolic],
     });
     byInstant.set(instant, group);
   }
@@ -184,52 +190,61 @@ export function projectOverviewBloodPressure(
     mixedUnits,
   );
   const comparison = compared.comparison;
-  return {
-    unpaired: false,
-    projection: {
-      metric: 'bloodPressure',
-      unit: 'mmHg',
-      source: sourceNames.join(', ') || t('overview.sourceUnknown'),
-      measuredAt: latest.at,
-      latest: { date: latest.date, value: latest.systolic },
-      timeZone: report.window.timeZone,
-      // The shared fields carry systolic; the pair lives in bloodPressure.
-      days: days.slice(-7).map(day => ({
-        date: day.date,
-        partial: day.partial,
-        value: day.systolic?.mean ?? null,
-        ...(day.systolic
-          ? {
-              range: {
-                minimum: day.systolic.minimum,
-                maximum: day.systolic.maximum,
-                samples: day.samples,
-              },
-            }
-          : {}),
-      })),
-      // Shared fields carry systolic so generic lists find the row; the
-      // sentence and values come from bloodPressure.comparison.
-      comparison: comparison
+  const projection: OverviewMetricProjection = {
+    metric: 'bloodPressure',
+    unit: 'mmHg',
+    source: sourceNames.join(', ') || t('overview.sourceUnknown'),
+    measuredAt: latest.at,
+    latest: { date: latest.date, value: latest.systolic },
+    timeZone: report.window.timeZone,
+    days: days.slice(-7).map(day => ({
+      date: day.date,
+      partial: day.partial,
+      value: day.systolic?.mean ?? null,
+      ...(day.systolic
         ? {
-            previous: comparison.previous.systolic,
-            recent: comparison.recent.systolic,
-            previousCoverage: comparison.previous.recordedDays,
-            recentCoverage: comparison.recent.recordedDays,
-            previousDates: comparison.previous.dates,
-            recentDates: comparison.recent.dates,
+            range: {
+              minimum: day.systolic.minimum,
+              maximum: day.systolic.maximum,
+              samples: day.samples,
+            },
           }
-        : null,
-      bloodPressure: {
-        systolic: latest.systolic,
-        diastolic: latest.diastolic,
-        days,
-        sensors: [...new Set(placed.map(sensorKey))].sort(),
-        mixedUnits,
-        excluded,
-        comparison,
-        ...(compared.comparison ? {} : { comparisonSkipped: compared.skipped }),
-      },
+        : {}),
+    })),
+    comparison: comparison
+      ? {
+          previous: comparison.previous.systolic,
+          recent: comparison.recent.systolic,
+          previousCoverage: comparison.previous.recordedDays,
+          recentCoverage: comparison.recent.recordedDays,
+          previousDates: comparison.previous.dates,
+          recentDates: comparison.recent.dates,
+        }
+      : null,
+    bloodPressure: {
+      systolic: latest.systolic,
+      diastolic: latest.diastolic,
+      days,
+      sensors: [...new Set(placed.map(sensorKey))].sort(),
+      mixedUnits,
+      excluded,
+      comparison,
+      ...(compared.comparison ? {} : { comparisonSkipped: compared.skipped }),
     },
   };
+  if (projection.comparison) {
+    const dates = new Set([
+      ...projection.comparison.previousDates,
+      ...projection.comparison.recentDates,
+    ]);
+    setObservationMembers(
+      projection.comparison,
+      combineObservationMembers(
+        placed
+          .filter(pair => dates.has(pair.date))
+          .flatMap(pair => pair.components),
+      ),
+    );
+  }
+  return { unpaired: false, projection };
 }

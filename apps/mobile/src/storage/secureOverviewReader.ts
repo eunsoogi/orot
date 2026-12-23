@@ -1,3 +1,5 @@
+import { bindOverviewComparisonOwner } from '../routes/overview/overviewComparisonSource';
+import { createSecureOverviewComparisonSourceRead } from './secureOverviewComparisonSourceRead';
 import { readOverviewStepsClockFacet } from '../routes/overview/readOverviewStepsClockFacet';
 import { createSecureOverviewChartReads } from './secureOverviewChartReads';
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
@@ -99,7 +101,12 @@ export function createSecureOverviewReader(
       ownerIsCurrent,
       open: () =>
         openProtectedOverviewReader(name, encryptionKey, protectedChart),
-      project,
+      project: async tx => {
+        // The stored finding survives ordinary tab/phase changes; only its
+        // canonical database owner can grant a later source read.
+        bindOverviewComparisonOwner(tx, () => currentWriter() === owner);
+        return project(tx);
+      },
       signal,
       publish,
       protectedChart,
@@ -219,6 +226,7 @@ export function createSecureOverviewReader(
       publish,
     );
   return Object.assign(chart('ordinary'), {
+    readComparisonSource: createSecureOverviewComparisonSourceRead(run),
     readInitial: chart('initial'),
     readCommitted: chart('committed'),
     readHeartRate,

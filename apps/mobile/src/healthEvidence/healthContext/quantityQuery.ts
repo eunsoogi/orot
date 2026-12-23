@@ -1,3 +1,4 @@
+import { captureObservationMembers } from '../overviewObservationMembers';
 import { healthContextCalendarParameter } from './calendarSql';
 import {
   isIncompleteQuantityDayCatalog,
@@ -116,6 +117,7 @@ export async function readHealthQuantityContext(
       )
       SELECT d.date, d.concept, d.unit, d.sensor, d.samples,
         d.minimum, d.maximum, d.mean, d.total, d.latest, d.last_at,${selectedPayload}
+        ${mode === 'overview-display' && !indexedLatest ? 'd.source_members,' : ''}
         ${firstAt} AS first_at, s.selected_rank
       FROM daily d JOIN selected s USING (concept, unit, sensor)
       ORDER BY s.selected_rank, d.date
@@ -170,20 +172,25 @@ export async function readHealthQuantityContext(
       source: row.sensor as string,
       days: [],
     };
-    entry.days.push({
-      date: row.date as string,
-      samples: row.samples as number,
-      minimum: row.minimum as number,
-      maximum: row.maximum as number,
-      mean: row.mean as number,
-      sum: row.total as number,
-      latest: row.latest as number,
-      firstAt: row.first_at as string,
-      lastAt: row.last_at as string,
-      ...selectedPatternSingleRecord(
-        selectedParameter !== undefined && row.selected_payload,
+    entry.days.push(
+      captureObservationMembers(
+        {
+          date: row.date as string,
+          samples: row.samples as number,
+          minimum: row.minimum as number,
+          maximum: row.maximum as number,
+          mean: row.mean as number,
+          sum: row.total as number,
+          latest: row.latest as number,
+          firstAt: row.first_at as string,
+          lastAt: row.last_at as string,
+          ...selectedPatternSingleRecord(
+            selectedParameter !== undefined && row.selected_payload,
+          ),
+        },
+        row.source_members,
       ),
-    });
+    );
     series.set(key, entry);
   }
   return {

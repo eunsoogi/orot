@@ -177,7 +177,23 @@ test('one Settings consent lets later files go without another question', async 
     await stageFile(view);
     await act(async () => store.setDraft(id, 'And this one?'));
     await view.rerender(composer());
+    send.mockResolvedValueOnce({
+      status: 'failure',
+      kind: 'validation_failed',
+    });
     await pressSend();
+    // The read succeeded; the user needs the ordinary answer recovery, not
+    // a misleading message claiming that the selected file was inaccessible.
+    expect(
+      await view.findByText(
+        '답변을 확인하지 못해 표시하지 않았어요. 질문을 바꾸거나 다시 시도해 주세요.',
+      ),
+    ).toBeTruthy();
+    expect(
+      view.queryByText(
+        '선택한 파일에 접근할 수 없어요. 이 기기에 저장된 파일을 다시 선택해 주세요.',
+      ),
+    ).toBeNull();
     expect(consume).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenCalledTimes(2);
     // Neither the first file's question nor its answer became history.

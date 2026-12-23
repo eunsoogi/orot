@@ -35,7 +35,16 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly correctsResultOverIncompleteEvidence?: true;
   /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
    * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
-  embeddedResultCitationIds?(value: unknown): readonly string[] | undefined;
+  embeddedResultCitationIds?(
+    value: unknown,
+    input?: TaskResponderInput,
+  ): readonly string[] | undefined;
+  /** The live app owner can attest the exact consulted source of a selected
+   * request. An absent or empty redundant citation list is not new evidence. */
+  appOwnedConsultedCitationIds?(
+    value: unknown,
+    input: TaskResponderInput,
+  ): readonly string[] | undefined;
   /** Decode a missing mirror without changing the established native writer schema or prompt. */
   readonly keepResultCitationWire?: true;
   /** Whether the bound top-level citations include every reference the validated result relies on.

@@ -18,9 +18,9 @@ export async function selectedLocalFileEvidence(
   if (!(await valid(signal)))
     throw new Error('The selected file is no longer current.');
   // The adapter places an original in the request itself. The evidence only
-  // names it, so the model has an ID to cite; the extracted text stays here.
+  // binds its source locally; the extracted text stays here.
   const content = selection.original
-    ? 'The attached file is included in this request as its original document. Read it there, and cite this evidence ID for anything taken from it.'
+    ? 'The attached file is included in this request as its original document. Read it there; the app retains this exact document source.'
     : selection.sections
         .map(section =>
           section.pageNumber === undefined

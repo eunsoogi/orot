@@ -1,3 +1,7 @@
+import {
+  captureObservationMembers,
+  overviewObservationMemberSql,
+} from '../overviewObservationMembers';
 import { sleepCalendarConnector } from './sleepIntervalCalendarSql';
 import {
   healthContextCalendarParameter,
@@ -20,6 +24,7 @@ export async function readHealthSleepContext(
   days: readonly HealthContextDay[],
   signal?: AbortSignal,
   dataAvailableThrough?: string,
+  captureMembers = false,
 ): Promise<{
   days: readonly HealthSleepDay[];
   unsupportedCategories: boolean;
@@ -58,15 +63,15 @@ export async function readHealthSleepContext(
           WHEN '3' THEN 'asleepCore' WHEN 'asleepCore' THEN 'asleepCore'
           WHEN '4' THEN 'asleepDeep' WHEN 'asleepDeep' THEN 'asleepDeep'
           WHEN '5' THEN 'asleepREM' WHEN 'asleepREM' THEN 'asleepREM'
-          ELSE 'unsupported' END AS stage
+          ELSE 'unsupported' END AS stage${captureMembers ? `, ${overviewObservationMemberSql} AS source_member` : ''}
       FROM health_observations r
       WHERE json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
         AND json_extract(r.payload_json, '$.concept') IN ('HKCategoryTypeIdentifierSleepAnalysis', 'sleep')
         AND ${currentEvidenceCondition('health_observation')}
         AND ${fromKey} < ? AND ${toKey} > ?
         ${ingestionFilter}
-    ), ${sleepCalendarConnector(days)}, intervals AS (
-      SELECT * FROM samples WHERE finish > start
+    ), ${sleepCalendarConnector(days, captureMembers)}, intervals AS (
+      SELECT date, start, finish, stage FROM samples WHERE finish > start
       UNION ALL SELECT date, start, finish, 'all_asleep' AS stage FROM samples
         WHERE stage IN ('asleepUnspecified', 'asleepCore', 'asleepDeep', 'asleepREM') AND finish > start
     ), previous AS (
@@ -80,15 +85,22 @@ export async function readHealthSleepContext(
       SELECT date, stage, island, min(start) AS start, max(finish) AS finish, count(*) AS samples
       FROM numbered GROUP BY date, stage, island
     )
-    SELECT date, stage, round(sum(finish - start), 3) AS seconds, sum(samples) AS samples
+    SELECT date, stage, round(sum(finish - start), 3) AS seconds, sum(samples) AS samples${captureMembers ? ', NULL AS source_members' : ''}
     FROM merged GROUP BY date, stage
     UNION ALL
-    SELECT sleep.date, 'awake_conflict', 0, 1
+    SELECT sleep.date, 'awake_conflict', 0, 1${captureMembers ? ', NULL' : ''}
     FROM merged sleep
     WHERE sleep.stage = 'all_asleep' AND EXISTS (
       SELECT 1 FROM merged awake WHERE awake.date = sleep.date
         AND awake.stage = 'awake' AND awake.start < sleep.finish AND awake.finish > sleep.start
     ) GROUP BY sleep.date
+    ${
+      captureMembers
+        ? `UNION ALL SELECT date, 'asleep_members', 0, count(*), json_group_array(source_member)
+      FROM samples WHERE stage IN ('asleepUnspecified', 'asleepCore', 'asleepDeep', 'asleepREM')
+        AND finish > start GROUP BY date`
+        : ''
+    }
     ORDER BY date, stage
   )`,
     parameters,
@@ -131,7 +143,9 @@ export async function readHealthSleepContext(
       overlappingStageSeconds: 0,
       sampleCount: 0,
     };
-    if (row.stage === 'all_asleep') day.asleepSeconds = row.seconds;
+    if (row.stage === 'asleep_members')
+      captureObservationMembers(day, row.source_members);
+    else if (row.stage === 'all_asleep') day.asleepSeconds = row.seconds;
     else {
       day.stages[row.stage] = row.seconds;
       day.sampleCount += row.samples;

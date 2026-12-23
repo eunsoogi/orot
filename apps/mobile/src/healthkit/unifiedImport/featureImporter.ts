@@ -1,3 +1,4 @@
+import { inheritRecordsObservationImportOwner } from '../recordsObservationChanges';
 import { inheritOverviewPointCommitOwner } from '../../routes/overview/overviewPointCommits';
 import { captureOverviewSleepCommit } from '../../routes/overview/overviewSleepCommits';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
@@ -128,16 +129,15 @@ function instrumentRepository(
 ): RecordRepository {
   const transaction: RecordRepository['transaction'] = operation =>
     instrumentation.persist(() => repository.transaction(operation));
-  return inheritOverviewPointCommitOwner(
-    repository,
-    new Proxy(repository, {
-      get(target, property) {
-        if (property === 'transaction') return transaction;
-        const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? value.bind(target) : value;
-      },
-    }),
-  );
+  const wrapper = new Proxy(repository, {
+    get(target, property) {
+      if (property === 'transaction') return transaction;
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  inheritRecordsObservationImportOwner(repository, wrapper);
+  return inheritOverviewPointCommitOwner(repository, wrapper);
 }
 
 function commonOutcome(

@@ -137,7 +137,8 @@ export function createGeneratedReportReader(
       // A retained list can outlive a same-ID rewrite. Compare the selected
       // revision on both sides of the body read, never adopt a newer result.
       const verify = recent
-        ? () => recent.database === database && recent.verify(current)
+        ? () =>
+            recent.database === database && recent.verify(current, 'display')
         : retainedDisplay && owns && row.removalVersion && !row.unavailable
           ? async () =>
               current() &&

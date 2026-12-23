@@ -213,9 +213,13 @@ test.each(MODES)(
         late || success || plainRetry ? 1 : 0,
       );
       if (mode.includes('Erase')) {
-        const { status } = await spy.mock.results[0].value;
-        if (mode.endsWith('Failure')) expect(status).toBe('unavailable');
-        else expect(status).toBe(success ? 'answer' : 'cancelled');
+        const result = await spy.mock.results[0].value;
+        // A downstream response failure follows a successful verified read.
+        if (mode === 'lateEraseFailure')
+          expect(result).toEqual({ status: 'failure', kind: 'unavailable' });
+        else if (mode === 'readEraseFailure')
+          expect(result).toEqual({ status: 'unavailable' });
+        else expect(result.status).toBe(success ? 'answer' : 'cancelled');
       }
       if (other !== undefined) expect(draftOf(other)).toBe(Q);
       if (mode === 'readClear')

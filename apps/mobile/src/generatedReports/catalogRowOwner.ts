@@ -8,7 +8,9 @@ const owners = new WeakMap<object, () => boolean>();
 const recentSummaryStamps = new WeakMap<object, string>();
 type SelectedRecentSummary = Readonly<{
   database: SqlDatabase;
-  verify: (current: () => boolean) => Promise<boolean>;
+  // A selected display may retry a failed read; the default remains a
+  // fail-closed authority preflight for taps or mutations.
+  verify: (current: () => boolean, purpose?: 'display') => Promise<boolean>;
 }>;
 const selectedRecentSummaries = new WeakMap<object, SelectedRecentSummary>();
 const renewedRecordsReads = new WeakSet<SelectedRecentSummary>();

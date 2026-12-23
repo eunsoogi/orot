@@ -1,3 +1,4 @@
+import type { OverviewComparisonSourceReader } from './overviewComparisonSource';
 import { createContext } from 'react';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import type {
@@ -18,6 +19,11 @@ const detail = 'overview-recent-changes';
 export function createOverviewRecentChangesRegistration(
   controller: NavigationController<AppNavigationRoute>,
   protect = createNativeProtectedDataWitness,
+  readSource: OverviewComparisonSourceReader = (source, signal, current) => {
+    const { readIsolatedOverview } =
+      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+    return readIsolatedOverview.readComparisonSource(source, signal, current);
+  },
 ) {
   const slots = new WeakMap<Route, RecentChangesSnapshot>();
   const listeners = new Set<() => void>();
@@ -25,6 +31,10 @@ export function createOverviewRecentChangesRegistration(
   let retireCurrent: (() => void) | undefined;
   return {
     get: (route: Route) => slots.get(route),
+    readSource,
+    current: (route: Route, value: RecentChangesSnapshot) =>
+      controller.getSnapshot().currentRoute === route &&
+      slots.get(route) === value,
     clear: () => retireCurrent?.(),
     subscribe(listener: () => void) {
       listeners.add(listener);

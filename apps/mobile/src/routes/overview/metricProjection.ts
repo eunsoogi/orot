@@ -1,3 +1,7 @@
+import {
+  combineObservationMembers,
+  setObservationMembers,
+} from '../../healthEvidence/overviewObservationMembers';
 import { compareHealthKitTimestamps } from '../../healthkit/commonObservations/time';
 import type { OverviewSleepEpisode } from './overviewSleepEpisode';
 import type { OverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
@@ -173,7 +177,7 @@ export function projectOverviewMetric(
     // A change of scale is not evidence of a change in body mass.
     (series?.contributors?.length ?? 0) <= 1 &&
     !report.limitations.includes('quantity_sensor_series_limit_reached');
-  return {
+  const projection: OverviewMetricProjection = {
     metric,
     unit: unit[metric],
     source: sourceName,
@@ -205,4 +209,22 @@ export function projectOverviewMetric(
         }
       : null,
   };
+  if (projection.comparison) {
+    const withValues = (
+      metric === 'sleep' ? report.sleep : series!.days
+    ).filter(day => comparisonValues.has(day.date));
+    const dates = [
+      ...projection.comparison.previousDates,
+      ...projection.comparison.recentDates,
+    ];
+    setObservationMembers(
+      projection.comparison,
+      combineObservationMembers(
+        dates
+          .filter(date => comparisonValues.has(date))
+          .map(date => withValues.find(day => day.date === date)),
+      ),
+    );
+  }
+  return projection;
 }

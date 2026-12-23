@@ -1,4 +1,5 @@
 import { formatByteSize } from './conversationFileByteSize';
+import { getRagConversationFailureCopy } from './copy';
 import { ownsAttachment } from './conversationAttachmentRoute';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -200,6 +201,8 @@ export function useConversationFileAttachment(input: {
         setError(t('ragConversation.file.localReaderBusy'));
       } else if (result.status === 'unreadable') {
         setError(t('ragConversation.file.invalidContent'));
+      } else if (result.status === 'failure') {
+        setError(getRagConversationFailureCopy(result.kind));
       } else if (result.status === 'unavailable') {
         setError(t('ragConversation.file.unavailable'));
       }

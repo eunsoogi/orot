@@ -1,3 +1,4 @@
+import type { OverviewComparisonSourceReader } from '../overviewComparisonSource';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
@@ -54,6 +55,7 @@ export async function mountRecentChanges(
   metrics: RecentChangesMetricMap = { sleep: weeklySleep },
   selected: readonly OverviewMetricChoice[] = ['sleep'],
   available = true,
+  readSource?: OverviewComparisonSourceReader,
 ) {
   const controller = createNavigationController<AppNavigationRoute>(
     'root',
@@ -61,10 +63,14 @@ export async function mountRecentChanges(
   );
   const origin = controller.getSnapshot().currentRoute;
   const confirmAvailable = jest.fn(async () => true);
-  const owner = createOverviewRecentChangesRegistration(controller, () => ({
-    ...createNativeProtectedDataWitness()!,
-    confirmAvailable,
-  }));
+  const owner = createOverviewRecentChangesRegistration(
+    controller,
+    () => ({
+      ...createNativeProtectedDataWitness()!,
+      confirmAvailable,
+    }),
+    readSource,
+  );
   let scroll: ReturnType<typeof useNavigationRouteScrollPosition> = null;
   function Section() {
     const position = useNavigationRouteScrollPosition();
