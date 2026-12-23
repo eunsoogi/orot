@@ -38,8 +38,8 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         Slots.assertOrder(app, middle)
     }
 
-    /// Two columns need the inner display. XCUITest can neither open a Duo Simulator nor rotate an open one, so open it in Device Hub
-    /// before this case, and rotate it there for the landscape pass. A closed Duo is a failure and not a pass.
+    /// Two columns need the inner display. XCUITest can neither open a Duo Simulator nor rotate an open one. Open it in Device Hub
+    /// before this case, and rotate it there once when the case prints `OROT_DUO_ROTATE`. A closed Duo is a failure and not a pass.
     func testWidgetDragsFollowColumnsOnOpenDuo() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -53,10 +53,22 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         let layout = try Drag.checkWidgetSlots(app, prior: nil, fixtureLanguage: "en", voiceOver: false, testCase: self)
         XCTAssertTrue(layout.paired, "An open Duo must show two columns at \(window)")
         Drag.capture(app, name: window.width > window.height ? "open-duo-landscape" : "open-duo-portrait", testCase: self)
+
+        // The page stays open while the host turns the device, and the next drag uses the new layout.
+        let landscape = window.width < window.height
+        print("OROT_DUO_ROTATE \(landscape ? "landscape" : "portrait")")
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let size = app.windows.firstMatch.frame.size
+            return min(size.width, size.height) >= 650 && (size.width > size.height) == landscape
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 150), .completed, "Rotate this Duo in Device Hub. window=\(app.windows.firstMatch.frame)")
+        Slots.assertOrder(app, ["heartRate", "sleep"])
+        try Slots.drop(app, "sleep", onto: "heartRate", expected: ["sleep", "heartRate"], testCase: self)
+
         app.terminate()
         try launch(app)
         Drag.waitForObserver(app)
-        Slots.assertOrder(app, ["heartRate", "sleep"])
+        Slots.assertOrder(app, ["sleep", "heartRate"])
     }
 
     private func launch(_ app: XCUIApplication, _ extra: [String] = []) throws {
