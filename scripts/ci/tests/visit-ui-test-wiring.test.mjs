@@ -5,6 +5,9 @@ import test from 'node:test';
 const root = new URL('../../../', import.meta.url);
 const source = (path) => readFileSync(new URL(path, root), 'utf8');
 const uiTest = (name) => source(`apps/mobile/ios/OrotUITests/${name}`);
+const swift = readdirSync(new URL('apps/mobile/ios/OrotUITests/', root)).filter((name) =>
+  name.endsWith('.swift'),
+);
 
 test('the documented Visit retry variable reaches the native test that reads it', () => {
   const [, variable] = uiTest('ConversationVisitRetryUITests.swift').match(
@@ -40,8 +43,6 @@ test('the Overview metric reveal also excludes the floating composer', () => {
 });
 
 test('native tests find Select All in either system language and explain a miss', () => {
-  const directory = new URL('apps/mobile/ios/OrotUITests/', root);
-  const swift = readdirSync(directory).filter((name) => name.endsWith('.swift'));
   // One hard-coded title passes only while the system happens to use that language.
   assert.deepEqual(
     swift.filter((name) => /menuItems\["(?:Select All|전체 선택)"\]/u.test(uiTest(name))),
@@ -58,20 +59,21 @@ test('native tests find Select All in either system language and explain a miss'
   }
 });
 
-test('the Overview metric reveal requires native hit testing of targets the product makes accessible', () => {
+test('the Overview metric reveal requires a clear card body and native hit testing inside it', () => {
   const reveal = uiTest('OverviewMetricScrollUITestConditions.swift');
   assert.ok(reveal.includes('$0.exists && $0.isHittable && cardFrame'));
-  for (const identifier of ['overview-metric-summary-sleep', 'overview-widget-drag-sleep']) {
-    assert.ok(reveal.includes(`"${identifier}"`), identifier);
-  }
+  assert.ok(reveal.includes('let reachable = body != nil && target.map {'));
+  assert.ok(reveal.includes('OverviewCardTouchPoint.resolve(card: card.identifier, in: viewport'));
+  assert.ok(reveal.includes('"overview-metric-summary-sleep"'));
+  // The whole card is the drag surface, so no UI test may depend on a separate reorder grip.
+  assert.deepEqual(
+    swift.filter((name) => /"overview-widget-drag-\w/u.test(uiTest(name))),
+    [],
+  );
   const overview = (name) => source(`apps/mobile/src/routes/overview/${name}`);
   assert.match(
     overview('OverviewMetricStatusCard.tsx'),
     /testID=\{`overview-metric-summary-\$\{metric\}`\}[^>]*\baccessible\b/u,
-  );
-  assert.match(
-    overview('OverviewWidgetReorderGrip.tsx'),
-    /<View\s+accessible\s[\s\S]*?testID=\{`overview-widget-drag-\$\{choice\}`\}/u,
   );
 });
 

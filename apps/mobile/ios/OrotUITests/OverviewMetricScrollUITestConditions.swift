@@ -3,28 +3,30 @@ import XCTest
 /// Keep Home's metric-card reveal separate from activation and checkbox state changes.
 @MainActor
 enum OverviewMetricScrollUITestConditions {
-    /// A card is a plain container without an accessible element of its own, and an empty reading leaves nothing under
-    /// its centre. Touch reaches its heading summary and reorder grip, which stay together at the top of every card.
-    private static func touchTargets(of card: XCUIElement, in app: XCUIApplication) -> [XCUIElement] {
-        let identifiers = card.identifier == "overview-heart-panel"
-            ? ["overview-widget-drag-heartRate"]
-            : ["overview-metric-summary-sleep", "overview-widget-drag-sleep"]
-        return identifiers.map { UITestConditions.element(app, $0) }
+    /// A card is a plain container without an accessible element of its own, so native hit testing needs a real element
+    /// in it: the Sleep card's heading summary, or the heart reading beside the point where a finger holds the body.
+    private static func touchTarget(of card: XCUIElement, reading: (any XCUIElementSnapshot)?, in app: XCUIApplication) -> XCUIElement? {
+        guard card.identifier == "overview-heart-panel" else { return UITestConditions.element(app, "overview-metric-summary-sleep") }
+        guard let reading else { return nil }
+        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", reading.label))
+            .allElementsBoundByIndex.first { FormScrollGeometry.stableStageFrame($0.frame, reading.frame) }
     }
 
-    /// Containment proves placement only; also require each touch target to win native hit testing inside its card.
+    /// Containment proves placement only; also require a clear body point and a target that wins native hit testing in the card.
     private static func assertTouchTargets(of card: XCUIElement, in app: XCUIApplication, viewport: CGRect) {
         let cardFrame = card.frame
-        let targets = touchTargets(of: card, in: app)
-        let reachable = targets.allSatisfy {
+        let body = (try? app.snapshot()).flatMap { OverviewCardTouchPoint.resolve(card: card.identifier, in: viewport, of: $0) }
+        let target = touchTarget(of: card, reading: body?.reading, in: app)
+        let reachable = body != nil && target.map {
             $0.exists && $0.isHittable && cardFrame.insetBy(dx: -1, dy: -1).contains($0.frame)
-        }
-        let overlays = ["conversation-floating-composer-overlay", "assistant-floating-identity", "navigation-action-bar-overlay"]
-        let state = ([card] + targets + overlays.map { UITestConditions.element(app, $0) }).map {
-            $0.exists ? "\($0.identifier) frame=\($0.frame) hittable=\($0.isHittable)" : "missing"
+        } == true
+        let overlays = OverviewCardTouchPoint.overlayIdentifiers
+        let state = ([card] + [target].compactMap(\.self) + overlays.map { UITestConditions.element(app, $0) }).map {
+            $0.exists ? "\($0.identifier.isEmpty ? $0.label : $0.identifier) frame=\($0.frame) hittable=\($0.isHittable)" : "missing"
         }.joined(separator: "\n")
+        let observation = "viewport=\(viewport)\nbody point=\(String(describing: body?.point))\n\(state)"
         XCTContext.runActivity(named: "Home card hit testing: \(card.identifier)") { activity in
-            let details = XCTAttachment(string: "viewport=\(viewport)\n\(state)")
+            let details = XCTAttachment(string: observation)
             details.name = "\(card.identifier)-hit-testing"
             details.lifetime = .keepAlways
             activity.add(details)
@@ -34,10 +36,10 @@ enum OverviewMetricScrollUITestConditions {
             screenshot.lifetime = .keepAlways
             activity.add(screenshot)
         }
-        XCTAssertTrue(reachable, state)
+        XCTAssertTrue(reachable, observation)
     }
 
-    /// Reveal a Home card with the Home scroll instead of tapping through navigation, then require its touch targets.
+    /// Reveal a Home card with the Home scroll instead of tapping through navigation, then require its body to take a touch.
     static func revealCard(
         _ card: XCUIElement,
         in app: XCUIApplication,
@@ -92,11 +94,12 @@ enum OverviewMetricScrollUITestConditions {
                 XCTFail("The Home metric card has no finite frame: \(card.identifier)")
                 return
             }
-            // Keep full-card containment when it fits. A taller card must show all of its touch targets instead.
+            // Keep full-card containment when it fits. A taller card must show its full-width top band and heading instead.
             let exceedsViewportHeight = cardFrame.height > geometry.viewport.height + containmentTolerance
-            let target = exceedsViewportHeight
-                ? touchTargets(of: card, in: app).filter(\.exists).map(\.frame).reduce(CGRect.null) { $0.union($1) }
-                : cardFrame
+            let summary = UITestConditions.element(app, "overview-metric-summary-sleep")
+            let band = CGRect(x: cardFrame.minX, y: cardFrame.minY, width: cardFrame.width, height: 44)
+            let target = !exceedsViewportHeight ? cardFrame
+                : card.identifier != "overview-heart-panel" && summary.exists ? band.union(summary.frame) : band
             guard FormScrollGeometry.valid(target) else {
                 XCTFail("The Home metric card has no measured touch target: \(card.identifier)")
                 return

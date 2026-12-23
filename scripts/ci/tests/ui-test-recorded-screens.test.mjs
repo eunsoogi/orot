@@ -65,6 +65,20 @@ const portraitHome = `
 0 Button assistant-floating-identity 153 62 96 100
 0 Other conversation-floating-composer-overlay 0 720 402 154`;
 
+// The heart card without a reorder grip, from the run whose reveal still asked for one. Its texts were measured on that
+// run's screenshot, where the readings themselves were blank.
+const griplessHome = `
+0 Other navigation-route-scroll 0 62 402 812
+1 Other tile-heart 20 571.3 362 130.3
+2 StaticText heart-title 20 571.3 31 12
+2 Other overview-heart-panel 20 571.3 362 130.3
+2 StaticText resting-title 20 625 69 16
+2 StaticText walking-title 20 656 79 16
+2 StaticText workout-title 20 686 55 15
+0 Button assistant-floating-identity 153 62 96 100
+0 Other conversation-floating-composer-overlay 0 720 402 154
+1 StaticText composer-placeholder 74 748 110 16`;
+
 // Only XCTest types and CGVector, which Foundation lacks on Linux, are doubled; the shipped helpers compile unchanged.
 const scenario =
   String.raw`
@@ -80,6 +94,7 @@ enum XCUIElement {
 }
 protocol XCUIElementSnapshot {
   var identifier: String { get }
+  var label: String { get }
   var elementType: XCUIElement.ElementType { get }
   var frame: CGRect { get }
   var children: [any XCUIElementSnapshot] { get }
@@ -87,6 +102,7 @@ protocol XCUIElementSnapshot {
 final class Node: XCUIElementSnapshot {
   let identifier: String, elementType: XCUIElement.ElementType, frame: CGRect
   var children: [any XCUIElementSnapshot] = []
+  var label: String { elementType == .staticText ? identifier : "" }
   init(_ identifier: String, _ type: XCUIElement.ElementType, _ frame: CGRect) { self.identifier = identifier; elementType = type; self.frame = frame }
 }
 func tree(_ recorded: String) -> Node {
@@ -156,6 +172,24 @@ func expect<T: Equatable>(_ actual: T, _ expected: T, _ message: String) {
     // A row that fills the list still passes the drag on, but the assistant above it does not.
     let rows = tree("0 Button row-under-start 0 0 402 874")
     expect(start(portrait, rows, target: above), CGPoint(x: 201, y: 226.5), "a full-width row keeps the start")
+
+    let list = CGRect(x: 0, y: 62, width: 402, height: 658), heart = "overview-heart-panel"
+    func touch(_ recorded: String, _ viewport: CGRect? = nil) -> String {
+      OverviewCardTouchPoint.resolve(card: heart, in: viewport ?? list, of: tree(recorded))
+        .map { "\($0.reading.identifier) \(Int($0.point.x)) \(Int($0.point.y))" } ?? "covered"
+    }
+    expect(touch(recordedGripless), "walking-title 85 659", "a card without a grip is held on its body")
+    let lane = CGRect(x: 62, y: 0, width: 750, height: 228)
+    let point = OverviewCardTouchPoint.bodyPoint(of: find(heart, in: screen)!.frame, in: lane)!
+    expect("\(Int(point.x)) \(Int(point.y)) \(assistant.contains(point))", "505 154 false", "a card with a grip is held beside the assistant")
+    let assistantOver = recordedGripless.replacingOccurrences(of: "identity 153 62", with: "identity 40 600")
+    expect(touch(assistantOver), "covered", "the assistant over the body fails")
+    let composerOver = recordedGripless.replacingOccurrences(of: "overlay 0 720 402 154", with: "overlay 0 640 402 234")
+    expect(touch(composerOver), "covered", "the composer over the body fails")
+    let foreign = recordedGripless.split(separator: "\n").filter { !$0.contains("-title") }.joined(separator: "\n")
+      .replacingOccurrences(of: "placeholder 74 748", with: "placeholder 74 675")
+    expect(touch(foreign), "covered", "text that floats over the card is not its reading")
+    expect(touch(recordedGripless, .null), "covered", "a card that never entered the list fails")
     print("recorded-screens-pass")
   }
 }
@@ -169,11 +203,13 @@ test('the shipped helpers read the recorded question order and start drags besid
       'FormDragStart',
       'FormScrollGeometry',
       'FormScrollTopOcclusion',
+      'OverviewCardTouchPoint',
     ];
     const recorded = Object.entries({
       recordedQuestion: openQuestion,
       recordedLandscape: landscapeHome,
       recordedPortrait: portraitHome,
+      recordedGripless: griplessHome,
     }).map(([name, value]) => `let ${name} = ${JSON.stringify(value)}`);
     const sources = helpers.map((name) =>
       read(name).replace(/^import (?:XCTest|CoreGraphics)$/gmu, ''),

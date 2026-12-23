@@ -311,7 +311,7 @@
 | `scripts/ci/tests/swift-host-recovery.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-selection.test.mjs` | `always` |
 | `scripts/ci/tests/transcription-profile-routing.test.mjs` | `tools` |
-| `scripts/ci/tests/ui-test-recorded-screens.test.mjs` | `apps/mobile/ios/OrotUITests/AccessibilityReadingOrder.swift`, `apps/mobile/ios/OrotUITests/ConversationVisitPreparationUITests.swift`, `apps/mobile/ios/OrotUITests/FormDragStart.swift`, `apps/mobile/ios/OrotUITests/FormScrollGeometry.swift`, `apps/mobile/ios/OrotUITests/FormScrollTopOcclusion.swift`, `apps/mobile/ios/OrotUITests/FormUITestConditions.swift`, `apps/mobile/ios/OrotUITests/HealthRecordsBoundaryUITestConditions.swift`, `apps/mobile/ios/OrotUITests/OverviewMetricScrollUITestConditions.swift` |
+| `scripts/ci/tests/ui-test-recorded-screens.test.mjs` | `apps/mobile/ios/OrotUITests/AccessibilityReadingOrder.swift`, `apps/mobile/ios/OrotUITests/ConversationVisitPreparationUITests.swift`, `apps/mobile/ios/OrotUITests/FormDragStart.swift`, `apps/mobile/ios/OrotUITests/FormScrollGeometry.swift`, `apps/mobile/ios/OrotUITests/FormScrollTopOcclusion.swift`, `apps/mobile/ios/OrotUITests/FormUITestConditions.swift`, `apps/mobile/ios/OrotUITests/HealthRecordsBoundaryUITestConditions.swift`, `apps/mobile/ios/OrotUITests/OverviewCardTouchPoint.swift`, `apps/mobile/ios/OrotUITests/OverviewMetricScrollUITestConditions.swift` |
 | `scripts/ci/tests/verify-cocoapods-toolchain.test.mjs` | `tools` |
 | `scripts/ci/tests/verify-toolchain.test.mjs` | `tools` |
 | `scripts/ci/tests/workflow-progress-registration.test.mjs` | `apps/mobile/e2e/workflowProgressFixture.ts`, `apps/mobile/e2e/workflowProgressProbe.ts` |
