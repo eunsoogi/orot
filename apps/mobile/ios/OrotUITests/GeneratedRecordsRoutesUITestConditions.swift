@@ -105,6 +105,41 @@ enum GeneratedRecordsRoutesUITestConditions {
         try RoutesVisibleContentUITestConditions.prose(body.firstMatch, expected: expectedBody, in: app)
     }
 
+    /// A possibility saved outside Conversation can be kept in Memory from its open detail.
+    static func bookmarkPossibility(_ app: XCUIApplication) throws {
+        let bookmark = app.buttons["generated-report-bookmark-original"]
+        XCTAssertTrue(UITestConditions.exists(bookmark), app.debugDescription)
+        XCTAssertEqual(bookmark.label, "원본 질병 가능성을 기억에 보관하기")
+        XCTAssertGreaterThanOrEqual(bookmark.frame.height, 44)
+        try tap(bookmark, in: app)
+        let result = app.staticTexts.matching(NSPredicate(format: "label IN %@", ["보고서 링크를 기억에 보관했어요.", "원본 보고서를 확인할 수 없어요."])).firstMatch
+        XCTAssertTrue(UITestConditions.exists(result), app.debugDescription)
+        XCTAssertEqual(result.label, "보고서 링크를 기억에 보관했어요.")
+        XCTAssertTrue(UITestConditions.element(app, "generated-report-detail").exists)
+    }
+
+    /// Cancel keeps the open detail. Confirming deletes the result and returns to the list without its row.
+    static func openAndDelete(_ row: XCUIElement, in app: XCUIApplication) throws {
+        try tap(row, in: app)
+        NavigationUITestConditions.route(app, markers: ["generated-report-detail"])
+        let confirmation = app.alerts["삭제"]
+        let detail = UITestConditions.element(app, "generated-report-detail")
+        for choice in ["취소", "삭제"] {
+            NavigationPageActionUITestConditions.tap(app, id: "generated-material-detail-delete", label: "삭제")
+            XCTAssertTrue(UITestConditions.exists(confirmation), app.debugDescription)
+            confirmation.buttons[choice].tap()
+            let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !confirmation.exists }, object: nil)
+            XCTAssertEqual(UITestConditions.wait(for: [closed]), .completed)
+            if choice == "취소" {
+                XCTAssertTrue(detail.exists, app.debugDescription)
+            }
+        }
+        NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !detail.exists && !row.exists }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [removed]), .completed, app.debugDescription)
+        XCTAssertFalse(app.alerts["자료를 삭제하지 못했어요."].exists)
+    }
+
     private static func revealOverviewTitle(_ app: XCUIApplication) throws {
         let selected = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control
         XCTAssertTrue(selected.isSelected)

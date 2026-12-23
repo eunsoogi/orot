@@ -2,7 +2,7 @@ import XCTest
 
 /// Verifies saved-result routes and Duo history layout, including a native landscape transition.
 final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
-    /// Opens committed results through Records, and checks titles, order, hit targets, content, and every return.
+    /// Opens an earlier saved possibility and visit questions from Records, uses the possibility's actions, and returns.
     @MainActor
     func testSavedOutputActionsOpenAndReturnFromHistory() throws {
         UITestConditions.waitLimit = .seconds(90)
@@ -24,17 +24,15 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let open = app.buttons["records-open-generated-reports"]
-        XCTAssertTrue(UITestConditions.exists(open))
-        XCTAssertTrue(open.label.contains("대화에서 생성한 자료"), open.debugDescription)
+        XCTAssertTrue(UITestConditions.exists(open) && open.label.contains("대화에서 생성한 자료"), app.debugDescription)
         try GeneratedRecordsRoutesUITestConditions.tap(open, in: app)
         NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
 
         let page = node(app, "navigation-route-scroll")
         let title = node(app, "generated-reports-title")
         let rows = node(app, "generated-report-rows")
-        XCTAssertTrue(UITestConditions.exists(title) && title.isHittable)
+        XCTAssertTrue(UITestConditions.exists(title) && title.isHittable && UITestConditions.exists(rows), app.debugDescription)
         XCTAssertEqual(title.label, "대화에서 생성한 자료")
-        XCTAssertTrue(UITestConditions.exists(rows))
         XCTAssertLessThan(title.frame.minY, rows.frame.minY)
         let results = [
             ("summary:synthetic-routes-possibilities", "질병 가능성", "generated-report-paragraph-", "합성 기록에서 살펴볼 가능성이에요."),
@@ -46,8 +44,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
             XCTAssertLessThanOrEqual(title.frame.maxY, row.frame.minY)
             XCTAssertNotNil(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
             XCTAssertTrue(row.isHittable && row.isEnabled, app.debugDescription)
-            XCTAssertGreaterThanOrEqual(row.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(min(row.frame.width, row.frame.height), 44)
             XCTAssertTrue(row.label.contains(name), row.debugDescription)
             XCTAssertTrue(page.frame.contains(row.frame), "Row \(row.frame), page \(page.frame)")
             row.tap()
@@ -56,10 +53,17 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
             XCTAssertTrue(UITestConditions.exists(saved), app.debugDescription)
             try RoutesVisibleContentUITestConditions.prose(saved, expected: text, in: app)
             GeneratedRecordsRoutesUITestConditions.assertReadOnly(app)
+            if name == "질병 가능성" {
+                try GeneratedRecordsRoutesUITestConditions.bookmarkPossibility(app)
+            }
             try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
             XCTAssertFalse(node(app, "generated-report-detail").exists)
         }
+        // Reopening proves that keeping and returning left the saved result in place; then delete only that result.
+        let possibility = app.buttons["generated-report-\(results[0].0)"]
+        try GeneratedRecordsRoutesUITestConditions.openAndDelete(possibility, in: app)
+        XCTAssertTrue(UITestConditions.exists(app.buttons["generated-report-\(results[1].0)"]))
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["records-title"])
         try NavigationUITestConditions.openOverviewConversation(app)
