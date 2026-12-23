@@ -65,9 +65,10 @@ const portraitHome = `
 0 Button assistant-floating-identity 153 62 96 100
 0 Other conversation-floating-composer-overlay 0 720 402 154`;
 
-// Only XCTest types are doubled; the shipped helpers compile unchanged.
+// Only XCTest types and CGVector, which Foundation lacks on Linux, are doubled; the shipped helpers compile unchanged.
 const scenario =
   String.raw`
+struct CGVector: Equatable { var dx: CGFloat, dy: CGFloat }
 enum XCUIElement {
   enum ElementType: String {
     case other = "Other", button = "Button", scrollView = "ScrollView", staticText = "StaticText", textView = "TextView"
@@ -174,13 +175,13 @@ test('the shipped helpers read the recorded question order and start drags besid
       recordedLandscape: landscapeHome,
       recordedPortrait: portraitHome,
     }).map(([name, value]) => `let ${name} = ${JSON.stringify(value)}`);
-    const sources = helpers.map((name) => read(name).replace('import XCTest', ''));
+    const sources = helpers.map((name) =>
+      read(name).replace(/^import (?:XCTest|CoreGraphics)$/gmu, ''),
+    );
+    const imports = 'import Foundation\n#if canImport(CoreGraphics)\nimport CoreGraphics\n#endif';
     const source = join(directory, 'regression.swift');
     const binary = join(directory, 'regression');
-    writeFileSync(
-      source,
-      ['import CoreGraphics', 'import Foundation', ...sources, ...recorded, scenario].join('\n'),
-    );
+    writeFileSync(source, [imports, ...sources, ...recorded, scenario].join('\n'));
     execFileSync('swiftc', ['-swift-version', '5', '-parse-as-library', source, '-o', binary], {
       timeout: 60000,
     });

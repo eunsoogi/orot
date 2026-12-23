@@ -40,7 +40,7 @@ enum FormDragStart {
         if controlTypes.contains(element.elementType) {
             return true
         }
-        let touchTarget = 43.9 ... 64
+        let touchTarget: ClosedRange<CGFloat> = 43.9 ... 64
         return !element.identifier.isEmpty && touchTarget.contains(element.frame.width) && touchTarget.contains(element.frame.height)
     }
 
