@@ -154,37 +154,35 @@ final class PageActionPlaces {
     }
 }
 
-/// Rotates the app window on an open iPhone Duo and proves each layout by the window UIKit has.
-/// A new Simulator starts closed. iOS 27.1 supports neither reading nor setting the hinge from
-/// a test, so the Duo must be open before the test, for example with Open in Device Hub.
+/// Follows the app window on an open iPhone Duo and proves each layout by the window UIKit has.
+/// Nothing inside a test can pose a Duo on iOS 27.1: the runtime supports neither reading nor setting
+/// the hinge, it ignores the XCTest orientation, and UIKit refuses a rotation that the app asks for.
+/// Device Hub opens the Duo before the test and rotates it when the test prints `OROT_DUO_ROTATE`.
 @MainActor
 final class OpenDuoWindow {
     /// The outer display is 466 points wide and the inner display is 669 points wide.
     static let innerShortSide: CGFloat = 650
+    private static let control = "rotation-geometry-request"
 
     private let app: XCUIApplication
-    private let session = UUID().uuidString
     private var state = "no window was measured"
 
-    var arguments: [String] {
-        ["-OROT_TEST_ROTATION_GEOMETRY_SESSION", session]
-    }
+    let arguments = ["-OROT_TEST_ROTATION_GEOMETRY_SESSION", UUID().uuidString]
 
     init(_ app: XCUIApplication) {
         self.app = app
     }
 
-    /// The app rotates once after each launch: landscape first, then portrait.
-    func show(landscape: Bool) throws {
-        XCTAssertTrue(app.buttons["page-action-places-control"].waitForExistence(timeout: 30), app.debugDescription)
-        // The Duo has to be open already, in either orientation.
-        try requireWindow(landscape: nil)
-        for mode in ["start", landscape ? "request" : "portrait"] {
-            _ = try press("rotation-transition-request") { $0["mode"] as? String == mode && $0["status"] as? String == "sampled" }
-        }
-        try requireWindow(landscape: landscape)
-        let receipt = try press("rotation-transition-request") { $0["mode"] as? String == "read" }
-        XCTAssertEqual((receipt["error"] as? [String: Any])?.count, 0, "UIKit refused to rotate the window: \(receipt)")
+    /// The Duo must already be open, in this orientation.
+    func require(landscape: Bool) throws {
+        try wait(landscape: landscape, seconds: 30)
+    }
+
+    /// The page stays mounted while the host rotates the device.
+    func rotate(landscape: Bool) throws {
+        print("OROT_DUO_ROTATE \(landscape ? "landscape" : "portrait")")
+        try wait(landscape: landscape, seconds: 180)
+        print("OROT_DUO_ROTATED \(state)")
     }
 
     func assertInnerWindows(_ places: PageActionPlaces) {
@@ -195,43 +193,41 @@ final class OpenDuoWindow {
     }
 
     /// UIKit and the accessibility tree must agree on the window, so the frames are of this layout.
-    private func requireWindow(landscape: Bool?) throws {
-        let deadline = Date(timeIntervalSinceNow: 20)
+    private func wait(landscape: Bool, seconds: TimeInterval) throws {
+        let deadline = Date(timeIntervalSinceNow: seconds)
         repeat {
-            let receipt = try press("rotation-geometry-request") { $0["windowGeometry"] is [String: Any] }
-            let bounds = (receipt["windowGeometry"] as? [String: Any])?["windowBounds"] as? [String: Double] ?? [:]
-            let window = CGSize(width: bounds["width"] ?? 0, height: bounds["height"] ?? 0)
-            let tree = app.windows.containing(.any, identifier: "rotation-geometry-request").firstMatch.frame.size
-            state = "UIKit window \(window), accessibility window \(tree)"
-            if Self.isInner(window), tree == window, landscape.map({ (window.width > window.height) == $0 }) ?? true {
-                return
+            if let window = windowFromUIKit() {
+                let tree = app.windows.containing(.any, identifier: Self.control).firstMatch.frame.size
+                state = "UIKit window \(window), accessibility window \(tree)"
+                if Self.isInner(window), tree == window, (window.width > window.height) == landscape {
+                    return
+                }
             }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.2))
         } while Date() < deadline
-        let wanted = landscape.map { $0 ? "landscape " : "portrait " } ?? ""
-        try fail("Wanted an open Duo with a \(wanted)window of at least \(Self.innerShortSide) points on the short side")
+        XCTFail("Wanted an open Duo with a \(landscape ? "landscape" : "portrait") window of at least \(Self.innerShortSide) points " +
+            "on the short side. Open and rotate it in Device Hub. Last measurement: \(state). \(app.debugDescription)")
+        throw NSError(domain: "OpenDuoWindow", code: 1)
     }
 
-    /// Each press gives one new receipt from the window of the app.
-    private func press(_ id: String, until ready: ([String: Any]) -> Bool) throws -> [String: Any] {
-        let control = app.staticTexts[id]
-        guard control.waitForExistence(timeout: 10) else { try fail("No \(id)") }
+    /// Each press gives one new sample from the window of the app.
+    private func windowFromUIKit() -> CGSize? {
+        let control = app.staticTexts[Self.control]
+        guard control.waitForExistence(timeout: 10), control.isHittable else { return nil }
         let before = control.label
         control.tap()
-        let deadline = Date(timeIntervalSinceNow: 10)
+        let deadline = Date(timeIntervalSinceNow: 5)
         while Date() < deadline {
             let label = control.label
-            if label != before, let receipt = try? JSONSerialization.jsonObject(with: Data(label.utf8)) as? [String: Any], ready(receipt) {
-                return receipt
+            if label != before, let receipt = try? JSONSerialization.jsonObject(with: Data(label.utf8)) as? [String: Any],
+               let bounds = (receipt["windowGeometry"] as? [String: Any])?["windowBounds"] as? [String: Double],
+               let width = bounds["width"], let height = bounds["height"]
+            {
+                return CGSize(width: width, height: height)
             }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
         }
-        try fail("No new receipt from \(id), last \(control.label)")
-    }
-
-    private func fail(_ reason: String) throws -> Never {
-        XCTFail("\(reason). Last measurement: \(state). \(app.debugDescription)")
-        throw NSError(domain: "OpenDuoWindow", code: 1)
+        return nil
     }
 
     private static func isInner(_ window: CGSize) -> Bool {

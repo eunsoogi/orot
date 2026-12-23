@@ -161,7 +161,7 @@ export function PageActionPlacesProbe({ settings }: { settings: Settings }) {
           startDelayMs={Number(settings.OROT_PAGE_ACTIONS_START_DELAY_MS ?? 0)}
         />
       )}
-      {/* Absent unless the Duo test asks UIKit to rotate the window. */}
+      {/* Absent unless the Duo test asks UIKit for the size of the window. */}
       <RotationGeometryRequest
         session={settings.OROT_TEST_ROTATION_GEOMETRY_SESSION}
       />

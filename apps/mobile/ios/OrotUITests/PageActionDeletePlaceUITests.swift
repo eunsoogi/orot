@@ -34,32 +34,29 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
         diet.assertSteadyDelete(testCase: self)
     }
 
-    /// Needs an open Duo, see `OpenDuoWindow`.
+    /// Needs Device Hub on the host, see `OpenDuoWindow`.
     func testDeleteKeepsItsPlaceOnDuoAcrossRotation() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
         let duo = OpenDuoWindow(app)
         defer { UITestConditions.terminateStandaloneApp(app) }
-        // The review stays loading through the first rotation, and rejected through the second.
-        // Together both layouts show 0, 1 and 2 actions.
+        // Each layout shows 0, 1 and 2 review actions, and each page lives through one rotation.
         let arguments = ["-OROT_PAGE_ACTIONS", "recording"] + duo.arguments
         let review = recording(app, launch: arguments)
-        try duo.show(landscape: true)
-        try sampleReview(review, "loading", [], landscape: true)
-        try duo.show(landscape: false)
-        try walkReview(review, loading: true)
-        launch(app, arguments)
-        try duo.show(landscape: true)
+        try duo.require(landscape: true)
         try walkReview(review, loading: true, landscape: true)
-        try duo.show(landscape: false)
+        try duo.rotate(landscape: false)
         try sampleReview(review, "rejected", [start])
+        launch(app, arguments)
+        try duo.require(landscape: false)
+        try walkReview(review, loading: true)
         review.assertSteadyDelete(testCase: self)
         duo.assertInnerWindows(review)
 
-        let diet = try selectMeal(app, landscape: true, arguments: duo.arguments) { try duo.show(landscape: true) }
-        try toggleUndo(diet, landscape: true)
-        try duo.show(landscape: false)
+        let diet = try selectMeal(app, arguments: duo.arguments)
         try toggleUndo(diet)
+        try duo.rotate(landscape: true)
+        try toggleUndo(diet, landscape: true)
         diet.assertSteadyDelete(testCase: self)
         duo.assertInnerWindows(diet)
     }
@@ -159,18 +156,15 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
         reject.tap()
     }
 
-    private func selectMeal(
-        _ app: XCUIApplication, landscape: Bool = false, arguments: [String] = [], prepare: () throws -> Void = {},
-    ) throws -> PageActionPlaces {
+    private func selectMeal(_ app: XCUIApplication, arguments: [String] = []) throws -> PageActionPlaces {
         launch(app, ["-OROT_PAGE_ACTIONS", "diet"] + arguments)
-        try prepare()
         let select = app.buttons["diet-export-select"]
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'diet-meal-card-synthetic'")).firstMatch
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in card.exists && select.exists && select.isEnabled && select.isHittable }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed, app.debugDescription)
         select.tap()
         let places = PageActionPlaces(app, actions: [close, share], delete: dietDelete)
-        _ = try places.sample("nothing selected", landscape: landscape) { $0.frame(self.close) != nil }
+        _ = try places.sample("nothing selected") { $0.frame(self.close) != nil }
         let scrolled = !card.isHittable
         if scrolled {
             app.swipeUp()

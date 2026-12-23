@@ -141,7 +141,7 @@ test('the Diet page selects its meal and toggles Undo beside the same actions', 
     <PageActionPlacesProbe settings={{ OROT_PAGE_ACTIONS: 'diet' }} />,
   );
   await measureOrdinaryPhone();
-  expect(screen.queryByTestId('rotation-transition-request')).toBeNull();
+  expect(screen.queryByTestId('rotation-geometry-request')).toBeNull();
   const card = await screen.findByTestId(/^diet-meal-card-synthetic/);
   await fireEvent.press(screen.getByTestId('diet-export-select'));
   const actions = () =>
@@ -165,7 +165,7 @@ test('the Diet page selects its meal and toggles Undo beside the same actions', 
 });
 
 test.each(['recording', 'diet'])(
-  'the Duo test can rotate the window of the %s page',
+  'the Duo test can measure the window of the %s page',
   async page => {
     await render(
       <PageActionPlacesProbe
@@ -176,6 +176,5 @@ test.each(['recording', 'diet'])(
       />,
     );
     expect(screen.getByTestId('rotation-geometry-request')).toBeTruthy();
-    expect(screen.getByTestId('rotation-transition-request')).toBeTruthy();
   },
 );
