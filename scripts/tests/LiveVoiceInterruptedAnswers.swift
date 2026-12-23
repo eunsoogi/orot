@@ -7,6 +7,12 @@ extension HostVoiceCall {
         transport.reportSave(challenge: challenge, status: status)
         HostVoiceWire.drain()
     }
+
+    /// Microphone audio stays on the wire, so what follows waits behind it.
+    func holdWrites() {
+        wire.holdsWrites = true
+        _ = isConnected
+    }
 }
 
 /// Every call that was interrupted while the app worked on it gets one short answer that says what
@@ -115,7 +121,7 @@ enum LiveVoiceInterruptedAnswers {
     private static func queuedSave() {
         for (name, interrupt) in interruptions {
             let voice = working(HostVoiceCall.save)
-            hold(voice)
+            voice.holdWrites()
             expect(!voice.settle(#"{"tool":"save-past-health-history","status":"saved"}"#) && voice.toolFrames.isEmpty, "the result is queued", voice)
             interrupt(voice)
             voice.report("saved", call: "f1")
@@ -144,10 +150,10 @@ enum LiveVoiceInterruptedAnswers {
     /// them left yet: they follow the mute, once, and the model is not asked to go on.
     private static func queuedAnswers() {
         let orders: [(name: String, calls: [String], run: (HostVoiceCall) -> Void)] = [
-            ("speech while the app works", ["f1"], { $0.complete("d1", response: "r1"); hold($0); $0.speak() }),
-            ("speech, then completed", ["f1"], { $0.speak(); hold($0); $0.complete("d1", response: "r1") }),
-            ("two calls, completed", ["f1", "f2"], { hold($0); $0.complete("d1", response: "r1") }),
-            ("two calls, then the next question", ["f1", "f2"], { hold($0); $0.complete("d1", response: "r1"); $0.ask("d2", response: "q1") }),
+            ("speech while the app works", ["f1"], { $0.complete("d1", response: "r1"); $0.holdWrites(); $0.speak() }),
+            ("speech, then completed", ["f1"], { $0.speak(); $0.holdWrites(); $0.complete("d1", response: "r1") }),
+            ("two calls, completed", ["f1", "f2"], { $0.holdWrites(); $0.complete("d1", response: "r1") }),
+            ("two calls, then the next question", ["f1", "f2"], { $0.holdWrites(); $0.complete("d1", response: "r1"); $0.ask("d2", response: "q1") }),
         ]
         for (name, calls, run) in orders {
             let voice = HostVoiceCall()
@@ -172,12 +178,6 @@ enum LiveVoiceInterruptedAnswers {
         HostVoiceWire.drain()
         expect(voice.toolFrames == ["f1: " + notRun], "only the answer on the wire leaves", voice)
         finish(voice, ["f1: " + notRun, "f2: " + notRun], "one of two on the wire")
-    }
-
-    /// Microphone audio stays on the wire, so what follows waits behind it.
-    private static func hold(_ voice: HostVoiceCall) {
-        voice.wire.holdsWrites = true
-        _ = voice.isConnected
     }
 
     /// The service refuses to go on while a call lacks its output, so the answer has to be first.

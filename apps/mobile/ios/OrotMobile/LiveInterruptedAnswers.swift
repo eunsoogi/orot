@@ -5,6 +5,11 @@ extension LiveInterruptedRounds {
     struct Owed {
         let request: Request
         var outcome: LiveInterruptedOutcome?
+
+        /// Unknown after the deadline is only the app's fallback, so a later report still decides.
+        func awaitsReport(of request: Request) -> Bool {
+            self.request == request && (outcome == nil || outcome == .unknown)
+        }
     }
 }
 
@@ -28,9 +33,13 @@ extension LiveResponsesToolBridge {
         sendOwedAnswers()
     }
 
-    /// An answer that already left is never corrected, so a second report changes nothing.
+    /// What the app can tell is judged when the answer leaves. One that left is never corrected; one
+    /// in the socket queue keeps its frame, and uses the report only when a mute takes it back.
     func settleOwed(_ request: Request, _ outcome: LiveInterruptedOutcome) {
-        guard let index = interruptions.owed.firstIndex(where: { $0.request == request && $0.outcome == nil }) else { return }
+        if let index = interruptions.queued.firstIndex(where: { $0.owed.awaitsReport(of: request) }) {
+            interruptions.queued[index].owed.outcome = outcome
+        }
+        guard let index = interruptions.owed.firstIndex(where: { $0.awaitsReport(of: request) }) else { return }
         interruptions.owed[index].outcome = outcome
         sendOwedAnswers()
         guard !awaitsSave else { return }
@@ -70,7 +79,7 @@ extension LiveResponsesToolBridge {
     }
 
     /// An answer waits for the end of the mute unless a part of it was already handed over, also
-    /// when earlier audio still holds it in the queue. Its outcome stays the one that was reported.
+    /// when earlier audio still holds it in the queue. It then says what the app knows by that time.
     func withdrawUnsentAnswers() {
         let unsent = interruptions.queued.filter { queued in MainActor.assumeIsolated { queued.batch.withdraw() } }
         interruptions.queued = []

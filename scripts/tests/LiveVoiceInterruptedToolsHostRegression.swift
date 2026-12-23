@@ -210,6 +210,7 @@ struct LiveVoiceInterruptedToolsHostRegression {
         print("live voice interrupted tools: \(total - failed) of \(total) orders keep the call and its tools")
         failed += LiveVoiceInterruptionSafeguards.failures()
         failed += LiveVoiceInterruptedAnswers.failures()
+        failed += LiveVoiceInterruptedSaveReports.failures()
         exit(failed == 0 ? 0 : 1)
     }
 }
