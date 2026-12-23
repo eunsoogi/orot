@@ -21,6 +21,7 @@ export { finishModelFailure } from './taskResponseCorrection';
 import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
 import { shouldStageOverflowingNativeInitialRead } from './stagedNativeInitialBudget';
 import { shouldStageOverflowingNativeRevision } from './stagedNativeRevisionBudget';
+import { retryStalledReport } from './reportReplyRetry';
 import { createTaskTextObserver } from './taskTextObserver';
 import { callPartitionedTaskResponse, finalResultInputs } from './partitionedTaskResponse';
 
@@ -136,16 +137,22 @@ export async function consumeTaskModelResponse<TResult>(
     if (!staged.final) return completeState();
     const observe = createTaskTextObserver(context, staged.finalInput);
     if (observe) reportTaskStreamEvent(context, { type: 'started' });
-    const answer = await callModelWithEvidenceFreshness(context, staged.final, observe);
-    const result = await consumeInitialOutcome(
+    const answer = await retryStalledReport(
       context,
       finalized,
-      answer,
+      await callModelWithEvidenceFreshness(context, staged.final, observe),
+      staged.final,
+      () => createTaskTextObserver(context, staged.finalInput),
+    );
+    const result = await consumeInitialOutcome(
+      context,
+      answer.state,
+      answer.outcome,
       staged.finalInput,
       revised,
       false,
     );
-    return { ...result, modelCalls: Math.max(finalized.modelCalls, result.modelCalls ?? 0) };
+    return { ...result, modelCalls: Math.max(answer.state.modelCalls, result.modelCalls ?? 0) };
   }
   const onTaskText = createTaskTextObserver(context, input);
   if (onTaskText) reportTaskStreamEvent(context, { type: 'started' });
