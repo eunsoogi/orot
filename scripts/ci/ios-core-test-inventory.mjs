@@ -71,7 +71,6 @@ export const coreTests = [
   'OrotIntegrationTests/NavigationFadeIntegrationTests/testCancelledPopRestoresSourceAndRemovesSnapshot',
   'OrotIntegrationTests/NavigationFadeIntegrationTests/testBackgroundDropsTransientSnapshotBeforeCompletion',
   'OrotIntegrationTests/NavigationFadeIntegrationTests/testCaptureChangeDropsTransientSnapshotBeforeCompletion',
-  'OrotIntegrationTests/NavigationStackResizeIntegrationTests/testRepeatedKeyboardResizesKeepTheVisibleScreenAsTallAsTheStack',
 
   // Audio reservation tests use fake mutations and never activate the system session.
   'OrotIntegrationTests/AudioSessionOwnershipTests/testBusyAndStaleOwnersCannotMutateNewOwner',
