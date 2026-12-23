@@ -53,7 +53,7 @@ enum OverviewMetricScrollUITestConditions {
 
         // Largest text and landscape leave a short viewport above the composer, so use the shared form reveal's budget.
         for attempt in 0 ... 16 {
-            let applicationFrame = app.frame
+            // On an open Duo the app element swaps its sides and its coordinates get no touch, so measure and touch the window.
             let window = app.windows.firstMatch
             guard window.exists else {
                 XCTFail("The Home metric has no app window")
@@ -64,6 +64,7 @@ enum OverviewMetricScrollUITestConditions {
                 return
             }
             let windowFrame = window.frame
+            let applicationFrame = windowFrame
             let routeFrame = homeScroll.frame
             let scrollFrame = scrollView.frame
             let navigationFrame = navigationOcclusion.frame
@@ -126,7 +127,7 @@ enum OverviewMetricScrollUITestConditions {
             }
 
             // Anchor both touch points to the app window and keep the bounded drag outside the card.
-            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let origin = window.coordinate(withNormalizedOffset: .zero)
             let start = origin.withOffset(gesture.start)
             let end = origin.withOffset(gesture.end)
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
@@ -184,7 +185,7 @@ enum OverviewMetricScrollUITestConditions {
                 return
             }
 
-            let applicationFrame = app.frame
+            let applicationFrame = app.windows.firstMatch.frame
             let scrollFrame = scrollView.frame
             guard let geometry = FormScrollGeometry.current(
                 application: applicationFrame,
@@ -218,7 +219,7 @@ enum OverviewMetricScrollUITestConditions {
             }
 
             // Keep checkbox reveal on its existing Home scroll path and preserve its state during the drag.
-            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
             let start = origin.withOffset(gesture.start)
             let end = origin.withOffset(gesture.end)
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)

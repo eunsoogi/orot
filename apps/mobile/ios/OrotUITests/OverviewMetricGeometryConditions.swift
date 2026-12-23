@@ -142,7 +142,7 @@ enum OverviewMetricGeometryConditions {
     private static func revealReadingEndpoint(
         _ content: XCUIElement, in app: XCUIApplication, viewport: CGRect,
     ) throws {
-        let appFrame = app.frame
+        let appFrame = app.windows.firstMatch.frame
         let endpoint = content.frame
         guard !endpoint.isEmpty, !viewport.isNull, viewport.width > 28, viewport.height > 56,
               endpoint.maxY.isFinite, viewport.maxY.isFinite, viewport.height.isFinite
@@ -150,7 +150,7 @@ enum OverviewMetricGeometryConditions {
             throw NSError(domain: "OverviewReadingScroll", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "Invalid reading viewport or content: \(viewport), \(endpoint)"])
         }
-        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
         // Stay clear of the draggable system scroll indicator on the right edge.
         // The first interior lane can still avoid chart gestures consuming a vertical drag.
         let origins = [viewport.minX + 12, viewport.minX + viewport.width * 0.10, viewport.midX]
