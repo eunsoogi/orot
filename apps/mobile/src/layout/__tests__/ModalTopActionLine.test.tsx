@@ -124,7 +124,9 @@ const windows: Record<string, readonly [ReactElement, string, number]> = {
   ],
 };
 
-/** Root screens: safe top 59 or 82 and 23, 16 or 62.75 pt to the buttons. */
+/** Root screens: safe top 59 or 82 and 23, 16 or 62.75 pt to the buttons. A
+ * sheet away from the top of the window has no safe top and counts from its own
+ * edges, also when it is narrower than the window. */
 const sizes = [
   [390, 59, 1, 82],
   [390, 59, 0.823, 75],
@@ -132,6 +134,9 @@ const sizes = [
   [320, 59, 1, 82],
   [669, 82, 1, 105],
   [669, 82, 0.823, 98],
+  [390, 0, 1, 23],
+  [560, 0, 1, 23],
+  [560, 0, 3.571, 62.75],
 ] as const;
 
 test.each(
