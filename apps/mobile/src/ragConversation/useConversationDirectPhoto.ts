@@ -115,7 +115,14 @@ export function useConversationDirectPhoto(
     }
   };
   const send = async () => {
-    if (!state.images) return;
+    if (!state.images || active.current || accepted.getSnapshot()) return;
+    if (
+      visible.current &&
+      !paused.current &&
+      owner.current?.() !== false &&
+      store.sendInCurrentConversation(sessionId, owner.current)
+    )
+      return;
     const action = begin();
     if (!action) return;
     await performDirectPhotoSend({

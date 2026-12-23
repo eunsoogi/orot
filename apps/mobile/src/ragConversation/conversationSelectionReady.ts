@@ -5,12 +5,18 @@ import type {
   ConversationSessionOptions,
 } from './conversationSessionTypes';
 import type { ConversationInitialPageAdmission } from './conversationHistoryPage';
+import type { ConversationBeforeActivation } from './conversationSessionAttachment';
+import type { createDirectPhotoDraftOwner } from './directPhotoDraftOwner';
 import type { SourceDeletionEvent } from '../storage/localDataClearEvents';
+
+/** Who asked to confirm the current conversation. */
+export type SelectionOrigin = 'send' | 'report' | 'return';
 
 export type ContinuousConversationStore = {
   getSnapshot(): ConversationSnapshot;
   selectionEpoch?(id: number): number | undefined;
-  subscribe?(listener: () => void): () => void;
+  subscribe(listener: () => void): () => void;
+  directPhotoDrafts: ReturnType<typeof createDirectPhotoDraftOwner>;
   toolSourceSessionId(id: number): string | null;
   attachExisting(
     id: string,
@@ -20,7 +26,7 @@ export type ContinuousConversationStore = {
     current?: () => boolean,
     signal?: AbortSignal,
     initialAdmission?: ConversationInitialPageAdmission,
-    beforeActivation?: (id: number) => void,
+    beforeActivation?: ConversationBeforeActivation,
   ): Promise<number>;
   refreshLease(
     id: number,

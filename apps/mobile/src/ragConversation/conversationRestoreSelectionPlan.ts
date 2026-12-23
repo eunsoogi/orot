@@ -13,7 +13,7 @@ type Target = Awaited<
   ReturnType<NonNullable<ConversationSessionOptions['continuousSession']>>
 >;
 
-export function planConversationSelectionRefresh(
+function planConversationSelectionRefresh(
   input: {
     store: ContinuousConversationStore;
     target: Target;
@@ -44,4 +44,28 @@ export function planConversationSelectionRefresh(
         ? input.restart(existing.id)
         : undefined,
   };
+}
+
+/** Refresh and show the attached conversation that the selected model resolved
+ * to. Returns whether its page changed, or undefined for a retired selection. */
+export async function showAttachedConversation(
+  ...[input, existing, lease, interrupted, initialId, leaveShown]: [
+    ...Parameters<typeof planConversationSelectionRefresh>,
+    leaveShown: (id: number) => unknown,
+  ]
+): Promise<boolean | undefined> {
+  const { store, current } = input;
+  const plan = planConversationSelectionRefresh(
+    input,
+    existing,
+    lease,
+    interrupted,
+    initialId,
+  );
+  if (plan.work) await plan.work;
+  if (!current()) return undefined;
+  if (existing.id !== initialId) store.cancel(initialId);
+  leaveShown(existing.id);
+  store.select(existing.id);
+  return plan.changed;
 }

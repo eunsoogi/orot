@@ -6,6 +6,7 @@ import {
 } from './ConversationAttachmentChooser';
 import { useContext, useMemo, type ComponentProps } from 'react';
 import { ConversationComposer } from './ConversationComposer';
+import { useCarriedConversationSend } from './useCarriedConversationSend';
 import { useConversationDirectPhoto } from './useConversationDirectPhoto';
 import type {
   ConversationSession,
@@ -41,6 +42,16 @@ export function ConversationDirectPhotoComposer({
     [images],
   );
   const image = images?.[0];
+  const selected = Boolean(image || picking || sending || message);
+  const onSend = selected ? direct.send : composer.onSend;
+  useCarriedConversationSend({
+    session,
+    store,
+    isEntryCurrent,
+    photo: selected,
+    send: onSend,
+    steer: composer.onSteer,
+  });
   if (!photo)
     return (
       <ConversationComposer
@@ -50,7 +61,6 @@ export function ConversationDirectPhotoComposer({
         }
       />
     );
-  const selected = Boolean(image || picking || sending || message);
   const photoOverride: Props['photo'] = {
     ...photo,
     pickerDisabled:
@@ -91,7 +101,7 @@ export function ConversationDirectPhotoComposer({
     busy: composer.busy || Boolean(sending),
     onSteer: sending ? undefined : composer.onSteer,
     onCancel: sending ? direct.remove : composer.onCancel,
-    onSend: selected ? direct.send : composer.onSend,
+    onSend,
     preflightError: message ?? composer.preflightError,
   };
   return chooser ? (

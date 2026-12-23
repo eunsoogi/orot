@@ -8,6 +8,12 @@ import type { ConversationInitialPageAdmission } from './conversationHistoryPage
 import { observeOptInConversationHistory as observe } from '../providers/conversationHistoryDiagnostic';
 import { addConversation } from './conversationSessionTransitions';
 
+/** Last step before a newly attached session is shown; it may return the
+ * unsent composer text that session starts with. */
+export type ConversationBeforeActivation = (
+  id: number,
+) => Partial<ConversationSession> | void;
+
 /** Attach an existing durable identity before exposing its freshly restored transcript. */
 export function createConversationSessionAttachment(input: {
   retention?: ConversationSessionOptions['retention'];
@@ -27,7 +33,7 @@ export function createConversationSessionAttachment(input: {
     isCurrent: () => boolean = () => true,
     signal?: AbortSignal,
     initialAdmission?: ConversationInitialPageAdmission,
-    beforeActivation?: (id: number) => void,
+    beforeActivation?: ConversationBeforeActivation,
   ) => {
     const valid = () => input.valid() && isCurrent() && !signal?.aborted;
     if (
@@ -50,13 +56,15 @@ export function createConversationSessionAttachment(input: {
       input.retention.discardUnpublished?.(session.id, durableId, version);
       throw new Error('Conversation restoration was cancelled.');
     }
+    // This may change the shown session, so take the snapshot afterwards.
+    const carried = select ? beforeActivation?.(session.id) : undefined;
     const previous = input.snapshot();
     const next = addConversation(previous, {
       ...session,
+      ...carried,
       createdAt: updatedAt,
       restoring: true,
     });
-    if (select) beforeActivation?.(session.id);
     input.apply(select ? next : { ...next, activeId: previous.activeId });
     // Listeners may clear or delete the session synchronously during publication.
     const stillAttached = () =>

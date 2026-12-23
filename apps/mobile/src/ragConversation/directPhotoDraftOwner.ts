@@ -103,7 +103,13 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
       const currentId = activeId();
       if (selectedId === currentId) return;
       selectedId = currentId;
-      retire();
+      // Photos that moved with their message already belong to the new conversation.
+      if (draft?.id !== currentId) clear();
+      interruption.emit();
+    },
+    /** Follow the unsent message into the conversation about to be shown. */
+    move(from: number, to: number) {
+      if (draft?.id === from) draft = { id: to, images: draft.images };
     },
     read(id: number) {
       return draft?.id === id && owns(id) ? draft.images : undefined;

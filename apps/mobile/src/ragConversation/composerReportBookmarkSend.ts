@@ -25,6 +25,7 @@ export function composerSendWithReportBookmark(
       handleExplicitDailyReportBookmark(owner)
     )
       return;
+    if (store.sendInCurrentConversation(id, current)) return;
     const bound = semanticReportBookmarkSender(store, id, current, send);
     return dispatchConversationMessage(
       store,
