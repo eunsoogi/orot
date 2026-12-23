@@ -34,6 +34,7 @@ export function useNavigationRouteActions(
         busy,
         emphasis,
         railAnchor,
+        keepDirect,
         directCommit,
       }) => ({
         id,
@@ -48,6 +49,7 @@ export function useNavigationRouteActions(
         busy,
         emphasis,
         railAnchor,
+        keepDirect,
         directCommit,
       }),
     ),

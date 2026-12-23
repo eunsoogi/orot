@@ -157,7 +157,7 @@ extension RealtimeVoiceCall {
         let bridge = managedResponses, socketEpoch = liveSocketEpoch
         opening = { [weak self, weak bridge] result in
             if case .success = result, let self, id == identifier, liveSocketEpoch == socketEpoch, managedResponses === bridge {
-                bridge?.isSuspendedForMute = false
+                bridge?.resumeAfterMute()
             }
             completion(result)
         }

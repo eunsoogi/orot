@@ -9,6 +9,7 @@ import {
 } from './NavigationSurfacePosition';
 import { pageActionsForPlacement } from './navigationActionBarPagePlacement';
 import { NavigationCommitControls } from './NavigationCommitControls';
+import { destructiveActionLast } from './navigationPinnedAction';
 import { useBottomNavigationRow } from './useBottomNavigationRow';
 import { useNavigationBarOverflow } from './useNavigationBarOverflow';
 import { NavigationBarHost } from './NavigationBarHost';
@@ -40,7 +41,7 @@ export function NavigationActionBarPresentation({
 }: NavigationActionBarPresentationProps) {
   const layout = useContext(NavigationRootLayoutContext);
   const chrome = useContext(NavigationCompactChromeContext);
-  const taskActions = primaryAction
+  const registered = primaryAction
     ? [
         ...pageActions,
         {
@@ -65,9 +66,9 @@ export function NavigationActionBarPresentation({
     keyboardHeight,
     hasRootTabs,
     contextualActionCount,
-    taskActions.length,
+    registered.length,
     hasContextualBack,
-    taskActions,
+    registered,
     chrome.moveSettings,
   );
   const {
@@ -80,6 +81,10 @@ export function NavigationActionBarPresentation({
     bottomInset: railBottomInset,
   } = rail;
   const isRightRail = rightLayout !== undefined;
+  // Only the rail above the root tabs grows from its start, where the registered
+  // order already holds Delete. Every other layout grows from its end.
+  const taskActions =
+    isRightRail && hasRootTabs ? registered : destructiveActionLast(registered);
   const laneActions = actions.some(action => action.id === 'primary')
     ? actions.filter(action => action.id !== 'primary')
     : actions;

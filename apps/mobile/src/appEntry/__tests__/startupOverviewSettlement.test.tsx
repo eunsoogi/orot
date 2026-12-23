@@ -1,7 +1,6 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { useLayoutEffect, useState } from 'react';
 import { Text } from 'react-native';
-import { useStartupMinimumDisplay } from '../useStartupMinimumDisplay';
 import {
   createStartupOverviewSettlement,
   StartupOverviewSettlementContext,
@@ -9,8 +8,6 @@ import {
   useStartupOverviewSettlement,
   useStartupOverviewSplash,
 } from '../startupOverviewSettlement';
-
-jest.unmock('../useStartupMinimumDisplay');
 
 const populated: StartupOverviewFrame = {
   selection: {
@@ -27,6 +24,7 @@ const populated: StartupOverviewFrame = {
   },
 };
 
+/** The app passes no minimum time: only the settlement holds the splash. */
 function Fixture({
   frame,
   target = 'overview',
@@ -35,10 +33,9 @@ function Fixture({
   target?: 'overview' | 'link' | 'recovery' | 'onboarding';
 }) {
   const [coordinator] = useState(createStartupOverviewSettlement);
-  const floor = useStartupMinimumDisplay(true);
   const holding = useStartupOverviewSplash(
     target === 'onboarding' ? undefined : coordinator,
-    floor,
+    false,
   );
   useLayoutEffect(() => {
     if (target === 'link' || target === 'recovery') coordinator.bypass();
@@ -65,14 +62,6 @@ beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 const advance = (ms: number) => act(() => jest.advanceTimersByTime(ms));
 
-test('early committed populated content never shortens the existing splash floor', async () => {
-  await render(<Fixture frame={populated} />);
-  await advance(1999);
-  expect(screen.getByText('startup-splash')).toBeVisible();
-  await advance(1);
-  expect(screen.getByText('overview')).toBeVisible();
-});
-
 test.each([
   'workoutHeart',
   'possibility',
@@ -81,7 +70,7 @@ test.each([
   'nextVisit',
   'savedVisitQuestions',
 ] as const)(
-  'a selected or required %s receipt waits past the floor, then reveals on commit, not a timer',
+  'a selected or required %s receipt keeps the splash however long it takes, then reveals on commit, not a timer',
   async group => {
     const frame = { ...populated, groups: { ...populated.groups } };
     delete frame.groups[group];
@@ -127,7 +116,6 @@ test.each(['link', 'recovery', 'onboarding'] as const)(
   '%s does not require mounting or waiting on a stock Overview reporter',
   async target => {
     await render(<Fixture frame={populated} target={target} />);
-    await advance(2000);
     expect(screen.getByText(target)).toBeVisible();
   },
 );
@@ -157,6 +145,5 @@ test('only a confirmed selection can skip every optional group', async () => {
     },
   };
   await render(<Fixture frame={frame} />);
-  await advance(2000);
   expect(screen.getByText('overview')).toBeVisible();
 });

@@ -66,8 +66,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/KeyboardSafeAreaUITests/testConversationOutputComposerAndSwipeUndoAcrossAppearances';
   const conversationLongTitlesAndFullSwipe =
     'OrotUITests/KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes';
-  const savedOutputActions =
-    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory';
   const historyRotationAccessibility =
     'OrotUITests/ConversationHistoryDuoUITests/testLandscapeHistoryKeepsLargeTextAndVoiceOverOrder';
   const conversationFailureRecovery =
@@ -168,7 +166,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     medicationHistoryReflow,
     keyboardUndoReflow,
     conversationLongTitlesAndFullSwipe,
-    savedOutputActions,
+    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory',
     historyRotationAccessibility,
     conversationFailureRecovery,
     'OrotUITests/ConversationComposerDockUITests/testDuoComposerAndActionsRemainReachable',

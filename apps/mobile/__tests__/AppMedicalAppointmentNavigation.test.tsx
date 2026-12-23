@@ -24,7 +24,7 @@ import type {
   ProviderSelectionStore,
 } from '../src/providers/selection/types';
 
-const appleOption = createAppleSelectionOption('available');
+const appleOption = createAppleSelectionOption('available', 4096);
 
 /** Covers the real App entry, saved-provider wiring, and classification recovery boundary. */
 function repository(): AppointmentRepository {
