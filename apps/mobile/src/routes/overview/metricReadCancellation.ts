@@ -1,3 +1,5 @@
+import { bindOverviewComparisonOwner } from './overviewComparisonSource';
+import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { dailyReportGenerationPreparation as guardedGenerationPreparation } from '../../healthEvidence/healthContext/dailyReportGenerationPreparation';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
@@ -44,6 +46,11 @@ export async function readOverviewMetricSnapshot<T>(
             return result;
           },
         };
+        if (currentCanonicalEvidenceOwner() === database)
+          bindOverviewComparisonOwner(
+            executor,
+            () => currentCanonicalEvidenceOwner() === database,
+          );
         value = await read(executor);
         check();
       } catch (error) {

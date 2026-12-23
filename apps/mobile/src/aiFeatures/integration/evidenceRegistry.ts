@@ -63,6 +63,8 @@ export class LocalEvidenceReferenceRegistry {
   private readonly searchChunks = new WeakMap<EvidenceChunk, EvidenceChunk>();
   private readonly entries = new Map<string, RegistryEntry>();
   readonly toolReferences = new ToolReferenceIndex();
+  /** Checks that could not read their source. They are refused like changed sources. */
+  failedReads = 0;
   private identifiers = new LocalEvidenceIdentifiers();
   /** Protected-storage snapshot only; no closures, provider payloads or network operations. */
   snapshot(): EvidenceRegistrySnapshot {
@@ -221,6 +223,7 @@ export class LocalEvidenceReferenceRegistry {
         if (!(await entry.validate(signal, context)) || signal.aborted)
           return false;
       } catch {
+        this.failedReads++;
         return false;
       }
     }

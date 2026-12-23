@@ -231,7 +231,6 @@ export function continuousConversationPolicy<
       store.refreshAfterSourceDeletionOwned(event, deferReloadId);
       if (interrupted && rootRestore.visible) redo().catch(() => {});
     },
-    prepareLocalReportModel: warm.prepareLocalReportModel,
     create: () => {
       if (!enabled) store.create();
     },

@@ -1,5 +1,5 @@
 import { reportOutputLengthProvider } from '../providers/reportOutputLengthProvider';
-import { freshGuidedLookup, guidedReadOptions } from './guidedLookupTask';
+import { guidedReadOptions } from './guidedLookupTask';
 import {
   freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
@@ -7,10 +7,10 @@ import {
   withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
 import { usesClosedPossibilityScout } from './routedPossibilityVersions';
-import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
+import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
-import { reportConversationException } from '../providers/conversationFailureDiagnostic';
+import { conversationRunFailure } from './conversationRunFailure';
 import { conversationInitialEvidence } from './conversationInitialEvidence';
 import { runContinuableConversationWorkflow } from './conversationWorkflowContinuation';
 import type {
@@ -59,6 +59,8 @@ export interface RagConversationRunOptions {
   readonly typedPossibilityReport?: boolean;
   readonly explicitPossibilityChoice?: boolean;
   readonly fixedOverviewPossibility?: boolean;
+  /** Only the isolated app-owned source route sets this; not a model instruction. */
+  readonly selectedSource?: true;
   readonly selectedFileEvidence?: readonly EvidenceItem[];
   readonly targetVisitEvidence?: EvidenceItem;
   readonly dailyReportEvidence?: readonly EvidenceItem[];
@@ -159,10 +161,7 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = bindPossibilityClinicalRelevance(
-      freshGuidedLookup(options),
-      options.resolveLocalEvidenceIdentity,
-    );
+    const conversationTask = bindCurrentConversationTask(options);
     const recovery =
       stagedVersion === routedStagedNarrowVersion
         ? options.documentRangeRecovery
@@ -235,16 +234,6 @@ export async function runRagConversationTurn(
       recovery?.finish(result.checkpoint.evidenceReferences, invocation.signal);
     return outcome;
   } catch (error) {
-    reportConversationException('conversation_run', error);
-    if (
-      invocation.signal?.aborted ||
-      (error instanceof Error && error.name === 'AbortError')
-    )
-      return { status: 'failure', kind: 'cancelled' };
-    providerDiagnostic('rag', stage, 'failed');
-    return {
-      status: 'failure',
-      kind: stage === 'data' ? 'retrieval_failed' : 'unavailable',
-    };
+    return conversationRunFailure(error, invocation.signal, stage);
   }
 }

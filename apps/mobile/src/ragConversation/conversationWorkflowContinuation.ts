@@ -59,6 +59,7 @@ function runOwnedGraph<T>(
 
 /** UI binding is explicit and lifetime-scoped. A process restart cannot silently recreate this owner. */
 export interface ConversationWorkflowContinuation {
+  readonly evidenceRefusal?: import('../aiFeatures/integration/evidenceRefusal').EvidenceRefusal;
   readonly validateSelection?: (signal: AbortSignal) => Promise<void>;
   readonly bindPause: (requestPause: () => void) => void;
   readonly waitForContinue: (
@@ -84,17 +85,20 @@ export interface ConversationWorkflowContinuation {
       reason?: ConversationCheckpointPauseReason,
     ): Promise<void>;
     claim(signal: AbortSignal): Promise<void>;
+    /** True only when storage proves that a record changed or was deleted. */
+    sourcesChanged?(): Promise<boolean>;
   };
 }
 
 /** Invoke the same durable LangGraph thread; never call the original send pipeline or replay tool events. */
 export async function runContinuableConversationWorkflow<T>(
-  options: MultiAgentWorkflowOptions<T>,
+  requested: MultiAgentWorkflowOptions<T>,
   invocation: MultiAgentInvocation,
   continuation?: ConversationWorkflowContinuation,
   background?: StatusFactory,
 ): Promise<MultiAgentRunResult<T>> {
-  if (!continuation) return runOwnedGraph(options, invocation, background);
+  if (!continuation) return runOwnedGraph(requested, invocation, background);
+  const options = continuation.evidenceRefusal?.watch(requested) ?? requested;
   const signal = invocation.signal ?? new AbortController().signal;
   const original = conversationWorkflowEvidenceCache(options);
   inheritLivePossibilityAttempt(
