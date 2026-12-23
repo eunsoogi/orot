@@ -48,7 +48,9 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         let window = app.windows.firstMatch.frame.size
         // The outer display is 466 points wide and the inner one 669, so only the app's real window proves the display.
         XCTAssertGreaterThanOrEqual(min(window.width, window.height), 650, "Open this Duo in Device Hub first. window=\(window)")
-        let layout = try Drag.checkWidgetSlots(app, prior: nil, fixtureLanguage: "en", testCase: self)
+        // On an open Duo Simulator (iOS 27.1), VoiceOver follows neither touches nor its own next-item command, even in Settings.
+        // OverviewDuoUITests moves the cards with VoiceOver on an iPhone and on a closed Duo.
+        let layout = try Drag.checkWidgetSlots(app, prior: nil, fixtureLanguage: "en", voiceOver: false, testCase: self)
         XCTAssertTrue(layout.paired, "An open Duo must show two columns at \(window)")
         Drag.capture(app, name: window.width > window.height ? "open-duo-landscape" : "open-duo-portrait", testCase: self)
         app.terminate()

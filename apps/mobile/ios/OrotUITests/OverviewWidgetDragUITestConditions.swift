@@ -20,7 +20,7 @@ enum OverviewWidgetDragUITestConditions {
         }
     }
 
-    static func checkWidgetSlots(_ app: XCUIApplication, prior: Layout?, fixtureLanguage: String, testCase: XCTestCase) throws -> Layout {
+    static func checkWidgetSlots(_ app: XCUIApplication, prior: Layout?, fixtureLanguage: String, voiceOver: Bool = true, testCase: XCTestCase) throws -> Layout {
         let nodes = app.descendants(matching: .any)
         let hearts = nodes.matching(identifier: "overview-heart-panel"), sleeps = nodes.matching(identifier: "overview-metric-sleep")
         let heart = hearts.firstMatch, sleep = sleeps.firstMatch, grid = UITestConditions.element(app, "overview-metric-grid")
@@ -38,7 +38,6 @@ enum OverviewWidgetDragUITestConditions {
             assertOrder(app, first: sleep, second: heart, grid: grid, layout: layout, rtl: rtl)
             waitForObserver(app)
             try verifyOrdinaryInputAndInvalidDrop(app, heart: heart, sleep: sleep, grid: grid, layout: layout, rtl: rtl, testCase: testCase)
-
             // A rejected drop must not alter either persisted layout, even after a new process starts.
             app.terminate()
             XCTAssertEqual(app.state, .notRunning)
@@ -50,11 +49,12 @@ enum OverviewWidgetDragUITestConditions {
             try drag(app, heart: heart, sleep: sleep, grid: grid, layout: layout, rtl: rtl, leading: true, testCase: testCase)
             try drag(app, heart: heart, sleep: sleep, grid: grid, layout: layout, rtl: rtl, leading: false, testCase: testCase)
             try drag(app, heart: heart, sleep: sleep, grid: grid, layout: layout, rtl: rtl, leading: true, testCase: testCase)
-            try verifyVoiceOver(app, heart: heart, sleep: sleep, grid: grid, layout: layout, rtl: rtl, testCase: testCase)
+            if voiceOver {
+                try verifyVoiceOver(app, heart: heart, sleep: sleep, grid: grid, layout: layout, rtl: rtl, testCase: testCase)
+            }
         }
         assertOrder(app, first: heart, second: sleep, grid: grid, layout: layout, rtl: rtl)
-        XCTAssertEqual(hearts.count, 1)
-        XCTAssertEqual(sleeps.count, 1)
+        XCTAssertEqual([hearts.count, sleeps.count], [1, 1])
         XCTAssertEqual(nodes.matching(NSPredicate(format: "identifier BEGINSWITH %@", "overview-widget-drag-")).count, 0)
         XCTAssertEqual(UITestConditions.element(app, "overview-metric-summary-sleep").value as? String, "2 / 2")
         capture(app, name: prior == nil ? "widget-dropped" : "widget-cold-reopened", testCase: testCase)
