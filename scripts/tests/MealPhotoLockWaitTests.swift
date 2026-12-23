@@ -4,6 +4,7 @@ import XCTest
 
 /// Album imports that a device lock interrupts, with the shipping importer and file store. The
 /// lock is simulated: protected files refuse to be written until the unlock. Photos are synthetic.
+/// On hosts without file protection every store fails, so there only the attempts are checked.
 final class MealPhotoLockWaitTests: XCTestCase {
     func testAStepThatALockBrokeRunsAgainAfterTheUnlockAndOthersDoNot() {
         let lock = MealPhotoLockWait()
@@ -22,31 +23,44 @@ final class MealPhotoLockWaitTests: XCTestCase {
     }
 
     func testALockDuringAnImportStoresEveryPhotoOnceAfterTheUnlock() throws {
-        try XCTSkipUnless(MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore(), "host lacks protected files")
         let lock = MealPhotoLockWait()
-        let files = LockableFiles(lock: lock, locksAtPhoto: 2)
-        let (importer, root) = importer(files, lock)
+        let files = LockableFiles()
+        files.onRefusal = { lock.deviceUnlocked() }
+        var (importer, root) = importer(files, lock)
         defer { try? FileManager.default.removeItem(at: root) }
+        var attempts: [String] = []
+        importer.makeIdentifier = {
+            attempts.append(UUID().uuidString.lowercased())
+            if attempts.count == 2 {
+                lock.deviceLocked()
+                files.refuse()
+            }
+            return attempts[attempts.count - 1]
+        }
         let photos = try [0.2, 0.5, 0.8].map { try MealPhotoStampFixtures.jpeg(width: 64, height: 48, white: $0) }
 
         let results = photos.map(importer.importOriginal)
 
+        // Only the second photo, which the lock broke, is stored again.
         XCTAssertEqual(files.refusals, 1)
-        XCTAssertEqual(results.map { $0["status"] as? String }, ["stored", "stored", "stored"])
+        XCTAssertEqual(attempts.count, 4)
+        guard attempts.count == 4, MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore() else { return }
+        XCTAssertEqual(results.map { $0["id"] as? String }, [attempts[0], attempts[2], attempts[3]])
         XCTAssertEqual(results.map { $0["contentHash"] as? String }, photos.map(MealPhotoProcessor.contentHash))
-        let ids = results.compactMap { $0["id"] as? String }
-        XCTAssertEqual(Set(ids).count, 3)
         // A refused store leaves nothing behind, so each photo has one display copy and one thumbnail.
         XCTAssertEqual(
             try Set(FileManager.default.contentsOfDirectory(atPath: root.path)),
-            Set(ids.flatMap { ["\($0).jpg", "\($0).thumb.jpg"] }),
+            Set([attempts[0], attempts[2], attempts[3]].flatMap { ["\($0).jpg", "\($0).thumb.jpg"] }),
         )
     }
 
     func testAFailureWithoutALockIsReportedAtOnce() throws {
-        let files = LockableFiles(lock: nil, locksAtPhoto: 1)
+        let files = LockableFiles()
         let (importer, root) = importer(files, MealPhotoLockWait())
         defer { try? FileManager.default.removeItem(at: root) }
+        // Creating the folder would use up the refusal without reporting it.
+        _ = try? importer.store.directory()
+        files.refuse()
         let result = try importer.importOriginal(MealPhotoStampFixtures.jpeg(width: 64, height: 48, white: 0.5))
         XCTAssertEqual(result as NSDictionary, ["status": "failed", "reason": "protection_unavailable"])
         XCTAssertEqual(files.refusals, 1)
@@ -55,7 +69,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
     func testAnUnreadablePhotoDoesNotWaitForTheUnlock() {
         let lock = MealPhotoLockWait()
         lock.deviceLocked()
-        let (importer, _) = importer(LockableFiles(lock: lock, locksAtPhoto: 0), lock)
+        let (importer, _) = importer(LockableFiles(), lock)
         XCTAssertEqual(importer.importOriginal(Data("text".utf8)) as NSDictionary, ["status": "failed", "reason": "unsupported"])
     }
 
@@ -67,39 +81,22 @@ final class MealPhotoLockWaitTests: XCTestCase {
     }
 }
 
-/// Refuses protection from the given photo on, until the unlock it announces from another thread.
+/// Refuses to protect the next file, as a locked device does, and then tells of the unlock
+/// from another thread.
 private final class LockableFiles: FileManager, @unchecked Sendable {
-    private let device: MealPhotoLockWait?
-    private let locksAtPhoto: Int
-    private let state = NSLock()
-    private var photos: Set<String> = []
-    private var locked = false
+    var onRefusal: @Sendable () -> Void = {}
+    private var refusesNext = false
     private(set) var refusals = 0
 
-    init(lock: MealPhotoLockWait?, locksAtPhoto: Int) {
-        device = lock
-        self.locksAtPhoto = locksAtPhoto
-        super.init()
+    func refuse() {
+        refusesNext = true
     }
 
     override func setAttributes(_ attributes: [FileAttributeKey: Any], ofItemAtPath path: String) throws {
-        let refused = state.withLock { () -> Bool in
-            guard path.hasSuffix(".jpg") else { return locked }
-            photos.insert(String(URL(fileURLWithPath: path).lastPathComponent.prefix(36)))
-            if photos.count == locksAtPhoto, refusals == 0 {
-                locked = true
-            }
-            if locked {
-                refusals += 1
-            }
-            return locked
-        }
-        guard refused else { return try super.setAttributes(attributes, ofItemAtPath: path) }
-        device?.deviceLocked()
-        DispatchQueue.global().async {
-            self.state.withLock { self.locked = false }
-            self.device?.deviceUnlocked()
-        }
+        guard refusesNext else { return try super.setAttributes(attributes, ofItemAtPath: path) }
+        refusesNext = false
+        refusals += 1
+        DispatchQueue.global().async(execute: onRefusal)
         throw CocoaError(.fileWriteNoPermission)
     }
 }
