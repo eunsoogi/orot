@@ -15,7 +15,8 @@ enum OverviewWidgetDragUITestConditions {
         let pickup: CGPoint
         let target: CGPoint
         func coordinate(_ app: XCUIApplication, _ point: CGPoint) -> XCUICoordinate {
-            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x - frame.minX, dy: point.y - frame.minY))
+            // An open Duo reports a turned application frame, and touches placed from the application never reach the app.
+            app.windows.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: point.x - frame.minX, dy: point.y - frame.minY))
         }
     }
 
@@ -85,9 +86,9 @@ enum OverviewWidgetDragUITestConditions {
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         OverviewMetricScrollUITestConditions.revealCard(card, in: app, homeScroll: scroll, navigationOcclusion: navigation.toolbar)
-        let frame = app.frame
+        let frame = app.windows.firstMatch.frame
         let unobscured = try XCTUnwrap(OverviewMetricScrollGeometry.unobscuredViewport(
-            application: frame, window: app.windows.firstMatch.frame, route: scroll.frame,
+            application: frame, window: frame, route: scroll.frame,
             scroll: scroll.scrollViews.firstMatch.frame, navigationOcclusion: navigation.toolbar.frame,
         ))
         let reading = unobscured.intersection(UITestConditions.element(app, "navigation-content-region").frame)
@@ -109,11 +110,10 @@ enum OverviewWidgetDragUITestConditions {
         assertOrder(app, first: sleep, second: heart, grid: grid, layout: layout, rtl: rtl)
 
         let scrollStart = CGPoint(x: g.pickup.x, y: g.source.midY)
-        let down = g.visible.maxY - 12, up = g.visible.minY + 12
+        let down = g.visible.maxY - 12, up = g.visible.minY + 12, beforeY = grid.frame.minY
         let content = UITestConditions.element(app, "overview-screen").frame
         let endY = down - scrollStart.y >= 42 && content.minY < g.reading.minY - 5 ? down : up
         XCTAssertGreaterThanOrEqual(abs(endY - scrollStart.y), 42, "Need ordinary body-scroll travel")
-        let beforeY = grid.frame.minY
         g.coordinate(app, scrollStart).press(forDuration: 0.05, thenDragTo: g.coordinate(app, CGPoint(x: scrollStart.x, y: endY)),
                                              withVelocity: .fast, thenHoldForDuration: 0)
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(grid.frame.minY - beforeY) > 5 }, object: nil)
@@ -184,11 +184,11 @@ enum OverviewWidgetDragUITestConditions {
         OverviewMetricScrollUITestConditions.revealCard(sleep, in: app, homeScroll: scroll, navigationOcclusion: navigation.toolbar)
         try voice.assertSpeech(from: summary, expected: "수면", forbiddenTerms: ["overview-widget-"], phase: "sleep-adjustable", testCase: testCase)
         // VoiceOver adjusts its focused element from anywhere on screen. A flick inside this 32 point heading is too short.
-        app.swipeDown()
+        app.windows.firstMatch.swipeDown()
         assertOrder(app, first: sleep, second: heart, grid: grid, layout: layout, rtl: rtl)
         XCTAssertEqual(summary.value as? String, "1 / 2")
         try voice.assertSpeech(from: summary, expected: "수면", forbiddenTerms: ["overview-widget-"], phase: "sleep-leading", testCase: testCase)
-        app.swipeUp()
+        app.windows.firstMatch.swipeUp()
         assertOrder(app, first: heart, second: sleep, grid: grid, layout: layout, rtl: rtl)
         XCTAssertEqual(summary.value as? String, "2 / 2")
         try voice.prepareForStandardInteraction()
@@ -242,7 +242,7 @@ enum OverviewWidgetDragUITestConditions {
     }
 
     static func capture(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         testCase.add(attachment)

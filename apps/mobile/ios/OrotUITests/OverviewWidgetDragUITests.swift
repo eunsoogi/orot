@@ -45,7 +45,7 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         let app = XCUIApplication()
         defer { UITestConditions.terminateStandaloneApp(app) }
         try launch(app)
-        let window = app.frame.size
+        let window = app.windows.firstMatch.frame.size
         // The outer display is 466 points wide and the inner one 669, so only the app's real window proves the display.
         XCTAssertGreaterThanOrEqual(min(window.width, window.height), 650, "Open this Duo in Device Hub first. window=\(window)")
         let layout = try Drag.checkWidgetSlots(app, prior: nil, fixtureLanguage: "en", testCase: self)
