@@ -124,7 +124,7 @@ const windows: Record<string, readonly [ReactElement, string, number]> = {
   ],
 };
 
-/** Root screens: safe top 59 or 82 and 23, 16 or 62.75 pt to the buttons. A
+/** Records and Settings: safe top 59 or 82 and 23, 16 or 62.75 pt to the buttons. A
  * sheet away from the top of the window has no safe top and counts from its own
  * edges, also when it is narrower than the window. */
 const sizes = [
@@ -144,7 +144,7 @@ test.each(
     sizes.map(size => [name, ...size] as const),
   ),
 )(
-  'the buttons of the %s at width %s, safe top %s and text size %s are where a root screen has them',
+  'the buttons of the %s at width %s, safe top %s and text size %s are on the line of Settings',
   async (name, width, top, fontScale, y) => {
     mockWindow = { width, height: 844, fontScale, scale: 3 };
     mockTop = top;

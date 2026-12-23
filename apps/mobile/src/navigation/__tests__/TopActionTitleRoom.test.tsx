@@ -136,3 +136,18 @@ test.each(
     expectNoBand(safe.top);
   },
 );
+
+test('Settings of Overview, which shows no title, keeps its higher place', async () => {
+  for (const on of Object.keys(topActionWindows) as TopActionWindow[]) {
+    const { view, width, safe } = await mountTopActionShell({
+      on,
+      settings: true,
+      children: <View testID="overview" />,
+    });
+    expect(shellTopFrames(width)).toEqual({
+      [gear]: [width - 64, safe.top + 8, 44, 44],
+    });
+    await view.unmount();
+    jest.restoreAllMocks();
+  }
+});

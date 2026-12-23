@@ -16,8 +16,10 @@ export const topActionTitleRoom = 120;
 
 /**
  * The line of Settings: how far the centre of the top buttons is below the safe
- * top, or below the edge of a sheet. It is the centre of a one-line root title,
- * which is as high as its font outside the default text size.
+ * top, or below the edge of a sheet. It is the centre of a one-line title of a
+ * root screen without other top buttons (Records, Settings), which is as high as
+ * its font outside the default text size. Overview shows no title and no other
+ * top button; its Settings stays higher.
  */
 export function topActionLine(fontScale: number) {
   const title =

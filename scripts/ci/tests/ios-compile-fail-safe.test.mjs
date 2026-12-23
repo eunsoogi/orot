@@ -114,9 +114,20 @@ test('an unresolved import of a script phase stays an input under its own spelli
   const phase = 'inputPaths = (\n"$(SRCROOT)/../../../scripts/phase.mjs",\n);\n';
   const inputs = inputsOf({
     [PROJECT]: phase,
-    'scripts/phase.mjs': "import '../packages/domain/gone.ts';\n",
+    'scripts/phase.mjs': "import '../packages/domain/gone.ts';\nimport './gone.mjs';\n",
   });
-  assert.equal(select(inputs, ['D', 'packages/domain/gone.ts']).compile, true);
+  // The second specifier is no repository path, so only the import rule can find it.
+  for (const path of ['packages/domain/gone.ts', 'scripts/gone.mjs'])
+    assert.equal(select(inputs, ['D', path]).compile, true, path);
+});
+
+test('a deleted Codegen spec compiles although the listing no longer has it', () => {
+  const inputs = inputsOf({
+    'apps/mobile/package.json': JSON.stringify({ codegenConfig: { jsSrcsDir: 'src/calendar' } }),
+  });
+  for (const name of ['WidgetNativeComponent.ts', 'NativeWidget.ts'])
+    assert.equal(select(inputs, ['D', 'apps/mobile/src/calendar/' + name]).compile, true, name);
+  assert.equal(select(inputs, ['D', 'apps/mobile/src/calendar/layout.ts']).compile, false);
 });
 
 test('the shipping project keeps its build tools and drops only proven files', () => {
