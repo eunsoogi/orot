@@ -2,7 +2,7 @@
 set -uo pipefail
 
 if [[ $# -ne 2 ]]; then
-  printf 'Usage: %s <unit|packages|mobile-1|mobile-2|mobile-3|mobile-selected> <artifact-directory>\n' "$0" >&2
+  printf 'Usage: %s <unit|packages|mobile-1..mobile-5|mobile-selected> <artifact-directory>\n' "$0" >&2
   exit 2
 fi
 
@@ -20,10 +20,10 @@ case "$lane" in
     command=(pnpm test:unit:packages)
     expected_runs=9
     ;;
-  mobile-[1-3])
+  mobile-[1-5])
     is_mobile_shard=true
     raw_jest_json="$artifact_dir/jest-raw.json"
-    command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/3" --json "--outputFile=$PWD/$raw_jest_json")
+    command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/5" --json "--outputFile=$PWD/$raw_jest_json")
     expected_runs=1
     ;;
   mobile-selected)

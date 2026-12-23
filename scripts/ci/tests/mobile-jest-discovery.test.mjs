@@ -4,8 +4,10 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { MOBILE_SHARD_COUNT } from '../mobile-selection-plan.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const SHARDS = Array.from({ length: MOBILE_SHARD_COUNT }, (_, index) => index + 1);
 const mobileRoot = path.join(repositoryRoot, 'apps/mobile');
 
 function listJestSuites(args) {
@@ -95,16 +97,18 @@ test('default mobile Jest discovery includes every suite and excludes fixture en
   );
 });
 
-test('three mobile CI shards partition the default Jest inventory without omissions or overlap', () => {
+test('the mobile CI shards partition the default Jest inventory without omissions or overlap', () => {
   const command = ['--filter', '@orot/mobile', 'test:unit', '--listTests'];
   const all = listJestSuites(command);
-  const shards = [1, 2, 3].map((id) => listJestSuites([...command, `--shard=${id}/3`]));
+  const shards = SHARDS.map((id) =>
+    listJestSuites([...command, `--shard=${id}/${MOBILE_SHARD_COUNT}`]),
+  );
   assert.ok(shards.every((shard) => shard.length > 0));
   assert.deepEqual(partitionProblems(shards, all), []);
   // The same check must notice a suite that one shard lost and one that two shards ran.
   const [suite] = shards[0];
-  assert.deepEqual(partitionProblems([shards[0].slice(1), shards[1], shards[2]], all), [suite]);
-  assert.deepEqual(partitionProblems([shards[0], [...shards[1], suite], shards[2]], all), [suite]);
+  assert.deepEqual(partitionProblems([shards[0].slice(1), ...shards.slice(1)], all), [suite]);
+  assert.deepEqual(partitionProblems([...shards, [suite]], all), [suite]);
 });
 
 test('new and renamed suites also run in exactly one shard', () => {
@@ -118,9 +122,9 @@ test('new and renamed suites also run in exactly one shard', () => {
       context: { config: { rootDir: mobileRoot } },
     }));
     const split = (order) =>
-      [1, 2, 3].map((shardIndex) =>
+      SHARDS.map((shardIndex) =>
         new Sequencer()
-          .shard(order, { shardIndex, shardCount: 3 })
+          .shard(order, { shardIndex, shardCount: MOBILE_SHARD_COUNT })
           .map((entry) => path.relative(mobileRoot, entry.path)),
       );
     assert.deepEqual(partitionProblems(split(tests), discovered), []);
