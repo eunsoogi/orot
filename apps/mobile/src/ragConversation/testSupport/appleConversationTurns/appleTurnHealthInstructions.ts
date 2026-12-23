@@ -4,6 +4,7 @@ import type { BridgeRequestRecord } from './appleTurnNativeModule';
 import type { HostGeneration } from './appleTurnTransport';
 import type { AppleTurnOutcome } from './appleTurnRun';
 import { isBenchAnswerKind } from './appleTurnAnswerWitness';
+import { verifyHealthAnswerGenerations } from './appleTurnHealthGenerations';
 
 export const appleHealthInstructionsPlanId =
   'apple-health-instructions-3928-v1';
@@ -55,40 +56,48 @@ export function findFirstHealthAnswerGeneration(input: {
   const answers = input.bridge.filter(r => finalAnswer(r.stage));
   const request = answers[0];
   if (!request) return missing('no_answer_request');
-  // The app attests the accepted graph result, not a native request ID.
-  // A later, retried, or unclassified model call could own that result instead.
+  // A canonical lookup can continue the same answer. No later, retried
+  // or unclassified request may replace its first measured instruction input.
   if (
-    answers.length !== 1 ||
-    input.bridge[input.bridge.length - 1] !== request ||
-    input.bridge.some(r => r.stage === 'other')
+    input.bridge.slice(input.bridge.indexOf(request)).length !==
+      answers.length ||
+    input.bridge.some(r => r.stage === 'other') ||
+    answers
+      .slice(1)
+      .some(
+        r =>
+          r.stage !== 'answer_after_lookup' ||
+          !r.hasSchema ||
+          r.tools.length > 1 ||
+          r.tools.some(name => name !== appDataReads.health),
+      )
   )
     return missing('ambiguous_answer_request');
   if (request.tools.length !== 1 || request.tools[0] !== appDataReads.health)
     return missing('not_health_only');
-  if (request.outcome === 'tool_calls' || request.calledTools?.length)
-    return missing('tool_only_first_answer');
-  if (request.outcome !== 'complete' || !request.hasSchema)
-    return missing('failed_first_answer');
-  if (input.bridge.filter(r => r.requestId === request.requestId).length !== 1)
-    return missing('ambiguous_generation');
-  const matches = input.generations.filter(
-    g => g.bridgeRequestId === request.requestId,
-  );
-  const first = matches[0];
   if (
-    !first ||
-    matches.length !== 1 ||
-    !Number.isSafeInteger(first.index) ||
-    first.index < 0 ||
-    input.generations.some(
-      g => !input.bridge.some(r => r.requestId === g.bridgeRequestId),
+    answers.length === 1 &&
+    (request.outcome === 'tool_calls' || request.calledTools?.length)
+  )
+    return missing('tool_only_first_answer');
+  if (
+    !request.hasSchema ||
+    (request.outcome !== 'complete' && request.outcome !== 'tool_calls')
+  )
+    return missing('failed_first_answer');
+  if (
+    answers.some((r, i) =>
+      i === answers.length - 1
+        ? r.outcome !== 'complete' || Boolean(r.calledTools?.length)
+        : r.outcome !== 'tool_calls' ||
+          r.tools.length !== 1 ||
+          !r.calledTools?.length ||
+          r.calledTools.some(name => name !== appDataReads.health),
     )
   )
-    return missing('ambiguous_generation');
-  if (first.failure || first.failureCategory || first.endedAt === undefined)
-    return missing('failed_first_answer');
-  if (first.toolCount !== 1) return missing('native_tool_mismatch');
-  return { status: 'selected', request, generation: first } as const;
+    return missing('ambiguous_answer_request');
+  const verified = verifyHealthAnswerGenerations(input, answers);
+  return verified.status === 'selected' ? { ...verified, request } : verified;
 }
 
 export function firstHealthAnswerInstructions(

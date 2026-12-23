@@ -1,7 +1,6 @@
 import type { BridgeRequestRecord } from '../testSupport/appleConversationTurns/appleTurnNativeModule';
 import type { HostGeneration } from '../testSupport/appleConversationTurns/appleTurnTransport';
 import {
-  compareHealthInstructionReports,
   findFirstHealthAnswerGeneration,
   firstHealthAnswerInstructions,
 } from '../testSupport/appleConversationTurns/appleTurnHealthInstructions';
@@ -138,103 +137,101 @@ test('health instructions compare only the first actual answer and its verified 
     });
 });
 
-test('health instructions report signed baseline denominator and never drops a missed or mismatched round', () => {
-  const plan = {
-    id: 'apple-health-instructions-3928-v1',
-    sha256: 'a'.repeat(64),
-    rounds: 3,
+test('the first verified health-only generation may deliver a lookup before the accepted answer', () => {
+  const initial = {
+    ...bridge('answer-1', 'answer'),
+    outcome: 'tool_calls' as const,
+    calledTools: onlyHealth,
   };
-  const row = (round: number, nativeInstructions: number) => ({
-    round,
-    witness: {
-      status: 'measured',
-      stage: 'answer',
-      nativeInstructions,
-      answerKind: 'conversation',
-    } as const,
+  const continued = bridge('answer-2', 'answer_after_lookup');
+  const first = {
+    ...sdk(initial.requestId, 1, 1000),
+    // The shipping native host uses this private exit after a tool result.
+    failure: 'ResultDelivered',
+    failureCategory: 'result_delivered',
+  };
+  const final = sdk(continued.requestId, 2, 500);
+  const input = { bridge: [initial, continued], generations: [first, final] };
+  const grounded = {
+    status: 'answer',
+    validatedAnswerKind: 'grounded',
+  } as const;
+
+  expect(findFirstHealthAnswerGeneration(input)).toEqual({
+    status: 'selected',
+    request: initial,
+    generation: first,
   });
-  const baseline = {
-    plan,
-    sourceRevision: 'b'.repeat(40),
-    samples: [row(1, 1050), row(2, 950), row(3, 1000)],
-  };
-  const candidate = {
-    plan,
-    sourceRevision: 'c'.repeat(40),
-    samples: [row(1, 725), row(2, 675), row(3, 700)],
-  };
-  expect(compareHealthInstructionReports(baseline, candidate)).toEqual({
-    status: 'meets_threshold',
-    baselineNativeInstructions: 1000,
-    candidateNativeInstructions: 700,
-    reductionPct: 30,
+  expect(firstHealthAnswerInstructions(input, first, grounded)).toEqual({
+    status: 'measured',
+    stage: 'answer',
+    nativeInstructions: 1000,
+    answerKind: 'grounded',
+  });
+  expect(firstHealthAnswerInstructions(input, final, grounded)).toEqual({
+    status: 'unmeasured',
+    reason: 'native_unverified',
   });
   expect(
-    compareHealthInstructionReports(baseline, {
-      ...candidate,
-      samples: [row(1, 725), row(2, 675), row(3, 701)],
-    }),
-  ).toMatchObject({ status: 'below_threshold' });
-  for (const omitted of [1, 2]) {
-    const truncated = {
-      ...candidate,
-      samples: candidate.samples.slice(0, omitted),
-    };
-    expect(compareHealthInstructionReports(baseline, truncated)).toEqual({
-      status: 'unmeasured_pair',
-    });
-    expect(
-      compareHealthInstructionReports(
-        { ...baseline, samples: baseline.samples.slice(0, omitted) },
-        truncated,
-      ),
-    ).toEqual({ status: 'unmeasured_pair' });
-  }
-  for (const bad of [
-    { ...candidate, samples: [row(1, 725), row(1, 675), row(3, 700)] },
-    { ...candidate, plan: { ...plan, rounds: 2 } },
-    { ...candidate, plan: { ...plan, sha256: 'd'.repeat(64) } },
-    {
-      ...candidate,
-      samples: [
-        row(1, 725),
-        {
-          round: 2,
-          witness: { status: 'unmeasured', reason: 'not_health_only' } as const,
-        },
-        row(3, 700),
-      ],
-    },
-    {
-      ...candidate,
-      samples: [
-        row(1, 725),
-        {
-          round: 2,
-          witness: {
-            ...row(2, 675).witness,
-            stage: 'answer_after_lookup',
-          } as const,
-        },
-        row(3, 700),
-      ],
-    },
-    {
-      ...candidate,
-      samples: [
-        row(1, 725),
-        {
-          round: 2,
-          witness: {
-            ...row(2, 675).witness,
-            answerKind: 'grounded',
-          } as const,
-        },
-        row(3, 700),
-      ],
-    },
+    firstHealthAnswerInstructions(input, first, { status: 'failure' }),
+  ).toEqual({
+    status: 'unmeasured',
+    reason: 'app_not_accepted',
+  });
+
+  // More actual checked health reads are not an ambiguous first request.
+  const next = {
+    ...initial,
+    requestId: continued.requestId,
+    stage: 'answer_after_lookup' as const,
+  };
+  const middle = { ...first, index: 2, bridgeRequestId: next.requestId };
+  const terminal = bridge('answer-3', 'answer_after_lookup', []);
+  expect(
+    firstHealthAnswerInstructions(
+      {
+        bridge: [initial, next, terminal],
+        generations: [
+          first,
+          middle,
+          { ...sdk(terminal.requestId, 3, 250), toolCount: 0, route: 'plain' },
+        ],
+      },
+      first,
+      grounded,
+    ),
+  ).toMatchObject({ status: 'measured', nativeInstructions: 1000 });
+
+  for (const badBridge of [
+    [initial, { ...continued, outcome: 'cancelled' as const }, terminal],
+    [{ ...initial, calledTools: ['public-web-search'] }, continued],
+    [initial, bridge('opaque', 'other'), continued],
+    [initial, { ...continued, tools: ['public-web-search'] }],
+    [initial, { ...continued, hasSchema: false }],
   ])
-    expect(compareHealthInstructionReports(baseline, bad)).toEqual({
-      status: 'unmeasured_pair',
+    expect(
+      findFirstHealthAnswerGeneration({ ...input, bridge: badBridge }),
+    ).toMatchObject({
+      status: 'unmeasured',
+    });
+
+  for (const badGenerations of [
+    [{ ...first, failureCategory: 'cancelled' }, final],
+    [{ ...first, failure: 'CancellationError' }, final],
+    [first, { ...final, bridgeRequestId: 'unknown' }],
+    [first],
+    [first, final, { ...final, index: 3 }],
+    [first, { ...final, failure: 'cancelled', failureCategory: 'cancelled' }],
+    [first, { ...final, endedAt: undefined }],
+    [first, { ...final, hasSchema: false }],
+    [first, { ...final, toolCount: 0 }],
+  ])
+    expect(
+      findFirstHealthAnswerGeneration({
+        ...input,
+        generations: badGenerations,
+      }),
+    ).toMatchObject({
+      status: 'unmeasured',
     });
 });
