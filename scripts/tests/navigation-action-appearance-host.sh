@@ -41,6 +41,25 @@ compile_catalyst \
   "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationContextualActionContent.swift" \
+  "$repository_root/scripts/tests/NavigationAppearanceHostSupport.swift" \
   "$repository_root/scripts/tests/NavigationDisabledActionHostRegression.swift" \
   -o "$orot_test_root/navigation-disabled-action"
 "$orot_test_root/navigation-disabled-action"
+
+# Shipping Back button and root-tab bar through Mac Catalyst: a screen that blocks leaving
+# mutes them in place, while a momentary pause keeps their look. React surface code is sliced off.
+mkdir "$orot_test_root/chrome"
+(cd "$repository_root" && node scripts/tests/extract-navigation-chrome-host.mjs "$orot_test_root/chrome")
+compile_catalyst \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationContextualActionContent.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/NavigationSelectionGlass.swift" \
+  "$orot_test_root/chrome/NavigationGlassButton.swift" \
+  "$orot_test_root/chrome/NavigationRootGlassBar.swift" \
+  "$orot_test_root/chrome/NavigationRootTabContent.swift" \
+  "$repository_root/scripts/tests/NavigationAppearanceHostSupport.swift" \
+  "$repository_root/scripts/tests/NavigationBlockedLeaveHostRegression.swift" \
+  -o "$orot_test_root/navigation-blocked-leave"
+"$orot_test_root/navigation-blocked-leave"

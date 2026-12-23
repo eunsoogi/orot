@@ -96,7 +96,7 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
               outcome.status === 'denied'
                 ? 'consent_required'
                 : outcome.status === 'model-unavailable'
-                  ? (providerFailureKind(outcome.providerErrorCode, 'report') ??
+                  ? (providerFailureKind(outcome.providerErrorCode) ??
                     'provider_unavailable')
                   : outcome.status === 'cancelled'
                     ? 'cancelled'

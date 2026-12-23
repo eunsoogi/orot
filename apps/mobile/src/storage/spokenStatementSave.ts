@@ -13,6 +13,7 @@ import {
   standingAuthoredMemoryIsCurrent,
   type StandingAuthoredMemoryApproval,
 } from './standingAuthoredMemoryApproval';
+import { UnwrittenSaveError } from './unwrittenSave';
 
 export interface SpokenStatementSave {
   /** One statement of one call. Any repeat of the save carries the same ID. */
@@ -63,7 +64,7 @@ export async function saveSpokenStatement(
           input.standingApproval,
         ));
       if (!owned || signal.aborted || !input.current())
-        throw new Error('The call no longer owns this save.');
+        throw new UnwrittenSaveError('The call no longer owns this save.');
     };
     if (spokenStatement(line, statement) !== statement)
       throw new Error('The statement is not in the call transcript.');

@@ -87,8 +87,8 @@ import XCTest
                     try await wire.deliver(event)
                 }
                 if rejected.contains(mode) {
-                    XCTAssertTrue(approvals.isEmpty && executed.isEmpty && wire.frames.isEmpty, mode)
-                    try assertRejectedV3Batch(mode: mode, generated: events, decoded: decoded, releases: releases, hasProof: base.batchProof != nil)
+                    XCTAssertTrue(approvals.isEmpty && executed.isEmpty, mode)
+                    try assertRejectedV3Batch(mode: mode, generated: events, decoded: decoded, written: wire.frames, releases: releases, hasProof: base.batchProof != nil)
                     continue
                 }
                 try await fulfillment(of: [XCTUnwrap(queued)], timeout: 1)

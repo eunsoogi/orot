@@ -81,7 +81,8 @@ export function liveGeneratedTargets(
     current,
     priorRetainedAnswerId: retainedHistory.at(-1)?.id,
   });
-  const capture = captureGeneratedBookmarks(store, sessionId, current);
+  // The save confirmation of the call decides what an app switch means.
+  const capture = captureGeneratedBookmarks(store, sessionId, current, true);
   try {
     const bound = capture?.bind(empty, signal) ?? empty;
     return {
