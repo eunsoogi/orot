@@ -85,10 +85,8 @@ function fixture() {
 
 test('only a genuine app-owned tap refreshes a zero window into the measured local option', async () => {
   const f = fixture();
-  expect(f.cold.option).toMatchObject({
-    contextWindowTokens: 4096,
-    nativeContextProbePending: true,
-  });
+  expect(f.cold.option.nativeContextProbePending).toBe(true);
+  expect(f.cold.option.contextWindowTokens).toBeUndefined();
   expect(f.cold.option.nativeContextAdmission).toBeUndefined();
   const refresh = jest
     .fn()
@@ -102,7 +100,7 @@ test('only a genuine app-owned tap refreshes a zero window into the measured loc
 });
 
 test.each(['unmarked', 'copied'] as const)(
-  '%s entry cannot refresh the provider',
+  '%s entry cannot refresh the provider or run without a size',
   async mode => {
     const f = fixture();
     const refresh = jest.fn().mockResolvedValue(f.ready);
@@ -114,8 +112,11 @@ test.each(['unmarked', 'copied'] as const)(
           }
         : { copy: true },
     );
-    await expect(run.result).resolves.toMatchObject({ answer: '4096' });
+    await expect(run.result).rejects.toMatchObject({
+      status: 'apple-model-not-ready',
+    });
     expect(refresh).not.toHaveBeenCalled();
+    expect(run.assertSelection).not.toHaveBeenCalled();
   },
 );
 
@@ -225,7 +226,7 @@ test('a retired route cannot report readiness and a copied receipt cannot report
   const f = fixture();
   await expect(
     f.run(async () => f.ready, { copy: true }).result,
-  ).resolves.toMatchObject({ answer: '4096' });
+  ).rejects.toMatchObject({ status: 'apple-model-not-ready' });
   expect(report).not.toHaveBeenCalled();
   await expect(
     f.run(async () => ({ ...f.ready, recipient: 'elsewhere' })).result,

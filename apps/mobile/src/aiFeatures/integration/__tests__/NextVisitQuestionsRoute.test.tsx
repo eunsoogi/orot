@@ -18,7 +18,7 @@ import type { NextVisitQuestionsRouteProps } from '../NextVisitQuestionsRoute';
 import { NextVisitQuestionsRoute } from '../NextVisitQuestionsRoute';
 import type { VisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 
-const option = createAppleSelectionOption('available');
+const option = createAppleSelectionOption('available', 4096);
 const selection: ProviderSelection = {
   providerId: option.provider.id,
   modelId: option.modelId,

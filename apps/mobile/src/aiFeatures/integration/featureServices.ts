@@ -176,8 +176,11 @@ export function createAiFeatureServices(
     loadLocalData: privateLocalData,
     selectedAi: () => selectedAi('conversation-text'),
     selectedAiForImages: selectedAi,
-    selectedAiForReport: (signal: AbortSignal) =>
-      selectedAi({ kind: 'report', signal, basePurpose: 'conversation-text' }),
+    selectedAiForReport: (signal: AbortSignal, allowPendingContext?: boolean) =>
+      selectedAi(
+        { kind: 'report', signal, basePurpose: 'conversation-text' },
+        allowPendingContext,
+      ),
     registry,
     ragRunner: dependencies.ragRunner ?? defaultRagRunner,
     createOperationRunId: dependencies.createOperationRunId,

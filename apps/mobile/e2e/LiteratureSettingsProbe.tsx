@@ -7,7 +7,7 @@ export function LiteratureSettingsProbe({ onBack }: { onBack: () => void }) {
   return (
     <ProviderSelectionScreen
       presentation="settings-provider"
-      options={[createAppleSelectionOption('available')]}
+      options={[createAppleSelectionOption('available', 4096)]}
       requirements={{ inputTypes: ['text'] }}
       selectionStore={providerSelectionStore}
       onBack={onBack}

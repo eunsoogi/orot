@@ -35,12 +35,23 @@ export async function finishConversationWorkflow(
     // verdict when its original also fails the final transcript check.
     return input.outcome;
   }
-  if (history === 'rejected')
-    return {
-      status: 'failure',
-      kind: 'retrieval_failed',
-      discardUnverifiedDraft: true,
-    };
+  const outdated =
+    input.outcome.status === 'failure' &&
+    input.outcome.kind === 'stale_evidence';
+  if (history === 'rejected' || outdated) {
+    const cause = await input.evidenceRefusal?.cause();
+    if (history === 'rejected' || cause === 'unreadable')
+      return {
+        status: 'failure',
+        kind:
+          cause === 'changed'
+            ? 'stale_evidence'
+            : history === 'rejected' || input.reportIsCurrent
+              ? 'retrieval_failed'
+              : 'unavailable',
+        discardUnverifiedDraft: true,
+      };
+  }
   const continuation = input.generated.choose(input.outcome);
   input.observer?.onArtifactContinuation?.(continuation);
   const fallback = conversationFallbackOutcome(

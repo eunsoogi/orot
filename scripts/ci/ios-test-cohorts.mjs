@@ -43,7 +43,12 @@ const cohorts = {
     profiles: ['core'],
     suites: ['ui'],
     minutes: 20,
-    classes: ['RecordingExportUITests', 'TranscriptEvidenceUITests', 'EncounterReviewUITests'],
+    classes: [
+      'RecordingExportUITests',
+      'TranscriptEvidenceUITests',
+      'EncounterReviewUITests',
+      'PageActionDeletePlaceUITests',
+    ],
   },
   persistence: { profiles: ['core'], suites: ['shared-persistence'], minutes: 20 },
   'encounter-review-persistence': {

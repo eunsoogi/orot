@@ -114,7 +114,7 @@ test.each(['committed', 'write-failed'] as const)(
         WHEN NEW.local_outcome_json IS NOT NULL AND NEW.id <> '${committedVisitNeighbor.id}' BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END`);
       }
       store = createStore(storage);
-      const option = createAppleSelectionOption('available');
+      const option = createAppleSelectionOption('available', 4096);
       const generate = jest
         .fn()
         .mockResolvedValueOnce({

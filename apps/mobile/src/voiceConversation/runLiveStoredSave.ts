@@ -103,6 +103,7 @@ export async function runLiveStoredSave(input: {
   let prepared:
     Awaited<ReturnType<typeof prepareConversationMutation>> | undefined;
   let dispatched = false;
+  let committed = false;
   let original: string | undefined;
   try {
     if (!(await approval.reprove())) return settled('not_saved');
@@ -193,7 +194,9 @@ export async function runLiveStoredSave(input: {
             async execute(operation) {
               dispatched = true;
               try {
-                return await action.execute(operation);
+                const batch = await action.execute(operation);
+                committed = true;
+                return batch;
               } catch (error) {
                 if (error instanceof UnwrittenSaveError) dispatched = false;
                 throw error;
@@ -212,6 +215,9 @@ export async function runLiveStoredSave(input: {
     approval.dispose();
   }
   if (prepared && receipts.has(prepared.memorySaved())) return settled('saved');
+  // An interruption skips the final readback, but the writer returned only
+  // after its commit, so the original is stored.
+  if (committed && signal.aborted) return settled('saved');
   if (!dispatched || !original) return settled('not_saved');
   uncertain.add(original);
   return settled('unknown');

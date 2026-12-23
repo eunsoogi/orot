@@ -113,7 +113,8 @@ export function pauseBoundaryWrapper<TResult>(context: RuntimeContext<TResult>) 
         ))
       ) {
         stop(context, 'Prepared operation context is no longer current.', 'stale_evidence');
-        return completeState();
+        // Nothing is left to approve. A kept wait would send the graph back to this same step.
+        return { ...completeState(), awaitingAuthorization: undefined };
       }
       context.activeModelOperation =
         pending?.kind === 'model'
