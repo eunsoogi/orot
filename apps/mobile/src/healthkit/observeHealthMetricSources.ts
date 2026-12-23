@@ -1,8 +1,4 @@
-import { TimestampSchema } from '@orot/domain';
-import {
-  localQueryTimestampKey,
-  type HealthObservationMonthWindow,
-} from '@orot/storage';
+import type { HealthObservationMonthWindow } from '@orot/storage';
 import {
   sourceDeletionDetailsInDispatch,
   subscribeLocalDataClear,
@@ -10,7 +6,13 @@ import {
   type LocalSourceDeletionOrigin,
   type RemovedRowFacts,
 } from '../storage/localDataClearEvents';
-export { recordsChartImportScope } from './recordsObservationCommits';
+import {
+  recordsObservationCategory,
+  recordsObservationTime,
+  recordsObservationWindowMatch,
+} from './recordsObservationChanges';
+import { recordsChartImportScope } from './recordsObservationCommits';
+export { recordsChartImportScope };
 
 /** Observe durable source changes, not app foreground / screen appearance. */
 export function observeHealthMetricSources(input: {
@@ -45,53 +47,50 @@ export function observeHealthMetricSources(input: {
   };
 }
 
-const directCategory = new Map<string, string>([
-  ['heart_rate', 'heart_rate'],
-  ['resting_heart_rate', 'resting_heart_rate'],
-  ['walking_heart_rate_average', 'walking_heart_rate_average'],
-  ['step_count', 'steps'],
-  ['body_mass', 'body_mass'],
-  ['workout_duration', 'workouts'],
-  ['HKCategoryTypeIdentifierSleepAnalysis', 'sleep'],
-]);
-
 const datedHeartProjection = new Set([
   'heart_rate',
   'resting_heart_rate',
   'walking_heart_rate_average',
 ]);
 
-function chartClock(value: unknown) {
-  const parsed = TimestampSchema.safeParse(value);
-  if (!parsed.success || !Number.isFinite(Date.parse(parsed.data))) return;
-  return localQueryTimestampKey(parsed.data);
-}
-
 function knownOutside(
   row: RemovedRowFacts,
-  from: string | undefined,
-  to: string | undefined,
+  category: string,
+  window: HealthObservationMonthWindow,
+  projection: 'chart' | 'page',
 ) {
+  const sleep = category === 'sleep';
   if (
-    !from ||
-    !to ||
-    from > to ||
-    row.numeric !== true ||
-    row.observationKind !== 'measurement'
+    sleep
+      ? row.observationKind !== 'other'
+      : row.numeric !== true || row.observationKind !== 'measurement'
   )
     return false;
-  const effective = chartClock(row.effectiveAt);
+  const effective = recordsObservationTime(row.effectiveAt);
   const start =
-    row.startedAt === undefined ? effective : chartClock(row.startedAt);
-  const end = row.endedAt === undefined ? effective : chartClock(row.endedAt);
+    row.startedAt === undefined
+      ? effective
+      : recordsObservationTime(row.startedAt);
+  const end =
+    row.endedAt === undefined ? effective : recordsObservationTime(row.endedAt);
   if (!effective || !start || !end || start > effective || end < effective)
     return false;
-  if (
-    (row.startedAt === undefined && end > effective) ||
-    (row.endedAt === undefined && start < effective)
-  )
+  const from = recordsObservationTime(window.fromInclusive);
+  const to = recordsObservationTime(window.toInclusive);
+  if (!from || !to || from > to) return false;
+  // HealthKit maps the sample start to effectiveAt, not a second startedAt
+  // field. Its stored end is enough to prove the whole interval disjoint.
+  // An older explicit interval whose end is missing remains uncertain.
+  if (row.endedAt === undefined && start < effective) return false;
+  if (end < from || start > to) return true;
+  // Preserve the conservative chart withdrawal for intersecting pulse intervals.
+  if (projection === 'chart' && datedHeartProjection.has(category))
     return false;
-  return end < from || start > to;
+  return !recordsObservationWindowMatch(
+    category,
+    window,
+    projection,
+  )([effective, end]);
 }
 
 /** Exclude only attested recorded versions outside this inclusive SQL chart
@@ -99,9 +98,8 @@ function knownOutside(
 export function healthMetricSourceScope(
   category: string,
   window: HealthObservationMonthWindow,
+  projection: 'chart' | 'page' = 'chart',
 ) {
-  const from = chartClock(window.fromInclusive);
-  const to = chartClock(window.toInclusive);
   return (
     ids: ReadonlySet<string> | undefined,
     origin: LocalSourceDeletionOrigin,
@@ -109,21 +107,59 @@ export function healthMetricSourceScope(
     const details = sourceDeletionDetailsInDispatch();
     const facts = details?.records;
     if (!ids || !facts) return true;
-    const dated =
-      origin === 'healthkit' &&
-      details.healthKitRemovalOwner &&
-      datedHeartProjection.has(category);
+    const dated = origin === 'healthkit' && details.healthKitRemovalOwner;
     return [...ids].some(id => {
       const record = facts.get(id);
       if (!record) return true;
       return [record, ...(record.later ?? [])].some(entry => {
         if (entry.kind !== 'health_observation') return false;
-        const related = entry.concept && directCategory.get(entry.concept);
+        const related = recordsObservationCategory(entry.concept);
         if (!related) return true;
         return (
-          related === category && !(dated && knownOutside(entry, from, to))
+          related === category &&
+          !(dated && knownOutside(entry, category, window, projection))
         );
       });
     });
+  };
+}
+
+/** Keep category pages on the same owner/window receipt and coalescing rules
+ * as charts. Explicit/legacy withdrawals still invalidate all raw pages. */
+export function observeHealthCategoryPages<Category extends string>(input: {
+  scopes: ReadonlyMap<Category, ReturnType<typeof recordsChartImportScope>>;
+  window: HealthObservationMonthWindow;
+  owned: boolean;
+  invalidate: () => void;
+  refresh: (category: Category, clear?: boolean, read?: boolean) => void;
+}) {
+  const unsubscribeClear = subscribeLocalDataClear(input.invalidate);
+  const unsubscribeDeletion = subscribeLocalSourceDeletion((origin, ids) => {
+    if (
+      origin !== 'healthkit' ||
+      !sourceDeletionDetailsInDispatch()?.healthKitRemovalOwner ||
+      !input.owned
+    ) {
+      input.invalidate();
+      return;
+    }
+    for (const [category, scope] of input.scopes) {
+      if (!healthMetricSourceScope(category, input.window, 'page')(ids, origin))
+        continue;
+      const read = scope.withdraw(origin, () => input.refresh(category, true));
+      if (read !== null) input.refresh(category, true, read);
+    }
+  });
+  const stops = [...input.scopes].map(([category, scope]) =>
+    scope.subscribe(() => input.refresh(category)),
+  );
+  return () => {
+    unsubscribeClear();
+    unsubscribeDeletion();
+    for (const stop of stops) stop();
+    for (const scope of input.scopes.values()) {
+      scope.discard();
+      scope.bindRepository(undefined);
+    }
   };
 }
