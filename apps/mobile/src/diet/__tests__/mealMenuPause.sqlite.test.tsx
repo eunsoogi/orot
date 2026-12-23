@@ -82,6 +82,28 @@ describe.each(['background', 'lock'] as const)('%s', how => {
     },
   );
 
+  test('the same request cut off twice is sent after each return, the others once', async () => {
+    const held = await secondRequest();
+    const groups = [
+      [0, 1, 2],
+      [3, 4, 5],
+    ];
+    for (let cuts = 0; cuts < 2; cuts++) {
+      await f.leave(how);
+      await held.answer({ status: 'cancelled' });
+      f.expectOpen();
+      // Nothing is sent again while the person is away.
+      expect(held.sent()).toEqual(groups);
+      await f.comeBack();
+      groups.push([3, 4, 5]);
+      await sent(held, ...groups);
+    }
+    await held.answer(text('라면'));
+    await sent(held, ...groups, [6]);
+    await held.answer(text('없음'));
+    await ended(7, 2);
+  });
+
   test('a used-up limit is an answer and is not asked again', async () => {
     const held = await secondRequest();
     await f.leave(how);
