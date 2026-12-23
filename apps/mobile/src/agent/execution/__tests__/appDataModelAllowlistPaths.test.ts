@@ -157,8 +157,8 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
         const stream = allow
           ? jest
               .spyOn(appleFoundationModelsProvider, 'stream')
-              .mockImplementation(async function* (sent, options) {
-                const reply = await provider.generate(sent, options);
+              .mockImplementation(async function* (sent) {
+                const reply = await provider.generate(sent);
                 yield reply.ok
                   ? {
                       ok: true,

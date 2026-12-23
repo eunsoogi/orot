@@ -54,6 +54,7 @@ function measuredTopics(quantities: unknown, period: unknown) {
     const date = latestObservedCivilDay(period, latest);
     if (!date) return [{ label }];
     const value = visibleValue({ amount: latest.amount, unit });
+    if (!value) return [{ label }];
     // Pair a value with its day only when the fact check accepts that pair. A
     // bare count has no unit to prove, so naming its day would refuse the reply.
     const [proven] = latestObservedVisitDate(period, row, numericFacts);
