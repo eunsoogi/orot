@@ -105,6 +105,32 @@ test('Records deletes a closed older version of a day whose current version is g
     },
   ));
 
+test('Records deletes a closed older version and keeps the current version of its day', () =>
+  withRecords(
+    async database => {
+      // A rewritten row has no display receipt, so this version stays closed.
+      await database.execute(
+        "UPDATE symptom_summary_runs SET result_json = json_set(result_json, '$.modelId', 'synthetic-rewritten-model') WHERE id = ?",
+        [first],
+      );
+    },
+    async (ui, confirm, runs) => {
+      await ui.findByTestId(`generated-report-summary:${second}`);
+      expect(
+        ui.getByText(new RegExp(copy.unavailable.slice(0, 10), 'u')),
+      ).toBeTruthy();
+      expect(await runs()).toHaveLength(2);
+      await confirm(first);
+      await waitFor(() =>
+        expect(
+          ui.queryByTestId(`generated-report-summary:${first}`),
+        ).toBeNull(),
+      );
+      expect(ui.getByTestId(`generated-report-summary:${second}`)).toBeTruthy();
+      expect(await runs()).toMatchObject([{ id: second }]);
+    },
+  ));
+
 test('one confirmation in Records removes the day with its older versions', () =>
   withRecords(
     () => {},

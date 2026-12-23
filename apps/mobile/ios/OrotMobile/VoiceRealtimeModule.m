@@ -11,6 +11,8 @@ RCT_EXTERN_METHOD(revokeLiveResponsesGrant : (NSString *)grantID generation : (N
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(closeLiveCall : (NSString *)identifier resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(readLiveCallCaptions : (NSString *)identifier resolver : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(stopRealtimeCall : (NSString *)identifier resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(interruptRealtimeOutput : (NSString *)identifier resolver : (

@@ -13,9 +13,9 @@ export interface GeneratedReportRow {
   readonly kind: GeneratedReportKind;
   readonly createdAt: string;
   readonly unavailable: boolean;
-  /** An unavailable older Daily Summary whose day has no current version. It
-   * stays closed, but the person can delete it. */
-  readonly removedDayVersion?: true;
+  /** An unavailable older Daily Summary, whether or not its day has a current
+   * version. It stays closed, but the person can delete it. */
+  readonly closedOlderVersion?: true;
   /** Protected catalog revision only; never contains generated or source text. */
   readonly removalVersion?: string;
 }

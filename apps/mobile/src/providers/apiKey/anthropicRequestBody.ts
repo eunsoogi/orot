@@ -156,9 +156,13 @@ export function anthropicRequestBody(
     // https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
     ...(request.tools?.length
       ? {
-          tool_choice: {
-            type: request.toolChoice === 'none' ? 'none' : 'auto',
-          },
+          // The runtime runs one lookup per reply. Claude may otherwise request
+          // several at once. `none` has no such field.
+          // https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use
+          tool_choice:
+            request.toolChoice === 'none'
+              ? { type: 'none' }
+              : { type: 'auto', disable_parallel_tool_use: true },
         }
       : {}),
     ...anthropicResponseConfig(request.responseFormat),

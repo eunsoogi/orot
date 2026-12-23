@@ -7,6 +7,7 @@ import { createConversationSessionRetention } from '../../ragConversation/conver
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { conversationTreatmentOwnership } from '../../ragConversation/conversationTreatmentOwnership';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { setupHeardCallAnswers } from '../../storage/heardCallAnswerStore';
 import {
   saveSpokenStatement,
   type SpokenStatementSave,
@@ -20,6 +21,7 @@ export async function liveSpokenSaveCall(
   run: (
     call: LiveSaveCall & {
       readonly database: Database;
+      readonly storage: ReturnType<typeof createConversationArtifactStorage>;
       /** Every entry this database keeps of the user's words. */
       saved(): Promise<{ id: string; text: string }[]>;
       confirmation(text: string): Promise<void>;
@@ -28,12 +30,19 @@ export async function liveSpokenSaveCall(
       /** Every attempt to write, whether or not it committed. */
       readonly writes: SpokenStatementSave[];
       loseNextReceipt(): void;
+      /** Give the stored conversation a new version, as deleting it does. */
+      expireSession(): Promise<unknown>;
+      /** The same, and the open conversation also takes the new lease. */
+      renewLease(): Promise<unknown>;
     },
   ) => Promise<void>,
 ) {
   const fixture = await healthContextFixture();
   const { database } = fixture;
   const storage = createConversationArtifactStorage(database);
+  // The app's startup installs this before any call.
+  await storage.currentGeneration();
+  await database.transaction(setupHeardCallAnswers);
   const history = createManualHistoryRepository(database);
   mockDevice.keychain.clear();
   mockDevice.database = database;
@@ -45,15 +54,30 @@ export async function liveSpokenSaveCall(
   const writes: SpokenStatementSave[] = [];
   let loseReceipt = false;
   let activeId = 1;
+  let renewed = 0;
+  const lease = <T extends { id: string; version: number } | null>(held: T) =>
+    held && { ...held, version: held.version + renewed };
+  const expireSession = () =>
+    database.execute(
+      'UPDATE conversation_artifact_sessions SET version=version+1',
+    );
+  const leased = {
+    ...retention,
+    activeLease: (id: number) => lease(retention.activeLease(id)),
+    beginSession: async (id: number, signal: AbortSignal) =>
+      renewed
+        ? lease(retention.activeLease(id))
+        : retention.beginSession(id, signal),
+  };
   const snapshot = () => ({ activeId, sessions: [{ id: 1, messages: [] }] });
   type Options = Parameters<typeof conversationTreatmentOwnership>;
   const store = {
     getSnapshot: snapshot,
     photoDrafts: { get: () => ({ status: 'empty' }) },
-    savedReportLease: retention.activeLease,
+    savedReportLease: leased.activeLease,
     subscribe: () => () => {},
     treatment: conversationTreatmentOwnership(
-      { retention } as unknown as Options[0],
+      { retention: leased } as unknown as Options[0],
       snapshot as unknown as Options[1],
     ),
   } as unknown as ConversationSessions;
@@ -67,6 +91,7 @@ export async function liveSpokenSaveCall(
       {
         store,
         data: {
+          openConversationArtifactStorage: async () => storage,
           async saveSpokenStatement(input, signal) {
             writes.push(input);
             const id = await saveSpokenStatement(database, input, signal);
@@ -80,8 +105,14 @@ export async function liveSpokenSaveCall(
         run({
           ...call,
           database,
+          storage,
           saved,
           writes,
+          expireSession,
+          renewLease() {
+            renewed += 1;
+            return expireSession();
+          },
           loseNextReceipt() {
             loseReceipt = true;
           },

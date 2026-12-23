@@ -189,6 +189,7 @@ export const reviewedScreenObservers = {
   // Disarm stale Live decisions and protected tool work. No approval on return.
   'src/voiceConversation/LiveActionConfirmation.tsx': 'phase',
   'src/voiceConversation/liveCommonConversationStartup.ts': 'execution',
-  // Expire the pending write only. The call and displayed decision stay visible.
+  // An app switch expires a decided or unasked write only. The displayed decision
+  // stays usable, and a press after the return proves its target again.
   'src/voiceConversation/liveSaveConfirmation.ts': 'phase',
 };

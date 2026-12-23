@@ -217,7 +217,7 @@ test.each(['disease', 'disease-apple', 'disease-apple-assets-lost'] as const)(
       await conversations.deleteSession(
         cited?.sourceId === 'private-turn' ? 'other-session' : 'session',
       );
-      expect(await storage.read(saved!.id)).toBeNull();
+      expect(await storage.read(saved!.id)).toEqual(saved);
     } finally {
       jest.restoreAllMocks();
       connection.close();

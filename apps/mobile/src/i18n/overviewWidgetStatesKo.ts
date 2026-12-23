@@ -12,6 +12,10 @@ export const overviewWidgetStatesKo = {
     '다음 진료에 가져갈 질문을 만들고 있어요.',
   'overview.widget.visit.noSupportedTopic':
     '이번 기록에서 진료 때 물어볼 만한 질문을 찾지 못했어요.',
+  'overview.widget.visit.answerUnverified':
+    '만든 질문을 기록과 맞춰 확인하지 못해 표시하지 않았어요. 다시 시도해 주세요.',
+  'overview.widget.visit.recordsUnread':
+    '건강 기록을 읽지 못해 진료 질문을 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
   'overview.widget.visit.loading': '저장한 진료 질문을 확인하고 있어요.',
   'overview.widget.visit.error': '저장한 진료 질문을 불러오지 못했어요.',
   'overview.widget.visit.create': `${generatedMaterialTitles.visit_questions} 만들기`,
