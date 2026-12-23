@@ -83,13 +83,13 @@ enum ConversationHistoryUITestConditions {
                     }
                 })
                 let suffix = "\(largeText ? "maximum-text" : "default-text")-\(dark ? "dark" : "light")"
-                NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-new-session", label: "새 대화")
+                try startNewConversation(app)
                 let input = node(app, "rag-conversation-input")
                 ConversationComposerDockUITestConditions.assertReachable(input, in: app)
                 input.tap()
                 input.typeText(question)
                 app.buttons.matching(identifier: "rag-conversation-send").firstMatch.tap()
-                NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+                openHistory(app)
                 XCTAssertTrue(UITestConditions.exists(node(app, "conversation-history-screen")))
                 _ = try NavigationUITestConditions.navigationAction(app, "navigation-back")
                 // UIKit exposes the title as a child StaticText, not the container cell's label.
@@ -132,7 +132,7 @@ enum ConversationHistoryUITestConditions {
     }
 
     /// Checks that a Duo preview follows selection without exposing source actions; narrow phones keep the original return flow.
-    static func verifySelectedConversationPreview() {
+    static func verifySelectedConversationPreview() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "conversation-visual",
@@ -155,9 +155,9 @@ enum ConversationHistoryUITestConditions {
         }
 
         send(firstQuestion)
-        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-new-session", label: "새 대화")
+        try startNewConversation(app)
         send(secondQuestion)
-        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        openHistory(app)
         XCTAssertTrue(UITestConditions.exists(node(app, "conversation-history-screen")))
 
         let rows = app.descendants(matching: .any).matching(

@@ -45,19 +45,6 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
         return true
     }
 
-    /// The keyboard can move the real conversation header above its scroll viewport.
-    private func conversationAction(_ app: XCUIApplication, id: String, label: String) {
-        let target = UITestConditions.element(app, id)
-        if target.exists {
-            XCTAssertNotNil(FormUITestConditions.reveal(target, in: app, scrollID: "rag-conversation-history", towardTop: true))
-        }
-        let action = NavigationPageActionUITestConditions.pageAction(app, id: id, label: label)
-        XCTAssertTrue(action.exists && action.isHittable, app.debugDescription)
-        XCTAssertGreaterThanOrEqual(action.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(action.frame.height, 44)
-        action.tap()
-    }
-
     /// Background and restart use real iOS lifecycle transitions, without a real model.
     func testStreamSurvivesNavigationBackgroundAndRestoresAfterRestart() {
         let app = launch()
@@ -68,7 +55,7 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "retention-probe-other-tab")))
         app.buttons["retention-probe-tab"].tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic partial response"]))
-        conversationAction(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        ConversationHistoryUITestConditions.openHistory(app)
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "conversation-history-screen")))
         app.buttons["navigation-back"].tap()
         XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic partial response"]))
@@ -79,7 +66,7 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
         app.terminate()
         app.launch()
         observe(app, "dispatches:1 completions:0 previews:1 interrupted:1")
-        conversationAction(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        ConversationHistoryUITestConditions.openHistory(app)
         let row = UITestConditions.element(app, "conversation-history-session-2")
         XCTAssertTrue(UITestConditions.exists(row))
         row.tap()
@@ -90,16 +77,16 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
     }
 
     /// Completing while another session is visible must commit exactly one identity.
-    func testCompletionCommitsOnceWhileAnotherConversationIsVisible() {
+    func testCompletionCommitsOnceWhileAnotherConversationIsVisible() throws {
         let app = launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
         guard send(app) else { return }
         observe(app, "dispatches:1 completions:0 previews:1 interrupted:0")
-        conversationAction(app, id: "rag-conversation-new-session", label: "새 대화")
+        try ConversationHistoryUITestConditions.startNewConversation(app)
         app.buttons["retention-probe-release"].tap()
         observe(app, "dispatches:1 completions:1 previews:0 interrupted:0")
         XCTAssertFalse(app.staticTexts["Synthetic committed response"].exists)
-        conversationAction(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
+        ConversationHistoryUITestConditions.openHistory(app)
         let original = UITestConditions.element(app, "conversation-history-session-1")
         XCTAssertTrue(UITestConditions.exists(original))
         original.tap()

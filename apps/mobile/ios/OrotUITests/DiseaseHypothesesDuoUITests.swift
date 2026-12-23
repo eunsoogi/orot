@@ -9,9 +9,15 @@ final class DiseaseHypothesesDuoUITests: OrotFailFastTestCase {
 
     @MainActor
     func testDuoReflowPreservesSelectedEvidenceAndSummaryActions() throws {
+        UITestConditions.waitLimit = .seconds(90)
+        defer { UITestConditions.waitLimit = nil }
         let app = XCUIApplication()
+        let session = UUID().uuidString
+        XCUIDevice.shared.orientation = .portrait
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "summary-visual",
+            "-OROT_TEST_NAVIGATION_OBSERVATION", "YES",
+            "-OROT_TEST_ROTATION_GEOMETRY_SESSION", session,
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
         app.launch()
@@ -37,18 +43,9 @@ final class DiseaseHypothesesDuoUITests: OrotFailFastTestCase {
         UITestConditions.scrollTo(citation, in: app)
         XCTAssertEqual(citation.label, "원문 근거 열기 건강 기록 2026-10-20")
 
-        let previousFrame = app.frame
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let orientationChanged = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                let frame = app.frame
-                return !frame.isEmpty && frame.width > frame.height &&
-                    (abs(frame.width - previousFrame.width) > 0.5 ||
-                        abs(frame.height - previousFrame.height) > 0.5)
-            },
-            object: nil,
-        )
-        XCTAssertEqual(UITestConditions.wait(for: [orientationChanged]), .completed)
+        // A device orientation event alone can leave the Duo scene in portrait. The shared helper also requests
+        // the scene geometry and requires the native window size, its event, and the AX window to agree.
+        _ = try NavigationRotationUITestConditions.rotateObservedScene(app, session: session, landscape: true, scrollID: "summary-history-screen")
         NavigationUITestConditions.route(app, markers: ["summary-history-screen"])
         XCTAssertTrue(UITestConditions.exists(node(app, "summary-history-columns")))
         XCTAssertTrue(UITestConditions.exists(node(app, "summary-history-columns-primary")))

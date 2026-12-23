@@ -113,13 +113,13 @@ enum GeneratedRecordsRoutesUITestConditions {
         NavigationUITestConditions.route(app, markers: ["overview-title"])
     }
 
-    private static func tap(_ target: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) throws {
+    static func tap(_ target: XCUIElement, in app: XCUIApplication, towardTop: Bool = false) throws {
         _ = try XCTUnwrap(FormUITestConditions.reveal(target, in: app, scrollID: "navigation-route-scroll", towardTop: towardTop))
         XCTAssertTrue(target.isHittable && target.isEnabled)
         target.tap()
     }
 
-    private static func assertReadOnly(_ app: XCUIApplication) {
+    static func assertReadOnly(_ app: XCUIApplication) {
         for id in ["disease-hypotheses-generate", "next-visit-generate", "inference-disclosure-sheet"] {
             XCTAssertFalse(UITestConditions.element(app, id).exists, app.debugDescription)
         }
