@@ -27,6 +27,8 @@ jest.mock('../../chatGPTConsentIdentity', () => ({
   chatGPTCredentialMutation: { subscribe: jest.fn(), capture: jest.fn() },
   readChatGPTConsentCredential: jest.fn(),
 }));
+const apple = createAppleSelectionOption('available', 4096);
+const loadAppleOption = async () => apple;
 
 test('reopens the checked saved ChatGPT catalog without refreshing or selecting a different provider', async () => {
   const ownerID = 'synthetic-owner';
@@ -59,8 +61,6 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
     save: jest.fn(),
     clear: jest.fn(),
   };
-  const loadAppleOption = async () =>
-    createAppleSelectionOption('available', 4096);
   const files = new Map<string, { username: string; password: string }>();
   jest.mocked(getGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? '';
@@ -230,9 +230,7 @@ test('blocks catalog discovery during credential mutation and allows a stable le
           clear: jest.fn(),
         }}
         onBack={jest.fn()}
-        loadAppleOption={async () =>
-          createAppleSelectionOption('available', 4096)
-        }
+        loadAppleOption={loadAppleOption}
       />,
     );
     const refresh = () => screen.getByTestId('settings-provider-load-models');
