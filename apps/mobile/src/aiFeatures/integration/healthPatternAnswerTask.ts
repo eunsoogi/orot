@@ -82,6 +82,9 @@ export function healthPatternAnswerTask(
       required: ['presentation'],
     },
     providerDefaultReportOutput: true,
+    // The displayed comparison is complete before the model starts. A read that
+    // returned only a part, such as a ranked search, cannot make it incomplete.
+    allowPartialEvidence: true,
     nativeEvidenceProgress: 'until_unchanged',
     // The app already owns the exact comparison and its original source rows.
     // Its shared graph binds only this run's checked comparison and tool receipts.
