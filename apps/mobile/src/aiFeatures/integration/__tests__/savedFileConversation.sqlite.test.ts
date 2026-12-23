@@ -11,6 +11,7 @@ import {
   launchFileConversation as launch,
   storedRows,
   visibleRows as visible,
+  type FileConversation,
 } from '../testSupport/savedFileConversationFixture';
 import { syntheticFiles } from '../testSupport/selectedFileTurnFixture';
 import {
@@ -41,7 +42,7 @@ test.each(cases)(
       ]);
       expect(first.session().error).toBe('');
       const { title } = first.session();
-      // Until the app is closed, the source still opens on the file's text.
+      // While the conversation stays loaded, the source opens on the file's text.
       const opened = localFileCitationFor(first.shown().at(-1)!);
       await expect(opened?.open(live(), () => true)).resolves.toEqual(
         syntheticFiles[file].sections,
@@ -156,6 +157,23 @@ test('Stop after the answer was saved keeps the saved turn on screen', () =>
       });
     await app.ask('txt');
     expect(app.storage.append).toHaveBeenCalledTimes(1);
+    expect(visible(app)).toEqual([
+      { role: 'user', content: question },
+      { role: 'assistant', content: answer },
+    ]);
+    expect(app.session()).toMatchObject({ busy: false, draft: '' });
+    app.store.dispose();
+  }));
+
+test('Stop between the finished save and the shown answer keeps the saved turn', () =>
+  withMigratedDatabase(async ({ database }) => {
+    const stop = jest.fn(() => app.store.cancel(app.session().id));
+    const app: FileConversation = await launch('on-device', database, {
+      onOutcome: stop,
+    });
+    await app.ask('txt');
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(await storedRows(database)).toContain(claim);
     expect(visible(app)).toEqual([
       { role: 'user', content: question },
       { role: 'assistant', content: answer },

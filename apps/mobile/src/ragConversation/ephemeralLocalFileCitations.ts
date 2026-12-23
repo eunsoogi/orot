@@ -96,6 +96,11 @@ export function moveLocalFileCitation(outcome: object, reply: Reply) {
   );
 }
 
+/** Whether the text of this exact file is still in memory. */
+export function opensLocalFileText(file: ConversationAttachedFile) {
+  return visible.has(file);
+}
+
 /** A saved reply keeps its source after the file's text is gone. It opens with
  * nothing to show, for every model. */
 function savedFileCitation(file: ConversationAttachedFile) {

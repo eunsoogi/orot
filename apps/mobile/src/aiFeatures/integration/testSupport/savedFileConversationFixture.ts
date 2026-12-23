@@ -1,6 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
 import { currentConversationMessages } from '../../../ragConversation/currentConversationMessages';
+import type { ConversationSessionOptions } from '../../../ragConversation/conversationSessionTypes';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
@@ -40,14 +41,15 @@ export async function launchFileConversation(
         data,
       }),
   };
+  let options: ConversationSessionOptions = {};
   const turn = selectedFileTurn(kind, data, {
     ...hooks,
     sessionOptions: selected =>
-      createConversationSessionOptions({
+      (options = createConversationSessionOptions({
         loadLocalData: async () => data,
         registry,
         selectedAi: async () => selected,
-      }),
+      })),
   });
   turn.allow();
   await turn.store.synchronizeModel();
@@ -58,6 +60,8 @@ export async function launchFileConversation(
   return {
     ...turn,
     storage,
+    /** The app's own session options, for a second store over this launch. */
+    options,
     session,
     /** What the transcript shows, saved rows first. */
     shown: () =>

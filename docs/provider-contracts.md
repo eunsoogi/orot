@@ -290,10 +290,15 @@ what is sent. Where the model runs is not consulted.
   retry entry. Its request row is written together with the answer.
 - A later question sends the saved question and answer as history through the
   same consent check as any other saved turn. It never sends the file again.
-- After the conversation is loaded again, the file stays listed as the source
-  under its name, and opening it says that its text cannot be shown.
+- While the person stays in the conversation, the source opens on the extracted
+  text, also when the saved rows are read again after a deletion, a failed
+  deletion or Undo. `conversationLoadedFiles.ts` holds that link in memory only.
+- After the person leaves the conversation and it is loaded again, or the app
+  starts again, the file stays listed as the source under its name, and opening
+  it says that its text cannot be shown.
 - `savedFileConversation.sqlite.test.ts` and `savedFileHistory.sqlite.test.ts` check
   what is saved, reopened, sent as history and deleted with each kind of model.
+  `savedFileScreen.sqlite.test.tsx` checks the source on the mounted screen.
 
 ### Tools in photo turns
 

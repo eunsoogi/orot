@@ -63,6 +63,8 @@ export function selectedFileTurn(
     /** Overrides where the model runs, without changing what it declares. */
     remoteProcessing?: boolean;
     retention?: ConversationSessionOptions['retention'];
+    /** Runs when the answer is final and saved, before the store shows it. */
+    onOutcome?: () => void;
     /** The app's own session options, bound to the model of this turn. */
     sessionOptions?: (
       selected: Extract<SelectedAiResolution, { status: 'ready' }>,
@@ -210,12 +212,13 @@ export function selectedFileTurn(
       file: SyntheticFile,
       question = 'How many items are in the note?',
       sections?: 'none',
+      target = store,
     ) {
       const receipt = stage(file, sections);
-      const { activeId } = store.getSnapshot();
-      store.setDraft(activeId, question);
+      const { activeId } = target.getSnapshot();
+      target.setDraft(activeId, question);
       return dispatchConversationFileSend({
-        store,
+        store: target,
         id: activeId,
         receipt,
         draftKey: 'draft',
@@ -223,8 +226,7 @@ export function selectedFileTurn(
         signal: new AbortController().signal,
         isCurrent: () => true,
         onConsumed,
-        send: (text, previous, signal, observer) =>
-          service(text, previous, signal, observer),
+        send: (...args) => service(...args).finally(hooks.onOutcome),
         ports: {
           grant,
           authorization: async () => ({

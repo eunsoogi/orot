@@ -1,4 +1,4 @@
-import { conversationSessionErrorState } from './conversationSessionErrorState';
+import { createConversationLoadedFiles } from './conversationLoadedFiles';
 import { invalidateTasks } from './invalidateConversationTaskRefresh';
 import { conversationPhotoSurface } from './conversationPhotoSurface';
 import { prepareConversationSend } from './conversationSendPreflight';
@@ -34,6 +34,7 @@ export function createConversationSessions(
   const { owner, empty } = createConversationSessionSeed();
   let bindSender: S.BindConversationSender = sender => sender;
   let beforeSend: Parameters<typeof conversationDispatch>[0]['beforeSend'];
+  const files = createConversationLoadedFiles();
   let snapshot = initialConversationSnapshot(empty());
   const listeners = createConversationListeners();
   let disposed = false;
@@ -49,7 +50,7 @@ export function createConversationSessions(
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
     const opened = next.activeId !== snapshot.activeId;
-    snapshot = next;
+    snapshot = files.keep(next);
     if (opened && !disposed) listed?.open(next.activeId);
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();
@@ -60,7 +61,7 @@ export function createConversationSessions(
     stream = false,
   ) => {
     if (disposed) return;
-    snapshot = conversationSessionErrorState.update(snapshot, id, change);
+    snapshot = files.update(snapshot, id, change);
     if (stream) listeners.emitStream();
     else listeners.emit();
   };
@@ -138,6 +139,7 @@ export function createConversationSessions(
     requests.dispose();
     restoration.dispose();
     options.retention?.invalidate();
+    removal.invalidate();
   }
   const store = {
     ...conversationRecoveryActions({
@@ -220,7 +222,6 @@ export function createConversationSessions(
       if (disposed) return;
       photoSurface.clear();
       disposeRequestOwnership();
-      removal.invalidate();
       apply(initialConversationSnapshot(empty()));
     },
     dispose() {
@@ -228,7 +229,6 @@ export function createConversationSessions(
       disposed = true;
       listeners.dispose();
       disposeRequestOwnership();
-      removal.invalidate();
     },
     ...dispatch,
     treatment: conversationTreatmentOwnership(options, () =>
