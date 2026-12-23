@@ -42,7 +42,13 @@ enum OverviewCardTouchPoint {
         if let card = node.children.first(where: { $0.identifier == identifier }) {
             return (node, card)
         }
-        return node.children.lazy.compactMap { tileAndCard(identifier, in: $0) }.first
+        // A lazy `compactMap` runs its closure twice for the first match, which doubles the work at every level.
+        for child in node.children {
+            if let found = tileAndCard(identifier, in: child) {
+                return found
+            }
+        }
+        return nil
     }
 
     private static func descendants(of node: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {

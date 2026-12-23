@@ -63,7 +63,9 @@ func tree(_ recorded: String) -> Node {
   return root
 }
 func find(_ id: String, in node: any XCUIElementSnapshot) -> (any XCUIElementSnapshot)? {
-  node.identifier == id ? node : node.children.lazy.compactMap { find(id, in: $0) }.first
+  if node.identifier == id { return node }
+  for child in node.children { if let found = find(id, in: child) { return found } }
+  return nil
 }
 func expect<T: Equatable>(_ actual: T, _ expected: T, _ message: String) {
   if actual != expected { fatalError("\(message): \(actual) is not \(expected)") }
@@ -123,6 +125,13 @@ func expect<T: Equatable>(_ actual: T, _ expected: T, _ message: String) {
         .map { "\($0.reading.identifier) \(Int($0.point.x)) \(Int($0.point.y))" } ?? "covered"
     }
     expect(touch(recordedGripless), "walking-title 85 659", "a card without a grip is held on its body")
+    // Real screens nest a card far deeper than the recorded lines; a search that doubles per level never returns here.
+    let depth = 40, wrappers = (0..<depth).map { "\($0) Other - 0 0 402 874" }
+    let nested = recordedGripless.split(separator: "\n").map { line -> String in
+      let part = line.split(separator: " ", maxSplits: 1)
+      return "\(Int(part[0])! + depth) \(part[1])"
+    }
+    expect(touch((wrappers + nested).joined(separator: "\n")), "walking-title 85 659", "a deeply nested card is found in time")
     let lane = CGRect(x: 62, y: 0, width: 750, height: 228)
     let point = OverviewCardTouchPoint.bodyPoint(of: find(heart, in: screen)!.frame, in: lane)!
     expect("\(Int(point.x)) \(Int(point.y)) \(assistant.contains(point))", "505 154 false", "a card with a grip is held beside the assistant")
