@@ -35,6 +35,7 @@ final class NavigationGlassSurfaceView: UIView {
             }
         }
     }
+
     @objc var pageMetricsRequest: NSDictionary = [:] {
         didSet { setNeedsLayout() }
     }

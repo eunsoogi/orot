@@ -93,7 +93,8 @@ final class NavigationWindowRailHost: UIView {
         guard ownerIsVisible else { return nil }
         let hit = super.hitTest(point, with: event)
         if let hit, let manager = owner as? NavigationGlassSurfaceView,
-           !manager.shortRail.isHidden, hit === manager.shortRail || hit.isDescendant(of: manager.shortRail) {
+           !manager.shortRail.isHidden, hit === manager.shortRail || hit.isDescendant(of: manager.shortRail)
+        {
             return hit
         }
         return hit is UIControl ? hit : nil

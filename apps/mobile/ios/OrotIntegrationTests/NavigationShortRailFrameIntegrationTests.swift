@@ -2,10 +2,10 @@
 import UIKit
 import XCTest
 
-// Keep the existing XCTest class so selected integration identifiers remain stable.
+/// Keep the existing XCTest class so selected integration identifiers remain stable.
 extension NavigationRailFrameIntegrationTests {
     @MainActor
-    func testShortRailUsesEachEntireDirectButtonInTheOwnedWindowClip() async throws {
+    func testShortRailUsesEachEntireDirectButtonInTheOwnedWindowClip() throws {
         let scene = try foregroundScene()
         let window = makeSceneWindow(in: scene, frame: CGRect(x: 0, y: 0, width: 951, height: 669))
         let controller = UIViewController()
@@ -56,7 +56,9 @@ extension NavigationRailFrameIntegrationTests {
         XCTAssertTrue(window.hitTest(CGPoint(x: clip.midX, y: clip.midY), with: nil) === add)
         var invocations: [String] = []
         surface.onAction = { event in
-            if let id = event?["id"] as? String { invocations.append(id) }
+            if let id = event?["id"] as? String {
+                invocations.append(id)
+            }
         }
         remove.sendActions(for: .touchUpInside)
         XCTAssertTrue(invocations.isEmpty)
@@ -90,7 +92,7 @@ extension NavigationRailFrameIntegrationTests {
     }
 
     @MainActor
-    func testShortRailReportsActualPortalFitBeforeItCanReplaceTheEscape() async throws {
+    func testShortRailReportsActualPortalFitBeforeItCanReplaceTheEscape() throws {
         let scene = try foregroundScene()
         let window = makeSceneWindow(in: scene, frame: CGRect(x: 0, y: 0, width: 951, height: 669))
         let controller = UIViewController()
@@ -116,10 +118,14 @@ extension NavigationRailFrameIntegrationTests {
         var receipts: [[AnyHashable: Any]] = []
         var invocations: [String] = []
         surface.onShortRailMount = { event in
-            if let event { receipts.append(event) }
+            if let event {
+                receipts.append(event)
+            }
         }
         surface.onAction = { event in
-            if let id = event?["id"] as? String { invocations.append(id) }
+            if let id = event?["id"] as? String {
+                invocations.append(id)
+            }
         }
         func grant(_ granted: Bool) {
             surface.shortRailMountRequest = [

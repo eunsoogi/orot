@@ -37,6 +37,10 @@ export const swiftSuiteExtensions = new Map([
     'OrotIntegrationTests/WindowPresentationAnchorIntegrationTestSupport.swift',
     'WindowPresentationAnchorIntegrationTests',
   ],
+  [
+    'OrotIntegrationTests/NavigationShortRailFrameIntegrationTests.swift',
+    'NavigationRailFrameIntegrationTests',
+  ],
   ['OrotUITests/OverviewComposerHistoryUITests.swift', 'ConversationHistoryDuoUITests'],
   ['OrotUITests/ConversationPendingPhotoUITests.swift', 'ConversationSentPhotoRestoreUITests'],
   ['OrotUITests/SavedDocumentCatalogReadingUITests.swift', 'SavedDocumentNavigationUITests'],

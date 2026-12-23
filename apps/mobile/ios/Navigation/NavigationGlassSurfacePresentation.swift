@@ -16,9 +16,8 @@ extension NavigationGlassSurfaceView {
     /// Native fit and React grant are distinct. Recovery must not expose a
     /// UIKit rail while its independently measured escape still owns the action.
     func layoutMeasuredShortRail(in host: UIView?) {
-        let installed: Bool
-        if let plan = scrollRailPlan, let host, let window, let dispatch = actionDispatcher {
-            installed = shortRail.install(
+        let installed: Bool = if let plan = scrollRailPlan, let host, let window, let dispatch = actionDispatcher {
+            shortRail.install(
                 plan,
                 side: layoutMode,
                 window: window,
@@ -27,7 +26,7 @@ extension NavigationGlassSurfaceView {
                 dispatch: dispatch,
             )
         } else {
-            installed = false
+            false
         }
         let granted = shortRailMountRequest.map {
             ($0["plan"] as? String) == (scrollRailPlan?["identity"] as? String) &&
@@ -94,7 +93,9 @@ extension NavigationGlassSurfaceView {
         }
         let showsContextualBack = hasRootTabs && backAction != nil
         let ownsShortRun = usesRightRail && scrollRailPlan != nil
-        if !ownsShortRun { shortRail.removeFromSuperview() }
+        if !ownsShortRun {
+            shortRail.removeFromSuperview()
+        }
         rootBar.isHidden = ownsShortRun || !hasRootTabs
         innerActions.isHidden = ownsShortRun || (!showsContextualBack && rootBar.isHidden == false)
         if showsContextualBack {

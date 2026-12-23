@@ -18,7 +18,9 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
     }
 
     @available(*, unavailable)
-    required init?(coder _: NSCoder) { fatalError("Navigation rail is programmatic") }
+    required init?(coder _: NSCoder) {
+        fatalError("Navigation rail is programmatic")
+    }
 
     func install(
         _ plan: NSDictionary,
@@ -26,7 +28,7 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
         window: UIWindow,
         host: UIView,
         actions: [NavigationActionDescriptor],
-        dispatch: @escaping (String, UIButton) -> Void
+        dispatch: @escaping (String, UIButton) -> Void,
     ) -> Bool {
         guard side == plan["side"] as? String,
               let identity = plan["identity"] as? String,
@@ -38,7 +40,7 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
               let ids = plan["pages"] as? [[String]], !ids.isEmpty,
               ids.allSatisfy({ !$0.isEmpty })
         else { return false }
-        let keys = ids.flatMap { $0 }
+        let keys = ids.flatMap(\.self)
         guard Set(keys).count == keys.count,
               Set(keys) == Set(actions.map(\.id)) else { return false }
         let raw = CGRect(x: x, y: y, width: width, height: height)
@@ -53,7 +55,9 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
             guard entries.count == page.count, required <= target.height else { return false }
             descriptors.append(entries)
         }
-        if superview !== host { host.addSubview(self) }
+        if superview !== host {
+            host.addSubview(self)
+        }
         let previousID = pages.firstIndex { $0.contains { button in button.frame.height > 0 && self.owns(button) } }
             .flatMap { pages[$0].first?.accessibilityIdentifier }
         let rebuild = planID != identity || actionCache != actions || frame.size != target.size
@@ -67,7 +71,7 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
         pages = []
         for (index, entries) in descriptors.enumerated() {
             let page = UIView(frame: CGRect(x: 0, y: CGFloat(index) * target.height,
-                                              width: target.width, height: target.height))
+                                            width: target.width, height: target.height))
             addSubview(page)
             pageViews.append(page)
             var next: CGFloat = 0
@@ -78,7 +82,7 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
                 NavigationGlassButton.setUsesRightRail(true, for: item, button: button)
                 NavigationGlassButton.setHeight(target.height, for: item, button: button, usesRightRail: true, railAperture: target.height)
                 button.frame = CGRect(x: 0, y: next, width: target.width, height: itemHeight)
-                if item.rootTab && item.selected {
+                if item.rootTab, item.selected {
                     let indicator = NavigationSelectionGlass()
                     page.addSubview(indicator)
                     indicator.move(to: button.frame.insetBy(dx: 2, dy: 2), animated: false, vertical: true)
@@ -103,7 +107,9 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
             && bounds.contains(button.convert(button.bounds, to: self))
     }
 
-    func scrollViewDidScroll(_ scrollView: UIScrollView) { updateExposure() }
+    func scrollViewDidScroll(_: UIScrollView) {
+        updateExposure()
+    }
 
     private func updateExposure() {
         for (index, page) in pageViews.enumerated() {
