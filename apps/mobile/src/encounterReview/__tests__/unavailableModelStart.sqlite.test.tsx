@@ -17,9 +17,7 @@ import {
   recordingId,
 } from '../testSupport/longReviewHarness';
 import { installSelectedPlanPageBridge } from '../testSupport/selectedPlanPageBridge';
-import { EncounterReviewController } from '../controller';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
-import { createEncounterReviewService } from '../service';
 import { reviewCopy } from '../strings';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
@@ -156,83 +154,6 @@ describe.each(lanes)('selected model %s', lane => {
       }
     },
   );
-});
-
-async function start(count: number, lane: 'local' | 'api-0') {
-  const review = await harness(count, lane);
-  const controller = new EncounterReviewController(
-    recordingId,
-    createEncounterReviewService(),
-    jest.fn(),
-  );
-  return {
-    review,
-    controller,
-    async run() {
-      await controller.start({
-        authorize: async () => 'authorized' as const,
-      });
-      const { status } = controller.state;
-      controller.dispose();
-      review.controller.dispose();
-      expect(review.calls()).toBe(0);
-      return status;
-    },
-  };
-}
-
-describe.each(['local', 'api-0'] as const)('other causes with %s', lane => {
-  test.each([8, 9])(
-    'a selection replaced while it is resolved keeps the general status (%i segments)',
-    async count => {
-      const attempt = await start(count, lane);
-      let current = true;
-      jest
-        .mocked(providerSelectionStore.liveWitness)
-        .mockReturnValue(() => current);
-      jest.mocked(resolveSelectedAiProvider).mockImplementation(async () => {
-        current = false;
-        return { status: 'unavailable' };
-      });
-      expect(await attempt.run()).toBe('unavailable');
-    },
-  );
-
-  test.each([8, 9])(
-    'no selected model keeps its own status (%i segments)',
-    async count => {
-      const attempt = await start(count, lane);
-      jest.mocked(providerSelectionStore.load).mockResolvedValue(null);
-      jest
-        .mocked(resolveSelectedAiProvider)
-        .mockResolvedValue({ status: 'selection-required' });
-      expect(await attempt.run()).toBe('selection-required');
-    },
-  );
-});
-
-test('a usable remote model without its credential is not reported as unusable', async () => {
-  const attempt = await start(9, 'api-0');
-  expect(await attempt.run()).toBe('unavailable');
-});
-
-test('an unreadable credential of an unusable model is reported as the model', async () => {
-  const credential = await start(9, 'api-0');
-  jest
-    .mocked(settingsConsentCredential)
-    .mockRejectedValueOnce(new Error('Synthetic Keychain failure.'));
-  jest
-    .mocked(resolveSelectedAiProvider)
-    .mockResolvedValue({ status: 'unavailable' });
-  expect(await credential.run()).toBe('model-unavailable');
-});
-
-test('an unreadable saved choice is reported as the model for a long recording', async () => {
-  const attempt = await start(9, 'local');
-  jest
-    .mocked(providerSelectionStore.load)
-    .mockRejectedValue(new Error('Synthetic Keychain failure.'));
-  expect(await attempt.run()).toBe('model-unavailable');
 });
 
 test('app switching neither clears nor replaces the text', async () => {

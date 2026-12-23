@@ -27,7 +27,10 @@ import {
 import type { EncounterReviewService, ReviewResult } from './controller';
 import type { ReviewDiagnostics, ReviewDiagnosticAttempt } from './diagnostics';
 import { createEncounterStartDiagnostics } from './startDiagnostics';
-import { createEncounterStartAdmission } from './startAdmission';
+import {
+  createEncounterStartAdmission,
+  unresolvedModelResult,
+} from './startAdmission';
 import { runEncounterOperation } from './encounterOperation';
 import {
   openEncounterReviewSessions,
@@ -181,15 +184,9 @@ export function createEncounterReviewService(
       diagnostics?.stage('provider_selection');
       const selected = await resolveSelected();
       if (selected.status !== 'ready') {
-        if (selected.status === 'selection-required')
-          return { status: 'selection-required' };
-        diagnostics?.unavailable('provider_selection');
-        // A selection replaced during this Start says nothing about the model
-        // that is selected now, so it keeps the general status.
-        return {
-          status:
-            startSelection?.() === false ? 'unavailable' : 'model-unavailable',
-        };
+        if (selected.status !== 'selection-required')
+          diagnostics?.unavailable('provider_selection');
+        return unresolvedModelResult(selected, startSelection);
       }
       if (signal.aborted) return { status: 'cancelled' };
       const admission = createEncounterStartAdmission(selected, consent, stock);

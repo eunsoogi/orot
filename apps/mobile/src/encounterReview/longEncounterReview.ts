@@ -3,10 +3,8 @@ import * as remoteReview from './remoteLongEncounterAdmission';
 import {
   encounterCanonical,
   validateEncounterApproval,
-} from '@orot/agent-runtime';
-import type {
-  EncounterApproval,
-  ExecutionConsentPort,
+  type EncounterApproval,
+  type ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
 import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
@@ -19,6 +17,7 @@ import { readLongTranscriptReview } from '../agent/encounter/longTranscriptRevie
 import type { ReviewResult } from './controller';
 import { prepareLocalEncounterExtraction } from './localEncounterPageExtraction';
 import { watchEncounterOperation } from './encounterOperation';
+import { unresolvedModelResult } from './startAdmission';
 import { prepareLongEncounterPending } from './prepareLongEncounterPending';
 import { beginAppleTranscriptRevision } from './appleTranscriptNative';
 import {
@@ -45,8 +44,7 @@ export function createLongEncounterReview(
       const { lifetime, selectionCurrent, progress } = start;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent?.()) return { status: 'unavailable' };
-      // The resolver of a short review reports an unreadable saved choice as a
-      // model that cannot be used; a long review gives the same answer.
+      // As in a short review, an unreadable saved choice is an unusable model.
       const choice = await providerSelectionStore.load().catch(() => undefined);
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
@@ -69,12 +67,10 @@ export function createLongEncounterReview(
       const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
-      // The same answer for every selected model that cannot be used, wherever
-      // it runs. An unknown selection is not a length problem either.
-      if (remote === 'model-unavailable' || selected?.status === 'unavailable')
-        return { status: 'model-unavailable' };
+      // An unknown selection is not a length problem and must not report one.
+      if (remote === 'model-unavailable') return { status: remote };
       if (selected && selected.status !== 'ready')
-        return { status: selected.status };
+        return unresolvedModelResult(selected);
       const witness = remote ?? selected?.onDeviceSelectionWitness;
       const current = () => selectionCurrent() && witness?.isCurrent() === true;
       if (
