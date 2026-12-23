@@ -20,7 +20,7 @@ export function designHealthObservations(
       endDate: timestamp,
       sourceIdentifier: 'synthetic-design-fixture',
       // One reading names no app, as saved records may, so its spoken label stays short.
-      ...(index === 1 ? {} : { sourceName: '디자인 검증용 데이터' }),
+      sourceName: index === 1 ? '' : '디자인 검증용 데이터',
     };
     return mapBloodPressureCorrelation(
       {
