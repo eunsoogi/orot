@@ -124,7 +124,7 @@ extension RealtimeVoiceCall {
         // A suspended owner needs the existing socket for mute and unmute controls.
         // Tool execution and result handoff still require active audio and the exact challenge.
         if managedResponses?.isSuspendedForMute == true {
-            return foreground()
+            return foreground() || keepsMutedConnection()
         }
         return ready && !paused && token != nil && managedExecutionAllowed()
     }

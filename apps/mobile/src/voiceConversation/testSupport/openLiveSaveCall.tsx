@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import {
   act,
   fireEvent,
@@ -40,6 +41,8 @@ export interface LiveSaveCall {
   transition: ReturnType<typeof mockOwnedToolVisibility>['transition'];
   /** The device locks and its protected data closes. */
   lock(): void;
+  /** The conversation renders again, as any change around the call makes it. */
+  rerender(): Promise<void>;
 }
 
 /** Start a call on the shipping entry, port, native wrapper and on-screen
@@ -82,18 +85,20 @@ export async function openLiveSaveCall(
   const resolveSelectedAi = jest.fn();
   try {
     await audio.seed({ audio: true, tool: false, wrongRecipient: false });
-    const view = await render(
-      <SettingsConsentReadServicesContext.Provider
-        value={{
-          resolveOwner: async () => ({
-            slot: 'voice',
-            domain: 'model',
-            identity: audio.identity,
-            isCurrent: () => true,
-          }),
-          readGrant: audio.repo.read,
-        }}
-      >
+    const services: ComponentProps<
+      typeof SettingsConsentReadServicesContext.Provider
+    >['value'] = {
+      resolveOwner: async () => ({
+        slot: 'voice',
+        domain: 'model',
+        identity: audio.identity,
+        isCurrent: () => true,
+      }),
+      readGrant: audio.repo.read,
+    };
+    // A new element each time; React skips one it has already rendered.
+    const entry = () => (
+      <SettingsConsentReadServicesContext.Provider value={services}>
         <LiveEntryWithStockVisibility
           sessionId={1}
           selectionRevision={1}
@@ -103,8 +108,9 @@ export async function openLiveSaveCall(
           resolveSelectedAi={resolveSelectedAi}
           onSend={onSend}
         />
-      </SettingsConsentReadServicesContext.Provider>,
+      </SettingsConsentReadServicesContext.Provider>
     );
+    const view = await render(entry());
     try {
       await fireEvent.press(screen.getByTestId('conversation-voice-control'));
       await waitFor(() => expect(native.openLiveCall).toHaveBeenCalledTimes(1));
@@ -153,6 +159,9 @@ export async function openLiveSaveCall(
           ),
         transition: visibility.transition,
         lock: visibility.lock,
+        async rerender() {
+          await view.rerender(entry());
+        },
       });
       // A save on a call never becomes a typed request.
       expect(onSend).not.toHaveBeenCalled();

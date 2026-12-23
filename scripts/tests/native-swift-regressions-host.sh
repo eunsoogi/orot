@@ -195,7 +195,7 @@ for calls in ParallelCalls Interrupt; do
     -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
     "${live_call_sources[@]}" "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
-    "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,"$calls"*}.swift -o "$orot_host_root/live-voice-calls"
+    "$repository_root"/scripts/tests/LiveVoice{CallHost,"$calls"}*.swift -o "$orot_host_root/live-voice-calls"
   "$orot_host_root/live-voice-calls"
 done
 
