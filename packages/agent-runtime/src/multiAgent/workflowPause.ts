@@ -53,8 +53,9 @@ export class MultiAgentPauseController {
     };
   }
 
-  /** Never clear an uncertain pending operation just to make a checkpoint resumable. */
-  boundary<TResult>(state: WorkflowState, context: RuntimeContext<TResult>): void {
+  /** Never clear an uncertain pending operation just to make a checkpoint resumable.
+   * True only when the graph stops here with a checkpoint that a later run can continue. */
+  boundary<TResult>(state: WorkflowState, context: RuntimeContext<TResult>): boolean {
     // Continue only as far as the next protected model authorization boundary; the
     // plain post-tool checkpoint cannot carry the exact private tool-message pair.
     if (
@@ -65,11 +66,12 @@ export class MultiAgentPauseController {
       context.nativeToolMessages?.length
     ) {
       this.deferredNativeToolDrain = true;
-      return;
+      return false;
     }
-    if (this.requested && context.options.checkpointer && resumeState(state, context.options)) {
-      this.control.requestDrain('background-pause');
-    }
+    if (!this.requested || !context.options.checkpointer || !resumeState(state, context.options))
+      return false;
+    this.control.requestDrain('background-pause');
+    return true;
   }
 }
 
@@ -142,7 +144,13 @@ export function pauseBoundaryWrapper<TResult>(context: RuntimeContext<TResult>) 
       } finally {
         context.activeModelOperation = undefined;
       }
-      context.pause?.boundary({ ...state, ...update }, context);
+      const drains = context.pause?.boundary({ ...state, ...update }, context);
+      if (update.awaitingAuthorization && !drains) {
+        // The pause stays requested, so running this step again would interrupt it again at once,
+        // without a limit. Its wait edge is only for a drained graph that a later run continues.
+        stop(context, 'The interrupted decision cannot be saved for later.', 'unavailable');
+        return { ...update, ...completeState(), awaitingAuthorization: undefined };
+      }
       return update;
     };
 }
