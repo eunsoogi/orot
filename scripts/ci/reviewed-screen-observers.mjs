@@ -119,6 +119,8 @@ export const reviewedScreenObservers = {
   'src/diet/useDietDay.ts': 'pending',
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.
   'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
+  // Repeats a photo store that a lock broke, after the unlock; it has no display.
+  'ios/OrotMobile/MealPhotoLockWait.swift': 'lock lock scene',
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
   'src/diet/useRecentDietDays.ts': 'memory',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',

@@ -35,7 +35,7 @@ for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPerio
   ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests \
+for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests MealPhotoLockWaitTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
   ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests; do
@@ -49,7 +49,6 @@ done
 for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
-cp "$repository_root/scripts/tests/MealPhotoLockWaitTests.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
 // swift-tools-version: 5.9
 import PackageDescription
