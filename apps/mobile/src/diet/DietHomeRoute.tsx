@@ -193,7 +193,7 @@ export function DietHomeRoute({
         <DietUndoBar
           mealId={pendingUndo}
           onUndo={onUndo}
-          registerNavigationAction={!sidebar.hasDock}
+          registerNavigationAction={sidebar.undoBarPublishes}
         />
       ) : null}
       {day.status !== 'ready' || meals.length === 0 ? (

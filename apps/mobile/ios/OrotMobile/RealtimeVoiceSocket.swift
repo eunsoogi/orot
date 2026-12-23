@@ -46,7 +46,7 @@ final class RealtimeVoiceSocket: RealtimeSocketPort {
         guard closing == nil, captionTerminal.prepared == nil, let task = socket else { return false }
         let currentEpoch = epoch
         guard let writes = permit.prepare(frames), epoch == currentEpoch, socket === task, closing == nil, captionTerminal.prepared == nil,
-              !queue.contains(where: { $0.permit != nil }) else { return false }
+              permit.mayFollow(queue) else { return false }
         let size = writes.reduce(0) { $0 + $1.text.utf8.count }
         guard bytes + size <= 512 * 1024 else { return false }
         if let ticket = permit.ticket {

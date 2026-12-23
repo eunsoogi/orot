@@ -46,6 +46,8 @@ export interface NavigationPrimaryAction {
   readonly emphasis?: 'primary' | 'secondary';
   /** Duo rail slot on non-root screens; 'top' sits under Back, 'bottom' at the rail end. */
   readonly railAnchor?: NavigationRailAnchor;
+  /** On the first action: stays direct when only one action fits beside More and Delete. */
+  readonly keepDirect?: boolean;
 }
 
 export type NavigationRailAnchor = 'default' | 'top' | 'bottom';

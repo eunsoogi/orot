@@ -344,3 +344,19 @@ diff --git a/ios/RNSScreenStackAnimator.mm b/ios/RNSScreenStackAnimator.mm
    return [RNSScreenStackAnimator defaultSpringTimingParametersApprox];
  }
  
+diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
+--- a/ios/RNSScreenStack.mm
++++ b/ios/RNSScreenStack.mm
+@@ -728,7 +728,11 @@
+ - (void)layoutSubviews
+ {
+   [super layoutSubviews];
+-  _controller.view.frame = self.bounds;
++  // UIKit resizes the inner navigation views by each change of this size and rounds every step to pixels.
++  // A layout animation passes fractional sizes, so the rounding errors add up and stay after the keyboard closes.
++  const CGFloat scale = MAX(self.traitCollection.displayScale, 1);
++  const CGSize size = self.bounds.size;
++  _controller.view.frame = CGRectMake(0, 0, round(size.width * scale) / scale, round(size.height * scale) / scale);
+ 
+   // We need to update the bounds of the modal views here, since
+   // for contained modals they are not updated by modals themselves.

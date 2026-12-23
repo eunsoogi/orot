@@ -48,6 +48,8 @@ RCT_EXTERN__BLOCKING_SYNCHRONOUS_METHOD(
     isLiveCommonConversationToolCurrent : (NSString *)call sessionId : (NSString *)
         session delegationId : (NSString *)delegation responseId : (NSString *)
             response challengeId : (NSString *)challenge toolCallId : (NSString *)function)
+RCT_EXTERN_METHOD(reportLiveCommonConversationSave : (NSString *)call challengeId : (NSString *)
+                      challenge status : (NSString *)status)
 RCT_EXTERN_METHOD(settleLiveCommonConversationResult : (NSString *)call challengeId : (NSString *)
                       challenge output : (NSString *)output resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
