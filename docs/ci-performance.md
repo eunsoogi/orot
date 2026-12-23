@@ -94,6 +94,35 @@ The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparis
 
 **Reuse inputs.** Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
 
+## Mobile shard workers and transform cache (#4468)
+
+The three mobile shards now start pull requests from saved transformed code. More workers and duration-balanced shards were measured and rejected. The adopted cache shortens the slowest shard by 0.7 minutes (0.4 to 1.1 per round), which misses the 2 minute target.
+
+**Baseline.** In 61 successful pull request runs from 2026-12-22T17:22Z to 2026-12-23T04:52Z, the slowest shard job had a median of 12.8 minutes and a p90 of 13.9. Its test step had a median of 12.3 minutes. Setup used about 25 seconds.
+
+**Method.** `ubuntu-24.04` assigned seven CPU models. Shard 1 took 489 to 765 seconds with unchanged settings, so runs on different machines cannot show a gain of one minute. Each comparison ran the complete shard before and after on one virtual machine, reversed the order between rounds and dropped the file cache before each run. Times below are test steps without setup. A round is one run of all three shards.
+
+| Option | Same machine, ratio to unchanged | Slowest shard, unchanged to option | Decision |
+| --- | --- | --- | --- |
+| Transform cache of shard 1 for all shards | median 0.951 (0.898 to 0.982, 6 pairs) | 12.8 to 11.9 min, 2 rounds | Replaced by one cache per shard |
+| `maxWorkers: '100%'` | median 0.911 (0.889 to 0.945, 6 pairs) | 12.8 to 11.8 min, 2 rounds | Rejected |
+| Shared cache and 100% | median 0.853 (0.819 to 0.881, 6 pairs) | 12.8 to 10.8 min, 2 rounds | Rejected |
+| Shared cache, 100% and recorded durations | median 0.866 (0.812 to 0.929, 9 pairs) | 12.2 to 10.8 min, 3 rounds | Rejected |
+| Cache per shard and 100% | median 0.839 (0.804 to 0.856, 12 pairs) | 12.0 to 10.1 min, 4 rounds | Rejected |
+| **Cache per shard, 75% workers** | median 0.929 (0.879 to 0.973, 9 pairs) | 9.4 to 8.7 min, 3 rounds | **Adopted** |
+
+Runs: [51254261996](https://github.com/eunsoogi/orot/actions/runs/51254261996) for the first three rows, [51265037272](https://github.com/eunsoogi/orot/actions/runs/51265037272) for recorded durations, [51275329950](https://github.com/eunsoogi/orot/actions/runs/51275329950) for a cache per shard with 100% workers and [51284933725](https://github.com/eunsoogi/orot/actions/runs/51284933725) for the adopted option.
+
+**Workers.** With every core in use, `screenReadCommitLock.sqlite.test.ts` failed in one of 46 shard runs. The case that requires a save within 120 ms failed, and two later cases reached the 15 second limit. The log did not keep the first assertion message, so contention is the likely cause, not a proven one. The test did not fail in 300 earlier shard runs at 75%, 13 of which failed for other tests. A failed shard costs more than the minute that the fourth worker saves, so one core stays free. The option can be measured again once such tests no longer depend on a free core.
+
+**Recorded durations.** Assigning files by the times of an earlier run brought the longest shard from 1.10 to 1.01 times the mean on equal machines. File size was no better than the path hash when the file list changed (median 1.047 for both in 300 trials). The balance did not shorten the wait, because the slowest machine decides it. Removing the whole imbalance from the 61 baseline runs changes their slowest test step from a median of 12.30 to 12.36 minutes and a p90 of 13.40 to 13.24. In two of the three measured rounds the slow machine received a shard that balancing had made longer. Jest's own path split therefore stays, and no duration record has to be kept.
+
+**Cache.** One shard's entry is about 46 MB compressed (167 MB on disk, 14,400 files). Restoring took 2 to 3 seconds and saving 2 seconds. The daily `main` run saves three entries, about 140 MB a day. The repository already held 10.6 to 10.9 GB, mostly iOS compile caches of about 360 MB each, so one day of entries equals 0.4 of such a cache. GitHub evicts the least recently used entries first. Pull requests never save an entry.
+
+A change of the lockfile, a patch or the Jest and Babel setup starts a new key. Such inputs changed on eight days between 2026-12-09 and 2026-12-23, and pull requests run without saved code until the next daily run. A policy test cuts and corrupts every saved file and proves that Jest transforms it again.
+
+**Limits.** The benchmark restored code from the same commit. Later pull requests also transform the files that changed since the last daily run. The first saved entries appear after the first daily or manual `main` run.
+
 ## Paged-list visibility failure after successful producer builds
 
 [Run 38694960845](https://github.com/eunsoogi/orot/actions/runs/38694960845), attempt 1, tested PR head `8a915197b514e76ede0832f44e28a6833012f5ae` at merge checkout `424da66cb6cabe28568399c46c2218a3257745c1`. Both producers used pinned Xcode 27 build 27A266a, macOS 27.0.1 arm64 and iOS 27 build 24A434. This execution planned one Debug, one Release and one Speech cohort, with no additional focused observations.
