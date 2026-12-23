@@ -23,6 +23,9 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
     case 'partial_stream':
     case 'timeout':
       return 'provider_unavailable';
+    // The no-progress limit ended a reply that no longer moved forward.
+    case 'provider_answer_stalled':
+      return 'timeout';
     case 'budget_exceeded':
       return 'budget_exceeded';
     case 'consent_required':
@@ -130,6 +133,8 @@ export function dailyGraphFailure(
           return 'provider_refused';
         case 'output_length_limit':
           return 'provider_output_length';
+        case 'response_stalled':
+          return 'provider_answer_stalled';
         case 'context_limit':
         case 'report_context_limit':
           return 'budget_exceeded';
