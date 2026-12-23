@@ -1,9 +1,15 @@
 import { Alert, AppState } from 'react-native';
+import { pressAlertButton } from '../../../test-support/pressAlertButton';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { createConversationSessions } from '../conversationSessions';
 import { handleExplicitDailyReportBookmark } from '../explicitDailyReportBookmark';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock('../conversationExecutionNative', () => ({
+  conversationExecutionNative: () => ({
+    protectedDataAvailable: async () => true,
+  }),
+}));
 
 test.each([
   ['Save this report.', 'summary', 'summary'],
@@ -66,8 +72,11 @@ test.each([
     } as unknown as Storage);
     try {
       expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true);
-      await Promise.resolve();
-      await Promise.resolve();
+      if (chosen === 'daily') {
+        expect(open).not.toHaveBeenCalled();
+        await pressAlertButton(alert, 1);
+      }
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
       expect(bookmarkDailyReport).toHaveBeenCalledTimes(
         chosen === 'daily' ? 1 : 0,
       );
@@ -150,8 +159,8 @@ test.each([true, false])(
     >);
     try {
       expect(handleExplicitDailyReportBookmark({ store, id })).toBe(true);
-      await Promise.resolve();
-      await Promise.resolve();
+      if (!photoAfterReport) await pressAlertButton(alert, 1);
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
       expect(save).toHaveBeenCalledTimes(photoAfterReport ? 0 : 1);
       if (photoAfterReport) {
         expect(open).not.toHaveBeenCalled();
