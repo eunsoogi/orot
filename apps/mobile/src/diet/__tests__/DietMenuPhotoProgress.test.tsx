@@ -133,19 +133,22 @@ test('a timeout after photos without food offers the search again', async () => 
   expect(screen.getByTestId('diet-menu-retry')).toBeTruthy();
 });
 
-test('the consent names every photo and the split transfer', async () => {
-  await render(
-    <DietMenuAnalysisConsent
-      input={passedGate('consent_required').input}
-      agreeing={false}
-      failed={false}
-      onAgree={jest.fn()}
-      onSkip={jest.fn()}
-    />,
-  );
-  expect(
-    screen.getByText(
-      '등록하는 식사의 사진 전부\n사진이 많으면 여러 번 나눠 보내며, 이용료가 늘 수 있어요.',
-    ),
-  ).toBeTruthy();
-});
+test.each([undefined, 'on-device', 'private-cloud-compute'] as const)(
+  'the consent names every photo and the split with one text for every model (%s)',
+  async destination => {
+    await render(
+      <DietMenuAnalysisConsent
+        input={{ ...passedGate('consent_required').input, destination }}
+        agreeing={false}
+        failed={false}
+        onAgree={jest.fn()}
+        onSkip={jest.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(
+        '등록하는 식사의 사진 전부\n사진이 많으면 여러 번 나눠 분석하며, 모델에 따라 이용료가 늘 수 있어요.',
+      ),
+    ).toBeTruthy();
+  },
+);

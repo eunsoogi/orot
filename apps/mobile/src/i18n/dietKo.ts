@@ -96,7 +96,7 @@ export const dietKo = {
   'diet.consent.sent': '보내는 것',
   'diet.consent.sentValue': '등록하는 식사의 사진 전부',
   'diet.consent.sentSplit':
-    '사진이 많으면 여러 번 나눠 보내며, 이용료가 늘 수 있어요.',
+    '사진이 많으면 여러 번 나눠 분석하며, 모델에 따라 이용료가 늘 수 있어요.',
   'diet.consent.notSent': '보내지 않는 것',
   'diet.consent.notSentValue': '시각, 인원, 건강 기록, 다른 대화',
   'diet.consent.caution':

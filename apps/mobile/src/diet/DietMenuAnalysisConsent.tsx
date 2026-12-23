@@ -80,12 +80,7 @@ export function DietMenuAnalysisConsent({
           label={t(
             onDevice ? 'diet.consent.sentOnDevice' : 'diet.consent.sent',
           )}
-          value={
-            // The added line speaks of a transfer and a fee, which on-device analysis has not.
-            onDevice
-              ? t('diet.consent.sentValue')
-              : `${t('diet.consent.sentValue')}\n${t('diet.consent.sentSplit')}`
-          }
+          value={`${t('diet.consent.sentValue')}\n${t('diet.consent.sentSplit')}`}
         />
         <Field
           label={t(

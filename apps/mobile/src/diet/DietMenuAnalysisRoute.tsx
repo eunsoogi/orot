@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText as Text } from '../layout/AppText';
@@ -17,10 +15,12 @@ import { DietMenuAnalysisProgress } from './DietMenuAnalysisProgress';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import type { MealMenuRecognitionRun } from './mealMenuRecognition';
+import { useDietMenuAnalysisAccess } from './useDietMenuAnalysisAccess';
 import { useDietMenuAnalysisPhotos } from './useDietMenuAnalysisPhotos';
 
 /** Each saved meal is analyzed in bounded requests, after consent for this account and model.
- * Skip, Back, lock or leaving the app cancel active requests. Saved menus stay.
+ * Skip and Back cancel active requests; leaving the app or a lock only pauses them, and
+ * the return goes on with the photos that have no answer yet. Saved menus stay.
  * The completion action runs once, even if the screen closed first. */
 export function DietMenuAnalysisRoute({
   actions,
@@ -46,8 +46,11 @@ export function DietMenuAnalysisRoute({
   );
   const mounted = useRef(false);
   const controller = useRef<AbortController | null>(null);
-  const [protection] = useState(createNativeProtectedDataWitness);
-  const locked = useRef(false);
+  // A consent tap cut by an app switch or a lock never takes effect later.
+  const decision = useRef<AbortController | null>(null);
+  const { access, protection } = useDietMenuAnalysisAccess(() =>
+    decision.current?.abort(),
+  );
   const [declining, setDeclining] = useState(false);
   const deciding = useRef(false);
   const started = useRef(false);
@@ -84,20 +87,23 @@ export function DietMenuAnalysisRoute({
       .run({
         mealIds: request.mealIds,
         photoInput: request.gate.input,
+        trigger: request.trigger,
         signal,
+        access,
         onProgress: count => {
           if (mounted.current) setFinished(count);
         },
         onPhotos,
       })
       .then(finish, () => finish(null));
-  }, [finish, onPhotos, ports, request, session]);
+  }, [access, finish, onPhotos, ports, request, session]);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       controller.current?.abort();
+      decision.current?.abort();
       // Closing settles this screen even when a cancelled provider resolves later.
       finish(stopped());
     };
@@ -106,27 +112,6 @@ export function DietMenuAnalysisRoute({
   useEffect(() => {
     if (phase === 'progress') start();
   }, [phase, start]);
-
-  useEffect(() => {
-    // A cancelled request never owns the next consent tap.
-    const cancel = () => controller.current?.abort();
-    const stop = protection?.subscribeToLoss(
-      () => {
-        locked.current = true;
-        cancel();
-      },
-      () => {
-        locked.current = false;
-      },
-    );
-    const subscription = subscribeToAppStateChanges(next => {
-      if (next !== 'active') cancel();
-    });
-    return () => {
-      subscription.remove();
-      stop?.();
-    };
-  }, [protection]);
 
   useNavigationLeaveStateRegistration({
     canLeave: !agreeing,
@@ -141,6 +126,7 @@ export function DietMenuAnalysisRoute({
   const skip = () => {
     if (leaving.current || ended.current) return;
     controller.current?.abort();
+    decision.current?.abort();
     if (request?.next === 'saved') return finish(null);
     leaving.current = true;
     actions.onBack().catch(() => undefined);
@@ -151,20 +137,20 @@ export function DietMenuAnalysisRoute({
       !request ||
       deciding.current ||
       leaving.current ||
-      locked.current ||
+      !access.open() ||
       session.getState().analysis !== request ||
       (protection && !protection.isForeground())
     )
       return;
-    const decision = new AbortController();
-    controller.current = decision;
+    const tap = new AbortController();
+    decision.current = tap;
     deciding.current = true;
     setAgreeing(true);
     setFailed(false);
     const available = !protection || (await protection.confirmAvailable());
     const current = () =>
       mounted.current &&
-      !decision.signal.aborted &&
+      !tap.signal.aborted &&
       session.getState().analysis === request;
     const agreed =
       available &&

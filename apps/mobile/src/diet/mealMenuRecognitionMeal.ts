@@ -1,30 +1,25 @@
-import type { ConversationPhotoReply } from '../aiFeatures/integration/conversationModelPhotoInput';
+import { throughPauses } from './mealMenuAnalysisAccess';
 import type {
   MealMenuFoundOutcome,
   MealMenuRecognitionInput,
   MealMenuRecognitionOutcome,
 } from './mealMenuRecognition';
 import {
-  boundRecognitionPhotos,
   MEAL_MENU_RECOGNITION_PHOTO_LIMIT,
   planMealMenuRecognitionPhotos,
 } from './mealMenuRecognitionPhotos';
 import { completeMealMenuReply } from './mealMenuRecognitionResult';
-import { analyzeMealPhotos } from './mealMenuRecognitionSend';
+import {
+  isAnswer,
+  requestNames,
+  type MealMenuRunGuards,
+} from './mealMenuRecognitionRequest';
 
 /** Failures of the account or connection, which every later request would hit too. */
 const STOPPING = new Set(['auth', 'quota', 'offline']);
 export const isStopping = (
   reason: string,
 ): reason is 'auth' | 'quota' | 'offline' => STOPPING.has(reason);
-
-export type MealMenuRunGuards = {
-  readonly now: () => string;
-  /** Applies to one request, never to the whole meal. */
-  readonly timeoutMs: number;
-  readonly live: () => boolean;
-  readonly consentValid: () => boolean;
-};
 
 export type MealStep = {
   /** With `end`, this is what an unfinished meal had already found. */
@@ -33,46 +28,12 @@ export type MealStep = {
   readonly end?: 'gone' | 'skipped' | 'not_consented';
 };
 
-/** One bounded request: prepare its clean photos, check consent again, then send. */
-async function requestNames(
-  input: MealMenuRecognitionInput,
-  run: MealMenuRunGuards,
-  photoIds: readonly string[],
-  onPrepared: (count: number) => void,
-) {
-  const attempt = new AbortController();
-  const follow = () => attempt.abort();
-  input.signal.addEventListener('abort', follow, { once: true });
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    attempt.abort();
-  }, run.timeoutMs);
-  let count = 0;
-  let reply: ConversationPhotoReply | 'not_consented';
-  try {
-    reply = await analyzeMealPhotos(input, run, attempt.signal, async () => {
-      const jpegs = boundRecognitionPhotos(
-        await input.photos.cleanPhotos(photoIds).catch(() => []),
-      );
-      if (jpegs && !attempt.signal.aborted) {
-        count = jpegs.length;
-        onPrepared(count);
-      }
-      return jpegs;
-    });
-  } finally {
-    clearTimeout(timer);
-    input.signal.removeEventListener('abort', follow);
-  }
-  return { reply, count, timedOut };
-}
-
 /**
  * Looks at every photo of one meal in consecutive bounded requests, in display order.
  * Names are saved after each answer, so a later skip, failure or closed screen cannot
  * lose them. A request that fails or times out ends the meal; an answer without usable
- * names does not, because a later photo can still show the menu.
+ * names does not, because a later photo can still show the menu. An app switch or a lock
+ * ends nothing: the meal waits and goes on with the photos that have no answer yet.
  */
 export async function recognizeMeal(
   input: MealMenuRecognitionInput,
@@ -80,15 +41,18 @@ export async function recognizeMeal(
   run: MealMenuRunGuards,
 ): Promise<MealStep> {
   const { now } = run;
-  const { store } = input;
-  const stored = await store.readMeal(mealId);
+  const { store, signal } = input;
+  const { access } = run;
+  const local = <T>(work: () => Promise<T>, done?: (result: T) => boolean) =>
+    throughPauses(access, signal, work, done);
+  const stored = await local(() => store.readMeal(mealId));
   if (!run.live()) return { end: 'skipped' };
   const startedAt = now();
-  if (!stored || !(await store.begin(mealId, startedAt)))
+  if (!stored || !(await local(() => store.begin(mealId, startedAt))))
     return { end: 'gone' };
   // Cancellation can happen while SQLite saves the running state.
   if (!run.live()) {
-    await store.clear(mealId);
+    await local(() => store.clear(mealId));
     return { end: 'skipped' };
   }
   const plan = planMealMenuRecognitionPhotos(stored.photos);
@@ -100,6 +64,7 @@ export async function recognizeMeal(
   let overflow = 0;
   let named = false;
   let unreadable = false;
+  let first = true;
   const counts = () => ({ photoCount, sentCount, usedCount });
   const found = (): MealMenuFoundOutcome => ({
     mealId,
@@ -118,7 +83,7 @@ export async function recognizeMeal(
   const interrupted = async (
     end: 'skipped' | 'not_consented',
   ): Promise<MealStep> => {
-    await store.clear(mealId);
+    await local(() => store.clear(mealId));
     return usedCount ? { end, outcome: found() } : { end };
   };
   const current = () => run.live() && run.consentValid();
@@ -127,10 +92,10 @@ export async function recognizeMeal(
     null;
 
   do {
-    if (sentCount) {
+    if (!first) {
       // The person can edit the meal between two requests. A photo they removed is never
       // sent, and a deleted meal or a newer lookup ends this one without a write.
-      const latest = await store.readMeal(mealId);
+      const latest = await local(() => store.readMeal(mealId));
       const state = latest?.menuRecognition;
       if (state?.status !== 'running' || state.startedAt !== startedAt)
         return usedCount
@@ -141,13 +106,30 @@ export async function recognizeMeal(
       photoCount = sentCount + waiting.length;
       if (!waiting.length) break;
     }
+    first = false;
+    await access.ready(signal);
+    const before = access.pauses();
     const group = waiting.slice(0, MEAL_MENU_RECOGNITION_PHOTO_LIMIT);
-    const { reply, count, timedOut } = await requestNames(
+    const { reply, count, timedOut, sent } = await requestNames(
       input,
       run,
       group,
       prepared => report(sentCount + prepared),
     );
+    if (
+      !isAnswer(reply) &&
+      (await access.ready(signal)) &&
+      access.pauses() !== before
+    ) {
+      // Cut off by an app switch or a lock, not a failure. The next pass checks the meal,
+      // the consent and the setting again before anything is sent.
+      if (sent && !run.resendCutOff) {
+        sentCount += count;
+        waiting = waiting.slice(count);
+        unreadable = true;
+      }
+      continue;
+    }
     if (reply === 'not_consented' || !run.consentValid())
       return interrupted('not_consented');
     if (!run.live() || (reply.status === 'cancelled' && !timedOut))
@@ -158,13 +140,18 @@ export async function recognizeMeal(
     waiting = waiting.slice(ids.length);
     if (timedOut) failure = 'timeout';
     else if (reply.status === 'text') {
-      const parsed = await completeMealMenuReply(
-        input,
-        stored,
-        reply.text,
-        current,
-        now,
-        { ids, startedAt, last: !waiting.length },
+      // An answer that arrived while locked is saved after the return, not asked again.
+      const parsed = await local(
+        () =>
+          completeMealMenuReply(
+            input,
+            stored,
+            reply.text,
+            () => current() && access.open(),
+            now,
+            { ids, startedAt, last: !waiting.length },
+          ),
+        result => result.fill !== null,
       );
       if (parsed.fill === 'source_retired')
         return usedCount
@@ -192,21 +179,27 @@ export async function recognizeMeal(
 
   if (named && (!failure || !isStopping(failure))) {
     // Closes the running state when the last answer did not close it with its names.
-    await store.complete(mealId, [], now(), {
-      current: () => true,
-      source: { startedAt, photos: [] },
-    });
+    await local(() =>
+      store.complete(mealId, [], now(), {
+        current: () => true,
+        source: { startedAt, photos: [] },
+      }),
+    );
     return { outcome: found() };
   }
   if (!failure) {
     if (!unreadable) {
-      await store.fail(mealId, 'not_found', now());
+      await local(() => store.fail(mealId, 'not_found', now()));
       return { outcome: { mealId, status: 'not_found', ...counts() } };
     }
     failure = 'invalid_response';
   }
-  if (failure === 'unavailable') await store.clear(mealId);
-  else await store.fail(mealId, failure, now());
+  const reason = failure;
+  await local(() =>
+    reason === 'unavailable'
+      ? store.clear(mealId)
+      : store.fail(mealId, reason, now()),
+  );
   if (named && isStopping(failure))
     return { outcome: { ...found(), stopReason: failure } };
   return {

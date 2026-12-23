@@ -5,6 +5,7 @@ import {
   declineMealMenuAutoAnalysis,
   type MealMenuAutoAnalysisStore,
 } from './mealMenuAutoAnalysisSetting';
+import type { MealMenuAnalysisAccess } from './mealMenuAnalysisAccess';
 import {
   runMealMenuRecognition,
   type MealMenuPhotoProgress,
@@ -29,7 +30,10 @@ import type { MealMenuRecognitionStore } from './mealMenuRecognitionStore';
 export interface DietMenuAnalysisRunInput {
   readonly mealIds: readonly string[];
   readonly photoInput: SupportedPhotoInput;
+  /** Without it the automatic analysis setting applies, as for a registration. */
+  readonly trigger?: MealMenuRecognitionTrigger;
   readonly signal: AbortSignal;
+  readonly access?: MealMenuAnalysisAccess;
   readonly onProgress?: (finished: number, total: number) => void;
   readonly onPhotos?: (progress: MealMenuPhotoProgress) => void;
 }
@@ -97,18 +101,18 @@ export function createDietMenuAnalysisPorts(
         current: () => routeCurrent() && fences.get(input)?.() === true,
       }).catch(() => false),
     decline: () => declineMealMenuAutoAnalysis(deps.setting),
-    run: ({ mealIds, photoInput, signal, onProgress, onPhotos }) =>
+    run: ({ trigger, photoInput, ...run }) =>
       runMealMenuRecognition({
-        mealIds,
+        ...run,
         photoInput,
         consent: deps.consent,
         store: deps.store,
         resolveCatalog: deps.resolveCatalog,
         photos: deps.photos,
-        signal,
         isCurrent: fences.get(photoInput) ?? (() => false),
-        onProgress,
-        onPhotos,
+        // The switch covers registration only; the detail button works without it.
+        allowed: async () =>
+          trigger === 'manual' || (await deps.setting.read()).state !== 'off',
       }),
     automatic: async () => {
       const stored = await deps.setting.read();

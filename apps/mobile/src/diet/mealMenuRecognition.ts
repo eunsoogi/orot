@@ -1,4 +1,10 @@
 import {
+  alwaysOpen,
+  RESEND_CUT_OFF_REQUEST,
+  throughPauses,
+  type MealMenuAnalysisAccess,
+} from './mealMenuAnalysisAccess';
+import {
   captureMealMenuConsentValidity,
   type MealMenuRecognitionConsent,
 } from './mealMenuRecognitionConsent';
@@ -76,8 +82,14 @@ export interface MealMenuRecognitionInput {
   readonly store: MealMenuRecognitionStore;
   readonly resolveCatalog?: ResolveMealMenuCatalog;
   readonly photos: MealMenuRecognitionPhotoSource;
-  /** Aborted by "건너뛰기", back, app lock or background. */
+  /** Aborted by "건너뛰기" or closing the screen, never by an app switch or a lock. */
   readonly signal: AbortSignal;
+  /** Pauses the run while the app is away or locked. Without it nothing pauses. */
+  readonly access?: MealMenuAnalysisAccess;
+  /** Rechecked with the consent before each request; false once the setting is off. */
+  readonly allowed?: () => Promise<boolean>;
+  /** Overrides `RESEND_CUT_OFF_REQUEST`. */
+  readonly resendCutOff?: boolean;
   /** False once the selected model or account changed. */
   readonly isCurrent: () => boolean;
   readonly now?: () => string;
@@ -106,15 +118,25 @@ export async function runMealMenuRecognition(
   const live = () => !input.signal.aborted && input.isCurrent();
   const consentValid = captureMealMenuConsentValidity();
   // Defense in depth: the gate already checked, but nothing leaves without a receipt.
-  if (
-    !(await input.consent.has(recognitionTarget(input.photoInput))) ||
-    !consentValid()
-  )
-    return { status: 'not_consented', outcomes };
+  const access = input.access ?? alwaysOpen;
+  const agreed = await throughPauses(
+    access,
+    input.signal,
+    () => input.consent.has(recognitionTarget(input.photoInput)),
+    Boolean,
+  );
+  if (!agreed || !consentValid()) return { status: 'not_consented', outcomes };
 
   const mealIds = [...new Set(input.mealIds)];
   const total = mealIds.length;
-  const run = { now, timeoutMs, live, consentValid };
+  const run = {
+    now,
+    timeoutMs,
+    live,
+    consentValid,
+    access,
+    resendCutOff: input.resendCutOff ?? RESEND_CUT_OFF_REQUEST,
+  };
   for (const mealId of mealIds) {
     if (!live()) return { status: 'skipped', outcomes };
     if (inFlight.has(mealId)) {
