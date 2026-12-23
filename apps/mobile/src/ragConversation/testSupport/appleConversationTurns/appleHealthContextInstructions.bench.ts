@@ -91,7 +91,7 @@ test('counts the first actual health-context-only answer through the real SDK', 
         fixtureSources: fixtureHash.digest('hex'),
         clock: 'fixture-end-plus-three-hours-per-sample',
         scope: 'canonical-health-context-only',
-        attribution: 'single-first-request-with-app-acceptance',
+        attribution: 'first-canonical-health-request-with-app-accepted-turn',
         scenario,
       }),
     )
