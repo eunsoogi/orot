@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
+import { useChartPointerPressAllowed } from './chartPointerPressAllowed';
 import { ChartPointSelection } from './ChartPointSelection';
 import { chartAccessibilitySummary } from './chartAccessibilitySummary';
 import { ChartBarTooltip } from './ChartBarTooltip';
@@ -59,6 +60,7 @@ export function ChartPlot({
   accessibleCollapsedPlot = false,
   barTooltip = false,
 }: Props) {
+  const allowPointerPress = useChartPointerPressAllowed();
   const { fontScale } = useWindowDimensions();
   const axis =
     kind === 'range' ? rangeAxis : kind === 'line' ? lineAxis : 'day';
@@ -101,7 +103,7 @@ export function ChartPlot({
       ? undefined
       : t(`chart.state.${data.coverage.status}`);
   const changePage = (nextPage: number) => {
-    setPageIndex(nextPage);
+    if (allowPointerPress()) setPageIndex(nextPage);
   };
 
   return (

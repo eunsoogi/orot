@@ -260,6 +260,7 @@
 		34A69ED6EC6B659BBF1B7EA0 /* ClassificationStagesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35E167B46BBA7094ECA91C2 /* ClassificationStagesUITests.swift */; };
 		A1011000A1011000A1011001 /* NavigationGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011001 /* NavigationGlassView.swift */; };
 		A1011000A1011000A1011002 /* NavigationGlassViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011002 /* NavigationGlassViewManager.m */; };
+		AD7C5DA04B790A6898EB58AF /* OverviewWidgetLongPressViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = B3F770BA90884C46CE966A1A /* OverviewWidgetLongPressViewManager.m */; };
 		A1011000A1011000A1011003 /* AppSymbolView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011003 /* AppSymbolView.swift */; };
 		BD05DBD552E74175A662EBF9 /* NavigationGeometryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCDAC1864F6B4D51B4E1BD57 /* NavigationGeometryView.swift */; };
 		85B2B813A2354189AB1E6C62 /* NavigationDockedKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F1FECA3375145879A1A4513 /* NavigationDockedKeyboard.swift */; };
@@ -268,6 +269,7 @@
 		ECB8520EAC3B4160993B6DE0 /* NavigationDockedKeyboardDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */; };
 		F94600000000000000000001 /* MenuPresentationTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94600000000000000000002 /* MenuPresentationTestObservation.swift */; };
 		F26700000000000000000001 /* NavigationGeometryTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26700000000000000000003 /* NavigationGeometryTestObservation.swift */; };
+		AF723A607CC14B529A68DB43 /* OverviewWidgetDragTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E92126635A340EA8E805C4A /* OverviewWidgetDragTestObservation.swift */; };
 		FC18F5927B564B7F949DE701 /* LiveVoiceGeometryObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */; };
 		758C6BC402C846F0B8531FF3 /* NavigationControlGeometryObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058E3261C8134B628E13FE14 /* NavigationControlGeometryObservation.swift */; };
 		A77400000000000000000007 /* AppointmentPageScrollObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77400000000000000000008 /* AppointmentPageScrollObservation.swift */; };
@@ -575,6 +577,9 @@
 		12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */; };
 		C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */; };
 		FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */; };
+		F317BE9946364EEDAA916815 /* OverviewWidgetDragUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C20146D22E149099440AF51 /* OverviewWidgetDragUITestConditions.swift */; };
+		4159A1D0C5E24F6B9A7700B2 /* OverviewWidgetSlotUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4159A1D0C5E24F6B9A7700F2 /* OverviewWidgetSlotUITestConditions.swift */; };
+		4159A1D0C5E24F6B9A7700B1 /* OverviewWidgetDragUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */; };
 		195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */; };
 		F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */; };
 		7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */; };
@@ -932,6 +937,7 @@
 		F561A51C3C3D4D4F9C7E1A22 /* WindowPresentationAnchorIntegrationTestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WindowPresentationAnchorIntegrationTestSupport.swift; sourceTree = "<group>"; };
 		B1011000B1011000B1011001 /* NavigationGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGlassView.swift; sourceTree = "<group>"; };
 		B1011000B1011000B1011002 /* NavigationGlassViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NavigationGlassViewManager.m; sourceTree = "<group>"; };
+		B3F770BA90884C46CE966A1A /* OverviewWidgetLongPressViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OverviewWidgetLongPressViewManager.m; sourceTree = "<group>"; };
 		B1011000B1011000B1011003 /* AppSymbolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSymbolView.swift; sourceTree = "<group>"; };
 		DCDAC1864F6B4D51B4E1BD57 /* NavigationGeometryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGeometryView.swift; sourceTree = "<group>"; };
 		7F1FECA3375145879A1A4513 /* NavigationDockedKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationDockedKeyboard.swift; sourceTree = "<group>"; };
@@ -940,6 +946,7 @@
 		BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationDockedKeyboardDiagnostics.swift; sourceTree = "<group>"; };
 		F94600000000000000000002 /* MenuPresentationTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuPresentationTestObservation.swift; path = OrotMobile/MenuPresentationTestObservation.swift; sourceTree = "<group>"; };
 		F26700000000000000000003 /* NavigationGeometryTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationGeometryTestObservation.swift; path = OrotMobile/NavigationGeometryTestObservation.swift; sourceTree = "<group>"; };
+		8E92126635A340EA8E805C4A /* OverviewWidgetDragTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OverviewWidgetDragTestObservation.swift; path = OrotMobile/OverviewWidgetDragTestObservation.swift; sourceTree = "<group>"; };
 		FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveVoiceGeometryObservation.swift; path = OrotMobile/LiveVoiceGeometryObservation.swift; sourceTree = "<group>"; };
 		058E3261C8134B628E13FE14 /* NavigationControlGeometryObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationControlGeometryObservation.swift; path = OrotMobile/NavigationControlGeometryObservation.swift; sourceTree = "<group>"; };
 		A77400000000000000000008 /* AppointmentPageScrollObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppointmentPageScrollObservation.swift; path = OrotMobile/AppointmentPageScrollObservation.swift; sourceTree = "<group>"; };
@@ -955,6 +962,9 @@
 		12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewArtifactDuoUITests.swift; sourceTree = "<group>"; };
 		C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewUpgradeColdLaunchUITests.swift; sourceTree = "<group>"; };
 		FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewDuoUITests.swift; sourceTree = "<group>"; };
+		0C20146D22E149099440AF51 /* OverviewWidgetDragUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewWidgetDragUITestConditions.swift; sourceTree = "<group>"; };
+		4159A1D0C5E24F6B9A7700F2 /* OverviewWidgetSlotUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewWidgetSlotUITestConditions.swift; sourceTree = "<group>"; };
+		4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewWidgetDragUITests.swift; sourceTree = "<group>"; };
 		1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChartConsumerAcceptanceUITests.swift; sourceTree = "<group>"; };
 		0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportDuoUITests.swift; sourceTree = "<group>"; };
 		F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DiseaseHypothesesDuoUITests.swift; sourceTree = "<group>"; };
@@ -1689,6 +1699,7 @@
 				AABB00000000000000000002 /* HealthScrollCapture.swift */,
 				F94600000000000000000002 /* MenuPresentationTestObservation.swift */,
 				F26700000000000000000003 /* NavigationGeometryTestObservation.swift */,
+				8E92126635A340EA8E805C4A /* OverviewWidgetDragTestObservation.swift */,
 				FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */,
 				058E3261C8134B628E13FE14 /* NavigationControlGeometryObservation.swift */,
 				A77400000000000000000008 /* AppointmentPageScrollObservation.swift */,
@@ -1897,6 +1908,7 @@
 				B1011000B1011000B1011003 /* AppSymbolView.swift */,
 				B20400000000000000000001 /* AppProgressView.swift */,
 				B1011000B1011000B1011002 /* NavigationGlassViewManager.m */,
+				B3F770BA90884C46CE966A1A /* OverviewWidgetLongPressViewManager.m */,
 			);
 			path = Navigation;
 			sourceTree = "<group>";
@@ -1928,6 +1940,9 @@
 				12EA634D1C22463D85493A92 /* OverviewArtifactDuoUITests.swift */,
 				C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */,
 				FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */,
+				0C20146D22E149099440AF51 /* OverviewWidgetDragUITestConditions.swift */,
+				4159A1D0C5E24F6B9A7700F2 /* OverviewWidgetSlotUITestConditions.swift */,
+				4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */,
 				1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */,
 				A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */,
 				AF7DF4E9BC7B79466124E2A2 /* OverviewSleepCardUITestConditions.swift */,
@@ -2455,6 +2470,7 @@
 				ECB8520EAC3B4160993B6DE0 /* NavigationDockedKeyboardDiagnostics.swift in Sources */,
 				F94600000000000000000001 /* MenuPresentationTestObservation.swift in Sources */,
 				F26700000000000000000001 /* NavigationGeometryTestObservation.swift in Sources */,
+				AF723A607CC14B529A68DB43 /* OverviewWidgetDragTestObservation.swift in Sources */,
 				FC18F5927B564B7F949DE701 /* LiveVoiceGeometryObservation.swift in Sources */,
 				758C6BC402C846F0B8531FF3 /* NavigationControlGeometryObservation.swift in Sources */,
 				A77400000000000000000007 /* AppointmentPageScrollObservation.swift in Sources */,
@@ -2486,6 +2502,7 @@
 				A1011000A1011000A1011003 /* AppSymbolView.swift in Sources */,
 				A20400000000000000000001 /* AppProgressView.swift in Sources */,
 				A1011000A1011000A1011002 /* NavigationGlassViewManager.m in Sources */,
+				AD7C5DA04B790A6898EB58AF /* OverviewWidgetLongPressViewManager.m in Sources */,
 				A62F00000000000000000001 /* AppleFoundationModelsModule.swift in Sources */,
 				A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */,
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
@@ -2799,6 +2816,9 @@
 				12EA634D1C22463D85493A91 /* OverviewArtifactDuoUITests.swift in Sources */,
 				C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */,
 				FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */,
+				F317BE9946364EEDAA916815 /* OverviewWidgetDragUITestConditions.swift in Sources */,
+				4159A1D0C5E24F6B9A7700B2 /* OverviewWidgetSlotUITestConditions.swift in Sources */,
+				4159A1D0C5E24F6B9A7700B1 /* OverviewWidgetDragUITests.swift in Sources */,
 				195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */,
 				A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */,
 				AF7DF4E9BC7B79466124E2A1 /* OverviewSleepCardUITestConditions.swift in Sources */,
