@@ -66,11 +66,13 @@
 | `scripts/ci/tests/ios-codegen-empty-states.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-cohort-destination-checks.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-cache.test.mjs` | `always` |
-| `scripts/ci/tests/ios-compile-config-inputs.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/src/calendar/**`, `apps/mobile/src/nutritionReference/foodSearchName.ts` |
-| `scripts/ci/tests/ios-compile-inputs.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/src/calendar/**`, `apps/mobile/src/nutritionReference/foodSearchName.ts` |
+| `scripts/ci/tests/ios-compile-config-inputs.test.mjs` | `always` |
+| `scripts/ci/tests/ios-compile-inputs.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-proof.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-selection-cli.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-compile.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/src/calendar/**`, `apps/mobile/src/nutritionReference/foodSearchName.ts` |
+| `scripts/ci/tests/ios-compile-shared-inputs.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-tool-closure.test.mjs` | `always` |
+| `scripts/ci/tests/ios-compile.test.mjs` | `always` |
 | `scripts/ci/tests/ios-core-viewport-profiles.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
 | `scripts/ci/tests/ios-dependency-patch-inputs.test.mjs` | `tools` |
@@ -307,6 +309,7 @@
 | `scripts/ci/tests/staged-e2e-validation.test.mjs` | `tools` |
 | `scripts/ci/tests/standard-adapter-registration.test.mjs` | `tools` |
 | `scripts/ci/tests/state-persistence-test-phases.test.mjs` | `tools` |
+| `scripts/ci/tests/swift-host-inputs.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-main-history.test.mjs` | `tools` |
 | `scripts/ci/tests/swift-host-recovery.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-selection.test.mjs` | `always` |
@@ -315,6 +318,7 @@
 | `scripts/ci/tests/verify-toolchain.test.mjs` | `tools` |
 | `scripts/ci/tests/workflow-progress-registration.test.mjs` | `apps/mobile/e2e/workflowProgressFixture.ts`, `apps/mobile/e2e/workflowProgressProbe.ts` |
 | `scripts/ci/tests/workspace-typecheck-incremental.test.mjs` | `packages/**` |
+| `scripts/ci/tests/xcode-test-target-sources.test.mjs` | `always` |
 | `scripts/quality/tests/actionlint-queue-compatibility.test.mjs` | `tools` |
 | `scripts/quality/tests/affected.test.mjs` | `apps/eslint.config.cjs`, `apps/eslint.config.js`, `apps/eslint.config.mjs`, `apps/mobile/**`, `packages/**` |
 | `scripts/quality/tests/archive.test.mjs` | `tools` |

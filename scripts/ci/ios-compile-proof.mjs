@@ -1,12 +1,12 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   IOS_COMPILE_CHECK,
   IOS_COMPILE_WORKFLOW,
+  compileInputsFrom,
   isIosCompileInput,
-  loadCompileInputsFromTree,
 } from './ios-compile-inputs.mjs';
 import { findTrackedLocalModelPath } from './local-model-artifact-policy.mjs';
+import { commitFiles, git } from './repository-files.mjs';
 
 const REPOSITORY = 'eunsoogi/orot';
 const WORKFLOW_ID = 454396073;
@@ -14,7 +14,7 @@ const REAL_COMPILE_JOB = 'Compile OrotMobile for iOS';
 const MAX_PROOF_AGE_MS = 86400000;
 const SHA = /^[a-f0-9]{40}$/;
 
-export const FINGERPRINT_VERSION = 'ios-device-compile-v2';
+export const FINGERPRINT_VERSION = 'ios-device-compile-v3';
 export const TOOLCHAIN_ID = '27B52-24B8118-arm64';
 // Mirrors the pinned device build flags in ios-compile.yml and compile-ios-app.sh.
 const DEVICE_FLAGS =
@@ -37,9 +37,6 @@ const anchorList =
 const CORE_ANCHORS = [...anchorList.split('|'), IOS_COMPILE_WORKFLOW];
 const REQUIRED_STEPS = ['Compile the app target without signing', 'Verified ' + TOOLCHAIN_ID];
 const DISABLED = new Set(['false', '0', 'off', 'disabled']);
-const git = (cwd, ...args) =>
-  execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 32e6, timeout: 5000 });
-const safe = (p) => p && !/[\0\r\n]/.test(p) && !p.startsWith('/') && !p.split('/').includes('..');
 const ts = (v) => Date.parse(v ?? '') || 0;
 const dur = (r) => ts(r.updated_at) - ts(r.run_started_at ?? r.created_at);
 const ok = (x) => x?.status === 'completed' && x.conclusion === 'success';
@@ -55,33 +52,14 @@ export function reusePolicy(value = '') {
   return { enabled: false, reason };
 }
 
-function parseTree(output) {
-  const seen = new Set();
-  return output
-    .split('\0')
-    .filter(Boolean)
-    .map((raw) => {
-      const m = /^([0-7]{6}) (blob|commit) ([a-f0-9]{40})\t([\s\S]+)$/.exec(raw);
-      if (!m || seen.has(m[4])) throw new Error('Invalid or duplicate Git tree entry');
-      seen.add(m[4]);
-      return { raw, path: m[4] };
-    });
-}
-
 // Hash the commit's complete effective compile inputs and pinned toolchain.
 export function fingerprint(commit, { cwd = process.cwd() } = {}) {
   if (!SHA.test(commit)) throw new Error('Invalid commit SHA');
-  const entries = parseTree(git(cwd, 'ls-tree', '-rz', '--full-tree', commit));
-  const paths = new Set(entries.map((e) => e.path));
-  for (const p of CORE_ANCHORS) if (!paths.has(p)) throw new Error('Missing compile input: ' + p);
-  const cache = new Map();
-  const readBlob = (p) => {
-    if (!safe(p)) throw new Error('Unsafe blob path');
-    if (!cache.has(p)) cache.set(p, git(cwd, 'show', `${commit}:${p}`));
-    return cache.get(p);
-  };
-  const inputs = loadCompileInputsFromTree([...paths], readBlob);
-  const selected = entries
+  const files = commitFiles(cwd, commit);
+  for (const p of CORE_ANCHORS)
+    if (!files.paths.has(p)) throw new Error('Missing compile input: ' + p);
+  const inputs = compileInputsFrom(files);
+  const selected = files.entries
     .filter((e) => isIosCompileInput(e.path, inputs) || findTrackedLocalModelPath([e.path]))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   if (!selected.length) throw new Error('Empty compile input set');

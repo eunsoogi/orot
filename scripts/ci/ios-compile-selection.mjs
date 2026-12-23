@@ -7,7 +7,7 @@ import {
   isIosCompileInput,
   loadCompileInputs as loadInputs,
 } from './ios-compile-inputs.mjs';
-import { resolveChangedPaths } from './select-changed-paths.mjs';
+import { resolveChangedPaths } from './changed-path-comparison.mjs';
 
 export { IOS_COMPILE_CHECK, IOS_COMPILE_WORKFLOW, isIosCompileInput };
 
@@ -22,6 +22,9 @@ function normalizePath(value) {
 export function loadCompileInputs(root = ROOT) {
   return loadInputs(root);
 }
+
+// One process selects for one checkout, so its inputs are derived once.
+let rootInputs;
 
 /** Pull requests compile only for native inputs; main, manual and unknown comparisons always compile. */
 export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
@@ -39,10 +42,12 @@ export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
   if (paths.some((path) => !path)) return { compile: true, reason: 'invalid-path', paths: [] };
   let compileInputs;
   try {
-    compileInputs = inputs ?? loadCompileInputs();
+    compileInputs = inputs ?? (rootInputs ??= loadCompileInputs());
   } catch {
     return { compile: true, reason: 'compile-inputs-unavailable', paths };
   }
+  if (compileInputs.tools.unresolved.length)
+    return { compile: true, reason: 'compile-inputs-unresolved', paths };
   const matched = paths.filter((path) => isIosCompileInput(path, compileInputs)).sort();
   return matched.length
     ? { compile: true, reason: 'native-inputs-changed', paths: matched }

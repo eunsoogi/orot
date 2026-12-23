@@ -2,18 +2,16 @@ import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkoutFiles } from './repository-files.mjs';
+import { isHostTool, swiftHostInputs } from './swift-host-inputs.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
-// Include whole trees: the runner builds a temporary Package.swift, reads
-// source fragments through Node helpers and resolves transitive ObjC headers.
-const roots = [
-  'apps/mobile/ios/',
-  'scripts/tests/',
-  'scripts/ci/',
-  '.github/actions/',
-  '.github/workflows/',
-];
+// Host tests and iOS sources count as whole trees: the runner builds a temporary Package.swift, reads
+// source fragments through Node helpers and resolves transitive ObjC headers. Workflows also count.
+const roots = ['apps/mobile/ios/', 'scripts/tests/', '.github/workflows/'];
+// Narrowed to the tools the host job reaches, or whole when its reads cannot be bounded.
+const toolRoots = ['scripts/ci/', '.github/actions/'];
 const anchors = [
   'scripts/tests/native-swift-regressions-host.sh',
   'scripts/tests/host-file-protection-capability.swift',
@@ -25,10 +23,27 @@ const anchors = [
   '.nvmrc',
 ];
 
-/** Match whole native, test, CI, action and workflow trees plus Swift, manifest and toolchain files anywhere. */
-export function isHostInput(path) {
+let rootInputs;
+
+/** Derive the host's inputs from this checkout once. Null keeps the whole trees. */
+function hostInputs() {
+  if (rootInputs === undefined) {
+    try {
+      rootInputs = swiftHostInputs(checkoutFiles(ROOT));
+    } catch {
+      rootInputs = null;
+    }
+  }
+  return rootInputs;
+}
+
+/** Match native and host test trees, workflows, the tools the host job reaches, and Swift, manifest and
+ * toolchain files anywhere, except files the host is proven not to read. */
+export function isHostInput(path, inputs = hostInputs()) {
+  if (inputs?.unread.has(path)) return false;
   return (
     roots.some((root) => path.startsWith(root)) ||
+    (inputs ? isHostTool(path, inputs) : toolRoots.some((root) => path.startsWith(root))) ||
     /(?:^|\/)(?:Package\.swift|Package\.resolved|\.swift-version|\.xcode-version|\.tool-versions|\.nvmrc|\.swiftformat|\.swiftpm\/.*|.*\.xcconfig|.*\.swift)$/.test(
       path,
     )
@@ -47,7 +62,7 @@ export function checkoutComplete(root = ROOT) {
       maxBuffer: 32 * 1024 * 1024,
     })
       .split('\0')
-      .filter(isHostInput),
+      .filter((path) => isHostInput(path)),
   );
   return (
     anchors.every((file) => files.has(file)) &&
@@ -62,7 +77,7 @@ export function checkoutComplete(root = ROOT) {
 export function hostReason(selection, force, complete = checkoutComplete) {
   if (force) return 'forced';
   if (selection.all || !selection.paths.length) return selection.reason;
-  if (selection.paths.some(isHostInput)) return 'host-input';
+  if (selection.paths.some((path) => isHostInput(path))) return 'host-input';
   try {
     if (complete()) return 'unchanged';
   } catch {

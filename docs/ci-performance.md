@@ -16,6 +16,33 @@ The `iOS app compile` check from `ios-compile.yml` compiles the `OrotMobile` tar
 
 ONNX SwiftPM archives hit in every run. The cold pnpm cache cost little; Xcode compilation dominates and has no cross-run cache, so CocoaPods targets and the app are rebuilt on every selected run and a Swift error in the app is reported only after the Pods compile. With Release optimization the warm successful job missed the 15-minute target. The check keeps Release compilation conditions but compiles without the optimizer, whole-module Swift or dSYM generation, and its warm successful job took 11m42s. Optimizer-only failures remain outside this check. The Ubuntu selection and aggregate jobs take seconds; a pull request without native inputs allocates no Mac, as probe run [49432599234](https://github.com/eunsoogi/orot/actions/runs/49432599234) showed with the compile job skipped. Queue time before each job is not included.
 
+### Mac selection from what the build reads (#4467)
+
+The selector used to treat all of `scripts/ci/`, `.github/actions/` and `apps/mobile/ios/` as compile inputs. It now follows the tools that the compile job reaches and leaves out sources that the Xcode project assigns to one test target only. The rules are in [code-quality.md](code-quality.md).
+
+Before, measured on 600 workflow runs from 2026-12-22T17:22Z to 2026-12-23T04:52Z. Queue time ends when a runner is assigned and excludes the jobs that never got one.
+
+| Hosted Mac job, all events | Assigned jobs | Queue median / p90 | Run median / p90 |
+| --- | ---: | ---: | ---: |
+| Compile OrotMobile for iOS | 43 | 12.6 / 35.8 min | 7.8 / 13.0 min |
+| Swift host regressions | 46 | 8.8 / 31.8 min | 4.0 / 5.0 min |
+
+| Pull request commits with all four workflows complete | Commits | Median / p90 until every required check finished |
+| --- | ---: | ---: |
+| Selected a compile | 41 | 36.1 / 119.8 min |
+| Selected no compile | 24 | 14.4 / 19.6 min |
+
+After, by replaying the 76 recorded pull request selections (56 distinct commits) with the new rules on each commit's own tree:
+
+| Selection | Before | After |
+| --- | ---: | ---: |
+| iOS compile | 76 | 49 |
+| Swift host regressions | 74 | 45 |
+
+The 27 dropped compiles come from 16 commits. In 13 of the 27 the change selected only review lists or policy tests that the compile job never loads, in 8 only sources of one test target, and in 6 both. A separate check with `plutil` found none of the dropped iOS paths in the app target, and no replayed commit lost its compile while an app input had changed. No recorded selection gained a compile.
+
+The dropped compile jobs had used 81 Mac minutes across the 12 that were assigned a runner, with a queue median of 19.7 minutes and p90 of 33.5. The times after the change are not measured yet. A commit that no longer selects a compile should finish close to the 14.4 minute median above. That is an estimate, because those commits also differ in other ways, and it does not cover the shorter queue that the remaining jobs may see. Compare at least 40 later pull request commits before claiming a speedup.
+
 ### Dependency compilation cache comparison (#4277)
 
 Repeated hosted runs on pinned `xcode-27` (`Xcode 27.2`, build `27B52`, `iphoneos` SDK `24B8118`, `arm64`) compared clean builds, Xcode compilation caching (`COMPILATION_CACHE_ENABLE_CACHING=YES` with isolated `COMPILATION_CACHE_CAS_PATH`), and narrowly pruned dependency build products (`dep-products`, excluding `OrotMobile.build`, `Orot.app`, `Index.noindex`, `Logs`, and `ModuleCache.noindex`) on the same representative app-only Swift edit (`apps/mobile/ios/OrotMobile/MealPhotoDayPreview.swift`) with unchanged dependencies.
