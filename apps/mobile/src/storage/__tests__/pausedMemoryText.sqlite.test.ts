@@ -43,3 +43,32 @@ describe.each([true, false])(
     );
   },
 );
+
+/** The deletion makes the continued answer outdated. It ends once instead of
+ * waiting again, and the text goes with it (#4448). */
+describe.each([true, false])(
+  'an answer that read the deleted memory ends after it continues, snapshot: %s',
+  snapshot => {
+    test.each([
+      'built on a deleted record',
+      'built on an existing record',
+    ] as const)(
+      '%s',
+      async state => {
+        const swept = await textLeftByDeletionAt(
+          state,
+          answerFromMemory('continue', { snapshot }),
+        );
+        expect(swept).toMatchObject({
+          outcome: 'result',
+          left: [],
+          written: [],
+        });
+        expect(swept.outcomes).toContain('stale_evidence');
+        expect(swept.outcomes).not.toContain('paused');
+        expect(swept.deletions).toBeGreaterThan(50);
+      },
+      240_000,
+    );
+  },
+);
