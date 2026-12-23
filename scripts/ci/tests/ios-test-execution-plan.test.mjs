@@ -130,7 +130,7 @@ test('Questions partitions complete stateful cases into five independently sched
     identifiers.filter(
       (id) =>
         id ===
-        'OrotUITests/VisitQuestionConsentUITests/testPublicSearchShowsConsentBeforeSyntheticSearch',
+        'OrotUITests/VisitQuestionConsentUITests/testPublicSearchSendsOnlyAfterTheSettingsGrant',
     ).length,
     1,
   );
