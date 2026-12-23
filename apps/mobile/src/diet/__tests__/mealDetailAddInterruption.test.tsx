@@ -44,7 +44,7 @@ test.each(['inactive', 'background'] as const)(
       );
       let adding!: Promise<void>;
       await act(async () => {
-        adding = view.result.current.addPhotos(4);
+        adding = view.result.current.addPhotos();
       });
       await waitFor(() => expect(f.native.pickPhotos).toHaveBeenCalledTimes(1));
       await act(async () => app.move(phase));

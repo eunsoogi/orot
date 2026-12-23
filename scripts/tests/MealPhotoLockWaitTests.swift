@@ -3,7 +3,8 @@ import Foundation
 import XCTest
 
 /// Album imports that a device lock interrupts, with the shipping importer and file store. The
-/// lock is simulated: protected files refuse to be written until the unlock. Photos are synthetic.
+/// lock is simulated: originals cannot be read and protected files cannot be written until the
+/// unlock. Photos are synthetic.
 /// On hosts without file protection every store fails, so there only the attempts are checked.
 final class MealPhotoLockWaitTests: XCTestCase {
     func testAStepThatALockBrokeRunsAgainAfterTheUnlockAndOthersDoNot() {
@@ -54,6 +55,46 @@ final class MealPhotoLockWaitTests: XCTestCase {
         )
     }
 
+    func testALockAfterTheTenthOfThirtyPhotosReadsTheUnreadOneAgain() throws {
+        let album = try importAlbum(30, locks: .whileReading(10))
+        XCTAssertEqual(album.reads, Array(0 ... 10) + Array(10 ..< 30))
+        XCTAssertEqual(album.progress, Array(0 ... 30))
+        XCTAssertEqual(album.results.count, 30)
+        XCTAssertFalse(album.results.contains { $0["reason"] as? String == "unsupported" })
+        guard MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore() else { return }
+        XCTAssertEqual(album.results.map { $0["contentHash"] as? String }, album.photos.map(MealPhotoProcessor.contentHash))
+        XCTAssertEqual(album.files.count, 60)
+    }
+
+    func testAnAlbumImportRepeatsAStoreThatALockBrokeWithoutReadingAgain() throws {
+        let album = try importAlbum(3, locks: .whileStoring(1))
+        XCTAssertEqual(album.steps, ["read 0", "store", "read 1", "store", "store", "read 2", "store"])
+        XCTAssertEqual(album.progress, [0, 1, 2, 3])
+        XCTAssertEqual(album.results.count, 3)
+        guard MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore() else { return }
+        XCTAssertEqual(album.results.map { $0["contentHash"] as? String }, album.photos.map(MealPhotoProcessor.contentHash))
+        XCTAssertEqual(album.files.count, 6)
+    }
+
+    func testAnOriginalThatStaysUnreadableIsReportedInItsPlace() throws {
+        for (locks, reads) in [(Lock.never, [0, 1, 2]), (.whileReading(1), [0, 1, 1, 2])] {
+            let album = try importAlbum(3, locks: locks, unreadable: 1)
+            XCTAssertEqual(album.reads, reads)
+            XCTAssertEqual(album.progress, [0, 1, 2, 3])
+            XCTAssertEqual(album.results.map { $0["reason"] as? String == "unsupported" }, [false, true, false])
+        }
+    }
+
+    func testAnOwnerThatLeavesDuringALockGetsNoPhotosAndNoFiles() throws {
+        for (locks, reads) in [(Lock.whileReading(1), [0, 1]), (.whileStoring(1), [0, 1])] {
+            let album = try importAlbum(3, locks: locks, ownerLeaves: true)
+            XCTAssertEqual(album.reads, reads)
+            XCTAssertEqual(album.progress, [0, 1])
+            XCTAssertEqual(album.results.count, 0)
+            XCTAssertEqual(album.files, [])
+        }
+    }
+
     func testAFailureWithoutALockIsReportedAtOnce() throws {
         let files = LockableFiles()
         let (importer, root) = importer(files, MealPhotoLockWait())
@@ -71,6 +112,73 @@ final class MealPhotoLockWaitTests: XCTestCase {
         lock.deviceLocked()
         let (importer, _) = importer(LockableFiles(), lock)
         XCTAssertEqual(importer.importOriginal(Data("text".utf8)) as NSDictionary, ["status": "failed", "reason": "unsupported"])
+    }
+
+    private enum Lock: Equatable {
+        case never, whileReading(Int), whileStoring(Int)
+    }
+
+    private struct Album {
+        var photos: [Data] = []
+        var steps: [String] = []
+        var progress: [Int] = []
+        var results: [[String: Any]] = []
+        var files: [String] = []
+
+        var reads: [Int] {
+            steps.compactMap { $0.hasPrefix("read ") ? Int($0.dropFirst(5)) : nil }
+        }
+    }
+
+    /// Imports photos the way the album does, with one lock during the given step.
+    private func importAlbum(_ count: Int, locks: Lock, unreadable: Int? = nil, ownerLeaves: Bool = false) throws -> Album {
+        let lock = MealPhotoLockWait()
+        let files = LockableFiles()
+        files.onRefusal = { lock.deviceUnlocked() }
+        var (importer, root) = importer(files, lock)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var album = Album()
+        var hasLocked = false
+        // Locks once, at the first try of the chosen step.
+        func locksNow(_ step: Lock) -> Bool {
+            guard step == locks, !hasLocked else { return false }
+            hasLocked = true
+            lock.deviceLocked()
+            return true
+        }
+        album.photos = try (0 ..< count).map {
+            try MealPhotoStampFixtures.jpeg(width: 64, height: 48, white: CGFloat($0 + 1) / CGFloat(count + 1))
+        }
+        importer.makeIdentifier = {
+            if locksNow(.whileStoring(album.reads.last ?? 0)) {
+                files.refuse()
+            }
+            album.steps.append("store")
+            return UUID().uuidString.lowercased()
+        }
+        let photos = album.photos
+        let loaders = photos.indices.map { index -> MealPhotoOriginalLoader in
+            { loaded in
+                album.steps.append("read \(index)")
+                if locksNow(.whileReading(index)) {
+                    loaded(nil)
+                    DispatchQueue.global().async { lock.deviceUnlocked() }
+                } else {
+                    loaded(index == unreadable ? nil : photos[index])
+                }
+            }
+        }
+        let done = expectation(description: "import")
+        importer.importEach(
+            loaders, on: DispatchQueue(label: "orot.meal-photo.lock-test"),
+            isCurrent: { !(ownerLeaves && hasLocked) }, onProgress: { album.progress.append($0) },
+        ) {
+            album.results = $0
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 30)
+        album.files = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        return album
     }
 
     private func importer(_ files: FileManager, _ lock: MealPhotoLockWait) -> (MealPhotoImporter, URL) {

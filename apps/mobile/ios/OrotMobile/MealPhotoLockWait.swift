@@ -3,9 +3,10 @@ import Foundation
     import UIKit
 #endif
 
-/// Lets one step of a photo import outlast a device lock. Protected files cannot be written
-/// while the device is locked, so a step that a lock broke waits for the unlock and runs
-/// again; any other failure is returned at once. The waiting thread is never the main thread.
+/// Lets one step of a photo import outlast a device lock. While the device is locked, protected
+/// files cannot be written and picked originals may not be readable, so a step that failed
+/// during a lock waits for the unlock and runs again; any other failure is returned at once.
+/// The waiting thread is never the main thread.
 final class MealPhotoLockWait: @unchecked Sendable {
     /// Follows the real device. It is created before the first step, so no lock is missed.
     static let device = MealPhotoLockWait(followsDevice: true)
@@ -22,18 +23,29 @@ final class MealPhotoLockWait: @unchecked Sendable {
         #endif
     }
 
-    /// Runs a step, and repeats it after the unlock when a lock came while it ran and broke it.
-    func run<Value>(_ step: () -> Value, isBroken: (Value) -> Bool) -> Value {
-        while true {
-            let before = condition.withLock { locks }
-            let value = step()
-            guard isBroken(value) else { return value }
-            condition.lock()
-            defer { condition.unlock() }
-            guard locked || locks != before else { return value }
+    /// Counts the locks so far. A step that starts now passes it to `waitOut`.
+    var lockCount: Int {
+        condition.withLock { locks }
+    }
+
+    /// Returns false at once when no lock came since the count was taken. Otherwise waits for the
+    /// unlock and returns true: the step that failed meanwhile can run again.
+    func waitOut(since count: Int) -> Bool {
+        condition.withLock {
+            guard locked || locks != count else { return false }
             while locked {
                 condition.wait()
             }
+            return true
+        }
+    }
+
+    /// Runs a step, and repeats it after the unlock when a lock came while it ran and broke it.
+    func run<Value>(_ step: () -> Value, isBroken: (Value) -> Bool) -> Value {
+        while true {
+            let before = lockCount
+            let value = step()
+            guard isBroken(value), waitOut(since: before) else { return value }
         }
     }
 
