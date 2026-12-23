@@ -13,7 +13,11 @@ import { consumeNativeToolCall } from './nativeTools';
 import { callConversationalResponder } from './conversationalResponder';
 import { prepareRevisionFinalization, isReadyToFinalize } from './revisionFinalization';
 import { planScopedFollowupRead } from './scopedFollowupRead';
-import { finishModelFailure, runTaskCorrection } from './taskResponseCorrection';
+import {
+  correctableRejectedCall,
+  finishModelFailure,
+  runTaskCorrection,
+} from './taskResponseCorrection';
 export { finishModelFailure } from './taskResponseCorrection';
 import { runStagedNativeAnalysis } from './stagedNativeAnalysis';
 import { shouldStageOverflowingNativeInitialRead } from './stagedNativeInitialBudget';
@@ -31,6 +35,7 @@ export async function consumeTaskModelResponse<TResult>(
 ): Promise<Partial<WorkflowState>> {
   context.responseCorrectionInstruction = undefined;
   context.responseCorrectionOmitRejectedResponse = undefined;
+  context.responseCorrectionMayRecover = undefined;
   if (
     context.options.task.stagedNativeAnalysis ||
     shouldStageOverflowingNativeInitialRead(context, state, request, input, revised) ||
@@ -145,9 +150,7 @@ export async function consumeTaskModelResponse<TResult>(
     return { ...result, modelCalls: Math.max(finalized.modelCalls, result.modelCalls ?? 0) };
   }
   const onTaskText = createTaskTextObserver(context, input);
-  if (onTaskText) {
-    reportTaskStreamEvent(context, { type: 'started' });
-  }
+  if (onTaskText) reportTaskStreamEvent(context, { type: 'started' });
   // Reserve at most one server continuation from the original graph budget.
   const liveBudget = {
     available: state.modelCalls < executionLimit(state.budget, 'maxModelCalls'),
@@ -189,6 +192,20 @@ async function consumeInitialOutcome<TResult>(
   originalRequest?: LanguageModelRequest,
 ): Promise<Partial<WorkflowState>> {
   if (!outcome) return completeState();
+  // An adapter that checks schemas gets the same correction as one that does not.
+  const refused = allowNativeTool ? correctableRejectedCall(context, outcome) : undefined;
+  if (refused) {
+    const corrected = await consumeNativeToolCall(
+      context,
+      state,
+      { text: '', finishReason: 'tool_calls', toolCalls: [refused] },
+      false,
+      originalRequest,
+      undefined,
+      true,
+    );
+    if (corrected) return corrected;
+  }
   if (outcome.status !== 'response') return finishModelFailure(context, outcome);
   if (allowNativeTool) {
     const toolCall = await consumeNativeToolCall(
@@ -203,8 +220,10 @@ async function consumeInitialOutcome<TResult>(
   const result = await consumeResponderResponse(context, state, outcome.response, input, revised);
   const correctionInstruction = context.responseCorrectionInstruction;
   const omitRejectedResponse = context.responseCorrectionOmitRejectedResponse;
+  const mayRecover = context.responseCorrectionMayRecover;
   context.responseCorrectionInstruction = undefined;
   context.responseCorrectionOmitRejectedResponse = undefined;
+  context.responseCorrectionMayRecover = undefined;
   if (!correctionInstruction) return result;
   if (context.signal.aborted) {
     canceled(context);
@@ -224,6 +243,7 @@ async function consumeInitialOutcome<TResult>(
       input,
       correctionInstruction,
       omitRejectedResponse ? undefined : outcome.response,
+      mayRecover,
     ),
   );
 }

@@ -18,6 +18,7 @@ export function conversationPhotoSurface(
     photoDeliveryAvailable: Boolean(
       options.photoPreparation && options.retention,
     ),
+    mediaTools: options.mediaTools,
   };
   return {
     ...surface,

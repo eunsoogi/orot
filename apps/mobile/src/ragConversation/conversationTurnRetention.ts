@@ -6,7 +6,7 @@ import { conversationDailyReportMemoryAdmission } from './conversationDailyRepor
 import { conversationLocalClarification } from './conversationLocalClarification';
 import { createConversationDeliveryRetention } from './conversationDeliveryRetention';
 import { createConversationOpeningRetention } from './conversationOpeningRetention';
-import { notifyConversationInterruption } from '../replyNotifications/notifyConversationInterruption';
+import { notifyInterruptedTurn } from './notifyInterruptedTurn';
 import { completedMemorySource } from './ordinaryConversationCompletionSource';
 import type { ConversationTurnRetentionInput } from './conversationTurnRetentionInput';
 import type { ConversationArtifact } from '../storage/conversationArtifactCodec';
@@ -33,7 +33,11 @@ export function createConversationTurnRetention(
   let resumeRequested = false;
   let authoredCheckpoint: string | undefined;
   const answerClock: { value?: string } = {};
-  const write = async (value: ConversationArtifact, signal?: AbortSignal) => {
+  const write = async (
+    value: ConversationArtifact,
+    signal?: AbortSignal,
+    mediaCurrent?: () => boolean,
+  ) => {
     if (writing)
       throw new Error('The conversation output is already being saved.');
     const sanitized = delivery.withoutRevokedDelivery(
@@ -43,12 +47,18 @@ export function createConversationTurnRetention(
     value = sanitized;
     writing = true;
     try {
-      await input.storage.append(value, signal, input.sessionVersion ?? 0);
+      await input.storage.append(
+        value,
+        signal,
+        input.sessionVersion ?? 0,
+        ...(mediaCurrent ? ([mediaCurrent] as const) : []),
+      );
       if (pending === value) pending = undefined;
       return savedPossibilityDisplayStamp(value);
     } catch (error) {
       if (
-        (error instanceof RetainedSourceInvalidError ||
+        (mediaCurrent ||
+          error instanceof RetainedSourceInvalidError ||
           (signal?.aborted && !suspended)) &&
         pending === value
       )
@@ -130,19 +140,7 @@ export function createConversationTurnRetention(
         status,
         reason,
       );
-      if (
-        status === 'interrupted' &&
-        reason !== 'user-stopped' &&
-        input.storage.listInterruptedRequests
-      )
-        await notifyConversationInterruption(
-          { listInterruptedRequests: input.storage.listInterruptedRequests },
-          {
-            requestId: input.turnId,
-            sessionId: input.sessionId,
-            sessionVersion: input.sessionVersion ?? 0,
-          },
-        ).catch(() => {}); // Notification delivery cannot turn a saved checkpoint into a failed write.
+      await notifyInterruptedTurn(input, status, reason);
     },
     recordToolEvent: (
       event: import('@orot/agent-runtime').ConversationToolEvent,
@@ -158,7 +156,7 @@ export function createConversationTurnRetention(
         finishInitial = resolve;
       });
       try {
-        await write(pending, signal);
+        await write(pending, signal, candidate.mediaCurrent);
       } finally {
         initialPossibilityWrite = false;
         finishInitial?.();

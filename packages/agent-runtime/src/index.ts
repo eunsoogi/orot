@@ -1,6 +1,7 @@
 export {
   generateConversationTemplateProposal,
   type ConversationTemplateProposal,
+  type ConversationTemplateUrgency,
 } from './multiAgent/conversationTemplateProposal';
 export type { StreamedEvidenceLookup } from './multiAgent/initialToolResponseContract';
 export { createInitialReplyDeadline } from './multiAgent/initialReplyDeadline';
@@ -10,7 +11,8 @@ export { extractTranscriptRecap } from './recap/extract';
 export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
-export { isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
+export { isOutputLengthLimited, isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
+export { isNativeModelRateLimited } from './langchain/chatModelSupport';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -54,6 +56,7 @@ export {
   runOwnedLiveGraphTool,
   type OwnedLiveGraphToolOptions,
 } from './multiAgent/ownedLiveGraphTool';
+export { bindOwnedLiveStoredTarget } from './multiAgent/ownedLiveStoredTarget';
 export {
   createLiveToolManifest,
   type LiveDelegation,
@@ -106,18 +109,15 @@ export type {
 export type { EvidenceSearchRuntime } from './multiAgent/evidenceContracts';
 export type { ConversationLayoutSkeleton } from './multiAgent/responderStreamEvent';
 export { DEFAULT_MULTI_AGENT_BUDGET, MAX_MULTI_AGENT_BUDGET } from './multiAgent/contracts';
-export type {
-  ConversationToolEvent,
-  ConversationToolStatus,
-  ToolSourceReference,
-} from './multiAgent/toolEvents';
 export {
   createConversationToolEventBuffer,
   inspectConversationToolEvent,
   projectConversationToolEvent,
   mergeConversationToolEvents,
+  type ConversationToolEvent,
+  type ConversationToolStatus,
+  type ToolSourceReference,
 } from './multiAgent/toolEvents';
-
 export type {
   LocalAppointmentQueryResult,
   LocalMemoryHit,
@@ -132,14 +132,11 @@ export type {
   LocalStaleTranscriptArtifact,
   LocalTranscriptQueryResult,
 } from './localRecordQueryService';
-
 export type AgentGraphNode = 'increment' | 'double';
-
 export type AgentGraphState = {
   value: number;
   nodeRuns: AgentGraphNode[];
 };
-
 const State = Annotation.Root({
   value: Annotation<number>(),
   nodeRuns: Annotation<AgentGraphNode[]>({
@@ -147,7 +144,6 @@ const State = Annotation.Root({
     default: () => [],
   }),
 });
-
 function createStatefulGraphBuilder() {
   return new StateGraph(State)
     .addNode('increment', (state) => ({
@@ -162,11 +158,9 @@ function createStatefulGraphBuilder() {
     .addEdge('increment', 'double')
     .addEdge('double', END);
 }
-
 type StatefulGraphCompileOptions = Parameters<
   ReturnType<typeof createStatefulGraphBuilder>['compile']
 >[0];
-
 export function createStatefulTwoNodeGraph(options?: StatefulGraphCompileOptions) {
   return createStatefulGraphBuilder().compile(options);
 }
@@ -186,14 +180,12 @@ export type {
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';
 export { isUnavailableReadCoverage, validateEvidenceBatch } from './multiAgent/evidence';
 export type { LocalActionTool } from './multiAgent/actionContracts';
-
 export { preparePendingActionRecovery } from './multiAgent/pendingActionRecoveryOptions';
 
 export type { CoverageDiagnosticCode } from './multiAgent/coverageDiagnostics';
 
 export { isExecutionConsentCurrent } from './multiAgent/consentCurrentness';
 export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
-
 export {
   ANALYSIS_CONTEXT_TOKENS,
   ANALYSIS_RESPONSE_RESERVE,
@@ -203,6 +195,7 @@ export {
   estimatedTextTokens,
   fitsAnalysisContext,
   fitsRoutedAnalysisContext,
+  fitsProviderReportInput,
 } from './multiAgent/analysisContextBudget';
 export {
   NativeContextTokenMeter,
@@ -211,6 +204,11 @@ export {
   nativeTokenMeter,
 } from './multiAgent/nativeContextTokens';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
+export {
+  bindNativeReportContext,
+  nativeReportContext,
+  type NativeReportContext,
+} from './multiAgent/nativeReportContext';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
 export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';
 export {
@@ -248,3 +246,4 @@ export {
 } from './conversationContext/summaryRequest';
 export { prepareConversationContext } from './conversationContext/contextWorkflow';
 export { readStagedConsultedSources } from './multiAgent/stagedConsultedFinal';
+export { utf8ByteLength } from './multiAgent/protocol';

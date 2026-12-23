@@ -30,7 +30,11 @@ test('routes the medical document journey through the production App', () => {
     probeEntry,
     /prepareSentPhotoProvider\(settings\)\s*\.then\(\(\) =>\s*prepareMedicalDocumentPhotoAppearance\(settings, appearanceStore\),?\s*\)\s*\.then\(\(\) => prepareSavedDocumentNavigation\(settings, openLocalStorage\)\)\s*\.then\(\s*\(\) => \{\s*if \(active\) setState\('ready'\);\s*\},\s*\(\) => \{\s*if \(active\) setState\('error'\);/u,
   );
-  assert.match(probeEntry, /if \(state === 'error'\)\s*return <Text>/u);
+  // UI tests end their wait on this marker, so the failure keeps both its identifier and its label.
+  assert.match(
+    probeEntry,
+    /if \(state === 'error'\)\s*return \(\s*<Text testID="medical-document-fixture-state">\s*Photo journey appearance setup failed\s*<\/Text>/u,
+  );
   assert.match(probeEntry, /return state === 'ready' \? <App \/> : null;/u);
 });
 

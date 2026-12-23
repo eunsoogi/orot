@@ -9,12 +9,11 @@ import { AiFeatureRoute } from '../AiFeatureRoute';
 import { t } from '../../../i18n';
 
 // These synthetic component routes exercise real intent wiring without inference or health data.
-test('default records conversation exposes exactly the four retained workflows', async () => {
+test('default records conversation exposes exactly the three retained workflows', async () => {
   await render(<AiFeatureRoute onBack={jest.fn()} />);
   for (const id of [
     'conversation-open-possibilities',
     'conversation-open-visit-questions',
-    'conversation-open-health-summary',
     'daily-report-request',
   ]) {
     expect(screen.getAllByTestId(id)).toHaveLength(1);
@@ -23,19 +22,16 @@ test('default records conversation exposes exactly the four retained workflows',
   expect(
     screen.getByTestId('conversation-open-possibilities'),
   ).toHaveAccessibleName('질병 가능성 요청하기');
-  expect(
-    screen.getByTestId('conversation-open-health-summary'),
-  ).toHaveAccessibleName('건강 기록 요약하기');
+  // Health Record Summary was removed and must never be offered again.
+  expect(screen.queryByTestId('conversation-open-health-summary')).toBeNull();
+  expect(screen.queryByLabelText('건강 기록 요약하기')).toBeNull();
   expect(screen.getByTestId('daily-report-request')).toHaveAccessibleName(
     '일일 요약 요청하기',
   );
   expect(screen.queryByText(t('treatmentSafety.open'))).toBeNull();
 });
 
-test.each([
-  ['possibilities', 'conversationIntent.possibilities'],
-  ['health-summary', 'conversationIntent.healthSummary'],
-] as const)(
+test.each([['possibilities', 'conversationIntent.possibilities']] as const)(
   'selects %s in place only after preserving and clearing the pending draft',
   async (action, key) => {
     await render(<AiFeatureRoute onBack={jest.fn()} />);
@@ -69,7 +65,6 @@ test.each([
     for (const id of [
       'conversation-open-possibilities',
       'conversation-open-visit-questions',
-      'conversation-open-health-summary',
       'daily-report-request',
     ]) {
       expect(screen.getAllByTestId(id)).toHaveLength(1);

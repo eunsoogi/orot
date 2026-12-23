@@ -5,7 +5,9 @@ import { composeEncounterModel } from '../agent/encounter/modelComposition';
 import { extractEncounterCandidates } from '../agent/encounter/extraction';
 import type { extractLocalTranscriptPages } from './extractLocalTranscriptPages';
 
-/** Existing exact model execution, with one non-replayable invocation per page. */
+import { pageToolExchange } from './pageToolExchange';
+/** Existing exact model execution, with one non-replayable invocation per
+ * page and only that page's tool continuations after it. */
 export function encounterPageModel(input: {
   readonly sourceId: string;
   readonly executionId: string;
@@ -21,25 +23,28 @@ export function encounterPageModel(input: {
       input.selected,
       input.consent,
     );
-    let started = false;
+    const exchange = pageToolExchange();
     const provider = {
       id: model.provider.id,
       kind: model.provider.kind,
       displayName: model.provider.displayName,
-      capabilities: { ...model.provider.capabilities, streaming: false },
+      capabilities: {
+        ...model.provider.capabilities,
+        streaming: false,
+      },
       async generate(...args: Parameters<typeof model.provider.generate>) {
         // The asynchronous source check can resolve before a queued Settings
         // change. Recheck the original selection in the dispatch turn.
-        if (
-          !(await isCurrent()) ||
-          signal.aborted ||
-          started ||
-          !input.selectionCurrent() ||
-          (input.bindPage && !input.bindPage(args[0], index))
-        )
+        // After the page request, only its own tool continuation may follow;
+        // a replay of the page is refused.
+        if (!(await isCurrent()) || signal.aborted || !input.selectionCurrent())
           throw new Error('The selected transcript page is unavailable.');
-        started = true;
-        return model.provider.generate(...args);
+        const wire = exchange.project(args[0]);
+        if (!wire || (input.bindPage && !input.bindPage(wire, index)))
+          throw new Error('The selected transcript page is unavailable.');
+        const response = await model.provider.generate(wire, args[1]);
+        if (response.ok) exchange.received(response.value);
+        return response;
       },
     };
     return extractEncounterCandidates({

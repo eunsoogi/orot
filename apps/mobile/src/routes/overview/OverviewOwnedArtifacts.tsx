@@ -10,10 +10,11 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import type { SummarySourceNavigation } from './OverviewHealthSummaryResult';
+import type { OverviewSourceNavigation } from './overviewSourceNavigation';
 import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
 import type { Appointment } from '@orot/domain';
 import { useColorScheme } from 'react-native';
+import { OverviewHealthPatternLauncher } from './OverviewHealthPatternLauncher';
 import {
   OverviewReportDetail,
   OverviewReportLauncher,
@@ -32,6 +33,7 @@ import { useConversationSessions } from '../../ragConversation/ConversationSessi
 import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
 import { useOverviewDailyShell } from './dailyShellRegistration';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
+import { useOverviewReportLease } from './useOverviewReportLease';
 const OverviewOwnedTemplates = createContext<{
   daily?: ReactElement;
   summary?: ReactElement;
@@ -117,7 +119,7 @@ export function OverviewOwnedArtifacts({
   readonly retainedPresentation?: () => boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly services: AiFeatureServices;
-  readonly onOpenSource: SummarySourceNavigation['onOpenSource'];
+  readonly onOpenSource: OverviewSourceNavigation['onOpenSource'];
   readonly prepare: OverviewVisitQuestionsOwner['prepare'];
   readonly dedicatedReportAnalysis?: boolean;
   readonly onReportAnalysisVisibility?: (visible: boolean) => void;
@@ -132,7 +134,9 @@ export function OverviewOwnedArtifacts({
     retainedPresentation,
   );
   const { actionsCurrent } = reportOwner;
-  const openReportSource = useCallback<SummarySourceNavigation['onOpenSource']>(
+  const openReportSource = useCallback<
+    OverviewSourceNavigation['onOpenSource']
+  >(
     (...args) => {
       if (actionsCurrent()) onOpenSource(...args);
     },
@@ -140,8 +144,7 @@ export function OverviewOwnedArtifacts({
   );
   const active = reportOwner.active;
   const runtimeActive = useAppRuntimeActive();
-  // The startup preview stays until the live widget settles, whichever
-  // conversation the live store attaches.
+  useOverviewReportLease(store, active && runtimeActive, actionsCurrent);
   const startup = useStartupOverviewReportViews();
   const health = useOverviewOwnedHealthWidgets({
     ...reportOwner,
@@ -164,13 +167,10 @@ export function OverviewOwnedArtifacts({
     onOpenSource: openReportSource,
     ...useOverviewDailyShell(store),
   });
-  const useStagedSummary = keepStaged('summary');
-  const useStagedPossibility = keepStaged('possibility');
-  const stagedSummary = useStagedSummary ? startup.summary : undefined;
+  const useStagedPossibility = keepStaged();
   const stagedPossibility = useStagedPossibility
     ? startup.possibility
     : undefined;
-  const summary = stagedSummary ?? health.summary;
   const possibility = stagedPossibility ?? health.possibility;
   const { report, open, close } = useOverviewReportNavigation(
     actionsCurrent,
@@ -178,35 +178,23 @@ export function OverviewOwnedArtifacts({
     openReportAnalysis,
   );
   const visitOwner = { ...reportOwner, store, services, onOpenSource, prepare };
+  // Health Record Summary was removed. Its slot opens Health Pattern Finder
+  // only, and only when the live route can push that analysis.
   const patternFinder = Boolean(
     openReportAnalysis && services.healthPatternRoute,
   );
   const checkSources =
-    active &&
-    runtimeActive &&
-    ((!patternFinder && health.summaryReceipt === 'verified-empty') ||
-      health.possibilityReceipt === 'verified-empty');
+    active && runtimeActive && health.possibilityReceipt === 'verified-empty';
   return (
     <OverviewOwnedTemplates.Provider
       value={{
         daily,
-        summary: dedicatedReportAnalysis ? (
-          <OverviewReportLauncher
-            kind="health-summary"
-            patternFinder={patternFinder}
-            startupPreview={Boolean(stagedSummary)}
-            summarySaved={
-              (useStagedSummary && startup.summarySaved) || health.summarySaved
-            }
-            receipt={
-              (useStagedSummary && startup.summaryReceipt) ||
-              health.summaryReceipt
-            }
-            onOpen={() => open('health-summary')}
-          />
-        ) : (
-          summary
-        ),
+        summary:
+          dedicatedReportAnalysis && patternFinder ? (
+            <OverviewHealthPatternLauncher
+              onOpen={() => open('health-summary')}
+            />
+          ) : undefined,
         possibility: dedicatedReportAnalysis ? (
           <OverviewReportLauncher
             kind="possibilities"
@@ -240,7 +228,7 @@ export function OverviewOwnedArtifacts({
         {report ? (
           <OverviewReportDetail kind={report} onBack={close}>
             <OverviewRemovalRoute value={{ ownership, back: close }}>
-              {report === 'health-summary' ? summary : possibility}
+              {possibility}
             </OverviewRemovalRoute>
           </OverviewReportDetail>
         ) : null}

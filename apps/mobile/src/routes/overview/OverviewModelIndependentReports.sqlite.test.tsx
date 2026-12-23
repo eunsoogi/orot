@@ -18,12 +18,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { locateLatestOverviewPossibilitySession } from '../../generatedReports/readLatestOwnedPossibility';
-import { locateNewestOverviewSummary } from './overviewNewestSavedSummary';
-import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
-import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 
 let app: ReturnType<typeof captureOverviewAppState>;
 beforeAll(() => {
@@ -134,108 +129,6 @@ test('saved Possibility shows across model changes, newest save wins', () =>
     } finally {
       await unmount?.();
       for (const dispose of cleanup) dispose();
-      validation.restore();
-      controller.abort();
-      seeded.close();
-    }
-  }));
-
-test('saved Health Record Summary shows across model changes, newest save wins', () =>
-  withScene(async () => {
-    const controller = new AbortController();
-    const seeded = await seedStartupSavedReport(
-      'summary rollover',
-      controller.signal,
-    );
-    const fixture = seeded.summaryFixture!;
-    // Model A saved the Summary; another model's conversation is the latest.
-    // Now the user selects model B, whose own conversation is not created.
-    const modelB = { providerId: apple.provider.id, modelId: apple.modelId };
-    selectModel(modelB);
-    const validation = spyValidation();
-    const store = createConversationSessions(
-      fixture.services.conversationSessionOptions!(),
-    );
-    let unmount: (() => Promise<void>) | undefined;
-    try {
-      const pointer = (
-        await seeded.database.execute(
-          'SELECT s.id, s.version FROM conversation_active_model m JOIN conversation_artifact_sessions s ON s.id = m.session_id',
-        )
-      ).rows[0] as { id: string; version: number };
-      const earlier = await locateNewestOverviewSummary(
-        seeded.database,
-        pointer,
-      );
-      expect(earlier?.lease.id).not.toBe(pointer.id);
-      validation.reset();
-      const card = 'health-summary-card';
-      const cycle = () =>
-        hideThenUndo(
-          seeded.database,
-          seeded.storage,
-          earlier!.lease.id,
-          () => waitFor(() => expect(screen.queryByTestId(card)).toBeNull()),
-          () => screen.findByTestId(card),
-        );
-      const preview = await mountStartupPreview(seeded.database);
-      try {
-        expect(screen.getByTestId(card)).toBeVisible();
-        await cycle();
-      } finally {
-        await preview.unmount();
-      }
-      expect(validation.calls()).toEqual([0, 0, 0]);
-
-      // The stock At a Glance storage, with its latest-report locator.
-      const openStorage = async () =>
-        createOverviewHealthSummaryStorage(
-          fixture.database,
-          fixture.artifactStorage,
-          () => true,
-        );
-      function Summary() {
-        return (
-          useOverviewHealthSummaryArtifact({
-            active: true,
-            store,
-            services: fixture.services,
-            openStorage,
-            onOpenSource: jest.fn(),
-            onLinkError: jest.fn(),
-          }) ?? null
-        );
-      }
-      // The selected model's own (new, empty) conversation.
-      await store.synchronizeModel();
-      const live = store.savedReportLease(store.getSnapshot().activeId)!;
-      expect(live.id).not.toBe(earlier?.lease.id);
-      ({ unmount } = await render(<Summary />));
-      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-      expect(validation.calls()).toEqual([0, 0, 0]);
-
-      // Hiding the conversation that owns it removes it; an undo restores it.
-      await cycle();
-      expect(validation.calls()).toEqual([0, 0, 0]);
-
-      // A Summary saved later in the newly selected model's conversation is
-      // the latest. (The stock fixture cannot run a second Summary, so this
-      // checks the locator over a later synthetic row in that conversation.)
-      await seeded.database.execute(
-        `INSERT INTO conversation_artifacts (id, session_id, created_at, result_json)
-         SELECT 'synthetic-later-summary', ?, '2099-01-01T00:00:00.000Z', result_json
-         FROM conversation_artifacts WHERE id = ?`,
-        [live.id, earlier!.id],
-      );
-      expect(
-        await locateNewestOverviewSummary(seeded.database, live),
-      ).toMatchObject({
-        id: 'synthetic-later-summary',
-        lease: live,
-      });
-    } finally {
-      await unmount?.();
-      store.dispose();
       validation.restore();
       controller.abort();
       seeded.close();

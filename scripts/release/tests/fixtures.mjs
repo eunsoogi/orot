@@ -33,13 +33,23 @@ export function validContext(overrides = {}) {
     sourceSha,
     currentMainSha: sourceSha,
     ciRuns,
-    ciJobs: REQUIRED_CI_JOBS.map((name) => ({
-      name,
-      workflow_path: jobWorkflowPath[name],
-      workflow_run_id: runIdByPath[jobWorkflowPath[name]],
-      status: 'completed',
-      conclusion: 'success',
-    })),
+    ciJobs: [
+      ...REQUIRED_CI_JOBS.map((name) => ({
+        name,
+        workflow_path: jobWorkflowPath[name],
+        workflow_run_id: runIdByPath[jobWorkflowPath[name]],
+        status: 'completed',
+        conclusion: 'success',
+      })),
+      // Real device compile appended last so existing protected-check indices stay stable.
+      {
+        name: 'Compile OrotMobile for iOS',
+        workflow_path: '.github/workflows/ios-compile.yml',
+        workflow_run_id: runIdByPath['.github/workflows/ios-compile.yml'],
+        status: 'completed',
+        conclusion: 'success',
+      },
+    ],
     previousTag: null,
     commits: [{ sha: sourceSha, subject: 'first release' }],
     tagTargetSha: null,

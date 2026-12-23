@@ -4,7 +4,6 @@ import {
   nextLocalCallSuffix,
   rememberThoughtSignature,
 } from './geminiThoughtSignatures';
-import { buildGeminiDocumentRequest } from './apiKeyDocumentRequest';
 import { createGeminiStreamDecoder } from './geminiStreamDecoder';
 import type {
   ApiConnectionErrorKind,
@@ -78,12 +77,13 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
     };
   },
   parseModels: parseGeminiCatalogPage,
-  generateRequest(apiKey, modelId, request) {
+  inlineDocuments: true,
+  generateRequest(apiKey, modelId, request, document) {
     return {
       url: `${baseUrl}/models/${encodeURIComponent(modelId)}:generateContent`,
       method: 'POST',
       headers: headers(apiKey),
-      body: JSON.stringify(requestBody(request)),
+      body: JSON.stringify(requestBody(request, document)),
     };
   },
   photoRequest(key, model, text, photos, responseFormat) {
@@ -104,20 +104,13 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
       }),
     };
   },
-  documentRequest: (key, model, text, document) =>
-    buildGeminiDocumentRequest(
-      `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`,
-      headers(key),
-      text,
-      document,
-    ),
   stream: {
-    request(apiKey, modelId, request) {
+    request(apiKey, modelId, request, document) {
       return {
         url: `${baseUrl}/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`,
         method: 'POST',
         headers: { ...headers(apiKey), accept: 'text/event-stream' },
-        body: JSON.stringify(requestBody(request)),
+        body: JSON.stringify(requestBody(request, document)),
       };
     },
     createDecoder: () =>
@@ -196,6 +189,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
         ...(usage ? { usage } : {}),
       },
       request,
+      finish === 'MAX_TOKENS' ? 'generation_length' : undefined,
     );
   },
   classifyFailure(status, json) {

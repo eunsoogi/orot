@@ -4,16 +4,11 @@ import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFi
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import {
-  selectModel,
   spyValidation,
   withScene,
 } from './testSupport/savedReportDisplayScene';
 import { stockSender } from './testSupport/overviewPossibilityFixture';
 import { render, screen } from '@testing-library/react-native';
-import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
-import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { locateLatestOverviewPossibilitySession } from '../../generatedReports/readLatestOwnedPossibility';
 
@@ -89,102 +84,6 @@ test.each(['same conversation', 'another conversation'] as const)(
         expect(await screen.findByText(answer.observations)).toBeVisible();
         expect(screen.queryByText(readError)).toBeNull();
         expect(send).not.toHaveBeenCalled();
-        expect(validation.calls()).toEqual([0, 0, 0]);
-      } finally {
-        await unmount?.();
-        store.dispose();
-        validation.restore();
-        controller.abort();
-        seeded.close();
-      }
-    }),
-);
-
-/** #3150: the same for Health Record Summary. A newer Summary row whose
- * saved run is missing (as an older build could leave) is skipped for the
- * newest one the presentation reader shows. When none can be shown, the
- * widget still reports a failure rather than the create prompt. */
-test.each(['older readable', 'none readable'] as const)(
-  'an unreadable newer Summary: %s',
-  mode =>
-    withScene(async () => {
-      const controller = new AbortController();
-      const seeded = await seedStartupSavedReport('summary', controller.signal);
-      const fixture = seeded.summaryFixture!;
-      selectModel({ providerId: apple.provider.id, modelId: apple.modelId });
-      const validation = spyValidation();
-      const store = createConversationSessions(
-        fixture.services.conversationSessionOptions!(),
-      );
-      let unmount: (() => Promise<void>) | undefined;
-      try {
-        await seeded.database.execute(
-          `INSERT INTO conversation_artifacts (id, session_id, created_at, result_json)
-           SELECT 'synthetic-old-build-summary', session_id, '2099-01-01T00:00:00.000Z',
-             json_set(result_json, '$.id', 'synthetic-old-build-summary',
-               '$.createdAt', '2099-01-01T00:00:00.000Z',
-               '$.healthSummary.summaryId', 'synthetic-missing-run')
-           FROM conversation_artifacts
-           WHERE json_type(result_json, '$.healthSummary') IS NOT NULL`,
-        );
-        if (mode === 'none readable')
-          await seeded.database.execute(
-            "DELETE FROM conversation_artifacts WHERE id <> 'synthetic-old-build-summary' AND json_type(result_json, '$.healthSummary') IS NOT NULL",
-          );
-        validation.reset();
-        const card = 'health-summary-card';
-        const failed = '저장한 건강 기록 요약을 불러오지 못했어요.';
-        const create =
-          '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.';
-        const preview = await mountStartupPreview(seeded.database);
-        try {
-          if (mode === 'older readable')
-            expect(screen.getByTestId(card)).toBeVisible();
-          else {
-            expect(
-              screen.getByText(
-                /저장한 원본이나 연결을 확인할 수 없어요. 최근 목록/,
-              ),
-            ).toBeVisible();
-            expect(screen.queryByText(create)).toBeNull();
-          }
-        } finally {
-          await preview.unmount();
-        }
-        const openStorage = async () =>
-          createOverviewHealthSummaryStorage(
-            fixture.database,
-            fixture.artifactStorage,
-            () => true,
-          );
-        function Summary() {
-          return (
-            useOverviewHealthSummaryArtifact({
-              active: true,
-              store,
-              services: fixture.services,
-              openStorage,
-              onOpenSource: jest.fn(),
-              onLinkError: jest.fn(),
-            }) ?? null
-          );
-        }
-        await store.synchronizeModel();
-        ({ unmount } = await render(<Summary />));
-        if (mode === 'older readable') {
-          expect(await screen.findByTestId(card)).toBeVisible();
-          expect(screen.queryByText(failed)).toBeNull();
-          expect(screen.getByText(/이전 요약/)).toBeVisible();
-        } else {
-          expect(
-            await screen.findByText(/저장한 원본이나 연결을 확인할 수 없어요/),
-          ).toBeVisible();
-          expect(screen.queryByText(create)).toBeNull();
-          expect(screen.queryByTestId(card)).toBeNull();
-          expect(
-            screen.queryByRole('button', { name: '다시 불러오기' }),
-          ).toBeNull();
-        }
         expect(validation.calls()).toEqual([0, 0, 0]);
       } finally {
         await unmount?.();

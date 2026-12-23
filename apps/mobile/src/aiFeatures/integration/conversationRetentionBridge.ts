@@ -1,12 +1,16 @@
 import { routedPossibilityPhotos } from './routedPossibilityPhotoAttestation';
 import { withSavedSourceCount } from '../../ragConversation/evidenceSourceCount';
-import { conversationPossibilityRetention } from './conversationPossibilityRetention';
+import {
+  conversationPossibilityRetention,
+  possibilityCommit,
+} from './conversationPossibilityRetention';
 import { storeArchivedConversationRichText } from '../../ragConversation/archivedConversationRichTextLayout';
 import { storeArchivedConversationWeightedCards } from '../../ragConversation/archivedConversationWeightedCards';
 import { storePairedDetails } from '../../ragConversation/archivedPairedDetailsLayout';
 import { storeConversationA2UILayout } from '../../ragConversation/conversationA2UIArchive';
 import type { HistoricalDialogueParent } from '../../ragConversation/conversationRetention';
 import { observeConversationFinalization as finalize } from '../../ragConversation/conversationFinalizationDiagnostics';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -119,7 +123,6 @@ export function createConversationRetentionBridge(input: {
           !input.entryContext?.dailyReport &&
           (!input.entryContext ||
             input.entryContext.intent === 'conversation') &&
-          !outcome.healthSummary &&
           !outcome.visitQuestions &&
           citations.length === 0
             ? ((!captured.sources.length &&
@@ -144,11 +147,12 @@ export function createConversationRetentionBridge(input: {
                 outcome.answer,
               ))
             : undefined;
-        // A shortcut itself is not current user prose. A typed follow-up can
+        // A shortcut itself is not current user prose. The user's own words can
         // carry a validated span only outside a specific report/visit request.
+        const own = isUsersOwnRequest(input.observer);
         const allowAuthoredSpan =
           !input.submittedInput &&
-          input.observer?.inputOrigin === 'composer' &&
+          own &&
           (!input.entryContext ||
             input.entryContext.intent === 'conversation' ||
             (input.entryContext.intent === 'possibilities' &&
@@ -166,6 +170,7 @@ export function createConversationRetentionBridge(input: {
             !input.submittedInput &&
               input.entryContext?.intent === 'possibilities',
             retainedPhotos,
+            input.entryContext?.typedPossibilityReport,
           ),
           ...(archivedA2UILayout ? { archivedA2UILayout } : {}),
           ...(input.submittedInput
@@ -176,10 +181,10 @@ export function createConversationRetentionBridge(input: {
           answer: outcome.answer,
           ...(outcome.proactiveMemory === true &&
           !input.submittedInput &&
-          input.observer?.inputOrigin !== 'shortcut' &&
-          (!input.entryContext ||
-            input.entryContext.intent === 'conversation' ||
-            input.observer?.inputOrigin === 'composer')
+          (own ||
+            (input.observer?.inputOrigin !== 'shortcut' &&
+              (!input.entryContext ||
+                input.entryContext.intent === 'conversation')))
             ? { proactiveMemory: true as const }
             : {}),
           ...(outcome.replyPreferenceSpan && allowAuthoredSpan
@@ -220,11 +225,7 @@ export function createConversationRetentionBridge(input: {
         // The saved distinct source count is display-only for the first answer.
         const saved = withSavedSourceCount(outcome, candidate.citations);
         return {
-          outcome: candidate.possibilityOriginal
-            ? { ...saved, committedPossibilityOriginal: true }
-            : candidate.possibilityOverviewOriginal
-              ? { ...saved, committedOverviewPossibilityOriginal: true }
-              : saved,
+          outcome: { ...saved, ...possibilityCommit(candidate) },
           retained: true,
         };
       } catch (error) {

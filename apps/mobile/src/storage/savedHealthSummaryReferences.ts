@@ -76,7 +76,7 @@ export function createSavedHealthSummaryReferences(
     if (
       !projection?.archivedSummaryRevision ||
       projection.analysis.savedSummary?.status !== 'saved' ||
-      projection.analysis.savedSummary.sourceChanged
+      (!savedDisplay && projection.analysis.savedSummary.sourceChanged)
     )
       return null;
     const summaryId = owner.reference.summaryId;

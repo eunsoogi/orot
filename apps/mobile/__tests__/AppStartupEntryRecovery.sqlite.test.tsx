@@ -78,7 +78,7 @@ async function launch(phase: Phase) {
   AppState.currentState = 'active';
   const scene = installOverviewNativeSceneFixture();
   const controller = new AbortController();
-  const seeded = await seedStartupSavedReport('summary', controller.signal);
+  const seeded = await seedStartupSavedReport('possibility', controller.signal);
   const { database } = seeded;
   jest.mocked(secure.openLocalAgentMemoryDatabase).mockResolvedValue(database);
   jest

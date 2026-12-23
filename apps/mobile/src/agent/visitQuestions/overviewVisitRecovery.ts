@@ -1,9 +1,19 @@
+import {
+  supportsProviderDefaultReportOutput,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
 import { t } from '../../i18n';
 import type {
   ConversationToolEvent,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { visitQuestionPromptFor } from './compactVisitQuestionPrompt';
+import {
+  noTopicAfterCompleteRead,
+  NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
+} from './completeOverviewVisitContract';
+import { withVisitReadFailure } from './overviewVisitReadFailure';
+import { withInlineVisitFormRecovery } from './visitEmbeddedResultCitations';
 
 const retryReason =
   'Overview Visit requires record-backed clinician questions.';
@@ -11,30 +21,67 @@ const retryReason =
 function correctionFor(task: ReturnType<typeof visitQuestionPromptFor>) {
   return (reason: string) =>
     reason === retryReason
-      ? 'Prepare a short structured list of questions for the clinician using the same admitted evidence. Do not ask the user for a goal. Keep exact citations, scope, and safety checks; do not invent a topic.'
+      ? 'Prepare a short structured list of questions for the clinician using the same admitted evidence. Do not ask the user for a goal. Keep exact citations, scope, and safety checks; do not invent a topic. If the evidence supports no useful topic, return needs_clarification with message=' +
+        NO_SUPPORTED_OVERVIEW_VISIT_TOPIC +
+        ' and no citations.'
       : task.correctionInstructionForInvalidResult?.(reason);
 }
 
-/** Direct remote uses the existing approval and exact legacy result policy.
- * The stronger local recovery only belongs to the bounded local entry. */
+type VisitRecoveryInput = Readonly<{
+  directOverview?: boolean;
+  prepared?: { readonly overviewHealthContextTool?: EvidenceSearchTool };
+}>;
+
+/** Explicit false is the app-owned composer review. Standalone, Overview,
+ * and legacy guided/PCC jobs keep their existing terminal contract. */
 export function createOverviewVisitRecovery(
-  input: {
-    readonly directOverview?: boolean;
-    readonly prepared?: {
-      readonly overviewHealthContextTool?: EvidenceSearchTool;
-    };
-  },
+  input: VisitRecoveryInput,
   remote: boolean,
+  provider?: LanguageModelProvider,
+) {
+  const selected = selectVisitRecovery(input, remote, provider);
+  const recovery =
+    input.directOverview === true ? withVisitReadFailure(selected) : selected;
+  if (
+    input.directOverview !== false ||
+    (remote && provider?.capabilities.nativeVisitToolGuidance)
+  )
+    return recovery;
+  return {
+    ...recovery,
+    task: (task: ReturnType<typeof visitQuestionPromptFor>) =>
+      withInlineVisitFormRecovery(recovery.task(task)),
+  };
+}
+
+type LegacyRecovery = ReturnType<typeof createLegacyOverviewVisitRecovery>;
+
+/** Direct remote uses the existing approval and exact legacy result policy. */
+function selectVisitRecovery(
+  input: VisitRecoveryInput,
+  remote: boolean,
+  provider?: LanguageModelProvider,
 ) {
   const enabled = input.directOverview === true;
-  if (remote) return createLegacyOverviewVisitRecovery(enabled, false);
+  if (remote) {
+    const recovery = createLegacyOverviewVisitRecovery(enabled, false);
+    if (!provider || !supportsProviderDefaultReportOutput(provider))
+      return recovery;
+    return {
+      ...recovery,
+      task: (task: ReturnType<typeof visitQuestionPromptFor>) => ({
+        ...recovery.task(task),
+        providerDefaultReportOutput: true as const,
+      }),
+    };
+  }
   if (enabled && input.prepared?.overviewHealthContextTool === undefined)
     return createLegacyOverviewVisitRecovery(true, true);
   const local = createLocalOverviewVisitRecovery(enabled);
   return {
     ...local,
     observe: (next: (event: ConversationToolEvent) => void) => next,
-    empty: () => undefined,
+    empty: (_result: Parameters<LegacyRecovery['empty']>[0]) => undefined,
   };
 }
 
@@ -77,6 +124,7 @@ function createLocalOverviewVisitRecovery(enabled: boolean) {
             return result;
           return { status: 'invalid', reason: retryReason } as const;
         },
+        correctsResultOverIncompleteEvidence: true as const,
         correctionInstructionForInvalidResult: correctionFor(task),
       };
     },
@@ -104,7 +152,7 @@ function createLegacyOverviewVisitRecovery(
         if (
           localRankedFallback &&
           event.status === 'completed' &&
-          event.toolName === 'visit-question-personal-record-search' &&
+          event.toolName === 'local-personal-records' &&
           event.inputSummary.sourceKind === 'personal_record' &&
           event.resultSummary?.referenceCount === 0 &&
           event.sources.length === 0
@@ -140,6 +188,8 @@ function createLegacyOverviewVisitRecovery(
         ...task,
         validateResult(...args: Parameters<typeof task.validateResult>) {
           admittedEmptyClarification = undefined;
+          const noTopic = noTopicAfterCompleteRead(...args);
+          if (noTopic) return noTopic;
           const result = task.validateResult(...args);
           if (
             result.status !== 'valid' ||
@@ -171,6 +221,7 @@ function createLegacyOverviewVisitRecovery(
           if (emptyRead) admittedEmptyClarification = result.value.message;
           return result;
         },
+        correctsResultOverIncompleteEvidence: true as const,
         correctionInstructionForInvalidResult: correctionFor(task),
       };
     },

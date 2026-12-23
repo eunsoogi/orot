@@ -10,6 +10,7 @@ export function prepareConversationSend(input: {
     id: number,
     signal?: AbortSignal,
     allowWarm?: boolean,
+    report?: boolean,
   ) => Promise<boolean | WarmConversationPreparation>;
   context: (
     id: number,
@@ -23,12 +24,13 @@ export function prepareConversationSend(input: {
     id: number,
     signal: AbortSignal,
     allowWarm = false,
+    report = false,
   ): Promise<boolean | PlainHistoryPlan | WarmConversationPreparation> => {
     const selection: { warm?: WarmConversationPreparation } = {};
     const selected = await observeConversationPreflight(
       'model',
       async () => {
-        const result = await input.select(id, signal, allowWarm);
+        const result = await input.select(id, signal, allowWarm, report);
         if (typeof result === 'object') selection.warm = result;
         return Boolean(result);
       },
@@ -62,3 +64,7 @@ export function prepareConversationSend(input: {
     return selection.warm ?? prepared;
   };
 }
+
+export type ConversationDispatchPreflight = ReturnType<
+  typeof prepareConversationSend
+>;

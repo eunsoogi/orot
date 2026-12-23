@@ -1,20 +1,18 @@
 import type { SqlDatabase } from '@orot/storage';
-import type { EvidenceReference } from '@orot/agent-runtime';
 import {
   projectSelectedPatternStepOperand,
   type SelectedStepOperand,
 } from '../../healthEvidence/healthContext/selectedPatternStepOperand';
 import type { HealthPatternSeries } from '../../healthEvidence/healthContext/healthPatternPairing';
-import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { registerSelectedPatternMemberGroup } from './selectedPatternMemberEvidence';
+import type { SelectedPatternEvidence } from './selectedPatternObservationRegistry';
 
 /** Group exactly one already selected complete civil day into its protected citation. */
 export function projectSelectedPatternStepEvidence(
   database: SqlDatabase,
   steps: SelectedStepOperand,
   scope: HealthPatternSeries['scope'],
-  registry: LocalEvidenceReferenceRegistry,
-  references: ReadonlyMap<string, EvidenceReference>,
+  { registry, references, current }: SelectedPatternEvidence,
   snapshot: { reproveSourceOwner(signal: AbortSignal): Promise<boolean> },
   usePacketEnd = false,
 ) {
@@ -33,6 +31,7 @@ export function projectSelectedPatternStepEvidence(
         references,
         reproveSourceOwner: snapshot.reproveSourceOwner,
       }),
+    current,
     usePacketEnd,
   );
 }

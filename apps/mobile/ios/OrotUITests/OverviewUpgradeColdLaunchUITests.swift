@@ -30,9 +30,8 @@ final class OverviewUpgradeColdLaunchUITests: XCTestCase {
         app.launch()
 
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
+        // At a Glance no longer shows a saved Health Record Summary; Records does.
         let reports = [
-            (kind: "health-summary", date: "10/5", text: "Synthetic summary heading",
-             citation: "overview-artifact-health-summary-section-0-citation-0"),
             (kind: "possibilities", date: possibilityDate, text: "Synthetic reported observation.",
              citation: "generated-report-source-citation-0"),
         ]

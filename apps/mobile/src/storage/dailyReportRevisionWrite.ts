@@ -1,5 +1,10 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { invalidateDailyReportRun } from './dailyReportInvalidation';
+import {
+  recordDailyBodySupersession,
+  recordDailyHistoricalBody,
+} from './dailyReportHistoricalBody';
+import { hasDailyReportHistoricalDisplayProof } from './dailyReportHistoricalDisplayProof';
 import type { validateDailyReportSave } from './dailyReportLineage';
 import type { DailyReportSave } from './dailyReportStorageTypes';
 
@@ -40,7 +45,33 @@ export async function writeDailyReportRevision(
     'INSERT INTO daily_report_heads (identity_key, active_run_id, revision, deleted) VALUES (?, ?, ?, 0) ON CONFLICT(identity_key) DO UPDATE SET active_run_id = excluded.active_run_id, revision = excluded.revision, deleted = 0',
     [checked.context.identity.key, input.runId, revision],
   );
-  // Downstream saved artifacts must not keep a superseded active revision alive.
-  if (typeof head?.active_run_id === 'string')
+  const closed = hasDailyReportHistoricalDisplayProof(
+    input.historicalDisplayProof,
+    {
+      runId: input.runId,
+      context: checked.context,
+      report: checked.report,
+    },
+  );
+  if (closed)
+    await recordDailyHistoricalBody({
+      tx,
+      runId: input.runId,
+      revision,
+      context: checked.context,
+      lineage: input.lineage,
+    });
+  // Recording a display-only relation does not keep the old report alive for
+  // model/tool use or for downstream artifacts.
+  if (typeof head?.active_run_id === 'string') {
+    if (closed)
+      await recordDailyBodySupersession(
+        tx,
+        head.active_run_id,
+        input.runId,
+        checked.context.identity.key,
+        revision - 1,
+      );
     await invalidateDailyReportRun(tx, head.active_run_id);
+  }
 }

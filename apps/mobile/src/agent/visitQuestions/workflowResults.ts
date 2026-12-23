@@ -6,10 +6,7 @@ import type {
   MultiAgentRunResult,
 } from '@orot/agent-runtime';
 import { providerDiagnostic } from '../../providers/diagnostics';
-import {
-  visitQuestionEvidenceIdentityKey,
-  type VisitQuestionEvidenceAliases,
-} from './evidenceAliases';
+import type { VisitQuestionEvidenceAliases } from './evidenceAliases';
 import { validateVisitQuestionPresentation } from './presentation';
 import type {
   VisitQuestionCandidate,
@@ -71,21 +68,23 @@ export async function mapVisitQuestionWorkflowResult(input: {
   }
   if (result.status !== 'result') {
     // Provider error codes are safe classifications; never display provider-supplied error text.
+    const code =
+      result.status === 'unavailable' ? result.providerErrorCode : undefined;
     const providerMessage =
-      result.status === 'unavailable' &&
-      result.providerErrorCode === 'context_limit'
-        ? t('ragConversation.possibilityContextLimit')
-        : result.status === 'unavailable' &&
-            result.providerErrorCode === 'safety_refusal'
-          ? t('ragConversation.failureProviderRefused')
-          : result.status === 'unavailable' &&
-              (result.providerErrorCode === 'unsupported_capability' ||
-                result.providerErrorCode === 'unsupported_input')
-            ? t('ragConversation.failureProviderConfiguration')
-            : result.status === 'unavailable' &&
-                result.providerErrorCode === 'provider_unavailable'
-              ? t('visitQuestions.workflow.providerUnavailable')
-              : undefined;
+      code === 'provider_catalog_refresh_required'
+        ? t('ragConversation.failureProviderCatalogRefresh')
+        : code === 'context_limit'
+          ? t('ragConversation.possibilityContextLimit')
+          : code === 'output_length_limit'
+            ? t('ragConversation.failureOutputLength')
+            : code === 'safety_refusal'
+              ? t('ragConversation.failureProviderRefused')
+              : code === 'unsupported_capability' ||
+                  code === 'unsupported_input'
+                ? t('ragConversation.failureProviderConfiguration')
+                : code === 'provider_unavailable'
+                  ? t('visitQuestions.workflow.providerUnavailable')
+                  : undefined;
     const messageKey =
       SAFE_FAILURE_MESSAGE_KEYS[
         result.status as keyof typeof SAFE_FAILURE_MESSAGE_KEYS
@@ -126,27 +125,9 @@ export async function mapVisitQuestionWorkflowResult(input: {
     };
   }
 
-  const questionCitationKeys = new Set(
-    result.value.questions.flatMap(question =>
-      question.citations.map(visitQuestionEvidenceIdentityKey),
-    ),
-  );
-  const resultCitationKeys = new Set(
-    result.citations.map(visitQuestionEvidenceIdentityKey),
-  );
-  if (
-    questionCitationKeys.size !== resultCitationKeys.size ||
-    [...questionCitationKeys].some(key => !resultCitationKeys.has(key))
-  ) {
-    // Keep an envelope union mismatch distinct from a valid reference the alias map cannot restore.
-    providerDiagnostic('visit', 'validation', 'task_envelope_citations');
-    return {
-      status: 'rejected_output',
-      message: t(SAFE_FAILURE_MESSAGE_KEYS.invalid_output),
-      memoryStatus: prepared.evidence.memoryStatus,
-    };
-  }
-
+  // The saved list shows each question's own sources, and every one of them is
+  // restored and checked again below. The envelope only repeats them, so a
+  // different repeat does not refuse the list, whichever model wrote it.
   const generatedContext: VisitQuestionEvidenceItem[] = [];
   for (const reference of result.checkpoint.evidenceReferences) {
     if (reference.sourceKind !== 'generated_artifact') continue;

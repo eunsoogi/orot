@@ -9,7 +9,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
@@ -81,14 +82,15 @@ test.each([
         expect(
           (await primary.execute('PRAGMA journal_mode=DELETE')).rows,
         ).toEqual([{ journal_mode: 'delete' }]);
-        await runMigrations(primary);
+        await prepareBorrowedDatabase(primary);
         await completeCanonicalLocalStorageSetup(
           primary,
           createRecordRepository(primary),
           () => true,
         );
         const database = agentMemoryDatabaseFacade(primary);
-        // Genuine first-use workflow DDL happens before the real catalog/list produces its tap receipt.
+        // Startup already installed the workflow and reading position schema,
+        // so their first use leaves the schema version as it was.
         const initialCookie = await database.execute('PRAGMA schema_version');
         await ensureConversationWorkflowResumeSchema(database);
         await setupConversationOperationJournal(database);
@@ -103,7 +105,7 @@ test.each([
             },
           );
         }
-        expect(await database.execute('PRAGMA schema_version')).not.toEqual(
+        expect(await database.execute('PRAGMA schema_version')).toEqual(
           initialCookie,
         );
         const unavailable = jest.fn(async () => {

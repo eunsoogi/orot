@@ -1,3 +1,4 @@
+import type { JsonObject } from '@orot/model-runtime';
 import type { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
@@ -145,6 +146,16 @@ export function dailyFixtureLinkId(index: number) {
   return `apple-foundation-models-${index}-bridge-tool-00000000-0000-4000-a000-000000000000`;
 }
 
+export function dailyFixtureLinkArgs(
+  name: (typeof linkCalls)[number],
+): JsonObject {
+  return name === r.memorySource
+    ? { evidenceId: 'e1' }
+    : name === r.personalSource
+      ? { evidenceId: 'e2' }
+      : { query: 'linked' };
+}
+
 export function expectDailyLinkedReceipt(
   payload: ReturnType<typeof serializeAppleRequest> | undefined,
   index: number,
@@ -156,16 +167,41 @@ export function expectDailyLinkedReceipt(
   expect(payload?.nativeToolCalls.slice(0, index).map(call => call.id)).toEqual(
     Array.from({ length: index }, (_, prior) => 'h' + prior),
   );
+  const name = linkCalls[index];
   expect(payload?.nativeToolCalls[index]).toMatchObject({
     id,
-    name: linkCalls[index],
-    arguments: { index: 0 },
+    name,
+    arguments:
+      name === r.memorySource
+        ? { evidenceId: 'e1' }
+        : name === r.personalSource
+          ? { evidenceId: 'e2' }
+          : { query: 'linked' },
   });
   const result =
     index === 2
-      ? [r.generated]
+      ? { items: [{ evidenceId: 'e1', index: 0, verifiedParent: r.generated }] }
       : index === 4
-        ? [r.conversation]
-        : ['2035-01-01T04:00:00.000Z', index === 1 ? 'm' : 'o'];
+        ? {
+            items: [
+              { evidenceId: 'e2', index: 0, verifiedParent: r.conversation },
+            ],
+          }
+        : index === 1 || index === 3
+          ? {
+              items: [
+                {
+                  evidenceId: index === 1 ? 'e1' : 'e2',
+                  index: 0,
+                  linkedAt: '2035-01-01T04:00:00.000Z',
+                  via: index === 1 ? 'm' : 'o',
+                },
+              ],
+            }
+          : {
+              items: [
+                { index: 0, linkedAt: '2035-01-01T04:00:00.000Z', via: 'o' },
+              ],
+            };
   expect(payload?.nativeToolResults[index]).toEqual({ toolCallId: id, result });
 }

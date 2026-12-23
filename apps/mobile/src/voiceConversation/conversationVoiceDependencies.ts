@@ -11,6 +11,8 @@ import {
 } from '../ragConversation/attemptedPossibilityEntry';
 import { conversationEntryForSession } from '../ragConversation/useConversationEntryIntent';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
+import { semanticReportBookmarkSender } from '../ragConversation/semanticReportBookmarkSender';
+import { confirmSpokenSave } from './liveSaveConfirmation';
 import { entryIntentSender } from '../ragConversation/entryIntentSender';
 import type { VoiceConversationDependencies } from './createVoicePorts';
 
@@ -125,19 +127,25 @@ export function conversationVoiceDependencies(input: {
       )
         throw new Error('Voice report action requires foreground ownership');
       const released =
-        foreground &&
-        releaseFailedReportEntry(live.store, identity.sessionId, 'voice');
+        foreground && releaseFailedReportEntry(live.store, identity.sessionId);
       transcript({ id: `${identity.turnId}:user`, role: 'user', text });
       const entry = conversationEntryForSession(live.store, identity.sessionId);
       const today = released ? todayIdentity() : null;
+      // Bind what the conversation shows now, as the composer does on Send.
+      const bound = semanticReportBookmarkSender(
+        live.store,
+        identity.sessionId,
+        live.isEntryCurrent,
+        live.onSend,
+      );
       const send = entryIntentSender(
         live.store,
         identity.sessionId,
-        live.onSend,
+        bound.send,
       );
       const handle = live.store.sendOwnedPrompt(
         identity.sessionId,
-        text,
+        { spokenQuestion: text },
         (question, history, requestSignal, observer) =>
           send(question, history, requestSignal, {
             ...observer,
@@ -159,6 +167,11 @@ export function conversationVoiceDependencies(input: {
                   },
                 }
               : {}),
+            spokenRequest: true,
+            confirmHistorySave: confirmSpokenSave(
+              observer?.confirmHistorySave,
+              () => current(identity),
+            ),
             expectedVoiceSelection: {
               providerId: approved.provider.id,
               modelId: approved.modelId,
@@ -167,9 +180,13 @@ export function conversationVoiceDependencies(input: {
       );
       owned.current = { turnId: identity.turnId, handle };
       if (signal.aborted) handle.cancel();
-      const result = await handle.completion;
+      const result = await handle.completion.finally(bound.close);
       if (owned.current?.handle === handle) owned.current = null;
-      if (result.status !== 'completed' || signal.aborted || !current(identity))
+      if (
+        (result.status !== 'completed' && result.status !== 'save_reply') ||
+        signal.aborted ||
+        !current(identity)
+      )
         throw new Error('Voice answer unavailable');
       transcript({
         id: `${identity.turnId}:assistant`,

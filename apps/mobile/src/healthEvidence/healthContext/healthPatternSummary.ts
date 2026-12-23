@@ -1,7 +1,7 @@
 import type { HealthPatternPlan } from './healthPatternCatalog';
 import { supportedMixedPatternAvailability } from './healthPatternMixedAvailability';
 import { pressureAvailability } from './healthPatternPressureCohorts';
-import { maximumSelectedStepPackets } from './healthPatternStepAggregate';
+import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
 import { sleepMassAvailability } from './healthPatternSleepMassCohorts';
 import { nextWorkoutMassAvailability } from './healthPatternNextWorkoutMassCohorts';
 import { workoutMassAvailability } from './healthPatternWorkoutMassCohorts';
@@ -71,8 +71,9 @@ function recordedPoint(
 function measurementAvailability(
   report: PatternMeasurementAggregate,
   canSelect: ((plan: HealthPatternPlan) => boolean) | undefined,
-  timeZone: string,
+  window: HealthContextWindow,
 ): HealthPatternAvailability[] {
+  const memberLimit = selectedPatternMemberLimit(window);
   const mass = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   )
@@ -88,13 +89,24 @@ function measurementAvailability(
   );
   const activityAndSleep = canSelect
     ? [
-        ...sleepMassAvailability(report.sleepEpisodes, weightDates, canSelect),
-        ...workoutMassAvailability(report.workoutDays, weightDates, canSelect),
+        ...sleepMassAvailability(
+          report.sleepEpisodes,
+          weightDates,
+          canSelect,
+          memberLimit,
+        ),
+        ...workoutMassAvailability(
+          report.workoutDays,
+          weightDates,
+          canSelect,
+          memberLimit,
+        ),
         ...nextWorkoutMassAvailability(
           report.workoutDays,
           weightDates,
           canSelect,
-          timeZone,
+          memberLimit,
+          window.timeZone,
         ),
       ]
     : [];
@@ -106,8 +118,7 @@ function measurementAvailability(
       : [];
   });
   const stepAvailability =
-    observedSteps.reduce((sum, row) => sum + row.packetCount, 0) <=
-    maximumSelectedStepPackets
+    observedSteps.reduce((sum, row) => sum + row.packetCount, 0) <= memberLimit
       ? measuredAvailability(
           'steps',
           'body-mass',
@@ -179,7 +190,7 @@ export async function readCommittedHealthPatternRecommendations(
               ...measurementAvailability(
                 report.summary,
                 input.canSelectAdditionalPlan,
-                window.timeZone,
+                window,
               ),
               ...supportedMixedPatternAvailability(
                 report.summary,

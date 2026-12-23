@@ -5,11 +5,10 @@ import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGP
 import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import { createConversationDailyReport } from '../../aiFeatures/integration/conversationDailyReport';
-import { createConversationHealthSummary } from '../../aiFeatures/integration/conversationHealthSummary';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 
-/** Preserve the caller's real request check in finish while stubbing the four
- * action endpoints. Create fresh approval, account and routing spies per case. */
+/** Preserve the caller's real request check in finish while stubbing the
+ * three action endpoints. Create fresh approval, account and routing spies per case. */
 export function templateDispatchEndpoints(
   selected: ReturnType<typeof requireSelectedAi>,
   answer: string,
@@ -43,12 +42,7 @@ export function templateDispatchEndpoints(
   >((question, _today, signal, observer) =>
     finish(question, [], signal, observer),
   );
-  const summary = jest.fn<
-    ReturnType<ReturnType<typeof createConversationHealthSummary>>,
-    Parameters<ReturnType<typeof createConversationHealthSummary>>
-  >(({ question }, signal, observer) => finish(question, [], signal, observer));
   jest.mocked(createConversationDailyReport).mockReturnValue(daily);
-  jest.mocked(createConversationHealthSummary).mockReturnValue(summary);
   const authorize = jest.fn(async () => 'authorized' as const);
   const integration = createConversationSummaryIntegration({
     dailyReport: {} as never,
@@ -60,7 +54,6 @@ export function templateDispatchEndpoints(
     },
     selectedAi: async () => selected,
     registry: new LocalEvidenceReferenceRegistry(),
-    diseaseRunner: jest.fn(),
     sendRagMessage: rag,
     loadSavedVisitQuestions: jest.fn(),
   });
@@ -78,7 +71,6 @@ export function templateDispatchEndpoints(
     visit,
     rag,
     daily,
-    summary,
     authorize,
     integration,
     loadSelection,

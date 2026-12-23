@@ -8,6 +8,7 @@ import type {
 } from './apiKeyCredentialStore';
 import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
 import { isRecord, isSafeModelId } from './wireJson';
+import { declaredPositiveReportMaximum } from '@orot/model-runtime';
 import { declaredContextWindow } from '../selection/contextWindow';
 import { providerModelLifecycleAllows } from '../modelCatalogLifecycle';
 import type {
@@ -127,6 +128,7 @@ export async function savedAnthropicAccountModel(
       id,
       displayName,
       ...declaredContextWindow(contextWindowTokens),
+      ...declaredPositiveReportMaximum(found.reportOutputMaximum),
       ...(publicSearch ? { publicSearch: true as const } : {}),
     },
     isCurrent: proof.isCurrent,

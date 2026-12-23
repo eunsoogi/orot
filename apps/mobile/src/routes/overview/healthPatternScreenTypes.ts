@@ -3,6 +3,7 @@ import type { HealthContextWindow } from '../../healthEvidence/healthContext/typ
 import type { PatternComposerOrigin } from '../../ragConversation/healthPatternComposerTurn';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type { EvidenceReference } from '@orot/agent-runtime';
+import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
 
 export type HealthPatternPreparationPhase =
@@ -34,12 +35,11 @@ export type ComparableHealthPattern = Readonly<{
 export type HealthPatternScreenOutcome =
   | ComparableHealthPattern
   | Readonly<{
-      status:
-        | 'non-comparable'
-        | 'failed'
-        | 'denied'
-        | 'cancelled'
-        | 'model-unavailable';
+      status: 'non-comparable' | 'failed' | 'denied' | 'cancelled';
+    }>
+  | Readonly<{
+      status: 'model-unavailable';
+      providerErrorCode?: ProviderErrorCode;
     }>;
 
 /** The canonical analysis owner, not this presentation, prepares and validates plans and outcomes. */

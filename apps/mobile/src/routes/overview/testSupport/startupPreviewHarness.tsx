@@ -20,7 +20,7 @@ import {
 
 const selection = {
   state: 'resolved',
-  expects: new Set(['healthSummary', 'possibility'] as const),
+  expects: new Set(['possibility'] as const),
 } as const;
 
 /** Mount the cold-launch At a Glance preview over a seeded synthetic archive
@@ -38,12 +38,7 @@ export async function mountStartupPreview(database: SqlDatabase) {
     useStartupOverviewGroupReceipt('dailySummary', 'verified-empty');
     useStartupOverviewGroupReceipt('ordinary', 'ready');
     const reports = useStartupOverviewReportViews();
-    return (
-      <>
-        {reports.summary}
-        {reports.possibility}
-      </>
-    );
+    return <>{reports.possibility}</>;
   }
   const startup = createStartupOverviewSettlement();
   const lease = startup.claim();

@@ -65,6 +65,7 @@ export async function selectConversationPossibilityOriginal(
   const original = decodeConversationArtifact(raw);
   if (
     original?.entryIntent !== 'possibilities' ||
+    original.possibilityConversationOnly ||
     original.status !== 'complete' ||
     original.id !== artifactId ||
     original.sessionId !== sessionId ||

@@ -157,6 +157,14 @@ test.each(features)(
         expect(measures()).toEqual([72, 96]);
         AppState.currentState = 'active';
 
+        await act(() => appState.move('background'));
+        await act(() =>
+          commitRecordsSamples(repo, 'heartRate', [], new Set(['native-only'])),
+        );
+        await act(() => appState.move('active'));
+        expect(projection).toHaveBeenCalledTimes(3);
+        expect(measures()).toEqual([72, 96]);
+
         AppState.currentState = 'background';
         await act(() => deleteRecordsSamples(repo, feature, outside));
         for (const miss of outside)

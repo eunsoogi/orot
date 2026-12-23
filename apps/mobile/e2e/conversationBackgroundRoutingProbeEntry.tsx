@@ -76,7 +76,7 @@ const provider = new AppleFoundationModelsProvider({
           {
             id: 'synthetic',
             name: 'propose_conversation_template',
-            arguments: { intent: 'ordinary' },
+            arguments: { intent: 'ordinary', urgency: 'not-urgent' },
           },
         ],
       };
@@ -139,9 +139,6 @@ const integration = createConversationSummaryIntegration({
   loadData: openAiFeatureLocalData,
   selectedAi,
   registry,
-  diseaseRunner: async () => {
-    throw new Error('Unexpected disease request');
-  },
   sendRagMessage: ordinary,
   loadSavedVisitQuestions: async () => {
     throw new Error('Unexpected visit request');

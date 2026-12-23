@@ -24,6 +24,13 @@ RCT_EXTERN_METHOD(restoreMedicalDocumentDeletion : (NSString *)sourceID resolver
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(commitMedicalDocumentDeletion : (NSString *)sourceID resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(stageMedicalDocumentIncarnationDeletion : (NSString *)
+                      sourceID expectedContentHash : (NSString *)expectedContentHash resolver : (
+                          RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(restoreMedicalDocumentIncarnationDeletion : (NSString *)receiptID resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(commitMedicalDocumentIncarnationDeletion : (NSString *)receiptID resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 @end
 
 @interface RCT_EXTERN_MODULE (ConversationStoredPhotoModule, NSObject)

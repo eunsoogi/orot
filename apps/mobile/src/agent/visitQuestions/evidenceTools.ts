@@ -1,15 +1,15 @@
 import { createDirectVisitToolSeed } from './directVisitToolSeed';
-import {
-  MEDICAL_DOCUMENT_SEARCH_GUIDANCE,
-  MEDICAL_DOCUMENT_USE_GUIDANCE,
-} from '../../healthEvidence/medicalDocumentGuidance';
+import { appDataReads } from '../../conversationTools/appDataReads';
+import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
+import { queryInput } from '../../conversationTools/evidenceSearchQuery';
+import { correctableVisitQuery } from './visitReadCorrection';
+import { visitConversationToolId } from './conversationEvidenceTool';
 import type {
   EvidenceBatch,
   EvidenceSearchRequest,
   EvidenceSearchRuntime,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
-import type { JsonObject } from '@orot/model-runtime';
 import {
   visitQuestionEvidenceIdentityKey,
   type VisitQuestionEvidenceAliases,
@@ -17,64 +17,14 @@ import {
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type { VisitQuestionSearchSource } from './evidenceSearch';
 
-const MIN_QUERY_LENGTH = 2;
-const MAX_QUERY_LENGTH = 240;
-
-const QUERY_FIELD: JsonObject = {
-  type: 'string',
-  minLength: MIN_QUERY_LENGTH,
-  maxLength: MAX_QUERY_LENGTH,
-};
-
-const QUERY_SCHEMA: JsonObject = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['query'],
-  properties: { query: QUERY_FIELD },
-};
-
-// A guided native tool schema cannot encode string-length bounds. The named field's
-// description survives the serializer and still leaves enforcement to parseQuery.
-const GUIDED_QUERY_SCHEMA: JsonObject = {
-  ...QUERY_SCHEMA,
-  properties: {
-    query: {
-      ...QUERY_FIELD,
-      description: `Use ${MIN_QUERY_LENGTH} to ${MAX_QUERY_LENGTH} characters after trimming surrounding spaces. For Korean, use a complete term containing at least ${MIN_QUERY_LENGTH} characters rather than a single character. Supply only the query field.`,
-    },
-  },
-};
-
-function parseQuery(value: unknown): JsonObject | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    return undefined;
-  const record = value as Record<string, unknown>;
-  const query = typeof record.query === 'string' ? record.query.trim() : '';
-  if (
-    Object.keys(record).length !== 1 ||
-    Object.keys(record)[0] !== 'query' ||
-    query.length < MIN_QUERY_LENGTH ||
-    query.length > MAX_QUERY_LENGTH
-  ) {
-    return undefined;
-  }
-  return { query };
-}
-
 function searchInput(
   request: EvidenceSearchRequest,
   maxEvidenceItems: number,
 ): { readonly query: string; readonly limit: number } {
-  const parsed = parseQuery(request.input);
+  const parsed = queryInput(request.input, false);
   const query = parsed?.query;
   if (typeof query !== 'string')
     throw new Error('The visit-question search query was invalid.');
-  if (
-    request.allowedScope.sourceIds !== undefined ||
-    request.allowedScope.timeRange !== undefined
-  ) {
-    throw new Error('The visit-question search scope is unsupported.');
-  }
   const limit = request.resultLimit;
   if (!Number.isInteger(limit) || limit < 1 || limit > maxEvidenceItems) {
     throw new Error('The visit-question search limit was invalid.');
@@ -82,10 +32,29 @@ function searchInput(
   return { query, limit };
 }
 
-function toolId(sourceKind: VisitQuestionSearchSource): string {
-  return sourceKind === 'personal_record'
-    ? 'visit-question-personal-record-search'
-    : 'visit-question-reviewed-memory-search';
+/** Out-of-scope requests return no records and a stated gap without reading local storage. */
+function outOfScopeBatch(
+  sourceKind: VisitQuestionSearchSource,
+  request: EvidenceSearchRequest,
+  resultLimit: number,
+  reason: string,
+): EvidenceBatch {
+  const { timeRange } = request.allowedScope;
+  return {
+    items: [],
+    coverage: [
+      {
+        sourceKind,
+        searchedSourceIds: [],
+        ...(timeRange ? { requestedTimeRange: timeRange } : {}),
+        gaps: [reason],
+        truncated: false,
+        resultLimit,
+        returnedCount: 0,
+      },
+    ],
+    conflicts: [],
+  };
 }
 
 /** Keeps role-selected research on the local, source-kind allowlist and shared evidence budget. */
@@ -97,10 +66,12 @@ export function createVisitQuestionEvidenceSearchTools(input: {
     sourceKind: VisitQuestionSearchSource,
     signal: AbortSignal,
     runtime?: EvidenceSearchRuntime,
+    documentsOnly?: boolean,
   ) => Promise<VisitQuestionEvidenceCollection>;
   readonly initialEvidenceCount: number;
   readonly maxEvidenceItems: number;
-  readonly nativeQueryGuidance?: boolean;
+  readonly onDevice?: boolean;
+  readonly toolCalling?: boolean;
   readonly healthContextTool?: EvidenceSearchTool;
   readonly notePeriodEvidence?: (item: EvidenceBatch['items'][number]) => void;
   readonly generatedTools?: readonly EvidenceSearchTool[];
@@ -136,26 +107,42 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   };
   const search = (
     sourceKind: VisitQuestionSearchSource,
+    documentsOnly = false,
   ): EvidenceSearchTool => ({
-    id: toolId(sourceKind),
+    id: documentsOnly
+      ? appDataReads.documents
+      : sourceKind === 'personal_record'
+        ? appDataReads.personal
+        : appDataReads.memory,
     sourceKind,
     execution: 'local_read_only',
-    description:
-      sourceKind === 'personal_record'
-        ? 'Search current local health records and transcript evidence for a short query. Return only source-linked evidence from the allowed local records. ' +
-          MEDICAL_DOCUMENT_SEARCH_GUIDANCE +
-          MEDICAL_DOCUMENT_USE_GUIDANCE
-        : 'Search source-linked Rememori memories. Preserve each item reviewState: user-stated entries are dated unreviewed statements, not verified diagnoses or current facts.',
-    inputSchema: input.nativeQueryGuidance ? GUIDED_QUERY_SCHEMA : QUERY_SCHEMA,
-    parseInput: parseQuery,
+    ...correctableVisitQuery(sourceKind),
+    ...(documentsOnly && {
+      description:
+        'Browse imported medical documents by topic or title. Only confirmed exam dates establish timing. Keep undated excerpts separate from trends.',
+    }),
     async search(request, runtime) {
       seed.clearKnownRepeat();
-      if (!request.allowedScope.sourceKinds.includes(sourceKind)) {
-        throw new Error(
-          'The requested local source kind is outside this workflow.',
-        );
-      }
       const { query, limit } = searchInput(request, input.maxEvidenceItems);
+      if (request.signal.aborted)
+        throw new Error('The visit-question evidence search was cancelled.');
+      if (!request.allowedScope.sourceKinds.includes(sourceKind))
+        return outOfScopeBatch(
+          sourceKind,
+          request,
+          limit,
+          'visit_search_source_kind_outside_authorized_scope',
+        );
+      if (
+        request.allowedScope.sourceIds !== undefined ||
+        request.allowedScope.timeRange !== undefined
+      )
+        return outOfScopeBatch(
+          sourceKind,
+          request,
+          limit,
+          'visit_search_scope_outside_authorized_bounds',
+        );
       const remaining =
         request.executionLimits === 'unbounded'
           ? limit
@@ -166,17 +153,16 @@ export function createVisitQuestionEvidenceSearchTools(input: {
           'The visit-question workflow has no reserved research budget.',
         );
       }
-      if (request.signal.aborted)
-        throw new Error('The visit-question evidence search was cancelled.');
 
       const searched =
-        sourceKind === 'reviewed_memory'
+        documentsOnly || sourceKind === 'reviewed_memory'
           ? await input.searchEvidence(
               query,
               maxEvidenceItems,
               sourceKind,
               request.signal,
               runtime,
+              ...(documentsOnly ? ([true] as const) : ([] as const)),
             )
           : await input.searchEvidence(
               query,
@@ -193,14 +179,35 @@ export function createVisitQuestionEvidenceSearchTools(input: {
 
   const period = input.healthContextTool;
   let generatedCount = 0;
-  return seed.attach([
+  const extras = input.generatedTools ?? [];
+  const has = (id: string) => extras.some(tool => tool.id === id);
+  // None of the Visit settings policies admits external_medical results.
+  // A separate recipient grant for preflight cannot widen this model input.
+  const offer = offerConversationTools({
+    feature: 'visit-questions',
+    model: { onDevice: !!input.onDevice, toolCalling: !!input.toolCalling },
+    searchConsent: [],
+    contains: [
+      ...(period ? ['health-context-source' as const] : []),
+      ...(has(appDataReads.generated) ? ['summary-catalog' as const] : []),
+      ...(has(appDataReads.conversation)
+        ? ['conversation-catalog' as const]
+        : []),
+      ...(has(appDataReads.research) ? ['research-catalog' as const] : []),
+      ...(extras.some(tool => tool.sourceKind === 'generated_artifact')
+        ? ['artifact-catalog' as const]
+        : []),
+    ],
+  });
+  const tools: EvidenceSearchTool[] = [
     ...(period
       ? [seed.wrapPeriod(period, aliasBatch, input.notePeriodEvidence)]
       : []),
     search('personal_record'),
     search('reviewed_memory'),
+    search('personal_record', true),
     // Artifact tools have already redacted storage IDs and expose opaque source tokens for detail lookup.
-    ...(input.generatedTools ?? []).map(tool => ({
+    ...extras.map(tool => ({
       ...tool,
       async search(
         request: EvidenceSearchRequest,
@@ -231,5 +238,10 @@ export function createVisitQuestionEvidenceSearchTools(input: {
         return aliased;
       },
     })),
+  ];
+  // The separately authorized photo/meal reader is not a catalog read.
+  return seed.attach([
+    ...offer.select(tools),
+    ...tools.filter(tool => tool.id === visitConversationToolId),
   ]);
 }

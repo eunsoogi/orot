@@ -10,20 +10,17 @@ import type {
 import type { ArtifactContinuation } from './artifactContinuation';
 import type { createConversationSessionRetention } from './conversationSessionRetention';
 import type { EvidenceReference } from '@orot/agent-runtime';
+import type { DirectPhotoSessionOptions } from './directPhotoSessionOptions';
 export type ConversationSessions = ReturnType<
   typeof import('./conversationSessions').createConversationSessions
 >;
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 type Retention = ReturnType<typeof createConversationSessionRetention>;
-export interface ConversationSessionOptions {
+export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
-  readonly writeDirectPhotoReply?: ReturnType<
-    typeof import('../storage/conversationDirectPhotoReplies').createDirectPhotoReplyWriter
-  >;
-  readonly storeDirectPhoto?: import('./conversationStoredPhotos').StoreDirectPhoto;
   readonly readPreviousDisplay?: import('./usePreviousConversationDisplay').ReadPreviousConversationDisplay;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
   readonly readPlainContextPage?: ReturnType<
@@ -38,6 +35,7 @@ export interface ConversationSessionOptions {
     model: { providerId: string; modelId: string };
     selectionCurrent?: () => boolean;
   }>;
+  readonly continuousReportSession?: ConversationSessionOptions['continuousSession'];
   readonly prepareSavedHistoryRetry?: import('./canonicalHistoryRetry').PrepareSavedHistoryRetry;
   /** A synchronous local owner witness, never permission to dispatch inference. */
   readonly captureWarmExecution?: (lease: {
@@ -153,7 +151,6 @@ export type DeletedConversation = {
   previous?: DeletedConversation | null;
   handle?: { id: string; version: number | null } | null;
 };
-
 export interface ConversationSnapshot {
   readonly activeId: number;
   readonly sessions: readonly ConversationSession[];
@@ -162,20 +159,18 @@ export interface ConversationSnapshot {
 
 /** An in-flight write must settle before cancellation determines the visible result. */
 export type PendingTurn = {
+  readonly localFileDraft?: Readonly<{ text: string; editRevision: number }>;
   readonly question: string;
   readonly userMessageId: number;
   readonly inputOrigin?: RagConversationObserver['inputOrigin'];
   readonly restorePromptToComposer: boolean;
   saving: boolean;
   committed: boolean;
-  summarySaving: boolean;
-  summaryCommitted: boolean;
   readonly liveFinalResponseId?: number;
   readonly coldResponseId?: number;
   coldStopping?: boolean;
   readonly stopCold?: () => void;
 };
-
 export type ConversationSender = (
   question: string,
   history: readonly RagConversationMessage[],

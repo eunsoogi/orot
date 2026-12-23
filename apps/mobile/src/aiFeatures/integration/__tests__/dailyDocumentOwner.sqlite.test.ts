@@ -112,8 +112,35 @@ test.each([
         denied || mode === 'cancel-before' || mode === 'write' ? 0 : 1,
       );
       expect(generate).toHaveBeenCalledTimes(
-        mode === 'cancel-before' ? 0 : mode === 'read' ? 5 : delivered ? 3 : 1,
+        mode === 'cancel-before'
+          ? 0
+          : mode === 'read'
+            ? 5
+            : delivered
+              ? 3
+              : mode === 'local-health-context'
+                ? 2
+                : 1,
       );
+      if (mode === 'local-health-context') {
+        const correction = serializeAppleRequest(generate.mock.calls[1]![0]);
+        expect(correction.nativeToolResults).toEqual([
+          {
+            toolCallId: 'synthetic-call',
+            result: expect.objectContaining({
+              items: [],
+              status: 'out_of_window',
+              reason: 'requested_window_outside_daily_report_window',
+            }),
+          },
+        ]);
+        expect(correction.prompt).not.toContain(supplement);
+        expect(cancel).not.toHaveBeenCalled();
+        expect(result).toMatchObject({
+          status: 'failed',
+          code: 'malformed_output',
+        });
+      }
       if (mode !== 'cancel-before') {
         const offer = serializeAppleRequest(generate.mock.calls[0]![0]);
         expect(offer.toolNames).toEqual([
@@ -123,7 +150,8 @@ test.each([
         ]);
         expect(offer.prompt).not.toContain(supplement);
         expect(index).toBeGreaterThanOrEqual(0);
-        if (!delivered) expect(cancel).toHaveBeenCalled();
+        if (!delivered && mode !== 'local-health-context')
+          expect(cancel).toHaveBeenCalled();
       }
       if (delivered) {
         const payload = serializeAppleRequest(generate.mock.calls[1]![0]);
@@ -155,9 +183,17 @@ test.each([
       const refs = result.report.observations.flatMap(o => o.sourceReferences);
       const completed = serializeAppleRequest(generate.mock.calls[4]![0]);
       expect(completed.toolNames).toEqual([]);
+      const earlier = serializeAppleRequest(generate.mock.calls[3]![0]);
+      expect(
+        earlier.nativeToolResults.map(receipt => receipt.toolCallId),
+      ).toEqual(['lookup-1']);
+      expect(completed.nativeToolCalls.map(call => call.id)).toEqual([
+        'h0',
+        'lookup-2',
+      ]);
       expect(completed.nativeToolResults).toEqual([
         {
-          toolCallId: 'lookup-1',
+          toolCallId: 'h0',
           result: {
             items: [
               {

@@ -99,7 +99,7 @@ enum NavigationGlassButton {
                 label: action.label,
                 symbolName: name,
                 testID: action.testID,
-                foregroundColor: action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label,
+                foregroundColor: NavigationActionTone.navigationContentColor(for: action),
                 titleSize: action.rootTab ? 12 : 11,
                 showsTitle: action.showsTitleWithSystemImage,
             )
@@ -132,13 +132,13 @@ enum NavigationGlassButton {
                 for child in content.arrangedSubviews {
                     if let icon = child as? UIImageView, let name = action.systemImageName {
                         icon.image = UIImage(systemName: name, withConfiguration: AppSymbolSizing.configuration())
-                        icon.tintColor = action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
+                        icon.tintColor = NavigationActionTone.navigationContentColor(for: action)
                         icon.accessibilityIdentifier = "\(action.testID)-UIImageView"
                     }
                     if let label = child as? UILabel {
                         label.text = action.label
                         label.font = NavigationTextMetrics.font(for: action, traits: button.traitCollection)
-                        label.textColor = action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
+                        label.textColor = NavigationActionTone.navigationContentColor(for: action)
                         label.accessibilityIdentifier = "\(action.testID)-UILabel"
                     }
                 }

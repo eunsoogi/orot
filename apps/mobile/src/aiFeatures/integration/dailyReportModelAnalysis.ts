@@ -5,7 +5,14 @@ import {
 export type ReportModelAnalysis = DailyReportModelAnalysis;
 import type { DailyReportOutput } from '@orot/domain';
 
-export type ReportModelFact = { text: string; role?: 'evidence' | 'guidance' };
+export type ReportModelFact = {
+  text: string;
+  role?: 'evidence' | 'guidance';
+  // A deferred optional read can lack usable evidence without renumbering sources.
+  unavailableAsEvidence?: true;
+  // Owned quote handoff: a still-deferred page or its standalone metadata.
+  undeliveredDocumentEvidence?: true;
+};
 /** Structural checks establish source membership, not medical truth. Conservative
  * lexical/numeric rejection only catches obvious unsupported claims; the UI must
  * still identify generated interpretation and preserve reviewed guidance. */
@@ -29,8 +36,21 @@ export function parseReportModelResponse(
   if (!selection.success) return null;
   const validIndexes = (items: readonly number[]) =>
     new Set(items).size === items.length &&
-    items.every(index => index < facts.length);
+    items.every(
+      index =>
+        index < facts.length &&
+        !facts[index]!.unavailableAsEvidence &&
+        !facts[index]!.undeliveredDocumentEvidence,
+    );
   if (!validIndexes(selection.data)) return null;
+  // A guidance-only result can use the existing first-observation fallback
+  // only when that observation was delivered. Keep the older denial fence.
+  if (
+    !selection.data.some(index => facts[index]?.role !== 'guidance') &&
+    (facts.some(fact => fact.unavailableAsEvidence) ||
+      facts.find(fact => fact.role !== 'guidance')?.undeliveredDocumentEvidence)
+  )
+    return null;
   const fallback = {
     indexes: selection.data,
     analysis: [] as ReportModelAnalysis[],

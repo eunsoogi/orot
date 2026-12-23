@@ -71,7 +71,6 @@ test('milestones fence stopped and superseded requests and distinguish received 
 test('a committed old answer never replaces a new controller owner', () => {
   expect(ownsOutcome(false, false, { committed: true })).toBe(false);
   expect(ownsOutcome(false, true, { committed: true })).toBe(true);
-  expect(ownsOutcome(false, true, { summaryCommitted: true })).toBe(true);
   expect(ownsOutcome(false, true, {})).toBe(false);
   expect(ownsOutcome(true, true, {})).toBe(true);
 });

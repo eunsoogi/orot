@@ -1,17 +1,20 @@
-import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   I18nManager,
-  Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { formatDateTime, t } from '../i18n';
-import { AppText } from '../layout/AppText';
-import { AppSymbol } from '../layout/AppSymbol';
-import { appColors } from '../layout/appColors';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { MeasuredCatalogRow } from './MeasuredCatalogRow';
+import { MedicalDocumentLibraryTile } from './MedicalDocumentLibraryTile';
 import { MedicalDocumentThumbnailHost } from './MedicalDocumentThumbnailHost';
 import {
   nextMedicalDocumentThumbnailRevision,
@@ -19,8 +22,6 @@ import {
 } from './medicalDocumentThumbnailOwnership';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes } from '../layout/appTypography';
 
 const gap = StyleSheet.hairlineWidth;
 
@@ -34,6 +35,7 @@ export function MedicalDocumentLibraryGrid({
   documents,
   disabled,
   onOpenDocument,
+  onDeleteDocument,
   thumbnailScope,
   viewport,
   renderCellAccessory,
@@ -41,6 +43,7 @@ export function MedicalDocumentLibraryGrid({
   readonly documents: readonly MedicalDocumentSourceRecord[];
   readonly disabled: boolean;
   readonly onOpenDocument: (sourceId: string) => void;
+  readonly onDeleteDocument?: (document: MedicalDocumentSourceRecord) => void;
   readonly thumbnailScope?: MedicalDocumentThumbnailScope;
   readonly viewport: Readonly<{
     height: number;
@@ -58,6 +61,7 @@ export function MedicalDocumentLibraryGrid({
     key: number;
     width: number;
   }>();
+  const [revealedId, setRevealedId] = useState<string | null>(null);
   const available =
     measurement?.key === widthKey ? measurement.width : widthKey;
   const largeText = fontScale >= 2;
@@ -70,6 +74,16 @@ export function MedicalDocumentLibraryGrid({
     mode: string;
     revision: number;
   }>();
+  useEffect(() => {
+    if (disabled) setRevealedId(null);
+  }, [disabled]);
+  useEffect(() => {
+    setRevealedId(current =>
+      current && documents.some(document => document.id === current)
+        ? current
+        : null,
+    );
+  }, [documents]);
   useLayoutEffect(() => {
     if (thumbnailScope && viewport.height > 0 && side > 0)
       setPin({
@@ -128,45 +142,39 @@ export function MedicalDocumentLibraryGrid({
                     ownerRevision={admitted.revision}
                   />
                 ) : null;
-              const symbol = (
-                <AppSymbol
-                  name={photo ? 'photo' : 'doc.text'}
-                  color={appColors.primary}
-                  size={26}
-                />
-              );
               return (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${title}, ${t('medicalDocument.source.importedAt', { date })}`}
-                  disabled={disabled}
+                <MedicalDocumentLibraryTile
                   key={document.id}
-                  onPress={() => onOpenDocument(document.id)}
-                  testID={`medical-document-source-${index}`}
-                  style={[
-                    styles.tile,
-                    largeText
-                      ? [styles.readingTile, { width: side }]
-                      : { width: side, height: side },
-                  ]}
-                >
-                  {largeText ? (
-                    <View style={styles.preview}>
-                      {symbol}
-                      {thumbnail}
-                    </View>
-                  ) : (
-                    symbol
-                  )}
-                  <AppText
-                    allowFontScaling
-                    style={[styles.title, largeText && styles.readingTitle]}
-                    numberOfLines={largeText ? undefined : 2}
-                  >
-                    {title}
-                  </AppText>
-                  {!largeText && thumbnail}
-                </Pressable>
+                  document={document}
+                  index={index}
+                  title={title}
+                  date={date}
+                  photo={photo}
+                  side={side}
+                  largeText={largeText}
+                  disabled={disabled}
+                  thumbnail={thumbnail}
+                  accessory={accessory}
+                  revealed={revealedId === document.id}
+                  onRevealedChange={open =>
+                    setRevealedId(current =>
+                      open
+                        ? document.id
+                        : current === document.id
+                          ? null
+                          : current,
+                    )
+                  }
+                  onOpen={() => onOpenDocument(document.id)}
+                  onDelete={
+                    onDeleteDocument
+                      ? () => {
+                          setRevealedId(null);
+                          onDeleteDocument(document);
+                        }
+                      : undefined
+                  }
+                />
               );
             };
             if (largeText)
@@ -175,23 +183,10 @@ export function MedicalDocumentLibraryGrid({
                   key={`${document.id}:${index}:${mode}`}
                   viewport={viewport}
                 >
-                  {visible => (
-                    <>
-                      {renderTile(visible)}
-                      {accessory}
-                    </>
-                  )}
+                  {visible => renderTile(visible)}
                 </MeasuredCatalogRow>
               );
-            const tile = renderTile(inViewport);
-            return accessory == null ? (
-              tile
-            ) : (
-              <View key={document.id} style={{ width: side, height: side }}>
-                {tile}
-                {accessory}
-              </View>
-            );
+            return renderTile(inViewport);
           })
         : null}
     </View>
@@ -204,33 +199,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     gap,
     direction: I18nManager.isRTL ? 'rtl' : 'ltr',
-  },
-  tile: {
-    backgroundColor: appColors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: appSpacing.tight,
-    paddingHorizontal: appSpacing.tight,
-    overflow: 'hidden',
-  },
-  readingTile: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    paddingHorizontal: appSpacing.md,
-    paddingVertical: appSpacing.md,
-    gap: appSpacing.md,
-  },
-  preview: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  readingTitle: { flex: 1, textAlign: 'auto' },
-  title: {
-    textAlign: 'center',
-    fontSize: appFontSizes.footnote,
-    fontWeight: '600',
   },
 });

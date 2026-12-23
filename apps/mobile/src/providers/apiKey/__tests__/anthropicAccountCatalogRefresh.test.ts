@@ -1,4 +1,5 @@
-import { getGenericPassword } from 'react-native-keychain';
+import { externalReportOutputRequest } from '@orot/model-runtime';
+import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { apiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import {
@@ -146,4 +147,104 @@ test('does not borrow a receipt across key rotation or accept an earlier conflic
   await expect(loadSaved(http)).resolves.toBeUndefined();
   expect((await fresh(http)).options).toEqual([]);
   expect(http.requests).toHaveLength(3);
+});
+
+test('binds the mandatory report maximum to the exact durable account and model, never to a sibling or guessed ID', async () => {
+  const http = syntheticApiHttp(
+    catalog([
+      { ...eligible, max_input_tokens: 94_321, max_tokens: 12_345 },
+      { ...syntheticAnthropicModel(sibling), max_tokens: 23_456 },
+    ]),
+    {
+      status: 200,
+      json: {
+        type: 'message',
+        stop_reason: 'end_turn',
+        content: [{ type: 'text', text: 'Synthetic.' }],
+      },
+    },
+    {
+      status: 200,
+      json: {
+        type: 'message',
+        stop_reason: 'end_turn',
+        content: [{ type: 'text', text: 'Synthetic.' }],
+      },
+    },
+  );
+  await fresh(http);
+  const exact = await loadSaved(http);
+  expect(exact?.provider.reportOutputMaximum?.(savedId)).toBe(12_345);
+  const durable = await getGenericPassword({
+    service: vendor.keychainService + '.model-catalog.v1',
+  });
+  expect(durable && JSON.parse(durable.password).models).toMatchObject([
+    { id: savedId, reportOutputMaximum: 12_345 },
+    { id: sibling, reportOutputMaximum: 23_456 },
+  ]);
+  const request = {
+    messages: [{ role: 'user' as const, content: 'Synthetic only.' }],
+  };
+  const report = externalReportOutputRequest(exact!.provider, savedId, request);
+  if (!('request' in report)) throw new Error('Expected current model limit');
+  await exact!.provider.generate(report.request);
+  await exact!.provider.generate(request);
+  expect(
+    http.requests.map(item =>
+      item.body ? JSON.parse(item.body).max_tokens : undefined,
+    ),
+  ).toEqual([undefined, 12_345, 4096]);
+  await credentials.saveKey(syntheticAnthropicKey + '-new-epoch');
+  expect(exact!.provider.reportOutputMaximum?.(savedId)).toBeNull();
+  expect(
+    externalReportOutputRequest(exact!.provider, savedId, request),
+  ).toEqual({ errorCode: 'credential_unavailable' });
+  await expect(loadSaved(http)).resolves.toBeUndefined();
+  expect(http.requests).toHaveLength(3);
+});
+
+test.each([undefined, null, '12345', 1.5, 0, -1, Number.POSITIVE_INFINITY])(
+  'an existing catalog without valid mandatory max %p supplies no fallback or implicit fetch',
+  async max_tokens => {
+    const http = syntheticApiHttp(
+      catalog([{ ...eligible, max_input_tokens: 90_000, max_tokens }]),
+    );
+    await fresh(http);
+    const bound = await loadSaved(http);
+    expect(bound?.contextWindowTokens).toBe(90_000);
+    expect(bound?.provider.reportOutputMaximum?.(savedId)).toBeUndefined();
+    expect(
+      externalReportOutputRequest(bound!.provider, savedId, { messages: [] }),
+    ).toEqual({ errorCode: 'provider_catalog_refresh_required' });
+    expect(http.requests).toHaveLength(1);
+  },
+);
+
+test('a cold saved selection reuses only its account-matching cached maximum', async () => {
+  const credential = await credentials.consentCredential();
+  await setGenericPassword(
+    'api-key-model-catalog',
+    JSON.stringify({
+      epoch: credential!.epoch,
+      models: [
+        {
+          id: savedId,
+          displayName: 'Exact',
+          lifecycle: 'active',
+          reportOutputMaximum: 45_678,
+        },
+        {
+          id: sibling,
+          displayName: 'Sibling',
+          lifecycle: 'active',
+          reportOutputMaximum: 56_789,
+        },
+      ],
+    }),
+    { service: vendor.keychainService + '.model-catalog.v1' },
+  );
+  const http = syntheticApiHttp();
+  const exact = await loadSaved(http);
+  expect(exact?.provider.reportOutputMaximum?.(savedId)).toBe(45_678);
+  expect(http.requests).toHaveLength(0);
 });

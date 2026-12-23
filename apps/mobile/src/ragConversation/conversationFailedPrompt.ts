@@ -1,3 +1,4 @@
+import { retiredFileConversationTurn } from './currentFileConversationTurn';
 import { getRagConversationFailureCopy } from './copy';
 import {
   conversationEvidenceRejectsDraft,
@@ -28,6 +29,11 @@ export function conversationFailureReporter(
   ) => {
     const kind = typeof failure === 'string' ? failure : failure.kind;
     const failureCopy = getRagConversationFailureCopy(kind);
+    if (request.localFileDraft)
+      return update(id, {
+        ...retiredFileConversationTurn(find(id), request),
+        error: failureCopy,
+      });
     if (kind === 'provider_answer_stalled') {
       // Discard the whole pending row, including its tools and any reviewed opening.
       return restoreFailedPrompt(
@@ -69,6 +75,7 @@ export function conversationFailureReporter(
     if (
       kind === 'validation_failed' ||
       kind === 'provider_response_malformed' ||
+      kind === 'provider_output_length' ||
       kind === 'required_evidence_tool_missing' ||
       kind === 'provider_refused' ||
       kind === 'protected_memory_not_saved' ||

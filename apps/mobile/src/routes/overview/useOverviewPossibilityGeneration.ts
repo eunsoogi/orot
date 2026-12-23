@@ -194,9 +194,7 @@ export function useOverviewPossibilityGeneration({
       : possibilityCreateRecovery(store, session, blocked, actionsCurrent),
   };
 }
-
 export type PossibilityCreateBlocked =
-  // Conversation errors, which also make the saved-report widget unavailable.
   'model' | 'connection' | 'restore' | 'unsaved' | 'answering' | 'saving';
 
 /** Why the live conversation itself cannot take a new request now, so the
@@ -221,7 +219,6 @@ export function possibilityCreateBlocked(
     : 'answering';
 }
 
-/** The recovery that clears this state, as the conversation screen does. */
 export function possibilityCreateRecovery(
   store: ConversationSessions,
   session: ConversationSession | undefined,
@@ -233,7 +230,11 @@ export function possibilityCreateRecovery(
     AppState.currentState === 'active' &&
     canAct?.() !== false &&
     store.getSnapshot().activeId === session.id;
-  if (blocked === 'model' || blocked === 'connection')
+  if (blocked === 'model' && store.supportsOwnedReportLease)
+    return () => {
+      if (owns()) store.recoverReportSelection(session.id).catch(() => {});
+    };
+  if (blocked === 'connection' || blocked === 'model')
     return () => {
       if (owns()) store.synchronizeModel(true).catch(() => {});
     };

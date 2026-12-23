@@ -79,8 +79,9 @@ test.each(['read', 'missing-tool'] as const)(
       expect(opened.toolChoice).toBe('required');
       expect(opened.tools?.map(tool => tool.name)).toEqual([
         'local-health-context',
-        'visit-question-personal-record-search',
-        'visit-question-reviewed-memory-search',
+        'local-personal-records',
+        'local-reviewed-memory',
+        'local-medical-documents',
       ]);
       expect(opened.responseFormat).toBeUndefined();
       expect(JSON.stringify(opened.messages)).toContain('appointmentContext');

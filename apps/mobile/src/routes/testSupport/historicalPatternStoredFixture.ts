@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import fixture from './historicalPatternStoredRows.json';
 
@@ -11,7 +8,7 @@ import fixture from './historicalPatternStoredRows.json';
 export async function restoreHistoricalPatternRows(path: string) {
   const seed = openSqliteTestDatabase(path, 'deferred');
   try {
-    await runMigrations(seed.database);
+    await prepareBorrowedDatabase(seed.database);
     await seed.database.transaction(async tx => {
       for (const { table, columns, rows, createSql } of fixture.tables) {
         await tx.execute(

@@ -74,6 +74,7 @@ test('one explicit model settings approval grants literature search for its sepa
         /건강 기록[\s\S]+공개 웹검색[\s\S]+캘린더 일정 제목과 시간[\s\S]+Europe PMC[\s\S]+의학 문헌/,
       );
       expect(await reloaded.read('conversation', 'medical-search')).toBeNull();
+      expect(view.queryByTestId('inference-disclosure-save-local')).toBeNull();
       await press('inference-disclosure-cancel');
       expect(await reloaded.read('conversation', 'public-web')).toEqual(oldWeb);
       expect(await reloaded.read('calendar')).toEqual(oldCalendar);

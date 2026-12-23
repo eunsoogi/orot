@@ -2,10 +2,7 @@ import {
   healthPatternPlanById,
   type HealthPatternPlan,
 } from './healthPatternCatalog';
-import {
-  maximumSelectedWorkoutMembers,
-  type PatternWorkoutDay,
-} from './healthPatternWorkoutAggregate';
+import type { PatternWorkoutDay } from './healthPatternWorkoutAggregate';
 import { shiftDate } from './calendarDate';
 import {
   healthPatternClockFormatter,
@@ -43,14 +40,14 @@ export function nextWorkoutMassAvailability(
   workouts: ReadonlyMap<string, PatternWorkoutDay>,
   weightDates: ReadonlySet<string>,
   canSelect: (plan: HealthPatternPlan) => boolean,
+  memberLimit: number,
   timeZone?: string,
 ) {
   const pairs = [...workouts].flatMap(([date, workout]) =>
     weightDates.has(shiftDate(date, 1)) ? [workout] : [],
   );
   if (
-    pairs.reduce((count, episode) => count + episode.sessions, 0) >
-    maximumSelectedWorkoutMembers
+    pairs.reduce((count, episode) => count + episode.sessions, 0) > memberLimit
   )
     return [];
   const volumes = workoutMetrics.flatMap(([metric, value]) =>

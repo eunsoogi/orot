@@ -1,6 +1,20 @@
 export * from './contracts';
+export type { LanguageModelProgressKind } from './execution-options';
+export {
+  canStreamOrderedResult,
+  eitherAbortSignal,
+  REMOTE_LOOKUP_ANSWER_WATCHDOG,
+  type LookupAnswerWatchdog,
+} from './languageModelGuidance';
 export { reportedCacheTokens, tokenCount, type TokenUsage } from './tokenUsage';
-export { canStreamOrderedResult } from './languageModelGuidance';
+export {
+  supportsProviderDefaultReportOutput,
+  declaredPositiveReportMaximum,
+  externalReportOutputControls,
+  externalReportOutputRequest,
+  type ExternalReportOutputControls,
+  type ExternalReportOutputRequest,
+} from './languageModelGuidance';
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
 export { nativeContextTokenCounter } from './contextTokens';
@@ -26,6 +40,11 @@ export { beginAsyncIterable } from './asyncIterable';
 export { captureDirectPhotoGroup } from './directPhotoGroup';
 export { isBoundedInlineJPEG } from './directPhotoJpeg';
 export { bindImageInputPort, boundImageInputPort } from './imageInput';
+export type {
+  MediaToolTurnContinuation,
+  MediaToolTurnPort,
+  MediaToolTurnStep,
+} from './mediaToolTurn';
 export type {
   ImageInputDestination,
   ImageInputPort,

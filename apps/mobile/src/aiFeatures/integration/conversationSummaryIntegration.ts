@@ -1,27 +1,26 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
+import { namesStoredOriginal } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
 import { createConversationDailyReport } from './conversationDailyReport';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
-import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
 import type { AiFeatureServiceDependencies } from './featureServiceDependencies';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { requireSelectedAi } from './provider';
 import type { createRagConversationService } from './ragConversationService';
-import { createHealthSummaryService } from './healthSummaryService';
-import { createConversationHealthSummary } from './conversationHealthSummary';
 import { captureNativeConversationSelectionWitness } from './conversationNativeSelectionWitness';
 import { createConversationSessionOptions } from './conversationSessionOptions';
 import { openSummaryStorage } from './symptomSummaryPersistence';
 import { restoreHealthSummary } from './restoreHealthSummary';
-import { operationRunId } from './featureRunIdentity';
 import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
 
 type DailyReportInput = Parameters<typeof createConversationDailyReport>[0];
-/** Wire only an explicit summary turn to its own generation, storage and retry operation. */
+/** Wire typed conversation turns to their template owners. Health Record
+ * Summary was removed: saved summaries are only restored for reading here,
+ * and no turn creates a new one. */
 export function createConversationSummaryIntegration(input: {
   dailyReport?: DailyReportInput['feature'];
   dailyReportSources?: DailyReportInput['sources'];
@@ -32,8 +31,10 @@ export function createConversationSummaryIntegration(input: {
   loadData: () => Promise<AiFeatureLocalData>;
   selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>;
   selectText?: () => Promise<ReturnType<typeof requireSelectedAi>>;
+  selectRetainedSession?: (
+    signal: AbortSignal,
+  ) => Promise<ReturnType<typeof requireSelectedAi>>;
   registry: LocalEvidenceReferenceRegistry;
-  diseaseRunner: typeof runDiseaseHypothesisAnalysis;
   sendRagMessage: ReturnType<typeof createRagConversationService>;
   loadSavedVisitQuestions: import('./featureServices').AiFeatureServices['loadSavedVisitQuestions'];
 }) {
@@ -45,17 +46,6 @@ export function createConversationSummaryIntegration(input: {
           registry: input.registry,
         })
       : undefined;
-  const summarize = createConversationHealthSummary(
-    createHealthSummaryService({
-      selectedAi: input.selectedAi,
-      loadData: input.loadData,
-      registry: input.registry,
-      consent: input.consent,
-      runner: input.diseaseRunner,
-      storage: input.dependencies.summaryStorage,
-      createRunId: input.dependencies.createOperationRunId ?? operationRunId,
-    }),
-  );
   return {
     conversationSessionOptions: () =>
       createConversationSessionOptions({
@@ -67,11 +57,13 @@ export function createConversationSummaryIntegration(input: {
         registry: input.registry,
         selectedAi: input.selectedAi,
         selectText: input.selectText,
+        selectRetainedSession: input.selectRetainedSession,
         captureSelectionWitness: () =>
           captureNativeConversationSelectionWitness(
             input.dependencies.selectedAi,
           ),
         loadSavedVisitQuestions: input.loadSavedVisitQuestions,
+        consent: input.consent,
         restoreHealthSummary: async reference =>
           restoreHealthSummary({
             reference,
@@ -89,7 +81,9 @@ export function createConversationSummaryIntegration(input: {
       const operationSignal = signal ?? new AbortController().signal;
       if (
         originalObserver?.selectedRecordingTranscript ||
-        originalObserver?.selectedMaterial
+        originalObserver?.selectedMaterial ||
+        originalObserver?.selectedHealthRecords ||
+        originalObserver?.selectedLocalFile
       ) {
         if (
           operationSignal.aborted ||
@@ -101,12 +95,18 @@ export function createConversationSummaryIntegration(input: {
           } as const;
         return input.sendRagMessage(...args);
       }
-      // Existing local-only commands must never reach a remote provider.
-      const protectedLocalInput =
+      const typed =
         originalObserver?.inputOrigin === 'composer' &&
-        !originalObserver.photoInput &&
-        ((originalObserver.protectedLocalInput === true &&
-          originalObserver.reportBookmark?.kind === 'daily-report') ||
+        !originalObserver.photoInput;
+      const protectedLocalInput =
+        typed &&
+        originalObserver.protectedLocalInput === true &&
+        originalObserver.reportBookmark?.kind === 'daily-report';
+      // Every selected model gets a remember request like any other message,
+      // whether it states something or only names a stored original.
+      const memoryCommand =
+        (typed || originalObserver?.spokenRequest === true) &&
+        (namesStoredOriginal(question) ||
           intent.hasConversationMemoryCommand(question));
       if (
         protectedLocalInput &&
@@ -121,9 +121,7 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      // This newly recognized cue is about current authored text, never about
-      // the selected summary or a report left attached to a previous turn.
-      const reminder = protectedLocalInput
+      const reminder = memoryCommand
         ? intent.currentStatementReminder(question)
         : undefined;
       if (reminder) {
@@ -141,13 +139,14 @@ export function createConversationSummaryIntegration(input: {
           possibilityBookmark: undefined,
           retainedHistory: undefined,
           archivedAnswerMemoryTarget: null,
-          protectedLocalInput: true,
+          memoryCommand: true,
           suppressContextualOpening: true,
         });
       }
+      const saveRequest = protectedLocalInput || memoryCommand;
       const scopedMemory = await rememberHealthSummarySection({
         question,
-        protectedRequest: protectedLocalInput,
+        protectedRequest: saveRequest,
         observer: originalObserver,
         signal: operationSignal,
         loadData: input.loadData,
@@ -161,10 +160,12 @@ export function createConversationSummaryIntegration(input: {
         scopedMemory === 'ordinary' && originalObserver
           ? { ...originalObserver, reportBookmark: undefined }
           : originalObserver;
-      if (protectedLocalInput || scopedMemory === 'whole-summary')
+      if (saveRequest || scopedMemory === 'whole-summary')
         return input.sendRagMessage(question, history, signal, {
           ...observer,
-          protectedLocalInput: true,
+          ...(memoryCommand && !protectedLocalInput
+            ? { memoryCommand }
+            : { protectedLocalInput: true }),
           suppressContextualOpening: true,
         });
       let context = original;
@@ -210,9 +211,8 @@ export function createConversationSummaryIntegration(input: {
           admission,
           Boolean(report),
         );
-        // The local proposal returns an action only. When no template
-        // takes ownership, it did not display an opening and cannot replace the
-        // ordinary on-device turn's existing reviewed opening.
+        // A local proposal only returns an action. Without a template owner,
+        // keep the ordinary on-device turn's reviewed opening.
         if (proposed?.spent && (target || !proposed.localActionOnly))
           observer = { ...observer, suppressContextualOpening: true };
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
@@ -240,9 +240,7 @@ export function createConversationSummaryIntegration(input: {
               context.regenerateDailyReport,
             )
           : ({ status: 'failure', kind: 'unavailable' } as const);
-      return context?.intent === 'health-summary' && !observer?.photoInput
-        ? summarize({ question }, operationSignal, observer)
-        : input.sendRagMessage(question, history, signal, observer, context);
+      return input.sendRagMessage(question, history, signal, observer, context);
     },
   };
 }

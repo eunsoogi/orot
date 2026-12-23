@@ -65,6 +65,7 @@ test.each([
     {},
     {
       [ids.ordinaryMemory]: 'ordinary-memory-to-propose',
+      [ids.currentStatement]: 'statement-to-remember',
       [ids.visitQuestions]: 'visit-questions-to-bookmark',
     },
   ],
@@ -109,11 +110,48 @@ test.each([
   },
 );
 
+// A spoken request differs only in how the user's words arrived.
+test('a spoken request is offered the saves the same typed request is', async () => {
+  const differences: unknown[] = [];
+  let compared = 0;
+  for (const typed of additionalSaveInputs()) {
+    const { observer } = typed;
+    if (
+      observer.inputOrigin !== 'composer' ||
+      observer.photoInput ||
+      !observer.templateProposalOwner
+    )
+      continue;
+    // A turn whose voice selection is missing its model is not a voice turn.
+    if (observer.expectedVoiceSelection) continue;
+    const { selected } = await prepareTextOffer(typed);
+    const spoken = {
+      ...typed,
+      observer: {
+        ...observer,
+        inputOrigin: 'shortcut' as const,
+        spokenRequest: true as const,
+        expectedVoiceSelection: selected,
+      },
+    };
+    const offers = await Promise.all(
+      [typed, spoken].map(
+        async input => (await prepareTextOffer(input)).actions,
+      ),
+    );
+    compared++;
+    if (offers[0]!.sort().join() !== offers[1]!.sort().join())
+      differences.push(offers);
+  }
+  expect(compared).toBeGreaterThan(100);
+  expect(differences).toEqual([]);
+});
+
 // The builder must describe the final, bound request in both directions.
 // Also prove that a missing tool has exactly one declared reason.
 test.each([
   ['save combinations', saveCombinations, 8192],
-  ['further inputs and pairs', additionalSaveInputs, 280],
+  ['further inputs and pairs', additionalSaveInputs, 266],
 ] as const)('%s match the complete prepared list', async (_, cases, count) => {
   const everBuilt = new Set<string>();
   const differences: number[] = [];

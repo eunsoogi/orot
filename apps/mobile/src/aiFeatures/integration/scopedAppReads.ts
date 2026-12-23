@@ -113,11 +113,7 @@ export function bindScopedAppReads(
     ]);
   const initial = identity();
   return owner.tools.flatMap(tool => {
-    // Preserve the Visit wire name and its aliasing adapter.
-    const visitMemory = tool.id === 'visit-question-reviewed-memory-search';
-    if (visitMemory && execution.consentScope?.purpose !== 'visit_questions')
-      return [];
-    const id = visitMemory ? appDataReads.memory : tool.id;
+    const id = tool.id;
     const kind = policies.get(id);
     if (!kind) return [tool];
     const needsParent =

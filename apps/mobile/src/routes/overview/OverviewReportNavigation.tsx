@@ -14,7 +14,6 @@ import { appRadii } from '../../layout/appRadii';
 import { appSpacing } from '../../layout/appSpacing';
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
-import type { savedHealthSummaryLauncher } from '../../ragConversation/healthSummary';
 import { t } from '../../i18n';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 
@@ -69,58 +68,63 @@ const reportKinds = {
   'daily-summary': 'daily_report',
 } as const;
 
-const titleKeys = {
-  possibilities: 'overview.artifact.possibilityTitle',
-  'health-summary': 'ragConversation.conversation.healthSummary.title',
-} as const;
-
 export function OverviewReportLauncher({
   kind,
-  patternFinder = false,
   savedDate,
-  summarySaved,
   receipt,
   startupPreview,
   onOpen,
 }: {
-  readonly kind: OverviewReportKind;
-  readonly patternFinder?: boolean;
+  readonly kind: 'possibilities';
   readonly savedDate?: string;
-  readonly summarySaved?: ReturnType<typeof savedHealthSummaryLauncher>;
   readonly receipt?: StartupOverviewCommittedGroup;
   readonly startupPreview?: boolean;
   readonly onOpen: () => void;
 }) {
-  useStartupOverviewGroupReceipt(
-    kind === 'possibilities' ? 'possibility' : 'healthSummary',
-    receipt,
-  );
-  // Only the live Pattern Finder replaces the launcher; saved Health Summaries retain their own dates and titles.
-  const pattern = kind === 'health-summary' && patternFinder;
-  const title = t(pattern ? 'healthPatterns.title' : titleKeys[kind]);
-  const storedAt = pattern ? undefined : (summarySaved?.createdAt ?? savedDate);
-  const date = generatedMaterialDate(storedAt);
+  useStartupOverviewGroupReceipt('possibility', receipt);
+  const title = t('overview.artifact.possibilityTitle');
+  const date = generatedMaterialDate(savedDate);
   const sourceEligibility = useContext(OverviewAllHistoryEligibility);
   // An unknown/failed archive is not empty, and saved reports stay open.
   const needsRecords =
-    !pattern &&
     !date &&
     receipt === 'verified-empty' &&
     sourceEligibility === 'verified-empty';
-  const period =
-    !pattern && summarySaved?.recentSevenDays
-      ? t('overview.analysis.sevenDays')
-      : undefined;
-  const saved = date
+  const supporting = date
     ? t('overview.analysis.savedReportDate', { date })
-    : undefined;
-  const supporting =
-    [period, saved].filter(Boolean).join(' ') ||
-    t(
-      needsRecords
-        ? 'overview.analysis.needsRecords'
-        : 'overview.analysis.open',
-    );
+    : t(
+        needsRecords
+          ? 'overview.analysis.needsRecords'
+          : 'overview.analysis.open',
+      );
+  return (
+    <AnalysisLauncher
+      kind={kind}
+      title={title}
+      supporting={supporting}
+      startupPreview={startupPreview}
+      needsRecords={needsRecords}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** Shared launcher row for the analysis views pushed from At a Glance. */
+export function AnalysisLauncher({
+  kind,
+  title,
+  supporting,
+  startupPreview,
+  needsRecords = false,
+  onOpen,
+}: {
+  readonly kind: OverviewReportKind;
+  readonly title: string;
+  readonly supporting: string;
+  readonly startupPreview?: boolean;
+  readonly needsRecords?: boolean;
+  readonly onOpen: () => void;
+}) {
   return (
     <Pressable
       testID={`overview-open-analysis-${kind}`}

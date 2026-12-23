@@ -1,4 +1,5 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import type { SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
   makeProvider,
@@ -30,7 +31,7 @@ test('Disease invokes the shared document reader and validates a real imported S
   const document = syntheticCheckupDocument();
   mockDatabase = f.database;
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     await saveSyntheticDocument(
       f.database,
       document,

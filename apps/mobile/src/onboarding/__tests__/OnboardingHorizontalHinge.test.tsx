@@ -238,7 +238,7 @@ test('Welcome, Assistant and Record Sync each scroll inside one pane of a horizo
     screen.getByRole('button', { name: '설정하고 계속하기' }),
   );
   await screen.findByRole('header', {
-    name: '건강 앱 기록을 자동으로 가져올까요?',
+    name: '건강 앱 기록과 캘린더 일정을 가져올까요?',
   });
   expectStepInsideTopPane('onboarding-sync-scroll');
 

@@ -1,7 +1,13 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
+import { retiredAgentMemoryIds } from './agentMemoryDeletionMarkers';
 import { memoryParentAvailable } from './agentMemoryParentQuarantine';
-import { type SqlExecutor, type ManualHistoryRepository } from '@orot/storage';
+import {
+  visitRecordOutlivedSource,
+  type SqlExecutor,
+  type ManualHistoryRepository,
+} from '@orot/storage';
 import type { SavedRecordSummarySource } from '../diseaseHypotheses/savedSummaries';
+import { readMealTimeRevision } from '../healthEvidence/mealTimeReceipt';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import {
@@ -73,6 +79,11 @@ export async function assertRetainedRecordsCurrent(
   )
     ? await deletedSymptomIds(tx)
     : new Set<string>();
+  const retired = batch.records.some(
+    record => record.kind === 'reviewed_memory',
+  )
+    ? await retiredAgentMemoryIds(tx)
+    : new Set<unknown>();
   const transcriptAncestors = currentRetainedTranscriptAncestors(
     batch,
     reference,
@@ -87,7 +98,27 @@ export async function assertRetainedRecordsCurrent(
         );
       continue;
     }
+    if (record.kind === 'meal_record') {
+      const current = await readMealTimeRevision(tx, record.id);
+      if (current !== record.revision)
+        throw new RetainedSourceInvalidError(
+          'A cited source changed before saving.',
+          current ? 'changed' : 'deleted',
+        );
+      continue;
+    }
+    // A visit question or answer that outlived its source is kept for display
+    // only, so to a result it is as gone as its source.
+    if (
+      (record.kind === 'visit_question' ||
+        record.kind === 'visit_question_record') &&
+      (await visitRecordOutlivedSource(tx, record.kind, record.id))
+    )
+      requireRetainedRecordPayload(undefined);
     const memory = record.kind === 'reviewed_memory';
+    // A memory of unknown origin keeps its row behind the person's deletion.
+    if (memory && retired.has(record.id))
+      requireRetainedRecordPayload(undefined);
     const current = batch.rows.get(retainedRecordKey(record));
     const serialized = requireRetainedRecordPayload(current);
     if (

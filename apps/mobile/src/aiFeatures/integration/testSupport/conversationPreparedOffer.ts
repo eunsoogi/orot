@@ -28,6 +28,7 @@ type Input = Parameters<typeof conversationMutationExecution>[0];
 export type TextOfferInput = (typeof textRequests)[string] &
   Pick<Input, 'standingAuthoredNote' | 'remoteMemory'> & {
     withoutToolCalling?: boolean;
+    syntheticProviderId?: string;
     readers?: Partial<
       Pick<
         ReturnType<typeof textData>,
@@ -48,7 +49,15 @@ export async function prepareTextOffer(request: TextOfferInput) {
     confirmAuthoredMemoryTerminal: noIO,
   };
   const registry = new LocalEvidenceReferenceRegistry();
-  const target = request.remote ? remote() : onDevice;
+  const base = request.remote ? remote() : onDevice;
+  const id = request.syntheticProviderId;
+  const target = id
+    ? {
+        ...base,
+        provider: { ...base.provider, id },
+        selection: { ...base.selection, providerId: id },
+      }
+    : base;
   const provider = target.provider;
   const selected = (
     request.withoutToolCalling
@@ -194,6 +203,7 @@ export async function prepareTextOffer(request: TextOfferInput) {
       actions: actions.map(tool => tool.id),
       offer: mutation.toolOffer,
       photoBound: 'photoInput' in prepared,
+      selected: { providerId: selected.provider.id, modelId: selected.modelId },
     };
   } finally {
     mutation.disposeAnswerMemory();

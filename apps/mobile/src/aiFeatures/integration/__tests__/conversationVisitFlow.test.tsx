@@ -128,6 +128,7 @@ test('the explicit visit action shows prepared questions in chat and keeps ordin
   expect(screen.getByTestId('inline-visit-review')).toBeTruthy();
   expect(save).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
+  await fireEvent.press(screen.getByTestId('next-visit-question-details-0'));
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
     '가'.repeat(240) + '?',

@@ -89,23 +89,23 @@ export function OverviewMetrics({
       ),
     [data.widgets, cards],
   );
-  const hasHealthSummary = Boolean(healthSummaryWidget);
   const hasPossibility = Boolean(diseasePossibilityWidget);
   const reportWidgets = overviewArtifactChoices.filter(
     choice => reports[choice],
   );
   const selection = useMemo<StartupOverviewFrame['selection']>(() => {
     if (data.state === 'loading') return { state: 'pending' };
-    const expects = new Set<'workoutHeart' | 'healthSummary' | 'possibility'>();
+    const expects = new Set<'workoutHeart' | 'possibility'>();
     // The shared heart tile renders the workout subrow when selected.
     if (healthWidgets.includes('heartRate')) expects.add('workoutHeart');
-    if (hasHealthSummary) expects.add('healthSummary');
+    // The Health Pattern Finder launcher in the old summary slot reads no
+    // saved report, so startup never waits for a Health Record Summary.
     if (hasPossibility) expects.add('possibility');
     return {
       state: data.state === 'failed' ? 'unavailable' : 'resolved',
       expects,
     };
-  }, [data.state, healthWidgets, hasHealthSummary, hasPossibility]);
+  }, [data.state, healthWidgets, hasPossibility]);
   useStartupOverviewSelectionReceipt(selection);
   useStartupOverviewGroupReceipt(
     'ordinary',

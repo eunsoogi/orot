@@ -24,7 +24,6 @@ export type PrivateOutcome<TResult> =
   | {
       readonly status: 'needs_clarification';
       readonly reason: string;
-      readonly clarification?: 'recording_selector_required';
       readonly message?: string;
       readonly providerErrorCode?: ProviderErrorCode;
       readonly coverage?: EvidenceBatch['coverage'];
@@ -74,6 +73,7 @@ export interface RuntimeContext<TResult> {
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;
   responseCorrectionOmitRejectedResponse?: true;
+  responseCorrectionMayRecover?: true;
 }
 
 /** Progress observers are optional UI affordances and cannot alter workflow success or failure. */

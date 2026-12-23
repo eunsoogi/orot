@@ -1,0 +1,143 @@
+name: Mobile shadow selection pilot
+
+on:
+  workflow_call:
+    inputs:
+      shards_succeeded:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CI: 'true'
+  TZ: UTC
+  EXPECTED_NODE_VERSION: '22.23.2'
+
+jobs:
+  pilot:
+    name: Mobile shadow selection pilot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download mobile shard artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        continue-on-error: true
+        with:
+          pattern: ci-unit-component-mobile-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/mobile-shards
+
+      - name: Build and publish version-bound mobile test map on main
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.shards_succeeded }}
+        run: |
+          node scripts/ci/mobile-test-map-collector.mjs \
+            --input-dir artifacts/mobile-shards \
+            --output .cache/mobile-test-map/map.json \
+            --sha "${{ github.sha }}" \
+            --branch main
+          mkdir -p artifacts/mobile-test-map
+          cp .cache/mobile-test-map/map.json artifacts/mobile-test-map/map.json
+
+      - name: Cache latest main mobile test map
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.shards_succeeded }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/mobile-test-map/map.json
+          key: mobile-test-map-v1-${{ github.sha }}
+
+      - name: Upload main mobile test map artifact
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.shards_succeeded }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-mobile-test-map-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/mobile-test-map/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Restore latest main mobile test map for PR shadow run
+        if: ${{ github.event_name == 'pull_request' }}
+        # Restore only: saving here would alias an older map to this base commit for later pushes.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/mobile-test-map/map.json
+          key: mobile-test-map-v1-${{ github.event.pull_request.base.sha }}
+          restore-keys: |
+            mobile-test-map-v1-
+
+      - name: Run shadow selector and paired comparison against authoritative results
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          shard_args=()
+          for file in artifacts/mobile-shards/*/jest-sanitized.json; do
+            if [[ -f "$file" ]]; then
+              shard_args+=(--shard-result "$file")
+            fi
+          done
+          node scripts/ci/run-mobile-shadow-pilot.mjs compare \
+            --map .cache/mobile-test-map/map.json \
+            --base "$PR_BASE_SHA" \
+            --head "$PR_HEAD_SHA" \
+            --pr "$PR_NUMBER" \
+            --expected-shards 3 \
+            --plan-output artifacts/mobile-shadow-pilot/selection-plan.json \
+            --output artifacts/mobile-shadow-pilot/comparison.json \
+            "${shard_args[@]}"
+
+      # Reuse is compared separately, so it cannot alter or stop the selection comparison above.
+      - name: Record passes and compare same-PR reuse against authoritative results
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/run-mobile-selection.mjs observe artifacts/mobile-shards artifacts/mobile-pass-evidence artifacts/mobile-shadow-pilot/reuse-comparison.json
+
+      - name: Upload recorded passes
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-mobile-pass-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/mobile-pass-evidence/
+          if-no-files-found: ignore
+          retention-days: 2
+
+      - name: Compare the complete main run with its predicted tests
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/run-mobile-selection.mjs audit artifacts/mobile-shards artifacts/mobile-selection-health/health.json
+
+      - name: Publish missed failures for later runs
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-mobile-selection-health
+          path: artifacts/mobile-selection-health/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+      - name: Upload PR shadow comparison report
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ci-mobile-shadow-pilot-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/mobile-shadow-pilot/
+          if-no-files-found: ignore
+          retention-days: 30

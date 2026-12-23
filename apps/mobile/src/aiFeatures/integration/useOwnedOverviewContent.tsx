@@ -1,5 +1,5 @@
 import { useCallback, useContext } from 'react';
-import type { SummarySourceNavigation } from '../../routes/overview/OverviewHealthSummaryResult';
+import type { OverviewSourceNavigation } from '../../routes/overview/overviewSourceNavigation';
 import { OverviewOwnedArtifacts } from '../../routes/overview/OverviewOwnedArtifacts';
 import { ConversationOverviewContent } from '../../ragConversation/ConversationOverviewContent';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
@@ -8,7 +8,7 @@ import type { AiFeatureServices } from './featureServices';
 export function useOwnedOverviewContent(
   isCurrent: (() => boolean) | undefined,
   services: AiFeatureServices,
-  onOpenSource: SummarySourceNavigation['onOpenSource'],
+  onOpenSource: OverviewSourceNavigation['onOpenSource'],
   prepare: ConversationScreenProps['prepareVisitQuestions'],
   retainedPresentation?: () => boolean,
 ) {

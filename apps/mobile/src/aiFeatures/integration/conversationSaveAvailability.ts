@@ -1,5 +1,5 @@
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import {
   hasConversationMemoryCommand,
@@ -22,6 +22,14 @@ import type { AiFeatureLocalData } from './localData';
 type Observer = RagConversationObserver;
 type ModelOwner = NonNullable<Observer['templateProposalOwner']>;
 
+/** The user asked for a stored original: in their own typed or spoken words,
+ * or on a call that confirms the exact original on screen. */
+export function generatedSaveRequest(observer: Observer): boolean {
+  return observer.liveSaveCurrent
+    ? observer.liveSaveCurrent() && !!observer.confirmHistorySave
+    : isUsersOwnRequest(observer);
+}
+
 /** A Daily Report, health summary or possibility report on screen that
  * belongs to this retained conversation and can be confirmed. */
 export function reportBookmarkAvailable(
@@ -34,20 +42,20 @@ export function reportBookmarkAvailable(
   const owner = observer?.retentionSession;
   return Boolean(
     observer &&
-    bookmark &&
+    bookmark?.current() &&
     observer.confirmHistorySave &&
     owner &&
     owner.id === bookmark.lease.id &&
     owner.version === bookmark.lease.version &&
-    observer.inputOrigin === 'composer' &&
+    generatedSaveRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    (!possibility || (runId && !observer.expectedVoiceSelection)),
+    (!possibility || runId),
   );
 }
 
 /** Visit Questions on screen with a current link admission and a current
- * on-device model owner for this retained conversation. */
+ * model owner for this retained conversation. */
 export function visitQuestionsBookmarkAvailable(
   observer: Observer | undefined,
   runId: string | undefined,
@@ -65,12 +73,10 @@ export function visitQuestionsBookmarkAvailable(
     modelOwner &&
     owner.id === bookmark.lease.id &&
     owner.version === bookmark.lease.version &&
-    observer.inputOrigin === 'composer' &&
+    generatedSaveRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    !observer.expectedVoiceSelection &&
     !observer.protectedLocalInput &&
-    isOnDeviceAppDataProvider(modelOwner.providerId) &&
     modelOwner.current() &&
     admission.scope === 'visit-questions-link' &&
     admission.isCurrent() &&
@@ -78,9 +84,9 @@ export function visitQuestionsBookmarkAvailable(
   );
 }
 
-/** The current typed statement can be remembered: the request is retained,
- * the save can be confirmed (or a standing approval with a terminal owner
- * replaces the confirmation), and the model that answers is still current. */
+/** The current typed or spoken statement can be remembered: the request is retained,
+ * the save can be confirmed (or a standing approval replaces the
+ * confirmation), and the model that answers is still current. */
 export function authoredMemoryAvailable(input: {
   data: AiFeatureLocalData;
   observer?: Observer;
@@ -88,26 +94,16 @@ export function authoredMemoryAvailable(input: {
   terminal?: { owner: ModelOwner; runId: string };
 }): boolean {
   const { data, observer, standing, terminal } = input;
-  const model = observer?.expectedConversationModel;
-  const proof = observer?.templateProposalOwner;
-  const onDeviceOwner =
-    observer?.protectedLocalInput === true &&
-    isOnDeviceAppDataProvider(model?.providerId) &&
-    model &&
-    proof?.providerId === model.providerId &&
-    proof.modelId === model.modelId
-      ? proof
-      : undefined;
   return Boolean(
-    observer?.inputOrigin === 'composer' &&
+    observer &&
+    isUsersOwnRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     observer.retentionRequestId &&
     observer.retentionSession &&
-    (standing ? terminal : observer.confirmHistorySave) &&
-    (terminal
-      ? terminal.owner.current() && data.confirmAuthoredMemoryTerminal
-      : model?.isCurrent || onDeviceOwner?.current()) &&
+    (standing || observer.confirmHistorySave) &&
+    terminal?.owner.current() &&
+    data.confirmAuthoredMemoryTerminal &&
     data.saveConversationHistory,
   );
 }
@@ -122,7 +118,8 @@ export function answerMemoryAvailable(
   const { observer } = input;
   const { target, eligible } = answerMemorySelection(input);
   return Boolean(
-    observer?.inputOrigin === 'composer' &&
+    observer &&
+    generatedSaveRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     observer.retentionSession &&
@@ -160,10 +157,9 @@ export function priorAuthoredMemoryAvailable(input: {
   const model = observer.expectedConversationModel;
   const owner = observer.templateProposalOwner;
   return Boolean(
-    observer.inputOrigin === 'composer' &&
+    isUsersOwnRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
-    !observer.expectedVoiceSelection &&
     model &&
     owner &&
     owner.providerId === model.providerId &&

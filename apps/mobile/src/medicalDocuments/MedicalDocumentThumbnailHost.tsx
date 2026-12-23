@@ -1,5 +1,4 @@
 import {
-  NativeModules,
   Platform,
   requireNativeComponent,
   StyleSheet,
@@ -7,6 +6,7 @@ import {
   type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native';
+import { optionalNativeModule } from '../native/requireNativeModule';
 
 type ThumbnailIdentity = Readonly<{
   sourceId: string;
@@ -43,7 +43,7 @@ type ViewerLifetime = {
 };
 
 export function medicalDocumentViewerLifetime(): ViewerLifetime | undefined {
-  const native: ViewerLifetime | undefined = NativeModules[nativeName];
+  const native = optionalNativeModule<ViewerLifetime>(nativeName);
   return Platform.OS === 'ios' &&
     typeof native?.beginViewerLifetime === 'function' &&
     typeof native.endViewerLifetime === 'function'

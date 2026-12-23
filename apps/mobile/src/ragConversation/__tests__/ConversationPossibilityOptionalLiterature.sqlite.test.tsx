@@ -10,6 +10,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { ConversationScreen } from '../ConversationScreen';
 import { submitPossibilityFixture } from '../testSupport/semanticPossibilityBookmarkFixture';
 import { answer } from '../testSupport/structuredPossibilityReportFixture';
+import { syntheticBibliography } from '../testSupport/syntheticLiteraturePublication';
 import {
   literatureModes,
   optionalLiteratureReportFixture,
@@ -49,7 +50,7 @@ test.each(literatureModes)(
       const result = await submitted.mock.results[0]!.value;
       expect(authorize).toHaveBeenCalledTimes(1);
       expect(search).toHaveBeenCalledTimes(mode === 'denied' ? 0 : 1);
-      if (mode === 'unavailable') {
+      if (mode === 'unavailable' || mode === 'bibliography-only') {
         expect(search).toHaveBeenCalledWith(
           'sleep',
           expect.objectContaining({ externalQueryConsented: true }),
@@ -65,6 +66,15 @@ test.each(literatureModes)(
           ],
         });
         expect(generate).toHaveBeenCalledTimes(2);
+        if (mode === 'bibliography-only') {
+          const finalPrompt = JSON.stringify(
+            generate.mock.lastCall?.[0].messages,
+          );
+          expect(finalPrompt).not.toContain(syntheticBibliography.title);
+          expect(JSON.stringify(result)).not.toContain(
+            syntheticBibliography.title,
+          );
+        }
         expect(result).toMatchObject({
           answer: expect.stringContaining(
             t('ragConversation.unreadSource.notice', {
@@ -87,6 +97,7 @@ test.each(literatureModes)(
             expect.objectContaining({ sourceKind: 'personal_record' }),
           ],
         });
+        expect(retained?.possibilityOriginal?.ranges).toHaveLength(5);
         expect(retained?.answer).toContain(
           t('ragConversation.unreadSource.externalMedical'),
         );
@@ -102,7 +113,14 @@ test.each(literatureModes)(
       }
       if (
         mode.startsWith('explicit-') ||
-        ['unknown-error', 'withdrawn', 'denied', 'stale-local'].includes(mode)
+        [
+          'unknown-error',
+          'withdrawn',
+          'denied',
+          'stale-local',
+          'withdrawn-bibliography',
+          'stale-local-bibliography',
+        ].includes(mode)
       )
         expect(generate).toHaveBeenCalledTimes(1);
       if (mode === 'provider-refused')

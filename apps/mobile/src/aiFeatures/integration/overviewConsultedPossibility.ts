@@ -1,7 +1,8 @@
 import { nativeContextTokenCounter } from '@orot/model-runtime';
-import { supportsLocalStagedAnalysisProvider } from '../../providers/localStagedAnalysisProvider';
-import { isOnDeviceAnalysisSelection } from '../../agent/execution/appDataModelAllowlist';
-import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
+import {
+  classifyLocalStagedAnalysisFailure,
+  supportsLocalStagedAnalysisProvider,
+} from '../../providers/localStagedAnalysisProvider';
 import type {
   RagConversationObserver,
   runRagConversationTurn,
@@ -10,82 +11,24 @@ import { optInOverviewOwnedReadPossibility } from '../../ragConversation/routedP
 import { bindOverviewConsultedHealthRead } from '../../ragConversation/overviewConsultedHealthRead';
 import { isProvenEmptyPastHistoryAction } from './pastHistoryActionCandidates';
 import { analysisInputOwner } from './analysisInputOwner';
-import { consultedPossibilityBuildEnabled } from './consultedPossibilityBuild';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
 import {
   conversationIntentRequests,
   type ConversationEntryContext,
 } from './conversationIntent';
+import {
+  consumeOverviewPossibilityShortcut,
+  isOverviewConsultedSelection,
+} from './overviewConsultedPossibilityOwner';
+export { ownOverviewPossibilityShortcut } from './overviewConsultedPossibilityOwner';
 import { overviewConsultedReadDenialObserver } from '../../ragConversation/overviewConsultedReadDiagnostics';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
 import { observeConversationMain } from './conversationRunOptions';
 import { routedDiseaseConversationPhotos } from './routedDiseaseConversationPhotos';
 import type { requireSelectedAi } from './provider';
 
-type Lease = Readonly<{ id: string; version: number }>;
 type Run = typeof runRagConversationTurn;
-type Send = ConversationScreenProps['onSend'];
 type Selected = ReturnType<typeof requireSelectedAi>;
-
-type Shortcut = {
-  readonly signal: AbortSignal;
-  readonly current: () => boolean;
-  readonly requestId: NonNullable<
-    RagConversationObserver['retentionRequestId']
-  >;
-  readonly lease: Lease;
-};
-const liveShortcuts = new WeakMap<ConversationEntryContext, Shortcut>();
-
-function exactLease(lease: Lease, actual: Lease | undefined) {
-  return actual?.id === lease.id && actual.version === lease.version;
-}
-
-/** The actual Overview tap lends one in-process receipt to its native sender,
- * not to generic conversation choices, typed text, or a reconstructed entry. */
-export function ownOverviewPossibilityShortcut(
-  send: Send,
-  id: number,
-  lease: Lease,
-  current: () => boolean,
-): Send {
-  if (!consultedPossibilityBuildEnabled()) return send;
-  return async (question, history, signal, observer, entry) => {
-    if (
-      entry?.intent !== 'possibilities' ||
-      entry.directOverviewPossibilityRequest !== true ||
-      entry.entryKey !== `conversation-choice:${id}` ||
-      entry.typedPossibilityReport ||
-      entry.reportRequest ||
-      entry.dailyReport ||
-      entry.appointmentId ||
-      history.length ||
-      !signal ||
-      signal.aborted ||
-      observer?.inputOrigin !== 'shortcut' ||
-      !observer.retentionRequestId ||
-      !exactLease(lease, observer.retentionSession) ||
-      !current()
-    )
-      return send(question, history, signal, observer, entry);
-    let retired = false;
-    const receipt: Shortcut = {
-      signal,
-      requestId: observer.retentionRequestId,
-      lease: { ...lease },
-      current() {
-        retired ||= signal.aborted || !current();
-        return !retired;
-      },
-    };
-    liveShortcuts.set(entry, receipt);
-    try {
-      return await send(question, history, signal, observer, entry);
-    } finally {
-      liveShortcuts.delete(entry);
-    }
-  };
-}
 
 /** Preserve normal photo and diagnostic wrapping; bind only inside both so
  * the runtime receives the exact live options object, never a copied receipt. */
@@ -97,14 +40,14 @@ export function overviewConsultedConversationRunner(
     observer?: RagConversationObserver;
     entryContext?: ConversationEntryContext;
     parentSignal?: AbortSignal;
-    previousMessages: import('../../ragConversation/service').RagConversationRunOptions['previousMessages'];
+    enteredWithHistory: boolean;
     hasHealthWindow: boolean;
   },
 ): Run {
-  const { observer, entryContext, parentSignal, previousMessages } = input;
+  const { observer, entryContext, parentSignal } = input;
   return routedDiseaseConversationPhotos(
     observeConversationMain(
-      previousMessages.length || !input.hasHealthWindow
+      !input.hasHealthWindow
         ? deps.ragRunner
         : bindOverviewConsultedPossibility(
             deps.ragRunner,
@@ -112,6 +55,7 @@ export function overviewConsultedConversationRunner(
             entryContext,
             parentSignal,
             observer,
+            input.enteredWithHistory,
           ),
     ),
     selected,
@@ -128,22 +72,15 @@ function bindOverviewConsultedPossibility(
   entry: ConversationEntryContext | undefined,
   signal: AbortSignal | undefined,
   observer: RagConversationObserver | undefined,
+  enteredWithHistory: boolean,
 ): Run {
-  const receipt = entry && liveShortcuts.get(entry);
-  if (
-    !entry ||
-    !receipt ||
-    receipt.signal !== signal ||
-    receipt.requestId !== observer?.retentionRequestId ||
-    observer.inputOrigin !== 'shortcut' ||
-    !exactLease(receipt.lease, observer.retentionSession) ||
-    observer.photoInput ||
-    observer.expectedVoiceSelection ||
-    observer.selectedMaterial ||
-    observer.selectedRecordingTranscript
-  )
-    return run;
-  liveShortcuts.delete(entry);
+  const receipt = consumeOverviewPossibilityShortcut(
+    entry,
+    signal,
+    observer,
+    enteredWithHistory,
+  );
+  if (!receipt) return run;
   const owner = analysisInputOwner(selected);
   return async (options, invocation) => {
     const { workflow } = options;
@@ -169,15 +106,7 @@ function bindOverviewConsultedPossibility(
       options.priorDialogueOmitted ||
       workflow.photoInput ||
       !options.proveCanonicalHealthPromptEvidence ||
-      !isOnDeviceAnalysisSelection(owner.selected) ||
-      selected.option.provider !== selected.provider ||
-      selected.option.availability.status !== 'available' ||
-      selected.option.privacyBoundary !== 'on-device' ||
-      selected.selection.providerId !== selected.provider.id ||
-      selected.selection.modelId !== selected.modelId ||
-      selected.option.modelId !== selected.modelId ||
-      selected.option.nativeContextAdmission !== true ||
-      selected.option.contextWindowTokens !== 8192 ||
+      !isOverviewConsultedSelection(selected) ||
       execution.remoteProcessing !== false ||
       execution.providerId !== selected.provider.id ||
       execution.modelId !== selected.modelId ||
@@ -223,6 +152,9 @@ function bindOverviewConsultedPossibility(
       return !retired;
     };
     if (!(await confirm())) return { status: 'failure', kind: 'cancelled' };
+    // Only this live fixed request can translate its own terminal native zero.
+    // Consume the marker before the workflow intentionally drops provider details.
+    let nativeWindowUnready = false;
     const result = await run(
       optInOverviewOwnedReadPossibility({
         ...options,
@@ -231,7 +163,16 @@ function bindOverviewConsultedPossibility(
           tools,
           onNativeToolDenial: overviewConsultedReadDenialObserver(workflow),
           ...(workflow.actions?.length ? { actions: [] } : {}),
-          provider: guardConversationHistoryProvider(provider, confirm),
+          provider: guardConversationHistoryProvider(
+            provider,
+            confirm,
+            error => {
+              nativeWindowUnready =
+                current() &&
+                classifyLocalStagedAnalysisFailure(error) ===
+                  'context-not-ready';
+            },
+          ),
           revalidateEvidence: async (references, readSignal) =>
             (await confirm()) &&
             (!workflow.revalidateEvidence ||
@@ -242,6 +183,11 @@ function bindOverviewConsultedPossibility(
       }),
       invocation,
     );
-    return current() ? result : { status: 'failure', kind: 'cancelled' };
+    if (!current()) return { status: 'failure', kind: 'cancelled' };
+    return nativeWindowUnready &&
+      result.status === 'failure' &&
+      result.kind === 'provider_context_limit'
+      ? { status: 'failure', kind: 'apple_model_not_ready' }
+      : result;
   };
 }

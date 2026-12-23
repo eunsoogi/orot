@@ -9,6 +9,8 @@ import type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 
 export type ContinuousConversationStore = {
   getSnapshot(): ConversationSnapshot;
+  selectionEpoch?(id: number): number | undefined;
+  subscribe?(listener: () => void): () => void;
   toolSourceSessionId(id: number): string | null;
   attachExisting(
     id: string,
@@ -18,6 +20,7 @@ export type ContinuousConversationStore = {
     current?: () => boolean,
     signal?: AbortSignal,
     initialAdmission?: ConversationInitialPageAdmission,
+    beforeActivation?: (id: number) => void,
   ): Promise<number>;
   refreshLease(
     id: number,

@@ -10,13 +10,19 @@ import type {
   TaskResponderContract,
 } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
+import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import { openRecordingReviewData } from '../../conversationTools/recordingReviewData';
+import { prepareRecordingReviewTools } from '../../conversationTools/recordingReviewTools';
 
 export class InvalidEncounterCandidates extends Error {}
 
 export type EncounterModelOptions = Pick<
   MultiAgentWorkflowOptions<EncounterCandidate[]>,
   'provider' | 'execution' | 'consent' | 'store'
->;
+> & {
+  /** The local data the shared tools read. Defaults to the app's own. */
+  readonly localData?: () => Promise<AiFeatureLocalData>;
+};
 
 const resultSchema = {
   type: 'object',
@@ -128,12 +134,32 @@ export async function extractEncounterCandidates(input: {
     throw new Error(
       'Encounter extraction requires the exact selected recording scope.',
     );
+  // The shared builder decides the tools, as for every AI feature (#3937).
+  // Only the selected recording's transcript can be read; every other read
+  // returns its declined result. Candidates still quote this transcript.
+  const { localData = openRecordingReviewData, ...workflowModel } = model;
+  const { tools } = prepareRecordingReviewTools({
+    feature: 'recording-candidates',
+    toolCalling: model.provider.capabilities.toolCalling === true,
+    onDevice: !model.execution.remoteProcessing,
+    data: await localData(),
+    scope: model.execution.allowedScope,
+    recording: {
+      sourceId: transcript.sourceId,
+      current: () => !signal.aborted,
+      isCurrent: input.isCurrent,
+    },
+  });
+  if (signal.aborted)
+    throw new Error(
+      'Encounter extraction did not produce validated candidates.',
+    );
   // Runtime invalid_output also covers pre-dispatch configuration failures.
   // Only a rejection from this run's candidate validator can classify model data.
   let rejectedCandidates = false;
   const result = await runMultiAgentWorkflow(
     {
-      ...model,
+      ...workflowModel,
       request: 'Extract reviewable medication and follow-up plan candidates.',
       task: encounterExtractionTask(transcript, accepted => {
         rejectedCandidates = !accepted;
@@ -162,7 +188,7 @@ export async function extractEncounterCandidates(input: {
           },
         ],
       },
-      tools: [],
+      tools,
       revalidateEvidence: async (_references, currentSignal) =>
         !currentSignal.aborted && input.isCurrent(),
     },

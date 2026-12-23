@@ -14,7 +14,6 @@ import type {
  * tool. Recording outgoing messages proves the selected rows crossed it. */
 export async function runTranscriptToolFlow(input: {
   createServices: typeof createAiFeatureServices;
-  summary: boolean;
   query: JsonObject;
   overrides?: AiFeatureServiceDependencies;
 }) {
@@ -88,12 +87,7 @@ export async function runTranscriptToolFlow(input: {
       loadAppleOption: async () => ({ ...apple, provider }),
     },
   });
-  const outcome = await (async () => {
-    if (!input.summary) return services.generateDiseaseHypotheses();
-    if (!services.summarizeSymptoms)
-      throw new Error('Health Record Summary entry point is unavailable.');
-    return services.summarizeSymptoms();
-  })();
+  const outcome = await services.generateDiseaseHypotheses();
   if (transcriptReadAt < 0) {
     expect({
       dispatched: false,

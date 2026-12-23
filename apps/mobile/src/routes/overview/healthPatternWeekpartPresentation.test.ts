@@ -115,7 +115,7 @@ test('sleep clock labels make clear that weekday attribution uses sleep onset', 
   expect(result?.rule).not.toMatch(/최소|원인|진단/u);
 });
 
-test('timing threshold names the exact exposure and notes that this is not a diagnosis', () => {
+test('timing threshold names the exact exposure and only says how the records were split', () => {
   const plan = healthPatternPlanFor(
     'workout-start-clock',
     'systolic-pressure',
@@ -138,9 +138,9 @@ test('timing threshold names the exact exposure and notes that this is not a dia
       },
     },
   );
-  expect(result?.rule).toContain('첫 운동 시작 시각: 08:00보다');
-  expect(result?.rule).toContain('진단을 뜻하지 않아요');
-  expect(result?.rule).not.toContain('운동 중 걸음');
+  expect(result?.rule).toBe(
+    '첫 운동 시작 시각: 08:00보다 이른 기록과 늦은 기록을 비교했어요.',
+  );
 });
 
 test('only a valid matching receipt can reproject the exact archived trailing rule', () => {

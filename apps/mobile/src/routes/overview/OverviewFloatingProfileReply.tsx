@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -43,6 +44,7 @@ export function OverviewFloatingProfileReply({
   bodyViewport,
   onContentHeight,
   scrollable = false,
+  sources,
   onDismiss,
 }: {
   text: string;
@@ -51,6 +53,7 @@ export function OverviewFloatingProfileReply({
   bodyViewport?: number;
   onContentHeight?: (height: number) => void;
   scrollable?: boolean;
+  sources?: ReactNode;
   onDismiss?: () => void;
 }) {
   const Glass = floatingMaterial ? getReplyGlass() : null;
@@ -84,6 +87,13 @@ export function OverviewFloatingProfileReply({
         {text}
       </AppText>
     </Body>
+  );
+  // A citation is a separate control, never part of the reply-dismiss hit target.
+  const content = (
+    <>
+      {body}
+      {sources}
+    </>
   );
   return (
     <View style={styles.reply} testID="overview-assistant-reply-bubble">
@@ -128,18 +138,18 @@ export function OverviewFloatingProfileReply({
         )}
       </View>
       {bodyViewport === undefined ? (
-        body
+        content
       ) : (
         <ScrollView
           testID="overview-profile-reply-scroll"
           style={[styles.boundedScroll, { maxHeight: bodyViewport }]}
           scrollEnabled={scrollable}
-          pointerEvents={scrollable || onDismiss ? 'auto' : 'none'}
+          pointerEvents={scrollable || onDismiss || sources ? 'auto' : 'none'}
           accessibilityElementsHidden={false}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={(_width, height) => onContentHeight?.(height)}
         >
-          {body}
+          {content}
         </ScrollView>
       )}
     </View>

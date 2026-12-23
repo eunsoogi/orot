@@ -1,6 +1,6 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
-import { fitsSelectedAnalysisContext } from './nativeContextTokens';
+import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import { nativeToolMessagesForRequest, withNativeTools } from './nativeTools';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -65,11 +65,6 @@ export async function shouldStageOverflowingNativeRevision<TResult>(
   const ordinary = withNativeTools(context, state, request);
   return (
     !!ordinary.tools?.length &&
-    !(await fitsSelectedAnalysisContext(
-      options.provider,
-      options.execution,
-      ordinary,
-      state.budget.contextWindowTokens,
-    ))
+    !(await fitsSelectedTaskAnalysisContext(options, ordinary, state.budget.contextWindowTokens))
   );
 }

@@ -78,6 +78,7 @@ test.each(possibilityFixtureModes)(
               now: () => clock,
             }),
             readSavedHistoryDisplay: semantic?.readSavedHistoryDisplay,
+            ...semantic?.sessionProof,
             restoreSession: async () => [],
             restoreSessionPage: async () => ({
               turns: [],

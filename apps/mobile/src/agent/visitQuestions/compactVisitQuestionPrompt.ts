@@ -1,4 +1,4 @@
-import { analysisWorkflowBudget } from '../evidenceWorkflowBudget';
+export { analysisWorkflowBudget as visitTaskBudget } from '../evidenceWorkflowBudget';
 import { compactVisitEvidence } from './compactVisitEvidenceProjection';
 import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
 import type {
@@ -8,6 +8,7 @@ import type {
 } from '@orot/agent-runtime';
 import type { VisitQuestionTaskResult } from './taskContract';
 import { boundedVisitQuestionTask } from './boundedVisitQuestionTask';
+import { withVisitResultCodec } from './visitEmbeddedResultCitations';
 import { clarificationQuestionsForContext } from './questionDecisionRelevance';
 import { visitClarificationIds } from './clarificationSelection';
 import {
@@ -121,19 +122,26 @@ function visitMessages(
     },
   ];
 }
-const descriptions = Object.freeze({
-  'local-health-context':
-    'Read imported health (all without a period). Narrow by local days or an ISO [start,end) in IANA zone. Keep step sensors separate. Workout heart-rate overlap marks timing, not exercise, rest or cause. No new HealthKit read.',
-  'visit-question-personal-record-search':
-    'Search topic, test or title. Cite report title and confirmed exam date, never import time. Exact units and material coverage. No estimates or diagnoses.',
-  'visit-question-reviewed-memory-search':
-    'Search linked memory; respect review state. User reports are history, not diagnoses.',
+const sharedDescriptions = Object.freeze({
+  'local-personal-records': 'Search in-scope personal records.',
+  'local-reviewed-memory':
+    'Search memory. Preserve review state. History is not diagnosis.',
+  'local-medical-documents':
+    'Read imported reports. Cite title and confirmed exam date, never import time. Keep undated excerpts out of trends.',
+  'local-generated-artifacts': 'Search prior app analyses, not verified facts.',
   'local-conversation-artifacts':
     'Search saved AI chats as historical interpretations, not verified facts. Use cursor for older results.',
+  'local-research-artifacts': 'Search saved public research.',
   'artifact-personal-source':
     'Open the linked original personal record or source excerpt using the saved opaque reference.',
   'artifact-reviewed-memory-source':
     'Open the linked original memory using the opaque reference; preserve review state.',
+} as const);
+
+const descriptions = Object.freeze({
+  'local-health-context':
+    'Read imported health (all without a period). Narrow by local days or an ISO [start,end) in IANA zone. Keep step sensors separate. Workout heart-rate overlap marks timing, not exercise, rest or cause. No new HealthKit read.',
+  ...sharedDescriptions,
 } as const);
 
 export function withCompactVisitQuestionPrompt(
@@ -190,17 +198,7 @@ function packOriginalVisitQuestionTask(
   return {
     ...task,
     ...originalVisitPrompts,
-    nativeToolDescriptions: {
-      'visit-question-personal-record-search':
-        descriptions['visit-question-personal-record-search'],
-      'visit-question-reviewed-memory-search':
-        descriptions['visit-question-reviewed-memory-search'],
-      'local-conversation-artifacts':
-        descriptions['local-conversation-artifacts'],
-      'artifact-personal-source': descriptions['artifact-personal-source'],
-      'artifact-reviewed-memory-source':
-        descriptions['artifact-reviewed-memory-source'],
-    },
+    nativeToolDescriptions: sharedDescriptions,
     // On broad artifact runs the portable encoding avoids duplicating schema
     // metadata beside the full tool catalog. Result validation stays shared.
     ...(!guidedTransport && {
@@ -228,23 +226,22 @@ export function visitQuestionPromptFor(
     Parameters<typeof withCompactVisitQuestionPrompt>[3]
   >,
   wideToolCatalog: boolean,
+  resultCodec: 'api' | 'legacy' | 'local' = 'legacy',
 ) {
   const { contextWindowTokens: providerWindow, structuredOutput } =
     capabilities;
-  return budget.contextWindowTokens === undefined &&
-    providerWindow === undefined
-    ? packOriginalVisitQuestionTask(
-        task,
-        isCanonicalHealth,
-        structuredOutput && !wideToolCatalog,
-      )
-    : withCompactVisitQuestionPrompt(
-        task,
-        budget,
-        providerWindow,
-        isCanonicalHealth,
-      );
+  const selected =
+    budget.contextWindowTokens === undefined && providerWindow === undefined
+      ? packOriginalVisitQuestionTask(
+          task,
+          isCanonicalHealth,
+          structuredOutput && !wideToolCatalog,
+        )
+      : withCompactVisitQuestionPrompt(
+          task,
+          budget,
+          providerWindow,
+          isCanonicalHealth,
+        );
+  return withVisitResultCodec(selected, resultCodec);
 }
-
-/** New Visit runs use the service ceiling even when the selected adapter has no declared limit. */
-export const visitTaskBudget = analysisWorkflowBudget;

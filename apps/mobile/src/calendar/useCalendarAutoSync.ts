@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { CalendarBridge } from './types';
 import { createSettingsCalendarSync } from './settingsCalendarSync';
+import type { CalendarAutoSyncState } from './calendarAutoSync';
 import {
-  CalendarAutoSyncController,
-  type CalendarAutoSyncState,
-} from './calendarAutoSync';
+  acquireSharedCalendarAutoSync,
+  getSharedCalendarAutoSyncController,
+} from './sharedCalendarAutoSync';
 
 export interface CalendarAutoSyncActions extends CalendarAutoSyncState {
   readonly syncFromSettings?: ReturnType<typeof createSettingsCalendarSync>;
@@ -20,7 +21,7 @@ export function useCalendarAutoSync(
   enabled = true,
 ): CalendarAutoSyncActions {
   const controller = useMemo(
-    () => new CalendarAutoSyncController(bridge),
+    () => getSharedCalendarAutoSyncController(bridge),
     [bridge],
   );
   const syncFromSettings = useMemo(
@@ -35,9 +36,8 @@ export function useCalendarAutoSync(
 
   useEffect(() => {
     if (!enabled) return;
-    controller.start();
-    return controller.stop;
-  }, [controller, enabled]);
+    return acquireSharedCalendarAutoSync(bridge);
+  }, [bridge, enabled]);
 
   return {
     ...snapshot,

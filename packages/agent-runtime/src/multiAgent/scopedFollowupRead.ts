@@ -1,3 +1,4 @@
+import { fitsTaskReportInput } from './providerReportOutput';
 import { modelRequestWithoutScoutInventory } from './modelToolOffers';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import { fitsRoutedAnalysisContext } from './analysisContextBudget';
@@ -68,11 +69,14 @@ export async function planScopedFollowupRead<TResult>(
   if (
     stagedRuns.has(context) ||
     state.modelCalls + 1 >= executionLimit(state.budget, 'maxModelCalls') ||
-    !fitsRoutedAnalysisContext(
-      request,
-      options.execution.remoteProcessing,
-      options.provider.capabilities.contextWindowTokens,
-      state.budget.contextWindowTokens,
+    !(
+      fitsTaskReportInput(options, request, state.budget.contextWindowTokens) ??
+      fitsRoutedAnalysisContext(
+        request,
+        options.execution.remoteProcessing,
+        options.provider.capabilities.contextWindowTokens,
+        state.budget.contextWindowTokens,
+      )
     )
   ) {
     stop(context, 'The selected read cannot fit the remaining context budget.', 'budget_exceeded');
@@ -88,8 +92,8 @@ export async function planScopedFollowupRead<TResult>(
       modelCalls: attempted.modelCalls,
     };
   if (
-    outcome.response.toolCalls.length !== 1 ||
-    outcome.response.toolCalls[0]?.name !== tool.name
+    !outcome.response.toolCalls.length ||
+    outcome.response.toolCalls.some((call) => call.name !== tool.name)
   ) {
     stop(context, 'The model did not call the selected read.', 'invalid_output');
     return { ...completeState(), modelCalls: attempted.modelCalls };

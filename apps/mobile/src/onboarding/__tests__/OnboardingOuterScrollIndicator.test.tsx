@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { AppearanceEditor } from '../../assistantAppearance/AppearanceEditor';
 import { RecordSyncOnboardingScreen } from '../RecordSyncOnboardingScreen';
+import { mockOnboardingPort } from '../testSupport/onboardingPortMock';
 import { WelcomeOnboardingScreen } from '../WelcomeOnboardingScreen';
 
 jest.mock('../../assistantAppearance/appearanceStore', () => ({
@@ -52,7 +53,7 @@ const steps: readonly (readonly [string, string, () => ReactElement])[] = [
     'onboarding-sync-scroll',
     () => (
       <RecordSyncOnboardingScreen
-        port={{ configure: jest.fn(), writeMark: jest.fn() }}
+        port={mockOnboardingPort}
         features={['bloodPressure', 'sleep']}
         initialSelection={['bloodPressure']}
         step={3}

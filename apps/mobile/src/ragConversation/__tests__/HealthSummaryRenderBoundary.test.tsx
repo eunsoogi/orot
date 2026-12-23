@@ -41,29 +41,23 @@ const result: HealthSummaryResult = {
   },
 };
 // Counts JS text entries only, not native layout work or physical-device frame rate.
-test('unchanged summary prose does not re-enter on parent updates while sources and retry stay current', async () => {
+test('unchanged summary prose does not re-enter on parent updates while sources stay current', async () => {
   const oldOpen = jest.fn(),
-    nextOpen = jest.fn(),
-    oldRetry = jest.fn(),
-    nextRetry = jest.fn();
-  const card = (open: typeof oldOpen, retry: typeof oldRetry) => (
+    nextOpen = jest.fn();
+  const card = (open: typeof oldOpen) => (
     <HealthSummaryCard
       result={result}
       onOpenSource={open}
       onLinkError={() => {}}
-      onRetry={retry}
     />
   );
-  const view = await render(card(oldOpen, oldRetry));
+  const view = await render(card(oldOpen));
   mockProseRender.mockClear();
-  for (let i = 0; i < 12; i++) await view.rerender(card(nextOpen, nextRetry));
+  for (let i = 0; i < 12; i++) await view.rerender(card(nextOpen));
   expect(mockProseRender).toHaveBeenCalledTimes(0);
   await fireEvent.press(screen.getByRole('button', { name: /원문 근거 열기/ }));
-  await fireEvent.press(screen.getByRole('button', { name: '저장 다시 시도' }));
   expect(nextOpen).toHaveBeenCalledWith(reference);
-  expect(nextRetry).toHaveBeenCalledTimes(1);
   expect(oldOpen).not.toHaveBeenCalled();
-  expect(oldRetry).not.toHaveBeenCalled();
 });
 test('replacement, missing-data removal and warnings remain live', async () => {
   const view = await render(

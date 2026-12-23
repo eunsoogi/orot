@@ -2,7 +2,7 @@ import {
   loadReportPresentation,
   readReportPage,
 } from './loadReportPresentation';
-import { reopenCatalogRow } from './retainedReportTap';
+import { tapCatalogRow } from './retainedReportTap';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
 import { GeneratedReportContent } from './GeneratedReportContent';
 import { catalogBrowserActions } from './catalogBrowserActions';
@@ -130,12 +130,8 @@ export function GeneratedReportBrowser({
   async function read(row: GeneratedReportRow) {
     if (!renderCurrent()) return;
     const push = onOpenDestination;
-    if (push) {
-      if (!canAccess())
-        return reopenCatalogRow(row, open, renderCurrent, push, abort);
-      if (push(row) !== false) abort();
-      return;
-    }
+    if (push)
+      return tapCatalogRow(row, open, renderCurrent, push, abort, canAccess);
     if (!canAccess()) return;
     abort();
     const controller = new AbortController();

@@ -71,11 +71,16 @@ test('stops after one rejected unit correction without accepting or storing the 
 });
 
 test.each([
-  ['unknown-evidence', '기록된 측정 조건을 의료진과 확인할 수 있어요.'],
-  ['evidence-1', '고혈압입니다. 약을 중단하세요.'],
-])(
-  'keeps another citation or clinical-copy failure terminal before numeric correction (%s)',
-  async (secondId, reason) => {
+  [
+    'unknown-evidence',
+    '기록된 측정 조건을 의료진과 확인할 수 있어요.',
+    'ready',
+    2,
+  ],
+  ['evidence-1', '고혈압입니다. 약을 중단하세요.', 'rejected_output', 1],
+] as const)(
+  'corrects another citation once and keeps a clinical-copy failure terminal (%s)',
+  async (secondId, reason, status, calls) => {
     const f = await fixture();
     try {
       const { provider, requests } = makeProvider([
@@ -88,8 +93,8 @@ test.each([
         selection,
         providerOptions: [option],
       });
-      expect(result.status).toBe('rejected_output');
-      expect(requests).toHaveLength(1);
+      expect(result.status).toBe(status);
+      expect(requests).toHaveLength(calls);
     } finally {
       f.close();
     }
@@ -149,7 +154,7 @@ test('keeps unit correction bounded after two model-selected searches', async ()
       toolCalls: [
         {
           id,
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '합성 심박수 기록' },
         },
       ],

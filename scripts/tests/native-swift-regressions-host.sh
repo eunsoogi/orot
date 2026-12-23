@@ -131,38 +131,10 @@ xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
   -o "$orot_host_root/material-swipe-artwork"
 "$orot_host_root/material-swipe-artwork"
 
-# Shipping navigation action tone with real UIKit through Mac Catalyst: secondary
-# page actions keep neutral Glass on the clear rail, destructive wins over primary,
-# and only root tabs and the shared overflow stay plain.
-xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
-  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
-  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
-  "$repository_root/scripts/tests/NavigationActionToneHostRegression.swift" \
-  -o "$orot_host_root/navigation-action-tone"
-"$orot_host_root/navigation-action-tone"
+# Shipping navigation action tone, page-icon shape and disabled appearance through Mac Catalyst.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
 
-# Shipping page-icon shape with real UIKit through Mac Catalyst: icon-only page actions
-# stay circular on the right rail as in the bottom dock, on Glass, prominent Glass,
-# filled and destructive surfaces.
-xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
-  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
-  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
-  "$repository_root/scripts/tests/NavigationPageIconShapeHostRegression.swift" \
-  -o "$orot_host_root/navigation-page-icon-shape"
-"$orot_host_root/navigation-page-icon-shape"
-
-# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
-# the system material keeps only its blur (no fill, tint or color filter), missing,
-# unrecognized and nested blur filters are handled, and the app-rendered fallback
-# blurs synthetic content while an empty canvas keeps its exact color. The surface
-# waits for its window before choosing the fallback, the fallback leaves out its
-# title host and everything painted after it, and redraws at once on size and
-# appearance changes while idling at rest.
+# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
   -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
@@ -190,6 +162,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$live_native_sources/LiveNativeToolRegistry.swift" \
   "$live_native_sources/LiveStockHealthAttestation.swift" \
   "$live_native_sources/LiveCommonToolCatalog.swift" \
+  "$live_native_sources/LiveCommonSaveCatalog.swift" \
   "$live_native_sources/LiveCanonicalContextV3Transport.swift" \
   "$live_native_sources/LiveConversationToolsSettingsWitness.swift" \
   "$live_native_sources/RealtimeVoiceCanonicalHealthAdmission.swift" \
@@ -199,11 +172,31 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$live_native_sources/RealtimeVoiceToolLease.swift" \
   "$orot_host_root/LiveNativeHost.swift" \
   "$orot_host_root/LiveCommonV3SourcePinsHost.swift" \
-  "$repository_root/scripts/tests/LiveNativeToolRegistryHostRegression.swift" \
-  "$repository_root/scripts/tests/LiveNativeReadCatalogHostRegression.swift" \
-  "$repository_root/scripts/tests/LiveNativeReadBoundaryHostRegression.swift" \
+  "$repository_root"/scripts/tests/LiveNative*HostRegression.swift \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
+
+# The shipping voice call, common transport, tool bridge and socket queue over a synthetic
+# wire: two tool calls in one response run neither, keep the call and allow the next question.
+(cd "$repository_root" && node scripts/tests/extract-live-voice-call-host.mjs \
+  "$orot_host_root/LiveVoiceSocketFrameHost.swift" "$orot_host_root/LiveVoiceBridgeHost.swift")
+live_call_sources=()
+for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonToolCatalog LiveCommonV3SourcePins LiveContinuationAudioAttribution \
+  LiveConversationToolsSettingsWitness LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
+  RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallStop \
+  RealtimeVoiceCallTools RealtimeVoiceCanonicalHealthAdmission RealtimeVoiceCanonicalHealthMailbox RealtimeVoiceConnectingCue \
+  RealtimeVoiceNativeResultBatch RealtimeVoiceResultDispatchAuthority RealtimeVoiceSocket RealtimeVoiceToolLease VoiceSystemCallLifecycle \
+  AudioSessionOwnership; do
+  live_call_sources+=("$live_native_sources/$source.swift")
+done
+xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "${live_call_sources[@]}" \
+  "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
+  "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,ParallelCallsHostRegression}.swift \
+  -o "$orot_host_root/live-voice-parallel-calls"
+"$orot_host_root/live-voice-parallel-calls"
 
 # Invoke the shipping UIKit item source on Mac Catalyst without showing a chooser.
 xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -232,7 +225,25 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextExtractor.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextRecognition.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFilePicker.swift" \
   "$repository_root/scripts/tests/ConversationFilePickerHostRegression.swift" \
   -o "$orot_host_root/conversation-file-picker"
 "$orot_host_root/conversation-file-picker"
+
+# Shipping Claude and Gemini native stream transport against a loopback server with
+# synthetic bytes: a reply guarded by the lookup-answer watchdog is not cut by the
+# transport idle or total limit, and its transport timeout is reported as a stall.
+xcrun swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotMobile/HttpEventStream.swift" \
+  "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \
+  -o "$orot_host_root/http-event-stream"
+"$orot_host_root/http-event-stream"
+
+# FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
+xcrun swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotUITests/"FormScroll{Geometry,TopOcclusion}.swift \
+  "$repository_root/scripts/tests/FormScrollGeometryHostRegression.swift" \
+  -o "$orot_host_root/form-scroll-geometry"
+"$orot_host_root/form-scroll-geometry"

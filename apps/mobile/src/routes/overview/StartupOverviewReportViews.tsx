@@ -3,12 +3,7 @@ import type {
   StartupOverviewReportProgress,
   StartupOverviewReports,
 } from './readStartupOverviewReports';
-import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
-import {
-  savedHealthSummaryLauncher,
-  type HealthSummaryResult,
-} from '../../ragConversation/healthSummary';
 
 /** This phase carries only renderable data from the exact staged owner. A
  * normal route still owns interactive sources and the only conversation store. */
@@ -37,11 +32,9 @@ export function useStartupReportHandoff() {
 }
 
 const ignore = () => {};
-const savedNotices = (result: HealthSummaryResult) =>
-  result.analysis.savedSummary?.status === 'saved'
-    ? result.analysis.savedSummary.documentNotices
-    : undefined;
-/** The first displayed saved reports stay on screen until the live widget
+/** Only Disease Possibility has a startup preview; Health Record Summary was
+ * removed and its slot reads nothing at startup.
+ * The first displayed saved reports stay on screen until the live widget
  * settles its own result. The live conversation can be another session than
  * the one the startup read (the latest saved report can belong to any
  * conversation): that only stops the live widget from adopting this result
@@ -59,63 +52,18 @@ export function useStartupOverviewReportViews() {
     input.state === 'loading' && input.progress?.current()
       ? input.progress
       : undefined;
-  const summary = trusted ? input.reports.summary : progress?.summary;
   const possibility = trusted
     ? input.reports.possibility
     : progress?.possibility;
-  const summaryPending = input.state === 'loading' && !summary;
   const possibilityPending = input.state === 'loading' && !possibility;
   return {
-    summaryReceipt:
-      summary?.status ??
-      (summaryPending ? undefined : ('unavailable' as const)),
     possibilityReceipt:
       possibility?.status ??
       (possibilityPending ? undefined : ('unavailable' as const)),
-    summarySaved:
-      summary?.status === 'ready' && !summary.previous
-        ? savedHealthSummaryLauncher(summary.result)
-        : undefined,
     possibilitySavedDate:
       possibility?.status === 'ready'
         ? possibility.result.savedReportCreatedAt
         : undefined,
-    summary: (
-      <OverviewArtifactWidget
-        intent="health-summary"
-        message={
-          summary?.status === 'unavailable' ? summary.message : undefined
-        }
-        displayOnly
-        onCreate={ignore}
-        state={
-          summary?.status === 'ready'
-            ? {
-                status: 'settled',
-                artifact: {
-                  previous: summary.previous,
-                  unrecoverable: summary.unrecoverable,
-                  summary: {
-                    result: summary.result,
-                    onOpenSource: ignore,
-                    onLinkError: ignore,
-                    // Saved source labels, shown as inert chips.
-                    openArchivedCitation: ignore,
-                    controlsDisabled: true,
-                  },
-                  documentNotices: savedNotices(summary.result),
-                },
-              }
-            : {
-                status: summaryPending
-                  ? 'loading'
-                  : summary?.status === 'verified-empty'
-                    ? 'empty'
-                    : 'error',
-              }
-        }
-      />
-    ),
     possibility: (
       <OverviewPossibilityArtifact
         displayOnly

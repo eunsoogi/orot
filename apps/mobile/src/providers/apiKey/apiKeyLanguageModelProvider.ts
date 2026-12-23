@@ -1,13 +1,14 @@
 import {
+  declaredPositiveReportMaximum,
   providerFailure,
   type LanguageModelProvider,
-  type LanguageModelRequest,
 } from '@orot/model-runtime';
 import type {
   ApiHttpTransport,
   ApiHttpStreamTransport,
   ApiModelSummary,
   ApiKeyProviderDescriptor,
+  SelectedApiDocument,
 } from './apiKeyProviderTypes';
 import {
   connectionErrorKind,
@@ -47,20 +48,26 @@ export function createApiKeyLanguageModelProvider(
 
   const model =
     options.catalogModel?.id === modelId ? options.catalogModel : undefined;
-  const provider: LanguageModelProvider = {
-    kind: 'language-model',
-    ...(model?.publicSearch && descriptor.wire.search
-      ? { searchPublicWeb: apiPublicSearch(options, descriptor.wire.search) }
-      : {}),
-    id: descriptor.id,
-    displayName: `${options.modelDisplayName} (${descriptor.displayName})`,
-    capabilities: descriptor.capabilities,
+  const { reportOutputMaximum } = declaredPositiveReportMaximum(
+    model?.reportOutputMaximum,
+  );
+  // A document exists only on the provider bound to one file question; the
+  // ordinary operations are built without one and cannot reach it.
+  const operations = (
+    document?: SelectedApiDocument,
+  ): Pick<LanguageModelProvider, 'generate' | 'stream'> => ({
     // The registry controls rollout independently of wire support. A disabled
     // descriptor must not expose a stream to callers probing by method presence.
     ...(descriptor.capabilities.streaming && descriptor.wire.stream
-      ? { stream: streamApiKeyResponse(options, descriptor.wire.stream) }
+      ? {
+          stream: streamApiKeyResponse(
+            options,
+            descriptor.wire.stream,
+            document,
+          ),
+        }
       : {}),
-    async generate(request: LanguageModelRequest, execution) {
+    async generate(request, execution) {
       // Images and audio are outside this connection's capabilities and consent text.
       if (hasNonTextInput(request.messages))
         return unsupported(
@@ -78,7 +85,7 @@ export function createApiKeyLanguageModelProvider(
       let response;
       try {
         response = await transport(
-          descriptor.wire.generateRequest(apiKey, modelId, request),
+          descriptor.wire.generateRequest(apiKey, modelId, request, document),
           execution?.signal,
         );
       } catch (error) {
@@ -96,10 +103,34 @@ export function createApiKeyLanguageModelProvider(
         request,
       );
     },
+  });
+  const provider: LanguageModelProvider = {
+    kind: 'language-model',
+    ...(model?.publicSearch && descriptor.wire.search
+      ? { searchPublicWeb: apiPublicSearch(options, descriptor.wire.search) }
+      : {}),
+    id: descriptor.id,
+    displayName: `${options.modelDisplayName} (${descriptor.displayName})`,
+    capabilities: descriptor.capabilities,
+    ...(descriptor.capabilities.providerDefaultReportOutput ===
+    'declared-maximum'
+      ? {
+          reportOutputMaximum: (selectedModelId: string) =>
+            selectedModelId === modelId &&
+            options.credentialCurrent?.() === true
+              ? reportOutputMaximum
+              : null,
+        }
+      : {}),
+    ...operations(),
   };
   if (model?.directPhoto && descriptor.wire.photoRequest)
     bindApiPhoto(provider, options, descriptor.wire.photoRequest);
-  if (model?.directPhoto && descriptor.wire.documentRequest)
-    bindApiDocument(provider, options, descriptor.wire.documentRequest);
+  if (model?.directPhoto && descriptor.wire.inlineDocuments)
+    bindApiDocument(
+      provider,
+      { model: modelId, recipient: descriptor.recipient },
+      operations,
+    );
   return provider;
 }

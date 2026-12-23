@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { resolveHostDecision } from './swift-host-selection.mjs';
+import { checkMainHostRecovery } from './swift-host-recovery.mjs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -8,11 +9,10 @@ import {
   loadPolicies,
   selectEverything,
 } from './changed-paths-core.mjs';
+import { recordedDiff } from './change-record.mjs';
 import { selectChecksForPaths } from './changed-paths-select.mjs';
 import { writeSelectionOutputs, writeSelectionReport } from './ios-e2e-selection-report.mjs';
 import { iosValidationTierForEvent } from './ios-validation-tier.mjs';
-
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 function validSha(value) {
   return typeof value === 'string' && /^[a-f0-9]{40,64}$/i.test(value) && !/^0+$/.test(value);
@@ -20,12 +20,14 @@ function validSha(value) {
 
 export function parseNameStatusOutput(output) {
   if (typeof output !== 'string') throw new TypeError('git diff output must be text');
+  if (output && !output.endsWith('\0')) throw new Error('truncated git diff');
   const fields = output.split('\0');
   if (fields.at(-1) === '') fields.pop();
   const paths = [];
   for (let index = 0; index < fields.length;) {
     const status = fields[index++];
-    if (!/^[A-Z][0-9]*$/.test(status ?? '')) {
+    // Git rename/copy similarity scores are percentages 0..100 (000..100); reject impossible scores such as R999.
+    if (!/^(?:[AMDT]|[RC](?:100|0?\d{1,2}))$/.test(status ?? '')) {
       throw new Error('git diff returned an invalid name-status record');
     }
     const count = status.startsWith('R') || status.startsWith('C') ? 2 : 1;
@@ -39,19 +41,7 @@ export function parseNameStatusOutput(output) {
   return paths;
 }
 
-function gitDiff(args) {
-  const result = spawnSync(
-    'git',
-    ['diff', '--name-status', '--find-renames', '--no-ext-diff', '-z', ...args],
-    { cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-  );
-  if (result.error || result.status !== 0) {
-    throw new Error('git diff could not resolve the event comparison');
-  }
-  return result.stdout;
-}
-
-export function resolveChangedPaths(eventName, payload, runDiff = gitDiff) {
+export function resolveChangedPaths(eventName, payload, runDiff = recordedDiff) {
   // Full inventory triggers and known metadata edits bypass diffs; unknown comparisons select every check.
   if (eventName === 'workflow_dispatch') {
     return { complete: true, forceAll: true, paths: [], reason: 'manual-full-inventory-selection' };
@@ -120,7 +110,7 @@ export function resolveChangedPaths(eventName, payload, runDiff = gitDiff) {
 export function selectChecksForEvent(
   eventName,
   payload,
-  runDiff = gitDiff,
+  runDiff = recordedDiff,
   policies = null,
   ref = process.env.GITHUB_REF ?? '',
   candidatePrNumber = '',
@@ -148,7 +138,7 @@ export function resolveFullValidationDeferred(eventName, payload) {
   return eventName === 'pull_request' && payload?.pull_request?.draft === true;
 }
 
-function main() {
+async function main() {
   const eventName = process.env.GITHUB_EVENT_NAME ?? '';
   let payload = null;
   try {
@@ -160,7 +150,7 @@ function main() {
   const selection = selectChecksForEvent(
     eventName,
     payload,
-    gitDiff,
+    recordedDiff,
     null,
     process.env.GITHUB_REF ?? '',
     process.env.OROT_IOS_CANDIDATE_PR_NUMBER ?? '',
@@ -182,13 +172,35 @@ function main() {
       JSON.stringify(selection.ios_test_cohorts) +
       '\n',
   );
+  if (process.env.SELECT_SWIFT_HOST === 'true') {
+    // Normalize the rollback switch so surrounding whitespace or casing still forces a full run.
+    const force =
+      String(process.env.FORCE_SWIFT_HOST ?? '')
+        .trim()
+        .toLowerCase() === 'true';
+    const checkRecovery =
+      process.env.GITHUB_ACTIONS === 'true' || process.env.SWIFT_HOST_RECOVERY_CHECK === 'true'
+        ? () => checkMainHostRecovery({ env: process.env })
+        : null;
+    const decision = await resolveHostDecision(selection, { force, checkRecovery });
+    const details = decision.recovery?.failedRunId
+      ? ` failed_run=${decision.recovery.failedRunId} failed_sha=${decision.recovery.failedSha}`
+      : '';
+    console.log(
+      'Swift host regressions: run=' + decision.run + ' reason=' + decision.reason + details,
+    );
+    // Leave local runs without GITHUB_OUTPUT readable; writeSelectionOutputs still fails closed in Actions.
+    if (process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, 'host_regressions=' + decision.run + '\n');
+    }
+  }
   writeSelectionReport(selection, eventName, payload, fullValidationDeferred);
   writeSelectionOutputs(selection, process.env.GITHUB_OUTPUT, fullValidationDeferred);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch {
     process.stderr.write('CI path selection output failed; required checks must fail safe.\n');
     process.exitCode = 1;

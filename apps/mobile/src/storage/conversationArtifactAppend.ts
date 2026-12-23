@@ -45,6 +45,7 @@ export function createConversationArtifactAppend(
     signal: AbortSignal | undefined,
     expectedSessionVersion: number,
     canRetry: boolean,
+    mediaCurrent?: () => boolean,
   ): Promise<void> {
     let reachedCommit = false;
     const diagnostic = beginConversationSave();
@@ -98,6 +99,10 @@ export function createConversationArtifactAppend(
               diagnostic?.beginPeriod,
             );
           await assertAuthority();
+          const checkMedia = () => {
+            if (mediaCurrent && (!mediaCurrent() || signal?.aborted))
+              throw new Error('Media turn retired.');
+          };
           const lateProof = canProveFinalTypedEvidence(tx, decoded);
           const seal = async () => {
             diagnostic?.advance('lineage');
@@ -125,6 +130,7 @@ export function createConversationArtifactAppend(
               },
               () => {
                 assertConversationNotCancelled(signal);
+                checkMedia();
                 reachedCommit = true;
                 tx.commit();
               },
@@ -156,6 +162,10 @@ export function createConversationArtifactAppend(
               expectedSessionVersion,
               'existing',
             );
+            if (mediaCurrent && !lateProof) {
+              checkMedia();
+              tx.commit();
+            }
             if (lateProof) {
               // An identical legacy save may have no request writes. Promote
               // its snapshot to a writer without firing any row triggers.
@@ -185,7 +195,10 @@ export function createConversationArtifactAppend(
           await commitConversationRequest(tx, decoded, expectedSessionVersion);
           await enqueueStatementMemory(tx, decoded);
           if (lateProof) await seal();
-          else if (decoded.possibilityPhotoSources) {
+          else if (mediaCurrent) {
+            checkMedia();
+            tx.commit();
+          } else if (decoded.possibilityPhotoSources) {
             await assertPossibilityPhotoAttestationCurrent(
               tx,
               decoded.possibilityPhotoSources,
@@ -222,6 +235,7 @@ export function createConversationArtifactAppend(
     value: ConversationArtifact,
     signal?: AbortSignal,
     expectedSessionVersion = 0,
+    mediaCurrent?: () => boolean,
   ) {
     let serialized: string | undefined;
     // No new model work and never a different candidate after a transient write.
@@ -229,7 +243,8 @@ export function createConversationArtifactAppend(
       () => (serialized ??= JSON.stringify(value)),
       signal,
       expectedSessionVersion,
-      true,
+      !mediaCurrent,
+      mediaCurrent,
     );
   };
 }

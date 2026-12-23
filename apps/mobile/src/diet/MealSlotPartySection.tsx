@@ -10,6 +10,7 @@ import { displayedMealPartySize, setPartySize } from './mealEdits';
 import { recalculateSharedMeal } from './mealFoodPortion';
 import { MealDetailPill } from './MealDetailPill';
 import { MealPartyPicker } from './MealPartyPicker';
+import { presentConfirmation } from '../ui/confirmDialog';
 
 function partyValue(value: number | null) {
   return partyLabel(value) ?? t('diet.party.unset');
@@ -66,7 +67,7 @@ export function MealSlotPartySection({
       return;
     }
     const recalculated = recalculateSharedMeal(next, next.partySize);
-    Alert.alert(
+    presentConfirmation(
       t('diet.food.recalculate'),
       undefined,
       [

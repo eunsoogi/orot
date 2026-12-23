@@ -151,7 +151,6 @@ test('an unsaved Health Record Summary in chat never shows a success surface, fi
           result={result(savedSummary)}
           onOpenSource={jest.fn()}
           onLinkError={jest.fn()}
-          onRetry={jest.fn()}
         />,
       );
       expect(screen.getByText('합성 미저장 본문')).toBeVisible();

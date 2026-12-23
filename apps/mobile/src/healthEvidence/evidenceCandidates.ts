@@ -47,7 +47,7 @@ function dependencyIds(
 }
 
 /** Reads forward provenance and typed medication links, never all rows linked back to a source. */
-async function readDependencies(
+export async function readDependencies(
   executor: SqlExecutor,
   candidates: readonly LocalHealthEvidenceRecord[],
   signal?: AbortSignal,

@@ -1,9 +1,21 @@
-import { fitsAnalysisContext } from '@orot/agent-runtime';
-import type { LanguageModelResponse } from '@orot/model-runtime';
+import type {
+  JsonObject,
+  LanguageModelRequest,
+  LanguageModelResponse,
+} from '@orot/model-runtime';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import * as selection from '../../../providers/selection/resolveSelectedAiProvider';
 import { appleFoundationModelsNativeBridge as nativeBridge } from '../../../providers/apple/nativeBridge';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
+/** The selected SDK receives neither an app output limit nor an app context ceiling. */
+export function expectDailySdkDefault(
+  request: LanguageModelRequest,
+  capacity: number | undefined,
+) {
+  expect(Object.hasOwn(request, 'maxOutputTokens')).toBe(false);
+  expect(capacity).toBeUndefined();
+}
+
 // Only the provider response is synthetic. The service constructs and
 // serializes the actual request and resolves every index against SQLite.
 export function dailyReadAppleProvider(
@@ -17,9 +29,8 @@ export function dailyReadAppleProvider(
   let quoted = false;
   const generate = jest
     .spyOn(nativeBridge, 'generate')
-    .mockImplementation(async request => {
-      expect(request.maxOutputTokens).toBe(1024);
-      expect(fitsAnalysisContext(request, 4096, 4096)).toBe(true);
+    .mockImplementation(async (request, _signal, capacity) => {
+      expectDailySdkDefault(request, capacity);
       const serialized = serializeAppleRequest(request);
       const count = serialized.nativeToolResults.length;
       if (request.responseFormat?.name === 'DailyDocumentQuoteRanges') {
@@ -44,21 +55,19 @@ export function dailyReadAppleProvider(
             toolCalls: [],
             finishReason: 'complete',
           };
-        // Follow actual app offers: the current observation may already be
-        // proven, but a distinct plan read remains eligible.
-        const next = [
-          ['local-health-context', 'lookup-1', heart],
-          ['local-personal-records', 'lookup-2', plan],
-        ] as const;
+        const next: readonly (readonly [string, string, JsonObject])[] = [
+          ['local-health-context', 'lookup-1', { topics: ['measurements'] }],
+          ['local-personal-records', 'lookup-2', { query: 'appointment' }],
+        ];
         const offered = next.find(([name]) =>
           serialized.toolNames.includes(name),
         );
         if (offered) {
-          const [name, id, readIndex] = offered;
+          const [name, id, args] = offered;
           return {
             text: '',
             finishReason: 'tool_calls',
-            toolCalls: [{ id, name, arguments: { index: readIndex } }],
+            toolCalls: [{ id, name, arguments: args }],
           };
         }
         return {
@@ -68,6 +77,8 @@ export function dailyReadAppleProvider(
         };
       }
       if (mode === 'read' && (count === 1 || count === 2)) {
+        const args: JsonObject =
+          count === 1 ? { topics: ['measurements'] } : { query: 'appointment' };
         return {
           text: '',
           finishReason: 'tool_calls',
@@ -76,7 +87,7 @@ export function dailyReadAppleProvider(
               id: 'lookup-' + count,
               name:
                 count === 1 ? 'local-health-context' : 'local-personal-records',
-              arguments: { index: count === 1 ? heart : plan },
+              arguments: args,
             },
           ],
         };
@@ -107,18 +118,23 @@ export function dailyReadAppleProvider(
             fact.text.includes('06:00:00') &&
             !fact.text.includes('Synthetic checkup'),
         )?.index ?? -1;
+      const toolName = denied
+        ? mode
+        : mode === 'write'
+          ? 'remember-daily-report'
+          : 'local-medical-documents';
+      const toolArgs: JsonObject =
+        toolName === 'local-health-context'
+          ? { days: 7 }
+          : { query: 'Synthetic checkup' };
       return {
         text: '',
         finishReason: 'tool_calls',
         toolCalls: [
           {
             id: 'synthetic-call',
-            name: denied
-              ? mode
-              : mode === 'write'
-                ? 'remember-daily-report'
-                : 'local-medical-documents',
-            arguments: { index },
+            name: toolName,
+            arguments: toolArgs,
           },
         ],
       };
@@ -175,8 +191,53 @@ export function singleObservationCall(): LanguageModelResponse {
       {
         id: 'only',
         name: 'local-health-context',
-        arguments: { index: 0 },
+        arguments: { topics: ['measurements'] },
       },
     ],
+  };
+}
+
+/** Finish from an already admitted quotation after a different tool is denied. */
+export function settledQuoteThenWrongRead(
+  model: ReturnType<typeof dailyReadAppleProvider>,
+) {
+  const original = model.generate.getMockImplementation()!;
+  let stage = 0;
+  return async (
+    ...args: Parameters<typeof original>
+  ): Promise<LanguageModelResponse> => {
+    if (++stage < 3) return original(...args);
+    const { index, heart } = model.indexes;
+    expectDailySdkDefault(args[0], args[2]);
+    const wire = serializeAppleRequest(args[0]);
+    if (stage === 3) {
+      expect(wire.toolNames).toContain('local-personal-records');
+      expect(wire.prompt).toContain('exactExcerptQuotes');
+      return {
+        text: '',
+        finishReason: 'tool_calls',
+        toolCalls: [
+          {
+            id: 'wrong-after-quote',
+            name: 'local-personal-records',
+            arguments: { query: '2034-12-31' },
+          },
+        ],
+      };
+    }
+    expect(stage).toBe(4);
+    expect(wire.nativeToolResults.at(-1)).toMatchObject({
+      toolCallId: 'wrong-after-quote',
+      result: {
+        items: [],
+        status: 'out_of_window',
+        reason: 'requested_window_outside_daily_report_window',
+      },
+    });
+    return {
+      text: JSON.stringify({ indexes: [heart, index] }),
+      finishReason: 'complete',
+      toolCalls: [],
+    };
   };
 }

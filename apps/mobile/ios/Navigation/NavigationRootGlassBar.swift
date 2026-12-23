@@ -74,7 +74,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
                 traits.insert(.notEnabled)
             }
             button.accessibilityTraits = traits
-            let color = action.selected ? NavigationGlassPalette.selectedRootTabForeground : UIColor.label
+            let color = NavigationActionTone.navigationContentColor(for: action)
             button.tintColor = color
             for content in button.subviews.compactMap({ $0 as? UIStackView }) {
                 for child in content.arrangedSubviews {

@@ -1,31 +1,34 @@
-import { unsupportedSelectedSource } from '../../ragConversation/confirmSelectedSource';
+import { attachLocalFileCitation } from '../../ragConversation/ephemeralLocalFileCitations';
+import {
+  oversizedHealthRecords,
+  unsupportedSelectedSource,
+} from '../../ragConversation/confirmSelectedSource';
 import { selectedSourceRetention } from './selectedSourceRetention';
+import { selectedMaterialCurrent } from './selectedMaterialTool';
 import {
-  selectedMaterialTool,
-  selectedMaterialCurrent,
-} from './selectedMaterialTool';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
+  selectedHealthRecordEvidence,
+  selectedHealthRecordsFit,
+} from './selectedHealthRecordEvidence';
+import { selectedSourceTools } from './selectedSourceTools';
+import { recordingSelectionRecipient } from './recordingSelectionRecipient';
 import {
-  recordingSelectionRecipient,
-  sameRecordingRecipient,
-} from './recordingSelectionRecipient';
-import type { HoldRecordingTime } from './selectedRecordingTimestampProof';
-import { isolateSelectedRecordingTurnWith } from './selectedRecordingReply';
+  isolateSelectedRecordingTurnWith,
+  type SelectedAttachment,
+} from './isolateSelectedSourceTurn';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
-import { resolveConversationSelection } from './conversationVoiceSelection';
-import { guardSelectedRecordingProvider } from './selectedRecordingProvider';
-import { createSelectedRecordingTranscriptTool } from '../../conversationTools/selectedRecordingTranscriptTool';
+import { resolveSelectedAttachmentProvider } from './selectedAttachmentProvider';
 import {
   conversationRunInvocation,
   observeConversationMain,
 } from './conversationRunOptions';
-import { finishRagConversation } from './finishRagConversation';
+import { finishSelectedSource } from './finishSelectedSource';
 import { executionOptions } from './featureServiceExecution';
+import type { EvidenceItem } from '@orot/agent-runtime';
 import { operationRunId } from './featureRunIdentity';
 
 export type SelectedRecordingPorts = Pick<
@@ -37,39 +40,27 @@ export type SelectedRecordingPorts = Pick<
 async function runSelectedRecordingConversation(
   input: SelectedRecordingPorts & {
     question: string;
-    submittedQuestion?: string;
     observer: RagConversationObserver;
-    attachment: NonNullable<
-      RagConversationObserver[
-        'selectedRecordingTranscript' | 'selectedMaterial']
-    >;
+    attachment: SelectedAttachment;
     consent: RagConversationServiceDependencies['consent'];
     signal: AbortSignal;
-    holdTimestamp?: HoldRecordingTime;
-    recipient?: import('../../ragConversation/conversationRecordingClarification').RecordingRecipient;
   },
 ): ReturnType<RagConversationServiceDependencies['ragRunner']> {
   const { signal, observer, attachment, question } = input;
-  // A remote timestamp reply needs revocation through the final database await.
-  if (
-    input.recipient?.remoteProcessing &&
-    (!input.consent.isAuthorizationCurrent ||
-      !input.consent.subscribeAuthorizationInvalidation)
-  )
-    return { status: 'failure', kind: 'consent_required' };
+  const file = 'sections' in attachment ? attachment : undefined;
   const registry = new LocalEvidenceReferenceRegistry();
   const current = () =>
     !signal.aborted &&
     attachment.isCurrent() &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
   const protectedCurrent = async () => {
-    const witness = await input.holdTimestamp?.();
+    const witness = await attachment.holdRevision?.();
     try {
       return (
         current() &&
-        (await currentRecordingProtection()) &&
+        (await (file?.protectedCurrent ?? currentRecordingProtection)()) &&
         current() &&
-        (!input.holdTimestamp || witness?.current() === true)
+        (!attachment.holdRevision || witness?.current() === true)
       );
     } finally {
       witness?.dispose();
@@ -81,51 +72,29 @@ async function runSelectedRecordingConversation(
   });
   if (!(await protectedCurrent())) return failure();
   let verifyParent: (() => Promise<boolean>) | undefined;
-  const selected = await resolveConversationSelection(observer, async () => {
-    const resolved = await input.selectedAi();
-    const provider = guardSelectedRecordingProvider(
-      resolved.provider,
-      currentRecordingProtection,
-      () =>
-        current() &&
-        (!input.holdTimestamp ||
-          !isOnDeviceAppDataProvider(resolved.provider.id) ||
-          resolved.onDeviceSelectionWitness?.isCurrent() === true),
-      attachment.confirm && input.holdTimestamp
-        ? async () => {
-            if (verifyParent && !(await verifyParent())) return;
-            const latest = await input.selectedAi();
-            if (
-              !latest.provider.capabilities.toolCalling ||
-              !sameRecordingRecipient(
-                recordingSelectionRecipient(resolved),
-                recordingSelectionRecipient(latest),
-              ) ||
-              !current()
-            )
-              return;
-            return input.holdTimestamp?.();
-          }
-        : input.holdTimestamp,
-    );
-    return { ...resolved, provider, option: { ...resolved.option, provider } };
+  const selected = await resolveSelectedAttachmentProvider({
+    observer,
+    file,
+    current,
+    selectedAi: input.selectedAi,
+    holdRevision: attachment.holdRevision,
+    needsConfirmation: Boolean(attachment.confirm),
+    verifyParent: async () => !verifyParent || (await verifyParent()),
   });
   if (!(await protectedCurrent())) return failure();
   if (
     !selected ||
-    // The picked revision adds an asynchronous read at the same boundary
-    // as timestamp replies. Remote consent must remain revocable through it.
+    // The picked revision adds an asynchronous read at this boundary.
+    // Remote consent must remain revocable through it.
     (attachment.holdRevision &&
       selected.remoteProcessing &&
       (!input.consent.isAuthorizationCurrent ||
-        !input.consent.subscribeAuthorizationInvalidation)) ||
-    (input.recipient &&
-      !sameRecordingRecipient(
-        input.recipient,
-        recordingSelectionRecipient(selected),
-      ))
+        !input.consent.subscribeAuthorizationInvalidation))
   )
     return { status: 'failure', kind: 'consent_required' };
+  // Health records are read before consent, so an oversized choice is refused
+  // without asking a person to approve something that cannot be sent.
+  let health: readonly EvidenceItem[] | undefined;
   if (attachment.confirm) {
     if (
       !selected.provider.capabilities.toolCalling ||
@@ -134,6 +103,19 @@ async function runSelectedRecordingConversation(
     ) {
       unsupportedSelectedSource();
       return { status: 'unavailable' };
+    }
+    if ('records' in attachment) {
+      health = await selectedHealthRecordEvidence(
+        await input.loadLocalData(),
+        registry,
+        attachment,
+        protectedCurrent,
+        signal,
+      );
+      if (!selectedHealthRecordsFit(health)) {
+        oversizedHealthRecords();
+        return { status: 'unavailable' };
+      }
     }
     observer.onExecutionState?.('decision');
     if (
@@ -154,23 +136,21 @@ async function runSelectedRecordingConversation(
   if ('read' in attachment)
     verifyParent = () =>
       selectedMaterialCurrent(data, attachment, protectedCurrent, signal);
-  const tools = [
-    'read' in attachment
-      ? selectedMaterialTool(data, registry, attachment, protectedCurrent)
-      : createSelectedRecordingTranscriptTool(
-          data,
-          registry,
-          attachment,
-          protectedCurrent,
-        ),
-  ];
+  const { tool, evidence } = await selectedSourceTools(
+    attachment,
+    data,
+    registry,
+    protectedCurrent,
+    signal,
+    health,
+  );
   const options = executionOptions({
     consentPurpose: 'record_conversation',
     selected,
     consent: input.consent,
     operationRunId: input.createOperationRunId?.() ?? operationRunId(),
     registry,
-    tools,
+    tools: [tool],
   });
   const { retention, getArchived } = selectedSourceRetention(
     input,
@@ -186,6 +166,7 @@ async function runSelectedRecordingConversation(
       previousMessages: [],
       suppressA2UIPresentation: true,
       loadCurrentEvidence: emptyConversationSnapshot,
+      ...(evidence ? { selectedFileEvidence: evidence } : {}),
       rag: data.rag,
       resolveLocalEvidenceIdentity: reference => registry.resolve(reference),
       ...('read' in attachment
@@ -200,7 +181,7 @@ async function runSelectedRecordingConversation(
         ...options,
         execution: {
           ...options.execution,
-          allowedScope: { sourceKinds: [tools[0]!.sourceKind] },
+          allowedScope: { sourceKinds: [tool.sourceKind] },
         },
       },
     },
@@ -218,23 +199,28 @@ async function runSelectedRecordingConversation(
     ),
   );
   if (!(await protectedCurrent())) return failure();
-  const finished = await finishRagConversation({
+  const finished = await finishSelectedSource(
     outcome,
-    retention,
     signal,
-    publicSearch: { status: 'unavailable' },
-    continuation: false,
-    skipPublicSearchNotice: true,
-    reportIsCurrent: protectedCurrent,
-  });
-  const archived = getArchived();
-  return finished.status === 'answer'
-    ? {
-        ...finished,
-        citations: [],
-        ...(archived ? { committedRecordingCitations: archived } : {}),
-      }
-    : finished;
+    retention,
+    protectedCurrent,
+    getArchived,
+  );
+  if (
+    file &&
+    finished.status === 'answer' &&
+    outcome.status === 'answer' &&
+    (await protectedCurrent())
+  ) {
+    // The source keeps only what it can show. The original ends with its question.
+    attachLocalFileCitation({
+      outcome: finished,
+      references: outcome.citations,
+      registry,
+      file: { ...file, original: undefined },
+    });
+  }
+  return finished;
 }
 
 export type SelectedRecordingRunner = typeof runSelectedRecordingConversation;

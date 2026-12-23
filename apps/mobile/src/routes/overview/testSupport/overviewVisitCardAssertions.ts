@@ -36,8 +36,14 @@ export const visitCard = {
     expect(card().queryByTestId('overview-saved-visit-questions')).toBeNull();
     expect(card().getByTestId(`${testID}-create`)).toBeVisible();
   },
-  async failedGeneration(hasSaved: boolean) {
-    expect(await card().findByText('결과를 준비하지 못했어요.')).toBeVisible();
+  async failedGeneration(
+    hasSaved: boolean,
+    cause?: 'answerUnverified' | 'recordsUnread',
+  ) {
+    const message = cause
+      ? t(`overview.widget.visit.${cause}`)
+      : '결과를 준비하지 못했어요.';
+    expect(await card().findByText(message)).toBeVisible();
     const saved = card().queryByTestId('overview-saved-visit-questions');
     if (hasSaved) expect(saved).toBeVisible();
     else expect(saved).toBeNull();
@@ -46,16 +52,16 @@ export const visitCard = {
     ).toBeEnabled();
   },
   async generated(text: string, rationale?: string) {
-    await screen.findByDisplayValue(text);
-    expect(card().getByDisplayValue(text)).toBeVisible();
+    await screen.findByText(text);
+    expect(card().getByText(text)).toBeVisible();
     expect(
-      StyleSheet.flatten(card().getByDisplayValue(text).props.style).fontWeight,
+      StyleSheet.flatten(card().getByText(text).props.style).fontWeight,
     ).toBe('700');
     expect(
-      card().getAllByTestId('overview-visit-question-bullet', {
+      card().queryByTestId('overview-visit-question-bullet', {
         includeHiddenElements: true,
       }),
-    ).not.toHaveLength(0);
+    ).toBeNull();
     expect(card().getAllByRole('header')).toHaveLength(1);
     if (rationale) {
       expect(card().getByText(rationale, { exact: true })).toBeVisible();

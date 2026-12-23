@@ -24,6 +24,8 @@ export const medicalDocumentSecurityTests = [
   'OrotIntegrationTests/MedicalDocumentFileStoreTests/testRestoreWithProtectionFailureLeavesFileUnderPendingNameOnly',
   'OrotIntegrationTests/MedicalDocumentFileStoreTests/testReconcileRestoresLaterDocumentsAfterFirstRestoreFails',
   'OrotIntegrationTests/MedicalDocumentFileStoreTests/testFilesWrittenBeforeSharedLifecycleAreStillFound',
+  'OrotIntegrationTests/MedicalDocumentFileStoreTests/testStageIncarnationVerifiesHashAndUsesOneTimeReceipt',
+  'OrotIntegrationTests/MedicalDocumentFileStoreTests/testStageIncarnationProtectsReplacedOrAmbiguousFiles',
 ];
 
 /** Picker completion and pure document reads remain hosted E2E obligations. */

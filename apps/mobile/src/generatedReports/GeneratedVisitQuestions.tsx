@@ -52,7 +52,9 @@ export function GeneratedVisitQuestions({
                   ...savedSpanReference(
                     'spanId' in target.visitQuestion
                       ? target.visitQuestion.spanId
-                      : target.visitQuestion.savedConversation.id,
+                      : 'savedPeriod' in target.visitQuestion
+                        ? target.visitQuestion.savedPeriod.id
+                        : target.visitQuestion.savedConversation.id,
                   ),
                   content: '',
                   target,

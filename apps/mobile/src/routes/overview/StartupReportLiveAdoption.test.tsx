@@ -34,7 +34,6 @@ test.each([
   async mode => {
     let isCurrent = true;
     const reports = {
-      summary: { status: 'verified-empty' as const },
       possibility: {
         status: 'ready' as const,
         result: {
@@ -52,18 +51,13 @@ test.each([
     };
     const mock = jest.mocked(useOverviewOwnedHealthWidgets);
     const launcherMetadata = {
-      summarySaved: undefined,
-      summaryReceipt: undefined,
       possibilitySavedDate: undefined,
       possibilityReceipt: undefined,
-      summarySettledWithoutArchiveLease: false,
       possibilitySettledWithoutArchiveLease: false,
     };
     mock.mockReturnValue({
       ...launcherMetadata,
-      summary: undefined,
       possibility: <Text>Live proof pending</Text>,
-      summarySettled: true,
       possibilitySettled: false,
     });
     const draw = (active: boolean) => (
@@ -93,9 +87,7 @@ test.each([
     if (mode === 'late model failure') {
       mock.mockReturnValue({
         ...launcherMetadata,
-        summary: undefined,
         possibility: <Text>Live model unavailable</Text>,
-        summarySettled: true,
         possibilitySettled: true,
         possibilitySettledWithoutArchiveLease: true,
       });
@@ -117,14 +109,12 @@ test.each([
     }
     mock.mockReturnValue({
       ...launcherMetadata,
-      summary: undefined,
       possibility: (
         <>
           <Text>{visual}</Text>
           <Text>Canonical owner</Text>
         </>
       ),
-      summarySettled: true,
       possibilitySettled: true,
     });
     await view.rerender(draw(true));
@@ -132,9 +122,7 @@ test.each([
     expect(screen.getByText('Canonical owner')).toBeVisible();
     mock.mockReturnValue({
       ...launcherMetadata,
-      summary: undefined,
       possibility: <Text>Live proof pending</Text>,
-      summarySettled: true,
       possibilitySettled: false,
     });
     await view.rerender(draw(true));

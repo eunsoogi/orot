@@ -30,6 +30,21 @@ function enrollmentDefinition(table: string) {
   );
 }
 
+const enrollmentScopes: readonly DeviceMemoryEnrollmentScope[] = [
+  'reply-preferences',
+  'authored-routine',
+  'authored-note',
+  'visit-questions-link',
+];
+
+/** Startup installs every scope's table. No row is still an opt-out. */
+export async function setupMemoryEnrollments(sql: SqlExecutor) {
+  for (const scope of enrollmentScopes)
+    await sql.execute(
+      `CREATE TABLE IF NOT EXISTS ${enrollmentDefinition(enrollmentTable(scope))}`,
+    );
+}
+
 export interface OrdinaryConversationMemoryEnrollment {
   readonly enabled: boolean;
   readonly generation: number;
@@ -153,7 +168,7 @@ export function createOrdinaryConversationMemoryEnrollmentStore(
       return readOrdinaryConversationMemoryEnrollment(database, scope);
     },
     readForSettings() {
-      // Existing databases may legitimately lack this lazily created table.
+      // A database opened without startup setup may legitimately lack this table.
       return readExistingMemoryEnrollment(database, scope);
     },
     async replace(

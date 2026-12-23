@@ -2,18 +2,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
 import InferenceDisclosureSheet from './InferenceDisclosureSheet';
 
+type Decision = 'approve' | 'keep-local' | 'cancel';
+
 type Pending = {
   summary: SettingsDisclosureSummary;
-  finish: (approved: boolean) => void;
+  allowLocalSave: boolean;
+  finish: (decision: Decision) => void;
 };
 
-/** This settings-only presentation returns a decision; only the existing settings writer can grant permission. */
+/**
+ * Presents the unified Settings disclosure sheet without scope toggles.
+ * Only the settings consent writer commits permissions after explicit approval.
+ */
 export function useSettingsDisclosure() {
   const [visible, setVisible] = useState<Pending | null>(null);
   const pending = useRef<Pending | null>(null);
   const active = useRef(false);
   const cancelDisclosure = useCallback(
-    () => pending.current?.finish(false),
+    () => pending.current?.finish('cancel'),
     [],
   );
   useEffect(() => {
@@ -23,23 +29,31 @@ export function useSettingsDisclosure() {
       cancelDisclosure();
     };
   }, [cancelDisclosure]);
-  const confirmDisclosure = useCallback(
+  const reviewDisclosure = useCallback(
     (
       value: SettingsDisclosureSummary,
       signal?: AbortSignal,
-    ): Promise<boolean> => {
+      allowLocalSave = false,
+    ): Promise<Decision> => {
       if (!active.current || pending.current || signal?.aborted)
-        return Promise.resolve(false);
+        return Promise.resolve('cancel');
       return new Promise(resolve => {
-        const cancel = () => entry.finish(false);
+        const cancel = () => entry.finish('cancel');
         const entry: Pending = {
           summary: value,
-          finish(approved) {
+          allowLocalSave,
+          finish(decision) {
             if (pending.current !== entry) return;
             pending.current = null;
             signal?.removeEventListener('abort', cancel);
             if (active.current) setVisible(null);
-            resolve(approved && active.current && !signal?.aborted);
+            resolve(
+              active.current &&
+                !signal?.aborted &&
+                (decision !== 'keep-local' || allowLocalSave)
+                ? decision
+                : 'cancel',
+            );
           },
         };
         pending.current = entry;
@@ -50,16 +64,28 @@ export function useSettingsDisclosure() {
     },
     [],
   );
+  const confirmDisclosure = useCallback(
+    async (summary: SettingsDisclosureSummary, signal?: AbortSignal) =>
+      (await reviewDisclosure(summary, signal)) === 'approve',
+    [reviewDisclosure],
+  );
   return {
     confirmDisclosure,
+    reviewDisclosure,
     cancelDisclosure,
     disclosureSheet: visible ? (
       <InferenceDisclosureSheet
         summary={visible.summary}
         onDecision={approved => {
           const current = pending.current;
-          if (current === visible) current.finish(approved);
+          if (current === visible)
+            current.finish(approved ? 'approve' : 'cancel');
         }}
+        onSaveLocal={
+          visible.allowLocalSave
+            ? () => visible.finish('keep-local')
+            : undefined
+        }
       />
     ) : null,
   };

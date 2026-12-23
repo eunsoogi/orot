@@ -29,22 +29,9 @@ import { conversationPassageSources } from './conversationPassageSources';
 import { ConversationPassageText } from './ConversationPassageText';
 import { styles } from './ConversationScreen.styles';
 
-type AssistantTextFormat = 'prose' | 'report-capable';
+import type { AssistantTextFormat } from './conversationReportPresentation';
 
-/** Choose formatting by completed content, not by where the timeline found it.
- * Photo answers share Markdown rendering without becoming actionable reports. */
-export function conversationAssistantTextFormat(
-  message: DisplayMessage,
-): AssistantTextFormat | undefined {
-  if (
-    message.role === 'user' ||
-    message.streaming ||
-    message.incomplete ||
-    message.historyUnavailable
-  )
-    return undefined;
-  return message.directPhotoReply ? 'prose' : 'report-capable';
-}
+export { conversationAssistantTextFormat } from './conversationReportPresentation';
 
 /** Unmapped answers keep their existing prose memo boundary. Mapped answers
  * also receive the current row's citations and opener so React cannot retain

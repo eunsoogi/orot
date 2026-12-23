@@ -11,6 +11,12 @@ import {
   STORAGE_TABLES,
   type SqlExecutor,
 } from '@orot/storage';
+import {
+  readOptionalDailyDocumentInventory,
+  unavailableDocumentInventory,
+  unavailableOutsideDayCount,
+  type DailyReportDocumentReadOptions,
+} from './dailyReportDocumentInventory';
 import { candidateScopeCondition } from '../evidenceCandidateScope';
 import type { EvidenceCandidateScope } from '../evidenceCandidateScope';
 import type { LocalHealthEvidenceRecord } from '../localEvidenceQueries';
@@ -44,6 +50,7 @@ export async function readDailyReportDocuments(
   tx: SqlExecutor,
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
+  options: DailyReportDocumentReadOptions,
 ): Promise<{
   values: LocalHealthEvidenceRecord[];
   revisions: SnapshotRevisionInput[];
@@ -71,24 +78,44 @@ export async function readDailyReportDocuments(
     ...selected.parameters,
     localQueryTimestampKey(calendar.generationCutoff),
   ];
-  const rows = (
-    await tx.execute(
-      `SELECT r.id, r.payload_json FROM ${STORAGE_TABLES.source_record.table} r
+  const inventory = await readOptionalDailyDocumentInventory(
+    'inventory',
+    scope,
+    options,
+    () =>
+      tx.execute(
+        `SELECT r.id, r.payload_json FROM ${STORAGE_TABLES.source_record.table} r
         WHERE ${scoped} AND ${ofDay}
         ORDER BY r.ingested_at, r.id LIMIT ${documentLimit + 1}`,
-      [...scopedParameters, ...day, ...day],
-    )
-  ).rows;
+        [...scopedParameters, ...day, ...day],
+      ),
+  );
+  if (!inventory)
+    return {
+      values,
+      revisions,
+      coverage: {
+        source: 'medical_document',
+        status: 'unknown',
+        limitationCodes: [unavailableDocumentInventory],
+      },
+    };
+  const { rows } = inventory;
   // Documents of other days are only counted, never read.
-  const [other] = (
-    await tx.execute(
-      `SELECT count(*) AS count FROM ${STORAGE_TABLES.source_record.table} r
+  const outsideInventory = await readOptionalDailyDocumentInventory(
+    'outside-day-count',
+    scope,
+    options,
+    () =>
+      tx.execute(
+        `SELECT count(*) AS count FROM ${STORAGE_TABLES.source_record.table} r
         WHERE ${scoped} AND NOT ${ofDay}`,
-      [...scopedParameters, ...day, ...day],
-    )
-  ).rows;
-  let outside = Number(other?.count ?? 0);
-  if (!rows.length && !outside) return { values, revisions };
+        [...scopedParameters, ...day, ...day],
+      ),
+  );
+  let outside = Number(outsideInventory?.rows[0]?.count ?? 0);
+  if (outsideInventory && !rows.length && !outside)
+    return { values, revisions };
   const inDay = (at: string | undefined) =>
     !!at &&
     compareTimestamps(at, fromInclusive) >= 0 &&
@@ -184,9 +211,15 @@ export async function readDailyReportDocuments(
     revisions,
     coverage: {
       source: 'medical_document',
-      status: unreadable || omitted ? 'partial' : 'available',
+      status:
+        !outsideInventory && !values.length
+          ? 'unknown'
+          : unreadable || omitted || !outsideInventory
+            ? 'partial'
+            : 'available',
       limitationCodes: [
         ...(outside ? ['documents_outside_day'] : []),
+        ...(!outsideInventory ? [unavailableOutsideDayCount] : []),
         ...(undated ? ['exam_date_unknown'] : []),
         ...(unreadable ? ['document_text_unavailable'] : []),
         ...(omitted ? ['document_excerpts_omitted'] : []),

@@ -2,7 +2,7 @@ import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import { setup, date } from '../testSupport/conversationHistoryDisplayFixture';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 
-test('metadata-only same-session ancestors honor actual ancestor Hide and durable purge without loading parent text', async () => {
+test('saved answers stay readable after the earlier answer they were built on is hidden or deleted', async () => {
   const f = await setup();
   try {
     const parent = await f.save('parent');
@@ -44,20 +44,11 @@ test('metadata-only same-session ancestors honor actual ancestor Hide and durabl
     });
     expect((await f.display(['foreign-link']))[0]?.id).toBe('foreign-link');
     await f.storage.hideSession('foreign', 0);
-    // Soft Hide leaves the referencing row in SQLite; it remains withheld.
-    expect(
-      (
-        await f.db.execute(
-          "SELECT id FROM conversation_artifacts WHERE id='foreign-link'",
-        )
-      ).rows,
-    ).toHaveLength(1);
-    await expect(f.display(['foreign-link'])).resolves.toEqual([null]);
+    expect((await f.display(['foreign-link']))[0]?.id).toBe('foreign-link');
     await f.db.execute("DELETE FROM conversation_artifacts WHERE id='parent'");
-    await expect(f.display(['middle', 'deeper'])).resolves.toEqual([
-      null,
-      null,
-    ]);
+    expect(
+      (await f.display(['parent', 'middle', 'deeper'])).map(row => row?.id),
+    ).toEqual([undefined, 'middle', 'deeper']);
   } finally {
     f.close();
   }
@@ -99,7 +90,7 @@ test('period display keeps the saved answer through new readings and in-period d
   }
 }, 15000);
 
-test('legacy summary and research replies stay visible after freshness quarantine, but not explicit deletion', async () => {
+test('legacy summary and research replies stay visible after freshness quarantine, and only an uncommitted one goes with its source', async () => {
   const f = await setup();
   try {
     await f.summaryStorage.append(f.saved);
@@ -189,9 +180,11 @@ test('legacy summary and research replies stay visible after freshness quarantin
     await f.db.execute('DELETE FROM symptom_summary_runs WHERE id=?', [
       f.saved.id,
     ]);
-    await expect(
-      f.display(['summary-dependent', 'old-research']),
-    ).resolves.toEqual([null, null]);
+    expect(
+      (await f.display(['summary-dependent', 'old-research'])).map(
+        row => row?.id,
+      ),
+    ).toEqual(['summary-dependent', undefined]);
   } finally {
     f.close();
   }

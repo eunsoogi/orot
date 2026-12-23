@@ -13,6 +13,7 @@ import {
   providerSuccess,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
+import { currentModelOwner } from '../../aiFeatures/integration/testSupport/currentModelOwner';
 import { runRagConversationTurn } from '../../ragConversation/service';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import {
@@ -134,7 +135,6 @@ test.each(['contextual', 'exact-local'] as const)(
         selectedAi,
         registry,
         loadData: loadLocalData,
-        diseaseRunner: jest.fn(),
         sendRagMessage: run,
         loadSavedVisitQuestions: jest.fn(),
       });
@@ -175,6 +175,7 @@ test.each(['contextual', 'exact-local'] as const)(
                   confirmHistorySave,
                   suppressContextualOpening: true,
                   expectedConversationModel: model,
+                  templateProposalOwner: currentModelOwner(model),
                 },
                 context,
               );

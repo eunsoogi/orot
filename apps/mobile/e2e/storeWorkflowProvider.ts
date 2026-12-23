@@ -33,7 +33,7 @@ export function createStoreWorkflowProvider(
           toolCalls: [
             {
               id: 'reviewed-memory-search',
-              name: 'visit-question-reviewed-memory-search',
+              name: 'local-reviewed-memory',
               arguments: { query },
             },
           ],

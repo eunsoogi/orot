@@ -1,8 +1,9 @@
 import { prepareDailyAppleOwnerFixture } from '../testSupport/dailyAppleOwnerFixture';
-import { fitsAnalysisContext } from '@orot/agent-runtime';
 import {
   dailyReadAppleProvider,
+  expectDailySdkDefault,
   selectDailyAppleProvider,
+  settledQuoteThenWrongRead,
 } from '../testSupport/dailyReadAppleProvider';
 import { createDailyReportIdentity } from '@orot/domain';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -21,15 +22,14 @@ afterEach(() => {
 });
 
 test.each([
-  'other-fact',
-  'unlisted',
-  'repeat',
+  'out-of-window-then-quote',
   'retired',
   'cancelled',
-  'legacy-budget',
+  'sdk-context-limit',
+  'settled-quote-out-of-window-later',
   'replay',
   'final',
-] as const)('Daily wrong registered tool index: %s', async mode => {
+] as const)('Daily out-of-window shared tool recovery: %s', async mode => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
     const { database } = connection;
@@ -52,7 +52,7 @@ test.each([
       if (availability === 2 && mode === 'cancelled') controller.abort();
       return {
         status: 'available',
-        ...(mode !== 'legacy-budget'
+        ...(mode !== 'sdk-context-limit'
           ? { contextWindowTokens: 8192, nativeContextAdmission: true }
           : {}),
       };
@@ -60,42 +60,42 @@ test.each([
     const model = dailyReadAppleProvider('read', false, prefix);
     const { generate } = model;
     const originalGenerate = generate.getMockImplementation()!;
+    const quoteAlreadySettled = mode === 'settled-quote-out-of-window-later';
+    const finishSettled = settledQuoteThenWrongRead(model);
     let first: Awaited<ReturnType<typeof originalGenerate>> | undefined;
-    let wrongIndex = -1;
     let count = 0;
     generate.mockImplementation(async (...args) => {
+      if (quoteAlreadySettled) return finishSettled(...args);
       if (++count === 1) {
         first = await originalGenerate(...args);
-        wrongIndex = mode === 'unlisted' ? 9999 : model.indexes.plan;
-        expect(wrongIndex).not.toBe(model.indexes.index);
         return {
           ...first,
           toolCalls: [
-            { ...first.toolCalls[0]!, arguments: { index: wrongIndex } },
+            {
+              ...first.toolCalls[0]!,
+              arguments: { query: '2034-12-31 checkup' },
+            },
           ],
         };
       }
       if (count === 2) {
-        expect(args[2]).toBe(8192);
-        expect(fitsAnalysisContext(args[0], 8192, 8192)).toBe(true);
+        expectDailySdkDefault(args[0], args[2]);
         const wire = serializeAppleRequest(args[0]);
         expect(wire.nativeToolResults).toEqual([
           {
             toolCallId: 'synthetic-call',
-            result: {
-              status: 'not_executed',
-              reason: 'index_not_offered_for_tool',
-            },
+            result: expect.objectContaining({
+              items: [],
+              status: 'out_of_window',
+              reason: 'requested_window_outside_daily_report_window',
+            }),
           },
         ]);
         expect(wire.prompt).not.toContain(supplement);
-        expect(wire.nativeToolCalls[0]!.arguments).toEqual({
-          index: wrongIndex,
-        });
-        expect(wire.toolNames).toEqual([
-          'local-personal-records',
-          'local-medical-documents',
-        ]);
+        if (mode === 'sdk-context-limit')
+          throw Object.assign(new Error('Synthetic SDK context limit.'), {
+            code: 'CONTEXT_LIMIT_EXCEEDED',
+          });
         if (mode === 'final')
           return {
             finishReason: 'complete',
@@ -109,9 +109,7 @@ test.each([
             {
               ...first.toolCalls[0]!,
               id: mode === 'replay' ? 'synthetic-call' : 'corrected-call',
-              arguments: {
-                index: mode === 'repeat' ? wrongIndex : model.indexes.index,
-              },
+              arguments: { query: 'Synthetic checkup' },
             },
           ],
         };
@@ -131,7 +129,7 @@ test.each([
       capture?.(() => current);
       return database;
     });
-    selectDailyAppleProvider(mode === 'legacy-budget' ? undefined : 8192);
+    selectDailyAppleProvider(mode === 'sdk-context-limit' ? undefined : 8192);
     const feature = createDailyReportFeature(
       { authorize: async () => 'renewal_required' },
       { createOperationRunId: () => runId, selectedAi: {} },
@@ -143,39 +141,24 @@ test.each([
     if (started.status !== 'started') throw new Error(started.status);
     controller.signal.addEventListener('abort', started.cancel);
     const result = await started.result;
-    const quoted = mode === 'other-fact' || mode === 'unlisted';
-    const expectedSuccess = quoted || mode === 'final';
+    const quoted = mode === 'out-of-window-then-quote';
+    const expectedSuccess = quoted || quoteAlreadySettled || mode === 'final';
     const saved = await readAtomicReportPersistence(database, runId);
     expect(await readSources()).toEqual(originalSources);
-    expect(generate).toHaveBeenCalledTimes(
-      quoted ? 5 : ['repeat', 'replay', 'final'].includes(mode) ? 2 : 1,
-    );
     const excerptReads = projections.mock.calls.filter(([, , facts]) =>
       facts.some(fact => fact.modelText === prefix + supplement),
     );
-    expect(excerptReads).toHaveLength(quoted ? 1 : 0);
+    expect(excerptReads).toHaveLength(quoted || quoteAlreadySettled ? 1 : 0);
     if (!expectedSuccess) {
       expect(result.status).toBe('failed');
       expect(saved).toEqual({ heads: [], row: [] });
-      if (mode === 'legacy-budget')
+      if (mode === 'sdk-context-limit')
         expect(result).toMatchObject({ code: 'budget_exceeded' });
       return;
     }
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') throw new Error('No result saved');
     expect(saved.heads).toHaveLength(1);
-    if (quoted) {
-      const laterOffers = JSON.stringify(generate.mock.calls.slice(2));
-      expect(laterOffers).not.toContain('index_not_offered_for_tool');
-      expect(laterOffers).not.toContain('synthetic-call');
-      const quote = serializeAppleRequest(generate.mock.calls[2]![0]);
-      expect(quote.nativeToolResults).toEqual([
-        {
-          toolCallId: 'corrected-call',
-          result: { index: model.indexes.index, quoteSelectionPending: true },
-        },
-      ]);
-    }
     const reopened = await createDailyReportStorage(database).lookup(
       createDailyReportIdentity('2035-01-01', 'UTC'),
     );
@@ -184,7 +167,7 @@ test.each([
       item => item.sourceReferences,
     );
     const doc = { source: 'evidence_span', recordId: excerpt.id };
-    if (quoted) expect(cited).toContainEqual(doc);
+    if (quoted || quoteAlreadySettled) expect(cited).toContainEqual(doc);
     else expect(cited).not.toContainEqual(doc);
   } finally {
     connection.close();

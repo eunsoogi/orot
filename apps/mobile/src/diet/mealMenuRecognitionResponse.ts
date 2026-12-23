@@ -10,10 +10,6 @@ import {
   isPrintedMenuInitialism,
   startsMenuProse,
 } from './mealMenuRetailIdentity';
-import {
-  mergeRepeatedMenuCatalogHint,
-  snackCategoryCatalogHint,
-} from './mealSnackCatalogIdentity';
 
 /**
  * The fixed instruction sent with meal photos. It is the whole text of the request:
@@ -175,15 +171,13 @@ function readLine(
   const simpleHints = hints.filter(part =>
     /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part),
   );
-  const hint =
-    snackCategoryCatalogHint(name, brand, hints) ??
-    (brand
-      ? brandedRetailTitle(name, line, simpleHints) +
-        productLabelHintSeparator +
-        brand
-      : simpleHints.length
-        ? name + ' ' + simpleHints.join(' ')
-        : undefined);
+  const hint = brand
+    ? brandedRetailTitle(name, line, simpleHints) +
+      productLabelHintSeparator +
+      brand
+    : simpleHints.length
+      ? name + ' ' + simpleHints.join(' ')
+      : undefined;
   return {
     kind: 'name',
     name,
@@ -220,16 +214,7 @@ export function parseMealMenuRecognitionReply(
     if (read.kind !== 'name') continue;
     const key = menuNameKey(read.name);
     const earlier = seen.get(key);
-    if (earlier) {
-      const hint = mergeRepeatedMenuCatalogHint(
-        earlier,
-        catalogHints.get(earlier),
-        read.name,
-        read.catalogHint,
-      );
-      if (hint) catalogHints.set(earlier, hint);
-      continue;
-    }
+    if (earlier) continue;
     if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) continue;
     seen.set(key, read.name);
     if (read.catalogHint) catalogHints.set(read.name, read.catalogHint);

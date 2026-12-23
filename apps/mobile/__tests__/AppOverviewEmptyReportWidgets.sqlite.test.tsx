@@ -146,10 +146,7 @@ test.each(['ready', 'late'] as const)(
         await view.rerender(app());
       }
       await waitFor(
-        () => {
-          expect(last(events, 'summary')).toBe('live empty');
-          expect(last(events, 'possibility')).toBe('live error');
-        },
+        () => expect(last(events, 'possibility')).toBe('live error'),
         { timeout: 10_000, interval: 50 },
       );
       // An unavailable read may change the dedicated status, never replace

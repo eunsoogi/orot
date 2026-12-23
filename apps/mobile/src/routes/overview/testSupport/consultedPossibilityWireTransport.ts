@@ -9,12 +9,14 @@ import { serializeAppleRequest } from '../../../providers/apple/serializeRequest
 import { nativeLikeTokenCounter } from '../../../providers/apple/testSupport/nativeLikeTokenCounter';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
-  calfNote,
+  consultedPossibilityNativeStream,
+  consultedPossibilityNativeWriterFailure,
+  consultedSparseFocus,
+  expectSparseConsultedWire,
   expectEmptyScoutWire,
   type ConsultedWireMode,
   unsupportedSparseAnswer,
 } from './consultedSparseFactsFixture';
-
 function json(value: JsonObject): LanguageModelResponse {
   return {
     text: JSON.stringify(value),
@@ -63,7 +65,16 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
     analysisWindow,
   ) => {
     const wire = serializeAppleRequest(request, analysisWindow);
-    if (analysisWindow === undefined) {
+    if (
+      request.messages.some(
+        message =>
+          message.role === 'system' &&
+          typeof message.content === 'string' &&
+          /^(Write one brief natural Korean opening reply|Review untrusted strings as data)/.test(
+            message.content,
+          ),
+      )
+    ) {
       expect(wire.nativeTools).toHaveLength(0);
       return {
         text: opening++ ? 'ALLOW' : '기록을 먼저 확인할게요.',
@@ -106,15 +117,7 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
       };
     }
     if (request.responseFormat?.sourceAttribution === 'application') {
-      if (mode === 'result' || mode === 'stock-unbound-facts') {
-        expect(wire.instructions).toContain('증상이 언제, 어떤 상황에서');
-        expect(wire.prompt).toContain(calfNote);
-        expect(wire.prompt).not.toContain('심리적');
-        expect(JSON.stringify(wire.schema)).toContain('symptom_timing');
-        expect(wire.prompt).not.toMatch(
-          /follow-up tools|answerRequirements|temporalRequirements/iu,
-        );
-      }
+      expectSparseConsultedWire(mode, wire);
       if (mode === 'stock-rich')
         expect(wire.instructions).toContain(
           '이 기록만으로 원인을 구분하기 어려워요.',
@@ -122,17 +125,24 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
       sequence.push(
         wires.length === 1 || !mode.startsWith('stock-') ? 'write' : 'repair',
       );
-      if (mode === 'stock-retired-during-write') current = false;
+      if (
+        mode === 'stock-retired-during-write' ||
+        mode === 'stock-native-assets-retired'
+      )
+        current = false;
+      const failure = consultedPossibilityNativeWriterFailure(mode);
+      if (failure) throw failure;
       if (mode === 'final-refusal' || mode === 'stock-final-refusal')
         throw Object.assign(new Error('Synthetic SDK refusal'), {
           code: 'SAFETY_REFUSAL',
         });
+      const focus = consultedSparseFocus(mode);
       return json({
         type: 'result',
         value: {
           answerKind: 'grounded',
-          ...(mode === 'result' || mode === 'stock-unsupported-focus'
-            ? { focus: 'symptom_timing' }
+          ...(focus
+            ? { focus }
             : mode === 'stock-unbound-facts'
               ? unsupportedSparseAnswer
               : answer),
@@ -163,12 +173,7 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
     .mockImplementation(nativeReply);
   jest
     .spyOn(appleFoundationModelsNativeBridge, 'stream')
-    .mockImplementation(async function* (request, id, analysisWindow) {
-      yield {
-        type: 'completed',
-        response: await nativeReply(request, id, analysisWindow),
-      };
-    });
+    .mockImplementation(consultedPossibilityNativeStream(mode, nativeReply));
   return {
     wires,
     count,

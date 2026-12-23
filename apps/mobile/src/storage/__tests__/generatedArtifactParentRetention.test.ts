@@ -1,3 +1,4 @@
+import { visitPeriodEvidenceAvailable } from '../visitPeriodEvidencePolicy';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createManualHistoryRepository,
@@ -170,10 +171,25 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
           ['parent-summary'],
         );
       }
-      expect(await records.get('visit_question', questionId)).toBeNull();
-      expect(
-        await records.get('visit_question', 'synthetic-question-2'),
-      ).toBeNull();
+      // A corrected source or a deleted parent leaves the saved questions as
+      // they are. Every action still stops the memory made from them.
+      for (const id of [questionId, 'synthetic-question-2']) {
+        const kept = await records.get('visit_question', id);
+        if (action !== 'correct' && action !== 'delete') {
+          expect(kept).toBeNull();
+          continue;
+        }
+        if (!kept) throw new Error('The saved question was removed.');
+        // Kept for the person only, never as evidence for a model.
+        await connection.database.transaction(async tx =>
+          expect(
+            await visitPeriodEvidenceAvailable(tx, {
+              kind: 'visit_question',
+              record: kept,
+            }),
+          ).toBe(false),
+        );
+      }
       expect(
         (
           await connection.database.execute(

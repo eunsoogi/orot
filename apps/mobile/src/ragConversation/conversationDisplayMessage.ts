@@ -15,6 +15,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly committedPossibilityCreatedAt?: string;
   readonly committedOverviewPossibilityCreatedAt?: string;
   readonly savedPossibilityNarrative?: true;
+  /** The owned completed typed request retained dialogue, not a generated report. */
+  readonly possibilityConversationOnly?: true;
   /** App-owned terminal clarification and its question are for display only. */
   readonly localClarification?: true;
   /** A retained photo reply is prose, never an actionable report or image. */
@@ -40,6 +42,7 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly historyUnavailable?: true;
   readonly delivery?: import('./conversationMessageDelivery').ConversationMessageDelivery;
   readonly deliveryPending?: boolean;
+  readonly localFilePrompt?: true;
   /** Render-only quick-choice queue state; never a receipt or stored turn. */
   readonly localChoicePending?: true;
   readonly steeringInstructions?: readonly import('../storage/conversationSteeringStorage').StoredSteeringInstruction[];
@@ -89,11 +92,8 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Display-only compared values from an exact completed archived turn. */
   readonly healthPatternResult?: true;
   readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
+  /** A summary saved before Health Record Summary was removed; read only. */
   readonly healthSummary?: import('./healthSummary').HealthSummaryResult | null;
-  readonly healthSummaryRetryFailed?: boolean;
-  readonly retryHealthSummary?: () => Promise<
-    import('./healthSummary').HealthSummaryResult | null
-  >;
   readonly visitQuestions?: import('./conversationVisitQuestions').ConversationVisitQuestions;
   readonly visitQuestionsUnavailable?: boolean;
   /** Failed prompts stay visible when the user has already drafted a different question. */

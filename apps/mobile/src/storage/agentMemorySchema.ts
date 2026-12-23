@@ -28,3 +28,15 @@ export function ensureAgentMemorySchema(database: SqlDatabase) {
   });
   return pending;
 }
+
+/** A screen read (#4065) runs on a read-only connection that cannot create
+ * tables. Once the writer's schema is ready, the same file has it, so the
+ * read adapter reuses the writer's readiness instead of writing. */
+export async function readyAgentMemorySchemaFor(
+  writer: SqlDatabase,
+  reader: SqlDatabase,
+) {
+  const ready = ensureAgentMemorySchema(writer);
+  await ready;
+  schemaReady.set(reader, ready);
+}

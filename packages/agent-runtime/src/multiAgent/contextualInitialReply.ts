@@ -6,9 +6,15 @@ import {
 } from './initialReplyDiagnostics';
 import { createInitialReplyDeadline } from './initialReplyDeadline';
 import { readInitialReplyPresentation } from './initialReplyPresentation';
-import type { LanguageModelProvider, LanguageModelRequest } from '@orot/model-runtime';
+import {
+  externalReportOutputControls,
+  supportsProviderDefaultReportOutput,
+  type LanguageModelProvider,
+  type LanguageModelRequest,
+} from '@orot/model-runtime';
 import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from './contracts';
 import { callModel, observeUntilAbort } from './modelCall';
+import { bindNativeReportContext, type NativeReportContext } from './nativeReportContext';
 
 /** Optional, ephemeral prose is never a task result or a journaled action. Generation
  * and independent review are separate stages; failure cannot spend the final task's model allowance.
@@ -18,6 +24,8 @@ export async function generateContextualInitialReply(input: {
   execution: MultiAgentExecutionIdentity;
   consent: ExecutionConsentPort;
   request: string;
+  reportOutput?: true;
+  nativeReportContext?: NativeReportContext;
   signal: AbortSignal;
   isCurrent?: () => Promise<boolean>;
   validate: (text: string, request: string) => string | undefined;
@@ -55,6 +63,7 @@ export async function generateContextualInitialReply(input: {
       timeoutMs: 10_000,
     },
   };
+  if (input.nativeReportContext) bindNativeReportContext(execution, input.nativeReportContext);
   const current = async () => {
     const observed = await observeUntilAbort(
       input.isCurrent?.() ?? Promise.resolve(true),
@@ -98,21 +107,44 @@ export async function generateContextualInitialReply(input: {
   ) => {
     activeStage = stage;
     report(stage, 'started');
+    if (!(await current())) {
+      report(stage, stopped());
+      return undefined;
+    }
+    const providerOwnedReport =
+      input.reportOutput === true &&
+      execution.remoteProcessing &&
+      input.provider.id === execution.providerId &&
+      supportsProviderDefaultReportOutput(input.provider);
+    const controls = providerOwnedReport
+      ? externalReportOutputControls(input.provider, execution.modelId)
+      : input.execution.budget.executionLimits !== 'unbounded' &&
+          input.provider.capabilities.requestControls?.includes('maxOutputTokens')
+        ? { maxOutputTokens: tokens }
+        : {};
+    if ('errorCode' in controls) {
+      report(stage, 'unavailable');
+      return undefined;
+    }
     const request: LanguageModelRequest = {
       messages: [
         { role: 'system', content: system },
         { role: 'user', content },
       ],
-      ...(input.execution.budget.executionLimits !== 'unbounded' &&
-      input.provider.capabilities.requestControls?.includes('maxOutputTokens')
-        ? { maxOutputTokens: tokens }
-        : {}),
+      ...controls,
     };
-    if (!(await current())) {
-      report(stage, stopped());
-      return undefined;
-    }
-    const result = await callModel(input.provider, request, execution, consent, controller.signal);
+    const result = await callModel(
+      input.provider,
+      request,
+      execution,
+      consent,
+      controller.signal,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      providerOwnedReport,
+    );
     if (result.status !== 'response') {
       report(stage, result.status === 'cancelled' ? stopped() : result.status);
       return undefined;

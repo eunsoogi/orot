@@ -13,12 +13,15 @@ export type RagConversationFailureKind =
   | 'provider_authentication'
   | 'provider_rate_limited'
   | 'provider_configuration'
+  | 'provider_catalog_refresh_required'
   | 'provider_refused'
   | 'provider_unavailable'
+  | 'apple_model_not_ready'
   | 'provider_internal'
   | 'provider_answer_stalled'
   | 'provider_context_limit'
   | 'provider_response_malformed'
+  | 'provider_output_length'
   | 'required_evidence_tool_missing'
   | 'consent_required'
   | 'cancelled'
@@ -49,9 +52,12 @@ export type RagConversationOutcome =
     }
   | {
       readonly status: 'answer';
+      readonly mediaConsentCurrent?: () => boolean;
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
+      /** The transaction accepted a reply, not a requested report. */
+      readonly possibilityConversationOnly?: true;
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;
@@ -60,6 +66,8 @@ export type RagConversationOutcome =
       /** Only the host’s committed local answer bookmark can set this receipt. */
       readonly committedAnswerMemory?: true;
       readonly alreadySavedAnswerMemory?: true;
+      /** The user named a stored original to save and there is none. */
+      readonly missingSaveTarget?: true;
       readonly a2uiPresentation?: import('./conversationA2UI').ConversationA2UINode;
       readonly a2uiLocalDraft?: import('./conversationA2UILocalDraft').ConversationA2UILocalDraft;
       readonly dailyReport?: import('./conversationDisplayMessage').DisplayMessage['dailyReport'];
@@ -73,15 +81,11 @@ export type RagConversationOutcome =
       readonly healthSources?: import('./conversationHealthDeletion').HealthSourceDependencies;
       /** Set only after the selected comparison is accepted by the stock retention owner. */
       readonly healthPatternResult?: true;
-      readonly healthSummary?: import('./healthSummary').HealthSummaryResult;
-      readonly retryHealthSummary?: () => Promise<
-        import('./healthSummary').HealthSummaryResult | null
-      >;
       readonly visitQuestions?: import('./conversationVisitQuestions').ConversationVisitQuestions;
     }
   | {
       readonly status: 'insufficient';
-      readonly guidance?: 'visit_goal' | 'recording_selector';
+      readonly guidance?: 'visit_goal';
       readonly visitNoSupportedTopic?: never;
     }
   | {
@@ -114,7 +118,6 @@ export function conversationEvidenceRejectsDraft(
 /** Maps closed provider error codes without copying request or provider text into UI state. */
 export function providerFailureKind(
   code: ProviderErrorCode | undefined,
-  surface?: 'report',
 ): RagConversationFailureKind | undefined {
   switch (code) {
     case 'authentication_required':
@@ -128,18 +131,23 @@ export function providerFailureKind(
     case 'unsupported_input':
     case 'duplicate_provider':
       return 'provider_configuration';
+    case 'provider_catalog_refresh_required':
+      return code;
     case 'safety_refusal':
       return 'provider_refused';
     case 'response_stalled':
       return 'provider_answer_stalled';
     case 'required_tool_missing':
       return 'required_evidence_tool_missing';
+    case 'output_length_limit':
+      return 'provider_output_length';
     case 'malformed_response':
       return 'provider_response_malformed';
+    case 'report_context_limit':
     case 'context_limit':
-      return surface === 'report'
-        ? 'provider_context_limit'
-        : 'provider_internal';
+      // Waiting cannot help a request that is too large, so every feature and
+      // every model names that cause instead of asking to try again later.
+      return 'provider_context_limit';
     case 'internal_error':
       // Keep identified processing failures distinct from generic workflow fallback.
       return 'provider_internal';
@@ -153,10 +161,9 @@ export function providerFailureKind(
 /** Converts workflow statuses to fixed recovery categories and keeps reasons private. */
 export function failureFromWorkflow(
   result: Exclude<MultiAgentRunResult<GroundedRagAnswer>, { status: 'result' }>,
-  surface?: 'report',
 ): RagConversationOutcome {
   if ('providerErrorCode' in result && result.providerErrorCode) {
-    const kind = providerFailureKind(result.providerErrorCode, surface);
+    const kind = providerFailureKind(result.providerErrorCode);
     if (kind) return { status: 'failure', kind };
   }
 
@@ -180,8 +187,6 @@ export function failureFromWorkflow(
           answer: t('ragConversation.possibilityClinicalClarification'),
           citations: [],
         };
-      if (result.clarification === 'recording_selector_required')
-        return { status: 'insufficient', guidance: 'recording_selector' };
       return result.message === 'No current evidence is available.'
         ? { status: 'no_evidence' }
         : { status: 'insufficient' };

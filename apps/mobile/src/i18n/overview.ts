@@ -81,14 +81,22 @@ export const overviewKo = {
     '어떤 비교를 원하시나요? 위에서 기간과 질문을 선택해 주세요.',
   'healthPatterns.comparison.noClearDifference':
     '비교한 기록에서 뚜렷한 차이는 보이지 않았어요.',
-  'healthPatterns.comparison.higher':
-    '두 번째 그룹의 평균이 {diff} 더 높았어요.',
-  'healthPatterns.comparison.lower':
-    '두 번째 그룹의 평균이 {diff} 더 낮았어요.',
-  'healthPatterns.comparison.later':
-    '두 번째 그룹의 평균 시각이 {diff} 더 늦었어요.',
-  'healthPatterns.comparison.earlier':
-    '두 번째 그룹의 평균 시각이 {diff} 더 빨랐어요.',
+  'healthPatterns.comparison.timingHigher':
+    '늦은 그룹의 평균이 이른 그룹보다 {diff} 높았어요.',
+  'healthPatterns.comparison.timingLower':
+    '늦은 그룹의 평균이 이른 그룹보다 {diff} 낮았어요.',
+  'healthPatterns.comparison.timingLater':
+    '늦은 그룹의 평균 시각이 이른 그룹보다 {diff} 늦었어요.',
+  'healthPatterns.comparison.timingEarlier':
+    '늦은 그룹의 평균 시각이 이른 그룹보다 {diff} 빨랐어요.',
+  'healthPatterns.comparison.amountHigher':
+    '높은 그룹의 평균이 낮은 그룹보다 {diff} 높았어요.',
+  'healthPatterns.comparison.amountLower':
+    '높은 그룹의 평균이 낮은 그룹보다 {diff} 낮았어요.',
+  'healthPatterns.comparison.amountLater':
+    '높은 그룹의 평균 시각이 낮은 그룹보다 {diff} 늦었어요.',
+  'healthPatterns.comparison.amountEarlier':
+    '높은 그룹의 평균 시각이 낮은 그룹보다 {diff} 빨랐어요.',
   'healthPatterns.comparison.timingGroups': '이른 그룹 {low}, 늦은 그룹 {high}',
   'healthPatterns.comparison.amountGroups': '낮은 그룹 {low}, 높은 그룹 {high}',
   'healthPatterns.comparison.weekpartGroups':
@@ -106,16 +114,17 @@ export const overviewKo = {
   'healthPatterns.comparison.weekpartSleepRule':
     '잠들기 시작한 날짜를 기준으로 월~금과 토~일을 비교했어요.',
   'healthPatterns.comparison.stepWorkoutRule':
-    '관찰 기록을 {split} 기준으로 나눴어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요. 차이의 원인을 뜻하지 않아요.',
+    '관찰 기록을 {split} 기준으로 나눴어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요.',
   'healthPatterns.comparison.workoutClockStepsRule':
-    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요. 차이의 원인을 뜻하지 않아요.',
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 걸음 수에는 운동 중 걸음이 포함될 수 있어요.',
   'healthPatterns.comparison.atClockMinute': '{time}보다',
   'healthPatterns.comparison.betweenClockMinutes':
     '{earlier}과 {later} 사이를 기준으로',
   'healthPatterns.comparison.timingRule':
-    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 차이의 원인이나 진단을 뜻하지 않아요.',
-  'healthPatterns.comparison.rule':
-    '기록을 {split} 기준으로 나눠 비교했어요. 원인이나 진단을 뜻하지 않아요.',
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요.',
+  'healthPatterns.comparison.mealNightRule':
+    '{exposure}: {split} 이른 기록과 늦은 기록을 비교했어요. 자정이 지나도 잠들기 전에 먹은 식사는 전날 식사로 봤어요.',
+  'healthPatterns.comparison.rule': '기록을 {split} 기준으로 나눠 비교했어요.',
   'overview.sleepTimeAsleep': '수면 시간',
   'overview.sleepStagesUnavailable': '기록된 수면 단계가 없어요.',
   'overview.sleepStageInterval': '{stage}, {start}부터 {end}까지',
@@ -131,7 +140,6 @@ export const overviewKo = {
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
   'overview.analysis.savedReportDate': '기록 시각: {date}',
-  'overview.analysis.sevenDays': '지난 7일 기록',
   'overview.analysis.open': '분석 화면 열기',
   'overview.analysis.needsRecords': '건강 기록이 필요해요',
   'overview.analysis.back': '한눈에로 돌아가기',
@@ -217,14 +225,8 @@ export const overviewKo = {
   'overview.artifact.visitTitle': generatedMaterialTitles.visit_questions,
   'overview.artifact.dailyTitle': generatedMaterialTitles.daily_report,
   'overview.artifact.possibilityTitle': generatedMaterialTitles.possibilities,
-  'overview.artifact.summarySourceChanged':
-    '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',
-  'overview.artifact.summaryRegenerate': '요약 다시 만들기',
   'overview.artifact.error': '결과를 준비하지 못했어요.',
   'overview.artifact.retryRead': '다시 불러오기',
-  'overview.artifact.summaryUnsaved': '최근 요약을 저장하지 못했어요.',
-  'overview.artifact.summaryUnsavedSource':
-    '원본을 확인하지 못해 최근 요약을 저장하지 못했어요.',
   'overview.savedQuestionCount': '저장한 질문 {count}개',
   'overview.newRecording': '새 상담 녹음',
   'overview.preparationQuestions': '진료 전 확인할 질문',

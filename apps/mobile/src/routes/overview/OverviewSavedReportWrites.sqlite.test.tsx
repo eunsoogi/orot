@@ -1,40 +1,22 @@
 import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
-import { AppState, View } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import * as possibilityRead from '../../generatedReports/readLatestOwnedPossibility';
-import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
-import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { measureWritesResponsiveness } from './testSupport/hostResponsiveness';
 import type { SqlDatabase } from '@orot/storage';
-import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
-import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   installProtection,
   now,
   openFixture,
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
-import {
-  useOverviewHealthSummaryArtifact,
-  type OverviewHealthSummaryOwner,
-} from './useOverviewHealthSummaryArtifact';
 
 registerOverviewNativeSceneFixture();
 
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 // Synthetic stand-in for conversation, tool-call and import persistence.
 const unrelatedWrites = 20;
 
@@ -128,75 +110,3 @@ test.each(['unrelated writes', 'covered route store change'] as const)(
     }
   },
 );
-
-function Summary(props: OverviewHealthSummaryOwner) {
-  return <View>{useOverviewHealthSummaryArtifact(props)}</View>;
-}
-
-test('a displayed saved Summary stays readable through unrelated writes', async () => {
-  const previous = AppState.currentState;
-  AppState.currentState = 'active';
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe: () => () => {},
-  });
-  const f = await overviewHealthSummaryFixture();
-  const database = guardedNativeDatabase(f.database);
-  await ensureConversationArtifactSchema(database);
-  const owned = (candidate: typeof database) => candidate === database;
-  const storage = createOverviewHealthSummaryStorage(
-    database,
-    createConversationArtifactStorage(database, owned),
-    owned,
-  );
-  const openStorage = jest.fn(async () => storage);
-  const options = f.services.conversationSessionOptions!;
-  const original = createConversationSessions(options());
-  const cold = createConversationSessions(options());
-  const props = {
-    active: true,
-    services: f.services,
-    openStorage,
-    onOpenSource: jest.fn(),
-    onLinkError: jest.fn(),
-  };
-  let view: Awaited<ReturnType<typeof render>> | undefined;
-  try {
-    await original.synchronizeModel();
-    view = await render(<Summary {...props} store={original} />);
-    const create = 'overview-artifact-health-summary-create';
-    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    await fireEvent.press(screen.getByTestId(create));
-    expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-    const lease = original.savedReportLease(original.getSnapshot().activeId)!;
-    await view.unmount();
-    await database.execute('CREATE TABLE synthetic_unrelated (v INTEGER)');
-    await cold.attachExisting(lease.id, lease.version, now);
-    view = await render(<Summary {...props} store={cold} />);
-    expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-    openStorage.mockClear();
-    const sample = await measureWritesResponsiveness(
-      unrelatedWrites,
-      writeUnrelated(database),
-    );
-    console.info('Summary responsiveness', {
-      ...sample,
-      opens: openStorage.mock.calls.length,
-    });
-    expect(screen.getByTestId('health-summary-card')).toBeVisible();
-    expect(screen.queryByText(summaryError)).toBeNull();
-    expect(openStorage).not.toHaveBeenCalled();
-    expect(f.synthesize).toHaveBeenCalledTimes(1);
-  } finally {
-    await view?.unmount();
-    original.dispose();
-    cold.dispose();
-    AppState.currentState = previous;
-    f.close();
-  }
-});

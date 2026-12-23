@@ -12,6 +12,7 @@ import {
 } from '../../storage/protectedReadEpoch';
 import { dailyReportLocalEligibility } from './dailyReportLocalEligibility';
 import { openDailyReportPresentationOwner } from './openDailyReportDatabase';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 /** Only reads the sources that can make the current day eligible. It must not
  * install schema, reset TEMP state or compete with the report's model preparation. */
@@ -25,7 +26,7 @@ export async function readDailyOverviewEligibility(input: {
   const { identity, signal } = input;
   const request = currentDailyReportContextRequest(
     input.now,
-    input.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    input.timeZone ?? deviceTimeZone(),
   );
   if (request.status !== 'ready' || signal.aborted) return;
   const result = createDailyReportCalendarWindow(request.request);

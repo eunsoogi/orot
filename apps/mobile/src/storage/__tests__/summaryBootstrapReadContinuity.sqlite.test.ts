@@ -38,7 +38,7 @@ test('a new Summary adapter on the prepared primary does not retire an enrolled 
   }
 });
 
-test('owner cache reinstalls a dropped guard before proceeding and normal deletion still revokes Summary', async () => {
+test('owner cache reinstalls a dropped guard before proceeding and normal deletion still closes Summary', async () => {
   const source = openSqliteTestDatabase(':memory:');
   const owner = guardedNativeDatabase(source.database);
   const facade = agentMemoryDatabaseFacade(owner);
@@ -79,11 +79,11 @@ test('owner cache reinstalls a dropped guard before proceeding and normal deleti
       ['fixture-summary', 'health_observation', 'summary-source'],
     );
     await records.delete('health_observation', 'summary-source');
-    const retained = await owner.execute(
-      'SELECT id FROM symptom_summary_runs WHERE id = ?',
+    const closed = await owner.execute(
+      'SELECT id FROM conversation_invalid_summaries WHERE id = ?',
       ['fixture-summary'],
     );
-    expect(retained.rows).toEqual([]);
+    expect(closed.rows).toHaveLength(1);
   } finally {
     source.close();
   }

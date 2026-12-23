@@ -20,13 +20,21 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
         selectedModel: String, dedicatedWire: Bool,
     ) throws {
         guard !accountID.isEmpty, !accountSubject.isEmpty, !selectedModel.isEmpty,
-              request.model == selectedModel, request.tools.isEmpty, request.toolChoice == nil,
+              request.model == selectedModel, dedicatedWire || request.tools.isEmpty, request.toolChoice == nil,
               request.publicWebQuery == nil, request.transportScope == nil
         else { throw ChatGPTResponsesError.invalidRequest }
 
         var system = 0
         var users = 0
-        for message in request.messages {
+        let exchange = Array(request.messages.dropFirst(4))
+        if !exchange.isEmpty {
+            guard dedicatedWire, exchange.count == 2,
+                  case let .functionCall(id, name, _) = exchange[0],
+                  name == "local-saved-recording-transcript", request.tools.contains(where: { $0.name == name }),
+                  case let .functionCallOutput(link, _) = exchange[1], link == id
+            else { throw ChatGPTResponsesError.invalidRequest }
+        }
+        for message in request.messages.prefix(4) {
             switch message {
             case let .system(text) where !text.isEmpty && users == 0: system += 1
             case let .user(text) where !text.isEmpty: users += 1
@@ -48,6 +56,8 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
         let transcript: String
         let citations: String
         let schema: String
+        var tools: [ChatGPTResponsesToolDefinition] = []
+        var exchange: [ChatGPTResponsesMessage] = []
     }
 
     convenience init(wire: Wire, accountID: String, accountSubject: String, selectedModel: String) throws {
@@ -57,7 +67,7 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
         try self.init(
             request: .init(model: selectedModel, messages: [
                 .system(wire.instruction), .user(wire.transcript), .user(wire.citations), .user(wire.schema),
-            ]),
+            ] + wire.exchange, tools: wire.tools),
             accountID: accountID, accountSubject: accountSubject, selectedModel: selectedModel,
             dedicatedWire: true,
         )
@@ -68,7 +78,10 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
     /// between the native approved page and the suspended HTTP task. This does
     /// not establish where the original role bytes came from or grant consent.
     func requireExactPreparedBody(_ encoded: Data?) throws {
-        let fields: Set = ["model", "input", "include", "store", "stream", "instructions"]
+        var fields: Set = ["model", "input", "include", "store", "stream", "instructions"]
+        if !request.tools.isEmpty {
+            fields.formUnion(["tools", "parallel_tool_calls"])
+        }
         guard let encoded,
               let body = try? JSONSerialization.jsonObject(with: encoded) as? [String: Any],
               Set(body.keys) == fields,
@@ -80,19 +93,46 @@ final class ProtectedEncounterTranscriptPage: @unchecked Sendable {
               Self.isBoolean(body["stream"], expected: true),
               let instructions = body["instructions"] as? String,
               let input = body["input"] as? [[String: Any]],
-              input.count == request.messages.count - 1
-        else { throw ChatGPTResponsesError.invalidRequest }
-
-        guard let first = request.messages.first, case let .system(expected) = first,
+              input.count == request.messages.count - 1,
+              let first = request.messages.first, case let .system(expected) = first,
               instructions.utf8.elementsEqual(expected.utf8)
         else { throw ChatGPTResponsesError.invalidRequest }
+        if !request.tools.isEmpty {
+            let expected = try request.tools.map { tool -> [String: Any] in
+                var definition: [String: Any] = try ["name": tool.name, "type": "function", "strict": false,
+                                                     "parameters": JSONSerialization.jsonObject(with: Data(tool.parametersJSON.utf8))]
+                definition["description"] = tool.description
+                return definition
+            }
+            guard Self.isBoolean(body["parallel_tool_calls"], expected: false),
+                  let tools = body["tools"] as? [[String: Any]],
+                  try JSONSerialization.data(withJSONObject: tools, options: .sortedKeys) == JSONSerialization.data(withJSONObject: expected, options: .sortedKeys)
+            else { throw ChatGPTResponsesError.invalidRequest }
+        }
         for (actual, message) in zip(input, request.messages.dropFirst()) {
+            switch message {
+            case let .functionCall(id, name, arguments):
+                guard Self.exactFields(actual, ["type": "function_call", "call_id": id, "name": name, "arguments": arguments])
+                else { throw ChatGPTResponsesError.invalidRequest }
+                continue
+            case let .functionCallOutput(id, output):
+                guard Self.exactFields(actual, ["type": "function_call_output", "call_id": id, "output": output])
+                else { throw ChatGPTResponsesError.invalidRequest }
+                continue
+            default: break
+            }
             guard Set(actual.keys) == ["role", "content"],
                   actual["role"] as? String == "user",
                   case let .user(expected) = message,
                   let actualText = actual["content"] as? String,
                   actualText.utf8.elementsEqual(expected.utf8)
             else { throw ChatGPTResponsesError.invalidRequest }
+        }
+    }
+
+    private static func exactFields(_ actual: [String: Any], _ fields: [String: String]) -> Bool {
+        actual.count == fields.count && fields.allSatisfy { key, value in
+            (actual[key] as? String)?.utf8.elementsEqual(value.utf8) == true
         }
     }
 

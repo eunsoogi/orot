@@ -11,7 +11,7 @@ import {
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
-const localRead = 'visit-question-personal-record-search';
+const localRead = 'local-personal-records';
 const hint = 'The previous tool call failed before any data was read.';
 type Mode =
   | 'recovered'

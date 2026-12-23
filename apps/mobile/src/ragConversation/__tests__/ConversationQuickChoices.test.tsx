@@ -7,8 +7,7 @@ import {
 import { ConversationScreen } from '../ConversationScreen';
 
 /** These fixtures prove transcript ordering and action wiring, not native geometry. */
-test('keeps four guarded choices above new answers without report-selection prose', async () => {
-  const summary = jest.fn();
+test('keeps three guarded choices above new answers without report-selection prose', async () => {
   const report = jest.fn();
   await render(
     <ConversationScreen
@@ -18,7 +17,6 @@ test('keeps four guarded choices above new answers without report-selection pros
       retainedActions={{
         possibilities: jest.fn(),
         visitQuestions: jest.fn(),
-        healthSummary: summary,
       }}
       onSend={async () => ({
         status: 'answer',
@@ -28,7 +26,7 @@ test('keeps four guarded choices above new answers without report-selection pros
     />,
   );
   const choices = screen.getByTestId('conversation-quick-choices');
-  expect(within(choices).getAllByRole('button')).toHaveLength(4);
+  expect(within(choices).getAllByRole('button')).toHaveLength(3);
   expect(choices).toHaveStyle({ gap: 12, paddingVertical: 20 });
   expect(screen.queryByText('이전 대화')).toBeNull();
   const divider = screen.getByTestId('conversation-choices-divider');

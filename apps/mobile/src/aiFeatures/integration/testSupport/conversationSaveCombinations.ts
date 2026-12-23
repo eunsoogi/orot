@@ -87,7 +87,6 @@ const entry = (
 const entries = [
   entry('conversation'),
   entry('daily-report'),
-  entry('health-summary'),
   entry('possibilities'),
   entry('medical-literature'),
   entry('visit-questions'),

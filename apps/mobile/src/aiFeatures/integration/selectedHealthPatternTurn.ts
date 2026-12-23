@@ -13,6 +13,8 @@ import type {
   SelectedHealthPatternOutcome,
 } from './selectedHealthPatternService';
 import { createLinkedAbortController } from './linkedAbortController';
+import { allowReportConversationLease } from '../../ragConversation/reportConversationSender';
+import { providerFailureKind } from '../../ragConversation/outcome';
 import type { Question, PatternResult } from './selectedHealthPatternTypes';
 
 type Input = {
@@ -64,7 +66,8 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
               outcome.status === 'denied'
                 ? 'consent_required'
                 : outcome.status === 'model-unavailable'
-                  ? 'provider_unavailable'
+                  ? (providerFailureKind(outcome.providerErrorCode) ??
+                    'provider_unavailable')
                   : outcome.status === 'cancelled'
                     ? 'cancelled'
                     : 'retrieval_failed',
@@ -120,23 +123,25 @@ export function sendSelectedHealthPatternChoice(
   return store.sendQuickPrompt(
     sessionId,
     input.question.question,
-    async (question, history, sessionSignal, observer) => {
-      if (!sessionSignal || sessionSignal.aborted || !isCurrent())
-        return cancelled;
-      const linked = createLinkedAbortController(routeSignal);
-      const abort = () => linked.controller.abort();
-      sessionSignal.addEventListener('abort', abort, { once: true });
-      try {
-        return await send(
-          question,
-          history,
-          linked.controller.signal,
-          observer,
-        );
-      } finally {
-        sessionSignal.removeEventListener('abort', abort);
-        linked.dispose();
-      }
-    },
+    allowReportConversationLease(
+      async (question, history, sessionSignal, observer) => {
+        if (!sessionSignal || sessionSignal.aborted || !isCurrent())
+          return cancelled;
+        const linked = createLinkedAbortController(routeSignal);
+        const abort = () => linked.controller.abort();
+        sessionSignal.addEventListener('abort', abort, { once: true });
+        try {
+          return await send(
+            question,
+            history,
+            linked.controller.signal,
+            observer,
+          );
+        } finally {
+          sessionSignal.removeEventListener('abort', abort);
+          linked.dispose();
+        }
+      },
+    ),
   );
 }

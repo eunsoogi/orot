@@ -6,19 +6,18 @@ import {
   type LanguageModelRequest,
   type LanguageModelResponse,
   type LanguageModelStreamEvent,
-  type ProviderError,
   type ProviderResult,
 } from '@orot/model-runtime';
 import type {
   AppleFoundationModelsNativeBridge,
   AppleGenerationOptions,
   AppleModelAvailability,
-  AppleNativeStreamPacket,
 } from './types';
 import {
   abortError,
   isAbortError,
-  nativeFailure,
+  nativeBridgeFailure,
+  nativeStreamPacket,
   appleAvailabilityFailure,
   analysisArguments,
   validateRequest,
@@ -72,7 +71,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     try {
       availability = await this.native.getAvailability();
     } catch (error) {
-      return providerFailure(nativeFailure(error));
+      return providerFailure(nativeBridgeFailure(error));
     }
     const failure = appleAvailabilityFailure(availability, options.analysisContextWindow);
     if (failure) return providerFailure(failure);
@@ -94,7 +93,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     try {
       availability = await this.native.getAvailability();
     } catch (error) {
-      yield providerFailure(nativeFailure(error));
+      yield providerFailure(nativeBridgeFailure(error));
       return;
     }
     const failure = appleAvailabilityFailure(availability, options.analysisContextWindow);
@@ -118,9 +117,11 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     try {
       finishTools = this.toolLifetime.begin(request, options.signal);
       const watch = options.watchLookupAnswer && this.capabilities.lookupAnswerWatchdog;
+      // Only the local model starts a fresh session for a watched reply.
+      const fresh = watch && this.capabilities.processing === 'on-device';
       const args: [number?, 'fresh'?, (() => void)?] =
         this.capabilities.orderedStructuredStream || watch
-          ? [options.analysisContextWindow, watch ? 'fresh' : undefined, cancel]
+          ? [options.analysisContextWindow, fresh ? 'fresh' : undefined, cancel]
           : analysisArguments(options);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
@@ -130,12 +131,13 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         yield refusedAppleHandoff();
         return;
       }
-      const packets = watch
-        ? lookupAnswerStream(started.value, cancel, options.signal)
-        : started.value;
+      const packets = watch ? lookupAnswerStream(started.value, cancel, options) : started.value;
       for await (const packet of packets) {
         if (options.signal?.aborted) throw abortError();
-        const result = this.streamPacket(packet);
+        const result = nativeStreamPacket(
+          packet,
+          this.id === APPLE_PROVIDER_ID ? options.analysisContextWindow : undefined,
+        );
         if (result.text !== undefined) {
           const update = textUpdate(text, result.text);
           text = result.text;
@@ -173,7 +175,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       }
     } catch (error) {
       if (options.signal?.aborted) throw abortError();
-      yield providerFailure(nativeFailure(error));
+      yield providerFailure(nativeBridgeFailure(error));
     } finally {
       finishTools?.();
       options.signal?.removeEventListener('abort', cancel);
@@ -219,29 +221,16 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       return providerSuccess(response);
     } catch (error) {
       if (cancelled || signal?.aborted || isAbortError(error)) throw abortError();
-      return providerFailure(nativeFailure(error));
+      return providerFailure(
+        nativeBridgeFailure(
+          error,
+          this.id === APPLE_PROVIDER_ID ? options.analysisContextWindow : undefined,
+        ),
+      );
     } finally {
       finishTools?.();
       if (cancelListener) signal?.removeEventListener('abort', cancelListener);
     }
-  }
-  private streamPacket(packet: AppleNativeStreamPacket): {
-    readonly text?: string;
-    readonly response?: LanguageModelResponse;
-    readonly failure?: ProviderError;
-  } {
-    if (packet.type === 'snapshot') return { text: packet.text };
-    if (packet.type === 'completed') return { response: packet.response };
-    if (packet.type === 'cancelled') {
-      return {
-        failure: {
-          code: 'internal_error',
-          message: 'Apple Foundation Models cancelled the stream.',
-          retryable: false,
-        },
-      };
-    }
-    return { failure: nativeFailure(packet) };
   }
   private nextRequestId(): string {
     requestSequence += 1;

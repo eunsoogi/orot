@@ -9,7 +9,7 @@ import type {
 import type { LocalE5RagService } from '../rag/localE5RagService';
 import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadEpoch';
 import { removedDerivedResults } from '../healthkit/removedDerivedResults';
-import { RecordIdSchema } from '@orot/domain';
+import { RecordIdSchema, type SourceRecord } from '@orot/domain';
 import { createLocalE5RagService } from '../rag/localE5RagService';
 import {
   openLocalAgentMemoryDatabase,
@@ -51,6 +51,7 @@ export async function removeLocalSourceWithMemory(
   memory: AgentMemoryService,
   timingProbe?: RecordingDeletionTimingProbe,
   expectedRepository?: RecordRepository,
+  verifySource?: (source: SourceRecord) => void,
 ): Promise<SourceMemoryDeletionResult> {
   beginRecordingDeletionTiming(timingProbe, 'derived-data-cleanup');
   const observeMemoryStage: NonNullable<
@@ -118,6 +119,12 @@ export async function removeLocalSourceWithMemory(
     // The staged deletion must never move to a replacement repository.
     if (expectedRepository && repository !== expectedRepository)
       throw new Error('The recording repository changed before deletion.');
+    if (verifySource) {
+      // Verify the exact row witness before phase-one memory removal touches anything.
+      const current = await repository.sourceRecords.get(normalizedSourceId);
+      if (!current) throw new Error('The source record is unavailable.');
+      verifySource(current);
+    }
     const rag = deletionRag(database);
     await withRecordingDeletionTiming(timingProbe, 'deletion-rag-prepare', () =>
       rag.prepare(),
@@ -163,6 +170,7 @@ export async function removeLocalSourceWithMemory(
                     physical = removedDerivedResults(tx, 'exact');
                     return physical.beforeWrite();
                   },
+                  ...(verifySource && { verifySource }),
                   after: async (_tx, references) => {
                     physicalSourceIds = new Set([
                       normalizedSourceId,

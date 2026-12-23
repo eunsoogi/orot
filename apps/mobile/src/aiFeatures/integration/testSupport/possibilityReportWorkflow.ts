@@ -6,7 +6,9 @@ import type {
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { window } from './healthContextPersistenceFixture';
 
-function requestEvidence(
+/** The citable evidence alias in a synthetic model request. Defaults accept
+ * one allowed citation or the first health context record. */
+export function requestEvidence(
   messages: LanguageModelRequest['messages'],
   { embedded = false, allowMultiple = false } = {},
 ) {

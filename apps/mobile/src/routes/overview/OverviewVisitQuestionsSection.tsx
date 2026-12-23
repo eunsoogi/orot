@@ -8,6 +8,7 @@ import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { useOverviewArtifactReceipt } from './overviewArtifactReceipt';
 import { overviewArtifactStyles } from './overviewArtifactStyles';
+import type { OverviewVisitFailure } from './useOverviewVisitAction';
 import type { OverviewWidgetBlockedState } from './overviewWidgetBlocked';
 
 const testID = 'overview-artifact-visit-questions';
@@ -21,6 +22,7 @@ export function OverviewVisitQuestionsSection({
   blocked,
   actionBusy,
   generationFailed = false,
+  generationFailure,
   generationNoEvidence,
   generationNoSupportedTopic = false,
   onCreate,
@@ -32,6 +34,8 @@ export function OverviewVisitQuestionsSection({
   readonly blocked?: OverviewWidgetBlockedState;
   readonly actionBusy: boolean;
   readonly generationFailed?: boolean;
+  /** Why the last creation failed, when the card can name it. */
+  readonly generationFailure?: OverviewVisitFailure;
   readonly generationNoEvidence?: 'generic' | 'recent_local_health';
   readonly generationNoSupportedTopic?: boolean;
   readonly onCreate: () => void;
@@ -40,7 +44,11 @@ export function OverviewVisitQuestionsSection({
   useOverviewArtifactReceipt('visit-questions', content ? 'settled' : status);
   const statusMessage =
     !actionBusy && generationFailed
-      ? 'overview.artifact.error'
+      ? generationFailure === 'answer_unverified'
+        ? 'overview.widget.visit.answerUnverified'
+        : generationFailure === 'records_unread'
+          ? 'overview.widget.visit.recordsUnread'
+          : 'overview.artifact.error'
       : !actionBusy && generationNoSupportedTopic
         ? 'overview.widget.visit.noSupportedTopic'
         : !actionBusy && generationNoEvidence

@@ -48,7 +48,8 @@ test('a report entry presents the task in conversation without starting inferenc
 test.each([
   ['entry', 'conversation'],
   ['conversation-follow-up', 'conversation'],
-  ['health-summary', 'health-summary'],
+  // A retired Health Record Summary route opens an ordinary Conversation.
+  ['health-summary', 'conversation'],
   ['disease-hypotheses', 'possibilities'],
   ['visit-questions', 'visit-questions'],
   ['external-evidence', 'medical-literature'],

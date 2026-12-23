@@ -1,6 +1,5 @@
 import { AppState } from 'react-native';
 import type { ConversationSender } from '../../ragConversation/conversationSessionTypes';
-import { releaseFailedReportEntry } from '../../ragConversation/attemptedPossibilityEntry';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import {
   conversationEntryForSession,
@@ -32,21 +31,22 @@ test.each(['active', 'background'] as const)(
     };
     const store = {
       getSnapshot: () => ({ activeId: 1, sessions: [session] }),
+      photoDrafts: { get: () => ({ status: 'empty' }) },
       selectionEpoch: () => 0,
       setEntryPrompt: jest.fn(),
       sendOwnedPrompt: (
         _id: number,
-        text: string,
+        { spokenQuestion }: { spokenQuestion: string },
         sender: ConversationSender,
       ) => ({
         cancel: jest.fn(),
-        completion: sender(text, [], signal.signal).then(() => ({
+        completion: sender(spokenQuestion, [], signal.signal).then(() => ({
           status: 'completed',
           answer: 'ordinary',
         })),
       }),
     } as unknown as ConversationSessions;
-    const entry = { intent: 'health-summary' as const, entryKey: 'report' };
+    const entry = { intent: 'possibilities' as const, entryKey: 'report' };
     setConversationEntryForSession(store, 1, entry);
     await entryIntentSender(
       store,
@@ -54,7 +54,7 @@ test.each(['active', 'background'] as const)(
       async () => ({ status: 'failure', kind: 'retrieval_failed' }),
       'composer',
     )(draft, []);
-    expect(releaseFailedReportEntry(store, 1)).toBe(false);
+    // The failed report entry stays held until a voice turn releases it.
     expect(conversationEntryForSession(store, 1)).toBe(entry);
     let observer: RagConversationObserver | undefined;
     const onSend = jest.fn<
