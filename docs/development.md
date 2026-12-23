@@ -414,7 +414,7 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 
 `Unit Test`는 모바일 테스트 전체를 다섯 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.
 
-- **자격 기록**: `scripts/ci/mobile-selection-qualification.json`에 완료된 비교 200회 이상, 놓친 실패 0건, 수집 비용 2배 이하와 보고서 링크가 있어야 합니다. 현재 이 파일은 없으므로 항상 전체를 실행합니다. 비교마다 남는 `selectorVersion`이 [현재 선택기](../scripts/ci/mobile-selector-version.mjs)와 같아야 셉니다. 선택기 파일이 바뀌면 0회부터 다시 셉니다.
+- **자격 기록**: `scripts/ci/mobile-selection-qualification.json`에 완료된 비교 200회 이상, 놓친 실패 0건, 수집 비용 2배 이하와 보고서 링크가 있어야 합니다. 수집 비용은 다섯 작업이 모두 성공한 실행으로만 계산합니다. 현재 이 파일은 없으므로 항상 전체를 실행합니다. 비교마다 남는 `selectorVersion`이 [현재 선택기](../scripts/ci/mobile-selector-version.mjs)와 같아야 셉니다. 선택기 파일이 바뀌면 0회부터 다시 셉니다.
 - **재사용**: 같은 PR의 24시간 안에 성공한 실행에서 통과했고 전체 입력이 같은 테스트만 다시 실행하지 않습니다. 선택과 별도로, 같은 `reuseVersion`으로 재사용을 실제로 제안한 비교 200회가 필요합니다.
 - **전체 실행**: fork, 기본 브랜치가 아닌 base, 실행 전체의 재시도, 비교나 지도가 없거나 오래된 경우, 지도가 설명하지 못하는 변경은 전체를 실행합니다. 변경 경로는 다른 workflow와 [공유하는 비교](code-quality.md#비교-결과-공유)로 확인합니다. 설정, 잠금 파일, 공용 준비 코드, fixture, 소스의 추가·삭제·이름 변경이 여기에 속합니다.
 - **항상 실행**: 새 테스트, 바뀐 테스트, 파일을 직접 읽는 테스트와 지도에 실행 기록이 없는 테스트는 재사용하거나 건너뛰지 않습니다.

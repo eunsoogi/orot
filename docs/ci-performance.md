@@ -96,32 +96,49 @@ The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparis
 
 ## Mobile shard workers and transform cache (#4468)
 
-The three mobile shards now start pull requests from saved transformed code. More workers and duration-balanced shards were measured and rejected. The adopted cache shortens the slowest shard by 0.7 minutes (0.4 to 1.1 per round), which misses the 2 minute target.
+The mobile unit tests now run in five shards instead of three, and pull requests start from saved transformed code. The slowest shard job took a median of 12.8 minutes before. The first pull request run with five shards took 8.3. More workers and duration-balanced shards were measured again with five shards and rejected.
 
-**Baseline.** In 61 successful pull request runs from 2026-12-22T17:22Z to 2026-12-23T04:52Z, the slowest shard job had a median of 12.8 minutes and a p90 of 13.9. Its test step had a median of 12.3 minutes. Setup used about 25 seconds.
+**Baseline.** In 61 successful pull request runs with three shards from 2026-12-22T17:22Z to 2026-12-23T04:52Z, the slowest shard job had a median of 12.8 minutes and a p90 of 13.9. Its test step had a median of 12.3 minutes. Setup used about 25 seconds.
 
-**Method.** `ubuntu-24.04` assigned seven CPU models. Shard 1 took 489 to 765 seconds with unchanged settings, so runs on different machines cannot show a gain of one minute. Each comparison ran the complete shard before and after on one virtual machine, reversed the order between rounds and dropped the file cache before each run. Times below are test steps without setup. A round is one run of all three shards.
+**Method.** `ubuntu-24.04` assigns different CPU models, and unchanged settings take 25 to 43 minutes for the whole suite on one machine. Each virtual machine therefore ran its complete shard once with every option. The order changed between rounds, and the file cache was dropped before each run. Times below are test steps without setup. A round is one run of all shards, and every round ran each of the 4,306 suites exactly once.
 
-| Option | Same machine, ratio to unchanged | Slowest shard, unchanged to option | Decision |
+### Five shards
+
+Three rounds in run [51301469372](https://github.com/eunsoogi/orot/actions/runs/51301469372), with 15 machines and 70 shard runs including the ones that filled the caches. All of them passed.
+
+| Option | Same machine, ratio | Slowest shard per round | Decision |
 | --- | --- | --- | --- |
-| Transform cache of shard 1 for all shards | median 0.951 (0.898 to 0.982, 6 pairs) | 12.8 to 11.9 min, 2 rounds | Replaced by one cache per shard |
-| `maxWorkers: '100%'` | median 0.911 (0.889 to 0.945, 6 pairs) | 12.8 to 11.8 min, 2 rounds | Rejected |
-| Shared cache and 100% | median 0.853 (0.819 to 0.881, 6 pairs) | 12.8 to 10.8 min, 2 rounds | Rejected |
-| Shared cache, 100% and recorded durations | median 0.866 (0.812 to 0.929, 9 pairs) | 12.2 to 10.8 min, 3 rounds | Rejected |
-| Cache per shard and 100% | median 0.839 (0.804 to 0.856, 12 pairs) | 12.0 to 10.1 min, 4 rounds | Rejected |
-| **Cache per shard, 75% workers** | median 0.929 (0.879 to 0.973, 9 pairs) | 9.4 to 8.7 min, 3 rounds | **Adopted** |
+| Five shards, nothing else | reference | 6.7, 8.4, 6.7 min | **Adopted** |
+| **Transform cache per shard** | 0.889 of unchanged (0.860 to 0.931), faster 15 of 15 | 6.0, 7.6, 6.0 min | **Adopted** |
+| Cache and `maxWorkers: '100%'` | 0.914 of cache alone (0.869 to 0.931), faster 15 of 15 | 5.5, 7.0, 5.5 min | Rejected |
+| Cache and recorded durations | slowest shard 1.06, 0.94 and 1.01 of cache alone | 6.3, 7.2, 6.0 min | Rejected |
 
-Runs: [51254261996](https://github.com/eunsoogi/orot/actions/runs/51254261996) for the first three rows, [51265037272](https://github.com/eunsoogi/orot/actions/runs/51265037272) for recorded durations, [51275329950](https://github.com/eunsoogi/orot/actions/runs/51275329950) for a cache per shard with 100% workers and [51284933725](https://github.com/eunsoogi/orot/actions/runs/51284933725) for the adopted option.
+**Five instead of three.** Calculated for the same 15 machines and unchanged settings, the slowest test step falls from a median of 12.2 to 8.0 minutes and a p90 of 14.1 to 8.9. In the first pull request run, [51301469255](https://github.com/eunsoogi/orot/actions/runs/51301469255), the slowest shard job took 8.3 minutes. The five jobs used 32.0 runner minutes together, against 31.3 for the medians of the three earlier jobs. Each full run occupies two more runners at the same time.
 
-**Workers.** With every core in use, `screenReadCommitLock.sqlite.test.ts` failed in one of 46 shard runs. The case that requires a save within 120 ms failed, and two later cases reached the 15 second limit. The log did not keep the first assertion message, so contention is the likely cause, not a proven one. The test did not fail in 300 earlier shard runs at 75%, 13 of which failed for other tests. Such a failure blocks a pull request until a rerun, so one core stays free. The option can be measured again once such tests no longer depend on a free core.
+**Workers.** With every core in use, `screenReadCommitLock.sqlite.test.ts` failed in one of 46 earlier shard runs. The case that requires a save within 120 ms failed, and two later cases reached the 15 second limit. The log did not keep the first assertion message, so contention is the likely cause, not a proven one. The test did not fail in 300 earlier shard runs at 75%, 13 of which failed for other tests. It also passed in all three rounds with five shards, but three rounds cannot rule out so rare a failure. Such a failure blocks a pull request until a rerun, so one core stays free for a gain of 0.4 to 0.6 minutes. The option can be measured again once such tests no longer depend on a free core.
 
-**Recorded durations.** Assigning files by the times of an earlier run brought the longest shard from 1.10 to 1.01 times the mean on equal machines. File size was no better than the path hash when the file list changed (median 1.047 for both in 300 trials). The balance did not shorten the wait, because the slowest machine decides it. Removing the whole imbalance from the 61 baseline runs changes their slowest test step from a median of 12.30 to 12.36 minutes and a p90 of 13.40 to 13.24. In two of the three measured rounds the slow machine received a shard that balancing had made longer. Jest's own path split therefore stays, and no duration record has to be kept.
+**Recorded durations.** Assigning files by the times of an earlier run ended later than Jest's own path split in two of three rounds. Over every combination of the measured machines, the slowest shard changes from a median of 7.20 to 7.15 minutes. The speed of the machines decides the wait more than the split. Jest's path split therefore stays, and no duration record has to be kept.
 
-**Cache.** One shard's entry is about 46 MB compressed (167 MB on disk, 14,400 files). Restoring took 2 to 3 seconds and saving 2 seconds. The daily `main` run saves three entries, about 140 MB a day. The repository already held 10.6 to 10.9 GB, mostly iOS compile caches of about 360 MB each, so one day of entries equals 0.4 of such a cache. GitHub evicts the least recently used entries first. Pull requests never save an entry.
+**Cache.** One shard's entry is about 41 MB compressed. Restoring took at most 3 seconds and saving about 2. The daily `main` run saves five entries, about 205 MB a day. The repository already held 10.6 to 10.9 GB, mostly iOS compile caches of about 360 MB each. GitHub evicts the least recently used entries first. Pull requests never save an entry.
 
 A change of the lockfile, a patch or the Jest and Babel setup starts a new key. Such inputs changed on eight days between 2026-12-09 and 2026-12-23, and pull requests run without saved code until the next daily run. A policy test cuts and corrupts every saved file and proves that Jest transforms it again.
 
+**Selected runs.** One job replaces the shards only when it holds at most one shard's share of the suite, so that limit is now a fifth instead of a third. The [collection cost](development.md#선택된-모바일-테스트) of a qualification record counts only runs with exactly five successful shards, because shards of another size do not compare.
+
 **Limits.** The benchmark restored code from the same commit. Later pull requests also transform the files that changed since the last daily run. The first saved entries appear after the first daily or manual `main` run.
+
+### Earlier measurements with three shards
+
+| Option | Same machine, ratio to unchanged | Slowest shard, unchanged to option |
+| --- | --- | --- |
+| Transform cache of shard 1 for all shards | median 0.951 (0.898 to 0.982, 6 pairs) | 12.8 to 11.9 min, 2 rounds |
+| `maxWorkers: '100%'` | median 0.911 (0.889 to 0.945, 6 pairs) | 12.8 to 11.8 min, 2 rounds |
+| Shared cache and 100% | median 0.853 (0.819 to 0.881, 6 pairs) | 12.8 to 10.8 min, 2 rounds |
+| Shared cache, 100% and recorded durations | median 0.866 (0.812 to 0.929, 9 pairs) | 12.2 to 10.8 min, 3 rounds |
+| Cache per shard and 100% | median 0.839 (0.804 to 0.856, 12 pairs) | 12.0 to 10.1 min, 4 rounds |
+| Cache per shard, 75% workers | median 0.929 (0.879 to 0.973, 9 pairs) | 9.4 to 8.7 min, 3 rounds |
+
+Runs: [51254261996](https://github.com/eunsoogi/orot/actions/runs/51254261996) for the first three rows, [51265037272](https://github.com/eunsoogi/orot/actions/runs/51265037272) for recorded durations, [51275329950](https://github.com/eunsoogi/orot/actions/runs/51275329950) for a cache per shard with 100% workers and [51284933725](https://github.com/eunsoogi/orot/actions/runs/51284933725) for the last row. No option reached 2 minutes with three shards at 75% workers, which is why the number of shards changed.
 
 ## Paged-list visibility failure after successful producer builds
 
