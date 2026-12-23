@@ -21,9 +21,10 @@ final class LiveCanonicalContextV3Transport {
     private let sourceTicketCurrent: (Request, String) -> Bool
     private let authority = LiveNativeResultDispatchAuthority()
     private var acknowledged: Owner?
-    private var pending: (request: Request, ticket: Ticket)?
+    private(set) var pending: (request: Request, ticket: Ticket)?
     private var used = false, settling = false
-    private var wireAcknowledged = false
+    private let receipt = LiveSerialReceipt()
+    let interruptedSaves = LiveInterruptedSaves()
     private var bridgeDelivery: ((String?) -> Void)?
     private weak var bridgePins: LiveCommonV3SourcePins?
     private var retired = false
@@ -168,7 +169,7 @@ final class LiveCanonicalContextV3Transport {
             mayDisclose: { [weak self] in self?.bridgeTicket($0, $1) != nil },
             dispatchTicket: { [weak self] in self?.bridgeTicket($0, $1) },
             retireDispatch: { [weak self] in
-                if self?.wireAcknowledged == false, let challenge = self?.pending?.ticket.challenge {
+                if self?.receipt.isConfirmed == false, let challenge = self?.pending?.ticket.challenge {
                     pins.retire(call: self?.call ?? "", challenge: challenge)
                     emit("VoiceRealtimeCommonToolCancelled", ["callId": self?.call ?? "", "challengeId": challenge])
                 }
@@ -176,6 +177,7 @@ final class LiveCanonicalContextV3Transport {
             },
             supersedeUnsentRound: { [weak self] request in
                 guard let self, let challenge = pending?.ticket.challenge, supersedeUnsentRound(request) else { return false }
+                interruptedSaves.cancel(request, challenge: challenge)
                 emit("VoiceRealtimeCommonToolCancelled", ["callId": call, "challengeId": challenge])
                 return true
             },
@@ -191,9 +193,10 @@ final class LiveCanonicalContextV3Transport {
                 },
                 stale: ledger.stale, allowsFreshSpeech: { [weak self] in self?.canAdvance(empty: $0) == true },
                 rememberFunction: ledger.rememberFunction, acknowledgeBatch: { [weak self] requests in
-                    guard let self, pending == nil, !wireAcknowledged, requests.count > 1, requests.allSatisfy(isCurrentRequest) else { return }
-                    wireAcknowledged = true
+                    guard let self, pending == nil, !receipt.isConfirmed, !requests.isEmpty, requests.allSatisfy(isCurrentRequest) else { return }
+                    receipt.isConfirmed = true
                 },
+                receipt: receipt, interruptedSaves: interruptedSaves,
             ),
             commonCatalog: catalog,
         )
@@ -207,7 +210,7 @@ final class LiveCanonicalContextV3Transport {
         guard let exact, LiveCommonToolCatalog.validResult(pending.request.name, exact), bridgeTicket(pending.request, exact) != nil,
               pending.ticket.bind({ [weak self, weak pins = bridgePins] accepted in
                   if accepted, let self, self.pending?.ticket.challenge == challenge {
-                      wireAcknowledged = true
+                      receipt.isConfirmed = true
                   }
                   pins?.retire(call: callId, challenge: challenge)
                   completion(accepted)
@@ -217,15 +220,15 @@ final class LiveCanonicalContextV3Transport {
     }
 
     private func canAdvance(empty: Bool) -> Bool {
-        wireAcknowledged || (empty && !used && pending == nil)
+        receipt.isConfirmed || (empty && !used && pending == nil)
     }
 
     private func supersedeUnsentRound(_ request: Request) -> Bool {
-        // A live native delivery closure has not handed any result to the wire.
-        guard let old = pending, old.request == request, bridgeDelivery != nil, !settling,
+        // A result that is still queued has not left either; its ticket's retirement empties the queue.
+        guard let old = pending, old.request == request, !old.ticket.hasHandedFrame,
               isCurrentRequest(request), pending?.ticket === old.ticket else { return false }
         bridgeDelivery = nil
-        pending = nil; used = false
+        pending = nil; used = false; settling = false
         bridgePins?.retire(call: call, challenge: old.ticket.challenge)
         old.ticket.retire()
         return true
@@ -233,10 +236,8 @@ final class LiveCanonicalContextV3Transport {
 
     private func advance(empty: Bool) -> Bool {
         guard canAdvance(empty: empty) else { return false }
-        pending = nil
-        used = false
-        settling = false
-        wireAcknowledged = false
+        pending = nil; used = false; settling = false
+        receipt.isConfirmed = false
         return true
     }
 
