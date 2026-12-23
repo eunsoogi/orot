@@ -1,4 +1,3 @@
-import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -6,13 +5,13 @@ import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempSt
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
-import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { seedDensePatternObservations } from '../../../routes/overview/testSupport/seedDensePatternObservations';
 import { prepareReportDatabase } from '../testSupport/dailyReportFailureStageFixtures';
 import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { prepareSyntheticReportWire } from '../testSupport/anthropicReportSurfaceWire';
+import { unlockedForegroundApp } from '../testSupport/unlockedForegroundApp';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
@@ -68,15 +67,7 @@ test.each(['recommend', 'selected', 'sparse', 'denied', 'metadata'] as const)(
   'stock Pattern %s opens only selected-model metadata on a cold account',
   async mode => {
     const f = openFinalSaveSqlite(true);
-    const phase = AppState.currentState;
-    AppState.currentState = 'active';
-    const restore = installNativeModule('ConversationExecutionModule', {
-      protectedDataAvailable: async () => true,
-      encounterProtectedDataGeneration: async () =>
-        'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc',
-      addListener() {},
-      removeListeners() {},
-    });
+    const restore = unlockedForegroundApp();
     const controller = new AbortController();
     let sessions: ReturnType<typeof createConversationSessions> | undefined;
     try {
@@ -234,7 +225,6 @@ test.each(['recommend', 'selected', 'sparse', 'denied', 'metadata'] as const)(
       bindCanonicalEvidenceOwner(() => undefined);
       await providerSelectionStore.clear();
       restore();
-      AppState.currentState = phase;
       f.close();
     }
   },
