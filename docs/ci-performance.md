@@ -74,6 +74,7 @@ After, hosted runs of pull request #4493 on 2026-12-23. Time to the check runs f
 | `eaa4b221a` | [51332000835](https://github.com/eunsoogi/orot/actions/runs/51332000835) | Identical to a waiting compile | 0 | 28m39s | Took over the compile above and passed 27s after it finished |
 | `5f06906f3` | [51337613291](https://github.com/eunsoogi/orot/actions/runs/51337613291) | Changed | 1 | n/a | Cancelled 23s after the next push; its check failed |
 | `021f33998` | [51337711606](https://github.com/eunsoogi/orot/actions/runs/51337711606) | Changed | 1 | 14m33s | Compiled, waiting 7m30s for a Mac |
+| `cc21edc3f` | [51340712347](https://github.com/eunsoogi/orot/actions/runs/51340712347) | Identical to the finished compile above | 0 | 23s | Accepted commit `021f33998`, run 51337711606, attempt 1 |
 
 A takeover saves the second Mac request and the compile that the push would have cancelled, but its check still takes as long as the compile it waits for. It occupies one Linux runner meanwhile. These runs prove the behaviour, not a typical saving. Compare at least 40 later pull request commits before claiming a speedup.
 
