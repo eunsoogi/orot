@@ -2,6 +2,7 @@ export const capabilityScenarios = [
   'assistant-acceptance',
   'assistant-reply-acceptance',
   'reply-focus-native',
+  'page-action-places',
   'backup',
   'healthkit',
   'blood-pressure',

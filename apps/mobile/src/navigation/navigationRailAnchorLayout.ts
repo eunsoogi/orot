@@ -4,17 +4,18 @@ import {
   type RightNavigationRootLayout,
 } from './navigationRootLayout';
 import { pageRailSpan } from './navigationPageActionLayout';
-
-interface RailAnchored {
-  readonly railAnchor?: 'default' | 'top' | 'bottom';
-}
+import {
+  pinnedActionIndex,
+  pinnedActionSlots,
+  type PlacedPageAction,
+} from './navigationPinnedAction';
 
 const step =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
 
 /** Top-anchored actions lead the flexible gap; default and bottom ones follow it. */
-export function splitRailAnchors<T extends RailAnchored>(
+export function splitRailAnchors<T extends PlacedPageAction>(
   actions: readonly T[],
 ) {
   return {
@@ -59,8 +60,9 @@ function railAnchorTop(
 
 /**
  * Opens a non-root right-rail page dock from below Back to the rail end when an action asks
- * for the top slot, so top and bottom anchors share one dock. Every other layout keeps the
- * legacy bottom-anchored allocation unchanged.
+ * for the top slot, so top and bottom anchors share one dock. A dock with Delete keeps this
+ * frame when some actions go into More, so the frame never depends on how many there are.
+ * Every other layout keeps the legacy bottom-anchored allocation unchanged.
  */
 export function navigationRailAnchorInsets({
   layout,
@@ -78,7 +80,7 @@ export function navigationRailAnchorInsets({
   hasRootTabs: boolean;
   hasContextualBack: boolean;
   contextualBackOnly?: boolean;
-  actions: readonly RailAnchored[];
+  actions: readonly PlacedPageAction[];
   legacy: { capacity: number; pageTopInset: number; pageBottomInset: number };
 }) {
   const fallback = {
@@ -116,8 +118,16 @@ export function navigationRailAnchorInsets({
       hasContextualBack,
       actionCount: actions.length,
     })
-  )
-    return fallback;
+  ) {
+    const room =
+      height - top - bottom - NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
+    const capacity = Math.max(legacy.capacity, Math.floor(room / step));
+    return pinnedActionIndex(actions) >= 0 &&
+      legacy.capacity < actions.length &&
+      capacity >= pinnedActionSlots(actions)
+      ? { split: true, capacity, railTopInset: top, railBottomInset: bottom }
+      : fallback;
+  }
   return {
     split: true,
     capacity: actions.length,

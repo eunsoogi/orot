@@ -250,6 +250,8 @@ node scripts/ci/ios-test-results.mjs duo build/ios-duo-launch.xcresult build/ios
 node scripts/ci/ios-test-simulator.mjs cleanup duo build/ios-duo-owner.json
 ```
 
+새 Duo Simulator는 접힌 상태로 켜지고, iOS 27.1 런타임은 XCUITest에서 접힘 각도를 읽거나 바꾸는 기능을 지원하지 않습니다. 펼친 화면이 필요한 `OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation`은 기본 Duo 인벤토리에 넣지 않고 단일 수락 진단으로 선택합니다. XCTest의 방향 지정은 무시되고 앱이 요청하는 회전도 UIKit이 거부하므로, 준비한 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 나오면 3분 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례는 녹음 상세와 식단 선택의 삭제가 동작 수·되돌리기·회전에도 같은 자리에 남는지 확인하며, 실제 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
+
 문서 사진 가져오기 검증은 기본 Duo 인벤토리와 별도로 단일 수락 진단으로 실행합니다. 새로 소유한 Duo Simulator에서 아래 실행을 선택하면 runner가 합성 사진을 소유 기기의 Photos 보관함에 추가하고, XCTest는 실제 Photos picker에서 사진을 선택합니다. 진단 결과를 확인한 뒤 소유 Simulator를 정리하세요.
 
 ```sh
