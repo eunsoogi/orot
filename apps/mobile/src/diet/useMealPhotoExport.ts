@@ -109,8 +109,17 @@ export function useMealPhotoExport(
       );
       if (interrupted.current || !isAdmitted()) return 'cancelled';
       const missing = plan.missing + result.missing;
-      if (missing > 0 && result.status === 'completed')
-        show({ message: t('diet.export.partlyMissing', { count: missing }) });
+      const left = [
+        plan.overLimit > 0
+          ? t('diet.export.firstExported', {
+              count: plan.items.length + plan.overLimit,
+              limit: plan.items.length,
+            })
+          : null,
+        missing > 0 ? t('diet.export.partlyMissing', { count: missing }) : null,
+      ].filter(Boolean);
+      if (left.length && result.status === 'completed')
+        show({ message: left.join('\n') });
       if (result.status === 'completed' && mounted.current && isAdmitted())
         onCompleted?.();
       return result.status;

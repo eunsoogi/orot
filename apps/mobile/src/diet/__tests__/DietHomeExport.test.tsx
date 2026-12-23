@@ -107,7 +107,7 @@ test('choosing meals exports their photos in time order and a finished share end
   expect(screen.getByTestId('diet-add')).toBeVisible();
 });
 
-test('individual selection stops at the 20-photo limit without a select-all card', async () => {
+test('meals past 20 photos can be chosen, and the export takes and names the first 20', async () => {
   const meals = [];
   for (const hour of ['00', '01', '02', '03', '04'])
     meals.push(
@@ -117,17 +117,31 @@ test('individual selection stops at the 20-photo limit without a select-all card
   await screen.findByTestId('diet-meals');
   await startSelection();
   expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
-  for (const meal of meals) await fireEvent.press(card(meal.mealId));
+  for (const meal of meals.slice(0, 4))
+    await fireEvent.press(card(meal.mealId));
   selected('식사 4개, 사진 20장 내보내기');
-  expect(card(meals[0]!.mealId)).toBeSelected();
-  expect(card(meals[3]!.mealId)).toBeSelected();
-  expect(card(meals[4]!.mealId)).not.toBeSelected();
-  expect(
-    screen.getByText('한 번에 사진 20장까지 내보낼 수 있어요.'),
-  ).toBeVisible();
+  expect(screen.queryByTestId('diet-notice')).toBeNull();
 
   await fireEvent.press(card(meals[4]!.mealId));
-  selected('식사 4개, 사진 20장 내보내기');
+  expect(card(meals[4]!.mealId)).toBeSelected();
+  selected('식사 5개, 사진 25장 중 앞의 20장 내보내기');
+  expect(
+    screen.getByText(
+      '한 번에 사진 20장까지 내보낼 수 있어요. 지금 내보내면 앞의 20장만 내보내요.',
+    ),
+  ).toBeVisible();
+
+  await fireEvent.press(screen.getByTestId('diet-export-execute'));
+  expect(
+    await screen.findByText(
+      '사진 25장 중 앞의 20장을 내보냈어요. 한 번에 20장까지 내보낼 수 있어요.',
+    ),
+  ).toBeVisible();
+  expect(
+    jest
+      .mocked(fixture.native.exportStampedPhotos)
+      .mock.calls[0]![0].map(item => item.id),
+  ).toEqual(meals.slice(0, 4).flatMap(meal => meal.photoIds));
 });
 
 test('the selection survives a date change and meals without files cannot be chosen', async () => {

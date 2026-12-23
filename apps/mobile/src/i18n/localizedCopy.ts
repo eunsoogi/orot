@@ -24,6 +24,7 @@ import { encounterReviewCopyKo } from './encounterReviewCopyKo';
 import { nutritionReferenceKo } from './nutritionReferenceKo';
 import { aiToolCatalogKo } from './aiToolCatalogKo';
 import { dietPhotoKo } from './dietPhotoKo';
+import { dietExportKo } from './dietExportKo';
 import { dietKo } from './dietKo';
 import { dietOnDeviceKo } from './dietOnDeviceKo';
 import { dietNutritionKo } from './dietNutritionKo';
@@ -65,6 +66,7 @@ export const localizedCopyKo = {
   'settings.processWitness.bridgeMissing': 'JS 연결 확인 안 됨',
   ...dietPhotoKo,
   ...dietKo,
+  ...dietExportKo,
   ...dietOnDeviceKo,
   ...overviewWidgetStatesKo,
 } as const;

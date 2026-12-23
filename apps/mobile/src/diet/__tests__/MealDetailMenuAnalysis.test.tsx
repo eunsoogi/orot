@@ -146,22 +146,29 @@ test.each([
   },
 );
 
-test('a found result shows once with the check request', async () => {
-  fixture.session.update({
-    menuResult: {
-      mealId,
-      trigger: 'registration',
-      added: 2,
-      overflow: 0,
-      photoCount: 1,
-      sentCount: 1,
-    },
-  });
-  await renderDetail();
-  expect(await screen.findByTestId('diet-menu-result')).toHaveTextContent(
-    /메뉴 2개/,
-  );
-});
+test.each([
+  [1, 1, /메뉴 2개/],
+  // A meal can hold more photos than one analysis sends.
+  [100, 3, /메뉴 2개.*사진 100장 중 앞의 3장으로 찾았어요\./su],
+])(
+  'a found result for %i photos shows once and names the %i it used',
+  async (photoCount, sentCount, text) => {
+    fixture.session.update({
+      menuResult: {
+        mealId,
+        trigger: 'registration',
+        added: 2,
+        overflow: 0,
+        photoCount,
+        sentCount,
+      },
+    });
+    await renderDetail();
+    expect(await screen.findByTestId('diet-menu-result')).toHaveTextContent(
+      text,
+    );
+  },
+);
 
 test('sign-in expiry offers the accounts screen', async () => {
   await withMenu(failed('auth'));

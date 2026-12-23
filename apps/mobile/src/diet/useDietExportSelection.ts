@@ -17,16 +17,15 @@ export const SELECTION_ANNOUNCE_DELAY_MS = 400;
 export interface MealCardSelection {
   readonly selected: boolean;
   readonly selectable: boolean;
-  /** Not selected, and its photos would pass the 20-photo limit. */
-  readonly limited: boolean;
   readonly reason?: string;
 }
 
 /**
  * 식단 목록 selection mode (SPEC 4.2, DESIGN_SPEC 5.1). Chosen meals keep their photos as they
  * were when chosen, so the selection survives date changes. Meals without usable photos and a
- * meal waiting for undo cannot be chosen; a meal that would pass 20 photos stays unchosen and
- * explains the limit. The mode lives in this screen's state, so leaving the tab ends it.
+ * meal waiting for undo cannot be chosen. Any number of photos can be chosen, because the same
+ * selection deletes meals; past 20 photos it explains that an export takes the first 20. The mode
+ * lives in this screen's state, so leaving the tab ends it.
  */
 export function useDietExportSelection({
   owner,
@@ -53,7 +52,7 @@ export function useDietExportSelection({
     setSession(value);
   };
   const choices = [...chosen.values()];
-  const photos = choices.reduce((sum, c) => sum + c.photoIds.length, 0);
+  const photos = photoTotal(chosen);
   const meals = chosen.size;
   useAnnouncedCount(active, meals, photos);
 
@@ -62,9 +61,14 @@ export function useDietExportSelection({
     stored.deletedAt === null &&
     stored.meal.id !== pendingUndoMealId &&
     choiceFor(stored).photoIds.length > 0;
-  const fits = (stored: StoredMeal, total: number) =>
-    total + choiceFor(stored).photoIds.length <= MEAL_EXPORT_PHOTO_LIMIT;
-  const announceLimit = () => {
+  /** Explains the limit once when the selection passes it, until it is back within it. */
+  const followLimit = (total: number) => {
+    if (total <= MEAL_EXPORT_PHOTO_LIMIT) {
+      if (limitShown.current) onNotice(null);
+      limitShown.current = false;
+      return;
+    }
+    if (limitShown.current) return;
     const message = t('diet.export.limit', { limit: MEAL_EXPORT_PHOTO_LIMIT });
     onNotice({ message });
     limitShown.current = true;
@@ -73,7 +77,7 @@ export function useDietExportSelection({
 
   const start = (stored?: StoredMeal) => {
     if (latest.current?.owner === owner) return false;
-    if (stored && (!selectable(stored) || !fits(stored, 0))) return false;
+    if (stored && !selectable(stored)) return false;
     const choice = stored && choiceFor(stored);
     limitShown.current = false;
     // The first row and the mode publish in one owner-bound state change.
@@ -89,6 +93,7 @@ export function useDietExportSelection({
           })
         : t('diet.export.selectionStarted'),
     );
+    if (choice) followLimit(choice.photoIds.length);
     return true;
   };
   const end = (queueAfterNotice = false) => {
@@ -107,17 +112,12 @@ export function useDietExportSelection({
     if (previous?.owner !== owner) return;
     const id = stored.meal.id;
     const next = new Map(previous.chosen);
-    if (next.delete(id)) {
-      publish({ owner, chosen: next });
-      return;
+    if (!next.delete(id)) {
+      if (!selectable(stored)) return;
+      next.set(id, choiceFor(stored));
     }
-    if (!selectable(stored)) return;
-    const total = [...next.values()].reduce(
-      (count, choice) => count + choice.photoIds.length,
-      0,
-    );
-    if (!fits(stored, total)) return announceLimit();
-    publish({ owner, chosen: next.set(id, choiceFor(stored)) });
+    publish({ owner, chosen: next });
+    followLimit(photoTotal(next));
   };
 
   const cardSelection = (stored: StoredMeal): MealCardSelection => {
@@ -126,7 +126,6 @@ export function useDietExportSelection({
     return {
       selected,
       selectable: canSelect,
-      limited: !selected && canSelect && !fits(stored, photos),
       reason: canSelect ? undefined : t('diet.export.unselectable'),
     };
   };
@@ -149,6 +148,9 @@ export function useDietExportSelection({
     },
   };
 }
+
+const photoTotal = (chosen: ReadonlyMap<string, MealExportChoice>) =>
+  [...chosen.values()].reduce((sum, c) => sum + c.photoIds.length, 0);
 
 /** "식사 {n}개, 사진 {m}장 선택" once after the last change while selecting. */
 function useAnnouncedCount(active: boolean, meals: number, photos: number) {

@@ -54,14 +54,10 @@ public final class MealPhotoModule: RCTEventEmitter {
     }
 
     /// Resolves with one result per selected photo, or an empty list when cancelled.
-    @objc(pickPhotos:resolver:rejecter:)
-    public func pickPhotos(
-        _ limit: NSNumber,
-        resolver resolve: @escaping RCTPromiseResolveBlock,
-        rejecter reject: @escaping RCTPromiseRejectBlock,
-    ) {
+    @objc(pickPhotos:rejecter:)
+    public func pickPhotos(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         present(reject: reject) { [weak self] capture, presenter in
-            capture.pickPhotos(from: presenter, limit: limit.intValue, completion: Self.importCompletion(owner: self, resolve: resolve))
+            capture.pickPhotos(from: presenter, completion: Self.importCompletion(owner: self, resolve: resolve))
         }
     }
 
@@ -126,7 +122,8 @@ public final class MealPhotoModule: RCTEventEmitter {
             for request in requests {
                 guard let id = request["id"] as? String, let text = request["text"] as? String,
                       let key = request["key"] as? String else { throw MealPhotoFileStoreFailure.invalidIdentifier }
-                switch self.store.ensureStamped(id, text: text, key: key) {
+                // Each drawing leaves autoreleased image buffers, which must not add up over a large meal.
+                switch autoreleasepool(invoking: { self.store.ensureStamped(id, text: text, key: key) }) {
                 case let .ready(url): results[id] = ["status": "ready", "stamped": url.absoluteString]
                 case .missing: results[id] = ["status": "missing"]
                 case let .failed(reason): results[id] = ["status": "failed", "reason": reason.rawValue]
@@ -202,14 +199,12 @@ public final class MealPhotoModule: RCTEventEmitter {
                 resolve([Any]())
                 return
             }
-            owner.importAll(originals, resolve: resolve)
-        }
-    }
-
-    private func importAll(_ originals: [Data]?, resolve: @escaping RCTPromiseResolveBlock) {
-        work.async {
-            let importer = MealPhotoImporter(store: self.store)
-            resolve((originals ?? []).map(importer.importOriginal))
+            MealPhotoImporter(store: owner.store).importEach(
+                originals ?? [],
+                on: owner.work,
+                isCurrent: { [weak owner] in owner != nil },
+                completion: { resolve($0) },
+            )
         }
     }
 

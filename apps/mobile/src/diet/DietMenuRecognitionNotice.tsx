@@ -4,7 +4,6 @@ import { t } from '../i18n';
 import { DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuResult, DietSession } from './dietSession';
-import { MEAL_MENU_RECOGNITION_PHOTO_LIMIT } from './mealMenuRecognitionPhotos';
 
 type Notice = {
   readonly message: string;
@@ -19,8 +18,12 @@ function foundNotice(result: DietMenuResult): Notice {
       : result.added > 0
         ? t('diet.menuResult.manualFound', { count: result.added })
         : t('diet.menuResult.manualNone'),
-    result.photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT
-      ? t('diet.menuResult.firstThree', { count: result.photoCount })
+    // The size of one request can leave out even one of the first three.
+    result.sentCount < result.photoCount
+      ? t('diet.menuResult.usedFirst', {
+          count: result.photoCount,
+          used: result.sentCount,
+        })
       : null,
     result.overflow > 0 ? t('diet.detail.menuLimit') : null,
   ];

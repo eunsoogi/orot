@@ -41,7 +41,7 @@ export function useDietHomeAdd({
       const ready = continuation?.ready;
       try {
         setNotice(null);
-        const outcome = await add.run(undefined, ready);
+        const outcome = await add.run(ready);
         const step = await registerAddedPhotos(
           outcome,
           repository,

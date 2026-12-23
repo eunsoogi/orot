@@ -54,7 +54,7 @@ const startSelection = async () => {
 };
 const limitNotice = () =>
   screen.queryByText(
-    `한 번에 사진 ${MEAL_EXPORT_PHOTO_LIMIT}장까지 내보낼 수 있어요.`,
+    `한 번에 사진 ${MEAL_EXPORT_PHOTO_LIMIT}장까지 내보낼 수 있어요. 지금 내보내면 앞의 ${MEAL_EXPORT_PHOTO_LIMIT}장만 내보내요.`,
   );
 
 async function seedMealsAtPhotoLimit() {
@@ -78,7 +78,7 @@ async function seedMealsAtPhotoLimit() {
   return { meals, overflow };
 }
 
-async function reachPhotoLimit({
+async function passPhotoLimit({
   meals,
   overflow,
 }: Awaited<ReturnType<typeof seedMealsAtPhotoLimit>>) {
@@ -95,7 +95,7 @@ async function reachPhotoLimit({
   await screen.findByTestId('diet-export-cancel');
   for (const meal of meals.slice(1)) await fireEvent.press(card(meal.mealId));
   await fireEvent.press(card(overflow.mealId));
-  expect(card(overflow.mealId)).not.toBeSelected();
+  expect(card(overflow.mealId)).toBeSelected();
   expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
 }
 
@@ -128,10 +128,10 @@ test('an open sheet past one second shows no banner, and the button waits for it
 
 test('the limit notice leaves with the selection mode', async () => {
   const seeded = await seedMealsAtPhotoLimit();
-  await reachPhotoLimit(seeded);
+  await passPhotoLimit(seeded);
   expect(limitNotice()).toBeVisible();
   expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
-    new RegExp(`사진 ${MEAL_EXPORT_PHOTO_LIMIT}장 내보내기`),
+    new RegExp(`앞의 ${MEAL_EXPORT_PHOTO_LIMIT}장 내보내기`),
   );
 
   await fireEvent.press(screen.getByTestId('diet-export-cancel'));
@@ -153,7 +153,7 @@ test('an export notice that replaced the limit one stays when the selection ends
         ]),
       ),
     );
-  await reachPhotoLimit(seeded);
+  await passPhotoLimit(seeded);
   expect(limitNotice()).toBeVisible();
 
   await fireEvent.press(execute());

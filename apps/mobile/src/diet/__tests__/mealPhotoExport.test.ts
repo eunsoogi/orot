@@ -80,6 +80,17 @@ test('photos without files are left out and counted; the plan stops at 20', () =
   const capped = planMealExport(many.map(all));
   expect(capped.items).toHaveLength(MEAL_EXPORT_PHOTO_LIMIT);
   expect(capped.items.at(-1)?.id).toBe('m2-p3');
+  expect(capped.overLimit).toBe(4);
+  const large = planMealExport([
+    all(meal('l', '2026-12-07T00:10:00.000Z', 100)),
+  ]);
+  expect(large.items.map(item => item.id)).toEqual(
+    Array.from(
+      { length: MEAL_EXPORT_PHOTO_LIMIT },
+      (_, index) => `l-p${index}`,
+    ),
+  );
+  expect(large.overLimit).toBe(80);
 });
 
 test('modified meal time and its saved offset drive export, not capture provenance', () => {
@@ -117,5 +128,6 @@ test('modified meal time and its saved offset drive export, not capture provenan
   ).toEqual({
     items: [],
     missing: 1,
+    overLimit: 0,
   });
 });

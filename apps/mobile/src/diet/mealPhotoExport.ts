@@ -58,6 +58,8 @@ export interface MealExportPlan {
   readonly items: MealPhotoExportItem[];
   /** Photos of the chosen meals already known to have no files; they are left out. */
   readonly missing: number;
+  /** Usable photos past the limit of one export; the person is told about them. */
+  readonly overLimit: number;
 }
 
 export function planMealExport(
@@ -66,16 +68,20 @@ export function planMealExport(
   const items: MealPhotoExportItem[] = [];
   const used = new Map<string, number>();
   let missing = 0;
+  let overLimit = 0;
   const ordered = [...choices].sort((a, b) => byMealTime(a.stored, b.stored));
   for (const { stored, photoIds } of ordered) {
     missing += stored.photos.length - photoIds.length;
     let base: string | undefined;
     for (const id of photoIds) {
-      if (items.length === MEAL_EXPORT_PHOTO_LIMIT) return { items, missing };
       const photo = stored.photos.find(candidate => candidate.id === id);
       const request = photo && mealPhotoStampRequest(photo, stored.meal);
       if (!request) {
         missing++;
+        continue;
+      }
+      if (items.length === MEAL_EXPORT_PHOTO_LIMIT) {
+        overLimit++;
         continue;
       }
       base ??= mealExportFileBase(stored.meal);
@@ -84,5 +90,5 @@ export function planMealExport(
       items.push({ ...request, name: `${base}-${index}.jpg` });
     }
   }
-  return { items, missing };
+  return { items, missing, overLimit };
 }

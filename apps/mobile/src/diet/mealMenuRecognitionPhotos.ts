@@ -28,7 +28,7 @@ export interface MealMenuRecognitionPhotoSource {
 export interface MealMenuRecognitionPhotoPlan {
   /** Photo ids to send, in display order. */
   readonly photoIds: readonly string[];
-  /** All photos of the meal, for "사진 5장 중 앞의 3장으로 찾았어요." */
+  /** All photos of the meal, for "사진 30장 중 앞의 3장으로 찾았어요." */
   readonly photoCount: number;
 }
 
