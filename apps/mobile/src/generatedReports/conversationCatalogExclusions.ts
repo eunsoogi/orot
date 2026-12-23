@@ -23,6 +23,8 @@ import { preserveAuthoredVisitAnswers } from '../storage/preserveAuthoredVisitAn
 export const conversationCatalogExclusions =
   'generated_conversation_catalog_exclusions';
 
+/** An unavailable answer can be deleted, but only in the state it was listed in:
+ * the last parameter says whether that was unavailable (1) or not (0). */
 const exactArtifact = `
   FROM conversation_artifacts a
   JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
@@ -30,7 +32,7 @@ const exactArtifact = `
   WHERE a.id=? AND a.created_at=?
   AND (${conversationMaterialKind()})=?
   AND NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
-  AND NOT EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id)`;
+  AND EXISTS(SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id)=?`;
 
 // Appending a turn does not advance the session version. Bind only a
 // comparison's confirmation to the ordered membership and state of this
@@ -65,7 +67,6 @@ export async function prepareConversationCatalogRemoval(
     row.origin !== 'conversation' ||
     !isConversationMaterialKind(row.kind) ||
     row.key !== `conversation:${row.id}` ||
-    row.unavailable ||
     !authority.current() ||
     !(await authority.confirmProtected()) ||
     !authority.current()
@@ -73,11 +74,12 @@ export async function prepareConversationCatalogRemoval(
     return;
   const id = row.id;
   const createdAt = row.createdAt;
+  const unavailable = Number(row.unavailable);
   const pattern = row.kind === 'health_pattern';
   const setup = await database.execute(
     `SELECT s.id, s.version, s.generation,
       ${pattern ? conversationTurns : 'NULL'} AS turns ${exactArtifact}`,
-    [id, createdAt, row.kind],
+    [id, createdAt, row.kind, unavailable],
   );
   if (!authority.current() || setup.rows.length !== 1) return;
   const lease = setup.rows[0];
@@ -93,7 +95,15 @@ export async function prepareConversationCatalogRemoval(
     row.removalVersion !== JSON.stringify([sessionId, version, generation])
   )
     return;
-  const args = [id, createdAt, row.kind, sessionId, version, generation];
+  const args = [
+    id,
+    createdAt,
+    row.kind,
+    unavailable,
+    sessionId,
+    version,
+    generation,
+  ];
   if (pattern) {
     if (typeof lease.turns !== 'string') return;
     args.push(lease.turns);

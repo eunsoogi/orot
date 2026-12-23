@@ -180,6 +180,8 @@ export const reviewedScreenObservers = {
   // Admit only pending History and Recent Changes opens. Settled routes own their contents.
   'src/routes/overview/overviewAllHistoryPresence.ts': 'lock',
   'src/routes/overview/overviewRecentChangesRegistration.ts': 'lock phase',
+  // Retire only an open source sheet whose original database/route owner changed.
+  'src/routes/overview/useRecentComparisonSourceSheet.tsx': 'phase',
   // Wait for startup, resume unfinished metric work or guard an explicit save retry.
   'src/routes/overview/awaitOverviewWorkoutStartupPhase.ts': 'execution',
   'src/routes/overview/startupCanonicalReportPresentation.ts': 'phase',
