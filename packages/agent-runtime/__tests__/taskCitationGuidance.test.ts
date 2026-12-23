@@ -126,7 +126,7 @@ test('a live app-owned consulted source supplies only an absent or empty redunda
     expect(decode(supplied)).toBe(supplied);
   }
   const noProof = { ...body, citations: [] };
-  expect(embeddedResultCitationDecoder(owned)(noProof)).toBe(noProof);
+  expect(embeddedResultCitationDecoder(owned)!(noProof)).toBe(noProof);
   expect(
     embeddedResultCitationDecoder({ ...owned, requireAllEvidenceCitations: true }, input),
   ).toBeUndefined();
