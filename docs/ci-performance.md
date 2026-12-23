@@ -51,6 +51,20 @@ Among 50 consecutive `main` commits up to `8cd541b8b`, 4 of the 49 adjacent pair
 
 The dropped compile jobs had used 81 Mac minutes across the 12 that were assigned a runner, with a queue median of 19.7 minutes and p90 of 33.5. The times after the change are not measured yet. A commit that no longer selects a compile should finish close to the 14.4 minute median above. That is an estimate, because those commits also differ in other ways, and it does not cover the shorter queue that the remaining jobs may see. Compare at least 40 later pull request commits before claiming a speedup.
 
+### Every Swift host check on the Mac job (#4471)
+
+Eight host checks existed that no workflow started. The Mac job now runs them, and it installs the locked packages because two of them compile the patched Keychain and SQLCipher packages. Measured on 2026-12-23.
+
+| Swift host regressions | Run | Whole job | Package install | Swift checks |
+| --- | --- | ---: | ---: | ---: |
+| Before | [51315954261](https://github.com/eunsoogi/orot/actions/runs/51315954261) | 4m47s | None | 4m01s |
+| Before | [51330051723](https://github.com/eunsoogi/orot/actions/runs/51330051723) | 5m00s | None | 3m35s |
+| Before | [51362226802](https://github.com/eunsoogi/orot/actions/runs/51362226802) | 4m58s | None | 4m11s |
+| Before | [51325764704](https://github.com/eunsoogi/orot/actions/runs/51325764704) | 5m54s | None | 4m14s |
+| With all host checks | [51348479946](https://github.com/eunsoogi/orot/actions/runs/51348479946) | 6m24s | 47s | 3m59s |
+
+The eight added checks took 49 seconds together, 38 of them in the SQLCipher check. With the package install that is about a minute and a half more work. The time of the other checks varies by more than half a minute between runs, and turning off Spotlight took between 14 and 72 seconds, so one run cannot show the exact difference. Queue time is not included.
+
 ### Dependency compilation cache comparison (#4277)
 
 Repeated hosted runs on pinned `xcode-27` (`Xcode 27.2`, build `27B52`, `iphoneos` SDK `24B8118`, `arm64`) compared clean builds, Xcode compilation caching (`COMPILATION_CACHE_ENABLE_CACHING=YES` with isolated `COMPILATION_CACHE_CAS_PATH`), and narrowly pruned dependency build products (`dep-products`, excluding `OrotMobile.build`, `Orot.app`, `Index.noindex`, `Logs`, and `ModuleCache.noindex`) on the same representative app-only Swift edit (`apps/mobile/ios/OrotMobile/MealPhotoDayPreview.swift`) with unchanged dependencies.
