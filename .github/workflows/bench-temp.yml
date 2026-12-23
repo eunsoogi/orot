@@ -1,0 +1,78 @@
+name: Temporary mobile shard benchmark
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: read
+env:
+  CI: 'true'
+  TZ: UTC
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: 12.3.4, run_install: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/ci/bench-temp/run.sh seed "$SHARD" 75% cold
+        env: { SHARD: '${{ matrix.shard }}' }
+      - name: Keep only transformed code
+        run: |
+          mkdir -p "$RUNNER_TEMP/seed"
+          cp -a "$RUNNER_TEMP"/jest-transform/jest-transform-cache-* "$RUNNER_TEMP/seed/"
+          (cd "$RUNNER_TEMP/seed" && find . -type f -printf '%s %p\n') > artifacts/bench/files.txt
+          ls -la "$RUNNER_TEMP/jest-transform" | head -20
+          du -sh "$RUNNER_TEMP/seed"
+      - name: Save the seed cache
+        if: ${{ matrix.shard == 1 }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/seed
+          key: bench-jest-transform-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ always() }}
+        with: { name: 'bench-seed-${{ matrix.shard }}', path: artifacts/bench, retention-days: 7 }
+  compare:
+    needs: seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: [1, 2, 3]
+        # Each runner tries every option; the order is reversed between rounds.
+        order: ['warm-75 cold-100 warm-100 cold-75', 'cold-75 warm-100 cold-100 warm-75']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: 12.3.4, run_install: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: Restore the seed cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/seed
+          key: bench-jest-transform-${{ github.run_id }}-${{ github.run_attempt }}
+          fail-on-cache-miss: true
+      - env: { SHARD: '${{ matrix.shard }}', ORDER: '${{ matrix.order }}' }
+        run: |
+          position=0
+          for option in $ORDER; do
+            position=$((position + 1))
+            scripts/ci/bench-temp/run.sh "$position-$option" "$SHARD" "${option#*-}%" "${option%-*}"
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ always() }}
+        with: { name: 'bench-compare-${{ matrix.shard }}-${{ strategy.job-index }}', path: artifacts/bench, retention-days: 7 }
