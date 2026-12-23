@@ -74,27 +74,25 @@ test.each(cases)(
 );
 
 test.each(fileTurnModels)(
-  'a saved answer that did not use the file shows its name but no source: %s',
+  'an answer that leaves its citation out keeps the file as its source after reopening: %s',
   kind =>
     withReopenableDatabase(async fixture => {
       const first = await launch(kind, fixture.database, {
-        reply: () => fileReply([]),
+        reply: () => fileReply([], 'conversation'),
       });
-      const result = await first.ask('pdf');
+      await expect(first.ask('pdf')).resolves.toMatchObject({
+        status: 'answer',
+      });
       const before = visible(first);
-      expect(localFileCitationFor(first.shown().at(-1)!)).toBeUndefined();
+      expect(localFileCitationFor(first.shown().at(-1)!)).toBeDefined();
       first.store.dispose();
       fixture.reopen();
       const next = await launch(kind, fixture.database);
-      if (result.status === 'answer') {
-        expect(visible(next)).toEqual(before);
-        expect(next.shown()[0]?.attachedFile).toMatchObject({
-          name: syntheticFiles.pdf.receipt.name,
-          cited: false,
-        });
-      } else expect(next.shown()).toEqual([]);
-      for (const row of next.shown())
-        expect(localFileCitationFor(row)).toBeUndefined();
+      expect(visible(next)).toEqual(before);
+      const { name, mediaType } = syntheticFiles.pdf.receipt;
+      const [asked, reply] = next.shown();
+      expect(asked?.attachedFile).toEqual({ name, mediaType, cited: true });
+      expect(localFileCitationFor(reply!)).toMatchObject({ name, isPdf: true });
       next.store.dispose();
     }),
 );
