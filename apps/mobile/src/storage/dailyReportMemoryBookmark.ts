@@ -57,6 +57,8 @@ export function createDailyReportBookmark(
       savedAt?: string;
       displayedReport?: DailyReportBookmarkTarget;
       confirmArchivedProtection?: () => Promise<boolean>;
+      /** Asked once more right before the commit; a refusal rolls back. */
+      confirmProtected?: () => Promise<boolean>;
     },
     automatic?: { token: object; runId: string; revision: number },
   ) {
@@ -65,6 +67,8 @@ export function createDailyReportBookmark(
       (input.confirmArchivedProtection && (!input.displayedReport || automatic))
     )
       return false;
+    const confirmProtected =
+      input.confirmArchivedProtection ?? input.confirmProtected;
     // Only the explicit tap equality gate uses display metadata; prove the
     // canonical artifact and its report revision again within the owner.
     const displayed = input.displayedReport && { ...input.displayedReport };
@@ -137,10 +141,8 @@ export function createDailyReportBookmark(
       ) {
         // The calendar validator can stage an invalidation even without a pin.
         if (
-          input.confirmArchivedProtection &&
-          (!input.current() ||
-            !(await input.confirmArchivedProtection()) ||
-            !input.current())
+          confirmProtected &&
+          (!input.current() || !(await confirmProtected()) || !input.current())
         )
           throw new Error('Report bookmark owner moved.');
         return;
@@ -173,8 +175,7 @@ export function createDailyReportBookmark(
       if (
         (automaticCurrent && !(await automaticCurrent.matches(tx))) ||
         (automaticCurrent && !automaticCurrent.live()) ||
-        (input.confirmArchivedProtection &&
-          !(await input.confirmArchivedProtection())) ||
+        (confirmProtected && !(await confirmProtected())) ||
         !input.current()
       )
         throw new Error('Report bookmark owner moved.');
