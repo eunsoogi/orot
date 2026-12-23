@@ -5,10 +5,9 @@ import test from 'node:test';
 
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
-const jobsOf = (name) =>
-  yaml.load(
-    readFileSync(new URL(`../../../.github/workflows/${name}.yml`, import.meta.url), 'utf8'),
-  ).jobs;
+const load = (path) =>
+  yaml.load(readFileSync(new URL(`../../../.github/${path}.yml`, import.meta.url), 'utf8'));
+const jobsOf = (name) => load(`workflows/${name}`).jobs;
 const indexOf = (steps, text) =>
   steps.findIndex((step) => `${step.uses ?? ''} ${step.run ?? ''}`.includes(text));
 

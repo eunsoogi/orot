@@ -401,6 +401,17 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 
 `Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 `main`의 매일 03:00 KST schedule과 수동 `workflow_dispatch`만 사용하며 PR이나 push에서는 시작하지 않습니다. PR에서 E2E 필수 상태를 기다리지 않고, release workflow는 exact target SHA의 성공한 nightly E2E receipt를 요구합니다.
 
+### 모바일 테스트 배정
+
+`Unit Test`의 전체 실행은 모바일 테스트를 세 작업으로 나눕니다. 측정값은 [CI 성능 기록](ci-performance.md#mobile-shard-balance-workers-and-transform-cache-4468)에 있습니다.
+
+- **배정**: 선택 작업이 [배정 스크립트](../scripts/ci/mobile-shard-assignment.mjs)로 모든 테스트 파일의 작업 번호를 한 번 정해 `ci-mobile-plan-*` 산출물의 `shards.json`에 남깁니다. 세 작업은 이 파일만 읽고, 파일이 없거나 형식이 다르면 실패합니다. 세 작업의 기준이 달라지면 테스트가 빠질 수 있기 때문입니다.
+- **소요 시간 기록**: 세 작업이 모두 성공한 `main` 실행이 파일별 시간을 캐시에 저장합니다. 저장소에 커밋하지 않습니다. 새 파일, 이름이 바뀐 파일과 기록이 없는 파일은 크기로 시간을 추정합니다. 기록 전체가 없거나 손상되면 모두 크기로 나누며, 균형만 나빠지고 실행하는 테스트는 같습니다.
+- **변환 캐시**: 매일 17:00 UTC와 수동 `main` 실행의 첫 작업이 변환한 코드를 저장하고, PR만 복원합니다. 키에는 Node, 잠금 파일, 패치, Jest와 Babel 설정, 변환기가 들어갑니다. 이 입력이 바뀌면 다음 저장까지 캐시 없이 실행합니다. Jest는 파일마다 내용 키와 체크섬을 확인하므로 오래되거나 손상된 항목은 다시 변환합니다.
+- **작업자 수**: CI에서는 모든 코어를 사용합니다. 로컬 기본값은 절반입니다.
+
+`Release`는 배정 파일과 변환 캐시를 쓰지 않습니다. Jest의 기본 경로 분할로 전체를 실행합니다.
+
 ### 선택된 모바일 테스트
 
 `Unit Test`는 모바일 테스트 전체를 세 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.
