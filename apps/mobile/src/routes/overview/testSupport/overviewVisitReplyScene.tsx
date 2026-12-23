@@ -1,36 +1,25 @@
 import { NativeModules } from 'react-native';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
-import { createAppointmentRepository } from '@orot/storage';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { prepareUpcomingVisitQuestionContext } from '../../../agent/visitQuestions/localContext';
 import { captureConversationToolSources } from '../../../aiFeatures/integration/captureConversationToolSources';
 import { createConversationVisitTurn } from '../../../aiFeatures/integration/conversationVisitTurn';
+import type { AiFeatureLocalData } from '../../../aiFeatures/integration/localData';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { createVisitQuestionSourceService } from '../../../aiFeatures/integration/visitQuestionSourceRegistration';
 import { defaultVisitQuestionRouteOperations } from '../../../aiFeatures/integration/visitQuestionsRouteOperations';
 import { loadSavedVisitQuestionState } from '../../../aiFeatures/integration/savedVisitQuestions';
 import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import {
-  AppointmentReminderProvider,
-  createAppointmentReminderRuntime,
-} from '../../../appointmentReminders/AppointmentReminderContext';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { theme } from '../../../nextVisitQuestions/testSupport/fixtures';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import type { RagConversationOutcome } from '../../../ragConversation/outcome';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { useOverviewSavedVisitPreview } from '../useOverviewSavedVisitPreview';
-import { useOverviewVisitQuestionsArtifact } from '../useOverviewVisitQuestionsArtifact';
+import { visitReplyCard } from './overviewVisitReplyCard';
 import {
   syntheticVisitProvider,
   visitModelId,
@@ -64,6 +53,8 @@ function withRecordState(
   };
 }
 
+type VisitFixture = Awaited<ReturnType<typeof visitHealthFixture>>;
+
 /** Presses the real At a Glance button over SQLite records and returns what the
  * person sees. The caller owns fake timers and restores mocks. */
 export async function pressCreateVisitQuestions(input: {
@@ -71,10 +62,24 @@ export async function pressCreateVisitQuestions(input: {
   readonly records?: VisitRecordState;
   readonly savedQuestion?: boolean;
   readonly replies: readonly SyntheticVisitReply[];
+  /** After the question was saved and before the button is pressed. */
+  readonly beforeCreate?: (f: VisitFixture) => Promise<unknown>;
+  /** After the answer is kept and before the card settles it. */
+  readonly afterAnswer?: (f: VisitFixture) => Promise<unknown>;
+  /** While the settled card is mounted. `leave` ends the card and its store. */
+  readonly afterCreate?: (scene: {
+    readonly f: VisitFixture;
+    readonly storage: ReturnType<typeof createConversationArtifactStorage>;
+    readonly store: ReturnType<typeof createConversationSessions>;
+    readonly loadLocalData: () => Promise<AiFeatureLocalData>;
+    readonly mount: ReturnType<typeof visitReplyCard>;
+    leave(): Promise<void>;
+  }) => Promise<void>;
 }) {
   const { model, records = 'complete' } = input;
   const f = await visitHealthFixture('sleep');
   if (input.savedQuestion) await f.save();
+  await input.beforeCreate?.(f);
   const { healthContextTool, overviewHealthContextTool } = f.prepared;
   jest.mocked(prepareUpcomingVisitQuestionContext).mockResolvedValue({
     ...f.prepared,
@@ -164,6 +169,7 @@ export async function pressCreateVisitQuestions(input: {
         }) as never,
       confirmConsent: async () => true,
     });
+    await input.afterAnswer?.(f);
     return outcome;
   };
   const storage = createConversationArtifactStorage(f.database);
@@ -190,42 +196,34 @@ export async function pressCreateVisitQuestions(input: {
     end: () => {},
     subscribe: () => () => {},
   });
-  function Card() {
-    const owner = { appointment, active: true };
-    const saved = useOverviewSavedVisitPreview({ ...owner, loadSaved });
-    const actions = { store, prepare, services, theme };
-    return (
-      useOverviewVisitQuestionsArtifact(
-        { ...owner, ...actions, onOpenSource: jest.fn() },
-        saved,
-      ) ?? null
-    );
-  }
-  const reminders = createAppointmentReminderRuntime(async () =>
-    createAppointmentRepository(f.records, f.database),
-  );
-  const view = await render(
-    <AppointmentReminderProvider runtime={reminders}>
-      <Card />
-    </AppointmentReminderProvider>,
-  );
+  const mount = visitReplyCard(f, { prepare, services, loadSaved });
+  const view = await mount(store);
+  let mounted = true;
+  const leave = async () => {
+    if (!mounted) return;
+    mounted = false;
+    await view.unmount();
+    store.dispose();
+  };
   try {
     const create = 'overview-artifact-visit-questions-create';
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     await fireEvent.press(screen.getByTestId(create));
     await waitFor(() => expect(outcome).toBeDefined(), { timeout: 8000 });
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    // Read before the card unmounts.
+    const card = JSON.stringify(screen.toJSON());
+    const scene = { f, storage, store, loadLocalData, mount, leave };
+    await input.afterCreate?.(scene);
     return {
       outcome: outcome!,
       denials,
       wires,
-      // Read before the card unmounts.
-      card: JSON.stringify(screen.toJSON()),
+      card,
       savedCount: (await f.records.list('visit_question')).length,
     };
   } finally {
-    await view.unmount();
-    store.dispose();
+    await leave();
     f.close();
     NativeModules.OrotProviderDiagnostics = priorDiagnostics;
   }
