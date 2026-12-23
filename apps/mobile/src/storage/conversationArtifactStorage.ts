@@ -7,6 +7,7 @@ import { createSavedConversationPossibilityReference } from './savedConversation
 import { createConversationPossibilityOriginalReader } from './readConversationPossibilityOriginal';
 import { createArchivedPairedDetailsOwner } from './archivedPairedDetailsOwner';
 import { createConversationAnswerMemory } from './conversationAnswerMemoryStore';
+import { createHeardCallAnswers } from './heardCallAnswerStore';
 import { createConversationArtifactAppend } from './conversationArtifactAppend';
 import { readConversationGeneration as generation } from './conversationGeneration';
 import { createConversationWarmLeaseReader } from './conversationWarmLease';
@@ -73,10 +74,12 @@ export function createConversationArtifactStorage(
     ensure,
     isCurrentDatabase,
   );
+  const storedAnswers = createConversationAnswerMemory(database, ensure);
   const projections = createConversationProjectionReaders(database, ensure);
   const storage = {
     ...generatedReferences,
-    ...createConversationAnswerMemory(database, ensure),
+    ...storedAnswers,
+    ...createHeardCallAnswers(database, ensure, ownsDatabase, storedAnswers),
     ...possibilities,
     async listSavedGeneratedReportReferences() {
       const [existing, conversation] = await Promise.all([

@@ -50,12 +50,65 @@ test('a painted summary can be selected from a later Records tab epoch, but not 
       [original!.model_name as string, f.row.id],
     );
     expect(await proof?.verify(() => true)).toBe(false);
+    expect(await proof?.verify(() => true, 'display')).toBe(false);
     expect(await reopenCertifiedRecentSummary(row, () => true)).toBeUndefined();
 
     sameDatabase = false;
+    expect(await proof?.verify(() => true, 'display')).toBe(false);
     expect(await reopenCertifiedRecentSummary(row, () => true)).toBeUndefined();
   } finally {
     f.close();
+    jest.resetAllMocks();
+  }
+});
+
+/** Read failures after an admitted selection are retryable only while the
+ * exact owner and protected generation remain current. Taps and removal
+ * verification still fail closed without navigating or authorizing a write. */
+test('distinguishes a current display read failure from retired or non-display verification', async () => {
+  const f = await standaloneHealthSummaryFixture();
+  let protectedCurrent = true;
+  let active = true;
+  const current = () => active;
+  jest
+    .mocked(bindLocalProtectedDataGeneration)
+    .mockReturnValue(async () => protectedCurrent);
+  try {
+    let page = await readProtectedRecentMaterialPage(
+      { database: f.protectedDatabase, isCurrent: current },
+      undefined,
+      { signal: new AbortController().signal, isCurrent: current },
+    );
+    while (page.kind === 'pending') page = await page.advance();
+    const row = page.rows.find(r => r.key === f.row.key)!;
+    const failure = new Error('Synthetic SQLite read failure');
+    const tx = jest.spyOn(f.database, 'transaction');
+    tx.mockRejectedValueOnce(failure);
+    expect(await reopenCertifiedRecentSummary(row, current)).toBeUndefined();
+    const selected = await reopenCertifiedRecentSummary(row, current);
+    const proof = selected && selectedRecentSummary(selected);
+    expect(proof).toBeDefined();
+    if (!proof) throw Error('Missing selected report proof');
+    const display = () => proof.verify(current, 'display');
+    tx.mockRejectedValueOnce(failure);
+    await expect(proof.verify(current)).resolves.toBe(false);
+    tx.mockRejectedValueOnce(failure);
+    await expect(display()).rejects.toBe(failure);
+    await expect(display()).resolves.toBe(true);
+    tx.mockImplementationOnce(async () => {
+      protectedCurrent = false;
+      throw failure;
+    });
+    await expect(display()).resolves.toBe(false);
+    protectedCurrent = true;
+    tx.mockImplementationOnce(async () => {
+      active = false;
+      throw failure;
+    });
+    await expect(display()).resolves.toBe(false);
+  } finally {
+    f.close();
+    jest.restoreAllMocks();
     jest.resetAllMocks();
   }
 });

@@ -1,5 +1,5 @@
 import { currentFileConversationDraft } from './currentFileConversationTurn';
-import type { ExplicitQuestion } from './conversationRequestStart';
+import type { ExplicitQuestion, TurnPrompt } from './conversationRequestStart';
 import type { WarmConversationPreparation } from './conversationWarmAdmission';
 import {
   bindWarmDispatchReservation,
@@ -47,26 +47,23 @@ export function conversationDispatch(input: {
 }) {
   const execution = input.options?.execution;
   const preparing = new Map<number, AbortController>();
+  const idle = { preparingSend: false, preparingQuickChoice: undefined };
   const clearPreparation = (id: number, controller: AbortController) => {
     if (preparing.get(id) !== controller) return;
     preparing.delete(id);
-    input.update(id, { preparingSend: false, preparingQuickChoice: undefined });
+    input.update(id, idle);
   };
   const cancelPreparation = (id: number) => {
     const controller = preparing.get(id);
     if (!controller) return;
     preparing.delete(id);
     controller.abort();
-    if (!preparing.has(id))
-      input.update(id, {
-        preparingSend: false,
-        preparingQuickChoice: undefined,
-      });
+    if (!preparing.has(id)) input.update(id, idle);
   };
   const send = async (
     id: number,
     sender: ConversationSender,
-    prompt?: ExplicitQuestion,
+    prompt?: TurnPrompt,
     registerOwner?: (cancel: () => boolean) => void,
     quickChoice = false,
     visitRetryOf?: number,
@@ -230,7 +227,11 @@ export function conversationDispatch(input: {
     ) => send(id, sender, prompt, undefined, false, visitRetryOf),
     sendQuickPrompt: (id: number, prompt: string, sender: ConversationSender) =>
       send(id, sender, prompt, undefined, true),
-    sendOwnedPrompt: (id: number, prompt: string, sender: ConversationSender) =>
+    sendOwnedPrompt: (
+      id: number,
+      prompt: TurnPrompt,
+      sender: ConversationSender,
+    ) =>
       startOwnedConversationRequest({
         retention: input.disposed()
           ? undefined

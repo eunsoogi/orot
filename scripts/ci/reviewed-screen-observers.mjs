@@ -180,6 +180,8 @@ export const reviewedScreenObservers = {
   // Admit only pending History and Recent Changes opens. Settled routes own their contents.
   'src/routes/overview/overviewAllHistoryPresence.ts': 'lock',
   'src/routes/overview/overviewRecentChangesRegistration.ts': 'lock phase',
+  // Retire only an open source sheet whose original database/route owner changed.
+  'src/routes/overview/useRecentComparisonSourceSheet.tsx': 'phase',
   // Wait for startup, resume unfinished metric work or guard an explicit save retry.
   'src/routes/overview/awaitOverviewWorkoutStartupPhase.ts': 'execution',
   'src/routes/overview/startupCanonicalReportPresentation.ts': 'phase',
@@ -189,6 +191,7 @@ export const reviewedScreenObservers = {
   // Disarm stale Live decisions and protected tool work. No approval on return.
   'src/voiceConversation/LiveActionConfirmation.tsx': 'phase',
   'src/voiceConversation/liveCommonConversationStartup.ts': 'execution',
-  // Expire the pending write only. The call and displayed decision stay visible.
+  // An app switch expires a decided or unasked write only. The displayed decision
+  // stays usable, and a press after the return proves its target again.
   'src/voiceConversation/liveSaveConfirmation.ts': 'phase',
 };

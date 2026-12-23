@@ -92,8 +92,8 @@ export async function planScopedFollowupRead<TResult>(
       modelCalls: attempted.modelCalls,
     };
   if (
-    outcome.response.toolCalls.length !== 1 ||
-    outcome.response.toolCalls[0]?.name !== tool.name
+    !outcome.response.toolCalls.length ||
+    outcome.response.toolCalls.some((call) => call.name !== tool.name)
   ) {
     stop(context, 'The model did not call the selected read.', 'invalid_output');
     return { ...completeState(), modelCalls: attempted.modelCalls };

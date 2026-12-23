@@ -22,7 +22,7 @@ const scenarios = [
   ['unrelated-gap', 'ready', 2, 64_000, false],
   ['truncated', 'ready', 2, 64_000, true],
   ['valid-optional-clarification', 'ready', 2, 64_000, true],
-  ['foreign', 'rejected_output', 2, 64_000, true],
+  ['foreign', 'rejected_output', 3, 64_000, true],
   ['unsafe', 'rejected_output', 2, 64_000, true],
   ['unsupported-value', 'rejected_output', 3, 64_000, true],
   ['stale', 'refresh_required', 2, 64_000, true],
