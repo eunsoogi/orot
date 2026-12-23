@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { deferred } from '../../../test-support/deferred';
 import * as classifier from '../../diet/classifyDayPhotos';
-import * as state from '../../diet/dayClassificationState';
+import * as steps from '../../diet/dayClassificationSteps';
 import type {
   DayPhoto,
   MealPhotoImportResult,
@@ -12,6 +12,8 @@ import { lookupFixture } from '../../diet/testSupport/mealMenuRecognitionTestSup
 import { createHarness } from './retainedDietRootFixture';
 
 export const selectAgain = '다시 사진을 선택해 주세요.';
+export const photosUnusable =
+  '준비한 사진을 더 쓸 수 없어요. 다시 사진을 선택해 주세요.';
 export const preparing = '선택한 사진을 준비하고 있어요.';
 
 /** The retained Diet tab with a held scan and classification and a real copy of
@@ -40,7 +42,7 @@ export async function dayPhotoHarness(count: number, hasConsent = true) {
   const scan = deferred();
   const classification = deferred();
   const prepare = jest
-    .spyOn(state, 'prepareDayClassification')
+    .spyOn(steps, 'prepareDayClassification')
     .mockImplementation(async () => {
       await scan.promise;
       return { status: 'ready', model: {} as never, info, hasConsent };
@@ -49,7 +51,7 @@ export async function dayPhotoHarness(count: number, hasConsent = true) {
     grant: async () => 'digest',
   } as never);
   const classify = jest
-    .spyOn(state, 'runDayPhotoBatches')
+    .spyOn(steps, 'runDayPhotoBatches')
     .mockImplementation(async () => {
       await classification.promise;
       const results = new Map(ids.map(id => [id, 'food' as const]));
@@ -97,11 +99,19 @@ export async function dayPhotoHarness(count: number, hasConsent = true) {
       );
       await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
     },
-    async release(...steps: { resolve(): void }[]) {
-      for (const step of steps) await act(async () => step.resolve());
+    async release(...held: { resolve(): void }[]) {
+      for (const step of held) await act(async () => step.resolve());
     },
     async move(...phases: ('active' | 'inactive' | 'background')[]) {
       for (const phase of phases) await act(async () => f.phase(phase));
+    },
+    /** One interruption with its return, as the system sends the events. */
+    async interrupt(kind: 'inactive' | 'background' | 'lock') {
+      await act(async () => f.phase('inactive'));
+      if (kind === 'lock') await act(async () => f.lock());
+      if (kind !== 'inactive') await act(async () => f.phase('background'));
+      if (kind === 'lock') await act(async () => f.unlock());
+      await act(async () => f.phase('active'));
     },
     async expectReview() {
       await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));

@@ -5,7 +5,7 @@ import { installDisplayTransitions } from '../../../test-support/displayTransiti
 import type { RetainedRouteActionAuthority } from '../../navigation/navigationRouteContracts';
 import { RootTabPresentationAction } from '../../routes/RetainedRootTabPresentation';
 import type { DietRouteActions } from '../dietRouteActions';
-import { useDayJobAccess } from '../useDayJobAccess';
+import { useDietJobAccess } from '../useDietJobAccess';
 
 installDisplayTransitions();
 
@@ -18,6 +18,7 @@ function routeActions(isCurrent = () => true) {
     onHome: jest.fn(),
     ownership: {
       isCurrent,
+      isRouteActive: () => true,
       subscribe: (listener: () => void) => {
         listeners.add(listener);
         return () => {
@@ -43,7 +44,7 @@ test('a job waits through a stale render and acts once with the latest one', asy
   const end = jest.fn();
   const view = await renderHook(
     ({ actions }: { actions: DietRouteActions }) =>
-      useDayJobAccess(actions, end),
+      useDietJobAccess(actions, end),
     { wrapper, initialProps: { actions: first } },
   );
   const action = jest.fn();
@@ -73,7 +74,7 @@ test('a tab visit that ended retires its job even when the same tab is current a
   );
   const end = jest.fn();
   const { actions } = routeActions();
-  const view = await renderHook(() => useDayJobAccess(actions, end), {
+  const view = await renderHook(() => useDietJobAccess(actions, end), {
     wrapper,
   });
   const pressed = view.result.current;
@@ -90,7 +91,7 @@ test('a covering route defers opening until its transition ends, and an abort re
   let current = false;
   const route = routeActions(() => current);
   const view = await renderHook(() =>
-    useDayJobAccess(route.actions, jest.fn()),
+    useDietJobAccess(route.actions, jest.fn()),
   );
   const action = jest.fn();
   const opened = view.result.current.open(new AbortController().signal, action);
@@ -112,7 +113,7 @@ test('a covering route defers opening until its transition ends, and an abort re
 
 test('a failure without an interruption is reported once and never repeated', async () => {
   const { actions } = routeActions();
-  const view = await renderHook(() => useDayJobAccess(actions, jest.fn()));
+  const view = await renderHook(() => useDietJobAccess(actions, jest.fn()));
   const held = deferred();
   const task = jest.fn(async () => {
     await held.promise;

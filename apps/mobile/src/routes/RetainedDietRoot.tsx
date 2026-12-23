@@ -47,6 +47,9 @@ export function RetainedDietRoot({
     mode: 'protected' | 'visibleOnly';
   }>();
   const nextEpoch = useRef(0);
+  const clearedEpoch = useRef<number | undefined>(undefined);
+  const latestFactory = useRef(repositoryFactory);
+  latestFactory.current = repositoryFactory;
   const admittedEpoch = useRef<number | undefined>(undefined);
   const liveAuthority = useRef(isCurrent);
   liveAuthority.current = isCurrent;
@@ -140,6 +143,7 @@ export function RetainedDietRoot({
       else pause();
     });
     const clear = subscribeLocalDataClear(() => {
+      clearedEpoch.current = admittedEpoch.current;
       retire();
       prove();
     });
@@ -192,7 +196,12 @@ export function RetainedDietRoot({
       !locked.current &&
       revision.current === actionRevision &&
       isCurrent(),
-    { presentationCurrent },
+    {
+      presentationCurrent,
+      dataRevoked: () =>
+        clearedEpoch.current === epoch ||
+        latestFactory.current !== admission.factory,
+    },
   );
   return (
     <RetainedRootTabPresentation visible={visible} isActionCurrent={canAct}>

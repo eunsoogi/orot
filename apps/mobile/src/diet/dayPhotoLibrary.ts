@@ -3,7 +3,8 @@ import {
   findExcludedMealPhotos,
   recordMealPhotoExclusions,
 } from '@orot/storage';
-import { copyDayOriginal, runOnce } from './dayOriginalCopy';
+import { copyDayOriginal } from './dayOriginalCopy';
+import { runOnce, type InterruptibleRun } from './interruptibleRun';
 import { mealPhotoNative, type DayPhoto } from './mealPhotoNative';
 import {
   prepareImportedPhotos,
@@ -184,7 +185,7 @@ export async function stageDay(
   repository: DietRepository,
   signal: AbortSignal,
   retained: readonly PreparedMealPhoto[] = [],
-  run = runOnce,
+  run: InterruptibleRun = runOnce,
 ) {
   const failed: DayPhoto[] = [];
   const prepared: PreparedMealPhoto[] = [];

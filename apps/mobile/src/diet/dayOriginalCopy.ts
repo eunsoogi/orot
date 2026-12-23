@@ -1,9 +1,5 @@
+import type { InterruptibleRun } from './interruptibleRun';
 import { mealPhotoNative, type DayPhoto } from './mealPhotoNative';
-
-/** Waits out a lock or background and repeats only a step they interrupted. */
-export type InterruptibleRun = <T>(task: () => Promise<T>) => Promise<T>;
-
-export const runOnce: InterruptibleRun = task => task();
 
 /** Copies one original into the meal photo store. Resolves null when it could
  * not be stored, which the retry sheet offers again by itself. */

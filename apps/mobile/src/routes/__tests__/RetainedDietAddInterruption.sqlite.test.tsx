@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import '../../../test-support/mocks/memoryDatabase';
 import '../../diet/testSupport/mockAlbumSelection';
 import {
   act,
@@ -13,6 +14,8 @@ import { DietMenuAnalysisContext } from '../../diet/dietMenuAnalysisPorts';
 import type { MealMenuRecognitionGate } from '../../diet/mealMenuRecognitionGate';
 import { fakeDietMenuAnalysis } from '../../diet/testSupport/dietMenuAnalysisSupport';
 import { storedResult } from '../../diet/testSupport/dietTestSupport';
+import { photosUnusable } from '../testSupport/retainedDietDayPhotos';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import { createHarness } from '../testSupport/retainedDietRootFixture';
 
 jest.mock('../AppConversationScene', () => ({ isAppAiRoute: () => false }));
@@ -66,23 +69,31 @@ async function pickTwo() {
   return { ...f, picker, photos, view };
 }
 
-test.each([0, 60_000])(
-  'added photos open the review after %i ms of inactivity',
-  async wait => {
+test.each(['inactive', 'long inactive', 'background', 'lock'] as const)(
+  'photos added during %s wait and open the review once on return',
+  async kind => {
     const f = await pickTwo();
     try {
       await act(async () => f.phase('inactive'));
+      if (kind === 'lock') await act(async () => f.lock());
+      if (kind === 'lock' || kind === 'background')
+        await act(async () => f.phase('background'));
       jest.useFakeTimers();
       await act(async () => f.picker.resolve(f.photos));
-      await act(async () => jest.advanceTimersByTime(wait));
+      await act(async () =>
+        jest.advanceTimersByTime(kind === 'long inactive' ? 60_000 : 0),
+      );
       jest.useRealTimers();
       expect(f.native.discardPhotos).not.toHaveBeenCalled();
+      expect(f.actions.push).not.toHaveBeenCalled();
+      if (kind === 'lock') await act(async () => f.unlock());
       await act(async () => f.phase('active'));
       await waitFor(() => expect(f.actions.push).toHaveBeenCalledTimes(1));
       expect(f.actions.push).toHaveBeenCalledWith('diet-review');
       expect(
         f.session.getState().review?.drafts.flatMap(draft => draft.photos),
       ).toHaveLength(2);
+      expect(f.native.discardPhotos).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
       await f.view.unmount();
@@ -101,6 +112,24 @@ test('added photos are discarded when another tab was opened, even after coming 
       expect(f.native.discardPhotos).toHaveBeenCalledWith(
         f.photos.map(photo => photo.id),
       ),
+    );
+    expect(f.actions.push).not.toHaveBeenCalled();
+  } finally {
+    await f.view.unmount();
+    f.close();
+  }
+});
+
+test('photos waiting for the return say that they cannot be used once the data is cleared', async () => {
+  const f = await pickTwo();
+  try {
+    await act(async () => f.phase('inactive'));
+    await act(async () => f.picker.resolve(f.photos));
+    await act(async () => notifyLocalDataCleared());
+    await act(async () => f.phase('active'));
+    expect(await screen.findByText(photosUnusable)).toBeVisible();
+    expect(f.native.discardPhotos).toHaveBeenCalledWith(
+      f.photos.map(photo => photo.id),
     );
     expect(f.actions.push).not.toHaveBeenCalled();
   } finally {

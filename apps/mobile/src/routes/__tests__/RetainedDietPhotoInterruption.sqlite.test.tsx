@@ -10,7 +10,9 @@ import {
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
 import {
   dayPhotoHarness,
+  photosUnusable,
   preparing,
+  selectAgain,
 } from '../testSupport/retainedDietDayPhotos';
 
 jest.mock('../AppConversationScene', () => ({ isAppAiRoute: () => false }));
@@ -21,21 +23,27 @@ jest.mock('../../diet/mealPhotoNative', () => ({
 }));
 
 describe.each([2, 30])('%i food photos', count => {
-  test.each(['scan', 'classification', 'preparation'] as const)(
-    'a short inactive phase during the %s still opens the review with every photo',
-    async step => {
+  test.each(
+    (['scan', 'classification', 'preparation'] as const).flatMap(step =>
+      (['inactive', 'background', 'lock'] as const).map(
+        kind => [step, kind] as const,
+      ),
+    ),
+  )(
+    'during the %s, %s and the return still open the review with every photo',
+    async (step, kind) => {
       const f = await dayPhotoHarness(count);
       const copy = f.holdCopy(count - 1);
       const view = await render(f.root('diet'));
       try {
         await f.start();
-        if (step === 'scan') await f.move('inactive', 'active');
+        if (step === 'scan') await f.interrupt(kind);
         await f.release(f.scan);
         await waitFor(() => expect(f.classify).toHaveBeenCalledTimes(1));
-        if (step === 'classification') await f.move('inactive', 'active');
+        if (step === 'classification') await f.interrupt(kind);
         await f.release(f.classification);
         await waitFor(() => expect(f.copy).toHaveBeenCalledTimes(count));
-        if (step === 'preparation') await f.move('inactive', 'active');
+        if (step === 'preparation') await f.interrupt(kind);
         await f.release(copy);
         await f.expectReview();
       } finally {
@@ -140,6 +148,30 @@ test('a photo that still cannot be stored after unlock offers to continue with t
   }
 });
 
+test('a route transition that does not leave the screen keeps the copied photos', async () => {
+  const f = await dayPhotoHarness(2);
+  const copy = f.holdCopy(1);
+  const view = await render(f.root('diet'));
+  try {
+    await f.start();
+    await f.release(f.scan, f.classification);
+    await waitFor(() => expect(f.copy).toHaveBeenCalledTimes(2));
+    const settled = f.controller.getSnapshot();
+    const snapshot = jest
+      .spyOn(f.controller, 'getSnapshot')
+      .mockReturnValue({ ...settled, isTransitioning: true });
+    await f.release(copy);
+    expect(f.actions.push).not.toHaveBeenCalled();
+    expect(f.native.discardPhotos).not.toHaveBeenCalled();
+    snapshot.mockRestore();
+    await view.rerender(f.root('diet'));
+    await f.expectReview();
+  } finally {
+    await view.unmount();
+    f.close();
+  }
+});
+
 test('photos found after a new consent survive an inactive phase in the sheet and during the copy', async () => {
   const f = await dayPhotoHarness(2, false);
   const copy = f.holdCopy(1);
@@ -200,6 +232,10 @@ test.each(['tab', 'screen', 'date', 'local data', 'repository'] as const)(
       await f.move('inactive', 'active');
       expect(f.actions.push).not.toHaveBeenCalled();
       expect(f.session.getState().review).toBeNull();
+      // Leaving is a choice. Only lost data asks for a new selection.
+      const lost = exit === 'local data' || exit === 'repository';
+      expect(screen.queryAllByText(photosUnusable)).toHaveLength(lost ? 1 : 0);
+      expect(screen.queryByText(selectAgain)).toBeNull();
     } finally {
       await view.unmount();
       f.close();

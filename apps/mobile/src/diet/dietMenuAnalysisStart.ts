@@ -9,7 +9,7 @@ import type { DietMenuAnalysisRequest, DietSession } from './dietSession';
  * silent here; the meal detail explains them in its menu area.
  */
 export async function prepareDietMenuAnalysis(
-  ports: DietMenuAnalysisPorts,
+  ports: Pick<DietMenuAnalysisPorts, 'check'>,
   session: DietSession,
   request: Omit<DietMenuAnalysisRequest, 'gate'>,
   // May wait for a brief inactive phase to end before it answers.

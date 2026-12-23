@@ -109,9 +109,8 @@ export const reviewedScreenObservers = {
   'src/diet/DietMenuAnalysisRoute.tsx': 'lock phase',
   'src/diet/dietSelectedMealDeletion.ts': 'lock',
   'src/diet/dietUndoStorage.ts': 'lock',
-  // Pause copying found photos while unreadable; never touch what is displayed.
-  'src/diet/useDayJobAccess.ts': 'lock phase',
-  'src/diet/useDayLifecycle.ts': 'phase',
+  // Hold started photo work while unreadable or away; never touch what is displayed.
+  'src/diet/useDietJobAccess.ts': 'lock phase',
   'src/diet/useDietSelectedMealDeletion.ts': 'phase',
   'src/diet/useMealPhotoExport.ts': 'phase',
   // Gate new file reads and day handoffs. Keep committed meals, photos and tab state.

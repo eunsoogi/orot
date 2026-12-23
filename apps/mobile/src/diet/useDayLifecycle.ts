@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { DietRouteActions } from './dietRouteActions';
-import { useDayJobAccess } from './useDayJobAccess';
+import { useDietJobAccess } from './useDietJobAccess';
 
 /**
- * Owns the abort controller, re-entry lock, and background/route-leave halt
- * lifecycle for inline day-photo classification on Diet home.
+ * Owns the abort controller, re-entry lock and route-leave halt for inline
+ * day-photo classification on Diet home. An app switch or a lock is not an
+ * exit: running steps wait through it with `access` and are never cancelled.
  */
 export function useDayLifecycle(
   actions: DietRouteActions,
@@ -22,17 +22,9 @@ export function useDayLifecycle(
     controller.current.abort();
     haltRef.current();
   }).current;
-  const access = useDayJobAccess(actions, halt);
-  const holdsPhotos = useRef(access.holdsPhotos).current;
+  const access = useDietJobAccess(actions, halt);
 
   useEffect(() => {
-    const sub = subscribeToAppStateChanges(state => {
-      // A route exit owns disposal. Backgrounding only cancels work still
-      // running, preserving consent, retry choices and staged photos. Copying
-      // the found photos is not cancelled: it pauses and continues on return.
-      if (state === 'background' && locked.current && !holdsPhotos())
-        controller.current.abort();
-    });
     const off = actions.ownership?.subscribe(() => {
       if (
         (actions.ownership?.isRouteActive?.() ?? activeRef.current()) === false
@@ -41,10 +33,9 @@ export function useDayLifecycle(
     });
     return () => {
       controller.current.abort();
-      sub.remove();
       off?.();
     };
-  }, [actions.ownership, halt, holdsPhotos]);
+  }, [actions.ownership, halt]);
 
   async function withJob(
     work: (job: AbortController) => Promise<void>,
@@ -64,5 +55,5 @@ export function useDayLifecycle(
     }
   }
 
-  return { controller, locked, withJob, access };
+  return { controller, locked, withJob, access, halt };
 }

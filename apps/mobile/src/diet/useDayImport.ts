@@ -4,8 +4,10 @@ import { stageDay } from './dayPhotoLibrary';
 import type { DayPhoto } from './mealPhotoNative';
 import type { DietRepository } from './dietRepository';
 import type { DietRouteActions } from './dietRouteActions';
+import type { DietNoticeContent } from './DietNotice';
+import { openDietReview, reviewNotOpenedNotice } from './dietReviewOpening';
 import type { DietReview, DietSession } from './dietSession';
-import type { DayJobAccess } from './useDayJobAccess';
+import type { DietJobAccess } from './useDietJobAccess';
 import type { useDayLifecycle } from './useDayLifecycle';
 
 export type FailedDayPhoto = {
@@ -24,7 +26,9 @@ type Stage = Pick<
 export function useDayImport(input: {
   day: string;
   repository: DietRepository;
-  access: DayJobAccess;
+  access: DietJobAccess;
+  /** Ends the running job, as a real exit does. */
+  halt: () => void;
   session: DietSession;
   withJob: ReturnType<typeof useDayLifecycle>['withJob'];
   active: () => boolean;
@@ -32,66 +36,82 @@ export function useDayImport(input: {
   saving: () => void;
   finished: (error: boolean) => void;
 }) {
-  const { repository, access, session, withJob, active } = input;
+  const { repository, access, halt, session, withJob, active } = input;
   const pending = useRef<Stage | null>(null);
+  const copying = useRef(false);
   const [failed, setFailed] = useState<FailedDayPhoto[]>([]);
-  /** Drops any staged originals still owned by this hook when closing or backgrounding. */
+  const [unopened, setUnopened] = useState<DietNoticeContent | null>(null);
+  /** Drops any staged originals still owned by this hook on an exit or a new start. */
   const discard = useCallback(() => {
     const stage = pending.current;
     pending.current = null;
     setFailed([]);
+    setUnopened(null);
     if (stage?.ids.length)
       repository.discardPhotos(stage.ids).catch(() => undefined);
   }, [repository]);
-  useEffect(() => discard, [discard]);
+  // Every render's check reads the latest root, so the first one can stay.
+  const dataRevoked = useRef(access.dataRevoked).current;
+  const lostWithRepository = useRef(false);
+  useEffect(() => {
+    const tellUnusable = () =>
+      session.update({ homeNotice: t('diet.day.photosUnusable') });
+    // Only a changed repository runs this again while the screen stays open.
+    if (lostWithRepository.current) tellUnusable();
+    lostWithRepository.current = false;
+    return () => {
+      const held = pending.current !== null || copying.current;
+      const revoked = dataRevoked();
+      discard();
+      halt();
+      // Leaving the screen is the person's own choice and needs no notice.
+      if (held && revoked) tellUnusable();
+      else lostWithRepository.current = held;
+    };
+  }, [dataRevoked, discard, halt, session]);
 
   async function proceed(signal: AbortSignal) {
     const stage = pending.current;
     if (!stage) return;
-    let refused = false;
     // Until the screen can open the review the panel still owns the files, so a
     // real exit during the wait discards them once through its own cleanup.
     await access.open(signal, actions => {
-      if (pending.current === stage && active())
-        refused = !openReview(stage, actions);
+      if (pending.current === stage && active()) openStage(stage, actions);
     });
-    if (refused) await repository.discardPhotos(stage.ids);
   }
 
-  /** Returns false when navigation refused the review and its files have no owner. */
-  function openReview(stage: Stage, actions: DietRouteActions) {
+  function openStage(stage: Stage, actions: DietRouteActions) {
     // Navigation can synchronously retire this route. Once push accepts the
     // draft, the review route owns its files; panel cleanup cannot discard them.
     pending.current = null;
     setFailed([]);
+    setUnopened(null);
+    input.close();
     if (!stage.drafts.length) {
       session.update({
         homeNotice: stage.registered
           ? t('diet.review.registered', { count: stage.registered })
           : t('diet.day.saveError'),
       });
-      input.close();
-      return true;
+      return;
     }
-    input.close();
     const review: DietReview = {
       drafts: stage.drafts,
       registered: stage.registered,
       failures: stage.failed.map(() => 'failed' as const),
     };
-    let accepted = false;
-    try {
-      session.update({ review });
-      if (active()) accepted = Boolean(actions.push('diet-review'));
-    } finally {
-      if (!accepted && session.getState().review === review)
-        session.update({
-          review: null,
-          ...(active() ? { homeNotice: t('diet.day.selectAgain') } : {}),
-        });
-    }
-    return accepted;
+    if (openDietReview(session, actions, review)) return;
+    // The panel keeps the files and offers to open the same review again.
+    pending.current = stage;
+    setUnopened(reviewNotOpenedNotice(review, openPrepared));
   }
+
+  const openPrepared = () => {
+    withJob(
+      job => proceed(job.signal),
+      () => input.finished(true),
+    ).catch(() => undefined);
+  };
 
   // The first call shares the classifier's current job. Retry actions acquire
   // their own lease through withJob and retain only the same failed originals.
@@ -102,6 +122,7 @@ export function useDayImport(input: {
   ) {
     if (signal.aborted || !active() || !photos.length) return;
     input.saving();
+    copying.current = true;
     const old = pending.current;
     const chosen = new Set(photos.map(photo => photo.assetLocalId));
     try {
@@ -112,9 +133,10 @@ export function useDayImport(input: {
         repository,
         signal,
         old?.drafts.flatMap(d => d.photos),
-        task => access.run(signal, task),
+        (task, settled) => access.run(signal, task, settled),
       );
-      if (signal.aborted || !active() || pending.current !== old) {
+      // An exit always aborts the job, so nothing else may drop these photos.
+      if (signal.aborted || pending.current !== old) {
         await repository.discardPhotos(next.ids);
         return;
       }
@@ -137,14 +159,16 @@ export function useDayImport(input: {
       else await proceed(signal);
     } catch {
       if (!signal.aborted && active()) input.finished(true);
+    } finally {
+      copying.current = false;
     }
   }
 
   return {
     failed,
     ready: pending.current?.ids.length ?? 0,
-    prepare: (photos: DayPhoto[], signal: AbortSignal, registered?: number) =>
-      access.hold(() => prepare(photos, signal, registered)),
+    unopened,
+    prepare,
     discard,
     retry: (items: DayPhoto[]) =>
       withJob(
@@ -154,13 +178,13 @@ export function useDayImport(input: {
             pending.current?.failed
               .map(entry => entry.photo)
               .filter(photo => ids.has(photo.assetLocalId)) ?? [];
-          return access.hold(() => prepare(photos, job.signal));
+          return prepare(photos, job.signal);
         },
         () => input.finished(true),
       ),
     proceed: () =>
       withJob(
-        job => access.hold(() => proceed(job.signal)),
+        job => proceed(job.signal),
         () => input.finished(true),
       ),
   };

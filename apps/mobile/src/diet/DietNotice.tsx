@@ -11,6 +11,13 @@ import { appSpacing } from '../layout/appSpacing';
 import { useAnnounceDietExportProgress } from './dietExportAnnouncement';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
+interface DietNoticeAction {
+  readonly title: string;
+  readonly onPress: () => void;
+  readonly disabled?: boolean;
+  readonly testID: string;
+}
+
 export interface DietNoticeContent {
   readonly message: string;
   /** Offers "등록한 식사 보기" for a photo that already belongs to this meal. */
@@ -19,6 +26,8 @@ export interface DietNoticeContent {
   readonly tone?: 'warning' | 'danger';
   /** Offers "다시 시도", such as after stamped copies for an export could not be made. */
   readonly onRetry?: () => void;
+  /** One follow-up that belongs to this notice, such as opening a prepared review. */
+  readonly action?: DietNoticeAction;
 }
 
 /** An inline notice after adding photos; it stays until the next add or a dismissal. */
@@ -26,7 +35,7 @@ export function DietNotice({
   notice,
   onOpenMeal,
   tone = 'warning',
-  action,
+  action = notice.action,
   focusKey,
   testID = 'diet-notice',
 }: {
@@ -35,12 +44,7 @@ export function DietNotice({
   /** `info` is the neutral tone for a result to check, such as menus the AI filled in. */
   readonly tone?: 'info' | 'warning' | 'danger';
   /** One follow-up, such as "다시 찾기" or "설정으로 이동". */
-  readonly action?: {
-    readonly title: string;
-    readonly onPress: () => void;
-    readonly disabled?: boolean;
-    readonly testID: string;
-  };
+  readonly action?: DietNoticeAction;
   readonly focusKey?: string;
   readonly testID?: string;
 }) {

@@ -1,8 +1,5 @@
 import { useContext, useRef } from 'react';
-import {
-  RootTabPresentationAction,
-  rootVisitActionCurrent,
-} from '../routes/RetainedRootTabPresentation';
+import { RootTabPresentationAction } from '../routes/RetainedRootTabPresentation';
 import type { DietSessionState } from './dietSession';
 import type { DietRepository } from './dietRepository';
 
@@ -14,8 +11,6 @@ export function useDietHomeTabAuthority(
   state: DietSessionState,
 ) {
   const rootActionCurrent = useContext(RootTabPresentationAction);
-  const latestRootAction = useRef(rootActionCurrent);
-  latestRootAction.current = rootActionCurrent;
   const selected = useRef({ repository, state, active, revision: 0 });
   const previous = selected.current;
   if (!rootActionCurrent || active) {
@@ -42,18 +37,17 @@ export function useDietHomeTabAuthority(
   const canComplete = () =>
     !rootActionCurrent || (sameOwner() && rootActionCurrent());
   const canAct = () => canComplete() && (!rootActionCurrent || sameDay());
-  /** For work that this render started and that a prompt or an inactive phase can outlast. */
-  const canContinue = () =>
+  /** Whether this render's stay on the tab, date and repository still lasts. An
+   * inactive or locked app does not end it, so this alone admits no action. */
+  const ownsVisit = () =>
     !rootActionCurrent ||
-    (sameOwner() &&
-      sameDay() &&
-      rootVisitActionCurrent(rootActionCurrent, latestRootAction.current));
+    (sameOwner() && selected.current.state.date === captured.state.date);
   return {
     input: captured,
     retained: rootActionCurrent !== null,
     canAct,
     canComplete,
-    canContinue,
+    ownsVisit,
     guard:
       <A extends unknown[], R>(action: (...args: A) => R) =>
       (...args: A) =>

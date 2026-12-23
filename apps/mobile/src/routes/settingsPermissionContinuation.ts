@@ -16,8 +16,7 @@ export function createSettingsPermissionContinuation({
 }: {
   readonly ownership?: NavigationRouteOwnership;
   readonly canContinue: () => boolean;
-  /** `null` waits as long as the screen lives, for work that already holds photos. */
-  readonly dismissalWaitMs?: number | null;
+  readonly dismissalWaitMs?: number;
 }) {
   let retired = false;
   let backgroundInterrupted = false;
@@ -80,7 +79,7 @@ export function createSettingsPermissionContinuation({
         resolve = finishWait;
       });
       waiting = { promise, resolve };
-      if (dismissalWaitMs !== null) timer = setTimeout(retire, dismissalWaitMs);
+      timer = setTimeout(retire, dismissalWaitMs);
     }
     return (await waiting.promise) && active();
   }

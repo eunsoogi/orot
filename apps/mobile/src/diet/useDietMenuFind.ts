@@ -9,6 +9,7 @@ import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
 import { prepareDietMenuAnalysis } from './dietMenuAnalysisStart';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietSession, type DietSession } from './dietSession';
+import { useDietJobAccess } from './useDietJobAccess';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 
 /** What the menu area offers: the find button, or the one-line reason it cannot. */
@@ -40,6 +41,7 @@ export function useDietMenuFind({
   readonly actions: DietRouteActions;
 }) {
   const ports = useDietMenuAnalysis();
+  const access = useDietJobAccess(actions);
   const [state, setState] = useState<DietMenuFindState>({
     status: 'checking',
   });
@@ -68,24 +70,38 @@ export function useDietMenuFind({
     if (!mealId || opening || checks !== checkVersion.current) return;
     setOpening(true);
     try {
+      const { signal } = new AbortController();
       const analyze = await prepareDietMenuAnalysis(
-        ports,
+        {
+          // A lock can make the stored model or consent unreadable for a moment.
+          check: trigger =>
+            access.run(
+              signal,
+              () => ports.check(trigger),
+              gate => 'input' in gate,
+            ),
+        },
         session,
         { mealIds: [mealId], trigger: 'manual', next: 'detail' },
-        () =>
-          checks === checkVersion.current &&
-          actions.ownership?.isCurrent() !== false,
+        () => access.ready(signal, () => checks === checkVersion.current),
       );
       if (!analyze || checks !== checkVersion.current) {
         if (checks === checkVersion.current) refresh();
         return;
       }
       session.update({ menuResult: null });
-      actions.push('diet-menu-analysis');
+      const { analysis } = session.getState();
+      let opened = false;
+      await access.open(signal, latest => {
+        opened = Boolean(latest.push('diet-menu-analysis'));
+      });
+      // A request without its screen would start by itself on a later visit.
+      if (!opened && session.getState().analysis === analysis)
+        session.update({ analysis: null });
     } finally {
       setOpening(false);
     }
-  }, [actions, checks, mealId, opening, ports, refresh, session]);
+  }, [access, checks, mealId, opening, ports, refresh, session]);
 
   return { state, opening, find };
 }
