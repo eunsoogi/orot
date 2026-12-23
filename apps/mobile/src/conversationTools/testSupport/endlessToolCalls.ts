@@ -42,7 +42,7 @@ export const listedTools = ({ messages, tools = [] }: LanguageModelRequest) => {
   const inventory = messages
     .map(message =>
       message.role === 'system'
-        ? /Available reads: ([^.]*)/u.exec(message.content)
+        ? /Available reads: ([^.]*)/u.exec(String(message.content))
         : null,
     )
     .find(Boolean);
