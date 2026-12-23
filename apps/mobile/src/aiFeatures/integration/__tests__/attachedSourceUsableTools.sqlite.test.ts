@@ -1,13 +1,14 @@
 import {
   providerSuccess,
+  type LanguageModelProvider,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
-import { createLocalQueryProbeFixtures } from '../../../../e2e/localRecordQueryProbeFixtures';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { expectToolsNamedOnce } from '../../../conversationTools/testSupport/endlessToolCalls';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import { selectedSourceTools } from '../selectedSourceTools';
 import { createRagConversationService } from '../ragConversationService';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import {
@@ -32,16 +33,30 @@ const saved = {
   type: 'symptom_summary' as const,
   revision: 'synthetic-revision',
 };
-const observation = createLocalQueryProbeFixtures().healthRows[4]!;
 
 const transcriptRead = 'local-saved-recording-transcript';
 const readMaterial = jest.fn();
+
+function toolCallingSelection(generate?: LanguageModelProvider['generate']) {
+  const { selected } = publicEvidenceFixture();
+  const { provider } = selected;
+  const capabilities = {
+    ...provider.capabilities,
+    toolCalling: true,
+    streaming: false,
+    structuredOutput: false,
+  };
+  return {
+    ...selected,
+    provider: { ...provider, capabilities, ...(generate && { generate }) },
+  };
+}
 
 /** Each attachment, and the one listed tool that can read it. */
 const attachments: readonly [
   string,
   Partial<RagConversationObserver>,
-  string | undefined,
+  string,
 ][] = [
   [
     'attached recording question',
@@ -59,18 +74,6 @@ const attachments: readonly [
     },
     appDataReads.generated,
   ],
-  [
-    'attached health records question',
-    {
-      selectedHealthRecords: {
-        ...confirmed,
-        records: [
-          { kind: 'health_observation', id: observation.id, revision: 'r1' },
-        ],
-      },
-    },
-    undefined,
-  ],
 ];
 
 test.each(attachments)(
@@ -81,14 +84,15 @@ test.each(attachments)(
         const fake = publicEvidenceFixture();
         const readTranscript = jest.spyOn(data, 'readCandidates');
         const requests: LanguageModelRequest[] = [];
-        const usable = reader ? [reader] : [];
         const generate = async (request: LanguageModelRequest) => {
           const index = requests.push(request);
-          const name = [appDataReads.memory, ...usable][index - 1];
+          const name = [appDataReads.memory, reader][index - 1];
           const toolCalls = name
             ? [{ id: `call-${index}`, name, arguments: { query: 'selected' } }]
             : [];
-          const finishReason = name ? 'tool_calls' : 'complete';
+          const finishReason = name
+            ? ('tool_calls' as const)
+            : ('complete' as const);
           // Nothing had run when the model learned which tool can act.
           if (index === 2) {
             expect(readTranscript).not.toHaveBeenCalled();
@@ -96,7 +100,6 @@ test.each(attachments)(
           }
           return providerSuccess({ text: '', finishReason, toolCalls });
         };
-        const { provider } = fake.selected;
         const send = createRagConversationService({
           consent: {
             ...fake.consent,
@@ -108,10 +111,6 @@ test.each(attachments)(
           loadLocalData: async () =>
             ({
               ...data,
-              readSelectedHealthRecords: async () => ({
-                records: [{ kind: 'health_observation', record: observation }],
-                dependencies: [],
-              }),
               summaryArtifactDiscovery: async () => ({
                 read: async () => ({
                   metadata: {
@@ -125,19 +124,7 @@ test.each(attachments)(
                 }),
               }),
             }) as never,
-          selectedAi: async () => ({
-            ...fake.selected,
-            provider: {
-              ...provider,
-              generate,
-              capabilities: {
-                ...provider.capabilities,
-                toolCalling: true,
-                streaming: false,
-                structuredOutput: false,
-              },
-            },
-          }),
+          selectedAi: async () => toolCallingSelection(generate),
           registry: new LocalEvidenceReferenceRegistry(),
           ragRunner: runRagConversationTurn,
         });
@@ -150,10 +137,10 @@ test.each(attachments)(
           ...observer,
         });
         expect(requests[0]!.tools?.map(({ name }) => name)).toEqual(
-          expect.arrayContaining([appDataReads.memory, ...usable]),
+          expect.arrayContaining([appDataReads.memory, reader]),
         );
         expect(JSON.stringify(requests[1])).toContain('outside_consent');
-        expectToolsNamedOnce(requests, usable);
+        expectToolsNamedOnce(requests, [reader]);
         expect(readTranscript).toHaveBeenCalledTimes(
           reader === transcriptRead ? 1 : 0,
         );
@@ -165,3 +152,21 @@ test.each(attachments)(
       true,
     ),
 );
+
+test('health records and a file are already in the request, so no listed tool can act', () =>
+  withRecordings(async data => {
+    const list = async (attachment: object) => {
+      const { tools, declaredResultTools } = await selectedSourceTools({
+        attachment: { ...live, ...attachment } as never,
+        selected: toolCallingSelection(),
+        data,
+        registry: new LocalEvidenceReferenceRegistry(),
+        protectedCurrent: async () => true,
+        signal: live.signal,
+      });
+      expect(tools).toEqual([]);
+      return declaredResultTools;
+    };
+    // A file turn proves the empty list of names; this is the same offer.
+    expect(await list({ records: [] })).toEqual(await list({ sections: [] }));
+  }));
