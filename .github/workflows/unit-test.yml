@@ -67,6 +67,17 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           OROT_FULL_MOBILE_TESTS: ${{ vars.OROT_FULL_MOBILE_TESTS }}
         run: node scripts/ci/run-mobile-selection.mjs plan artifacts/mobile-plan
+      - name: Restore recorded mobile test durations
+        if: ${{ steps.select.outputs.unit_tests == 'true' }}
+        # Only main saves this record. Without it the shards are balanced by file size.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/mobile-test-durations/durations.json
+          key: mobile-test-durations-v1-${{ github.run_id }}
+          restore-keys: mobile-test-durations-v1-
+      - name: Assign every mobile test to one shard
+        if: ${{ steps.select.outputs.unit_tests == 'true' }}
+        run: node scripts/ci/mobile-shard-assignment.mjs assign .cache/mobile-test-durations/durations.json artifacts/mobile-plan/shards.json
       - name: Publish the disposition of every mobile test
         if: ${{ steps.select.outputs.unit_tests == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -151,6 +162,7 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-1
+      mobile_shards: ${{ needs.selection.outputs.mobile_plan }}
       # A selected run uses this one job; the other two shards stay unallocated.
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
@@ -160,6 +172,7 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-2
+      mobile_shards: ${{ needs.selection.outputs.mobile_plan }}
 
   mobile_shard_3:
     needs: selection
@@ -167,6 +180,7 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-3
+      mobile_shards: ${{ needs.selection.outputs.mobile_plan }}
 
   unit_packages:
     needs: selection

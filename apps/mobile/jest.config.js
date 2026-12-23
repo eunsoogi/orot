@@ -18,8 +18,9 @@ module.exports = {
     ? { testEnvironment: testMapEnvironment }
     : {}),
   // Use bounded multi-core workers by default while keeping explicit --runInBand / --maxWorkers overrides.
-  // Leave one core of headroom and allow 15s per test so heavy full-App + SQLite suites do not flake under worker contention.
-  maxWorkers: process.env.CI ? '75%' : '50%',
+  // Hosted runners do nothing else, so every core gets a worker there. A local host is shared.
+  // Allow 15s per test so heavy full-App + SQLite suites do not flake under worker contention.
+  maxWorkers: process.env.CI ? '100%' : '50%',
   testTimeout: 15000,
   // Package Jest configs reuse this one with another rootDir, so keep the app mock resolvable.
   setupFilesAfterEnv: [
