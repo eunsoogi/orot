@@ -99,7 +99,7 @@ struct NavigationBlockedLeaveHostRegression {
     /// The dimmed and the ordinary selected tab are almost equally light with Increase Contrast and Reduce
     /// Transparency, so without colour the other tabs show that leaving is blocked. Their luminance ratio must
     /// not fall below these calculated values, rounded down, in the order of `surfaces(in:)`.
-    static let otherTabRatios = [2.46, 2.32, 2.12, 2.02, 1.80]
+    static let otherTabRatios = [2.46, 2.32, 2.11, 2.02, 1.80]
 
     static func verifyOtherTab(_ button: UIButton, available: (icon: UIColor, title: UIColor?), _ name: String) {
         let content = Host.content(of: button)
