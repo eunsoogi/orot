@@ -95,6 +95,8 @@ export function taskResultInstruction<TResult>(
   contract: TaskResponderContract<TResult>,
   compact: boolean,
 ): string {
+  if (contract.appOwnedConsultedCitationIds && !contract.requireAllEvidenceCitations)
+    return 'Return type=result and a schema-valid value. The app retains the exact consulted source when it owns one; for multiple sources, cite the evidence actually used.';
   if (mayDeriveResultCitations(contract))
     return 'Return type=result and a schema-valid value. The app attaches checked sources; do not include an outer citations field.';
   return compact

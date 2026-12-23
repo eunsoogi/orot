@@ -48,6 +48,12 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
     value: unknown,
     input?: TaskResponderInput,
   ): readonly string[] | undefined;
+  /** The live app owner can attest the exact consulted source of a selected
+   * request. An absent or empty redundant citation list is not new evidence. */
+  appOwnedConsultedCitationIds?(
+    value: unknown,
+    input: TaskResponderInput,
+  ): readonly string[] | undefined;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(

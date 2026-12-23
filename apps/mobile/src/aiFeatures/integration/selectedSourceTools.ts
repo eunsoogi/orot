@@ -46,7 +46,7 @@ export async function selectedSourceTools(
       tool: selectedAttachmentTool({
         id: 'attached-health-records',
         description:
-          'Read the exact health records the user attached to this turn, and cite the returned evidence IDs. Times are ISO instants; use the given time zone for dates. Only these rows were chosen: they are not a complete history. There is no other record, or network access, in this turn.',
+          'Read the exact health records the user attached to this turn. When several records are supplied, cite only the ones used. Times are ISO instants; use the given time zone for dates. Only these rows were chosen: they are not a complete history. There is no other record, or network access, in this turn.',
         protectedCurrent,
         read: demand =>
           selectedHealthRecordEvidence(
