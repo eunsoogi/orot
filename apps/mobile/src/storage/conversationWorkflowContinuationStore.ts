@@ -1,4 +1,5 @@
 import { conversationCheckpointPauseReason } from '../ragConversation/conversationCheckpointInterruption';
+import { ContinuationSourcesChangedError } from './continuationSourcesChanged';
 import {
   conversationPreparedActionCapture,
   exclusiveConversationTransition,
@@ -231,7 +232,7 @@ export async function createConversationWorkflowContinuationStore(
           saved.evidenceReferences.length > 0 &&
           !(await original.revalidateEvidence(saved.evidenceReferences, signal))
         )
-          throw new Error('Continuation sources changed.');
+          throw new ContinuationSourcesChangedError();
         if (signal.aborted) throw new Error('Continuation cancelled.');
         const claim = await store.claim(manifest, checkpointId, async sql => {
           if (signal.aborted) throw new Error('Continuation cancelled.');

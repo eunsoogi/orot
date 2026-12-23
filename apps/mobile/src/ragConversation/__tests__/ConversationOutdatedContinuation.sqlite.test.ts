@@ -144,6 +144,15 @@ async function pausedConversation(remoteProcessing: boolean) {
         ...unrelated,
         ingestedAt: '2026-10-06T00:00:00Z',
       }),
+    deleteUnrelatedRecord: () =>
+      f.repository.delete('health_observation', 'unrelated'),
+    changeCitedValue: () =>
+      f.repository.put(
+        'health_observation',
+        JSON.parse(JSON.stringify(f.inside).replace(/72/g, '95')),
+      ),
+    deleteCitedRecord: () =>
+      f.repository.delete('health_observation', 'inside'),
     async resume() {
       resume();
       await pending;
@@ -193,6 +202,33 @@ describe.each([
         f.close();
       }
     });
+
+    // The evidence check before the graph refuses these, so no checkpoint is added.
+    test.each([
+      'changeCitedValue',
+      'deleteCitedRecord',
+      'deleteUnrelatedRecord',
+    ] as const)(
+      'says that the records changed after %s, without a model call',
+      async change => {
+        const f = await pausedConversation(remoteProcessing);
+        try {
+          await f[change]();
+          await f.resume();
+          expect(f.calls).toHaveLength(0);
+          expect(f.session().error).toBe(
+            getRagConversationFailureCopy('stale_evidence'),
+          );
+          expect(await f.checkpointsSincePause()).toBe(0);
+          await f.ask(nextQuestion);
+          expect(f.session().messages).toContainEqual(
+            expect.objectContaining({ role: 'user', content: nextQuestion }),
+          );
+        } finally {
+          f.close();
+        }
+      },
+    );
 
     test('continues once when nothing changed', async () => {
       const f = await pausedConversation(remoteProcessing);
