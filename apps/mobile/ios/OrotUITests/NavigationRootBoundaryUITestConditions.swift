@@ -161,17 +161,14 @@ extension NavigationUITestConditions {
         // No fabricated action: perform the original user gesture and let the route/focus guard decide.
         XCTAssertFalse(UITestConditions.element(app, "navigation-back").exists, app.debugDescription)
         let window = app.frame
-        let visible = edge.frame.intersection(window)
-        let x = window.minX + min(8, window.width * 0.01)
-        let endX = min(visible.maxX - 4, window.minX + window.width * 0.91)
-        guard !visible.isNull, !visible.isEmpty, visible.minX <= x, endX - x >= 72 else {
+        let viewport = UITestConditions.element(app, "navigation-visible-viewport")
+        guard let path = CompactBackSwipe.path(window: window, stack: viewport.exists ? viewport.frame : .null, route: edge.frame) else {
             throw NSError(domain: "NavigationUITests", code: 7,
                           userInfo: [NSLocalizedDescriptionKey: "Compact Back is outside the real window edge; \(app.debugDescription)"])
         }
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let y = visible.midY - window.minY
-        let start = origin.withOffset(CGVector(dx: x - window.minX, dy: y))
-        let end = origin.withOffset(CGVector(dx: endX - window.minX, dy: y))
+        let start = origin.withOffset(CGVector(dx: path.start.x - window.minX, dy: path.start.y - window.minY))
+        let end = origin.withOffset(CGVector(dx: path.end.x - window.minX, dy: path.end.y - window.minY))
         start.press(
             forDuration: 0.1,
             thenDragTo: end,

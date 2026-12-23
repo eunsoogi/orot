@@ -173,9 +173,7 @@ export function conversationVisitQuestionsBookmarkAction(
           throw new UnwrittenSaveError(
             'The original visit questions are unavailable.',
           );
-        // The link is committed here, so a lost owner leaves the result unknown.
-        if (!current(signal))
-          throw new Error('The original visit questions are unavailable.');
+        // The link is committed here. A lost owner still gets no receipt below.
         pending = { signal, operation: grant.operation, receipt };
         return { items: [], coverage: [], conflicts: [] };
       },
