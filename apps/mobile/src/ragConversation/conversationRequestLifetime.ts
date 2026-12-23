@@ -228,9 +228,8 @@ export function createConversationRequestLifetime(input: {
     status(id: number, controller: AbortController) {
       return owners.get(controller)?.status;
     },
-    interruptionReason(controller: AbortController) {
-      return owners.get(controller)?.interruptionReason;
-    },
+    interruptionReason: (controller: AbortController) =>
+      owners.get(controller)?.interruptionReason,
     failureStatus(controller: AbortController): StopStatus | 'failed' {
       return controller.signal.aborted
         ? (owners.get(controller)?.status ?? 'cancelled')

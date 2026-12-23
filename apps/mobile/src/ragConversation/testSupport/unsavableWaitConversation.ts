@@ -9,19 +9,30 @@ import {
   type SaveCall,
 } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
+import { openLocalStorage } from '../../storage/secureDatabase';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
 import { entryIntentSender } from '../entryIntentSender';
+import { departingApp } from './departingApp';
 import { ordinaryMemoryEnrollmentFixture } from './ordinaryMemoryPlanFixture';
 
 const at = '2026-11-26T00:00:00.000Z';
+/** What the person said in the completed answer before the one that waits. */
+export const earlierStatement = '재작년에 무릎을 다쳤어요.';
 /** Far above any answer here, so only a repeating graph can reach it. */
 const checkpointLimit = 60;
 
+/** Lets everything that can still run without the person or iOS run. */
+const settle = async () => {
+  for (let turn = 0; turn < 40; turn += 1)
+    await new Promise<void>(resolve => {
+      setImmediate(resolve);
+    });
+};
+
 /** One answer of the real session, service, journal and encrypted-store schema.
  * The model, the permission answers and the OS phase are synthetic. The person
- * leaves the app at the chosen decision and answers nothing after that. */
+ * leaves the app at the chosen decision. */
 export async function leaveAtDecision(input: {
   readonly remoteProcessing: boolean;
   readonly question: string;
@@ -39,18 +50,14 @@ export async function leaveAtDecision(input: {
     undefined,
     openSqliteTestDatabase,
   );
+  jest.mocked(openLocalStorage).mockResolvedValue(f.repository);
   const storage = createConversationArtifactStorage(f.database);
   const notes = createManualHistoryRepository(f.database);
-  type Listener = Parameters<ConversationExecutionAdapter['subscribe']>[0];
-  const listeners = new Set<Listener>();
-  let phase: 'active' | 'background' = 'active';
   const calls: SaveCall[] = [];
   let made = 0;
-  let decisionsAfterLeaving = 0;
-  let left = () => {};
-  const leaving = new Promise<void>(resolve => {
-    left = resolve;
-  });
+  let asked = 0;
+  let decide = () => {};
+  const app = departingApp();
   const checkpoints = async () =>
     Number(
       (
@@ -59,12 +66,6 @@ export async function leaveAtDecision(input: {
         )
       ).rows[0]!.saved,
     );
-  /** The app switch arrives while the question is open, as on the device. */
-  const leave = () => {
-    phase = 'background';
-    for (const listener of [...listeners]) listener({ kind: 'phase' });
-    left();
-  };
   const model = rememberingModel({
     providerId: input.remoteProcessing
       ? 'chatgpt-plan:owner:synthetic'
@@ -74,14 +75,20 @@ export async function leaveAtDecision(input: {
     database: f.database,
     storage,
     async authorize() {
-      if (phase === 'background') {
-        decisionsAfterLeaving += 1;
-        return new Promise(() => {});
-      }
-      if (input.leaveAt !== 'model' || made < input.calls.length)
+      if (
+        !input.remoteProcessing ||
+        input.leaveAt !== 'model' ||
+        !input.calls.length ||
+        made < input.calls.length ||
+        asked
+      )
         return 'authorized';
-      leave();
-      return new Promise(() => {});
+      asked += 1;
+      const answer = new Promise<'authorized'>(resolve => {
+        decide = () => resolve('authorized');
+      });
+      app.leave();
+      return answer;
     },
     onCall: ordinal => {
       made = ordinal;
@@ -90,17 +97,17 @@ export async function leaveAtDecision(input: {
         input.leaveAt === 'model' &&
         made === input.calls.length
       )
-        leave();
+        app.leave();
     },
   });
-  let dialogs = 0;
   const alert = jest
     .spyOn(Alert, 'alert')
     .mockImplementation((_title, _message, buttons) => {
-      if (phase === 'background') decisionsAfterLeaving += 1;
-      dialogs += 1;
-      if (input.leaveAt !== 'model' && dialogs === input.leaveAt.save) leave();
-      else if (phase === 'active') buttons?.[1]?.onPress?.();
+      asked += 1;
+      decide = () => buttons?.[1]?.onPress?.();
+      if (input.leaveAt !== 'model' && asked === input.leaveAt.save)
+        app.leave();
+      else decide();
     });
   const { capture } = await ordinaryMemoryEnrollmentFixture(
     f.database,
@@ -115,20 +122,7 @@ export async function leaveAtDecision(input: {
   let sequence = 0;
   const sessions = createConversationSessions({
     continuousSession: async () => ({ ...lease, model: model.model }),
-    execution: {
-      bridgeAvailable: true,
-      currentPhase: () => phase,
-      begin: async () => true,
-      end: () => {},
-      isActive: async () => true,
-      protectedDataAvailable: async () => true,
-      subscribe(listener) {
-        listeners.add(listener);
-        return () => {
-          listeners.delete(listener);
-        };
-      },
-    },
+    execution: app.execution,
     captureTemplateSelection: ({ requestId }) => ({
       current: () => true,
       recheckOwner: signal =>
@@ -173,7 +167,7 @@ export async function leaveAtDecision(input: {
   };
   try {
     // A completed answer comes first: it can be saved, and it prepares the checkpoint tables.
-    await send('라일락 프로젝트 이야기를 해요.');
+    await send(earlierStatement);
     calls.push(...input.calls);
     const before = await checkpoints();
     // An interactive answer has no step limit, so the database refuses a repeating graph here.
@@ -183,7 +177,7 @@ export async function leaveAtDecision(input: {
       BEGIN SELECT RAISE(ABORT, 'The workflow kept repeating a step.'); END`);
     const pending = send(input.question);
     await Promise.race([
-      leaving,
+      app.left,
       pending.then(() => {
         throw new Error(
           `The answer never waited for this decision: ${JSON.stringify({
@@ -195,19 +189,37 @@ export async function leaveAtDecision(input: {
         );
       }),
     ]);
-    const shown = session().messages.map(message => message.content);
-    const requests = model.steps.filter(step => step === 'model').length;
+    const progress = async () => {
+      await settle();
+      return {
+        checkpoints: (await checkpoints()) - before,
+        requests: model.steps.filter(step => step === 'model').length,
+        saves: model.steps.filter(step => step === 'save').length,
+        asked,
+        shown: session().messages.map(message => message.content),
+        busy: session().busy,
+        error: session().error,
+      };
+    };
     return {
-      session,
-      shown,
+      progress,
       pending,
-      /** Every checkpoint of this answer, before and after the app was left. */
-      checkpoints: async () => (await checkpoints()) - before,
-      decisionsAfterLeaving: () => decisionsAfterLeaving,
-      requestsAfterLeaving: () =>
-        model.steps.filter(step => step === 'model').length - requests,
+      session,
+      app,
+      decide: () => decide(),
+      stop: () => sessions.cancel(id),
+      /** The next app start reads the same database after iOS ended the app. */
+      async restart() {
+        await storage.interruptRecoveredRequests();
+        return (
+          await f.database.execute(
+            'SELECT status, interruption_reason AS reason FROM conversation_requests ORDER BY rowid DESC LIMIT 1',
+          )
+        ).rows[0];
+      },
       savedNotes: async () => (await notes.list()).map(note => note.details),
-      savedAnswers: () => storage.listSavedConversationAnswers(),
+      savedAnswers: async () =>
+        (await storage.listSavedConversationAnswers()).length,
       close,
     };
   } catch (error) {

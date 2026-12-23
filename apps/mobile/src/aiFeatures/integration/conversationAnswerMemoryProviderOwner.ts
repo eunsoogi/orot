@@ -47,8 +47,8 @@ export function observeAnswerMemoryProviderOwner(
     unwatch = undefined;
     signal.removeEventListener('abort', dispose);
   };
-  unwatch = owner.watch(() => {
-    if (!asking.has(owner)) dispose();
+  unwatch = owner.watch(reason => {
+    if (reason !== 'app-left' || !asking.has(owner)) dispose();
   });
   if (current && !signal.aborted)
     signal.addEventListener('abort', dispose, { once: true });
