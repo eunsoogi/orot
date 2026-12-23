@@ -63,9 +63,7 @@ failure boundary.
 
 The protected `Unit and component tests` check requires three mobile Jest
 shards and the shared-package lane when Unit Tests are selected. Mobile
-shards partition the default suite inventory: one job
-[assigns every suite](docs/development.md#모바일-테스트-배정) before the shards
-start, and each suite runs in exactly one of them. The package
+shards run in band and partition the default suite inventory. The package
 lane retains the installed native-cache checks. Each lane must report
 nonempty passing Jest summaries without skips, and a missing, failed,
 or cancelled selected lane fails the protected check. An explicit no-op

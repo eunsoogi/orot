@@ -67,8 +67,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           OROT_FULL_MOBILE_TESTS: ${{ vars.OROT_FULL_MOBILE_TESTS }}
         run: node scripts/ci/run-mobile-selection.mjs plan artifacts/mobile-plan
-      - uses: ./.github/actions/assign-mobile-shards
-        if: ${{ steps.select.outputs.unit_tests == 'true' }}
       - name: Publish the disposition of every mobile test
         if: ${{ steps.select.outputs.unit_tests == 'true' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -153,7 +151,6 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-1
-      mobile_shards: ${{ needs.selection.outputs.mobile_plan }}
       # A selected run uses this one job; the other two shards stay unallocated.
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
@@ -163,7 +160,6 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-2
-      mobile_shards: ${{ needs.selection.outputs.mobile_plan }}
 
   mobile_shard_3:
     needs: selection
@@ -171,7 +167,6 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-3
-      mobile_shards: ${{ needs.selection.outputs.mobile_plan }}
 
   unit_packages:
     needs: selection

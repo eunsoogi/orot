@@ -1,0 +1,84 @@
+name: Temporary mobile shard benchmark
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: read
+env:
+  CI: 'true'
+  TZ: UTC
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: 12.3.4, run_install: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: Locate transformed test code
+        id: transform
+        env:
+          LANE: mobile-${{ matrix.shard }}
+          INPUTS: ${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', 'vendor/patches/**', 'apps/mobile/package.json', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/test-map-support.cjs') }}
+        run: |
+          printf 'OROT_JEST_CACHE_DIR=%s/orot-jest\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'key=jest-transform-v1-%s-%s-node-%s-%s-%s-\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(node -p process.versions.node)" "$INPUTS" "$LANE" >> "$GITHUB_OUTPUT"
+
+      - run: scripts/ci/bench-temp/run.sh "seed-s$SHARD" "$SHARD" after
+        env: { SHARD: '${{ matrix.shard }}' }
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/orot-jest/jest-transform-cache-*
+          key: ${{ steps.transform.outputs.key }}${{ github.run_id }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ always() }}
+        with: { name: 'bench3-seed-${{ matrix.shard }}', path: artifacts/bench, retention-days: 7 }
+  compare:
+    needs: seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        round: ['1 before after 0', '2 after before 0', '3 before after 0', '4 after before 0']
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        with: { version: 12.3.4, run_install: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - name: Locate transformed test code
+        id: transform
+        env:
+          LANE: mobile-${{ matrix.shard }}
+          INPUTS: ${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', 'vendor/patches/**', 'apps/mobile/package.json', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/test-map-support.cjs') }}
+        run: |
+          printf 'OROT_JEST_CACHE_DIR=%s/orot-jest\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'key=jest-transform-v1-%s-%s-node-%s-%s-%s-\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(node -p process.versions.node)" "$INPUTS" "$LANE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/orot-jest/jest-transform-cache-*
+          key: ${{ steps.transform.outputs.key }}${{ github.run_id }}
+          fail-on-cache-miss: true
+      - env: { SHARD: '${{ matrix.shard }}', ROUND: '${{ matrix.round }}' }
+        run: |
+          mkdir -p "$RUNNER_TEMP/seed" && mv "$RUNNER_TEMP/orot-jest" "$RUNNER_TEMP/seed/"
+          read -r round first second collect <<<"$ROUND"
+          export OROT_MOBILE_TEST_MAP_COLLECT="$collect"
+          scripts/ci/bench-temp/run.sh "r$round-s$SHARD-1-$first" "$SHARD" "$first"
+          scripts/ci/bench-temp/run.sh "r$round-s$SHARD-2-$second" "$SHARD" "$second"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ always() }}
+        with: { name: 'bench3-compare-${{ strategy.job-index }}', path: artifacts/bench, retention-days: 7 }

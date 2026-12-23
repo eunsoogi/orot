@@ -239,8 +239,6 @@
 | `scripts/ci/tests/mobile-selection-workflow.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-shadow-compare.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-shadow-selector.test.mjs` | `tools` |
-| `scripts/ci/tests/mobile-shard-assignment.test.mjs` | `always` |
-| `scripts/ci/tests/mobile-shard-workflow.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-test-map-collector.test.mjs` | `apps/browserslist`, `apps/mobile/browserslist` |
 | `scripts/ci/tests/mobile-transform-cache.test.mjs` | `always` |
 | `scripts/ci/tests/model-location-checks.test.mjs` | `always` |

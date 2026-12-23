@@ -40,20 +40,6 @@ jobs:
           pattern: ci-unit-component-mobile-*-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/mobile-shards
 
-      - name: Join the durations of a complete main run
-        id: durations
-        if: ${{ github.ref == 'refs/heads/main' && inputs.shards_succeeded }}
-        continue-on-error: true
-        run: node scripts/ci/mobile-shard-assignment.mjs merge artifacts/mobile-shards .cache/mobile-test-durations/durations.json
-
-      - name: Save the durations that balance later shards
-        if: ${{ github.ref == 'refs/heads/main' && steps.durations.outcome == 'success' }}
-        continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/mobile-test-durations/durations.json
-          key: mobile-test-durations-v1-${{ github.run_id }}
-
       - name: Build and publish version-bound mobile test map on main
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.shards_succeeded }}
         run: |

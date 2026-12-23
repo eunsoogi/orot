@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const require = createRequire(import.meta.url);
 const yaml = createRequire(require.resolve('eslint/package.json'))('js-yaml');
-const { steps } = yaml.load(
-  readFileSync(join(root, '.github/workflows/unit-test-lane.yml'), 'utf8'),
-).jobs.test;
+const workflow = (name) =>
+  yaml.load(readFileSync(join(root, `.github/workflows/${name}.yml`), 'utf8'));
+const { steps } = workflow('unit-test-lane').jobs.test;
 const step = (name) => steps.find((entry) => entry.name === name);
 
 test('Jest replaces damaged transformed code instead of running it', () => {
@@ -68,6 +68,7 @@ test('the transform cache key covers its inputs and a miss cannot fail the lane'
   ])
     assert.ok(locate.env.INPUTS.includes(`'${input}'`), input);
   assert.match(locate.run, /process\.versions\.node/);
+  assert.equal(locate.env.LANE, '${{ inputs.lane }}');
   const restore = step('Restore transformed test code');
   const save = step('Save transformed test code');
   for (const { uses } of [restore, save]) assert.match(uses, /@[a-f0-9]{40}$/);
@@ -78,19 +79,22 @@ test('the transform cache key covers its inputs and a miss cannot fail the lane'
   assert.equal(restore.with['restore-keys'], '${{ steps.transform.outputs.key }}');
 });
 
-test('only one daily or manual main shard saves, and release lanes never read the cache', () => {
-  const restore = step('Restore transformed test code');
-  const save = step('Save transformed test code');
-  // Release passes no shard assignment; daily runs transform everything again.
+test('only complete daily or manual main runs save, and release never uses the cache', () => {
+  const mobile = "startsWith(inputs.lane, 'mobile-')";
+  // Release starts by hand and never from a pull request.
   assert.equal(
-    restore.if,
-    "${{ inputs.mobile_shards != '' && github.event_name == 'pull_request' }}",
+    step('Restore transformed test code').if,
+    `\${{ ${mobile} && github.event_name == 'pull_request' }}`,
   );
-  for (const condition of [
-    "inputs.lane == 'mobile-1'",
-    "github.ref == 'refs/heads/main'",
-    "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')",
-  ])
-    assert.ok(save.if.includes(`&& ${condition}`), condition);
-  assert.ok(save.if.startsWith("${{ inputs.mobile_shards != ''"));
+  assert.equal(workflow('release').on.pull_request, undefined);
+  assert.equal(
+    step('Save transformed test code').if,
+    `\${{ ${mobile} && github.workflow == 'Unit Test' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}`,
+  );
+  assert.equal(workflow('unit-test').name, 'Unit Test');
+  // Saving only after the tests keeps failed or cancelled output out of later runs.
+  const names = steps.map(({ name }) => name);
+  assert.ok(
+    names.indexOf('Save transformed test code') > names.indexOf('Run unit and component tests'),
+  );
 });

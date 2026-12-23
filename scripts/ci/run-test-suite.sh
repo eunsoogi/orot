@@ -24,14 +24,6 @@ case "$lane" in
     is_mobile_shard=true
     raw_jest_json="$artifact_dir/jest-raw.json"
     command=(pnpm --filter @orot/mobile test:unit "--shard=${lane#mobile-}/3" --json "--outputFile=$PWD/$raw_jest_json")
-    if [[ -n "${OROT_MOBILE_SHARDS:-}" ]]; then
-      # Another partition here would lose or repeat tests, so a missing assignment stops the lane.
-      if [[ ! -s "$OROT_MOBILE_SHARDS" ]]; then
-        printf 'The shared mobile shard assignment is missing: %s\n' "$OROT_MOBILE_SHARDS" >&2
-        exit 1
-      fi
-      command+=("--testSequencer=$PWD/scripts/jest/mobile-shard-sequencer.cjs")
-    fi
     expected_runs=1
     ;;
   mobile-selected)
@@ -66,8 +58,6 @@ command_status=$?
 if [[ "$is_mobile_shard" == true ]]; then
   # Sanitize Jest JSON immediately and delete the raw file so no sensitive test output is uploaded.
   node scripts/ci/run-mobile-shadow-pilot.mjs sanitize "$raw_jest_json" "$artifact_dir/jest-sanitized.json" || true
-  # Main joins these times to balance later runs; without them a run is only less balanced.
-  node scripts/ci/mobile-shard-assignment.mjs record "$raw_jest_json" "$artifact_dir/durations.json" || true
   # Earlier passes are comparable only on the same Node.js and runner image.
   node scripts/ci/run-mobile-selection.mjs runtime "$artifact_dir/runtime.json" || true
   rm -f "$raw_jest_json"
