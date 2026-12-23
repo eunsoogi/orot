@@ -44,17 +44,7 @@ test.each([
     const before = AppState.currentState;
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
-    const restoreExecution = installNativeModule(
-      'ConversationExecutionModule',
-      {
-        begin: async () => true,
-        end() {},
-        isActive: async () => true,
-        protectedDataAvailable: async () => true,
-        addListener() {},
-        removeListeners() {},
-      },
-    );
+    const restoreExecution = installConversationExecution();
     const confirmHistorySave = jest.fn(async () => true);
     const search = jest.fn();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
