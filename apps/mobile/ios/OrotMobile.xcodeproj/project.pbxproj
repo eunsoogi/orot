@@ -568,6 +568,8 @@
 		C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */; };
 		FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */; };
 		F317BE9946364EEDAA916815 /* OverviewWidgetDragUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C20146D22E149099440AF51 /* OverviewWidgetDragUITestConditions.swift */; };
+		4159A1D0C5E24F6B9A7700B2 /* OverviewWidgetSlotUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4159A1D0C5E24F6B9A7700F2 /* OverviewWidgetSlotUITestConditions.swift */; };
+		4159A1D0C5E24F6B9A7700B1 /* OverviewWidgetDragUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */; };
 		195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */; };
 		F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */; };
 		7217B3F63921437EA941492F /* DiseaseHypothesesDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */; };
@@ -944,6 +946,8 @@
 		C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewUpgradeColdLaunchUITests.swift; sourceTree = "<group>"; };
 		FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewDuoUITests.swift; sourceTree = "<group>"; };
 		0C20146D22E149099440AF51 /* OverviewWidgetDragUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewWidgetDragUITestConditions.swift; sourceTree = "<group>"; };
+		4159A1D0C5E24F6B9A7700F2 /* OverviewWidgetSlotUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewWidgetSlotUITestConditions.swift; sourceTree = "<group>"; };
+		4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewWidgetDragUITests.swift; sourceTree = "<group>"; };
 		1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChartConsumerAcceptanceUITests.swift; sourceTree = "<group>"; };
 		0E09FAE9ED8C4367AE90F117 /* HealthImportDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportDuoUITests.swift; sourceTree = "<group>"; };
 		F733F58FE3F4411E8A9EC207 /* DiseaseHypothesesDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DiseaseHypothesesDuoUITests.swift; sourceTree = "<group>"; };
@@ -1914,6 +1918,8 @@
 				C9089B1D5ECE42C794B89411 /* OverviewUpgradeColdLaunchUITests.swift */,
 				FA6E3C21B77B41D198C04A32 /* OverviewDuoUITests.swift */,
 				0C20146D22E149099440AF51 /* OverviewWidgetDragUITestConditions.swift */,
+				4159A1D0C5E24F6B9A7700F2 /* OverviewWidgetSlotUITestConditions.swift */,
+				4159A1D0C5E24F6B9A7700F1 /* OverviewWidgetDragUITests.swift */,
 				1A191250E0A19F17B4F69E2E /* ChartConsumerAcceptanceUITests.swift */,
 				A7C87A6DBF7A4A8FA2D86B12 /* OverviewMetricGeometryConditions.swift */,
 				D4687A5C9F8E4A2B913C7602 /* OverviewMetricScrollGeometry.swift */,
@@ -2779,6 +2785,8 @@
 				C9089B1D5ECE42C794B89410 /* OverviewUpgradeColdLaunchUITests.swift in Sources */,
 				FA6E3C21B77B41D198C04A31 /* OverviewDuoUITests.swift in Sources */,
 				F317BE9946364EEDAA916815 /* OverviewWidgetDragUITestConditions.swift in Sources */,
+				4159A1D0C5E24F6B9A7700B2 /* OverviewWidgetSlotUITestConditions.swift in Sources */,
+				4159A1D0C5E24F6B9A7700B1 /* OverviewWidgetDragUITests.swift in Sources */,
 				195917C9C1387243AC8FDFDD /* ChartConsumerAcceptanceUITests.swift in Sources */,
 				A7C87A6DBF7A4A8FA2D86B11 /* OverviewMetricGeometryConditions.swift in Sources */,
 				F933D6D520F547F18E488B09 /* HealthImportDuoUITests.swift in Sources */,

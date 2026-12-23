@@ -7,7 +7,7 @@ enum OverviewWidgetDragUITestConditions {
     typealias Layout = (width: CGFloat, paired: Bool)
 
     @MainActor
-    private struct Geometry {
+    struct Geometry {
         let frame: CGRect
         let reading: CGRect
         let visible: CGRect
@@ -81,7 +81,7 @@ enum OverviewWidgetDragUITestConditions {
     }
 
     /// Use the actual scroller, navigation lane and composer bounds; never drag through an overlay.
-    private static func geometry(_ app: XCUIApplication, from card: XCUIElement, to target: XCUIElement) throws -> Geometry {
+    static func geometry(_ app: XCUIApplication, from card: XCUIElement, to target: XCUIElement) throws -> Geometry {
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         OverviewMetricScrollUITestConditions.revealCard(card, in: app, homeScroll: scroll, navigationOcclusion: navigation.toolbar)
@@ -205,7 +205,7 @@ enum OverviewWidgetDragUITestConditions {
         NavigationUITestConditions.route(app, markers: ["overview-overview-sections"])
     }
 
-    private static func observation(_ app: XCUIApplication) -> [String: Any]? {
+    static func observation(_ app: XCUIApplication) -> [String: Any]? {
         let node = UITestConditions.element(app, "navigation-test-observation")
         guard node.exists, let data = UITestConditions.text(node).data(using: .utf8),
               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -213,20 +213,20 @@ enum OverviewWidgetDragUITestConditions {
         return window["overviewWidgetDrag"] as? [String: Any]
     }
 
-    private static func waitForObserver(_ app: XCUIApplication) {
+    static func waitForObserver(_ app: XCUIApplication, cards: Int = 2) {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let value = observation(app)
-            return value?["status"] as? String == "available" && value?["holdCount"] as? Int == 2 && value?["markerCount"] as? Int == 0
+            return value?["status"] as? String == "available" && value?["holdCount"] as? Int == cards && value?["markerCount"] as? Int == 0
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "Both actual UIKit hold recognizers must be observed before touching")
+        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "Every actual UIKit hold recognizer must be observed before touching")
     }
 
     @discardableResult
-    private static func assertTerminal(_ app: XCUIApplication, started: Double, state: UIGestureRecognizer.State, name: String, testCase: XCTestCase) throws -> [String: Any] {
+    static func assertTerminal(_ app: XCUIApplication, started: Double, state: UIGestureRecognizer.State, choice: String = "heartRate", name: String, testCase: XCTestCase) throws -> [String: Any] {
         let finished = Date().timeIntervalSince1970 * 1000
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let value = observation(app)
-            let events = (value?["events"] as? [[String: Any]] ?? []).filter { ($0["atMs"] as? Double ?? 0) >= started && $0["choice"] as? String == "heartRate" }
+            let events = (value?["events"] as? [[String: Any]] ?? []).filter { ($0["atMs"] as? Double ?? 0) >= started && $0["choice"] as? String == choice }
             return (value?["atMs"] as? Double ?? 0) >= finished && value?["activeCount"] as? Int == 0 && value?["markerCount"] as? Int == 0 &&
                 events.contains { $0["state"] as? Int == UIGestureRecognizer.State.began.rawValue } && events.contains { $0["state"] as? Int == state.rawValue }
         }, object: nil)
@@ -236,12 +236,12 @@ enum OverviewWidgetDragUITestConditions {
         return try XCTUnwrap((raw?["windowGeometry"] as? [String: Any])?["overviewWidgetDrag"] as? [String: Any])
     }
 
-    private static func rect(_ sample: [String: Any], _ key: String) throws -> CGRect {
+    static func rect(_ sample: [String: Any], _ key: String) throws -> CGRect {
         let value = try XCTUnwrap(sample[key] as? [String: Double], key)
         return try CGRect(x: XCTUnwrap(value["x"]), y: XCTUnwrap(value["y"]), width: XCTUnwrap(value["width"]), height: XCTUnwrap(value["height"]))
     }
 
-    private static func capture(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
+    static func capture(_ app: XCUIApplication, name: String, testCase: XCTestCase) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

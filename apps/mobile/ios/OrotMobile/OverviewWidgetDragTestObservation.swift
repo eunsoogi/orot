@@ -9,7 +9,7 @@
         private let holds = NSMapTable<UIGestureRecognizer, NSString>(keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory)
         private var samples: [[String: Any]] = []
         private var events: [[String: Any]] = []
-        private let choices = ["sleep", "heartRate"]
+        private let choices = ["sleep", "heartRate", "bodyMass"]
 
         /// Keep all non-widget navigation observations bit-for-bit on their original path.
         nonisolated static func include(in original: [String: Any]) -> [String: Any] {
@@ -58,9 +58,15 @@
             let active = recognized.filter { $0.1.state == .began || $0.1.state == .changed }
             let markers = views["overview-widget-insertion-slot"] ?? []
             let materials = views["overview-widget-insertion-material"] ?? []
+            var tiles: [String: Any] = [:]
+            for choice in choices {
+                if let tile = unique("overview-metric-tile-\(choice)") {
+                    tiles[choice] = NavigationGeometryTestObservation.finiteRect(tile.convert(tile.bounds, to: window))
+                }
+            }
+            let grid = unique("overview-metric-grid")
             if active.count == 1, let (choice, recognizer) = active.first {
                 let point = recognizer.location(in: window)
-                let grid = unique("overview-metric-grid")
                 let lift = unique("overview-metric-tile-\(choice)")
                 let other = unique("overview-metric-tile-\(choice == "sleep" ? "heartRate" : "sleep")")
                 let marker = unique("overview-widget-insertion-slot")
@@ -71,7 +77,7 @@
                 }
                 var sample: [String: Any] = [
                     "atMs": now, "choice": choice, "pointX": point.x, "pointY": point.y,
-                    "grid": nativeFrame(grid), "lift": nativeFrame(lift), "other": nativeFrame(other),
+                    "grid": nativeFrame(grid), "tiles": tiles, "lift": nativeFrame(lift), "other": nativeFrame(other),
                     "marker": nativeFrame(marker), "material": nativeFrame(material),
                     "markerCount": markers.count, "materialCount": materials.count,
                     "tileCount": choices.reduce(0) { $0 + (views["overview-metric-tile-\($1)"]?.count ?? 0) },
@@ -95,7 +101,8 @@
             }
             return ["atMs": now, "status": pending.isEmpty ? "available" : "truncated", "holdCount": recognized.count,
                     "activeCount": active.count, "markerCount": markers.count, "materialCount": materials.count,
-                    "samples": samples, "events": events]
+                    "tiles": tiles, "grid": grid.map { NavigationGeometryTestObservation.finiteRect($0.convert($0.bounds, to: window)) } ?? [:],
+                    "reduceMotion": UIAccessibility.isReduceMotionEnabled, "samples": samples, "events": events]
         }
 
         /// Terminal recognizer callbacks are short-lived; retain their real UIKit states, not an inferred cancel.
@@ -109,6 +116,13 @@
             events.append(["atMs": atMs, "choice": choice as String, "state": recognizer.state.rawValue])
             if events.count > 32 {
                 events.removeFirst(events.count - 32)
+            }
+            guard recognizer.state == .began, UserDefaults.standard.string(forKey: "OROT_TEST_OVERVIEW_WIDGET_CANCEL_HOLD") == "YES" else { return }
+            // XCUITest cannot interrupt its own touch. Disabling an active recognizer makes UIKit itself cancel it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak recognizer] in
+                guard let recognizer, recognizer.state == .began || recognizer.state == .changed else { return }
+                recognizer.isEnabled = false
+                recognizer.isEnabled = true
             }
         }
 

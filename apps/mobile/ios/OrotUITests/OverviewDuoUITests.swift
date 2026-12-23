@@ -66,6 +66,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             ]
             app.launch()
             try RoutesAppearanceUITestConditions.prepare(app)
+            OverviewWidgetSlotUITestConditions.assertHeartReading(app)
             try verifyReadingClearance(app)
             app.terminate()
         }
@@ -80,6 +81,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         for _ in 0 ..< 2 {
             app.launch()
             try RoutesAppearanceUITestConditions.prepare(app)
+            OverviewWidgetSlotUITestConditions.assertHeartReading(app)
             layout = try OverviewWidgetDragUITestConditions.checkWidgetSlots(app, prior: layout, fixtureLanguage: "en", testCase: self)
             app.terminate()
         }
