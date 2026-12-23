@@ -159,6 +159,8 @@ export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
     session: { id: stored.sessionId ?? 'selected', version: 0 },
     messages,
     database,
+    /** The connection under the guard; it also sees an open transaction's rows. */
+    connection: f.db,
     storage,
     saved,
     /** Give the stored conversation a new version, as deleting it does. */

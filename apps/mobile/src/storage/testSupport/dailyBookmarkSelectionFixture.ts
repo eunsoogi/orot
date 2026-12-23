@@ -1,4 +1,4 @@
-import { installNativeModule } from '../../../test-support/installNativeModule';
+import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -34,17 +34,11 @@ export async function prepareOwnedDailyBookmarkFixtureSession(
 export function dailyBookmarkSelectionFixture(
   storage: Storage,
   providerId: string,
+  protectedDataAvailable?: () => Promise<boolean>,
 ) {
   const model = selection(providerId);
   const generate = jest.fn();
-  const restoreExecution = installNativeModule('ConversationExecutionModule', {
-    begin: async () => true,
-    end() {},
-    isActive: async () => true,
-    protectedDataAvailable: async () => true,
-    addListener() {},
-    removeListeners() {},
-  });
+  const restoreExecution = installConversationExecution(protectedDataAvailable);
   return {
     generate,
     options: {

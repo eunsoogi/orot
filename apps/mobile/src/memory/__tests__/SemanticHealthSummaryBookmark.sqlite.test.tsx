@@ -1,3 +1,4 @@
+import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import {
@@ -43,6 +44,17 @@ test.each([
     const before = AppState.currentState;
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        begin: async () => true,
+        end() {},
+        isActive: async () => true,
+        protectedDataAvailable: async () => true,
+        addListener() {},
+        removeListeners() {},
+      },
+    );
     const confirmHistorySave = jest.fn(async () => true);
     const search = jest.fn();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -237,6 +249,7 @@ test.each([
         await view.unmount();
       }
     } finally {
+      restoreExecution();
       restore();
       AppState.currentState = before;
       alert.mockRestore();

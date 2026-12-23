@@ -49,7 +49,8 @@ const readTwoReports: ReadSavedHistoryDisplay = async () => ({
 const command = '이 일일 보고서를 기억해줘.';
 const input = () => screen.getByTestId('rag-conversation-input');
 type Phases = ReturnType<typeof captureDisplayTransitions>;
-type Moment = 'while choosing' | 'while saving' | 'after an edit';
+type Moment =
+  'while choosing' | 'while saving' | 'after an edit' | 'on a locked device';
 
 /** Two Daily Summaries on screen, the typed save command and one chosen date. */
 async function chooseReport(
@@ -60,7 +61,12 @@ async function chooseReport(
   const app = captureDisplayTransitions();
   const f = await setup();
   await prepareOwnedDailyBookmarkFixtureSession(f.storage, providerId);
-  const selection = dailyBookmarkSelectionFixture(f.storage, providerId);
+  let locked = false;
+  const selection = dailyBookmarkSelectionFixture(
+    f.storage,
+    providerId,
+    async () => !locked,
+  );
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   let finishSave = () => {};
   const bookmarkDailyReport = jest.fn(
@@ -118,6 +124,7 @@ async function chooseReport(
     // The app never closes, replaces or repeats the question that is shown.
     expect(alert).toHaveBeenCalledTimes(1);
     expect(bookmarkDailyReport).not.toHaveBeenCalled();
+    locked = moment === 'on a locked device';
     await pressAlertButton(alert, 1);
     if (moment === 'while saving') {
       await waitFor(() => expect(bookmarkDailyReport).toHaveBeenCalledTimes(1));
@@ -173,6 +180,17 @@ describe.each(everyModel)('%s model', (_, providerId) => {
       ).toEqual(chosen);
     },
   );
+
+  test('a chosen Daily Summary is not written on a locked device', async () => {
+    expect(
+      await chooseReport(providerId, 'on a locked device', leaveLockAndReturn),
+    ).toEqual({
+      ...chosen,
+      titles: [picker, t('savedMemory.generatedReportUnavailable')],
+      saved: [],
+      draft: command,
+    });
+  });
 
   test('an edited request still retires the open choice', async () => {
     expect(

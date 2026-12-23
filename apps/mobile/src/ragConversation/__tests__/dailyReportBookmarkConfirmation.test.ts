@@ -5,6 +5,11 @@ import { createConversationSessions } from '../conversationSessions';
 import { handleExplicitDailyReportBookmark } from '../explicitDailyReportBookmark';
 
 jest.mock('../../memory/openSavedGeneratedReportReferences');
+jest.mock('../conversationExecutionNative', () => ({
+  conversationExecutionNative: () => ({
+    protectedDataAvailable: async () => true,
+  }),
+}));
 
 test.each([
   ['approves', 1, 1],
@@ -64,8 +69,7 @@ test.each([
       if (moment.includes('draft')) store.setDraft(id, 'Something else.');
       expect(save).not.toHaveBeenCalled();
       await pressAlertButton(alert, button);
-      await Promise.resolve();
-      await Promise.resolve();
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
       expect(save).toHaveBeenCalledTimes(saves);
       // Only a finished save clears the typed command and reports success.
       const { draft } = actual().sessions.find(row => row.id === id)!;

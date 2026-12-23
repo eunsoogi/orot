@@ -4,6 +4,7 @@ import {
 } from './semanticReportBookmarkSender';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
 import { confirmHistorySave } from './confirmHistorySave';
+import { conversationExecutionNative } from './conversationExecutionNative';
 import { explicitReportBookmarkCommand } from './explicitReportBookmarkCommand';
 import { Alert, AppState } from 'react-native';
 import {
@@ -165,6 +166,12 @@ export function handleExplicitDailyReportBookmark(
               )),
       );
     };
+    // A confirmed save may finish behind the app, but never on a locked device.
+    const confirmProtected = async () =>
+      current() &&
+      (await conversationExecutionNative()?.protectedDataAvailable()) ===
+        true &&
+      current();
     if (!lease || !current()) {
       capture.close();
       return;
@@ -179,16 +186,24 @@ export function handleExplicitDailyReportBookmark(
       // Leaving the report or changing the draft while the question was open
       // retires the save, so a late press writes nothing.
       if (!current()) return;
+      if (!(await confirmProtected())) {
+        if (current()) notice('generatedReportUnavailable');
+        return;
+      }
       const bookmarks = await openSavedGeneratedReportReferences();
-      const parameters = { artifactId: target.artifactId, lease, current };
+      // The writer asks again before it commits, so a lock in between rolls
+      // the link back.
+      const parameters = {
+        artifactId: target.artifactId,
+        lease,
+        current,
+        confirmProtected,
+      };
       const saved =
         target.kind === 'daily-report'
           ? await bookmarks.bookmarkDailyReport(parameters)
           : target.kind === 'conversation-possibility'
-            ? await bookmarks.bookmarkConversationPossibility({
-                ...parameters,
-                confirmProtected: async () => current(),
-              })
+            ? await bookmarks.bookmarkConversationPossibility(parameters)
             : await bookmarks.bookmarkHealthSummary(parameters);
       if (!current()) return;
       if (saved) store.setDraft(id, '');
