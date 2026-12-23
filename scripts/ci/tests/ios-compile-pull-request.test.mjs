@@ -31,7 +31,8 @@ async function find(entries) {
 
 test('a real successful compile of identical inputs is accepted with its commit, run and attempt', async () => {
   const entry = at(500, { run: { run_attempt: 3 } });
-  const { decision } = await find([entry]);
+  const { decision, asked } = await find([entry]);
+  assert.equal(asked[1], 'runs/500/attempts/3/jobs?per_page=100');
   assert.deepEqual(decision, {
     reuse: true,
     reason: 'verified-pull-request-compile',
@@ -50,6 +51,7 @@ test('evidence of another pull request, workflow, fork, branch, event or day is 
   const fork = { full_name: 'someone/orot', fork: true };
   const foreign = {
     'fork repository': { head_repository: fork },
+    'another owner without a fork flag': { head_repository: { ...fork, fork: false } },
     'fork flag': { head_repository: { ...repo, fork: true } },
     'other repository': { repository: { full_name: 'someone/orot' } },
     'other workflow': { workflow_id: 1 },
@@ -90,6 +92,26 @@ test('a reused branch, a reused result and a push without native inputs prove no
   for (const [name, entry] of Object.entries(unrelated)) {
     assert.equal(await inspect(pullRun(entry)), 'unrelated', name);
     assert.deepEqual((await find([pullRun(entry)])).decision, miss('no-identical-compile'), name);
+  }
+});
+
+test('a push that was still waiting itself does not hide the compile it waited for', async () => {
+  const compile = pullRun({ build: mac.waiting });
+  const name =
+    REQUESTED_RECORD + ' pr=${{ github.event.pull_request.number }} fingerprint=${{ a }}';
+  const { run, jobs } = at(600, { build: null });
+  for (const [status, conclusion] of [
+    ['in_progress', null],
+    ['completed', 'cancelled'],
+  ]) {
+    const selection = {
+      ...jobs[0],
+      status,
+      conclusion,
+      steps: [{ name, status: 'pending', conclusion: null }],
+    };
+    const waited = { run, jobs: [selection], total: 1 };
+    assert.equal((await find([compile, waited])).decision.awaited?.runId, 500, status);
   }
 });
 

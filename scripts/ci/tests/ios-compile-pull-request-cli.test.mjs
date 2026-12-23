@@ -189,13 +189,17 @@ test('the wait command passes only on success and rejects unusable input', async
   const done = pullRun({ requested: { key }, compiled: { key } });
   const failed = pullRun({ requested: { key }, build: mac.failure });
   const awaited = { AWAITED_RUN: '500', AWAITED_ATTEMPT: '1', AWAITED_COMMIT: done.run.head_sha };
-  const wait = (entry, changes = {}) =>
-    awaitCommand({ ...env, ...awaited, ...changes }, payload, { cwd, read: reader([entry]).read });
+  const wait = async (entry, changes = {}) => {
+    const { read, asked } = reader([entry]);
+    const run = { ...env, ...awaited, ...changes };
+    return { ...(await awaitCommand(run, payload, { cwd, read })), requests: asked.length };
+  };
   assert.deepEqual(await wait(done), {
     compile: false,
     accepted: `commit=${done.run.head_sha} run=500 attempt=1`,
+    requests: 3,
   });
-  assert.deepEqual(await wait(failed), { compile: true });
+  assert.deepEqual(await wait(failed), { compile: true, requests: 2 });
   for (const changes of [
     { AWAITED_RUN: '' },
     { AWAITED_ATTEMPT: 'x' },
@@ -203,6 +207,6 @@ test('the wait command passes only on success and rejects unusable input', async
     { IOS_COMPILE_REUSE: 'off' },
     { GITHUB_SHA: 'b'.repeat(40) },
   ])
-    assert.deepEqual(await wait(done, changes), { compile: true }, JSON.stringify(changes));
+    assert.deepEqual(await wait(done, changes), { compile: true, requests: 0 });
   assert.equal(PR, payload.pull_request.number);
 });

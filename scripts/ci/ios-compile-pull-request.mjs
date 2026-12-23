@@ -116,6 +116,9 @@ export async function inspectRun(run, context, read, now) {
   };
   const selection = only(SELECTION_JOB);
   if (!selection) return 'unreadable-evidence';
+  // The compile job needs a successful selection, so an unfinished or cancelled one requested no Mac.
+  // Its record step has not run and still shows the unevaluated name.
+  if (!ok(selection)) return 'unrelated';
   const requested = readRecord(selection, REQUESTED_RECORD);
   if (!requested) return 'malformed-evidence';
   if (requested.absent || requested.pr !== context.pr) return 'unrelated';
