@@ -17,7 +17,7 @@ export const duoTests = [
   'OrotUITests/OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
   'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
   'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
-  // A closed Duo or Xcode 27.2, which cannot unfold it, fails the second case instead of passing on the outer display.
+  // The second case needs a Duo that was opened in Device Hub. A closed one fails instead of passing on the outer display.
   'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
   'OrotUITests/OverviewWidgetDragUITests/testWidgetDragsFollowColumnsOnOpenDuo',
   'OrotUITests/OverviewArtifactDuoUITests/testOverviewArtifactActionsFollowNativeSections',

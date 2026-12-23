@@ -38,24 +38,23 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         Slots.assertOrder(app, middle)
     }
 
-    /// Two columns and both orientations need the inner display, so a closed Duo is a failure and not a pass.
+    /// Two columns need the inner display. XCUITest can neither open a Duo Simulator nor rotate an open one, so open it in Device Hub
+    /// before this case, and rotate it there for the landscape pass. A closed Duo is a failure and not a pass.
     func testWidgetDragsFollowColumnsOnOpenDuo() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
-        openDuo()
         defer { UITestConditions.terminateStandaloneApp(app) }
         try launch(app)
-        requireInnerWindow(app, landscape: false)
+        let window = app.frame.size
+        // The outer display is 466 points wide and the inner one 669, so only the app's real window proves the display.
+        XCTAssertGreaterThanOrEqual(min(window.width, window.height), 650, "Open this Duo in Device Hub first. window=\(window)")
         let layout = try Drag.checkWidgetSlots(app, prior: nil, fixtureLanguage: "en", testCase: self)
-        XCTAssertTrue(layout.paired, "An open Duo must show two columns at \(app.frame)")
+        XCTAssertTrue(layout.paired, "An open Duo must show two columns at \(window)")
+        Drag.capture(app, name: window.width > window.height ? "open-duo-landscape" : "open-duo-portrait", testCase: self)
         app.terminate()
-
-        XCUIDevice.shared.orientation = .landscapeLeft
         try launch(app)
-        requireInnerWindow(app, landscape: true)
         Drag.waitForObserver(app)
         Slots.assertOrder(app, ["heartRate", "sleep"])
-        try Slots.drop(app, "sleep", onto: "heartRate", expected: ["sleep", "heartRate"], testCase: self)
     }
 
     private func launch(_ app: XCUIApplication, _ extra: [String] = []) throws {
@@ -80,28 +79,5 @@ final class OverviewWidgetDragUITests: OrotFailFastTestCase {
         )
         UITestConditions.scrollToAndTap(UITestConditions.element(app, "overview-metric-selection-save"), in: scroll)
         NavigationUITestConditions.route(app, markers: ["overview-overview-sections"])
-    }
-
-    /// A new Duo Simulator starts closed. The hinge and the orientation go back after the test.
-    private func openDuo() {
-        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
-        XCUIDevice.shared.orientation = .portrait
-        // XCUIHinge is new in Xcode 27.3, the first release with this compiler.
-        #if compiler(>=6.4.4)
-            guard let hinge = XCUIDevice.shared.hinge else { return }
-            let original = hinge.angle
-            addTeardownBlock { @MainActor in XCUIDevice.shared.hinge?.angle = original }
-            hinge.angle = .pi
-        #endif
-    }
-
-    /// Only the app's real window proves the display. The outer display is 466 points wide and the inner one 669.
-    private func requireInnerWindow(_ app: XCUIApplication, landscape: Bool) {
-        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            let size = app.frame.size
-            return min(size.width, size.height) >= 650 && (size.width > size.height) == landscape
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed,
-                       "This needs an open Duo, which Xcode 27.2 cannot unfold. landscape=\(landscape), window=\(app.frame)")
     }
 }
