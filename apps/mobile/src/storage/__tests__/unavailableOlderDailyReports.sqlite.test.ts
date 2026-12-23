@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/conversationExecution';
-import type { SqlDatabase } from '@orot/storage';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { canRemoveCatalogRow } from '../../generatedReports/otherCatalogExclusions';
 import { createDailyReportStorage } from '../dailyReportStorage';
@@ -20,6 +19,10 @@ import {
   tablesNaming,
   fences,
 } from '../testSupport/savedDailyReportDays';
+import {
+  leaveUnverified,
+  rewriteRun,
+} from '../testSupport/unavailableSummaries';
 
 type Reopenable = Parameters<Parameters<typeof withReopenableDatabase>[0]>[0];
 
@@ -37,32 +40,16 @@ async function closedBeforeDayWasGeneratedAgain(f: Reopenable) {
   return day;
 }
 
-const rewrite = (database: SqlDatabase, path: string, value: string) =>
-  database.execute(
-    'UPDATE symptom_summary_runs SET result_json = json_set(result_json, ?, ?) WHERE id = ?',
-    [path, value, first],
-  );
-
 /** The saved row of the replaced version was rewritten after it was saved. */
 async function rewrittenAfterSaving(f: Reopenable) {
   const day = await savedDays(f.database);
-  await rewrite(f.database, '$.modelId', 'synthetic-rewritten-model');
+  await rewriteRun(f.database, first, '$.modelId', 'synthetic-rewritten-model');
   return day;
 }
 
-/** The period could not be verified, and the saved text names another time.
- * The display receipt is there, so only this rule keeps the version closed. */
 async function unverifiedWithAnotherSaveTime(f: Reopenable) {
   const day = await savedDays(f.database);
-  await rewrite(f.database, '$.createdAt', '2034-12-31T00:00:00.000Z');
-  await f.database.execute(
-    "INSERT OR REPLACE INTO summary_period_policy (summary_id, status) VALUES (?, 'quarantined')",
-    [first],
-  );
-  await f.database.execute(
-    "INSERT INTO saved_report_source_edits VALUES ('generated_summary', ?, 1)",
-    [first],
-  );
+  await leaveUnverified(f.database, first);
   return day;
 }
 

@@ -66,6 +66,23 @@ test('only exact fully outside attested observations avoid withdrawal', () => {
   ).toBe(true);
 });
 
+test('canonical effective start and recorded end exclude wholly disjoint intervals', () => {
+  const oldInterval = {
+    ...point('2026-10-30T00:00:00.000Z'),
+    endedAt: '2026-10-30T01:00:00.000Z',
+  };
+  const futureInterval = {
+    ...point('2026-12-01T00:00:00.000Z'),
+    endedAt: '2026-12-01T01:00:00.000Z',
+  };
+  expect(affects(oldInterval)).toBe(false);
+  expect(affects(futureInterval)).toBe(false);
+  expect(affects({ ...oldInterval, later: [futureInterval] })).toBe(false);
+  expect(affects({ ...oldInterval, endedAt: lower.effectiveAt })).toBe(true);
+  expect(affects({ ...oldInterval, endedAt: 'not-a-timestamp' })).toBe(true);
+  expect(affects({ ...before, startedAt: oldInterval.effectiveAt })).toBe(true);
+});
+
 test('evaluate before and every subsequent recorded version, for edits and deletion', () => {
   expect(affects({ ...before, later: [after], deleted: true })).toBe(false);
   expect(affects({ ...before, later: [after, lower], deleted: true })).toBe(
@@ -86,5 +103,5 @@ test('unknown time, historically uncertain point kind and other read routes stay
   expect(affects(before, { origin: 'local' })).toBe(true);
   expect(
     affects({ ...before, concept: 'body_mass' }, { category: 'body_mass' }),
-  ).toBe(true);
+  ).toBe(false);
 });

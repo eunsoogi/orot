@@ -101,8 +101,6 @@ export type RagConversationObserver = Pick<
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
   readonly visitQuestionsBookmark?: import('./semanticReportBookmarkSender').BoundVisitQuestionsBookmark;
-  /** A previously local-only input cannot acquire external search by fallback. */
-  readonly protectedLocalInput?: true;
   /** A typed request to remember something. The same steps serve every
    * selected model, and only a stored save may be reported as saved. */
   readonly memoryCommand?: true;
