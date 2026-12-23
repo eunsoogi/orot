@@ -12,8 +12,12 @@ export type ConversationInstructionScope = Readonly<{
 const generatedPagination =
   'A paged result is not an exhaustive search; use its nextCursor for more results. When asked to continue on a later turn, reuse the earlier search query so the local tool continues its saved page. ';
 
-const historicalCitationRequirement =
+// Both forms are canonical so the selected-source owner can replace the
+// generic citation instruction without leaving competing model guidance.
+export const historicalCitationRequirement =
   'Cite exact current evidence IDs in the top-level citations field. ';
+export const scopedCitationRequirement =
+  'For grounded or prior_output answers, cite exact current evidence IDs in the top-level citations field. ';
 
 /** Each fragment is pinned: the unfiltered collection is the historical prompt byte for byte. */
 const instructions = [
@@ -168,7 +172,7 @@ export function scopedConversationInstructions(
       // existing citation sentence rather than adding competing guidance.
       core.push(
         fragment === historicalCitationRequirement
-          ? 'For grounded or prior_output answers, cite exact current evidence IDs in the top-level citations field. '
+          ? scopedCitationRequirement
           : fragment,
       );
     } else if (key === 'research' ? scope.literature || scope.web : scope[key])

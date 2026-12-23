@@ -143,6 +143,9 @@ test.each(fileTurnModels)(
       expect(next).not.toContain(syntheticFiles.txt.base64);
       expect(next).not.toContain('"type":"document"');
       expect(next).not.toContain('How many items are in the note?');
+      expect(next).not.toContain(
+        'For facts from the source attached to this turn',
+      );
       turn.store.dispose();
     }),
 );

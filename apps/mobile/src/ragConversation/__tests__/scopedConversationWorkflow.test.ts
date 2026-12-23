@@ -203,7 +203,7 @@ test.each([false, true])(
               expect.objectContaining({
                 name: 'numeric',
                 optional: true,
-                schema: expect.objectContaining({ kind: 'union' }),
+                schema: expect.objectContaining({ kind: 'object' }),
               }),
             ]),
           });
@@ -211,7 +211,10 @@ test.each([false, true])(
           const wire = anthropicRequestBody('synthetic', request).tools?.find(
             item => item.name === tool?.name,
           );
-          expect(wire?.input_schema).toHaveProperty('properties.numeric.anyOf');
+          expect(wire?.input_schema).toHaveProperty(
+            'properties.numeric',
+            healthNumericOperationSchema(),
+          );
         } else {
           const wire = geminiRequestBody(
             request,

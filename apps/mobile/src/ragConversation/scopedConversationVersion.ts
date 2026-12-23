@@ -31,14 +31,14 @@ const scopedBases = new Set([
 
 /** Existing six-bit profiles always retain their exact historical instructions. */
 export function scopedConversationVersion(version: string) {
-  const match = /^79:([^:]+):([01]{6})(:no-page)?(:typed-numeric)?$/u.exec(
+  const match = /^79:([^:]+):([01]{6})(:no-page)?(:typed-operation)?$/u.exec(
     version,
   );
   if (!match || match[0] !== version || !scopedBases.has(match[1]!)) return;
   const profile = match[2]!;
   // The fourth bit is the persisted generated-evidence flag.
   if (match[3] && profile[3] !== '1') return;
-  // Typed numeric declares a different guided wire, not additional permission.
+  // The compact typed operation has its own guided identity, not additional permission.
   if (
     match[4] &&
     (profile[0] !== '1' || !typedNumericBases.includes(match[1]!))

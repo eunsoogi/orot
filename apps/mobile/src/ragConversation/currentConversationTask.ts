@@ -1,10 +1,16 @@
 import type {
+  EvidenceBatch,
   TaskResponderContract,
   TaskResponderInput,
 } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { freshGuidedLookup } from './guidedLookupTask';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
+import { freshScopedConversationTask } from './scopedConversationSelection';
+import {
+  historicalCitationRequirement,
+  scopedCitationRequirement,
+} from './conversationInstructionBlocks';
 import type { RagConversationRunOptions } from './service';
 import type { GroundedRagAnswer } from './task';
 import { isObject } from './taskHistory';
@@ -43,10 +49,9 @@ function selectedSourceTask(
     ...base,
     // Selected-source turns are isolated fresh sends, never cold continuations.
     taskVersion: `${base.taskVersion}-selected-source`,
-    systemPrompt: `${base.systemPrompt.replace(
-      'Cite exact current evidence IDs in the top-level citations field. ',
-      '',
-    )} ${sourceGuidance}`,
+    systemPrompt: `${base.systemPrompt
+      .replace(historicalCitationRequirement, '')
+      .replace(scopedCitationRequirement, '')} ${sourceGuidance}`,
     resultSchema: selectedSourceSchema(base.resultSchema),
     createResultSchema(input, jsonPrompt) {
       return selectedSourceSchema(
@@ -105,11 +110,18 @@ function selectedSourceTask(
 /** Bind the current task once, leaving the ordinary and historical contracts intact. */
 export function bindCurrentConversationTask(
   options: RagConversationRunOptions,
+  initialEvidence: EvidenceBatch,
 ): Task {
-  const task = bindPossibilityClinicalRelevance(
-    freshGuidedLookup(options),
-    options.resolveLocalEvidenceIdentity,
-  );
+  // Explicit routed analysis retains its dedicated report contract; every
+  // other fresh conversation uses the common scoped prompt and tool profile.
+  // Apply the live selected-source owner to either task, not a separate route.
+  const task =
+    options.entryIntent === 'possibilities'
+      ? bindPossibilityClinicalRelevance(
+          freshGuidedLookup(options),
+          options.resolveLocalEvidenceIdentity,
+        )
+      : freshScopedConversationTask(options, initialEvidence);
   return options.selectedSource
     ? selectedSourceTask(task, options.resolveLocalEvidenceIdentity)
     : task;

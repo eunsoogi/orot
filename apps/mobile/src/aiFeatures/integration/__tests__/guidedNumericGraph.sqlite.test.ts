@@ -127,7 +127,7 @@ test.each([
         provider,
         task: restoreScopedConversationTask(
           mode !== 'ordinary'
-            ? '79:86p1:100000:typed-numeric'
+            ? '79:86p1:100000:typed-operation'
             : '79:86p1:100000',
         )!,
         request: '저장된 심박수 기록을 확인해 주세요.',

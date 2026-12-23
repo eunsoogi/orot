@@ -183,7 +183,7 @@ export function scopeConversationTask(
   // Freeze the new tool contract for fresh turns without changing any stored
   // compact-string declaration or prompt. It is shared across providers.
   const legacyVersion = `79:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
-  const numericVersion = legacyVersion + ':typed-numeric';
+  const numericVersion = legacyVersion + ':typed-operation';
   const version =
     scopedConversationVersion(numericVersion) &&
     available.some(supportsGuidedNumericOperation)

@@ -3,6 +3,7 @@ import { conversationToolDefinitionsForProvider } from '../../../../../../packag
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { healthContextToolDescription } from '../../../conversationTools/healthContextToolDefinition';
 import { healthNumericObjectToolSchema } from '../../../healthEvidence/healthContext/numericRequest';
+import { healthNumericOperationSchema } from '../../../healthEvidence/healthContext/numericOperation';
 import { restoreConversationTask } from '../../../ragConversation/conversationTaskVersions';
 import { continuationInput } from '../../../storage/conversationWorkflowContinuationIdentity';
 import { conversationWorkflowEvidenceCache } from '../conversationWorkflowEvidenceCache';
@@ -47,7 +48,7 @@ test.each(
   bases.flatMap(base => [
     base,
     `79:${base}:100000`,
-    ...(base.includes('p1') ? [`79:${base}:100000:typed-numeric`] : []),
+    ...(base.includes('p1') ? [`79:${base}:100000:typed-operation`] : []),
   ]),
 )(
   'restores the saved period contract v%s without a new model call or read',
@@ -127,7 +128,7 @@ test.each(
     }
     const reader = run.tools.find(tool => tool.id === appDataReads.health)!;
     expect(reader.inputSchema).toEqual(health.inputSchema);
-    if (taskVersion.endsWith(':typed-numeric'))
+    if (taskVersion.endsWith(':typed-operation'))
       expect(reader.normalizedInputSchema).toHaveProperty(
         'properties.numeric',
         healthNumericObjectToolSchema(),
@@ -139,9 +140,10 @@ test.each(
       run.provider.capabilities,
     );
     if (shared) {
-      if (taskVersion.endsWith(':typed-numeric'))
+      if (taskVersion.endsWith(':typed-operation'))
         expect(declaration?.inputSchema).toHaveProperty(
-          'properties.numeric.anyOf',
+          'properties.numeric',
+          healthNumericOperationSchema(),
         );
       else
         expect(declaration?.inputSchema).toHaveProperty(
@@ -212,7 +214,12 @@ test('protected scoped history rejects stale or plain replacement identities wit
       signal: f.controller.signal,
       readKnownCallIds: async () => [],
     });
-  const unknown = ['79:75-retired:100000', '79:75:10000', '79:75:100000\n'];
+  const unknown = [
+    '79:75-retired:100000',
+    '79:75:10000',
+    '79:75:100000\n',
+    '79:86p1:100000:typed-numeric',
+  ];
   for (const version of unknown)
     await expect(restore(version)).rejects.toThrow(
       'Unsupported cold task or photo.',

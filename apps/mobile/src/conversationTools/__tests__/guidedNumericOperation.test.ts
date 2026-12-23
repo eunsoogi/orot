@@ -123,7 +123,24 @@ test('a presentation correction retains the exact tagged operation, period and t
   ).toBe(false);
 });
 
-test('Apple native guide has an optional union with required discriminator and typed value', () => {
+test('the shared numeric wire declares each canonical typed payload exactly once', () => {
+  const canonical = healthNumericObjectToolSchema();
+  expect(healthNumericOperationSchema()).toEqual({
+    type: 'object',
+    description: expect.any(String),
+    additionalProperties: false,
+    required: ['operation'],
+    properties: {
+      operation: {
+        type: 'string',
+        enum: ['comparison', 'threshold', 'both'],
+      },
+      ...canonical.properties,
+    },
+  });
+});
+
+test('Apple native guide retains the required operation and both typed payloads once', () => {
   const parameters = compileNativeToolSchema(
     {
       name: typed.id,
@@ -132,34 +149,43 @@ test('Apple native guide has an optional union with required discriminator and t
     },
     0,
   );
-  expect(parameters.kind).toBe('object');
   if (parameters.kind !== 'object') throw Error('Expected native object');
   const numeric = parameters.properties.find(x => x.name === 'numeric');
   expect(numeric?.optional).toBe(true);
-  expect(numeric?.schema.kind).toBe('union');
-  if (numeric?.schema.kind !== 'union') throw Error('Expected native choices');
-  for (const [index, operation] of [
-    'comparison',
-    'threshold',
-    'both',
-  ].entries()) {
-    const variant = numeric.schema.choices[index];
-    if (variant?.kind !== 'object') throw Error('Expected required operation');
-    expect(variant.properties.every(field => !field.optional)).toBe(true);
-    expect(variant.properties[0]?.schema).toMatchObject({
-      kind: 'enum',
-      values: [operation],
-    });
-    if (operation !== 'comparison') {
-      const field = variant.properties.find(
-        x => x.name === 'threshold',
-      )?.schema;
-      if (field?.kind !== 'object') throw Error('Expected threshold fields');
-      expect(field.properties.find(x => x.name === 'value')?.schema.kind).toBe(
-        'number',
-      );
-    }
+  if (numeric?.schema.kind !== 'object') throw Error('Expected numeric object');
+  const fields = numeric.schema.properties;
+  expect(fields.map(field => [field.name, field.optional])).toEqual([
+    ['operation', false],
+    ['comparison', true],
+    ['threshold', true],
+  ]);
+  expect(fields[0]?.schema).toMatchObject({
+    kind: 'enum',
+    values: ['comparison', 'threshold', 'both'],
+  });
+  const compare = fields[1]?.schema;
+  const thresholdSchema = fields[2]?.schema;
+  if (compare?.kind !== 'object' || thresholdSchema?.kind !== 'object')
+    throw Error('Expected typed computation fields');
+  expect(compare.properties.map(field => [field.name, field.optional])).toEqual(
+    [
+      ['before', false],
+      ['after', false],
+    ],
+  );
+  for (const range of compare.properties) {
+    if (range.schema.kind !== 'object') throw Error('Expected date range');
+    expect(
+      range.schema.properties.map(field => [field.name, field.optional]),
+    ).toEqual([
+      ['fromDate', false],
+      ['toDateExclusive', false],
+    ]);
   }
+  expect(thresholdSchema.properties.every(field => !field.optional)).toBe(true);
+  expect(
+    thresholdSchema.properties.find(x => x.name === 'value')?.schema.kind,
+  ).toBe('number');
   expect(typed.nativeToolInputSchema).toHaveProperty(
     'properties.numeric',
     healthNumericOperationSchema(),
@@ -193,15 +219,16 @@ test('the public Responses wire retains the exact optional typed operation', () 
 
 test('the new identity cannot alter archived non-guided tasks or grant missing record scope', () => {
   for (const version of [
-    '79:75:100000:typed-numeric',
-    '79:86:100000:typed-numeric',
-    '79:86p1:000000:typed-numeric',
-    '79:86p1:100000:no-page:typed-numeric',
-    '79:86p1:100000:typed-numeric\n',
+    '79:75:100000:typed-operation',
+    '79:86:100000:typed-operation',
+    '79:86p1:000000:typed-operation',
+    '79:86p1:100000:no-page:typed-operation',
+    '79:86p1:100000:typed-operation\n',
+    '79:86p1:100000:typed-numeric',
   ])
     expect(scopedConversationVersion(version)).toBeUndefined();
   expect(
-    scopedConversationVersion('79:86p1:100100:no-page:typed-numeric'),
+    scopedConversationVersion('79:86p1:100100:no-page:typed-operation'),
   ).toEqual({
     base: '86p1',
     profile: '100100',

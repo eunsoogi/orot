@@ -81,7 +81,7 @@ test.each([false, true])(
     const stock = freshGuidedLookup(request);
     const scoped = scopeConversationTask(stock, request, evidence);
     expect(scoped.taskVersion).toBe(
-      '79:' + stock.taskVersion + ':100000:typed-numeric',
+      '79:' + stock.taskVersion + ':100000:typed-operation',
     );
     expect(scoped.systemPrompt).toContain('mode:"duration"');
     expect(scoped.systemPrompt).not.toContain('For Europe PMC');
@@ -136,7 +136,7 @@ test('a remote request receives the scope but uses the same guided contract', ()
   const stock = freshGuidedLookup(request);
   const scoped = scopeConversationTask(stock, request, evidence);
   expect(scoped.taskVersion).toBe(
-    '79:' + stock.taskVersion + ':100000:typed-numeric',
+    '79:' + stock.taskVersion + ':100000:typed-operation',
   );
   expectScopedTool(
     guidedReadOptions(scoped, request.workflow).tools[0],
@@ -170,7 +170,7 @@ test.each([
     const scoped = scopeConversationTask(stock, request, evidence);
     const restored = restoreConversationTask(scoped)!;
     expect(scoped.taskVersion).toBe(
-      '79:' + version + (guided ? ':100000:typed-numeric' : ':000000'),
+      '79:' + version + (guided ? ':100000:typed-operation' : ':000000'),
     );
     expect(restored.systemPrompt).toBe(scoped.systemPrompt);
     expect(restored.requiresEvidenceFromStream).toBe(
@@ -232,7 +232,7 @@ test.each([
     const base = restore(baseVersion);
     if (!base) throw Error('Missing an exact shipped base');
     const scoped = scopeConversationTask(base, options(undefined), evidence);
-    const numeric = baseVersion.includes('p1') ? ':typed-numeric' : '';
+    const numeric = baseVersion.includes('p1') ? ':typed-operation' : '';
     expect(scoped.taskVersion).toBe(`79:${baseVersion}:100000${numeric}`);
     const reopened = restore(scoped.taskVersion);
     const turn = { request: '어제 몇 걸음 걸었어?', evidence };

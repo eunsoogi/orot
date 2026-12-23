@@ -142,7 +142,7 @@ test.each([
   ['scoped', restoreScopedConversationTask('79:75:100000')!],
   [
     'scoped typed',
-    restoreScopedConversationTask('79:86p1:100000:typed-numeric')!,
+    restoreScopedConversationTask('79:86p1:100000:typed-operation')!,
   ],
 ] as const)(
   'compacts only an issued current aggregate and exact %s message; copied JSON and mixed literature stay verbatim',
