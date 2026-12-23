@@ -267,7 +267,6 @@
 | `scripts/ci/tests/onnx-artifact-cache.test.mjs` | `tools` |
 | `scripts/ci/tests/onnx-vendor-integrity.test.mjs` | `README.md`, `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj` |
 | `scripts/ci/tests/openai-fixture-compilation-contract.test.mjs` | `apps/mobile/ios/OrotMobile/**`, `packages/provider-openai/Sources/OpenAIProvider/**` |
-| `scripts/ci/tests/physical-routing-diagnostic.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/Info.plist`, `apps/mobile/ios/OrotMobile/OrotMobile.entitlements`, `apps/mobile/ios/OrotMobile/OrotMobile.routing-diagnostic.entitlements` |
 | `scripts/ci/tests/pnpm-lockfile-cache-workflow.test.mjs` | `tools` |
 | `scripts/ci/tests/policy-input-audit.test.mjs` | `always` |
 | `scripts/ci/tests/policy-test-inputs.test.mjs` | `tools` |
