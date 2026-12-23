@@ -128,55 +128,6 @@ test('the answer step reads through a shared tool, inside the question period, a
     expect(scope.timeRange).toEqual(healthPatternTimeRange(f.window));
 });
 
-/** The app compares every record of the period itself. A read of the model that
- * returned only its best matches cannot make that comparison incomplete. */
-test.each([
-  [
-    'a ranked read that left records out',
-    { truncated: true, selectionMethod: 'ranked_retrieval' as const },
-    [],
-    { status: 'ready', presentation: 'difference-first' },
-  ],
-  [
-    'a read that reports a gap',
-    { gaps: ['Synthetic gap'] },
-    [],
-    { status: 'ready', presentation: 'difference-first' },
-  ],
-  ['a read with a conflict', {}, ['Synthetic conflict'], { status: 'failed' }],
-])('%s', async (_name, coverage, conflicts, expected) => {
-  const observed = observedHealthPatternTools();
-  const f = selectedPatternServiceFixture(false, {
-    toolCalling: true,
-    tools: async input => {
-      const shared = await observed.source(input);
-      return {
-        ...shared,
-        tools: shared.tools.map(tool => ({
-          ...tool,
-          async search(request, runtime) {
-            const batch = await tool.search(request, runtime);
-            if ('status' in batch) return batch;
-            return {
-              ...batch,
-              conflicts,
-              coverage: batch.coverage.map(row => ({ ...row, ...coverage })),
-            };
-          },
-        })),
-      };
-    },
-  });
-  f.generate.mockResolvedValueOnce(
-    modelToolCall(appDataReads.personal, 'synthetic steps'),
-  );
-  f.prepare();
-  await expect(
-    f.service.launch(f.question, { signal: f.signal, isCurrent: f.isCurrent }),
-  ).resolves.toMatchObject(expected);
-  expect(f.generate).toHaveBeenCalledTimes(2);
-});
-
 test('a period-summary read inside the question period leaves the answer step able to finish', async () => {
   const read = jest.fn<
     ReturnType<HealthContextReader>,

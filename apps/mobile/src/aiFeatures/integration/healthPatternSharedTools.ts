@@ -1,5 +1,6 @@
-import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
+import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   offerConversationTools,
   type ConversationToolOffer,
@@ -71,6 +72,39 @@ export function createHealthPatternToolSource(
   };
 }
 
+/** Saved AI results and their sources are not placed in a period, and their
+ * readers refuse one. */
+const savedResultReads: ReadonlySet<string> = new Set([
+  appDataReads.generated,
+  appDataReads.conversation,
+  appDataReads.research,
+  appDataReads.personalSource,
+  appDataReads.memorySource,
+]);
+
+/** An offered read answers for the selected period with no entries and a stated
+ * gap. It reads nothing, and the refusal must not end the whole answer. */
+function outsidePeriod(
+  tool: EvidenceSearchTool,
+  { allowedScope, resultLimit }: Parameters<EvidenceSearchTool['search']>[0],
+): EvidenceBatch {
+  return {
+    items: [],
+    conflicts: [],
+    coverage: [
+      {
+        sourceKind: tool.sourceKind,
+        searchedSourceIds: [],
+        requestedTimeRange: allowedScope.timeRange,
+        gaps: ['saved_results_not_in_requested_period'],
+        truncated: false,
+        resultLimit,
+        returnedCount: 0,
+      },
+    ],
+  };
+}
+
 /** An entry without an exact time, such as a document with no confirmed exam
  * date, cannot be placed in the selected period. Leave it out and say so: one
  * such entry must not end the whole answer at the unchanged period check. */
@@ -78,6 +112,8 @@ function datedReads(tool: EvidenceSearchTool): EvidenceSearchTool {
   return {
     ...tool,
     async search(request, runtime) {
+      if (request.allowedScope.timeRange && savedResultReads.has(tool.id))
+        return outsidePeriod(tool, request);
       const batch = await tool.search(request, runtime);
       if ('status' in batch || !request.allowedScope.timeRange) return batch;
       const items = batch.items.filter(item => item.effectiveTime !== null);
