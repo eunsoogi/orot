@@ -45,9 +45,12 @@ export function createLongEncounterReview(
       const { lifetime, selectionCurrent, progress } = start;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent?.()) return { status: 'unavailable' };
-      const choice = await providerSelectionStore.load();
+      // The resolver of a short review reports an unreadable saved choice as a
+      // model that cannot be used; a long review gives the same answer.
+      const choice = await providerSelectionStore.load().catch(() => undefined);
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
+      if (choice === undefined) return { status: 'model-unavailable' };
       if (!choice) return { status: 'selection-required' };
       const local = isOnDeviceAppDataProvider(choice.providerId);
       const remote = local
@@ -66,9 +69,10 @@ export function createLongEncounterReview(
       const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
-      // Every selectable conversation route pages the transcript. An unknown
-      // selection is not a length problem and must not report one.
-      if (remote === 'unsupported') return { status: 'unavailable' };
+      // The same answer for every selected model that cannot be used, wherever
+      // it runs. An unknown selection is not a length problem either.
+      if (remote === 'model-unavailable' || selected?.status === 'unavailable')
+        return { status: 'model-unavailable' };
       if (selected && selected.status !== 'ready')
         return { status: selected.status };
       const witness = remote ?? selected?.onDeviceSelectionWitness;

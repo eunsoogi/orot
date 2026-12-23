@@ -181,9 +181,15 @@ export function createEncounterReviewService(
       diagnostics?.stage('provider_selection');
       const selected = await resolveSelected();
       if (selected.status !== 'ready') {
-        if (selected.status !== 'selection-required')
-          diagnostics?.unavailable('provider_selection');
-        return { status: selected.status };
+        if (selected.status === 'selection-required')
+          return { status: 'selection-required' };
+        diagnostics?.unavailable('provider_selection');
+        // A selection replaced during this Start says nothing about the model
+        // that is selected now, so it keeps the general status.
+        return {
+          status:
+            startSelection?.() === false ? 'unavailable' : 'model-unavailable',
+        };
       }
       if (signal.aborted) return { status: 'cancelled' };
       const admission = createEncounterStartAdmission(selected, consent, stock);
