@@ -42,7 +42,9 @@ export interface LiveSaveCall {
   /** The device locks and its protected data closes. */
   lock(): void;
   /** The conversation renders again, as any change around the call makes it. */
-  rerender(): Promise<void>;
+  rerender(selectionRevision?: number): Promise<void>;
+  /** Settings no longer grants the call's audio. */
+  withdrawConsent(): void;
 }
 
 /** Start a call on the shipping entry, port, native wrapper and on-screen
@@ -85,6 +87,8 @@ export async function openLiveSaveCall(
   const resolveSelectedAi = jest.fn();
   try {
     await audio.seed({ audio: true, tool: false, wrongRecipient: false });
+    let granted = true;
+    const grantListeners = new Set<() => void>();
     const services: ComponentProps<
       typeof SettingsConsentReadServicesContext.Provider
     >['value'] = {
@@ -92,16 +96,20 @@ export async function openLiveSaveCall(
         slot: 'voice',
         domain: 'model',
         identity: audio.identity,
-        isCurrent: () => true,
+        isCurrent: () => granted,
+        subscribeInvalidation(listener) {
+          grantListeners.add(listener);
+          return () => grantListeners.delete(listener);
+        },
       }),
       readGrant: audio.repo.read,
     };
     // A new element each time; React skips one it has already rendered.
-    const entry = () => (
+    const entry = (selectionRevision = 1) => (
       <SettingsConsentReadServicesContext.Provider value={services}>
         <LiveEntryWithStockVisibility
           sessionId={1}
-          selectionRevision={1}
+          selectionRevision={selectionRevision}
           busy={false}
           photoPending={false}
           store={input.store}
@@ -159,8 +167,12 @@ export async function openLiveSaveCall(
           ),
         transition: visibility.transition,
         lock: visibility.lock,
-        async rerender() {
-          await view.rerender(entry());
+        async rerender(selectionRevision) {
+          await view.rerender(entry(selectionRevision));
+        },
+        withdrawConsent() {
+          granted = false;
+          for (const listener of [...grantListeners]) listener();
         },
       });
       // A save on a call never becomes a typed request.

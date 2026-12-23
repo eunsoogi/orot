@@ -9,6 +9,7 @@ import {
   emitFakeLiveSystemCall,
 } from '../testSupport/fakeLiveCommonEvents';
 import { press } from '../testSupport/liveSaveInterruptions';
+import { mockServices } from '../testSupport/mockLiveSaveServices';
 
 type Call = Parameters<Parameters<typeof liveSpokenSaveCall>[0]>[0];
 const answer = 'Synthetic answer before the mute';
@@ -142,6 +143,42 @@ test('a connection lost in front of the person is still an error', () =>
     expectEnded(call, line, failed);
   }));
 
+const endings: Record<string, (call: Call) => Promise<unknown>> = {
+  'the person ends it': () => press('voice-call-end'),
+  'the voice settings change': () =>
+    act(async () => {
+      for (const changed of [...mockServices.settingsListeners]) changed();
+    }),
+  'another model is selected in the settings': call => call.rerender(2),
+  'the consent is withdrawn': call => act(async () => call.withdrawConsent()),
+  'local data is cleared': () => act(async () => notifyLocalDataCleared()),
+};
+
+test.each(Object.keys(endings))(
+  'a muted inactive call ends for good: %s',
+  ending =>
+    answered(async call => {
+      const { stopRealtimeCall, closeLiveCall } = call.native;
+      const ended = () => [
+        stopRealtimeCall.mock.calls.length,
+        closeLiveCall.mock.calls.length,
+      ];
+      // Only the person's own end lets the service close the call in order.
+      const once = ending === 'the person ends it' ? [0, 1] : [1, 0];
+      await mute(call);
+      await move(call, 'inactive');
+      expect(ended()).toEqual([0, 0]);
+      await endings[ending]!(call);
+      expect(ended()).toEqual(once);
+      await move(call, 'active');
+      // The call screen is gone, so nothing there can open the microphone.
+      expect(screen.queryByTestId('voice-call-resume')).toBeNull();
+      expect(screen.queryByTestId('voice-transcript-line')).toBeNull();
+      expect(ended()).toEqual(once);
+      expect(call.native.resumeRealtimeCall).not.toHaveBeenCalled();
+    }),
+);
+
 test('a muted inactive call ends when another conversation opens', () =>
   answered(async call => {
     await mute(call);
@@ -151,12 +188,4 @@ test('a muted inactive call ends when another conversation opens', () =>
     await waitFor(() =>
       expect(call.native.stopRealtimeCall).toHaveBeenCalledTimes(1),
     );
-  }));
-
-test('a muted inactive call ends when local data is cleared', () =>
-  answered(async call => {
-    await mute(call);
-    await move(call, 'inactive');
-    await act(async () => notifyLocalDataCleared());
-    expect(call.native.stopRealtimeCall).toHaveBeenCalledTimes(1);
   }));

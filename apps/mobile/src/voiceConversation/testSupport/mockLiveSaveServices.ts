@@ -5,9 +5,16 @@ import './mockLiveCallSettings';
 export const mockServices = {
   settings: jest.fn(),
   openData: jest.fn(),
+  /** What watches the voice settings; the shipping store calls these on every change. */
+  settingsListeners: new Set<() => void>(),
 };
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: { subscribe: () => () => {} },
+  voiceSettingsStore: {
+    subscribe(listener: () => void) {
+      mockServices.settingsListeners.add(listener);
+      return () => mockServices.settingsListeners.delete(listener);
+    },
+  },
 }));
 jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
   loadLiveResponsesSettings: (...args: unknown[]) =>
