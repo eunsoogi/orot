@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { AppState, NativeModules } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
@@ -14,6 +14,7 @@ import { loadSavedVisitQuestionState } from '../../../aiFeatures/integration/sav
 import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
+import type { ConversationExecutionEvent } from '../../../ragConversation/conversationExecutionLease';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -73,6 +74,8 @@ export async function pressCreateVisitQuestions(input: {
     readonly store: ReturnType<typeof createConversationSessions>;
     readonly loadLocalData: () => Promise<AiFeatureLocalData>;
     readonly mount: ReturnType<typeof visitReplyCard>;
+    /** Sends one native phase or protected-data event to every subscriber. */
+    readonly emit: (event: ConversationExecutionEvent) => void;
     leave(): Promise<void>;
   }) => Promise<void>;
 }) {
@@ -88,6 +91,8 @@ export async function pressCreateVisitQuestions(input: {
       overviewHealthContextTool!,
       records,
     ),
+    saveReviewedQuestions: (questions: Parameters<typeof f.save>[0]) =>
+      f.save({ questions } as never),
   } as never);
   const appointment = f.prepared.appointment;
   jest
@@ -187,14 +192,24 @@ export async function pressCreateVisitQuestions(input: {
     resolveSource: registry.resolve.bind(registry),
     registerVisitQuestionSource,
   };
+  let unlocked = true;
+  const observers = new Set<(event: ConversationExecutionEvent) => void>();
+  const emit = (event: ConversationExecutionEvent) => {
+    if (event.kind === 'protectedData') unlocked = event.available;
+    for (const observer of [...observers]) observer(event);
+  };
   jest.mocked(conversationExecutionNative).mockReturnValue({
     bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
+    currentPhase: () =>
+      AppState.currentState === 'active' ? 'active' : 'background',
+    protectedDataAvailable: async () => unlocked,
     begin: async () => true,
     isActive: async () => true,
     end: () => {},
-    subscribe: () => () => {},
+    subscribe: observer => {
+      observers.add(observer);
+      return () => observers.delete(observer);
+    },
   });
   const mount = visitReplyCard(f, { prepare, services, loadSaved });
   const view = await mount(store);
@@ -213,7 +228,7 @@ export async function pressCreateVisitQuestions(input: {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     // Read before the card unmounts.
     const card = JSON.stringify(screen.toJSON());
-    const scene = { f, storage, store, loadLocalData, mount, leave };
+    const scene = { f, storage, store, loadLocalData, mount, emit, leave };
     await input.afterCreate?.(scene);
     return {
       outcome: outcome!,

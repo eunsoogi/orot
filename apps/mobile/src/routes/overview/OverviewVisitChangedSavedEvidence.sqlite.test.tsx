@@ -1,22 +1,15 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
-import { act, render, screen } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import type { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
-import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
-import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
-import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
-import { theme } from '../../nextVisitQuestions/testSupport/fixtures';
-import { ArchivedConversationVisitQuestions } from '../../ragConversation/ArchivedConversationVisitQuestions';
-import { savedHistoryTranscript } from '../../ragConversation/conversationSavedHistoryDisplay';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { openLocalStorage } from '../../storage/secureDatabase';
-import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
+import type { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { installFingerprint } from '../../storage/testSupport/vectorStore';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
+import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import { visitModelKinds } from './testSupport/syntheticVisitReplies';
 import { questions, read } from './testSupport/visitReplyScripts';
@@ -36,9 +29,6 @@ jest.mock('../../agent/visitQuestions/localContext', () => ({
 }));
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
-type AfterCreate = NonNullable<
-  Parameters<typeof pressCreateVisitQuestions>[0]['afterCreate']
->;
 const generated = '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
 
 const priorState = AppState.currentState;
@@ -100,77 +90,6 @@ function expectInConversation(
   ]);
 }
 
-/** Reopens the kept conversation as a new launch does: a new store and
- * registry, with only the database carried over. Conversation shows the new
- * questions from its history, and At a Glance shows the saved question. */
-async function expectAfterRestart({
-  f,
-  storage,
-  loadLocalData,
-  mount,
-  leave,
-}: Parameters<AfterCreate>[0]) {
-  await leave();
-  expect(screen.queryByText(generated)).toBeNull();
-  jest
-    .mocked(openSavedGeneratedReportReferences)
-    .mockResolvedValue(withUnownedBookmarkCatalogFixture(storage));
-  jest.mocked(openLocalStorage).mockResolvedValue(f.records as never);
-  const registry = new LocalEvidenceReferenceRegistry();
-  const data = {
-    ...(await loadLocalData()),
-    openConversationArtifactStorage: async () => storage,
-  };
-  const store = createConversationSessions(
-    createConversationSessionOptions({
-      registry,
-      loadLocalData: async () => ({
-        ...data,
-        conversationArtifactDiscovery: async owner =>
-          createConversationArtifactDiscovery({
-            database: f.database,
-            storage,
-            registry: owner,
-            data,
-          }),
-      }),
-      loadSavedVisitQuestions: appointmentId =>
-        loadSavedVisitQuestionState({
-          appointmentId,
-          records: f.records,
-          sourceReader: data.repository,
-          readHealthContext: f.read,
-          registry,
-        }),
-    }),
-  );
-  const [session] = (await storage.listSessions()).items;
-  const card = await mount(store);
-  await act(async () => {
-    await store.attachExisting(session!.id, session!.version, now);
-  });
-  await visitCard.saved(f.question.questionText);
-  expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
-  await card.unmount();
-
-  const { sessions, activeId } = store.getSnapshot();
-  const restored = sessions.find(item => item.id === activeId)!;
-  const history = await render(
-    <ArchivedConversationVisitQuestions
-      message={savedHistoryTranscript(
-        restored.savedHistoryDisplay!,
-        restored.messages,
-      ).at(-1)!}
-      sessionId={restored.id}
-      store={store}
-      theme={theme}
-    />,
-  );
-  expect(await screen.findByText(generated)).toBeVisible();
-  await history.unmount();
-  store.dispose();
-}
-
 describe.each(visitModelKinds)('%s', model => {
   // The new question reads from 01:00 on October 1, so a night at 00:10 is
   // evidence of the saved question alone. The on-device run reads 30 days
@@ -200,7 +119,10 @@ describe.each(visitModelKinds)('%s', model => {
           await visitCard.generated(generated);
           expect(screen.getByText(f.question.questionText)).toBeVisible();
           expect(screen.queryByText('결과를 준비하지 못했어요.')).toBeNull();
-          await expectAfterRestart(scene);
+          await expectVisitAfterRestart(scene, {
+            home: [f.question.questionText],
+            conversation: [generated],
+          });
           expect(await f.records.list('visit_question')).toEqual(before);
         },
       });
@@ -223,7 +145,11 @@ describe.each(visitModelKinds)('%s', model => {
         async beforeCreate(f) {
           before = await f.records.list('visit_question');
         },
-        afterAnswer: f => addNight(f),
+        // The saved question cites the same night; it counts for the new one.
+        async afterAnswer(f) {
+          await addNight(f);
+          if (savedQuestion) await expectSavedEvidenceChanged(f);
+        },
         async afterCreate({ f }) {
           await visitCard.failedGeneration(savedQuestion);
           expect(screen.queryByText(generated)).toBeNull();
