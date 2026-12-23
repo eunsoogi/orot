@@ -1,4 +1,4 @@
-import { basename, dirname, extname } from 'node:path';
+import { basename, extname } from 'node:path';
 import { RELATIVE_IMPORT, repositoryJoin, resolveImport } from './script-closure.mjs';
 
 // Repository tooling lives here. Everything below is about which of it a job can reach.
