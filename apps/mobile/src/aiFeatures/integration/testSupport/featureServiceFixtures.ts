@@ -94,6 +94,7 @@ export function statementMemoryRecord(): PersistedMemoryRecord {
       provenance: {
         sourceIds: [id],
         sourceReferences: [{ kind: 'conversation_user_statement', id }],
+        sourceDates: [{ sourceId: id, date: '2026-01-01T00:00:00.000Z' }],
         reviewState: 'user_stated',
       },
     },
