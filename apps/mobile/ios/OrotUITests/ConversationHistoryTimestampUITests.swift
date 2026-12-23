@@ -83,7 +83,11 @@ extension ConversationHistoryUITestConditions {
     /// The composer owns the only History button.
     static func openHistory(_ app: XCUIApplication) {
         let history = UITestConditions.element(app, "conversation-composer-history")
-        ConversationComposerDockUITestConditions.assertReachable(history, in: app)
+        // Overview shows this composer without a transcript, so measure the control only against its dock.
+        let dock = UITestConditions.element(app, "rag-conversation-composer")
+        XCTAssertTrue(UITestConditions.exists(history) && UITestConditions.exists(dock), app.debugDescription)
+        XCTAssertTrue(history.isEnabled && history.isHittable, history.debugDescription)
+        XCTAssertTrue(dock.frame.contains(history.frame), "Control: \(history.frame), dock: \(dock.frame)")
         XCTAssertEqual(history.label, "대화 목록")
         XCTAssertGreaterThanOrEqual(min(history.frame.width, history.frame.height), 44)
         history.tap()
