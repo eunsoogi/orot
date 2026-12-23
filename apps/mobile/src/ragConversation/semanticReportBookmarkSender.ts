@@ -37,7 +37,6 @@ export interface BoundReportBookmark {
   readonly current: () => boolean;
   readonly displayedReport?: import('../storage/dailyReportMemoryBookmark').DailyReportBookmarkTarget;
   readonly section?: ArchivedHealthSummarySection;
-  readonly confirmProtection?: () => Promise<boolean>;
 }
 export type BoundPossibilityBookmark = Readonly<{
   artifactId: string;
@@ -48,7 +47,7 @@ export type BoundPossibilityBookmark = Readonly<{
   requiresOriginalProof?: true;
 }>;
 /** Bind a single already-displayed, completed artifact before ordinary dispatch.
- * Protected summary sections receive a separate lease; the on-device model
+ * Protected summary sections receive a separate lease; the selected model
  * must resolve the current request before accessing that leased summary. */
 type Observer = NonNullable<Parameters<ConversationScreenProps['onSend']>[3]>;
 
@@ -56,6 +55,9 @@ export function captureGeneratedBookmarks(
   store: ConversationSessions,
   sessionId: number,
   current: ReportBookmarkVisibility | undefined,
+  /** The caller proves the foreground again before it writes, so an app switch
+   * alone does not retire the target. Everything else still does. */
+  keepThroughAppSwitch = false,
 ) {
   const report = latestReportArtifact(store, sessionId);
   const live = !report ? latestReportCandidate(store, sessionId) : undefined;
@@ -89,6 +91,7 @@ export function captureGeneratedBookmarks(
     sessionId,
     current,
     allowOwnSend: true,
+    parkDisplay: () => keepThroughAppSwitch,
     onLost: () => stopProtection?.(),
   });
   const preparedVisit = visit
@@ -98,6 +101,7 @@ export function captureGeneratedBookmarks(
         lease,
         visit,
         owner.current,
+        keepThroughAppSwitch,
       )
     : undefined;
   const target: BoundReportBookmark | undefined = report && {

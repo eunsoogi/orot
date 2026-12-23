@@ -1,10 +1,8 @@
 import { createDirectVisitToolSeed } from './directVisitToolSeed';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
-import {
-  localQueryDefinition,
-  queryInput,
-} from '../../conversationTools/evidenceSearchQuery';
+import { queryInput } from '../../conversationTools/evidenceSearchQuery';
+import { correctableVisitQuery } from './visitReadCorrection';
 import { visitConversationToolId } from './conversationEvidenceTool';
 import type {
   EvidenceBatch,
@@ -118,7 +116,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
         : appDataReads.memory,
     sourceKind,
     execution: 'local_read_only',
-    ...localQueryDefinition(sourceKind),
+    ...correctableVisitQuery(sourceKind),
     ...(documentsOnly && {
       description:
         'Browse imported medical documents by topic or title. Only confirmed exam dates establish timing. Keep undated excerpts separate from trends.',

@@ -8,7 +8,8 @@ import {
   type LocalSourceDeletionOrigin,
 } from '../storage/localDataClearEvents';
 import {
-  heartCategories,
+  observationImportCategories,
+  recordsObservationWindowMatch,
   recordsObservationClearEpoch,
   recordsObservationCompanion,
   recordsObservationOwner,
@@ -27,10 +28,10 @@ export {
  * A foreground check only gates a real event; an app-state change does not issue reads. */
 export function recordsChartImportScope(
   category: string,
-  { fromInclusive, toInclusive }: HealthObservationMonthWindow,
+  window: HealthObservationMonthWindow,
+  projection: 'chart' | 'page' = 'chart',
 ) {
-  const from = Date.parse(fromInclusive);
-  const to = Date.parse(toInclusive);
+  const matches = recordsObservationWindowMatch(category, window, projection);
   const currentPhase = conversationExecutionNative()?.currentPhase;
   const foreground = () => currentPhase?.() === 'active';
   const withdrawalForeground = () =>
@@ -161,13 +162,9 @@ export function recordsChartImportScope(
             return;
           }
           const affects =
-            category === heartCategories[feature] ||
+            category === observationImportCategories[feature] ||
             (isWorkout && (feature === 'workouts' || feature === 'heartRate'));
-          if (
-            affects &&
-            active &&
-            times.some(([start, end]) => start <= to && from <= end)
-          ) {
+          if (affects && active && times.some(matches)) {
             cancelDeferred();
             arm(owner);
             reload();

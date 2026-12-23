@@ -12,6 +12,7 @@ import type {
   AnswerMemoryBookmarkDisposition,
   AnswerMemoryTerminalOperation,
 } from '../../storage/conversationAnswerMemoryTerminalReceipt';
+import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { answerMemoryAvailable } from './conversationSaveAvailability';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -203,15 +204,19 @@ export function conversationAnswerMemoryAction(input: {
               approved.operation?.operationKey !== operationKey))
         ) {
           approved?.guard.dispose();
-          throw new Error('The original answer has not been confirmed.');
+          throw new UnwrittenSaveError(
+            'The original answer has not been confirmed.',
+          );
         }
         try {
           if (!(await approved.guard.recheck()))
-            throw new Error('The answer owner changed.');
+            throw new UnwrittenSaveError('The answer owner changed.');
           if (approved.operation) {
             const disposition = await approved.saveTerminal(approved.operation);
             if (!disposition)
-              throw new Error('The original answer is unavailable.');
+              throw new UnwrittenSaveError(
+                'The original answer is unavailable.',
+              );
             pendingConfirmation = { ...approved, disposition };
           } else {
             if (!(await approved.save()))

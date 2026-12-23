@@ -1,23 +1,6 @@
 import type { SqlExecutor } from '@orot/storage';
 import { forgetOpenedOlderClosures } from './olderReportClosures';
 
-/** The runs in `ids` whose day has no current Daily Summary any more. The head
- * does not say whether the person deleted the day, so such a version stays
- * closed, and only the person's own deletion removes its text. */
-export async function versionsOfRemovedDays(
-  sql: SqlExecutor,
-  ids: readonly string[],
-): Promise<ReadonlySet<string>> {
-  if (!ids.length) return new Set();
-  const { rows } = await sql.execute(
-    `SELECT d.run_id FROM daily_report_revisions d
-      JOIN daily_report_heads h ON h.identity_key = d.identity_key
-      WHERE h.deleted = 1 AND d.run_id IN (SELECT value FROM json_each(?))`,
-    [JSON.stringify(ids)],
-  );
-  return new Set(rows.map(row => String(row.run_id)));
-}
-
 /** The runs that go when the person deletes `runId`. Deleting the current
  * version deletes its whole day, and deleting a version of a removed day
  * deletes that version only. An older version of a day that still has a current

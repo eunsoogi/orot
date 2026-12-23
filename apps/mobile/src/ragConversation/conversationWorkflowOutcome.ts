@@ -30,8 +30,6 @@ import { withUnreadSourceNotice } from './unreadSourceNotice';
 export type ConversationOutcomeOptions = Pick<
   RagConversationRunOptions,
   | 'explicitPossibilityChoice'
-  | 'authoredCurrentRequest'
-  | 'typedPossibilityReport'
   | 'onInitialSearchStatus'
   | 'onValidatedEvidence'
   | 'readHistoricalArtifact'
@@ -219,21 +217,5 @@ export async function conversationWorkflowOutcome(
       ),
     );
   }
-  // A Disease report that does not fit its context says so with every model.
-  // Keep other surfaces on their existing failure paths until their own copy
-  // is proven.
-  const code =
-    'providerErrorCode' in result ? result.providerErrorCode : undefined;
-  const requestedReport =
-    options.explicitPossibilityChoice ||
-    (options.authoredCurrentRequest && options.typedPossibilityReport);
-  return failureFromWorkflow(
-    result,
-    possibilityAttempt &&
-      !signal?.aborted &&
-      (code === 'report_context_limit' ||
-        (requestedReport && code === 'context_limit'))
-      ? 'report'
-      : undefined,
-  );
+  return failureFromWorkflow(result);
 }

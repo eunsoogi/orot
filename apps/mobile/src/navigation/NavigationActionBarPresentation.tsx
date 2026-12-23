@@ -130,7 +130,11 @@ export function NavigationActionBarPresentation({
       ? hasRootTabs && !row.plan?.centeredRoot && overflow
         ? [
             ...row.directNavigation,
-            { ...row.more, disabled: pageActionsDisabled },
+            {
+              ...row.more,
+              disabled: pageActionsDisabled,
+              paused: pageActionsDisabled,
+            },
           ]
         : row.directNavigation
       : laneActions;
