@@ -5,10 +5,9 @@ import {
   setGenericPassword,
   STORAGE_TYPE,
 } from 'react-native-keychain';
-import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
-import { createAppleSelectionOption } from '../../providers/selection/options';
+import { unusedAppleModel } from '../../providers/testSupport/unusedAppleModel';
 import { setup } from '../../ragConversation/testSupport/continuousSessionFixture';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 
@@ -74,18 +73,7 @@ export async function createDailyReminderHistoryFixture() {
   const fixture = await setup();
   const now = '2023-11-15T12:00:00.000Z';
   const question = 'Synthetic saved reminder conversation';
-  const generate = jest.fn(async () => {
-    throw new Error('Unexpected model execution');
-  });
-  const provider = new AppleFoundationModelsProvider({
-    getAvailability: async () => ({ status: 'available' }),
-    generate,
-    async *stream() {
-      throw new Error('Unexpected model execution');
-    },
-    cancel: jest.fn(),
-  });
-  const option = { ...createAppleSelectionOption('available', 4096), provider };
+  const { generate, provider, option } = unusedAppleModel();
   const model = { providerId: provider.id, modelId: option.modelId };
   const original = await fixture.storage.continuousSession(
     model,
