@@ -8,6 +8,7 @@ import { healthContextFixture } from '../../../aiFeatures/integration/testSuppor
 import { ownsCanonicalHealthPromptEvidence } from '../../../aiFeatures/integration/healthContextEvidence';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { ragConversationTask } from '../../../ragConversation/task';
+import { restoreScopedConversationTask } from '../../../ragConversation/scopedConversationTask';
 import {
   input,
   record,
@@ -136,82 +137,102 @@ test('preserves nonconsecutive dates, malformed content, free text and unrelated
   ).toBe('user: 기록 그대로');
 });
 
-test('compacts only an issued current aggregate and exact stock message; copied JSON and mixed literature stay verbatim', async () => {
-  const fixture = await healthContextFixture();
-  try {
-    const provider = new AppleFoundationModelsProvider({
-      getAvailability: async () => ({ status: 'available' }),
-      generate: () => {
-        throw Error('No inference during serialization');
-      },
-      stream: () => {
-        throw Error('No inference during serialization');
-      },
-      cancel: () => {},
-    });
-    const witness = (item: EvidenceItem) =>
-      ownsCanonicalHealthPromptEvidence(fixture.registry, item);
-    async function request(items: EvidenceItem[], owns = witness) {
-      const result = await buildTaskRequest(
-        provider,
-        withCanonicalHealthPromptWitness(ragConversationTask, owns),
-        { ...input, evidence: { ...input.evidence, items } },
-        DEFAULT_MULTI_AGENT_BUDGET,
-      );
-      if (result.status !== 'ready')
-        throw Error('Expected actual structured stock request');
-      return result.request;
-    }
-    const original = JSON.parse(JSON.stringify(fixture.item)) as EvidenceItem;
-    const real = await request([
-      original,
-      { ...record, evidenceId: 'raw-unmodified' },
-    ]);
-    const copied = {
-      ...real,
-      messages: real.messages.map(message => ({ ...message })),
-    };
-    const baseline = serializeAppleRequest(copied).prompt;
-    const actual = serializeAppleRequest(real).prompt;
-    const body = (prompt: string) =>
-      JSON.parse(prompt.split('\n')[0]!.slice('user: '.length));
-    const source = body(baseline);
-    const compact = body(actual);
-    expect(compact.evidence[0]).toMatchObject({
-      evidenceId: original.evidenceId,
-      content: { kind: 'health_context', facts: { topic: 'measurements' } },
-    });
-    expect(source.evidence[0].content).toBe(original.content);
-    expect(compact.evidence[1]).toEqual(source.evidence[1]);
-    expect(compact.coverage).toEqual(source.coverage);
-    expect(compact.conflicts).toEqual(source.conflicts);
-    expect(actual.split('\n').slice(1)).toEqual(baseline.split('\n').slice(1));
-    const foreign = new LocalEvidenceReferenceRegistry();
-    for (const untrusted of [
-      await request([original], item =>
-        ownsCanonicalHealthPromptEvidence(foreign, item),
-      ),
-      await request([{ ...original, content: original.content + ' ' }]),
-      await request([{ ...original, evidenceRevision: 'lookalike-revision' }]),
-      await request([{ ...record, content: original.content }]),
-      await request([
-        original,
-        {
-          ...record,
-          sourceKind: 'external_medical',
-          sourceId: 'europe-pmc',
-          evidenceId: 'mixed-external',
+test.each([
+  ['legacy', ragConversationTask],
+  ['scoped', restoreScopedConversationTask('79:75:100000')!],
+  [
+    'scoped typed',
+    restoreScopedConversationTask('79:86p1:100000:typed-numeric')!,
+  ],
+] as const)(
+  'compacts only an issued current aggregate and exact %s message; copied JSON and mixed literature stay verbatim',
+  async (version, task) => {
+    const fixture = await healthContextFixture();
+    try {
+      const provider = new AppleFoundationModelsProvider({
+        getAvailability: async () => ({ status: 'available' }),
+        generate: () => {
+          throw Error('No inference during serialization');
         },
-      ]),
-    ]) {
-      expect(serializeAppleRequest(untrusted).prompt).toBe(
-        serializeAppleRequest({
-          ...untrusted,
-          messages: untrusted.messages.map(message => ({ ...message })),
-        }).prompt,
+        stream: () => {
+          throw Error('No inference during serialization');
+        },
+        cancel: () => {},
+      });
+      const witness = (item: EvidenceItem) =>
+        ownsCanonicalHealthPromptEvidence(fixture.registry, item);
+      async function request(items: EvidenceItem[], owns = witness) {
+        const result = await buildTaskRequest(
+          provider,
+          withCanonicalHealthPromptWitness(task, owns),
+          { ...input, evidence: { ...input.evidence, items } },
+          DEFAULT_MULTI_AGENT_BUDGET,
+        );
+        if (result.status !== 'ready')
+          throw Error('Expected actual structured stock request');
+        return result.request;
+      }
+      const original = JSON.parse(JSON.stringify(fixture.item)) as EvidenceItem;
+      const real = await request([
+        original,
+        { ...record, evidenceId: 'raw-unmodified' },
+      ]);
+      const copied = {
+        ...real,
+        messages: real.messages.map(message => ({ ...message })),
+      };
+      const baseline = serializeAppleRequest(copied).prompt;
+      const actual = serializeAppleRequest(real).prompt;
+      const body = (prompt: string) =>
+        JSON.parse(prompt.split('\n')[0]!.slice('user: '.length));
+      const source = body(baseline);
+      const compact = body(actual);
+      if (version !== 'legacy') {
+        expect(source).not.toHaveProperty('answerRequirements');
+        expect(source).not.toHaveProperty('temporalRequirements');
+        expect(compact).not.toHaveProperty('answerRequirements');
+        expect(compact).not.toHaveProperty('temporalRequirements');
+      }
+      expect(compact.evidence[0]).toMatchObject({
+        evidenceId: original.evidenceId,
+        content: { kind: 'health_context', facts: { topic: 'measurements' } },
+      });
+      expect(source.evidence[0].content).toBe(original.content);
+      expect(compact.evidence[1]).toEqual(source.evidence[1]);
+      expect(compact.coverage).toEqual(source.coverage);
+      expect(compact.conflicts).toEqual(source.conflicts);
+      expect(actual.split('\n').slice(1)).toEqual(
+        baseline.split('\n').slice(1),
       );
+      const foreign = new LocalEvidenceReferenceRegistry();
+      for (const untrusted of [
+        await request([original], item =>
+          ownsCanonicalHealthPromptEvidence(foreign, item),
+        ),
+        await request([{ ...original, content: original.content + ' ' }]),
+        await request([
+          { ...original, evidenceRevision: 'lookalike-revision' },
+        ]),
+        await request([{ ...record, content: original.content }]),
+        await request([
+          original,
+          {
+            ...record,
+            sourceKind: 'external_medical',
+            sourceId: 'europe-pmc',
+            evidenceId: 'mixed-external',
+          },
+        ]),
+      ]) {
+        expect(serializeAppleRequest(untrusted).prompt).toBe(
+          serializeAppleRequest({
+            ...untrusted,
+            messages: untrusted.messages.map(message => ({ ...message })),
+          }).prompt,
+        );
+      }
+    } finally {
+      fixture.close();
     }
-  } finally {
-    fixture.close();
-  }
-});
+  },
+);

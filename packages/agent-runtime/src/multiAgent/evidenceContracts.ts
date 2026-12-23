@@ -219,9 +219,13 @@ export interface EvidenceSearchTool {
   readonly additionalModelCalls?: 1;
   readonly description: string;
   readonly inputSchema: JsonObject;
+  /** A trusted parser may normalize wire arguments before the graph invokes the
+   * read. This schema validates only that canonical dispatch value; it is never
+   * offered to a provider or used to trust unparsed arguments. */
+  readonly normalizedInputSchema?: JsonObject;
   /** Preserve an authored integer minimum only on a compatible native tool adapter. */
   readonly nativeToolIntegerMinimum?: true;
-  /** Optional native generation shape. The domain schema still validates canonical inputs at dispatch. */
+  /** Optional native generation shape. The original or normalized domain schema validates canonical dispatch. */
   readonly nativeToolInputSchema?: JsonObject;
   /** Opt in a read-only schema to one model correction. The gate compares only
    * validated domain input with the rejected scope, without exposing it to a model. */

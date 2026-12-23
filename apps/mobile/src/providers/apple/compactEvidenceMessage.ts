@@ -53,13 +53,14 @@ function quantityFacts(value: unknown): unknown {
   return { ...quantity, comparison: compacted };
 }
 
-/** The shared Conversation task uses evidence, while standalone reports use records. */
+/** The shared Conversation task uses evidence, while standalone reports use records.
+ * Prompt instructions can move between system and user messages without changing
+ * the evidence envelope. Exact message identity and evidence ownership, checked
+ * by the calling codec, establish provenance independently of instruction text. */
 function conversationEvidence(body: Record<string, unknown>) {
   if (
     !Array.isArray(body.evidence) ||
     typeof body.question !== 'string' ||
-    typeof body.answerRequirements !== 'string' ||
-    typeof body.temporalRequirements !== 'string' ||
     !Array.isArray(body.coverage) ||
     !Array.isArray(body.conflicts) ||
     // Mixed literature requires exact quoted local spans. Do not rewrite those bytes.

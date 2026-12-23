@@ -6,6 +6,7 @@ import { guidedConversationPeriod } from '../guidedHealthPeriod';
 import { parseHealthContextToolInput } from '../healthContextTool';
 import { healthContextToolDefinition } from '../healthContextToolDefinition';
 import { healthNumericOperationSchema } from '../../healthEvidence/healthContext/numericOperation';
+import { healthNumericObjectToolSchema } from '../../healthEvidence/healthContext/numericRequest';
 
 const original: EvidenceSearchTool = {
   ...healthContextToolDefinition('rag'),
@@ -50,6 +51,11 @@ test.each([
     ).toBeUndefined();
     expect(typed.search).toBe(original.search);
     expect(typed.inputSchema).toBe(original.inputSchema);
+    expect(typed.normalizedInputSchema).toHaveProperty(
+      'properties.numeric',
+      healthNumericObjectToolSchema(),
+    );
+    expect(legacy.normalizedInputSchema).toBeUndefined();
   },
 );
 

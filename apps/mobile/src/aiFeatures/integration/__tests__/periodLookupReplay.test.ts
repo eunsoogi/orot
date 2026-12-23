@@ -2,6 +2,7 @@ import { persistConversationPeriodShape } from '../testSupport/persistConversati
 import { conversationToolDefinitionsForProvider } from '../../../../../../packages/agent-runtime/src/multiAgent/guidedSchema';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { healthContextToolDescription } from '../../../conversationTools/healthContextToolDefinition';
+import { healthNumericObjectToolSchema } from '../../../healthEvidence/healthContext/numericRequest';
 import { restoreConversationTask } from '../../../ragConversation/conversationTaskVersions';
 import { continuationInput } from '../../../storage/conversationWorkflowContinuationIdentity';
 import { conversationWorkflowEvidenceCache } from '../conversationWorkflowEvidenceCache';
@@ -126,6 +127,12 @@ test.each(
     }
     const reader = run.tools.find(tool => tool.id === appDataReads.health)!;
     expect(reader.inputSchema).toEqual(health.inputSchema);
+    if (taskVersion.endsWith(':typed-numeric'))
+      expect(reader.normalizedInputSchema).toHaveProperty(
+        'properties.numeric',
+        healthNumericObjectToolSchema(),
+      );
+    else expect(reader.normalizedInputSchema).toBeUndefined();
     expect(Boolean(reader.nativeArgumentCorrection)).toBe(shared);
     const [declaration] = conversationToolDefinitionsForProvider(
       [reader],

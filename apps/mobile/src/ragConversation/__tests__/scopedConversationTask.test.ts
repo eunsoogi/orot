@@ -64,7 +64,14 @@ test('a conversation with the health tool keeps relevant safety and sends requir
 
   expect(task.systemPrompt).toContain('Missing days are unknown, not zero');
   expect(task.systemPrompt).toContain('a numeric disease probability');
-  expect(task.systemPrompt).toContain('Cite exact current evidence IDs');
+  const originalCitation =
+    'Cite exact current evidence IDs in the top-level citations field.';
+  const scopedCitation =
+    'For grounded or prior_output answers, cite exact current evidence IDs in the top-level citations field.';
+  expect(base.systemPrompt).toContain(originalCitation);
+  expect(task.systemPrompt).toContain('Reply naturally without citations');
+  expect(task.systemPrompt.split(scopedCitation)).toHaveLength(2);
+  expect(task.systemPrompt).not.toContain(originalCitation);
   for (const unrelated of [
     'For Europe PMC',
     'Use public-web-search',

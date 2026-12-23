@@ -3,7 +3,10 @@ import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { healthContextToolDescription } from './healthContextToolDefinition';
 import { healthArgumentCorrection } from './healthArgumentCorrection';
 import { appDataReads } from './appDataReads';
-import { isCompactHealthNumericSchema } from '../healthEvidence/healthContext/numericRequest';
+import {
+  healthNumericObjectToolSchema,
+  isCompactHealthNumericSchema,
+} from '../healthEvidence/healthContext/numericRequest';
 import {
   healthNumericOperationSchema,
   normalizeHealthNumericOperation,
@@ -73,7 +76,7 @@ function periodFields(tool: EvidenceSearchTool) {
     window.type !== 'object'
   )
     return;
-  return { window, other };
+  return { window, other, properties };
 }
 
 export function supportsGuidedPeriod(tool: EvidenceSearchTool) {
@@ -105,6 +108,18 @@ export function guidedConversationPeriod(
   };
   return {
     ...tool,
+    // Guided proposals are normalized before the shared LangChain dispatch.
+    // Validate the canonical numeric object there, not its original wire form.
+    // The tagged guidance below and historical tool schemas remain unchanged.
+    ...(typedNumeric && {
+      normalizedInputSchema: {
+        ...tool.inputSchema,
+        properties: {
+          ...fields.properties,
+          numeric: healthNumericObjectToolSchema(),
+        },
+      },
+    }),
     nativeToolIntegerMinimum: true,
     description: healthContextToolDescription(
       'rag',

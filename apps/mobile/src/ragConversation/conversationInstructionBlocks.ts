@@ -12,6 +12,9 @@ export type ConversationInstructionScope = Readonly<{
 const generatedPagination =
   'A paged result is not an exhaustive search; use its nextCursor for more results. When asked to continue on a later turn, reuse the earlier search query so the local tool continues its saved page. ';
 
+const historicalCitationRequirement =
+  'Cite exact current evidence IDs in the top-level citations field. ';
+
 /** Each fragment is pinned: the unfiltered collection is the historical prompt byte for byte. */
 const instructions = [
   [
@@ -44,10 +47,7 @@ const instructions = [
       generatedPagination,
   ],
   ['possibility', possibilityPrompt],
-  [
-    'core',
-    'Cite exact current evidence IDs in the top-level citations field. ',
-  ],
+  ['core', historicalCitationRequirement],
   [
     'core',
     'Explain any missing requested information directly in the answer. Never bypass evidence or citation requirements. ',
@@ -163,8 +163,15 @@ export function scopedConversationInstructions(
     const fragment = guideRecordPeriod(withCompleteHistoryRecordWindows(text));
     if (!prompt.includes(fragment)) continue;
     prompt = prompt.replace(fragment, '');
-    if (key === 'core') core.push(fragment);
-    else if (key === 'research' ? scope.literature || scope.web : scope[key])
+    if (key === 'core') {
+      // A scoped ordinary reply already promises no citations. Qualify the
+      // existing citation sentence rather than adding competing guidance.
+      core.push(
+        fragment === historicalCitationRequirement
+          ? 'For grounded or prior_output answers, cite exact current evidence IDs in the top-level citations field. '
+          : fragment,
+      );
+    } else if (key === 'research' ? scope.literature || scope.web : scope[key])
       optional.push(
         key === 'generated' && !includeGeneratedPagination
           ? fragment.replace(generatedPagination, '')
