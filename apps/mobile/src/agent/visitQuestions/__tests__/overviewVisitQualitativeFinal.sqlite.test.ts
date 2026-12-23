@@ -103,7 +103,10 @@ test.each(['first', 'correction', 'reject'] as const)(
           expect(wire).toContain('75 count/min');
           expect(wire).toContain('체중');
           expect(wire).toContain('72.4567 kg');
-          expect(wire).toContain(effectiveAt);
+          // The validator reads dates on the local calendar, so the model gets
+          // that date and never the stored UTC time.
+          expect(wire).toContain('"date":"2026-10-02"');
+          expect(wire).not.toContain(effectiveAt);
           expect(wire).toContain('기침');
           expect(wire).toContain('Synthetic outpatient visit');
           expect(wire).not.toMatch(

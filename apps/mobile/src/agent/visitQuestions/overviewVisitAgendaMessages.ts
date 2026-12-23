@@ -1,7 +1,11 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { healthSleepAwakeConflict } from '../../healthEvidence/healthContext/observationSemantics';
 import { asQuestionObject } from './questionShape';
-import { latestObservedCivilDay } from './questionLatestDatedEvidence';
+import { numericFacts } from './questionFacts';
+import {
+  latestObservedCivilDay,
+  latestObservedVisitDate,
+} from './questionLatestDatedEvidence';
 import {
   knownEvidenceConceptLabel,
   visibleValue,
@@ -50,6 +54,11 @@ function measuredTopics(quantities: unknown, period: unknown) {
     const date = latestObservedCivilDay(period, latest);
     if (!date) return [{ label }];
     const value = visibleValue({ amount: latest.amount, unit });
+    // Pair a value with its day only when the fact check accepts that pair. A
+    // bare count has no unit to prove, so naming its day would refuse the reply.
+    const [proven] = latestObservedVisitDate(period, row, numericFacts);
+    if (![...numericFacts(value)].every(fact => proven?.numbers.has(fact)))
+      return [{ label, latest: { value } }];
     return [{ label, latest: { value, date } }];
   });
 }
@@ -180,7 +189,7 @@ export function overviewVisitAgendaMessages(input: TaskResponderInput) {
         'Record topics [evidenceId,review,topic]: ' + JSON.stringify(topics),
         'Put one of these exact displayed evidence IDs in its evidenceIds: ' +
           input.evidence.items.map(item => item.evidenceId).join(', ') +
-          '.',
+          '. Never copy an ID into questionText or rationale: write the observation in words, without parentheses.',
       ]
         .filter(Boolean)
         .join('\n'),

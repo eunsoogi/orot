@@ -153,6 +153,20 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
             finishReason: 'complete',
           },
         });
+        // The Apple report arrives as a watched stream of the same reply.
+        const stream = allow
+          ? jest
+              .spyOn(appleFoundationModelsProvider, 'stream')
+              .mockImplementation(async function* (sent, options) {
+                const reply = await provider.generate(sent, options);
+                yield reply.ok
+                  ? {
+                      ok: true,
+                      value: { type: 'completed', response: reply.value },
+                    }
+                  : reply;
+              })
+          : undefined;
         const open = jest.fn(() => undefined);
         const authorize = jest.fn(async () => 'renewal_required' as const);
         try {
@@ -182,6 +196,7 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
           expect(authorize).not.toHaveBeenCalled();
         } finally {
           generate.mockRestore();
+          stream?.mockRestore();
         }
       });
     },

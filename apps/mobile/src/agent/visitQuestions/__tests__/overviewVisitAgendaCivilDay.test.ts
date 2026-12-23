@@ -4,7 +4,12 @@ import { preparedContext } from '../testSupport/workflowFixtures';
 
 const prefixMarker = 'Record topics [evidenceId,review,topic]: ';
 
-function agenda(occurredAt: string, timeZone = 'Asia/Seoul') {
+function agenda(
+  occurredAt: string,
+  timeZone = 'Asia/Seoul',
+  series = { concept: 'heart_rate', unit: 'count/min', amount: 78 },
+) {
+  const { amount, ...quantity } = series;
   const { evidence, appointmentContext } = preparedContext();
   const item = {
     ...evidence.batch.items[0]!,
@@ -20,9 +25,8 @@ function agenda(occurredAt: string, timeZone = 'Asia/Seoul') {
         },
         quantities: [
           {
-            concept: 'heart_rate',
-            unit: 'count/min',
-            latest: { amount: 78, occurredAt },
+            ...quantity,
+            latest: { amount, occurredAt },
           },
         ],
       }),
@@ -73,4 +77,19 @@ test('an evidence alias copied into prose is still refused as an unsupported num
   expect(
     unsupportedDateOrValueKind('가벼운 두통 기록(evidence-4) 확인', [item]),
   ).toBe('quantity_value');
+});
+
+test('a bare count is shown without a day, because the check refuses that pair', () => {
+  const { item, latest } = agenda('2035-01-08T23:08:00.000Z', 'Asia/Seoul', {
+    concept: 'steps',
+    unit: 'count',
+    amount: 4560,
+  });
+  expect(latest).toEqual({ value: '4560 count' });
+  expect(
+    unsupportedDateOrValueKind('최근 4560 걸음 기록을 볼까요?', [item]),
+  ).toBeUndefined();
+  expect(
+    unsupportedDateOrValueKind('2035-01-09에 4560 걸음 기록을 볼까요?', [item]),
+  ).toBe('date');
 });

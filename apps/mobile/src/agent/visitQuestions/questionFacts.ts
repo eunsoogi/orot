@@ -72,7 +72,7 @@ function structuredQuantityFacts(text: string): string[] {
   }
 }
 
-function numericFacts(text: string): Set<string> {
+export function numericFacts(text: string): Set<string> {
   // Dates and clock values are separate facts; their components cannot authorize measurements.
   const withoutDates = text
     .replace(

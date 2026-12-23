@@ -175,3 +175,15 @@ test('a watched report keeps its session and snapshots, and its limit ends only 
   expect(bridge.cancelled).toHaveLength(1);
   expect(owner.signal.aborted).toBe(false);
 });
+
+test.each([true, false])(
+  'a reply that native already ended with an error is not cancelled again (watched %s)',
+  async (watch) => {
+    const { result, bridge } = run(async function* () {
+      yield snapshot('partial');
+      yield { type: 'error', code: 'REFUSED', message: 'Synthetic refusal.' };
+    }, watch);
+    expect((await result).at(-1)).toMatchObject({ ok: false });
+    expect(bridge.cancelled).toEqual([]);
+  },
+);

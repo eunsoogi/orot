@@ -150,6 +150,8 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         }
         if (result.failure) {
           if (packet.type === 'cancelled' && options.signal?.aborted) throw abortError();
+          // Native already ended this request. A later cancel would name a finished one.
+          completed = true;
           yield providerFailure(result.failure);
           return;
         }
