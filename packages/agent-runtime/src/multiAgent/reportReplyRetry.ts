@@ -1,18 +1,10 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { executionLimit } from './executionLimits';
 import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
-import { callModelWithEvidenceFreshness, revalidateCurrentEvidence } from './modelCallFreshness';
-import {
-  canceled,
-  reportProgress,
-  reportTaskStreamEvent,
-  type RuntimeContext,
-} from './runtimeContext';
+import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { reportProgress, reportTaskStreamEvent, type RuntimeContext } from './runtimeContext';
+import { isStalledReply, reserveStalledReplyRetry } from './stalledReplyRetry';
 import type { WorkflowState } from './state';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
-
-const isStalled = (outcome: ModelCallOutcome | undefined) =>
-  outcome?.status === 'unavailable' && outcome.errorCode === 'response_stalled';
 
 /** A report reply that stopped moving forward is asked once more in a fresh session,
  * as a lookup answer already is. It applies to every selected model that declares the
@@ -27,30 +19,20 @@ export async function retryStalledReport<T>(
   nextObserver: () => ModelTextObserver | undefined,
   replay?: VerifiedModelReplay,
 ): Promise<{ outcome: ModelCallOutcome | undefined; state: WorkflowState }> {
-  if (
-    !isStalled(first) ||
-    context.options.task.nativeEvidenceProgress !== 'until_unchanged' ||
-    context.options.photoInput ||
-    context.lookupReplyRetried ||
-    state.modelCalls >= executionLimit(state.budget, 'maxModelCalls')
-  )
+  const { task, photoInput } = context.options;
+  if (task.nativeEvidenceProgress !== 'until_unchanged' || photoInput)
     return { outcome: first, state };
-  if (context.signal.aborted) {
-    canceled(context);
-    return { outcome: undefined, state };
-  }
-  if (!(await revalidateCurrentEvidence(context, 'not_started')))
-    return { outcome: undefined, state };
-  context.lookupReplyRetried = true;
+  const reserved = await reserveStalledReplyRetry(context, state, first);
+  if (reserved.status !== 'retry')
+    return { outcome: reserved.status === 'keep' ? first : undefined, state };
   const observer = nextObserver();
   // Clear the partial text of the stopped reply before the next one starts.
   if (observer) reportTaskStreamEvent(context, { type: 'started' });
   reportProgress(context, { type: 'model_started', phase: 'revised_response' });
   const outcome = await callModelWithEvidenceFreshness(context, request, observer, replay);
-  if (observer && isStalled(outcome)) reportTaskStreamEvent(context, { type: 'started' });
-  const next = { ...state, modelCalls: state.modelCalls + 1 };
+  if (observer && isStalledReply(outcome)) reportTaskStreamEvent(context, { type: 'started' });
   // A request without tools cannot start another read or action.
-  if (outcome?.status === 'response' && outcome.response.toolCalls.length && !request.tools?.length)
-    return { outcome: first, state: next };
-  return { outcome, state: next };
+  const refused =
+    outcome?.status === 'response' && outcome.response.toolCalls.length && !request.tools?.length;
+  return { outcome: refused ? first : outcome, state: reserved.state };
 }
