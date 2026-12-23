@@ -182,6 +182,8 @@ export function createAppleTurnNativeModule(transport: AppleTurnTransport) {
     module,
     source: (id: string) => sources.get(id),
     counting: () => ({ ...counting }),
+    /** Inspect bridge metadata while app request pieces are still available for token recount. */
+    peek: (): readonly BridgeRequestRecord[] => [...requests],
     /** Bridge requests since the last call, in issue order. */
     take() {
       sources.clear();
