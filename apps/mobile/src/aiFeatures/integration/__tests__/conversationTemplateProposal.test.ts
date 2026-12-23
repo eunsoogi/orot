@@ -41,7 +41,7 @@ test.each(['daily-report', 'possibilities', 'visit-questions', 'ordinary'])(
     expect(f.authorization).toHaveBeenCalledWith(
       expect.objectContaining({
         recipient: 'synthetic-selected-recipient',
-        allowedScope: { sourceKinds: [] },
+        allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
         consentScope: expect.objectContaining({
           purpose: 'record_conversation',
         }),
@@ -232,7 +232,7 @@ test('a follow-up can route only with typed prior context; no visit contents or 
   expect(owned.authorization).toHaveBeenCalledTimes(1);
   expect(owned.authorization).toHaveBeenCalledWith(
     expect.objectContaining({
-      allowedScope: { sourceKinds: [] },
+      allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
       consentScope: expect.objectContaining({ purpose: 'record_conversation' }),
     }),
   );

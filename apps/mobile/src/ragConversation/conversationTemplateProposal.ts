@@ -9,7 +9,7 @@ import type { RagConversationObserver } from './conversationObserver';
 import { requestsArtifactContinuation } from './artifactContinuation';
 import { isRagConversationAvailabilityQuestion } from './availabilityIntent';
 import { conversationReceiptSelection } from '../aiFeatures/integration/conversationReceiptSelection';
-import { evidenceConsentScope } from '../aiFeatures/integration/evidenceConsentScope';
+import { conversationEntryScope } from '../aiFeatures/integration/evidenceConsentScope';
 import { operationRunId } from '../aiFeatures/integration/featureRunIdentity';
 import { createLinkedAbortController } from '../aiFeatures/integration/linkedAbortController';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
@@ -147,13 +147,7 @@ export async function proposeConversationTemplate(input: {
             modelId: selected.modelId,
             recipient: selected.recipient,
             remoteProcessing: selected.remoteProcessing,
-            consentScope: evidenceConsentScope({
-              purpose: 'record_conversation',
-              generatedArtifacts: false,
-              external: false,
-              publicWeb: false,
-            }),
-            allowedScope: { sourceKinds: [] },
+            ...conversationEntryScope(),
             budget: {
               ...DEFAULT_MULTI_AGENT_BUDGET,
               maxModelCalls: 1,
