@@ -143,6 +143,18 @@ func expect<T: Equatable>(_ actual: T, _ expected: T, _ message: String) {
       .replacingOccurrences(of: "placeholder 74 748", with: "placeholder 74 675")
     expect(touch(foreign), "covered", "text that floats over the card is not its reading")
     expect(touch(recordedGripless, .null), "covered", "a card that never entered the list fails")
+
+    // The read-only transcript that failed in landscape: its route starts at the safe area, its stack fills the window.
+    let route = CGRect(x: 62, y: 0, width: 750, height: 402)
+    func back(_ stack: CGRect, _ route: CGRect, in window: CGRect) -> String {
+      CompactBackSwipe.path(window: window, stack: stack, route: route).map { "\(Int($0.start.x)) \(Int($0.end.x)) \(Int($0.end.y))" } ?? "none"
+    }
+    expect(back(window, route, in: window), "8 795 201", "Back starts at the landscape window edge")
+    expect(back(.null, route, in: window), "none", "a route away from the edge without its stack fails")
+    expect(back(route, route, in: window), "none", "a stack that does not reach the edge fails")
+    expect(back(window, CGRect(x: 760, y: 0, width: 52, height: 402), in: window), "none", "a drag that barely crosses the route fails")
+    let phone = CGRect(x: 0, y: 0, width: 402, height: 874)
+    expect(back(.null, phone, in: phone), "4 365 437", "Back keeps its portrait path")
     print("recorded-screens-pass")
   }
 }
@@ -153,6 +165,7 @@ test('the shipped helpers read the recorded question order and start drags besid
   try {
     const helpers = [
       'AccessibilityReadingOrder',
+      'CompactBackSwipe',
       'FormDragStart',
       'FormScrollGeometry',
       'FormScrollTopOcclusion',
