@@ -63,7 +63,7 @@ export async function renderOverviewGenerator(
 ) {
   mockSaved.clear();
   const store = createAppointmentStore(visits);
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const query = jest
     .spyOn(defaults, 'loadAppointment')
     .mockResolvedValue(visits[0] ?? null);

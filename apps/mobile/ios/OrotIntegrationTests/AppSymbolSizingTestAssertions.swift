@@ -44,6 +44,53 @@ enum AppSymbolSizingTestAssertions {
         }
     }
 
+    /// Send and Stop share one circle. Returns where the icon and its ink sit relative to the circle's center.
+    static func assertComposerAction(_ name: String, matching bodyBounds: CGRect, in view: UIView) throws -> [String: Double] {
+        let composer = ComposerGlassActionView(frame: CGRect(x: -100, y: -100, width: 120, height: 44))
+        composer.busy = name == "stop.fill"
+        composer.sendBackgroundColor = .systemBlue
+        composer.sendForegroundColor = .white
+        view.addSubview(composer)
+        composer.layoutIfNeeded()
+        let button = try XCTUnwrap(composer.subviews.compactMap { $0 as? UIButton }.first)
+        let icon = try XCTUnwrap(firstImageView(in: button))
+        let ink = try XCTUnwrap(visibleGlyphBounds(in: icon))
+        let target = CGSize(width: 44, height: 44)
+        XCTAssertTrue(button.isEnabled && button.bounds.size == target, "\(name) remains enabled with its native hit target")
+        XCTAssertLessThanOrEqual(max(abs(ink.width - bodyBounds.width), abs(ink.height - bodyBounds.height)), 0.5, "\(name): composer \(ink) differs from body \(bodyBounds)")
+
+        let backing = try XCTUnwrap(button.subviews.first { $0.layer.cornerRadius == 16 })
+        XCTAssertFalse(backing.isUserInteractionEnabled)
+        XCTAssertFalse(backing.isAccessibilityElement)
+        XCTAssertEqual(backing.bounds.size, CGSize(width: 32, height: 32))
+        XCTAssertEqual(backing.center, CGPoint(x: 22, y: 22))
+        // Auto Layout centers the symbol's alignment rectangle. Its insets can differ by a pixel, which
+        // moves the frame's center in half-pixel steps, so half a pixel is expected and a whole one is not.
+        let tolerance = 0.75 / button.traitCollection.displayScale
+        XCTAssertEqual(icon.center.x, backing.center.x, accuracy: tolerance, "\(name) is centered in its circle")
+        XCTAssertEqual(icon.center.y, backing.center.y, accuracy: tolerance, "\(name) is centered in its circle")
+        // The frame alone can hide a whole pixel in one direction. The alignment rectangle moves by whole pixels.
+        let aligned = icon.alignmentRect(forFrame: icon.frame), halfPixel = 0.5 / button.traitCollection.displayScale
+        XCTAssertEqual(aligned.midX, backing.center.x, accuracy: halfPixel, "\(name) is aligned with its circle")
+        XCTAssertEqual(aligned.midY, backing.center.y, accuracy: halfPixel, "\(name) is aligned with its circle")
+        XCTAssertFalse(backing.isHidden, "\(name) shows its circle")
+        XCTAssertEqual(backing.alpha, 1)
+        XCTAssertEqual(backing.backgroundColor, .systemBlue)
+        XCTAssertEqual(icon.tintColor, .white)
+
+        let inkInButton = icon.convert(ink, to: button)
+        composer.disabled = true
+        XCTAssertFalse(backing.isHidden, "Disabled \(name) keeps its circle")
+        XCTAssertLessThan(backing.alpha, 1)
+        XCTAssertTrue(!button.isEnabled && button.bounds.size == target, "Disabled \(name) stays unavailable without shrinking its hit target")
+        composer.sendBackgroundColor = nil
+        XCTAssertTrue(backing.isHidden, "\(name) has no circle in a composer without a circle color")
+        return ["composerFrameOffsetY": icon.center.y - backing.center.y,
+                "composerAlignmentOffsetY": aligned.midY - backing.center.y,
+                "composerInkOffsetX": inkInButton.midX - backing.center.x,
+                "composerInkOffsetY": inkInButton.midY - backing.center.y].mapValues { Double($0) }
+    }
+
     /// Rail and dock share one content builder; each must mute an unavailable action in place.
     static func assertDisabledPageActionsAreMuted(in view: UIView) throws {
         for layout in ["right", "bottom"] {
