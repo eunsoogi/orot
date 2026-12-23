@@ -41,6 +41,19 @@ const waits = [
     result: { notes: [project], answers: 0 },
   },
   {
+    name: 'the confirmation to remember an earlier statement',
+    question: '아까 말한 무릎 이야기를 기억해 줘.',
+    calls: [
+      {
+        name: ids.priorStatement,
+        arguments: { userMessage: earlierStatement },
+      },
+    ],
+    leaveAt: { save: 1 },
+    saves: 0,
+    result: { notes: [earlierStatement], answers: 0 },
+  },
+  {
     name: 'the confirmation to save the previous answer',
     question: '방금 답변을 저장해 줘.',
     calls: [

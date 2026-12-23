@@ -9,6 +9,7 @@ export function departingApp() {
   const leases = new Set<string>();
   let phase: 'active' | 'background' = 'active';
   let unlocked = true;
+  let locks = 0;
   let markLeft = () => {};
   const left = new Promise<void>(resolve => {
     markLeft = resolve;
@@ -34,6 +35,11 @@ export function departingApp() {
   };
   return {
     execution,
+    /** Like the app delegate: a new identity after every lock, and none while the app is away. */
+    encounterProtectedDataGeneration: async () =>
+      unlocked && phase === 'active'
+        ? `00000000-0000-4000-8000-${String(locks).padStart(12, '0')}`
+        : null,
     /** Resolves when the app is left for the first time. */
     left,
     heldLeases: () => leases.size,
@@ -44,6 +50,7 @@ export function departingApp() {
     },
     lock() {
       unlocked = false;
+      locks += 1;
       emit({ kind: 'protectedData', available: false });
       for (const requestId of [...leases]) emit({ kind: 'expired', requestId });
     },
