@@ -96,7 +96,7 @@ export function LiveConversationVoiceEntry(
         if (value.phase === 'authorizing') catalogCurrent = undefined;
         // A pause cancels the current challenge while keeping the native
         // registration that was acknowledged when this call opened.
-        if (paused) common.cancelCurrent();
+        if (paused) common.mute();
         else if (
           ['stopped', 'ended', 'cleaning', 'error'].includes(value.phase)
         ) {

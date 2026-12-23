@@ -51,11 +51,13 @@ final class LiveNativeResultBatch {
     }
 
     nonisolated let continuationDelegation: String?
+    /// The calls belong to a question that was left, so nothing asks the model to go on.
+    nonisolated let answersOnly: Bool
     private let continuation: String
     private let acknowledgesContinuation: () -> Void
     private var queued = false
     var frameCount: Int {
-        outputs.count + 1
+        outputs.count + (answersOnly ? 0 : 1)
     }
 
     private let owner: Owner
@@ -65,10 +67,10 @@ final class LiveNativeResultBatch {
     private var pending: UUID?
     private var terminal = false
 
-    init?(owner: Owner, functions: [String], outputs: [Proof], continuation: String? = nil,
+    init?(owner: Owner, functions: [String], outputs: [Proof], continuation: String? = nil, answersOnly: Bool = false,
           acknowledgesContinuation: @escaping () -> Void = {}, owns: @escaping (Owner) -> Bool)
     {
-        guard (2 ... 8).contains(outputs.count), functions == outputs.map(\.function),
+        guard (1 ... 8).contains(outputs.count), functions == outputs.map(\.function),
               [owner.call, owner.session, owner.delegation, owner.response].allSatisfy(RealtimeVoiceToolLease.validID),
               functions.allSatisfy(RealtimeVoiceToolLease.validID), Set(functions).count == functions.count,
               Set(outputs.map(ObjectIdentifier.init)).count == outputs.count,
@@ -76,6 +78,7 @@ final class LiveNativeResultBatch {
               owns(owner), outputs.allSatisfy({ $0.kind.allows($0.text) && $0.check() }), owns(owner)
         else { return nil }
         self.owner = owner
+        self.answersOnly = answersOnly
         self.continuation = continuation ?? UUID().uuidString
         continuationDelegation = continuation == nil ? nil : owner.delegation
         self.acknowledgesContinuation = acknowledgesContinuation
@@ -87,10 +90,11 @@ final class LiveNativeResultBatch {
         guard !queued, current(), !terminal, !queued, outputs.allSatisfy({ !$0.reserved && !$0.retired }) else { return nil }
         outputs.forEach { $0.reserve() }
         queued = true
-        return outputs.map { output in
+        let answers: [[String: Any]] = outputs.map { output in
             ["type": "response.item.create", "event_id": UUID().uuidString,
              "item": ["type": "function_call_output", "call_id": output.function, "output": output.text]]
-        } + [["type": "response.create", "event_id": continuation]]
+        }
+        return answersOnly ? answers : answers + [["type": "response.create", "event_id": continuation]]
     }
 
     func matches(_ function: String, text: String, at index: Int) -> Bool {
@@ -116,10 +120,9 @@ final class LiveNativeResultBatch {
         guard !terminal, pending == receipt else { return false }
         guard succeeded, current(), !terminal, pending == receipt else { retire(); return false }
         pending = nil
-        if next == outputs.count {
+        next += 1
+        if next == frameCount {
             finish(acknowledged: true)
-        } else {
-            next += 1
         }
         return true
     }
@@ -143,14 +146,29 @@ final class LiveNativeResultBatch {
     }
 }
 
+/// The last `response.create` was written, after one result or several answers. Only this opens the next round.
+final class LiveSerialReceipt {
+    var observe: (() -> Void)?
+    var isConfirmed = false {
+        didSet {
+            if isConfirmed {
+                observe?()
+            }
+        }
+    }
+}
+
 extension LiveResponsesAdmission {
     /// Sent for every call of a response that asked for several. It carries no record and
     /// lets the model ask again, one tool at a time, with each tool's usual checks.
     static let notRun = #"{"reason":"one_call_at_a_time","status":"not_run"}"#
+    /// Sent for a call that someone spoke over, muted or replaced before the app was asked.
+    static let interrupted = #"{"reason":"interrupted","status":"not_run"}"#
 
     /// The service rejects a continuation while any call lacks an output, so answer them
     /// all in one ordered batch. The receipt then reopens the call for its next request.
-    func queueNotRun(_ requests: [Request], continuation: String, current: @escaping () -> Bool,
+    /// Without a continuation the answers only close calls of a question that was left.
+    func queueNotRun(_ requests: [Request], answer: String, continuation: String?, current: @escaping () -> Bool,
                      send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> Bool
     {
         guard let send, let serialV3, let first = requests.first, Thread.isMainThread else { return false }
@@ -160,11 +178,15 @@ extension LiveResponsesAdmission {
             let owner = LiveNativeResultBatch.Owner(call: first.owner.callID, session: first.owner.sessionID, epoch: first.owner.epoch,
                                                     delegation: first.delegationID, response: first.responseID, recipient: recipient)
             let outputs = requests.map {
-                LiveNativeResultBatch.Proof(owner: owner, function: $0.functionID, text: Self.notRun, kind: .aggregate,
+                LiveNativeResultBatch.Proof(owner: owner, function: $0.functionID, text: answer, kind: .aggregate,
                                             sourceCurrent: { _, _, _ in true }, release: {})
             }
-            guard let batch = LiveNativeResultBatch(owner: owner, functions: requests.map(\.functionID), outputs: outputs, continuation: continuation,
-                                                    acknowledgesContinuation: { serialV3.acknowledgeBatch(requests) }, owns: { _ in current() })
+            guard let batch = LiveNativeResultBatch(owner: owner, functions: requests.map(\.functionID), outputs: outputs, continuation: continuation, answersOnly: continuation == nil,
+                                                    acknowledgesContinuation: {
+                                                        if continuation != nil {
+                                                            serialV3.acknowledgeBatch(requests)
+                                                        }
+                                                    }, owns: { _ in current() })
             else { return false }
             guard send(batch) else { batch.retire(); return false }
             return true

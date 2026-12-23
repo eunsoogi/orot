@@ -106,6 +106,14 @@ import XCTest
             XCTAssertEqual(phase, "listening")
             XCTAssertEqual(audio.starts, previousStarts + 1)
             XCTAssertTrue(call.ownsManagedV3(owner))
+            // Calls that arrived while muted ran nothing; the service still gets an answer for each.
+            XCTAssertEqual(task.frames.last, "function-muted")
+            try task.receiveMicReceipt()
+            await task.drainMain()
+            XCTAssertEqual(task.frames.last, "function-early")
+            try task.receiveMicReceipt()
+            await task.drainMain()
+            XCTAssertEqual(requested, [old])
             XCTAssertFalse(call.ownsManagedV3(.init(callID: id, sessionID: "replacement", epoch: owner.epoch)))
             await deliver(original)
             transport.settleBridge(callId: id, challenge: old, exact: output) { XCTAssertFalse($0) }
@@ -122,7 +130,7 @@ import XCTest
             try task.receiveMicReceipt()
             await fulfillment(of: [settled], timeout: 1)
             XCTAssertEqual(task.frames, ["session.start", "session.input_audio.mute", "session.input_audio.unmute",
-                                         "function-next", "response.create"])
+                                         "function-muted", "function-early", "function-next", "response.create"])
             try call.pause(id)
             XCTAssertTrue(call.ownsManagedV3(owner))
             var observedPausedClose = false

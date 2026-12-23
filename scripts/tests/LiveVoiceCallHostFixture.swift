@@ -53,11 +53,10 @@ final class HostVoiceWire: RealtimeVoiceSocketTask {
         input = nil
     }
 
-    func releaseWrites() {
+    func releaseWrites(_ error: Error? = nil) {
         holdsWrites = false
-        let waiting = held
-        held.removeAll()
-        waiting.forEach { $0(nil) }
+        defer { held.removeAll() }
+        held.forEach { $0(error) }
     }
 
     /// Confirm the oldest open writes one at a time and keep the later ones open.
@@ -131,9 +130,7 @@ final class HostVoiceCall {
         }
         var opened = false
         call.open("call", model: "gpt-live-1.1", key: "synthetic", language: "en", managedAdmission: admission) {
-            if case .success = $0 {
-                opened = true
-            }
+            opened = (try? $0.get()) != nil
         }
         HostVoiceWire.drain()
         var session: [String: Any] = ["id": "session", "model": "gpt-live-1.1", "status": "active",
@@ -193,8 +190,8 @@ final class HostVoiceCall {
         nested(delegation, ["type": "response.created", "response": ["id": response]], echo: true)
     }
 
-    func toolCall(_ delegation: String, _ id: String, _ name: String = HostVoiceCall.read, echo: Bool = false) {
-        let arguments = name == Self.save ? #"{"userMessage":"Synthetic statement."}"# : #"{"query":"synthetic"}"#
+    func toolCall(_ delegation: String, _ id: String, _ name: String = HostVoiceCall.read, arguments: String? = nil, echo: Bool = false) {
+        let arguments = arguments ?? (name == Self.save ? #"{"userMessage":"Synthetic statement."}"# : #"{"query":"synthetic"}"#)
         nested(delegation, ["type": "response.output_item.done",
                             "item": ["type": "function_call", "call_id": id, "name": name, "arguments": arguments]], echo: echo)
     }

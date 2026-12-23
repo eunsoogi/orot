@@ -1,64 +1,17 @@
-import {
-  runLiveConversationTurn,
-  type LiveMutation,
-} from './runLiveConversationTurn';
-import { runLiveSave, type LiveSave } from './runLiveSave';
-import type { LiveStoredSaveResult } from './runLiveStoredSave';
+import { runLiveConversationTurn } from './runLiveConversationTurn';
+import { runLiveSave } from './runLiveSave';
 import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
-import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
-import type { GroundedRagAnswer } from '../ragConversation/task';
-import {
-  isLiveCommonPolicy,
-  type LiveCommonPolicy,
-} from '../voiceSettings/liveResponsesSettingsIdentity';
-
-type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
-type Result =
-  | NonNullable<Awaited<ReturnType<typeof runLiveConversationTurn>>>
-  | LiveStoredSaveResult;
-export type LiveCommonTurn = Pick<
-  Graph,
-  | 'workflow'
-  | 'owner'
-  | 'utterance'
-  | 'select'
-  | 'nativeChallengeCurrent'
-  | 'permitsExternalRead'
-> & {
-  readonly mutation?: LiveMutation;
-  readonly save?: LiveSave;
-  readonly queuedCurrent?: () => boolean;
-  readonly nativeRetirement?: AbortSignal;
-  readonly blockedRead?: () => string | undefined;
-};
-
-type SettlementResult = Result extends infer Owned
-  ? Owned extends { call: infer Receipt }
-    ? Omit<Owned, 'call'> & { readonly call: Omit<Receipt, 'args'> }
-    : never
-  : never;
-
-/** Exposed only by the future exact verified native and new Settings pair.
- * This is not inferred from old v2 health support or enablement flags. */
-export interface LiveCommonConversationPort {
-  readonly commonToolsPolicy: LiveCommonPolicy;
-  current(): boolean;
-  cancelCurrent?(): void;
-  protectedDataAvailable(): Promise<boolean>;
-  subscribe(callId: string, accept: (turn: LiveCommonTurn) => void): () => void;
-  prepareSettlement(
-    result: SettlementResult,
-    signal: AbortSignal,
-  ): Promise<
-    | undefined
-    | {
-        remoteCurrent(): boolean;
-        settle(current: () => boolean): Promise<boolean | void>;
-      }
-  >;
-}
+import type {
+  LiveCommonConversationPort,
+  LiveCommonTurn,
+} from './liveCommonConversationPort';
+import { isLiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
+export type {
+  LiveCommonConversationPort,
+  LiveCommonTurn,
+} from './liveCommonConversationPort';
 
 /** The owning route enters the real Conversation graph only after exact live
  * capability and Settings use are ready. No missing receipt is treated as success. */
@@ -85,6 +38,12 @@ export function liveCommonConversationRun(
     pending = undefined;
     running?.abort();
   };
+  // A result that native already took is native's to cancel or finish. Retiring
+  // it here after its first frame left would end the call instead of muting it.
+  const mute = () => {
+    if (task && waiting === task) pending = undefined;
+    else cancelCurrent();
+  };
   const retire = () => {
     active = undefined;
     id = undefined;
@@ -97,6 +56,7 @@ export function liveCommonConversationRun(
   };
   return {
     retire,
+    mute,
     cancelCurrent,
     attach(callId: string) {
       retire();

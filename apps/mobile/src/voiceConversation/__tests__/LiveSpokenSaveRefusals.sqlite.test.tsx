@@ -8,6 +8,7 @@ import {
   press,
   type LiveSaveInterruptions,
 } from '../testSupport/liveSaveInterruptions';
+import { cancelFakeLiveChallenge } from '../testSupport/muteAndResumeLiveCall';
 
 type Call = Parameters<Parameters<typeof liveSpokenSaveCall>[0]>[0];
 const tool = ids.currentStatement;
@@ -117,3 +118,36 @@ test('a write without a receipt is reported as unknown and never repeated on the
     expect(call.writes).toHaveLength(1);
   });
 });
+
+// Native alone knows whether the first part of a result has left the phone.
+test.each(['finishes', 'cancels'] as const)(
+  'a mute after the save leaves its result to native, which %s it',
+  async outcome => {
+    await liveSpokenSaveCall(async call => {
+      let settle!: (delivered: boolean) => void;
+      call.native.settleLiveCommonConversationResult.mockImplementationOnce(
+        () => new Promise(resolve => (settle = resolve)),
+      );
+      await call.say(request);
+      await call.ask(tool, { statement }, 'first');
+      await call.confirmation(statement);
+      await approve();
+      await waitFor(() => expect(call.results()).toEqual([saved]));
+      await press('voice-call-mute');
+      expect(call.native.pauseRealtimeCall).toHaveBeenCalledWith(call.callId);
+      expect(
+        call.native.retireLiveCommonConversationResult,
+      ).not.toHaveBeenCalled();
+      if (outcome === 'cancels')
+        await act(async () => cancelFakeLiveChallenge(call.callId, 'first'));
+      await act(async () => settle(outcome === 'finishes'));
+      // The words stay saved once, whether or not the call heard about it.
+      expect(call.results()).toEqual([saved]);
+      expect(call.writes).toHaveLength(1);
+      expect((await call.saved()).map(entry => entry.text)).toEqual([
+        statement,
+      ]);
+      expect(call.native.closeLiveCall).not.toHaveBeenCalled();
+    });
+  },
+);

@@ -76,6 +76,8 @@ struct LiveVoiceInterruptedToolsHostRegression {
     struct Order {
         let name: String
         var calls = Calls.allCases
+        /// The app was already working, so its cancelled call gets no answer.
+        var cancelsApp = false
         /// Returns whether the question that interrupts, if there is one, got its tool result.
         let run: @MainActor (Round) -> Bool
     }
@@ -133,13 +135,13 @@ struct LiveVoiceInterruptedToolsHostRegression {
         Order(name: "mute before response.create is confirmed", calls: answered) {
             $0.answer(confirmed: $0.calls.names.count); $0.voice.mute(); $0.release(); $0.voice.unmute(); return true
         },
-        Order(name: "speech while the app works", calls: single) {
+        Order(name: "speech while the app works", calls: single, cancelsApp: true) {
             $0.send(); $0.complete(); $0.voice.speak(); return true
         },
-        Order(name: "mute while the app works", calls: single) {
+        Order(name: "mute while the app works", calls: single, cancelsApp: true) {
             $0.send(); $0.complete(); $0.voice.mute(); $0.voice.unmute(); return true
         },
-        Order(name: "next question without a transcript while the app works", calls: single) {
+        Order(name: "next question without a transcript while the app works", calls: single, cancelsApp: true) {
             $0.send(); $0.complete(); $0.nextQuestion(); return $0.finishNextQuestion()
         },
         Order(name: "question opened while muted continues during the next question", calls: [.none]) {
@@ -173,8 +175,11 @@ struct LiveVoiceInterruptedToolsHostRegression {
         let once = Set(ran).count == ran.count && Set(sent).count == sent.count
         // The service needs an output for each finished call before `response.create`.
         let open = calls.names.indices.map { "f\($0 + 1)" }.filter { !sent.contains($0) }
-        let kept = connected && interrupted && next && once
-        print("  \(kept ? "KEPT" : "ENDED") connected=\(connected) interrupting=\(interrupted) next=\(next) app=\(ran) sent=\(voice.toolFrames.map(short)) once=\(once) unanswered=\(open) endings=\(voice.endings)")
+        let answeredAll = open.isEmpty != (order.cancelsApp && !calls.names.isEmpty)
+        // An answer that says "not run" is only true of a call that never reached the app.
+        let honest = voice.toolFrames.allSatisfy { frame in !frame.contains("not_run") || !ran.contains { frame.hasPrefix($0 + ":") } }
+        let kept = connected && interrupted && next && once && answeredAll && honest
+        print("  \(kept ? "KEPT" : "ENDED") connected=\(connected) interrupting=\(interrupted) next=\(next) app=\(ran) sent=\(voice.toolFrames.map(short)) once=\(once) honest=\(honest) unanswered=\(open) endings=\(voice.endings)")
         voice.stop()
         return kept
     }
@@ -182,6 +187,7 @@ struct LiveVoiceInterruptedToolsHostRegression {
     private static func short(_ frame: String) -> String {
         frame.replacingOccurrences(of: found, with: "RESULT").replacingOccurrences(of: unsaved, with: "NOT_SAVED")
             .replacingOccurrences(of: #"{"reason":"one_call_at_a_time","status":"not_run"}"#, with: "NOT_RUN")
+            .replacingOccurrences(of: #"{"reason":"interrupted","status":"not_run"}"#, with: "INTERRUPTED")
     }
 
     static func main() {
@@ -194,6 +200,7 @@ struct LiveVoiceInterruptedToolsHostRegression {
             }
         }
         print("live voice interrupted tools: \(total - failed) of \(total) orders keep the call and its tools")
+        failed += LiveVoiceInterruptionSafeguards.failures()
         exit(failed == 0 ? 0 : 1)
     }
 }

@@ -114,6 +114,7 @@ struct LiveV3SerialTransitions {
     let allowsFreshSpeech: (Bool) -> Bool
     let rememberFunction: (String) -> Bool
     let acknowledgeBatch: ([LiveResponsesAdmission.Request]) -> Void
+    let receipt: LiveSerialReceipt
 }
 
 @MainActor
@@ -186,7 +187,7 @@ extension RealtimeVoiceCall {
         let owns = { [weak self] in
             guard let self else { return false }
             return id == callID && liveSessionID == sessionID && liveSocketEpoch == socketEpoch
-                && token != nil && ready && !paused && managedExecutionAllowed() && liveIsCurrent()
+                && mayWriteManagedResult() && liveIsCurrent()
         }
         let current = { owns() && approvedCurrent() && owns() }
         if let ticket {

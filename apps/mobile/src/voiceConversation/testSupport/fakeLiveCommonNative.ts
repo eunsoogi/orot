@@ -32,7 +32,7 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
     readLiveCallCaptions: jest.fn(
       async (_id: string): Promise<unknown> => null,
     ),
-    pauseRealtimeCall: jest.fn(),
+    pauseRealtimeCall: jest.fn(async () => {}),
     resumeRealtimeCall: jest.fn(),
     addListener: jest.fn(),
     removeListeners: jest.fn(),
