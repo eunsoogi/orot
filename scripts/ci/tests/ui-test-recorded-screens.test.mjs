@@ -79,10 +79,19 @@ const griplessHome = `
 0 Other conversation-floating-composer-overlay 0 720 402 154
 1 StaticText composer-placeholder 74 748 110 16`;
 
-// Only XCTest types and CGVector, which Foundation lacks on Linux, are doubled; the shipped helpers compile unchanged.
+// Only XCTest types, CGVector and one CGRect check, which Foundation lacks or rounds on Linux, are doubled; the shipped
+// helpers compile unchanged. Linux answers `contains(rect)` with `union(rect) == self`, so a rounded sum rejects a rect
+// that is inside.
 const scenario =
   String.raw`
 struct CGVector: Equatable { var dx: CGFloat, dy: CGFloat }
+#if !canImport(CoreGraphics)
+extension CGRect {
+  func contains(_ rect: CGRect) -> Bool {
+    rect.isNull || (!isNull && minX <= rect.minX && minY <= rect.minY && rect.maxX <= maxX && rect.maxY <= maxY)
+  }
+}
+#endif
 enum XCUIElement {
   enum ElementType: String {
     case other = "Other", button = "Button", scrollView = "ScrollView", staticText = "StaticText", textView = "TextView"
