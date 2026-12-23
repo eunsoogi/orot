@@ -6,6 +6,33 @@ import {
 import { dateMentions } from './questionFactDates';
 import { asQuestionObject } from './questionShape';
 
+/** The civil day of one latest observation in its period's own time zone. The
+ * writer sees this day and the check below accepts it, so both name one date. */
+export function latestObservedCivilDay(
+  rawPeriod: unknown,
+  rawLatest: unknown,
+): string | undefined {
+  const period = asQuestionObject(rawPeriod);
+  const latest = asQuestionObject(rawLatest);
+  const from = TimestampSchema.safeParse(period?.fromInclusive);
+  const through = TimestampSchema.safeParse(period?.toExclusive);
+  const measured = TimestampSchema.safeParse(latest?.occurredAt);
+  if (
+    !from.success ||
+    !through.success ||
+    !measured.success ||
+    typeof period?.timeZone !== 'string' ||
+    compareTimestamps(measured.data, from.data) < 0 ||
+    compareTimestamps(measured.data, through.data) >= 0
+  )
+    return undefined;
+  try {
+    return dateKey(dayFormatter(period.timeZone), Date.parse(measured.data));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Summary has no daily rows. Bind its one actual latest observation to its
  * own series, value, unit and civil day, never to aggregate or window data. */
 export function latestObservedVisitDate(
@@ -14,30 +41,19 @@ export function latestObservedVisitDate(
   numbers: (text: string) => ReadonlySet<string>,
 ) {
   if (Array.isArray(series.days) && series.days.length) return [];
-  const period = asQuestionObject(rawPeriod);
-  const latest = asQuestionObject(series.latest);
-  const from = TimestampSchema.safeParse(period?.fromInclusive);
-  const through = TimestampSchema.safeParse(period?.toExclusive);
-  const measured = TimestampSchema.safeParse(latest?.occurredAt);
+  const day = latestObservedCivilDay(rawPeriod, series.latest);
   const { unit } = series;
-  const amount = latest?.amount;
+  const amount = asQuestionObject(series.latest)?.amount;
   if (
-    !from.success ||
-    !through.success ||
-    !measured.success ||
-    typeof period?.timeZone !== 'string' ||
+    !day ||
     typeof amount !== 'number' ||
     !Number.isFinite(amount) ||
     typeof unit !== 'string' ||
-    !unit.trim() ||
-    compareTimestamps(measured.data, from.data) < 0 ||
-    compareTimestamps(measured.data, through.data) >= 0
+    !unit.trim()
   )
     return [];
   try {
-    const [date] = dateMentions(
-      dateKey(dayFormatter(period.timeZone), Date.parse(measured.data)),
-    );
+    const [date] = dateMentions(day);
     // The shared parser's structured quantity binds the whole unit. Never
     // let a bare number or a recognized prefix of an unknown unit prove it.
     const facts = new Set(

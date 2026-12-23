@@ -23,7 +23,7 @@ type VisitTask = TaskResponderContract<VisitQuestionTaskResult>;
 const koreanQuestionForm =
   'Each questionText is one short, natural Korean question written in Hangul, more than one and at most 300 characters after trimming, ending in exactly one question mark.';
 const sourceGroundedReviewProse =
-  'Name the cited observation. Use an exact date or value with its full unit only if useful, from the same cited record or the appointment date. No rounding, conversion, calculation, numeric targets or new claims. Use a short Hangul rationale (2–400 trimmed characters) and literal priority routine or important.';
+  'Name the cited observation. Use an exact date or value with its full unit only if useful, from the same cited record or the appointment date. No rounding, conversion, calculation, numeric targets or new claims. Never write evidence IDs in prose. Use a short Hangul rationale (2–400 trimmed characters) and literal priority routine or important.';
 const closedAgendaPolicy = [
   'Draft one to five distinct Korean clinician questions relevant to this appointment: symptoms, evaluation, management options, monitoring or follow-up. When useful, include at least one distinct confirmed_fact question.',
   koreanQuestionForm,
@@ -189,7 +189,7 @@ export function withOverviewRecordGuidance(
         return 'Rewrite with a short Korean rationale (at most 400 characters) and literal routine or important priority. Keep exact current citations and clinical safety.';
       if (reason === UNSUPPORTED_QUESTION_FACTS_REASON)
         return guidance(
-          'Omit the unsupported date, number or unit and name the cited observation in words. Include another measurement only if shown exactly with its complete unit in the same cited record and useful for the clinician question. Do not calculate or invent a replacement fact, trend, severity or cause. Keep exact current evidence IDs, the Korean question form and all coverage and safety constraints.',
+          'Omit the unsupported date, number or unit and name the cited observation in words. Include another measurement only if shown exactly with its complete unit in the same cited record and useful for the clinician question. Do not calculate or invent a replacement fact, trend, severity or cause. Keep exact current evidence IDs, the Korean question form and all coverage and safety constraints. Never write evidence IDs in questionText or rationale.',
         );
       if (reason !== 'A question text is invalid.')
         return task.correctionInstructionForInvalidResult?.(reason);

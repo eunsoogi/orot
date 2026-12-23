@@ -1,6 +1,7 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import { healthSleepAwakeConflict } from '../../healthEvidence/healthContext/observationSemantics';
 import { asQuestionObject } from './questionShape';
+import { latestObservedCivilDay } from './questionLatestDatedEvidence';
 import {
   knownEvidenceConceptLabel,
   visibleValue,
@@ -28,10 +29,10 @@ function labels(value: unknown, field: string) {
 }
 
 /** Keep each checked series and its exact latest observation. Use the existing
- * source label/value formatter (not the rounded chart display) and retain the
- * original time. No totals, comparisons, or new clinical claims are inferred. */
-function measuredTopics(value: unknown) {
-  return entries(value).flatMap(row => {
+ * source label/value formatter (not the rounded chart display) and name the
+ * local day the fact check accepts, never a raw UTC instant. No totals, comparisons, or new clinical claims are inferred. */
+function measuredTopics(quantities: unknown, period: unknown) {
+  return entries(quantities).flatMap(row => {
     const { concept, unit } = row;
     if (!nonemptyText(concept)) return [];
     const label =
@@ -43,14 +44,13 @@ function measuredTopics(value: unknown) {
       !latest ||
       typeof latest.amount !== 'number' ||
       !Number.isFinite(latest.amount) ||
-      !nonemptyText(unit) ||
-      !nonemptyText(latest.occurredAt)
+      !nonemptyText(unit)
     )
       return [{ label }];
-    const reading = visibleValue({ amount: latest.amount, unit });
-    return [
-      { label, latest: { value: reading, occurredAt: latest.occurredAt } },
-    ];
+    const date = latestObservedCivilDay(period, latest);
+    if (!date) return [{ label }];
+    const value = visibleValue({ amount: latest.amount, unit });
+    return [{ label, latest: { value, date } }];
   });
 }
 
@@ -95,7 +95,7 @@ function topicSummary(content: string) {
   switch (topic) {
     case 'measurements':
     case 'activity': {
-      const quantities = measuredTopics(period?.quantities);
+      const quantities = measuredTopics(period?.quantities, period?.period);
       if (quantities.length) return { topic, quantities };
       break;
     }
