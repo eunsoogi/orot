@@ -69,12 +69,16 @@ enum AppSymbolSizingTestAssertions {
         let tolerance = 0.75 / button.traitCollection.displayScale
         XCTAssertEqual(icon.center.x, backing.center.x, accuracy: tolerance, "\(name) is centered in its circle")
         XCTAssertEqual(icon.center.y, backing.center.y, accuracy: tolerance, "\(name) is centered in its circle")
+        // The frame alone can hide a whole pixel in one direction. The alignment rectangle moves by whole pixels.
+        let aligned = icon.alignmentRect(forFrame: icon.frame), halfPixel = 0.5 / button.traitCollection.displayScale
+        XCTAssertEqual(aligned.midX, backing.center.x, accuracy: halfPixel, "\(name) is aligned with its circle")
+        XCTAssertEqual(aligned.midY, backing.center.y, accuracy: halfPixel, "\(name) is aligned with its circle")
         XCTAssertFalse(backing.isHidden, "\(name) shows its circle")
         XCTAssertEqual(backing.alpha, 1)
         XCTAssertEqual(backing.backgroundColor, .systemBlue)
         XCTAssertEqual(icon.tintColor, .white)
 
-        let aligned = icon.alignmentRect(forFrame: icon.frame), inkInButton = icon.convert(ink, to: button)
+        let inkInButton = icon.convert(ink, to: button)
         composer.disabled = true
         XCTAssertFalse(backing.isHidden, "Disabled \(name) keeps its circle")
         XCTAssertLessThan(backing.alpha, 1)
