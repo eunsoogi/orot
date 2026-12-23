@@ -37,6 +37,10 @@
                 let view = pending.removeLast()
                 visited += 1
                 if let id = view.accessibilityIdentifier, identifiers.contains(id) {
+                    // React Native puts a legacy native view's identifier on its Fabric shell too; keep only the real view.
+                    if let shell = view.superview, shell.accessibilityIdentifier == id {
+                        views[id]?.removeAll { $0 === shell }
+                    }
                     views[id, default: []].append(view)
                 }
                 pending.append(contentsOf: view.subviews)
