@@ -29,10 +29,13 @@ export const fileTurnModels = [
 export type FileTurnModel = (typeof fileTurnModels)[number];
 
 /** A grounded answer. With no citation the workflow has nothing to validate. */
-export const fileReply = (citations: readonly string[] = ['e1']) =>
+export const fileReply = (
+  citations: readonly string[] = ['e1'],
+  answerKind: 'grounded' | 'conversation' = 'grounded',
+) =>
   JSON.stringify({
     type: 'result',
-    value: { answerKind: 'grounded', answer: 'The note lists 37 items.' },
+    value: { answerKind, answer: 'The note lists 37 items.' },
     citations,
   });
 

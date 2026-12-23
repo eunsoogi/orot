@@ -1,4 +1,8 @@
 import {
+  overviewComparisonSource,
+  type OverviewComparisonSource,
+} from './overviewComparisonSource';
+import {
   overviewCompactChangeText,
   type OverviewChangeSpan,
 } from './overviewCompactChangeText';
@@ -35,6 +39,7 @@ type Finding = {
   readonly metric: OverviewMetric;
   readonly sentence: string;
   readonly spans: readonly OverviewChangeSpan[];
+  readonly source?: OverviewComparisonSource;
 };
 export type RecentChangesSnapshot =
   | { readonly kind: 'unavailable' | 'empty' }
@@ -79,11 +84,13 @@ export function recentChangesSnapshot(
     const period = detailPeriod(metric);
     if (!period) return;
     const cohort = cohorts.get(period) ?? new Map<OverviewMetric, Finding>();
+    const source = overviewComparisonSource(metric);
     if (!cohort.has(metric.metric))
       cohort.set(metric.metric, {
         metric: metric.metric,
         sentence: text.sentence,
         spans: text.spans,
+        ...(source && { source }),
       });
     cohorts.set(period, cohort);
   };
