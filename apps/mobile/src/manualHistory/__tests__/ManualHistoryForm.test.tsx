@@ -1,8 +1,20 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import ManualHistoryForm from '../ManualHistoryForm';
 import { manualHistorySupportsInlineDateControls } from '../ManualHistoryFormLayout';
+import type { ManualHistoryScreenFormDraft } from '../types';
+import { createManualHistoryTestRepository } from '../../../test-support/manualHistoryTestRepository';
+import {
+  manualHistoryCorrectionDraft,
+  useManualHistoryDraftState,
+} from '../useManualHistoryDraftState';
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
@@ -16,11 +28,12 @@ afterEach(() =>
 );
 
 /** The app opens this form only to correct a saved record. */
-async function renderForm() {
+async function renderForm(initialValue?: ManualHistoryScreenFormDraft) {
   const onSave = jest.fn(async () => undefined);
   await render(
     <ManualHistoryForm
       isCorrection
+      initialValue={initialValue}
       saving={false}
       onSave={onSave}
       onDraftChange={jest.fn()}
@@ -59,6 +72,44 @@ test.each([
   await press('manual-history-date-unknown');
   await press('manual-history-save');
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ kind }));
+});
+
+const savedProcedure = () =>
+  createManualHistoryTestRepository().create({
+    kind: 'procedure',
+    title: 'Synthetic saved title',
+    details: 'Synthetic saved details.',
+    effectiveDate: { status: 'known', date: '2024-05-10' },
+  });
+
+test('a correction starts from every saved value and saves its note', async () => {
+  const onSave = await renderForm(
+    manualHistoryCorrectionDraft(await savedProcedure()),
+  );
+  await fireEvent.changeText(
+    screen.getByTestId('manual-history-correction-note-input'),
+    'Corrected wording only.',
+  );
+  await press('manual-history-save');
+  expect(onSave).toHaveBeenCalledWith({
+    kind: 'procedure',
+    title: 'Synthetic saved title',
+    details: 'Synthetic saved details.',
+    effectiveDate: { status: 'known', date: '2024-05-10' },
+    correctionNote: 'Corrected wording only.',
+  });
+});
+
+test('the draft of one record is never offered for another', async () => {
+  const record = await savedProcedure();
+  const draft = {
+    ...manualHistoryCorrectionDraft(record)!,
+    title: 'Synthetic unsaved title',
+  };
+  const { result } = await renderHook(() => useManualHistoryDraftState(false));
+  await act(() => result.current.recordDraft('first', draft, record));
+  expect(result.current.getDraft('first')).toEqual(draft);
+  expect(result.current.getDraft('second')).toBeUndefined();
 });
 
 test('dismissing the date sheet keeps the prior date and Done commits a date-only value', async () => {
