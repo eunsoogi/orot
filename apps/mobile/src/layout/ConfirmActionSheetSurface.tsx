@@ -134,7 +134,9 @@ function ConfirmActionSheetBody({
   return (
     <View
       accessibilityViewIsModal
-      onAccessibilityEscape={onCancel}
+      onAccessibilityEscape={() => {
+        if (placement.canActivate()) onCancel();
+      }}
       style={[
         styles.window,
         { backgroundColor: backgroundColor ?? appColors.background },
@@ -178,12 +180,14 @@ function ConfirmActionSheetBody({
             )}
           </View>
         </MeasuredModalActionSurface>
-        {!rail && !useTopOverlay && !occupiedShort ? dock : null}
+        {!placement.detached && !rail && !useTopOverlay && !occupiedShort
+          ? dock
+          : null}
       </SafeAreaView>
-      {useTopOverlay ? (
+      {useTopOverlay && !placement.detached ? (
         <FloatingModalPageActions
           actions={actions}
-          onAction={activate}
+          onAction={placement.activate}
           insets={insets}
           testID={dockTestID + '-top-lane'}
         />

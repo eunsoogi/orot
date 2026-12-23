@@ -1,13 +1,12 @@
 import { MedicalDocumentDeleteAction } from './MedicalDocumentDeleteAction';
 import type { EvidenceSpan } from '@orot/domain';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
-import { appColors } from '../layout/appColors';
 import { useNavigationBackAction } from '../navigation/useNavigationPrimaryAction';
+import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import type { SavedMedicalDocument } from './medicalDocumentImportService';
 import { setMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
@@ -16,8 +15,7 @@ import { MedicalDocumentOriginalFile } from './MedicalDocumentOriginalFile';
 import { MedicalDocumentOriginalPhoto } from './MedicalDocumentOriginalPhoto';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 import { appSpacing } from '../layout/appSpacing';
-import { appRadii } from '../layout/appRadii';
-import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import { styles } from './MedicalDocumentSourceDetail.styles';
 interface MedicalDocumentSourceViewProps {
   readonly document: SavedMedicalDocument;
   readonly onBack: () => void;
@@ -47,12 +45,27 @@ export function MedicalDocumentSourceView({
   const hasSharedBack = useNavigationBackAction(
     usesStackBack ? undefined : onBack,
   );
+  const heading = (
+    <PageHeading testID="medical-document-source-title">
+      {document.title ?? t('medicalDocument.source.untitled')}
+    </PageHeading>
+  );
+  // Donate exactly the existing title when the source has a route-owned
+  // Delete. Read-only previews keep their own unchanged reading layout.
+  const hostedHeading = useNavigationRegisteredRouteHeading(heading, {
+    gap: appSpacing.lg,
+    enabled: Boolean(onDeleted && onDeletionBusyChange),
+  });
   return (
     <AdaptiveColumns
       primary={
         <View>
           <View
-            style={[styles.panel, styles.summaryContent]}
+            style={[
+              styles.panel,
+              styles.summaryContent,
+              hostedHeading && styles.hostedHeadingBody,
+            ]}
             testID="medical-document-source-view"
           >
             {hasSharedBack ? null : (
@@ -67,9 +80,7 @@ export function MedicalDocumentSourceView({
                 </Text>
               </Pressable>
             )}
-            <PageHeading testID="medical-document-source-title">
-              {document.title ?? t('medicalDocument.source.untitled')}
-            </PageHeading>
+            {hostedHeading ? null : heading}
             <Text
               style={styles.detailStatus}
               testID="medical-document-source-review-state"
@@ -192,57 +203,3 @@ function locatorText(span: EvidenceSpan): string {
   }
   return t('medicalDocument.source.noLocator');
 }
-const styles = StyleSheet.create({
-  panel: { minWidth: 0, minHeight: 0, backgroundColor: appColors.background },
-  summaryContent: {
-    flexGrow: 1,
-    gap: appSpacing.lg,
-    ...pageHeadingStyles.inset,
-    paddingBottom: appSpacing.xxl,
-  },
-  evidenceContent: {
-    flexGrow: 1,
-    gap: appSpacing.lg,
-    paddingHorizontal: appSpacing.xl,
-    paddingTop: appSpacing.xxl,
-    paddingBottom: appSpacing.xxl,
-  },
-  backButton: {
-    alignSelf: 'flex-start',
-    borderColor: appColors.border,
-    borderRadius: appRadii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: appSpacing.cozy,
-  },
-  backText: {
-    color: appColors.primaryText,
-    fontSize: appFontSizes.body,
-    fontWeight: '600',
-  },
-  detailStatus: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.callout,
-    lineHeight: appLineHeights.callout,
-  },
-  ingestedAt: { color: appColors.secondary, fontSize: appFontSizes.footnote },
-  excerpt: {
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderRadius: appRadii.lg,
-    borderWidth: 0,
-    gap: appSpacing.compact,
-    padding: appSpacing.lg,
-  },
-  locator: {
-    color: appColors.secondary,
-    fontSize: appFontSizes.footnote,
-    fontWeight: '600',
-  },
-  text: {
-    color: appColors.text,
-    fontSize: appFontSizes.body,
-    lineHeight: appLineHeights.body,
-  },
-});

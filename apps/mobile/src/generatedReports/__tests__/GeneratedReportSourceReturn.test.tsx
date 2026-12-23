@@ -211,11 +211,15 @@ test('an unavailable citation with no title room keeps one reachable Retry and i
     });
 
     await reportTitle(360);
-    expect(regionTop()).toBe(119);
+    expect(regionTop()).toBe(59);
     expect(screen.queryByTestId('navigation-route-floating-header')).toBeNull();
     expect(screen.queryByTestId(hosted)).toBeNull();
     expect(screen.getAllByTestId(retry)).toHaveLength(1);
-    expect(screen.getByTestId(retry)).toBeEnabled();
+    expect(
+      within(screen.getByTestId('navigation-direct-pending-dock')).getByTestId(
+        retry,
+      ),
+    ).toBeEnabled();
     expect(readBody()).toBe(scroll);
     expect(readBody().props.contentOffset).toBeUndefined();
     expect(

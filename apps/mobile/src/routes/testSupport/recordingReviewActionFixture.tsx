@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { act } from '@testing-library/react-native';
 import { ActionSheetIOS, Alert, AppState } from 'react-native';
 import { deferred } from '../../../test-support/deferred';
@@ -14,10 +13,6 @@ export const setTitleEligible = (value: boolean) => {
 };
 jest.mock('../../recording/useRecordingTitleEligibility', () => ({
   useRecordingTitleEligibility: () => () => mockTitleEligible,
-}));
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
-    children,
 }));
 jest.mock('../../recording/RecordingSelectionContext', () => {
   const selection = {

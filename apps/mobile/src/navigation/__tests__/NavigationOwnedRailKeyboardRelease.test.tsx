@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/safeArea';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   attached,
   keyboardBelow,
@@ -37,6 +37,35 @@ async function mountContractedRail(side: 'left' | 'right') {
   await h.measureViewport(folded.windowBounds.width, keyboard.y);
   expect(screen.getByTestId(rail)).toHaveProp('layoutMode', side);
   return { h, folded, full, short };
+}
+
+async function expectMeasuredCompactRecovery(
+  h: Awaited<ReturnType<typeof mountRailActions>>,
+  folded: typeof ordinary,
+) {
+  // These raw bodies supply no registered title clearance.
+  // A fresh non-rail measurement may recover the direct dock, not fake a top band.
+  await h.resizeForKeyboard(0);
+  await h.report(folded);
+  await h.measureViewport(
+    folded.windowBounds.width,
+    folded.windowBounds.height,
+  );
+  expect(screen.queryByTestId(rail)).toBeNull();
+  expect(screen.queryByTestId(top)).toBeNull();
+  const pending = within(screen.getByTestId('navigation-direct-pending-dock'));
+  for (const id of [
+    'fixture-add',
+    'fixture-save',
+    'fixture-delete',
+    'fixture-voice',
+  ]) {
+    expect(pending.getByTestId(id)).toBeVisible();
+    expect(screen.getAllByTestId(id)).toHaveLength(1);
+  }
+  expect(pending.getByTestId('fixture-voice')).toBeDisabled();
+  await fireEvent.press(pending.getByTestId('fixture-add'));
+  expect(h.onAdd).toHaveBeenCalledTimes(1);
 }
 
 test.each(['left', 'right'] as const)(
@@ -87,10 +116,16 @@ test.each([
 ] as const)(
   'does not retain the previous rail when the new measurement %s',
   async (_, change) => {
-    const { h, short } = await mountContractedRail('right');
+    const { h, folded, short } = await mountContractedRail('right');
+    const prior = screen.getByTestId(rail).props;
     await h.report({ ...short, dockedKeyboardFrame: undefined, ...change });
     expect(screen.queryByTestId(rail)).toBeNull();
-    expect(screen.getByTestId(top)).toBeVisible();
+    expect(screen.queryByTestId(top)).toBeNull();
+    prior.onAction({
+      nativeEvent: { id: 'page:add', railActionOwner: prior.railActionOwner },
+    });
+    expect(h.onAdd).not.toHaveBeenCalled();
+    await expectMeasuredCompactRecovery(h, folded);
   },
 );
 
@@ -110,5 +145,6 @@ test('a changed contour carrying the prior full-frame receipt never authorizes c
     navigationFrame: { ...full.navigationFrame, y: 76, height: 48 },
   });
   expect(screen.queryByTestId(rail)).toBeNull();
-  expect(screen.getByTestId(top)).toBeVisible();
+  expect(screen.queryByTestId(top)).toBeNull();
+  await expectMeasuredCompactRecovery(h, folded);
 });

@@ -53,6 +53,7 @@ export function NavigationGlassSurface({
   railBackTopInset,
   railAvailableHeight,
   scrollRailPlan,
+  actionPresentationRevision,
   shortRailMount,
   bottomHeight,
   isPageDock,
@@ -70,7 +71,9 @@ export function NavigationGlassSurface({
         onAction(event);
       }),
     layoutMode === 'left' || layoutMode === 'right',
-    scrollRailPlan?.identity,
+    scrollRailPlan || actionPresentationRevision
+      ? JSON.stringify([scrollRailPlan?.identity, actionPresentationRevision])
+      : undefined,
   );
   const overlay = useContext(NavigationOverlayLayoutContext);
   const geometry = useNavigationGeometry();

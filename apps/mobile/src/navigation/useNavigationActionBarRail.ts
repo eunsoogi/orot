@@ -98,7 +98,11 @@ export function useNavigationActionBarRail({
         }
       : undefined,
     shortActions,
-    JSON.stringify([routeKey, activeTab]),
+    JSON.stringify([
+      routeKey,
+      activeTab,
+      taskActions.map(action => action.registrationRevision),
+    ]),
   );
   const shortMount = useShortRailMount(short.plan);
   const shortIds = new Set(short.plan?.pages.flat());

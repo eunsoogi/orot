@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { View } from 'react-native';
 import { ConfirmActionSheetSurface } from '../ConfirmActionSheetSurface';
 import {
@@ -158,9 +163,17 @@ test.each([
     'right',
     false,
   );
+  const stale = dock().props.onAction;
+  const owner = dock().props.railActionOwner;
   await report({ ...clipped, dockedKeyboardFrame: undefined, ...changed });
-  expect(top()).toBeVisible();
-  await fireEvent.press(screen.getByTestId('preview-keep'));
+  // A retired physical axis cannot lend a top slot to this titleless body.
+  // Return to its existing unique compact dock, never inherit the old portal.
+  expect(top()).toBeNull();
+  expect(dock()).toHaveProp('layoutMode', 'bottom');
+  expect(dock().props.railActionOwner).toBeUndefined();
+  stale({ nativeEvent: { id: 'page:keep-preview', railActionOwner: owner } });
+  expect(confirm).not.toHaveBeenCalled();
+  await fireEvent.press(within(dock()).getByTestId('preview-keep'));
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(cancel).not.toHaveBeenCalled();
 });

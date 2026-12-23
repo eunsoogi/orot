@@ -134,7 +134,12 @@ async function measuredTitle(width = 132) {
 test('health library reuses one real title band; scroll and filtering do not reflow or reload its list', async () => {
   const { loadObservations, controller } = await mount();
   await report();
-  expect(regionStyle().top).toBe(119);
+  expect(regionStyle().top).toBe(59);
+  expect(
+    within(screen.getByTestId('navigation-direct-pending-dock')).getByTestId(
+      importID,
+    ),
+  ).toBeVisible();
   await measuredTitle();
   const overlay = within(screen.getByTestId(overlayID));
   const list = screen.getByTestId(listID);
@@ -195,10 +200,11 @@ test('a verified title with no safe room keeps the existing fallback and whole-l
   expect(await screen.findByTestId('health-records-error')).toBeVisible();
   await measuredTitle(348);
   expect(screen.queryByTestId(overlayID)).toBeNull();
-  expect(regionStyle().top).toBe(119);
-  const top = within(screen.getByTestId('navigation-top-chrome'));
-  expect(top.getByTestId(importID)).toBeVisible();
-  await fireEvent.press(top.getByTestId('health-records-retry'));
+  expect(regionStyle().top).toBe(59);
+  const pending = within(screen.getByTestId('navigation-direct-pending-dock'));
+  expect(pending.getByTestId(importID)).toBeVisible();
+  expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+  await fireEvent.press(pending.getByTestId('health-records-retry'));
   expect(screen.queryByTestId('health-records-error')).toBeNull();
   expect(
     loadObservations.mock.calls.filter(

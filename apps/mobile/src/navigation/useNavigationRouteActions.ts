@@ -9,12 +9,15 @@ import {
 export function useNavigationRouteActions(
   actions: readonly NavigationRouteAction[],
   enabled = true,
+  logicalOwner?: object,
 ): boolean {
   const host = useContext(NavigationPrimaryActionContext);
   const ownerKey = useRef(host?.routeKey);
   ownerKey.current ??= host?.routeKey;
   const readPlace = useNavigationActionPlace();
   const currentActions = useRef(actions);
+  const currentLogicalOwner = useRef(logicalOwner);
+  currentLogicalOwner.current = logicalOwner;
   const pending = useRef(new Map<string, symbol>());
   const previousActions = useRef(new Map<string, NavigationRouteAction>());
   currentActions.current = actions;
@@ -87,6 +90,7 @@ export function useNavigationRouteActions(
         );
         if (
           !active ||
+          currentLogicalOwner.current !== logicalOwner ||
           !current ||
           current.disabled ||
           pending.current.has(action.id)
@@ -121,6 +125,6 @@ export function useNavigationRouteActions(
       active = false;
       unregister();
     };
-  }, [register, readPlace, signature, enabled]);
+  }, [register, readPlace, signature, enabled, logicalOwner]);
   return host !== null && enabled;
 }

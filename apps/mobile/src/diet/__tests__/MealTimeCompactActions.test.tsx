@@ -121,10 +121,15 @@ test('the real inline meal calendar keeps top actions outside the measured wide 
   await changeFontScale(1);
   await layOutContent(456);
   expectTop();
+  const staleSave = modal.getByTestId('diet-meal-time-save').props.onPress;
   await fireEvent(sensor, 'geometryChange', {
     nativeEvent: { windowDetached: windowID },
   });
-  expectDock();
+  expect(bodyStyle().paddingTop).toBeUndefined();
+  expect(modal.getByTestId('diet-meal-time-picker')).toBeVisible();
+  expect(modal.queryByTestId('diet-meal-time-actions')).toBeNull();
+  expect(modal.queryByTestId('diet-meal-time-actions-top-lane')).toBeNull();
+  await act(() => staleSave());
   expect(save).not.toHaveBeenCalled();
   await observe(740);
   await layOutContent(456);

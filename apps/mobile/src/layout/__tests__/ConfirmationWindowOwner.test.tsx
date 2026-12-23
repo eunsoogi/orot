@@ -67,8 +67,17 @@ test.each([false, true])(
         emit({ nativeEvent: next });
       });
     } else {
-      await report({ windowDetached: oldWindow });
+      const queued = dock().props.onAction;
+      await act(async () => {
+        sensor().props.onGeometryChange({
+          nativeEvent: { windowDetached: oldWindow },
+        });
+        queued({ nativeEvent: stale });
+      });
+      expect(before).not.toHaveBeenCalled();
       expect(screen.queryByTestId('preview-actions')).toBeNull();
+      expect(screen.queryByTestId('preview-actions-top-lane')).toBeNull();
+      expect(screen.queryByTestId('preview-keep')).toBeNull();
       await tree.rerender(sheet(after));
       await report(next);
     }
@@ -88,6 +97,43 @@ test.each([false, true])(
     expect(after).toHaveBeenCalledTimes(1);
   },
 );
+
+test('a detached direct compact dock cannot forward its queued action to the next window', async () => {
+  const before = jest.fn();
+  const after = jest.fn();
+  const view = await render(sheet(before));
+  const sensor = () =>
+    screen.getByTestId(geometryID, { includeHiddenElements: true });
+  const compact = {
+    ...modalGeometry('right'),
+    hasHinge: false,
+    navigationSide: undefined,
+    navigationWidth: undefined,
+    navigationFrame: undefined,
+    attachedRailReceipt: undefined,
+  };
+  const report = (nativeEvent: object) =>
+    fireEvent(sensor(), 'geometryChange', { nativeEvent });
+  const packet = { nativeEvent: { id: 'page:keep-preview' } };
+  await report({ ...compact, windowObservationID: trackedWindow });
+  const dock = screen.getByTestId('preview-actions');
+  expect(dock).toHaveProp('layoutMode', 'bottom');
+  const oldPress = dock.props.onAction;
+  await act(() => {
+    sensor().props.onGeometryChange({
+      nativeEvent: { windowDetached: trackedWindow },
+    });
+    oldPress(packet);
+  });
+  expect(before).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('preview-actions')).toBeNull();
+  await view.rerender(sheet(after));
+  await report({ ...compact, windowObservationID: intermediateWindow });
+  await act(() => oldPress(packet));
+  expect(after).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('preview-keep'));
+  expect(after).toHaveBeenCalledTimes(1);
+});
 
 const trackedWindow = '3c06b647-4010-4b87-8665-9dce64fff779';
 const intermediateWindow = '91478e57-3c8f-47e3-9494-6fbd04a09061';

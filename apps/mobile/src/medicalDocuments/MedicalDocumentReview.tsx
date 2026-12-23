@@ -5,6 +5,8 @@ import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
+import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
+import { appSpacing } from '../layout/appSpacing';
 import { styles } from './MedicalDocumentReview.styles';
 
 interface MedicalDocumentReviewProps {
@@ -32,36 +34,52 @@ export function MedicalDocumentReview({
     : t('medicalDocument.review.save');
   const cancelLabel = t('medicalDocument.review.cancel');
   // Only the active route host knows what fits. Keep the commit registered
-  // through rail contraction; let the shared host choose overflow or no-fit controls.
-  const hasRouteHost = useNavigationRouteActions([
-    {
-      id: 'save-medical-document',
-      label: saveLabel,
-      navigationLabel: busy ? navigationText.saving : navigationText.save,
-      accessibilityLabel: saveLabel,
-      testID: 'medical-document-save',
-      systemImageName: 'checkmark',
-      directCommit: { kind: 'save' },
-      disabled: busy,
-      busy,
-      onPress: onSave,
-    },
-    {
-      id: 'cancel-medical-document',
-      label: cancelLabel,
-      accessibilityLabel: cancelLabel,
-      testID: 'medical-document-cancel',
-      systemImageName: 'xmark',
-      directCommit: { kind: 'cancel' },
-      disabled: busy,
-      onPress: onCancel,
-    },
-  ]);
+  // through rail contraction; let the shared host page the direct controls when needed.
+  const hasRouteHost = useNavigationRouteActions(
+    [
+      {
+        id: 'save-medical-document',
+        label: saveLabel,
+        navigationLabel: busy ? navigationText.saving : navigationText.save,
+        accessibilityLabel: saveLabel,
+        testID: 'medical-document-save',
+        systemImageName: 'checkmark',
+        directCommit: { kind: 'save' },
+        disabled: busy,
+        busy,
+        onPress: onSave,
+      },
+      {
+        id: 'cancel-medical-document',
+        label: cancelLabel,
+        accessibilityLabel: cancelLabel,
+        testID: 'medical-document-cancel',
+        systemImageName: 'xmark',
+        directCommit: { kind: 'cancel' },
+        disabled: busy,
+        onPress: onCancel,
+      },
+    ],
+    true,
+    document,
+  );
+  const heading = (
+    <PageHeading testID="medical-document-review-title">
+      {t('medicalDocument.review.title')}
+    </PageHeading>
+  );
+  // This review replaces the Records page. Lend its existing heading and
+  // seam to the common measured title owner, never an extra action row.
+  const hostedHeading = useNavigationRegisteredRouteHeading(heading, {
+    gap: appSpacing.cozy,
+    enabled: hasRouteHost,
+  });
   return (
-    <View style={styles.detailsPanel} testID="medical-document-review-details">
-      <PageHeading testID="medical-document-review-title">
-        {t('medicalDocument.review.title')}
-      </PageHeading>
+    <View
+      style={[styles.detailsPanel, hostedHeading && styles.hostedHeadingBody]}
+      testID="medical-document-review-details"
+    >
+      {hostedHeading ? null : heading}
       <Text style={styles.filename} testID="medical-document-review-filename">
         {document.displayName}
       </Text>

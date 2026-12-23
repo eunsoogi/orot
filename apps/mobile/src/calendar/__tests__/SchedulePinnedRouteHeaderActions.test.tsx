@@ -157,7 +157,8 @@ test.each([
       expect(
         within(pinned).getByTestId('schedule-pinned-weekdays'),
       ).toBeVisible();
-      expect(region()).toMatchObject({ top: 119, overflow: 'hidden' });
+      expect(region().top).toBe(59);
+      expect(region().overflow).toBeUndefined();
       const timeline = () =>
         screen.getByTestId(
           candidate ? 'schedule-controlled-uikit-host' : 'calendar-screen',
@@ -195,12 +196,13 @@ test.each([
       expect(screen.getAllByTestId('calendar-title')).toHaveLength(1);
       const expectedHost = room
         ? 'navigation-hosted-route-actions'
-        : 'navigation-top-chrome';
+        : 'navigation-direct-pending-dock';
       if (room) {
         expect(region().top).toBe(59);
         expect(region().overflow).toBeUndefined();
       } else {
-        expect(region()).toMatchObject({ top: 119, overflow: 'hidden' });
+        expect(region().top).toBe(59);
+        expect(region().overflow).toBeUndefined();
         expect(
           screen.queryByTestId('navigation-hosted-route-actions'),
         ).toBeNull();

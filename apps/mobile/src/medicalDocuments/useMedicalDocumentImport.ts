@@ -44,6 +44,8 @@ export function useMedicalDocumentImport(
   const listGeneration = useRef(0);
   const sourceGeneration = useRef(0);
   const reviewGeneration = useRef(0);
+  const renderedReview = reviewGeneration.current;
+  const reviewCurrent = () => renderedReview === reviewGeneration.current;
 
   const loadSavedDocuments = useCallback(async () => {
     if (!listSavedBeforeOpening) return;
@@ -107,6 +109,7 @@ export function useMedicalDocumentImport(
 
   async function selectMedicalDocument(source: 'files' | 'photos' = 'files') {
     if (
+      !reviewCurrent() ||
       activity !== null ||
       stagedDocument !== null ||
       operationInProgress.current
@@ -119,6 +122,7 @@ export function useMedicalDocumentImport(
     try {
       const selected = await service.selectDocument(source);
       if (!selected || generation !== reviewGeneration.current) return false;
+      reviewGeneration.current += 1;
       setStagedDocument(selected);
     } catch (error) {
       if (generation === reviewGeneration.current)
@@ -130,7 +134,12 @@ export function useMedicalDocumentImport(
   }
 
   async function saveMedicalDocument() {
-    if (!stagedDocument || activity !== null || operationInProgress.current)
+    if (
+      !reviewCurrent() ||
+      !stagedDocument ||
+      activity !== null ||
+      operationInProgress.current
+    )
       return;
     // Reserve synchronously so Save and Cancel cannot race before React renders busy state.
     operationInProgress.current = true;
@@ -140,6 +149,7 @@ export function useMedicalDocumentImport(
     try {
       const result = await service.saveDocument(stagedDocument);
       if (generation !== reviewGeneration.current) return;
+      reviewGeneration.current += 1;
       setStagedDocument(null);
       setMessage(
         result === 'duplicate'
@@ -158,17 +168,24 @@ export function useMedicalDocumentImport(
   }
 
   async function discardMedicalDocument() {
-    if (!stagedDocument || activity !== null || operationInProgress.current)
+    if (
+      !reviewCurrent() ||
+      !stagedDocument ||
+      activity !== null ||
+      operationInProgress.current
+    )
       return;
     operationInProgress.current = true;
     setActivity('discarding');
     setMessage(null);
     try {
       await service.discardDocument(stagedDocument);
+      if (!reviewCurrent()) return;
+      reviewGeneration.current += 1;
       setStagedDocument(null);
       return true;
     } catch (error) {
-      setMessage(errorMessage(error));
+      if (reviewCurrent()) setMessage(errorMessage(error));
     } finally {
       operationInProgress.current = false;
       setActivity(null);

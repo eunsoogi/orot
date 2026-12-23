@@ -57,6 +57,7 @@ export interface NavigationGlassSurfaceProps {
   /** Explicit window extent after keyboard avoidance, independent of React host bounds. */
   readonly railAvailableHeight?: number;
   readonly scrollRailPlan?: NavigationScrollRailPlan;
+  readonly actionPresentationRevision?: string;
   readonly shortRailMount?: ShortRailMount;
   readonly bottomHeight?: number;
   readonly isPageDock?: boolean;

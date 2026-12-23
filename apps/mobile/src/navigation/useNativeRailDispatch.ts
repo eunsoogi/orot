@@ -32,7 +32,7 @@ export function useNativeRailDispatch(
     const owner = {
       actionOwner,
       handler,
-      canDispatch: () => !measured || isCurrent(epoch),
+      canDispatch: () => isCurrent(epoch),
     };
     committed.current = owner;
     return () => {
@@ -43,6 +43,7 @@ export function useNativeRailDispatch(
     const owner = committed.current;
     if (
       owner &&
+      isCurrent(epoch) &&
       owner.actionOwner === event.nativeEvent.railActionOwner &&
       owner.canDispatch()
     )

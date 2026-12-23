@@ -8,10 +8,8 @@ import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { VerticalPageSections as AdaptiveColumns } from '../layout/VerticalPageSections';
 import { materialLibraryStyles } from '../layout/MaterialLibraryRows';
-import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { useNavigationLeaveStateRegistration } from '../navigation';
@@ -29,6 +27,7 @@ import { useAutomaticRecordingTranscription } from '../recording/useAutomaticRec
 import { EncounterReviewPanel } from '../encounterReview/EncounterReviewPanel';
 import type { EncounterReviewService } from '../encounterReview/controller';
 import { appSpacing } from '../layout/appSpacing';
+import { RecordingReviewPage } from './RecordingReviewPage';
 
 /** Saved-source details retain review, playback and export as sections of one recording flow. */
 export function RecordingReviewRoute({
@@ -128,15 +127,17 @@ export function RecordingReviewRoute({
           }
         />
       ) : null}
-      <View style={styles.page}>
-        {source ? (
-          <PageHeading testID="recording-detail-title">
-            {(generatedTitle?.id === source.id
-              ? generatedTitle.value
-              : source.title) ?? t('recording.library.untitled')}
-          </PageHeading>
-        ) : null}
-
+      <RecordingReviewPage
+        heading={
+          source ? (
+            <PageHeading testID="recording-detail-title">
+              {(generatedTitle?.id === source.id
+                ? generatedTitle.value
+                : source.title) ?? t('recording.library.untitled')}
+            </PageHeading>
+          ) : null
+        }
+      >
         {metadata?.status === 'unavailable' ? (
           <AppText>{t('recording.detail.refreshUnavailable')}</AppText>
         ) : null}
@@ -231,19 +232,11 @@ export function RecordingReviewRoute({
             )}
           </AppText>
         )}
-      </View>
+      </RecordingReviewPage>
     </NavigationRouteScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  // The saved recording title starts at the shared Settings page gutter.
-  page: {
-    flexGrow: 1,
-    ...pageHeadingStyles.inset,
-    paddingBottom: appSpacing.xl,
-    gap: appSpacing.xl,
-    backgroundColor: appColors.background,
-  },
   group: { minWidth: 0, gap: appSpacing.xl },
 });

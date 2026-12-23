@@ -24,7 +24,7 @@ const rowInset = 8 + 2;
  */
 export function pageActionPositions(windowWidth: number): PageActionPositions {
   const top = screen.queryByTestId('navigation-top-chrome');
-  if (top) return headerPositions(top);
+  if (top) return headerPositions(windowWidth);
   const dock = screen.queryByTestId('navigation-page-action-surface');
   if (!dock) return {};
   const actions = dock.props.actions as readonly NavigationGlassAction[];
@@ -56,17 +56,22 @@ export function pageActionPositions(windowWidth: number): PageActionPositions {
   ]);
 }
 
-function headerPositions(top: ReturnType<typeof screen.getByTestId>) {
-  const rows = top.children.filter(row => typeof row !== 'string');
-  // One row keeps the same distance from the top; a second would move Delete down.
-  expect(rows).toHaveLength(1);
-  expect(rows[0]).toHaveStyle({ justifyContent: 'flex-end', gap: headerGap });
-  const items = rows[0]!.children.filter(item => typeof item !== 'string');
+function headerPositions(windowWidth: number) {
+  const row = screen.getByTestId('navigation-hosted-route-actions');
+  expect(row).toHaveStyle({ position: 'absolute', gap: headerGap });
+  expect(screen.queryByTestId('navigation-floating-action-pages')).toBeNull();
+  const { start, width } = StyleSheet.flatten(row.props.style);
+  const items = row.children.filter(item => typeof item !== 'string');
+  for (const item of items)
+    expect(item).toHaveStyle({ width: headerTarget, height: headerTarget });
+  const trailing = windowWidth - start - width;
   return Object.fromEntries(
-    items.map((item, index) => [
-      item.props.testID,
-      headerGap + (items.length - 1 - index) * (headerTarget + headerGap),
-    ]),
+    items
+      .map((item, index) => [
+        item.props.testID,
+        trailing + (items.length - 1 - index) * (headerTarget + headerGap),
+      ])
+      .filter(([id]) => id !== 'navigation-back'),
   );
 }
 

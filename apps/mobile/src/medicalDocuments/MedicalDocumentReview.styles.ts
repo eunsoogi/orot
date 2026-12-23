@@ -16,6 +16,8 @@ export const styles = StyleSheet.create({
     paddingTop: appSpacing.xxl,
     paddingBottom: 0,
   },
+  // The same top gutter now belongs to the registered title, not the body.
+  hostedHeadingBody: { paddingTop: 0 },
   previewPanel: {
     flexGrow: 1,
     minWidth: 0,

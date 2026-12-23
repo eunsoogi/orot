@@ -16,7 +16,6 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { attached } from '../../navigation/testSupport/physicalRailHarness';
-
 const frame = { x: 0, y: 0, width: 390, height: 768 };
 const safe = { top: 59, right: 0, bottom: 34, left: 0 };
 const band = { x: 0, y: 0, width: 390, height: 80 };
@@ -38,9 +37,7 @@ const regionStyle = () =>
   StyleSheet.flatten(
     screen.getByTestId('navigation-content-region').props.style,
   );
-
 afterEach(() => jest.restoreAllMocks());
-
 async function mount(category: Category, nextPage = false) {
   const native = View as unknown as { prototype: { measureLayout: Measure } };
   jest
@@ -94,7 +91,6 @@ async function mount(category: Category, nextPage = false) {
     load: category === 'medications' ? medications : observations,
   };
 }
-
 async function report(
   nativeEvent: object = {
     hasHinge: false,
@@ -113,7 +109,6 @@ async function report(
     { nativeEvent },
   );
 }
-
 async function admitTitle(width: number) {
   const measure = (id: string, layout: typeof frame) =>
     fireEvent(screen.getByTestId(id), 'layout', { nativeEvent: { layout } });
@@ -134,9 +129,13 @@ test.each(categories)(
   async category => {
     const h = await mount(category);
     await report();
-    expect(await screen.findByTestId(retryID)).toBeVisible();
-    expect(regionStyle().top).toBe(119);
+    await screen.findByTestId(retryID);
+    expect(regionStyle().top).toBe(59);
     expect(screen.queryByTestId(hostedID)).toBeNull();
+    const pending = within(
+      screen.getByTestId('navigation-direct-pending-dock'),
+    );
+    expect(pending.getByTestId(retryID)).toBeVisible();
     const list = screen.getByTestId(listID);
     await admitTitle(140);
     expect(regionStyle().top).toBe(59);
@@ -180,13 +179,15 @@ test.each(categories)(
     await report();
     await admitTitle(348);
     expect(screen.queryByTestId(hostedID)).toBeNull();
-    expect(regionStyle().top).toBe(119);
+    expect(regionStyle().top).toBe(59);
     expect(screen.getAllByTestId(retryID)).toHaveLength(1);
     expect(
       within(screen.getByTestId(listID)).queryByTestId(retryID),
     ).toBeNull();
     await fireEvent.press(
-      within(screen.getByTestId('navigation-top-chrome')).getByTestId(retryID),
+      within(screen.getByTestId('navigation-direct-pending-dock')).getByTestId(
+        retryID,
+      ),
     );
     expect(
       await screen.findByTestId('health-records-detail-empty'),

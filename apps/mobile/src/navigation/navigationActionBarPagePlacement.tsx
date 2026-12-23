@@ -93,6 +93,9 @@ export function pageActionsForPlacement({
         rightLayout
           ? {
               layoutMode: rightLayout.railSide ?? 'right',
+              actionPresentationRevision: JSON.stringify(
+                actions.map(action => action.registrationRevision),
+              ),
               railTopInset: anchorDock.railTopInset,
               railBottomInset: anchorDock.railBottomInset,
               railRightInset: rightLayout.railRightInset,

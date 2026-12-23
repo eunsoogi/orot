@@ -31,6 +31,8 @@ export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
 export type NavigationSurface = ComponentType<NavigationSurfaceProps>;
 
 export interface NavigationPrimaryAction {
+  /** Opaque active registration generation; callbacks do not renew it. */
+  readonly registrationRevision?: number;
   readonly label: string;
   readonly accessibilityLabel: string;
   readonly onPress: () => void | Promise<unknown>;

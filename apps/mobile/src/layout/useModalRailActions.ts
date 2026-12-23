@@ -1,5 +1,10 @@
+import { useContext, useLayoutEffect, useRef } from 'react';
+import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
-import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
+import {
+  useIsNavigationModalPresenterDetached,
+  useNavigationWindowObservation,
+} from '../navigation/NavigationGeometryProvider';
 import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
@@ -16,7 +21,22 @@ export function useModalRailActions(
   activate: (id: string) => void | Promise<unknown>,
   owner: string,
 ) {
-  const { geometry } = useNavigationWindowObservation();
+  const { geometry, isReadingCurrent } = useNavigationWindowObservation();
+  const detached = useIsNavigationModalPresenterDetached();
+  const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
+  const committed = useRef<object | undefined>(undefined);
+  const render = {};
+  useLayoutEffect(() => {
+    committed.current = render;
+    return () => {
+      if (committed.current === render) committed.current = undefined;
+    };
+  });
+  const canActivate = () =>
+    !detached &&
+    committed.current === render &&
+    isCurrent(epoch) &&
+    (Boolean(rail) || geometry === null || isReadingCurrent(geometry));
   const spacing = NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
   const required =
     actions.length * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
@@ -39,23 +59,29 @@ export function useModalRailActions(
     owner,
   );
   const visible = narrow ? new Set(scroll.plan?.pages.flat()) : undefined;
-  const shown = visible
-    ? actions.filter(action => visible.has(action.id))
-    : actions;
+  const shown = detached
+    ? []
+    : visible
+      ? actions.filter(action => visible.has(action.id))
+      : actions;
   const mount = useShortRailMount(scroll.plan);
   const ownsAction = (id: string) =>
     Boolean(rail && shown.some(action => action.id === id));
   return {
     actions: shown,
+    canActivate,
+    detached,
     scrollRailPlan: scroll.plan,
     shortRailMount: scroll.plan ? mount : undefined,
     // Keep a pending rail exclusive. Escape requires an independent safe
     // body slot and either an absent control or a rejected actual host.
     keepsRailAction: (id: string) => ownsAction(id) && !mount.rejected,
-    isRailEscapeCurrent: (id: string) => !ownsAction(id) || mount.isRejected(),
+    isRailEscapeCurrent: (id: string) =>
+      canActivate() && (!ownsAction(id) || mount.isRejected()),
     activate(id: string) {
       const action = shown.find(candidate => candidate.id === id);
       if (
+        !canActivate() ||
         !action ||
         action.disabled ||
         action.busy ||

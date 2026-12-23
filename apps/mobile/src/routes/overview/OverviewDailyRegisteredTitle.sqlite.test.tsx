@@ -31,13 +31,11 @@ import {
   dailyArtifactFixture,
   identity,
 } from './testSupport/overviewDailyArtifactTestFixture';
-
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic',
   isSQLCipher: () => true,
   open: jest.fn(),
 }));
-
 const frame = { x: 0, y: 0, width: 390, height: 768 };
 const safe = { top: 59, right: 0, bottom: 34, left: 0 };
 const profileHeight = 88;
@@ -47,7 +45,6 @@ type NativeMeasure = (
   host: HostInstance,
   read: (x: number, y: number, width: number, height: number) => void,
 ) => void;
-
 async function nativeViewport() {
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor', {
@@ -70,7 +67,6 @@ async function nativeViewport() {
     nativeEvent: { layout: frame },
   });
 }
-
 async function measureTitle(width: number, origin = profileHeight) {
   await fireEvent(
     screen.getByTestId('navigation-registered-heading-band'),
@@ -180,7 +176,16 @@ test('the saved Daily body lends its only title below the retained profile and k
     await screen.findByTestId(realDeleteID);
     await nativeViewport();
     const region = screen.getByTestId('navigation-content-region');
-    expect(StyleSheet.flatten(region.props.style).overflow).toBe('hidden');
+    const expectPending = () => {
+      const pending = within(
+        screen.getByTestId('navigation-direct-pending-dock'),
+      );
+      const style = StyleSheet.flatten(region.props.style);
+      expect(style.top).toBe(safe.top);
+      expect(style.overflow).toBeUndefined();
+      expect(pending.getByTestId(realDeleteID)).toBeVisible();
+    };
+    expectPending();
     expect(
       within(
         screen.getByTestId('navigation-route-floating-header'),
@@ -193,9 +198,7 @@ test('the saved Daily body lends its only title below the retained profile and k
       height: profileHeight,
     });
     await measureTitle(140);
-    expect(StyleSheet.flatten(region.props.style)).toMatchObject({
-      top: safe.top,
-    });
+    expect(StyleSheet.flatten(region.props.style).top).toBe(safe.top);
     expect(StyleSheet.flatten(region.props.style).overflow).toBeUndefined();
     expect(
       within(screen.getByTestId('navigation-hosted-route-actions')).getByTestId(
@@ -223,7 +226,7 @@ test('the saved Daily body lends its only title below the retained profile and k
     await measureTitle(350, expandedProfile);
     expect(screen.queryByTestId('navigation-hosted-route-actions')).toBeNull();
     expect(screen.getByTestId(realDeleteID)).toBeVisible();
-    expect(StyleSheet.flatten(region.props.style).overflow).toBe('hidden');
+    expectPending();
     await act(async () => mounted.rerender(view(false)));
     expect(screen.queryByTestId('navigation-route-floating-header')).toBeNull();
     expect(screen.getAllByTestId(headingID)).toHaveLength(1);

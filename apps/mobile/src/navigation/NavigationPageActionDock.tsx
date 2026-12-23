@@ -20,7 +20,6 @@ import {
 } from './navigationPageActionLayout';
 import { useNavigationContentFrame } from './navigationContentFrame';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
-/** One page-owned group shares the navigation overlay's measured clearance. */
 export function NavigationPageActionDock({
   actions,
   capacity,
@@ -94,7 +93,6 @@ export function NavigationPageActionDock({
   ]);
   const contentFrame = useNavigationContentFrame();
   const availableWidth = contentFrame?.availableContentFrame.width ?? width;
-  // Retain the 72-point fallback Back target and a separate gap when sharing a row.
   const contextualClearance = reserveLeadingAction ? 88 : 0;
   const bottomCapacity = Math.max(
     1,
@@ -115,15 +113,16 @@ export function NavigationPageActionDock({
       : { visible: [], overflow: actions }
     : splitPageActions(actions, isRail ? capacity : bottomCapacity);
   const { visible, overflow } = split;
-  const invoke = (id: string) => {
+  const invoke = (owned: NavigationRouteAction) => {
     const now = current.current;
-    const action = now.actions.find(item => item.id === id);
+    const action = now.actions.find(item => item.id === owned.id);
     if (
       !alive.current ||
       retainedRailActivation?.current() === false ||
       now.routeKey !== routeKey ||
       now.disabled ||
       !action ||
+      action.registrationRevision !== owned.registrationRevision ||
       action.disabled
     )
       return;
@@ -151,7 +150,6 @@ export function NavigationPageActionDock({
         disabledButtonIndices: overflow.flatMap((action, index) =>
           action.disabled || disabled ? [index] : [],
         ),
-        // A destructive action merged into More keeps its red warning.
         destructiveButtonIndex: overflow.flatMap((action, index) =>
           action.destructive ? [index] : [],
         ),
@@ -159,7 +157,7 @@ export function NavigationPageActionDock({
       index => {
         sheetOpen.current = false;
         const selected = overflow[index];
-        if (selected) invoke(selected.id);
+        if (selected) invoke(selected);
       },
     );
   };
@@ -192,7 +190,6 @@ export function NavigationPageActionDock({
     actions.length,
     onRowMetrics,
   ]);
-  // React page actions use the same dock allocation as the native surface.
   const side = surfaceProps.layoutMode;
   const fitted = fittedPageRailRun(shown, surfaceProps, railAlignment);
   const railPosition =
@@ -205,8 +202,11 @@ export function NavigationPageActionDock({
             : { right: surfaceProps.railRightInset }),
         }
       : undefined;
-  const dispatch = (id: string) =>
-    id === 'overflow' ? showOverflow() : invoke(id);
+  const dispatch = (id: string) => {
+    if (id === 'overflow') return showOverflow();
+    const owned = actions.find(action => action.id === id);
+    if (owned) invoke(owned);
+  };
   return (
     <Surface
       {...surfaceProps}
