@@ -91,7 +91,7 @@ export function useDietHomeAdd({
                 ...actions,
                 push: name => latestActions.current.push(name),
               },
-              isMounted: () => isMounted() && (actionCurrent?.() ?? true),
+              isMounted: ready ?? isMounted,
               mealId: step.mealId,
               notice: step.notice ?? null,
             });
