@@ -31,7 +31,9 @@ const reply = (text: string): Record<string, ApiHttpResponse> => ({
 
 function apiAdapter(id: 'anthropic-api' | 'gemini-api'): MealPhotoAdapter {
   const ok = reply('김치찌개')[id]!;
-  const { http, selected } = photoSelection(id, ok, true);
+  const { http, selected } = photoSelection(id, ok, true, {
+    later: [ok, ok],
+  });
   return {
     selected,
     submitted: () =>
