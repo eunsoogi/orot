@@ -1,5 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react-native';
-import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
+import { createManualHistoryRepository } from '@orot/storage';
 import { Alert } from 'react-native';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { pressAlertButton } from '../../../test-support/pressAlertButton';
@@ -12,6 +12,7 @@ import {
 } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
+import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
 import { conversationVoiceDependencies } from '../../voiceConversation/conversationVoiceDependencies';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { ConversationScreen } from '../ConversationScreen';
@@ -25,20 +26,6 @@ import { selectedModelOption } from './apiKeyModelSend';
 import { activeSessionExecution, setup } from './continuousSessionFixture';
 import { ordinaryMemoryEnrollmentFixture } from './ordinaryMemoryPlanFixture';
 import { submitPossibilityFixture as submit } from './semanticPossibilityBookmarkFixture';
-
-/** The device database runs one transaction at a time; the test one does not. */
-function serializeTransactions(database: SqlDatabase) {
-  const execute = database.transaction.bind(database);
-  let idle = Promise.resolve();
-  database.transaction = work => {
-    const pending = idle.then(() => execute(work));
-    idle = pending.then(
-      () => {},
-      () => {},
-    );
-    return pending;
-  };
-}
 
 type OrdinarySave = Parameters<OrdinaryConversationMemoryPort['save']>;
 export type Interruption = 'background' | 'voice ended' | 'newer utterance';

@@ -1,6 +1,5 @@
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { refreshOwnedOverviewNativeContext } from './overviewPossibilityNativeContext';
-import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { AiProviderSelectionError, type requireSelectedAi } from './provider';
 import { withProviderStage } from '../../providers/diagnostics';
@@ -37,8 +36,6 @@ export async function resolveConversationSelection(
   if (owner && !(await owner()))
     throw new AiProviderSelectionError('selection-required');
   const selected = conversationReceiptSelection(ready, observer);
-  if (observer?.protectedLocalInput && !isOnDeviceAppDataSelection(selected))
-    return null;
   return voiceSelectionMatches(observer, selected) ? selected : null;
 }
 
