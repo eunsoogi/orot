@@ -17,18 +17,18 @@ const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
 jest.mock('../unifiedSavedMemories', () =>
-  require('../../../test-support/loadWithDynamicImports').loadWithDynamicImports(
-    'memory/unifiedSavedMemories',
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/unifiedSavedMemories',
   ),
 );
 jest.mock('../savedLocalMemories', () =>
-  require('../../../test-support/loadWithDynamicImports').loadWithDynamicImports(
-    'memory/savedLocalMemories',
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/savedLocalMemories',
   ),
 );
 jest.mock('../openSavedGeneratedReportReferences', () =>
-  require('../../../test-support/loadWithDynamicImports').loadWithDynamicImports(
-    'memory/openSavedGeneratedReportReferences',
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/openSavedGeneratedReportReferences',
   ),
 );
 jest.unmock('../../assistantAppearance/appearanceStore');

@@ -47,23 +47,23 @@ jest.mock('../../calendar/calendarBridge', () => ({
   }),
 }));
 jest.mock('../unifiedSavedMemories', () =>
-  require('../../../test-support/loadWithDynamicImports').loadWithDynamicImports(
-    'memory/unifiedSavedMemories',
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/unifiedSavedMemories',
   ),
 );
 jest.mock('../openSavedGeneratedReportReferences', () =>
-  require('../../../test-support/loadWithDynamicImports').loadWithDynamicImports(
-    'memory/openSavedGeneratedReportReferences',
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/openSavedGeneratedReportReferences',
   ),
 );
 jest.mock('../../aiFeatures/integration/localData', () =>
-  require('../../../test-support/loadWithDynamicImports').loadWithDynamicImports(
-    'aiFeatures/integration/localData',
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/aiFeatures/integration/localData',
   ),
 );
 jest.mock('../../aiFeatures/integration/conversationLocalAccess', () =>
-  require('../../../test-support/loadWithDynamicImports').loadWithDynamicImports(
-    'aiFeatures/integration/conversationLocalAccess',
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/aiFeatures/integration/conversationLocalAccess',
   ),
 );
 
