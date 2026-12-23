@@ -66,6 +66,17 @@ Before, measured on merged trees for the 88 pull request commits of the sample a
 
 Each of the 45 requested its own Mac. At most 13 of them would not need one, 3 by accepting a finished compile and up to 10 by taking over an unfinished one. That is an upper bound, because a compile that fails or gets no Mac is not accepted. The required-check time before is the 36.1 minute median and 119.8 minute p90 for commits that selected a compile, in the table above.
 
+After, hosted runs of pull request #4493 on 2026-12-23. Time to the check runs from the creation of the run to the end of `iOS app compile`.
+
+| Push | Hosted run | Compile inputs | Mac requests | Time to the check | Result |
+| --- | --- | --- | ---: | ---: | --- |
+| `2a71a5a0a` | [51331581834](https://github.com/eunsoogi/orot/actions/runs/51331581834) | First compile | 1 | 30m30s | Passed after 16m37s of waiting for a Mac |
+| `eaa4b221a` | [51332000835](https://github.com/eunsoogi/orot/actions/runs/51332000835) | Identical to a waiting compile | 0 | 28m39s | Took over the compile above and passed 27s after it finished |
+| `5f06906f3` | [51337613291](https://github.com/eunsoogi/orot/actions/runs/51337613291) | Changed | 1 | n/a | Cancelled 23s after the next push; its check failed |
+| `021f33998` | [51337711606](https://github.com/eunsoogi/orot/actions/runs/51337711606) | Changed | 1 | 14m33s | Compiled, waiting 7m30s for a Mac |
+
+A takeover saves the second Mac request and the compile that the push would have cancelled, but its check still takes as long as the compile it waits for. It occupies one Linux runner meanwhile. These runs prove the behaviour, not a typical saving. Compare at least 40 later pull request commits before claiming a speedup.
+
 ### Dependency compilation cache comparison (#4277)
 
 Repeated hosted runs on pinned `xcode-27` (`Xcode 27.2`, build `27B52`, `iphoneos` SDK `24B8118`, `arm64`) compared clean builds, Xcode compilation caching (`COMPILATION_CACHE_ENABLE_CACHING=YES` with isolated `COMPILATION_CACHE_CAS_PATH`), and narrowly pruned dependency build products (`dep-products`, excluding `OrotMobile.build`, `Orot.app`, `Index.noindex`, `Logs`, and `ModuleCache.noindex`) on the same representative app-only Swift edit (`apps/mobile/ios/OrotMobile/MealPhotoDayPreview.swift`) with unchanged dependencies.
