@@ -158,3 +158,46 @@ test.each([undefined, 0, -3, Number.NaN, Number.MAX_SAFE_INTEGER])(
     }
   },
 );
+
+const statement = (index: number): AgentMemoryHit => ({
+  ...open(`statement-${index}`),
+  provenance: {
+    sourceIds: [`synthetic-turn-${index}`],
+    sourceReferences: [
+      { kind: 'conversation_user_statement', id: `synthetic-turn-${index}` },
+    ],
+    reviewState: 'user_stated',
+  },
+});
+
+test.each([1, 4, 8, undefined])(
+  'statements that fill every page do not displace the allowed memories (limit %s)',
+  async limit => {
+    const x = open('x');
+    const y = open('y');
+    const ranked = [
+      ...Array.from({ length: 30 }, (_, index) => statement(index)),
+      x,
+      privateByKey,
+      y,
+    ];
+    const recall = jest.fn(async (_query: string, opts?: { limit?: number }) =>
+      ranked.slice(0, opts?.limit),
+    );
+    const ports = [
+      providerVisibleMemoryReader({ recall }),
+      providerVisibleAgentMemory({ recall } as unknown as AgentMemoryService),
+    ];
+    for (const port of ports)
+      expect(
+        await port.recall('query', limit === undefined ? undefined : { limit }),
+      ).toEqual([x, y].slice(0, limit));
+  },
+);
+
+test('a page that statements did not fill is ranked only once', async () => {
+  const x = open('x');
+  const { recall, query } = fixtures([statement(0), x]);
+  expect(await query.recall('query', { limit: 2 })).toEqual([x]);
+  expect(recall).toHaveBeenCalledTimes(1);
+});

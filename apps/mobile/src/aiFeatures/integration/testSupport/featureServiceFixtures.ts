@@ -80,6 +80,26 @@ export function memoryRecord(index: number): PersistedMemoryRecord {
   } as unknown as PersistedMemoryRecord;
 }
 
+/** An unreviewed statement from a completed turn, which no model may receive. */
+export function statementMemoryRecord(): PersistedMemoryRecord {
+  const base = memoryRecord(1);
+  const id = 'synthetic-turn';
+  return {
+    ...base,
+    id: 'synthetic-statement',
+    text: 'Synthetic statement from a completed turn',
+    meta: {
+      ...base.meta,
+      memoryKey: 'conversation-statement:' + id,
+      provenance: {
+        sourceIds: [id],
+        sourceReferences: [{ kind: 'conversation_user_statement', id }],
+        reviewState: 'user_stated',
+      },
+    },
+  };
+}
+
 /** Adds only synthetic local-note data to a positive evidence transport fixture. */
 export function memoryTransportFixture() {
   const positive = memoryRecord(1);

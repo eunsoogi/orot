@@ -1,4 +1,4 @@
-import { isProviderVisibleMemory } from '../../memory/providerVisibleMemory';
+import { isModelReadableMemory } from '../../memory/providerVisibleMemory';
 import { isAgentMemoryProvenance } from '@orot/agent-memory';
 import type {
   AgentMemoryKind,
@@ -85,10 +85,11 @@ export async function buildMemoryEvidence(input: {
   const chunks: EvidenceChunk[] = [];
   for (const record of input.records) {
     const metadata = validMetadata(record.meta);
-    // Ordinary local Memory is visible/editable but never admitted to model evidence.
+    // Local-only notes and statement memories stay on the Memory screen but never
+    // become model evidence. Dropping them here is before ranking and its limit.
     if (
       metadata &&
-      !isProviderVisibleMemory(metadata.provenance, record.meta?.memoryKey)
+      !isModelReadableMemory(metadata.provenance, record.meta?.memoryKey)
     )
       continue;
     if (!metadata || !record.id.trim() || !record.text.trim()) {

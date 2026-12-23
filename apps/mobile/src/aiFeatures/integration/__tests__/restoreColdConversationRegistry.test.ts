@@ -2,12 +2,15 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { captureConversationSources } from '../captureConversationSources';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
-import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
+import {
+  localData,
+  memoryRecord,
+  statementMemoryRecord,
+} from '../testSupport/featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
 
 /** Synthetic memory records exercise actual retained-source capture and local reader restoration. */
-async function fixture() {
-  const memory = memoryRecord(1);
+async function fixture(memory = memoryRecord(1)) {
   const second = memoryRecord(2);
   const fixtureData = localData([memory, second]);
   const registry = new LocalEvidenceReferenceRegistry();
@@ -79,6 +82,14 @@ test('rebinds exact saved aliases through real local readers, despite reversed d
   await expect(
     restored.revalidateEvidence(f.aliases, f.input.signal),
   ).resolves.toBe(false);
+});
+
+test('does not resend a statement memory that a request paused by an earlier version still holds', async () => {
+  const f = await fixture(statementMemoryRecord());
+  await expect(restoreColdConversationRegistry(f.input)).rejects.toThrow(
+    'no longer current',
+  );
+  expect(f.data.rag.search).not.toHaveBeenCalled();
 });
 
 test.each(['missing', 'changed'] as const)(

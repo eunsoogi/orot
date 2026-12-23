@@ -14,6 +14,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { artifactSource } from './artifactLineage';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
 import { jsonByteLength } from './evidenceUtils';
+import { isModelReadableMemoryRecord } from '../../memory/providerVisibleMemory';
 
 function parseInput(value: unknown): JsonObject | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -119,6 +120,26 @@ export function createArtifactSourceTool(
           (result.document.sourceKind === 'reviewed_memory')
       )
         throw new Error('Artifact source changed or is unavailable.');
+      // The saved result keeps its citation for the person. A model that follows
+      // it gets a completed empty read, not an unreadable-source notice.
+      if (
+        result.document.sourceKind === 'reviewed_memory' &&
+        !isModelReadableMemoryRecord(result.document.record)
+      )
+        return {
+          items: [],
+          conflicts: [],
+          coverage: [
+            {
+              sourceKind: kind,
+              searchedSourceIds: [],
+              gaps: [],
+              truncated: false,
+              resultLimit: request.resultLimit,
+              returnedCount: 0,
+            },
+          ],
+        } satisfies EvidenceBatch;
       // Tool-chosen IDs do not authorize raw samples. Only a host-bound exact record scope does.
       const document = result.document;
       const selectedRecord =

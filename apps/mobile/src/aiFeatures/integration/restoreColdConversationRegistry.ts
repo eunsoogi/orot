@@ -7,6 +7,7 @@ import type { EvidenceRegistrySnapshot } from './evidenceRegistrySnapshot';
 import type { AiFeatureLocalData } from './localData';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import { stableJson } from './evidenceUtils';
+import { isModelReadableMemoryRecord } from '../../memory/providerVisibleMemory';
 
 /** Rebind protected aliases to fresh local readers, not to a new search or regenerated answer.
  * The caller must validate the protected descriptor and fence its source epoch again at claim.
@@ -124,7 +125,10 @@ export async function restoreColdConversationRegistry(input: {
     if (
       read.status !== 'available' ||
       (read.document.sourceKind === 'generated_artifact' &&
-        read.document.sourceStatus === 'changed')
+        read.document.sourceStatus === 'changed') ||
+      // A request paused by an earlier version may still hold such a memory.
+      (read.document.sourceKind === 'reviewed_memory' &&
+        !isModelReadableMemoryRecord(read.document.record))
     )
       throw new Error('Cold source is no longer current.');
   }

@@ -36,7 +36,7 @@ async function fixture() {
   return { ...f, artifact, storage, memory, embed };
 }
 test.each([turn.question, 'Remember that I prefer concise replies.'])(
-  'answer commit queues memory, drains locally, survives reopen and recalls %s as unreviewed',
+  'answer commit queues memory, drains locally, survives reopen and keeps %s out of model evidence',
   async question => {
     const f = await fixture();
     try {
@@ -60,9 +60,8 @@ test.each([turn.question, 'Remember that I prefer concise replies.'])(
         storage: f.storage,
         registry: new LocalEvidenceReferenceRegistry(),
       });
-      expect(built.items).toHaveLength(1);
-      expect(built.items[0].reviewState).toBe('unreviewed');
-      expect(built.items[0].effectiveTime).toBe(turn.createdAt);
+      // Stored and recalled by the app, but never evidence for a model.
+      expect(built).toEqual({ items: [], chunks: [], excludedCount: 0 });
       await f.memory.close();
       const reopened = new SqlCipherAgentMemoryStorage(f.database);
       expect(await listSavedMemories(reopened)).toHaveLength(1);

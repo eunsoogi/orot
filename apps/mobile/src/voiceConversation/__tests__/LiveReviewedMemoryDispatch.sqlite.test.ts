@@ -3,6 +3,7 @@ import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 import {
   localData,
   memoryTransportFixture,
+  statementMemoryRecord,
 } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   createLiveCommonHealthPort,
@@ -36,7 +37,8 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
   async mode => {
     const storage = await fixture();
     const { records, assertScoped } = memoryTransportFixture();
-    const { data, eventOrder } = localData(records);
+    const statement = statementMemoryRecord();
+    const { data, eventOrder } = localData([statement, ...records]);
     const { loadMemoryRecords } = data;
     const reproveMemory = jest.spyOn(data.memoryStorage, 'listRecords');
     const policy = mode === 'v3' ? 'common-tools-v3' : 'common-tools-v4';
@@ -189,6 +191,10 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
         }),
       );
       assertScoped(payload, mockAuthorize.mock.calls);
+      expect(bytes).not.toContain(statement.text);
+      expect(JSON.stringify(mockAuthorize.mock.calls)).not.toContain(
+        statement.text,
+      );
       expect(bytes).not.toMatch(
         /memory-private|source-private|native-|synthetic-preference-lookup/u,
       );
