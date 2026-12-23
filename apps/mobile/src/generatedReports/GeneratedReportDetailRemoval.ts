@@ -58,6 +58,8 @@ export function useGeneratedReportDetailRemoval(input: {
     revision !== undefined &&
     isCatalogDeletionSelection(row) &&
     Boolean(row.removalVersion) &&
+    // A row listed as unavailable is deleted in the list, never from here.
+    !row.unavailable &&
     canRemoveCatalogRow(row) &&
     catalogCurrent?.() === true;
   const admitted = () =>

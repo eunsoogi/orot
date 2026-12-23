@@ -89,7 +89,7 @@ struct RealtimeVoiceCanonicalHealthAdmission: Equatable {
         else { return nil }
         var tool = declaration
         tool["type"] = "function"
-        return ["type": "responses", "responses": ["model": backendModel, "tools": [tool]]]
+        return ["type": "responses", "responses": ["model": backendModel, "tools": [tool], "parallel_tool_calls": false]]
     }
 
     /// Native bounds the opaque structured arguments; the exact shared canonical

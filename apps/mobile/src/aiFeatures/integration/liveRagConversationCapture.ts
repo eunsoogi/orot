@@ -1,5 +1,6 @@
 import { prepareConversationContinuation } from './prepareConversationContinuation';
 import type { ConversationColdReconstruction } from '../../storage/conversationContinuationCapture';
+import { createEvidenceRefusal } from './evidenceRefusal';
 import { captureColdRagConversationState } from './coldRagConversationState';
 import { namingReadMemories, readMemories } from './readMemories';
 import type { ConversationEntryContext } from './conversationIntent';
@@ -88,14 +89,14 @@ export function liveRagConversationCapture(
 }
 
 /** Keep the capture closure attached to the same retained owner that opens the graph store. */
-export function prepareLiveRagContinuation(
+export async function prepareLiveRagContinuation(
   observer: Parameters<typeof prepareConversationContinuation>[0],
   selected: Parameters<typeof prepareConversationContinuation>[1],
   selectedAi: Parameters<typeof prepareConversationContinuation>[2],
   state: Omit<Parameters<typeof liveRagConversationCapture>[0], 'sessionId'>,
   completion: Parameters<typeof liveRagConversationCapture>[1],
 ) {
-  return prepareConversationContinuation(
+  const continuation = await prepareConversationContinuation(
     observer,
     selected,
     selectedAi,
@@ -104,4 +105,13 @@ export function prepareLiveRagContinuation(
       completion,
     ),
   );
+  if (!continuation) return undefined;
+  const { persisted } = continuation;
+  return {
+    ...continuation,
+    evidenceRefusal: createEvidenceRefusal(
+      state.registry,
+      async () => (await persisted.sourcesChanged?.()) ?? false,
+    ),
+  };
 }

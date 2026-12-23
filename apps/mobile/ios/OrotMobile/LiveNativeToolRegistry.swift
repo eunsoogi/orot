@@ -148,6 +148,7 @@ struct LiveNativeToolManifest {
         canonicalIDs[name]
     }
 
+    /// One response may ask for one tool: the call confirms and answers a single request at a time.
     func configuration(model: String) -> [String: Any] {
         let tools = declarations.map { entry in
             var tool = entry
@@ -156,7 +157,7 @@ struct LiveNativeToolManifest {
             tool["strict"] = false
             return tool
         }
-        return ["type": "responses", "responses": ["model": model, "tools": tools]]
+        return ["type": "responses", "responses": ["model": model, "tools": tools, "parallel_tool_calls": false]]
     }
 
     func matches(_ configuration: [String: Any], model: String) -> Bool {

@@ -5,12 +5,11 @@ import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/o
 
 /**
  * The single place that names which providers may take part in app-data writes
- * and protected local reads: remembering a Health Summary section, generating a
- * recording title on the device, the local Daily document, meal records,
- * previously sent JPEGs and protected local conversation input.
+ * and protected local reads: generating a recording title on the device, the
+ * local Daily document, meal records and previously sent JPEGs.
  *
- * Saving a stored answer, a generated result or the user's own words is not on
- * this list. The app picks and proves that original itself, so any selected
+ * Saving a stored answer, a generated result, one part of a saved Health
+ * Summary or the user's own words is not on this list. The app picks and proves that original itself, so any selected
  * tool-calling model may ask.
  *
  * These lists are planning decisions, not capabilities. A provider that declares

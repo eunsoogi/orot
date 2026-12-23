@@ -1,6 +1,7 @@
 import type { StyleProp, ViewStyle } from 'react-native';
 import { t } from '../i18n';
 import { GlassIconButton } from '../layout/GlassIconButton';
+import { pageActionDescriptor } from '../navigation/navigationActionDescriptor';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 
 export interface DietHomeControls {
@@ -55,6 +56,11 @@ export function dietHomeControlActions({
   ];
 }
 
+/**
+ * Shows the actions in the header when the rail and the bottom row do not carry them.
+ * Only a destructive action takes its tone from the shared descriptor. The others stay
+ * neutral, because an action without `emphasis` would otherwise become the accent one.
+ */
 export function DietHomeHeaderControls({
   buttonStyle,
   ...props
@@ -62,6 +68,10 @@ export function DietHomeHeaderControls({
   return dietHomeControlActions(props).map(action => (
     <GlassIconButton
       key={action.id}
+      navigationAction={{
+        ...pageActionDescriptor(action, false),
+        neutralSelection: !action.destructive,
+      }}
       accessibilityHint={action.accessibilityHint}
       accessibilityLabel={action.accessibilityLabel ?? action.label}
       accessibilityRole="button"

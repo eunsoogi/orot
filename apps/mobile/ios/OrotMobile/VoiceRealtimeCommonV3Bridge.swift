@@ -138,6 +138,15 @@ extension LiveResponsesToolBridge {
         envelope["type"] as? String == "response.event" && envelope["delegation_id"] as? String != delegation && (envelope["event"] as? [String: Any])?["type"] as? String == "response.created"
     }
 
+    /// The identity a spoken request opens with; anything incomplete opens nothing.
+    static func openedDelegation(_ envelope: [String: Any]) -> (id: String, response: String, offset: Int)? {
+        guard let item = envelope["delegation"] as? [String: Any], item["type"] as? String == "delegation",
+              item["target"] as? String == "responses", let id = item["id"] as? String, let response = item["response_id"] as? String,
+              RealtimeVoiceToolLease.validID(id), RealtimeVoiceToolLease.validID(response),
+              let offset = envelope["offset_ms"] as? Int, offset >= 0 else { return nil }
+        return (id, response, offset)
+    }
+
     static func successorResponse(_ envelope: [String: Any], _ delegation: String, _ previous: String) -> String? {
         guard envelope["type"] as? String == "response.event", envelope["delegation_id"] as? String == delegation,
               let event = envelope["event"] as? [String: Any], event["type"] as? String == "response.created",

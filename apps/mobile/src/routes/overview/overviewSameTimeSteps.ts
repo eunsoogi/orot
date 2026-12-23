@@ -1,3 +1,7 @@
+import {
+  combineObservationMembers,
+  setObservationMembers,
+} from '../../healthEvidence/overviewObservationMembers';
 import { localQueryTimestampKey } from '@orot/storage';
 import type { OverviewMetricProjection } from './metricProjection';
 import type { OverviewStepReadPlan } from './overviewStepReadPlan';
@@ -54,7 +58,11 @@ export function overviewSameTimeSteps(
     if (!packets.length) return undefined;
     const count = packets.reduce((sum, packet) => sum + packet.count, 0);
     if (!Number.isSafeInteger(count)) return undefined;
-    return { count, sources: new Set(packets.map(packet => packet.source)) };
+    return {
+      count,
+      sources: new Set(packets.map(packet => packet.source)),
+      packets,
+    };
   };
 
   const previous = totals(
@@ -73,10 +81,13 @@ export function overviewSameTimeSteps(
   )
     return undefined;
 
-  return {
-    previous: previous.count,
-    recent: recent.count,
-    previousDate: yesterday.date,
-    recentDate: today.date,
-  };
+  return setObservationMembers(
+    {
+      previous: previous.count,
+      recent: recent.count,
+      previousDate: yesterday.date,
+      recentDate: today.date,
+    },
+    combineObservationMembers([...previous.packets, ...recent.packets]),
+  );
 }

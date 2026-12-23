@@ -65,7 +65,6 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     !command &&
     observer?.authorizeStandingAuthoredMemory &&
     isUsersOwnRequest(observer) &&
-    !observer.protectedLocalInput &&
     input.remoteMemory !== false &&
     (!entry ||
       plainAuthoredEntry ||
@@ -99,13 +98,9 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     // OCR is not an authored statement. An explicit remember request saves
     // its own statement, never a message picked from the history.
     'health-history-to-save':
-      !input.photo &&
-      !observer?.protectedLocalInput &&
-      !command &&
-      conversationHistoryAvailable(data, observer),
+      !input.photo && !command && conversationHistoryAvailable(data, observer),
     'ordinary-memory-to-propose':
       !input.photo &&
-      !observer?.protectedLocalInput &&
       !command &&
       runId &&
       (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
