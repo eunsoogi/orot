@@ -1,4 +1,8 @@
 export const dietPhotoKo = {
+  'diet.import.progress':
+    '선택한 사진을 준비하고 있어요. ({total}장 중 {done}장)',
+  'diet.review.failedPositions':
+    '고른 순서로 {positions}번째 사진은 등록하지 못했어요.',
   'diet.day.accessChanged':
     '사진 접근 범위가 달라졌어요. 다시 눌러 확인해 주세요.',
   'diet.day.all': '모두 보기',

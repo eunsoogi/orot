@@ -16,7 +16,7 @@ import { DietDateHeader } from './DietDateHeader';
 import { DietHomeHeader } from './DietHomeHeader';
 import { DietMealGrid } from './DietMealGrid';
 import { DietNutritionSummary } from './DietNutritionSummary';
-import { DietExportProgress, DietNotice } from './DietNotice';
+import { DietNotice, DietProgress } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
@@ -187,7 +187,7 @@ export function DietHomeRoute({
           measureCurrent={canAct}
         />
       ) : null}
-      {exporting.preparing ? <DietExportProgress /> : null}
+      <DietProgress adding={busy} exporting={exporting.preparing} />
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
         <DietUndoBar

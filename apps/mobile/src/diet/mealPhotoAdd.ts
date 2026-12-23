@@ -1,4 +1,3 @@
-import { MEAL_LIMITS } from '@orot/domain';
 import { t } from '../i18n';
 import type { DietRepository } from './dietRepository';
 import {
@@ -16,7 +15,7 @@ import {
 /**
  * The add-photo flow shared by the home screen and the meal detail (SPEC 5.1).
  * The album needs no permission; the camera asks only when "사진 찍기" is first used.
- * Camera shots continue with "한 장 더 찍기" up to the remaining photo slots.
+ * Camera shots continue with "한 장 더 찍기" until the person is done.
  */
 export type AddPhotoSource = 'camera' | 'album';
 
@@ -28,6 +27,8 @@ export type AddPhotoOutcome =
       readonly source: AddPhotoSource;
       readonly photos: readonly PreparedMealPhoto[];
       readonly failures: readonly MealPhotoImportFailure[];
+      /** Places of the failed photos in an album selection of several, from 1. */
+      readonly failedPositions?: readonly number[];
       readonly registered: number;
     }
   | { readonly kind: 'error'; readonly message: string };
@@ -40,8 +41,6 @@ export interface AddPhotoPorts {
   readonly now?: () => Date;
   readonly ready?: () => Promise<boolean>;
 }
-
-export const ALBUM_PICK_LIMIT = 10;
 
 /** Copy for a failed import or file operation (SPEC 10.1). */
 export function importFailureMessage(reason: MealPhotoImportFailure): string {
@@ -69,8 +68,6 @@ export function dietErrorMessage(error: unknown): string {
       return t('diet.error.unavailable');
     default:
       switch ((error as Error | null)?.name) {
-        case 'MealPhotoLimitError':
-          return t('diet.error.photoLimit');
         case 'MealPhotoAlreadyRegisteredError':
           return t('diet.alreadyRegistered');
         default:
@@ -92,22 +89,21 @@ async function cameraAllowed({
 
 async function captureShots(
   ports: AddPhotoPorts,
-  limit: number,
   now: () => Date,
 ): Promise<{ results: MealPhotoImportResult[]; cameraAt: string } | null> {
   const results: MealPhotoImportResult[] = [];
   let cameraAt: string | null = null;
   let stored = 0;
-  // Only stored shots use a photo slot. A failed shot with nothing stored yet ends the
+  // A failed shot with nothing stored yet ends the
   // flow with its failure notice instead of asking about "0장".
-  while (stored < limit) {
+  for (;;) {
     if (ports.ready && !(await ports.ready())) break;
     const shot = await ports.native.capturePhoto();
     if (shot.length === 0) break;
     cameraAt ??= now().toISOString();
     results.push(...shot);
     stored = results.filter(result => result.status === 'stored').length;
-    if (stored === 0 || stored >= limit) break;
+    if (stored === 0) break;
     if (ports.ready && !(await ports.ready())) break;
     if (!(await ports.askForAnotherShot(stored))) break;
   }
@@ -116,13 +112,12 @@ async function captureShots(
 
 /**
  * Runs one add: picks or captures, stores files, resolves times, and drops duplicates.
- * `remaining` is the free slots of an existing meal; without it the add registers new
- * meals, so the album allows 10 photos and the camera fills one meal of 5.
+ * Neither the album nor the camera limits the number of photos; originals are read one at a
+ * time by native code.
  */
 export async function addMealPhotos(
   source: AddPhotoSource,
   ports: AddPhotoPorts,
-  remaining?: number,
 ): Promise<AddPhotoOutcome> {
   const now = ports.now ?? (() => new Date());
   try {
@@ -131,17 +126,11 @@ export async function addMealPhotos(
     if (ports.ready && !(await ports.ready())) return { kind: 'cancelled' };
     if (source === 'camera') {
       if (!(await cameraAllowed(ports))) return { kind: 'camera_denied' };
-      const captured = await captureShots(
-        ports,
-        remaining ?? MEAL_LIMITS.photosPerMeal,
-        now,
-      );
+      const captured = await captureShots(ports, now);
       if (!captured) return { kind: 'cancelled' };
       ({ results, cameraAt } = captured);
     } else {
-      results = await ports.native.pickPhotos(
-        Math.min(remaining ?? ALBUM_PICK_LIMIT, ALBUM_PICK_LIMIT),
-      );
+      results = await ports.native.pickPhotos();
       if (results.length === 0) return { kind: 'cancelled' };
     }
     if (ports.ready && !(await ports.ready())) {
@@ -158,6 +147,10 @@ export async function addMealPhotos(
       cameraAt,
     });
     await ports.repository.discardPhotos(prepared.repeatedIds);
+    const failedPositions =
+      source === 'album' && results.length > 1
+        ? prepared.failedPositions
+        : undefined;
     // A single photo goes straight to saving, where a duplicate reports the meal that owns it.
     if (prepared.photos.length <= 1)
       return {
@@ -165,6 +158,7 @@ export async function addMealPhotos(
         source,
         photos: prepared.photos,
         failures: prepared.failures,
+        failedPositions,
         registered: 0,
       };
     const { photos, registered } = await ports.repository.withoutRegistered(
@@ -175,6 +169,7 @@ export async function addMealPhotos(
       source,
       photos,
       failures: prepared.failures,
+      failedPositions,
       registered,
     };
   } catch (error) {

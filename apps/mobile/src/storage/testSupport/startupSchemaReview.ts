@@ -66,8 +66,8 @@ export const reviewedStatements: Readonly<Record<string, ReviewedStatements>> =
         'healthkit_sync_checkpoints_encounter_source_idx',
       ],
     },
-    'packages/storage/src/sourceTimeMigration.ts': {
+    'packages/storage/src/tableRebuild.ts': {
       count: 1,
-      reason: 'The migration renames this table to an existing name.',
+      reason: 'Migrations rename this table to an existing name.',
     },
   };

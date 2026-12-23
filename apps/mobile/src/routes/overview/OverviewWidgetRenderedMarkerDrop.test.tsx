@@ -18,7 +18,7 @@ import {
   saveOverviewWidgetSelection,
 } from './metricSelection';
 import {
-  grip,
+  dragSurface,
   grid,
   layout,
   pointer,
@@ -159,11 +159,11 @@ test.each([
         mode === 'slow movement from the grip' ||
         mode === 'return to the grip'
       ) {
-        const last = () => screen.getByTestId('overview-widget-drag-bodyMass');
+        const last = () => dragSurface('bodyMass');
         const press = (delta: number) => dragAt(698 - delta, 138);
         const markerTop = () =>
           StyleSheet.flatten(drawnMarker()!.props.style).top;
-        await act(async () => last().props.onResponderGrant(press(0)));
+        await act(async () => last().begin(press(0)));
         expect(markerTop()).toBe(116);
         await act(async () => frame?.(16));
         expect(markerTop()).toBe(116);
@@ -172,13 +172,13 @@ test.each([
         const samples =
           mode === 'return to the grip' ? [9, 0] : moving ? [3, 6, 9] : [];
         for (const delta of samples) {
-          await act(async () => last().props.onResponderMove(press(delta)));
+          await act(async () => last().change(press(delta)));
           expect(markerTop()).toBe(delta === 9 ? 0 : 116);
         }
         const drop = press(moving ? 9 : 0);
         await act(async () => {
-          last().props.onResponderRelease(drop);
-          last().props.onResponderRelease(drop);
+          last().end(drop);
+          last().end(drop);
         });
         await waitFor(async () =>
           expect(await loadOverviewWidgetSelection(mockRecords)).toEqual(
@@ -192,8 +192,8 @@ test.each([
         expect(drawnMarker()).toBeNull();
         return;
       }
-      await act(async () => grip().props.onResponderGrant(dragAt(175, 25)));
-      await act(async () => grip().props.onResponderMove(dragAt(175, 240)));
+      await act(async () => dragSurface().begin(dragAt(175, 25)));
+      await act(async () => dragSurface().change(dragAt(175, 240)));
       expect(gridHeight()).toBe(366);
       expect(
         StyleSheet.flatten(screen.getByTestId(markerId).props.style),
@@ -209,12 +209,12 @@ test.each([
       expect(save).not.toHaveBeenCalled();
 
       const drop = dragAt(mode === 'other column' ? 550 : 175, 350);
-      await act(async () => grip().props.onResponderMove(drop));
+      await act(async () => dragSurface().change(drop));
       const visibleAtTail = Boolean(drawnMarker());
       const samplesAtTail = markerReads.mock.calls.length;
       await act(async () => {
-        grip().props.onResponderRelease(drop);
-        grip().props.onResponderRelease(drop);
+        dragSurface().end(drop);
+        dragSurface().end(drop);
       });
 
       await waitFor(async () =>
