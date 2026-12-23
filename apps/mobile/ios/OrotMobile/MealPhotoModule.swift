@@ -34,7 +34,7 @@ public final class MealPhotoModule: RCTEventEmitter {
     }
 
     override public func supportedEvents() -> [String]! {
-        ["MealPhotoCardStamp"]
+        ["MealPhotoCardStamp", "MealPhotoImportProgress"]
     }
 
     @objc override public static func requiresMainQueueSetup() -> Bool {
@@ -199,10 +199,15 @@ public final class MealPhotoModule: RCTEventEmitter {
                 resolve([Any]())
                 return
             }
+            let originals = originals ?? []
             MealPhotoImporter(store: owner.store).importEach(
-                originals ?? [],
+                originals,
                 on: owner.work,
                 isCurrent: { [weak owner] in owner != nil },
+                onProgress: { [weak owner] done in
+                    guard originals.count > 1 else { return }
+                    owner?.sendEvent(withName: "MealPhotoImportProgress", body: ["done": done, "total": originals.count])
+                },
                 completion: { resolve($0) },
             )
         }

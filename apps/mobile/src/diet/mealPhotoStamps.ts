@@ -63,12 +63,27 @@ export async function stampMealPhotos(
   photos: readonly Photo[],
   meal: MealTime,
 ): Promise<Record<string, MealPhotoStampResult>> {
-  const requests = photos.flatMap(photo => {
-    const request = mealPhotoStampRequest(photo, meal);
-    return request ? [request] : [];
-  });
+  return ensureStampedInBatches(
+    native,
+    photos.flatMap(photo => {
+      const request = mealPhotoStampRequest(photo, meal);
+      return request ? [request] : [];
+    }),
+  );
+}
+
+/** Stops between two calls when `current` turns false and returns what is drawn so far. */
+export async function ensureStampedInBatches(
+  native: MealPhotoNative,
+  requests: readonly MealPhotoStampRequest[],
+  current: () => boolean = () => true,
+): Promise<Record<string, MealPhotoStampResult>> {
   const results: Record<string, MealPhotoStampResult> = {};
-  for (let start = 0; start < requests.length; start += STAMP_BATCH)
+  for (
+    let start = 0;
+    start < requests.length && current();
+    start += STAMP_BATCH
+  )
     Object.assign(
       results,
       await native.ensureStampedPhotos(

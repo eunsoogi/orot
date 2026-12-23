@@ -21,7 +21,11 @@ export function useDietPhotoAdd(repository: DietRepository) {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const run = useCallback(
-    async (ready?: () => Promise<boolean>): Promise<AddPhotoOutcome> => {
+    async (
+      // Unused, but the Diet home passes it by position.
+      _remaining?: undefined,
+      ready?: () => Promise<boolean>,
+    ): Promise<AddPhotoOutcome> => {
       if (running.current) return { kind: 'cancelled' };
       running.current = true;
       setBusy(true);

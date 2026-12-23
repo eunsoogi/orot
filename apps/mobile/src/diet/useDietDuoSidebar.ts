@@ -6,7 +6,6 @@ import {
   homeExportActions,
   type DietHomeExportRail,
 } from './dietHomeSelectionRailActions';
-import { MEAL_EXPORT_PHOTO_LIMIT } from './mealPhotoExport';
 
 /** "실행 취소" for a deleted meal, shared by the inline bar and the Duo rail. */
 export function dietUndoNavigationAction(
@@ -131,11 +130,6 @@ export function useMealDetailSidebar({
 
 /** "이 식사 내보내기, 사진 3장", or without the count when no photo can be exported. */
 export function mealExportLabel(photos: number): string {
-  if (photos > MEAL_EXPORT_PHOTO_LIMIT)
-    return t('diet.export.mealFirstLabel', {
-      count: photos,
-      limit: MEAL_EXPORT_PHOTO_LIMIT,
-    });
   return photos > 0
     ? t('diet.export.mealLabel', { count: photos })
     : t('diet.export.mealLabelEmpty');

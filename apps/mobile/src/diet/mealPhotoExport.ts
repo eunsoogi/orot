@@ -4,14 +4,12 @@ import type { MealPhotoExportItem, MealPhotoFiles } from './mealPhotoNative';
 import { mealPhotoStampRequest } from './mealPhotoStamps';
 
 /**
- * What one export hands to the share sheet (SPEC 4.2-4.4): the stamped copies of the chosen
- * meals' photos, at most 20, meal time first and then photo order, each named
+ * What one export hands to the share sheet (SPEC 4.2-4.4): the stamped copies of all photos of
+ * the chosen meals, meal time first and then photo order, each named
  * `orot-meal-YYYYMMDD-HHMM-N.jpg` from the meal's own local time. `N` counts photos with the same
  * minute within this export, so names never collide. The stamp text and key are the ones the
  * detail draws (`mealPhotoStamps.ts`), so an up-to-date copy is reused rather than redrawn.
  */
-export const MEAL_EXPORT_PHOTO_LIMIT = 20;
-
 /** Photo ids with files; all of them while the file lookup is still loading (`files` null). */
 export function usablePhotoIds(
   stored: StoredMeal,
@@ -58,8 +56,6 @@ export interface MealExportPlan {
   readonly items: MealPhotoExportItem[];
   /** Photos of the chosen meals already known to have no files; they are left out. */
   readonly missing: number;
-  /** Usable photos past the limit of one export; the person is told about them. */
-  readonly overLimit: number;
 }
 
 export function planMealExport(
@@ -68,7 +64,6 @@ export function planMealExport(
   const items: MealPhotoExportItem[] = [];
   const used = new Map<string, number>();
   let missing = 0;
-  let overLimit = 0;
   const ordered = [...choices].sort((a, b) => byMealTime(a.stored, b.stored));
   for (const { stored, photoIds } of ordered) {
     missing += stored.photos.length - photoIds.length;
@@ -80,15 +75,11 @@ export function planMealExport(
         missing++;
         continue;
       }
-      if (items.length === MEAL_EXPORT_PHOTO_LIMIT) {
-        overLimit++;
-        continue;
-      }
       base ??= mealExportFileBase(stored.meal);
       const index = (used.get(base) ?? 0) + 1;
       used.set(base, index);
       items.push({ ...request, name: `${base}-${index}.jpg` });
     }
   }
-  return { items, missing, overLimit };
+  return { items, missing };
 }

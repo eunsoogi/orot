@@ -45,11 +45,12 @@ struct MealPhotoImporter {
     /// previous one is stored and released, so memory does not grow with the number of photos.
     /// An original that cannot be read or stored becomes a failure in its place and the others
     /// continue. When the owner is gone nothing more is loaded, the new files are removed, and
-    /// the request ends without photos.
+    /// the request ends without photos. `onProgress` gets how many originals are done, from 0.
     func importEach(
         _ originals: [MealPhotoOriginalLoader],
         on queue: DispatchQueue,
         isCurrent: @escaping () -> Bool,
+        onProgress: @escaping (Int) -> Void = { _ in },
         completion: @escaping ([[String: Any]]) -> Void,
     ) {
         var results: [[String: Any]] = []
@@ -59,6 +60,7 @@ struct MealPhotoImporter {
                 completion([])
                 return
             }
+            onProgress(results.count)
             guard results.count < originals.count else {
                 completion(results)
                 return

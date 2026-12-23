@@ -1,6 +1,5 @@
 import type { StoredMeal } from '@orot/storage';
 import {
-  MEAL_EXPORT_PHOTO_LIMIT,
   mealExportChoice,
   mealExportFileBase,
   planMealExport,
@@ -8,7 +7,7 @@ import {
 } from '../mealPhotoExport';
 import { mealPhotoStampRequest } from '../mealPhotoStamps';
 
-/** SPEC 4.2-4.4: names, order and the 20-photo limit. Synthetic meals only. */
+/** SPEC 4.2-4.4: names and order. Synthetic meals only. */
 function meal(id: string, occurredAt: string, photos: number, offset = 540) {
   return {
     meal: { id, occurredAt, utcOffsetMinutes: offset },
@@ -62,7 +61,7 @@ test('meals go in time order, photos in their order, and the same minute keeps c
   expect(plan.missing).toBe(0);
 });
 
-test('photos without files are left out and counted; the plan stops at 20', () => {
+test('photos without files are left out and counted; no number limits the plan', () => {
   const stored = meal('a', '2026-12-07T00:10:00.000Z', 3);
   const files = { 'a-p0': {}, 'a-p2': {} } as never;
   expect(usablePhotoIds(stored, files)).toEqual(['a-p0', 'a-p2']);
@@ -75,22 +74,13 @@ test('photos without files are left out and counted; the plan stops at 20', () =
   expect(partial.missing).toBe(1);
 
   const many = [0, 1, 2].map(hour =>
-    meal(`m${hour}`, `2026-12-07T0${hour}:00:00.000Z`, 8),
+    meal(`m${hour}`, `2026-12-07T0${hour}:00:00.000Z`, 30),
   );
-  const capped = planMealExport(many.map(all));
-  expect(capped.items).toHaveLength(MEAL_EXPORT_PHOTO_LIMIT);
-  expect(capped.items.at(-1)?.id).toBe('m2-p3');
-  expect(capped.overLimit).toBe(4);
-  const large = planMealExport([
-    all(meal('l', '2026-12-07T00:10:00.000Z', 100)),
-  ]);
-  expect(large.items.map(item => item.id)).toEqual(
-    Array.from(
-      { length: MEAL_EXPORT_PHOTO_LIMIT },
-      (_, index) => `l-p${index}`,
-    ),
+  const { items } = planMealExport([many[2]!, many[0]!, many[1]!].map(all));
+  expect(items.map(item => item.id)).toEqual(
+    many.flatMap(({ photos }) => photos.map(photo => photo.id)),
   );
-  expect(large.overLimit).toBe(80);
+  expect(new Set(items.map(item => item.name)).size).toBe(90);
 });
 
 test('modified meal time and its saved offset drive export, not capture provenance', () => {
@@ -128,6 +118,5 @@ test('modified meal time and its saved offset drive export, not capture provenan
   ).toEqual({
     items: [],
     missing: 1,
-    overLimit: 0,
   });
 });

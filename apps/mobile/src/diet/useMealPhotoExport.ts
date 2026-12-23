@@ -10,6 +10,7 @@ import { acknowledgeMealExport } from './dietExportAcknowledgement';
 import type { DietNoticeContent } from './DietNotice';
 import { planMealExport, type MealExportChoice } from './mealPhotoExport';
 import { mealPhotoNative, type MealPhotoExportItem } from './mealPhotoNative';
+import { ensureStampedInBatches } from './mealPhotoStamps';
 
 /** How long preparing may take before the progress banner appears (DESIGN_SPEC 6.1). */
 export const MEAL_EXPORT_PROGRESS_DELAY_MS = 1000;
@@ -97,7 +98,10 @@ export function useMealPhotoExport(
         () => mounted.current && setPreparing(true),
         MEAL_EXPORT_PROGRESS_DELAY_MS,
       );
-      await prepareStampedCopies(plan.items);
+      await prepareStampedCopies(
+        plan.items,
+        () => !interrupted.current && isAdmitted(),
+      );
       if (interrupted.current || !isAdmitted()) return 'cancelled';
       // The sheet resolves only when it closes, so the banner ends here while busy stays.
       clearTimeout(timer);
@@ -109,17 +113,8 @@ export function useMealPhotoExport(
       );
       if (interrupted.current || !isAdmitted()) return 'cancelled';
       const missing = plan.missing + result.missing;
-      const left = [
-        plan.overLimit > 0
-          ? t('diet.export.firstExported', {
-              count: plan.items.length + plan.overLimit,
-              limit: plan.items.length,
-            })
-          : null,
-        missing > 0 ? t('diet.export.partlyMissing', { count: missing }) : null,
-      ].filter(Boolean);
-      if (left.length && result.status === 'completed')
-        show({ message: left.join('\n') });
+      if (missing > 0 && result.status === 'completed')
+        show({ message: t('diet.export.partlyMissing', { count: missing }) });
       if (result.status === 'completed' && mounted.current && isAdmitted())
         onCompleted?.();
       return result.status;
@@ -169,9 +164,12 @@ export function useMealPhotoExport(
  */
 async function prepareStampedCopies(
   items: readonly MealPhotoExportItem[],
+  current: () => boolean,
 ): Promise<void> {
-  const stamps = await mealPhotoNative().ensureStampedPhotos(
+  const stamps = await ensureStampedInBatches(
+    mealPhotoNative(),
     items.map(({ id, text, key }) => ({ id, text, key })),
+    current,
   );
   for (const stamp of Object.values(stamps))
     if (stamp.status === 'failed')

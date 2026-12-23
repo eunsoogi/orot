@@ -1,5 +1,4 @@
 import { t } from '../i18n';
-import { MEAL_EXPORT_PHOTO_LIMIT } from './mealPhotoExport';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 
 /** List export on the Duo rail: entering selection, or running and leaving it. */
@@ -57,12 +56,7 @@ export function homeExportActions(
     {
       id: 'diet-export-execute',
       label: t('diet.export.title'),
-      accessibilityLabel: t(
-        photos > MEAL_EXPORT_PHOTO_LIMIT
-          ? 'diet.export.executeFirstLabel'
-          : 'diet.export.executeLabel',
-        { meals, photos, limit: MEAL_EXPORT_PHOTO_LIMIT },
-      ),
+      accessibilityLabel: t('diet.export.executeLabel', { meals, photos }),
       accessibilityHint: t('diet.export.executeHint'),
       testID: 'diet-export-execute',
       systemImageName: 'square.and.arrow.up',

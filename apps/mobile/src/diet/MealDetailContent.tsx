@@ -73,6 +73,7 @@ export function MealDetailContent({
   return (
     <>
       <MealDetailNoticeSlot
+        adding={add.busy}
         detailNotice={detail.error}
         exportNotice={exporter.notice}
         onOpenMeal={onOpenOtherMeal}
