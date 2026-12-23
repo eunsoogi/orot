@@ -107,10 +107,7 @@ export function conversationExternalEvidence(input: {
   // The separate generated-report feature still uses its private preflight port.
   // Conversation transports receive only the uniform declared capabilities.
   return {
-    tools:
-      observer?.protectedLocalInput || observer?.memoryCommand
-        ? []
-        : external.tools,
+    tools: observer?.memoryCommand ? [] : external.tools,
     snapshot: external.snapshot,
     validates: external.validates,
     usesPublicWeb: external.usesPublicWeb,

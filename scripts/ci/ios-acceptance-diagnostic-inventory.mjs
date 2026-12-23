@@ -8,6 +8,10 @@ export const compactLiveVoiceSpeechDiagnostic =
 
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
+  // Direct HealthKit selectors require an explicitly allocated empty medication catalog.
+  'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationDoseChangesPreserveCursor',
+  'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationSnapshotCompletes',
+  'OrotIntegrationTests/NativeMedicationQueryTests/testEmptyNativeMedicationScopeStillRejectsInvalidInnerAnchor',
   // Select the Debug HealthKit fixture explicitly on a clean owned Simulator.
   'OrotUITests/HealthImportUITests/testOverviewWorkoutBusyFailureSurvivesForegroundUntilExplicitRetry',
   // This fresh-install probe reads protected Apple pages without configuring a model.
