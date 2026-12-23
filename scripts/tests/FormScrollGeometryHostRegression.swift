@@ -110,6 +110,54 @@ enum FormScrollGeometryHostRegression {
         expect(!FormScrollGeometry.containsNavigationControl(.zero, in: backdrop), "zero control frame is rejected")
         expect(!FormScrollGeometry.containsNavigationControl(overviewTab, in: .zero), "zero backdrop frame is rejected")
         verifyFloatingIdentity()
+        verifyDetachedNavigation()
+        verifyPreparedQuestionReveal()
+    }
+
+    /// The compact tab bar floats inside the safe area, so none of its edges meets the scroll viewport.
+    private static func verifyDetachedNavigation() {
+        for origin in [CGPoint.zero, CGPoint(x: 11, y: 23)] {
+            func moved(_ rect: CGRect) -> CGRect {
+                rect.offsetBy(dx: origin.x, dy: origin.y)
+            }
+            func viewport(_ size: CGSize, top: CGFloat, navigation: CGRect) -> CGRect? {
+                let app = moved(CGRect(origin: .zero, size: size))
+                let scroll = moved(CGRect(x: 0, y: top, width: size.width, height: size.height - top))
+                return OverviewMetricScrollGeometry.unobscuredViewport(application: app, window: app, route: scroll, scroll: scroll, navigationOcclusion: moved(navigation))
+            }
+            let portrait = CGSize(width: 402, height: 874)
+            let landscape = CGSize(width: 874, height: 402)
+            expect(viewport(portrait, top: 62, navigation: CGRect(x: 116, y: 798, width: 170, height: 52)) == moved(CGRect(x: 0, y: 62, width: 402, height: 736)), "observed floating tab bar trims only the band below its top (origin=\(origin))")
+            expect(viewport(portrait, top: 62, navigation: CGRect(x: 116, y: 80, width: 170, height: 52)) == moved(CGRect(x: 0, y: 132, width: 402, height: 742)), "floating top bar trims only the band above its bottom (origin=\(origin))")
+            expect(viewport(landscape, top: 0, navigation: CGRect(x: 806, y: 116, width: 48, height: 170)) == moved(CGRect(x: 0, y: 0, width: 806, height: 402)), "floating trailing rail trims only its own lane (origin=\(origin))")
+            expect(viewport(landscape, top: 0, navigation: CGRect(x: 20, y: 116, width: 48, height: 170)) == moved(CGRect(x: 68, y: 0, width: 806, height: 402)), "floating leading rail trims only its own lane (origin=\(origin))")
+            // An overlay away from every edge leaves no single usable rectangle and stays rejected.
+            expect(viewport(portrait, top: 62, navigation: CGRect(x: 116, y: 440, width: 170, height: 52)) == nil, "central bar is rejected (origin=\(origin))")
+            expect(viewport(landscape, top: 0, navigation: CGRect(x: 400, y: 116, width: 48, height: 170)) == nil, "central rail is rejected (origin=\(origin))")
+            expect(viewport(portrait, top: 62, navigation: CGRect(x: 180, y: 806, width: 44, height: 44)) == nil, "square overlay has no navigation axis (origin=\(origin))")
+            expect(viewport(portrait, top: 62, navigation: CGRect(x: 0, y: 784, width: 402, height: 90)) == moved(CGRect(x: 0, y: 62, width: 402, height: 722)), "edge-aligned bar keeps its existing boundary (origin=\(origin))")
+        }
+    }
+
+    /// At the largest text size the prepare action starts below the composer field, and the content can scroll 378 points.
+    private static func verifyPreparedQuestionReveal() {
+        let app = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let history = CGRect(x: 0, y: 62, width: 402, height: 812)
+        let composer = CGRect(x: 0, y: 536, width: 402, height: 338)
+        var target = CGRect(x: 20, y: 669.3, width: 362, height: 181.3)
+        let usable = FormScrollGeometry.unobstructedScrollFrame(history, target: target, controls: [composer])
+        guard let geometry = FormScrollGeometry(application: app, scroll: usable, keyboard: nil) else { fatalError("expected valid history geometry") }
+        var remainingScroll: CGFloat = 378
+        var drags = 0
+        while !geometry.contains(target), drags < 16 {
+            guard let drag = geometry.gesture(target: target, towardTop: false, horizontalPosition: 0.03) else { fatalError("expected history gesture") }
+            expect(max(drag.start.dy, drag.end.dy) < composer.minY, "history drag \(drags + 1) stays off the composer's own scrollable input")
+            let distance = min(drag.start.dy - drag.end.dy - 10, remainingScroll)
+            target.origin.y -= distance
+            remainingScroll -= distance
+            drags += 1
+        }
+        expect(geometry.contains(target) && drags <= 3, "prepare action clears the composer within its real scroll range (drags=\(drags))")
     }
 
     /// Frames observed on a 402 x 874 point screen after Overview scrolled its heart panel above the composer.
