@@ -23,6 +23,9 @@ export function loadCompileInputs(root = ROOT) {
   return loadInputs(root);
 }
 
+// One process selects for one checkout, so its inputs are derived once.
+let rootInputs;
+
 /** Pull requests compile only for native inputs; main, manual and unknown comparisons always compile. */
 export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
   if (eventName === 'push' || eventName === 'workflow_dispatch') {
@@ -39,7 +42,7 @@ export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
   if (paths.some((path) => !path)) return { compile: true, reason: 'invalid-path', paths: [] };
   let compileInputs;
   try {
-    compileInputs = inputs ?? loadCompileInputs();
+    compileInputs = inputs ?? (rootInputs ??= loadCompileInputs());
   } catch {
     return { compile: true, reason: 'compile-inputs-unavailable', paths };
   }
