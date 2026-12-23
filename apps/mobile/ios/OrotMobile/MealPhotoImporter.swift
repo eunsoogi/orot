@@ -18,8 +18,19 @@ struct MealPhotoImporter {
 
     let store: MealPhotoFileStore
     var makeIdentifier: () -> String = { UUID().uuidString.lowercased() }
+    var lockWait: MealPhotoLockWait = .device
 
+    /// A device lock never leaves a photo out: a store that it broke is repeated after the unlock.
     func importOriginal(_ original: Data) -> [String: Any] {
+        lockWait.run {
+            importOnce(original)
+        } isBroken: { result in
+            let reason = (result["reason"] as? String).flatMap(Reason.init(rawValue:))
+            return reason == .protectionUnavailable || reason == .failed
+        }
+    }
+
+    private func importOnce(_ original: Data) -> [String: Any] {
         do {
             let processed = try MealPhotoProcessor.process(original)
             let id = makeIdentifier()
