@@ -2,6 +2,11 @@
 #import <RNScreens/RNSScreenStack.h>
 #import <XCTest/XCTest.h>
 
+// The mounting call Fabric makes; its own header needs C++.
+@interface RNSScreenStackView (ResizeTesting)
+- (void)mountChildComponentView:(UIView *)childComponentView index:(NSInteger)index;
+@end
+
 // A keyboard animation resizes the navigation stack through fractional heights.
 @interface NavigationStackResizeIntegrationTests : XCTestCase
 @end
@@ -26,15 +31,12 @@
     CGFloat shortened = 546;
     RNSScreenStackView *stack =
         [[RNSScreenStackView alloc] initWithFrame:CGRectMake(0, 0, 402, full)];
+    UIView *screen =
+        [[NSClassFromString(@"RNSScreenView") alloc] initWithFrame:CGRectMake(0, 0, 402, full)];
+    [stack mountChildComponentView:screen index:0];
     [window.rootViewController.view addSubview:stack];
     [stack layoutIfNeeded];
-    UINavigationController *controller = nil;
-    for (UIViewController *child in window.rootViewController.childViewControllers) {
-        if ([child isKindOfClass:UINavigationController.class])
-            controller = (UINavigationController *)child;
-    }
-    UIView *screen = controller.topViewController.view;
-    XCTAssertNotNil(screen.window);
+    XCTAssertTrue(screen.window == window && [screen isDescendantOfView:stack]);
 
     // Uneven step counts match dropped frames; without whole-pixel sizes the error grows with each pass.
     for (NSInteger steps = 7; steps <= 23; steps += 1) {
