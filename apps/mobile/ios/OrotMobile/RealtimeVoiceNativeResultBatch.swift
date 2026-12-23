@@ -162,23 +162,22 @@ extension LiveResponsesAdmission {
     /// Sent for every call of a response that asked for several. It carries no record and
     /// lets the model ask again, one tool at a time, with each tool's usual checks.
     static let notRun = #"{"reason":"one_call_at_a_time","status":"not_run"}"#
-    /// Sent for a call that someone spoke over, muted or replaced before the app was asked.
-    static let interrupted = #"{"reason":"interrupted","status":"not_run"}"#
 
     /// The service rejects a continuation while any call lacks an output, so answer them
     /// all in one ordered batch. The receipt then reopens the call for its next request.
     /// Without a continuation the answers only close calls of a question that was left.
-    func queueNotRun(_ requests: [Request], answer: String, continuation: String?, current: @escaping () -> Bool,
-                     send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> Bool
+    func queueAnswers(_ answers: [(request: Request, text: String)], continuation: String?, current: @escaping () -> Bool,
+                      send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> Bool
     {
-        guard let send, let serialV3, let first = requests.first, Thread.isMainThread else { return false }
+        guard let send, let serialV3, let first = answers.first?.request, Thread.isMainThread else { return false }
         return MainActor.assumeIsolated {
             // No grant is consulted: nothing was read, and `current` still pins the exact call.
             let recipient = LiveNativeResultBatch.Recipient(provider: "", model: backendModel, accountEpoch: "", grantGeneration: "")
             let owner = LiveNativeResultBatch.Owner(call: first.owner.callID, session: first.owner.sessionID, epoch: first.owner.epoch,
                                                     delegation: first.delegationID, response: first.responseID, recipient: recipient)
-            let outputs = requests.map {
-                LiveNativeResultBatch.Proof(owner: owner, function: $0.functionID, text: answer, kind: .aggregate,
+            let requests = answers.map(\.request)
+            let outputs = answers.map {
+                LiveNativeResultBatch.Proof(owner: owner, function: $0.request.functionID, text: $0.text, kind: .aggregate,
                                             sourceCurrent: { _, _, _ in true }, release: {})
             }
             guard let batch = LiveNativeResultBatch(owner: owner, functions: requests.map(\.functionID), outputs: outputs, continuation: continuation, answersOnly: continuation == nil,

@@ -98,7 +98,7 @@ final class HostVoiceCall {
     private let audio = HostVoiceAudio()
     private let pins = LiveCommonV3SourcePins()
     private(set) var call: RealtimeVoiceCall!
-    private var transport: LiveCanonicalContextV3Transport!
+    private(set) var transport: LiveCanonicalContextV3Transport!
     private(set) var requested: [[String: String]] = []
     private(set) var emitted: [String] = []
     private(set) var endings: [String] = []

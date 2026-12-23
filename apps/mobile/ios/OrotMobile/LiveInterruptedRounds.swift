@@ -4,7 +4,8 @@ import Foundation
 /// that one request and keep the call:
 ///
 /// - Nothing reached the app yet: each call is answered as not run, and never runs later.
-/// - The app is working, or its result has not left: the request is cancelled and sends nothing.
+/// - The app is working, or its result has not left: the request is cancelled, its result stays on
+///   the phone and one short answer says what happened.
 /// - A first frame has left: it cannot be taken back, so the rest goes out exactly once and the
 ///   next question waits for that receipt.
 struct LiveInterruptedRounds {
@@ -17,6 +18,8 @@ struct LiveInterruptedRounds {
         var launched = false
         /// Not-run answers and their continuation are queued; they hold no record.
         var answering = false
+        /// Frames of this round that wait until an interrupted save is answered.
+        var afterSaves: (() -> Void)?
         var ticket: LiveNativeResultDispatchAuthority.Ticket?
     }
 
@@ -28,7 +31,7 @@ struct LiveInterruptedRounds {
     var retiredBySpeech: LiveNativeToolRegistry.ReceiptScope?
     /// Questions that no longer run tools, including those opened while muted.
     var setAside = Set<String>()
-    var owed: [Request] = []
+    var owed: [Owed] = []
     var held: [(event: [String: Any], replay: () -> Void)] = []
     var hold: UUID?
     /// Mute arrived after a first frame had left; its receipt ends the round.
@@ -44,7 +47,7 @@ struct LiveInterruptedRounds {
 
 extension LiveResponsesToolBridge {
     /// A proof batch keeps its own stricter rules, and the legacy port has no serial receipt.
-    private var settlesInterruptions: Bool {
+    var settlesInterruptions: Bool {
         indexed == nil && admission.serialV3 != nil
     }
 
@@ -70,7 +73,9 @@ extension LiveResponsesToolBridge {
         guard settlesInterruptions, !interruptions.round.launched else {
             guard let delegation, cancelLaunched() else { retire(); return }
             interruptions.retiredBySpeech = (delegation.id, delegation.response)
+            let cancelled = pending
             closeRound()
+            owe(cancelled, launched: true)
             return
         }
         interruptions.round.withdrawn = true
@@ -88,7 +93,7 @@ extension LiveResponsesToolBridge {
             guard interruptions.continued != delegation?.id else { setRoundAside(); return }
             interruptions.continued = delegation?.id
         }
-        let answer = pending.count > 1 ? LiveResponsesAdmission.notRun : LiveResponsesAdmission.interrupted
+        let answer = pending.count > 1 ? LiveResponsesAdmission.notRun : LiveInterruptedOutcome.notRun.answer
         runBatch(pending.map { ($0, answer) }, current: current, send: send)
     }
 
@@ -116,7 +121,8 @@ extension LiveResponsesToolBridge {
     /// If its request cannot be cancelled, the serial ledger refuses the new question.
     func makeWay(for id: String) {
         guard settlesInterruptions, let delegation, delegation.id != id, admission.serialV3?.stale(id) != true, !isFinished else { return }
-        _ = leaveRound()
+        guard cancelIfLaunched() else { return }
+        setRoundAside()
     }
 
     /// The only receipt that opens the next round: the continuation left after every answer.
@@ -142,7 +148,10 @@ extension LiveResponsesToolBridge {
         if isWriting {
             interruptions.endsAtReceipt = true
         } else if delegation != nil {
-            guard leaveRound() else { return false }
+            // Cancel while the request is still owned; its answer then waits for the end of the mute.
+            guard cancelIfLaunched() else { return false }
+            isSuspendedForMute = true
+            setRoundAside()
         }
         isSuspendedForMute = true
         if let owner {
@@ -195,26 +204,22 @@ extension LiveResponsesToolBridge {
         return id
     }
 
-    /// Cancel what the app was asked to do, while nothing of it has left. The app may have acted
-    /// already, so no answer claims either outcome.
+    /// Cancel what the app was asked to do, while nothing of it has left.
     private func cancelLaunched() -> Bool {
         pending.first.map { admission.supersedeUnsentRound?($0) == true } == true
     }
 
-    private func leaveRound() -> Bool {
-        if !isFinished, interruptions.round.launched || !settlesInterruptions {
-            guard cancelLaunched() else { return false }
-        }
-        setRoundAside()
-        return true
+    private func cancelIfLaunched() -> Bool {
+        guard !isFinished, interruptions.round.launched || !settlesInterruptions else { return true }
+        return cancelLaunched()
     }
 
     private func setRoundAside() {
         guard let delegation else { return }
-        let unanswered = isFinished || interruptions.round.launched ? [] : pending
+        let unanswered = isFinished ? [] : pending, launched = interruptions.round.launched
         interruptions.setAside.insert(delegation.id)
         closeRound()
-        owe(unanswered)
+        owe(unanswered, launched: launched)
     }
 
     private func closeRound() {
@@ -222,26 +227,5 @@ extension LiveResponsesToolBridge {
         attribution?.retire()
         resetRound()
         emptyTerminal = true
-    }
-
-    private func owe(_ requests: [LiveInterruptedRounds.Request]) {
-        interruptions.owed += requests
-        guard interruptions.owed.count <= LiveInterruptedRounds.owedLimit else { retire(); return }
-        sendOwedAnswers()
-    }
-
-    /// Answers alone start no response. They may queue beside a result, which keeps its own checks.
-    private func sendOwedAnswers() {
-        guard !isSuspendedForMute, !retired else { return }
-        while !interruptions.owed.isEmpty {
-            let next = Array(interruptions.owed.prefix(8))
-            interruptions.owed.removeFirst(next.count)
-            let current = { [weak self] in
-                guard let self else { return false }
-                return !retired && admission.backendAllowed()
-            }
-            guard admission.queueNotRun(next, answer: LiveResponsesAdmission.interrupted, continuation: nil,
-                                        current: current, send: sendBatch) else { retire(); return }
-        }
     }
 }

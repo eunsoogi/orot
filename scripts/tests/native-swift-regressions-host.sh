@@ -183,7 +183,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$orot_host_root/LiveVoiceSocketFrameHost.swift" "$orot_host_root/LiveVoiceBridgeHost.swift")
 live_call_sources=()
 for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonToolCatalog LiveCommonV3SourcePins LiveContinuationAudioAttribution \
-  LiveConversationToolsSettingsWitness LiveInterruptedRounds LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
+  LiveConversationToolsSettingsWitness LiveInterruptedAnswers LiveInterruptedRounds LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
   RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallStop \
   RealtimeVoiceCallTools RealtimeVoiceCanonicalHealthAdmission RealtimeVoiceCanonicalHealthMailbox RealtimeVoiceConnectingCue \
   RealtimeVoiceNativeResultBatch RealtimeVoiceResultDispatchAuthority RealtimeVoiceSocket RealtimeVoiceToolLease VoiceSystemCallLifecycle \

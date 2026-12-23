@@ -183,7 +183,7 @@ import XCTest
             socket.open(model: "gpt-live-1.1", key: "synthetic")
             XCTAssertNotNil(transport.acknowledge(owner))
             socket.received = { [weak self] in self?.submit($0) }
-            bridge = LiveResponsesToolBridge(admission: admission, registry: registry) { [weak socket] in
+            bridge = LiveResponsesToolBridge(admission: admission, registry: registry, sendBatch: { [weak socket] in socket?.sendTicketedToolBatch($0) == true }) { [weak socket] in
                 if socket?.discardManagedToolFrames() == true {
                     socket?.close()
                 }

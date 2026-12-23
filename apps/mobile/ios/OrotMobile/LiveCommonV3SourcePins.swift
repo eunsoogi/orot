@@ -115,6 +115,7 @@ struct LiveV3SerialTransitions {
     let rememberFunction: (String) -> Bool
     let acknowledgeBatch: ([LiveResponsesAdmission.Request]) -> Void
     let receipt: LiveSerialReceipt
+    let interruptedSaves: LiveInterruptedSaves
 }
 
 @MainActor

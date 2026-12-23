@@ -21,9 +21,10 @@ final class LiveCanonicalContextV3Transport {
     private let sourceTicketCurrent: (Request, String) -> Bool
     private let authority = LiveNativeResultDispatchAuthority()
     private var acknowledged: Owner?
-    private var pending: (request: Request, ticket: Ticket)?
+    private(set) var pending: (request: Request, ticket: Ticket)?
     private var used = false, settling = false
     private let receipt = LiveSerialReceipt()
+    let interruptedSaves = LiveInterruptedSaves()
     private var bridgeDelivery: ((String?) -> Void)?
     private weak var bridgePins: LiveCommonV3SourcePins?
     private var retired = false
@@ -176,6 +177,7 @@ final class LiveCanonicalContextV3Transport {
             },
             supersedeUnsentRound: { [weak self] request in
                 guard let self, let challenge = pending?.ticket.challenge, supersedeUnsentRound(request) else { return false }
+                interruptedSaves.cancel(request, challenge: challenge)
                 emit("VoiceRealtimeCommonToolCancelled", ["callId": call, "challengeId": challenge])
                 return true
             },
@@ -194,7 +196,7 @@ final class LiveCanonicalContextV3Transport {
                     guard let self, pending == nil, !receipt.isConfirmed, !requests.isEmpty, requests.allSatisfy(isCurrentRequest) else { return }
                     receipt.isConfirmed = true
                 },
-                receipt: receipt,
+                receipt: receipt, interruptedSaves: interruptedSaves,
             ),
             commonCatalog: catalog,
         )
@@ -234,9 +236,7 @@ final class LiveCanonicalContextV3Transport {
 
     private func advance(empty: Bool) -> Bool {
         guard canAdvance(empty: empty) else { return false }
-        pending = nil
-        used = false
-        settling = false
+        pending = nil; used = false; settling = false
         receipt.isConfirmed = false
         return true
     }

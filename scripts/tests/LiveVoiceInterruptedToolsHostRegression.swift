@@ -65,6 +65,13 @@ struct LiveVoiceInterruptedToolsHostRegression {
             voice.ask("d2", response: "q1")
         }
 
+        /// The app gives up a cancelled save that it had not stored.
+        func abandonSave() {
+            if calls == .save {
+                voice.report("not_saved", call: "f1")
+            }
+        }
+
         /// The interrupting question asks for its own tool and gets the result.
         func finishNextQuestion() -> Bool {
             voice.toolCall("d2", "k1")
@@ -76,7 +83,7 @@ struct LiveVoiceInterruptedToolsHostRegression {
     struct Order {
         let name: String
         var calls = Calls.allCases
-        /// The app was already working, so its cancelled call gets no answer.
+        /// The app was already working, so its cancelled call did reach it.
         var cancelsApp = false
         /// Returns whether the question that interrupts, if there is one, got its tool result.
         let run: @MainActor (Round) -> Bool
@@ -136,13 +143,13 @@ struct LiveVoiceInterruptedToolsHostRegression {
             $0.answer(confirmed: $0.calls.names.count); $0.voice.mute(); $0.release(); $0.voice.unmute(); return true
         },
         Order(name: "speech while the app works", calls: single, cancelsApp: true) {
-            $0.send(); $0.complete(); $0.voice.speak(); return true
+            $0.send(); $0.complete(); $0.voice.speak(); $0.abandonSave(); return true
         },
         Order(name: "mute while the app works", calls: single, cancelsApp: true) {
-            $0.send(); $0.complete(); $0.voice.mute(); $0.voice.unmute(); return true
+            $0.send(); $0.complete(); $0.voice.mute(); $0.abandonSave(); $0.voice.unmute(); return true
         },
         Order(name: "next question without a transcript while the app works", calls: single, cancelsApp: true) {
-            $0.send(); $0.complete(); $0.nextQuestion(); return $0.finishNextQuestion()
+            $0.send(); $0.complete(); $0.nextQuestion(); $0.abandonSave(); return $0.finishNextQuestion()
         },
         Order(name: "question opened while muted continues during the next question", calls: [.none]) {
             $0.complete(); $0.voice.mute(); $0.nextQuestion(); $0.voice.unmute()
@@ -175,10 +182,11 @@ struct LiveVoiceInterruptedToolsHostRegression {
         let once = Set(ran).count == ran.count && Set(sent).count == sent.count
         // The service needs an output for each finished call before `response.create`.
         let open = calls.names.indices.map { "f\($0 + 1)" }.filter { !sent.contains($0) }
-        let answeredAll = open.isEmpty != (order.cancelsApp && !calls.names.isEmpty)
-        // An answer that says "not run" is only true of a call that never reached the app.
-        let honest = voice.toolFrames.allSatisfy { frame in !frame.contains("not_run") || !ran.contains { frame.hasPrefix($0 + ":") } }
-        let kept = connected && interrupted && next && once && answeredAll && honest
+        // "Not run" is only true of a call that never reached the app or was cancelled there.
+        let honest = voice.toolFrames.allSatisfy { frame in
+            !frame.contains("not_run") || order.cancelsApp || !ran.contains { frame.hasPrefix($0 + ":") }
+        }
+        let kept = connected && interrupted && next && once && open.isEmpty && honest
         print("  \(kept ? "KEPT" : "ENDED") connected=\(connected) interrupting=\(interrupted) next=\(next) app=\(ran) sent=\(voice.toolFrames.map(short)) once=\(once) honest=\(honest) unanswered=\(open) endings=\(voice.endings)")
         voice.stop()
         return kept
@@ -201,6 +209,7 @@ struct LiveVoiceInterruptedToolsHostRegression {
         }
         print("live voice interrupted tools: \(total - failed) of \(total) orders keep the call and its tools")
         failed += LiveVoiceInterruptionSafeguards.failures()
+        failed += LiveVoiceInterruptedAnswers.failures()
         exit(failed == 0 ? 0 : 1)
     }
 }

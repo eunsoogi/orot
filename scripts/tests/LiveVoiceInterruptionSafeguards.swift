@@ -68,10 +68,11 @@ enum LiveVoiceInterruptionSafeguards {
             interrupt(voice)
             voice.wire.releaseWrites()
             HostVoiceWire.drain()
-            expect(voice.toolFrames.isEmpty, "the cancelled result never leaves", voice)
             if voice.call.paused {
+                expect(voice.toolFrames.isEmpty, "nothing leaves during the mute", voice)
                 voice.unmute()
             }
+            expect(voice.toolFrames == ["f1: " + interrupted], "a short status replaces the cancelled result", voice)
             expectNext(voice)
         }
     }
@@ -151,6 +152,7 @@ enum LiveVoiceInterruptionSafeguards {
             voice.ask("t\(index)", response: "tr\(index)")
             voice.toolCall("t\(index)", "tool\(index)", name, arguments: "{}")
             voice.complete("t\(index)", response: "tr\(index)")
+            voice.report("not_saved", call: "tool\(index)")
         }
         expect(names.count == 19 && voice.requested.map { $0["name"] ?? "" } == names, "each tool runs once for its own question", voice)
         expectNext(voice)

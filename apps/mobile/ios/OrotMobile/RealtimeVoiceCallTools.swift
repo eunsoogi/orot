@@ -37,6 +37,7 @@ final class LiveResponsesToolBridge {
         self.admission = admission; self.registry = registry; self.attribution = attribution; self.sendBatch = sendBatch; self.discard = discard
         indexed = admission.serialV3 != nil && admission.canQueueProofBatch && sendBatch != nil ? .init() : nil
         admission.serialV3?.receipt.observe = { [weak self] in self?.receiptConfirmed() }
+        admission.serialV3?.interruptedSaves.observe = { [weak self] in self?.settleOwed($0, $1) }
     }
 
     func ownsCompleted(_ request: Request) -> Bool {
@@ -193,6 +194,9 @@ final class LiveResponsesToolBridge {
     {
         guard !retired, current(), admission.backendAllowed() else { retire(); return }
         if results.count == pending.count {
+            if waitsForSaves({ [weak self] in self?.runBatch(results, current: current, send: send) }) {
+                return
+            }
             let expected = pending, expectedCycle = cycle, notRun = answersNotRun
             let permitted = { [weak self] in
                 guard let self, !retired, current(), admission.backendAllowed() else { return false }
@@ -203,7 +207,7 @@ final class LiveResponsesToolBridge {
             attribution?.beginContinuationIfPresent(delegationID: pending.first?.delegationID, continuationID: issuedContinuation)
             if notRun || results.count != 1 {
                 interruptions.round.answering = notRun
-                let queued = notRun ? admission.queueNotRun(expected, answer: results[0].1, continuation: continuation, current: permitted, send: sendBatch) :
+                let queued = notRun ? admission.queueAnswers(results, continuation: continuation, current: permitted, send: sendBatch) :
                     admission.queueProofBatch(results, expected: expected, continuation: issuedContinuation, current: permitted, send: sendBatch)
                 return queued ? () : retire()
             }

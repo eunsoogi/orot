@@ -143,6 +143,9 @@ test.each(['finishes', 'cancels'] as const)(
       await act(async () => settle(outcome === 'finishes'));
       // The words stay saved once, whether or not the call heard about it.
       expect(call.results()).toEqual([saved]);
+      expect(call.reports()).toEqual(
+        outcome === 'cancels' ? [['first', 'saved']] : [],
+      );
       expect(call.writes).toHaveLength(1);
       expect((await call.saved()).map(entry => entry.text)).toEqual([
         statement,

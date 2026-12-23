@@ -63,6 +63,9 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
       (_id: string, _challenge: string, _bytes: string) => true,
     ),
     retireLiveCommonConversationResult: jest.fn(() => true),
+    reportLiveCommonConversationSave: jest.fn(
+      (_id: string, _challenge: string, _status: string) => {},
+    ),
     settleLiveCommonConversationResult: jest.fn(
       async (_id: string, _challenge: string, _approved: string) =>
         settle ? settle() : true,

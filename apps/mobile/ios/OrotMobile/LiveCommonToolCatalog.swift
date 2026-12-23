@@ -92,7 +92,7 @@ struct LiveCommonToolCatalog: Equatable {
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return RealtimeVoiceCanonicalHealthAdmission.validResult(raw)
         }
-        if saves.contains(where: { $0["name"] as? String == name }) {
+        if isSave(name) {
             return validSaveResult(name, raw)
         }
         guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),

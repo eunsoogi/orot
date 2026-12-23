@@ -2,6 +2,7 @@ import { runLiveConversationTurn } from './runLiveConversationTurn';
 import { runLiveSave } from './runLiveSave';
 import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
+import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import type {
   LiveCommonConversationPort,
@@ -130,11 +131,15 @@ export function liveCommonConversationRun(
           ownerCurrent() &&
           port.current();
         let unsaved = false;
+        const reportSave = turn.save && saves.begin(turn.save.call.challengeId);
+        let outcome: LiveSaveOutcome = 'not_saved';
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
             return;
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
+          // From here a failure proves nothing; the save itself says the rest.
+          outcome = 'unknown';
           const result = turn.save
             ? await runLiveSave({
                 graph,
@@ -150,8 +155,8 @@ export function liveCommonConversationRun(
                 confirm,
                 protectedDataAvailable,
               );
-          unsaved =
-            result?.status === 'stored_save' && result.outcome === 'not_saved';
+          if (result?.status === 'stored_save') outcome = result.outcome;
+          unsaved = outcome === 'not_saved';
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||
@@ -189,6 +194,7 @@ export function liveCommonConversationRun(
           return (await prepared.settle(dispatchCurrent)) === true;
         };
         const complete = (delivered: boolean) => {
+          if (!delivered) reportSave?.(outcome);
           if (unsaved && !delivered) reportUnsaved?.();
           turn.nativeRetirement?.removeEventListener('abort', retireOperation);
           if (active !== attachOwner || task !== operation) return;
