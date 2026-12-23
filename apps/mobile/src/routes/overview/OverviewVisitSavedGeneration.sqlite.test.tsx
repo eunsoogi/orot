@@ -60,7 +60,10 @@ test.each([
     const generatedText = '어떤 내용을 다음 진료에서 확인하면 좋을까요?';
     const generatedRationale = '진료 목표를 먼저 확인할 수 있어요.';
     const row = f.prepared.appointment;
-    const { registry, loadSaved, prepare, services } = visitTurnPreparation(f, db);
+    const { registry, loadSaved, prepare, services } = visitTurnPreparation(
+      f,
+      db,
+    );
     const generate = jest.mocked(defaultVisitQuestionRouteOperations.generate);
     const runtime = createAppointmentReminderRuntime(async () =>
       createAppointmentRepository(f.records, db),
