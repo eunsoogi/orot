@@ -136,13 +136,12 @@ function Explanation({
   );
 }
 
-/** A refusal is no error: nothing was tried, and waiting is enough. */
-const refused = { color: appColors.warning };
+const stopped = { color: appColors.danger };
 const statusColors: Partial<Record<LocalDataClearStatus, TextStyle>> = {
-  failed: { color: appColors.danger },
-  recording: refused,
-  voice: refused,
-  backup: refused,
+  failed: stopped,
+  recording: stopped,
+  voice: stopped,
+  backup: stopped,
 };
 
 const styles = StyleSheet.create({

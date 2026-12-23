@@ -41,6 +41,16 @@ export async function finishLocalDataClear(
   if (!unfinished) return false;
   let { files } = unfinished;
   let compacted = !unfinished.compact;
+  let { notices } = unfinished;
+  if (notices.length) {
+    const { cancelClearedNotices } =
+      require('./cancelClearedNotices') as typeof import('./cancelClearedNotices');
+    // Before the files, so a file error cannot keep a reminder.
+    notices = await cancelClearedNotices(
+      notices,
+      files === 'all' ? undefined : database,
+    );
+  }
   if (files === 'all') {
     const { forgetDeviceReceipts } =
       require('./forgetDeviceReceipts') as typeof import('./forgetDeviceReceipts');
@@ -53,7 +63,7 @@ export async function finishLocalDataClear(
   }
   if (!compacted) {
     // Written before the rewrite, which also drops the paths removed here.
-    await writeUnfinishedClear(database, { files, compact: true });
+    await writeUnfinishedClear(database, { files, compact: true, notices });
     try {
       const section = exclusiveDatabaseSection(database);
       await (section ? section(compact) : compact(database));
@@ -62,10 +72,10 @@ export async function finishLocalDataClear(
       // The marker keeps the rewrite for the next start.
     }
   }
-  const left = files.length || !compacted;
+  const left = files.length || notices.length || !compacted;
   await writeUnfinishedClear(
     database,
-    left ? { files, compact: !compacted } : undefined,
+    left ? { files, compact: !compacted, notices } : undefined,
   );
   return Boolean(left);
 }

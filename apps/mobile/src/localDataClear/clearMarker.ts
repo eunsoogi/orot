@@ -12,28 +12,44 @@ export type UnfinishedClear = {
   readonly files: 'all' | readonly string[];
   /** The database file may still hold deleted pages. */
   readonly compact: boolean;
+  /** Notifications that iOS may still show. Only their kind is noted, nothing
+   * that says which visit or conversation it was. */
+  readonly notices: readonly ClearedNotice[];
 };
+
+export type ClearedNotice = 'visit' | 'reply';
+export const clearedNotices: readonly ClearedNotice[] = ['visit', 'reply'];
 
 export const everythingUnfinished: UnfinishedClear = {
   files: 'all',
   compact: true,
+  notices: clearedNotices,
 };
 
 const table = 'healthkit_sync_checkpoints';
 
 function parse(value: unknown): UnfinishedClear {
   try {
-    const { files, compact } = JSON.parse(String(value)) as UnfinishedClear;
+    const { files, compact, notices } = JSON.parse(
+      String(value),
+    ) as UnfinishedClear;
     if (
       files === 'all' ||
       (Array.isArray(files) && files.every(path => typeof path === 'string'))
     )
-      return { files, compact: compact !== false };
+      return {
+        files,
+        compact: compact !== false,
+        // Cancelling once more is harmless; leaving one out is not.
+        notices: Array.isArray(notices)
+          ? clearedNotices.filter(notice => notices.includes(notice))
+          : clearedNotices,
+      };
   } catch {
     // Handled below.
   }
   // An unreadable list must not turn into permission to delete newer files.
-  return { files: [], compact: true };
+  return { files: [], compact: true, notices: clearedNotices };
 }
 
 /** What an earlier clear left behind, in one read by primary key: an ordinary

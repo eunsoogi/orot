@@ -9,6 +9,7 @@ import {
 } from '../../calendar/calendarImportSwitch';
 import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 import { secureDatabaseOpenFixture } from '../../storage/testSupport/secureDatabaseOpenFixture';
+import { installNotificationDevice } from '../testSupport/notificationDevice';
 import {
   everythingUnfinished,
   readUnfinishedClear,
@@ -65,6 +66,8 @@ test('opening the database first finishes a clear that was cut off', () =>
       },
     );
     installRecorder({ removeLocalDataFiles });
+    const { device, uninstall } = installNotificationDevice();
+    device.scheduled = 'synthetic reminder';
     try {
       // While the files cannot be handled, nothing may read or save.
       await expect(storage.openLocalStorage()).rejects.toThrow(
@@ -74,6 +77,7 @@ test('opening the database first finishes a clear that was cut off', () =>
       const opened = await storage.openLocalStorage();
       expect(removeLocalDataFiles).toHaveBeenLastCalledWith(null);
       expect(files.size).toBe(0);
+      expect(device.scheduled).toBeNull();
       expect(statements).toContain('VACUUM');
       expect(isCalendarImportOff()).toBe(true);
       const database = await storage.openLocalAgentMemoryDatabase();
@@ -85,6 +89,7 @@ test('opening the database first finishes a clear that was cut off', () =>
       );
       expect(rows).toEqual([{ n: 0 }]);
     } finally {
+      uninstall();
       for (const { close } of connections)
         await Promise.resolve()
           .then(close)

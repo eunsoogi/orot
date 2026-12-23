@@ -36,7 +36,8 @@ import { withStoredRecordsSeenDateRemoved } from '../storage/storedRecordsSeenDa
 import { closeLocalAgentMemory } from './localAgentMemory';
 
 export type AllLocalDataDeletionResult = {
-  /** `pending`: the records are gone and some files go at the next start.
+  /** `pending`: the records are gone; some files or notifications go at the
+   * next start.
    * `unsettled`: no file could be handled, so nothing may be saved until then. */
   readonly files: 'removed' | 'pending' | 'unsettled';
 };

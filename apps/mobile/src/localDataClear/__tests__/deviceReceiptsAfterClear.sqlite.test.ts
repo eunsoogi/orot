@@ -3,7 +3,6 @@ import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import type { SqlDatabase } from '@orot/storage';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
-import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { dailyReportConversationIntentStore } from '../../aiFeatures/integration/dailyReportConversationIntentStore';
 import { dailyReminderIntentStore } from '../../appointmentReminders/dailyReminderIntentStore';
 import { claimDailyReminderPrompt } from '../../appointmentReminders/dailyReminderPromptReceipt';
@@ -12,9 +11,6 @@ import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWit
 import { everythingUnfinished, writeUnfinishedClear } from '../clearMarker';
 import { finishLocalDataClear } from '../finishLocalDataClear';
 import { withSeededLocalData } from '../testSupport/localDataClearFixture';
-
-const installReminders = mockNativeModulePerTest('AppointmentReminderModule');
-const installReplies = mockNativeModulePerTest('ReplyNotificationModule');
 
 const removeFiles = async () => [];
 
@@ -36,30 +32,12 @@ test.each<[string, string, (database: SqlDatabase) => Promise<unknown>]>([
 ])(
   '%s a clear cancels notifications and forgets visit ID and report dates',
   (_, day, clear) =>
-    withSeededLocalData(async ({ database }) => {
+    withSeededLocalData(async ({ database, notifications: device }) => {
       const deliveredAt = `${day}T00:00:00.000Z`;
       const visit = { appointmentId: 'synthetic-visit', leadMinutes: 60 };
-      const device = {
-        scheduled: visit as unknown,
-        selection: visit as unknown,
-        replies: ['synthetic-reply'],
-      };
-      const saveDaily = jest.fn();
-      installReminders({
-        readSelection: async () => device.selection,
-        writeSelection: async (value: unknown) => {
-          device.selection = value;
-        },
-        replace: async (value: unknown) => {
-          device.scheduled = value;
-        },
-        saveDaily,
-      });
-      installReplies({
-        removeAll: async () => {
-          device.replies = [];
-        },
-      });
+      device.scheduled = visit;
+      device.selection = visit;
+      device.replies = ['synthetic-reply'];
       await dailyReportConversationIntentStore.activate({
         kind: 'daily-report',
         entryKey: 'daily-conversation:synthetic',
@@ -96,7 +74,7 @@ test.each<[string, string, (database: SqlDatabase) => Promise<unknown>]>([
       // Both receipts are gone, so the same date can be asked for again.
       expect(await claim()).toBe(true);
       // The daily reminder is a setting, and a sign-in is not the app's data.
-      expect(saveDaily).not.toHaveBeenCalled();
+      expect(device.saveDaily).not.toHaveBeenCalled();
       expect(await getGenericPassword(signIn)).toMatchObject({
         password: 'kept',
       });

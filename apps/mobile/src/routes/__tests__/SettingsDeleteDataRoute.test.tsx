@@ -71,17 +71,17 @@ test.each([
   [
     '녹음 중에는 지울 수 없어요. 녹음을 마친 뒤 다시 시도해 주세요.',
     refused('recording'),
-    { leave: true, again: true, tone: appColors.warning },
+    { leave: true, again: true, tone: appColors.danger },
   ],
   [
     '음성 대화 중에는 지울 수 없어요. 대화를 마친 뒤 다시 시도해 주세요.',
     refused('voice'),
-    { leave: true, again: true, tone: appColors.warning },
+    { leave: true, again: true, tone: appColors.danger },
   ],
   [
     '백업이나 복원이 진행 중이에요. 끝난 뒤 다시 시도해 주세요.',
     refused('backup'),
-    { leave: true, again: true, tone: appColors.warning },
+    { leave: true, again: true, tone: appColors.danger },
   ],
   [
     '모든 데이터를 지웠어요.',

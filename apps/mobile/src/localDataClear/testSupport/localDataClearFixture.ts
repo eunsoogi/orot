@@ -8,6 +8,7 @@ import {
   withReopenableDatabase,
   type ReopenableFixture,
 } from '../../../test-support/withMigratedDatabase';
+import { installNotificationDevice } from './notificationDevice';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
@@ -37,33 +38,48 @@ export function clearedFiles(stuck: readonly string[] = []) {
   return { present, held, remove };
 }
 
-type OpenedApp = ReopenableFixture & { readonly repository: RecordRepository };
+type OpenedApp = ReopenableFixture & {
+  readonly repository: RecordRepository;
+  readonly notifications: ReturnType<
+    typeof installNotificationDevice
+  >['device'];
+};
 
 /** The database as the app opens it, in a real file. Only the guarded
  * connection gets the complete schema, so a test uses it throughout. Import
  * `mocks/conversationExecution` first: part of that schema loads its module. */
 export function withAppDatabase<T>(run: (fixture: OpenedApp) => Promise<T>) {
   return withReopenableDatabase(async raw => {
-    let database = guardedNativeDatabase(raw.database);
-    const repository = createRecordRepository(database);
-    await completeCanonicalLocalStorageSetup(database, repository, () => true);
-    // The last step of the setup, so everything before it is there too.
-    expect(await mainTables(database)).toContainEqual(
-      expect.objectContaining({ name: 'conversation_artifacts' }),
-    );
-    serveLocalDatabase(database);
-    return run({
-      filename: raw.filename,
-      repository,
-      get database() {
-        return database;
-      },
-      disconnect: raw.disconnect,
-      reopen() {
-        raw.reopen();
-        database = guardedNativeDatabase(raw.database);
-      },
-    });
+    const { device, uninstall } = installNotificationDevice();
+    try {
+      let database = guardedNativeDatabase(raw.database);
+      const repository = createRecordRepository(database);
+      await completeCanonicalLocalStorageSetup(
+        database,
+        repository,
+        () => true,
+      );
+      // The last step of the setup, so everything before it is there too.
+      expect(await mainTables(database)).toContainEqual(
+        expect.objectContaining({ name: 'conversation_artifacts' }),
+      );
+      serveLocalDatabase(database);
+      return await run({
+        filename: raw.filename,
+        repository,
+        notifications: device,
+        get database() {
+          return database;
+        },
+        disconnect: raw.disconnect,
+        reopen() {
+          raw.reopen();
+          database = guardedNativeDatabase(raw.database);
+        },
+      });
+    } finally {
+      uninstall();
+    }
   });
 }
 
