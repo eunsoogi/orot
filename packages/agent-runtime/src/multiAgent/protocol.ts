@@ -104,8 +104,7 @@ export function taskResponseSchema<TResult>(
       },
     ],
   } as JsonObject;
-  // Native tools own research turns. Tasks with no available research also generate
-  // only a final result, avoiding an irrelevant union branch in guided generation.
+  // Native tools or unavailable research need only the final result schema.
   return nativeResearch || input?.research?.canRequestEvidence === false
     ? (schema.anyOf as JsonObject[])[1]!
     : schema;
