@@ -39,7 +39,7 @@ jobs:
           key: ${{ steps.transform.outputs.key }}${{ github.run_id }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: ${{ always() }}
-        with: { name: 'bench3-seed-${{ matrix.shard }}', path: artifacts/bench, retention-days: 7 }
+        with: { name: 'bench4-seed-${{ matrix.shard }}', path: artifacts/bench, retention-days: 7 }
   compare:
     needs: seed
     runs-on: ubuntu-24.04
@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        round: ['1 before after 0', '2 after before 0', '3 before after 0', '4 after before 0']
+        round: ['1 before after 0', '2 after before 0', '3 before after 0']
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -81,4 +81,4 @@ jobs:
           scripts/ci/bench-temp/run.sh "r$round-s$SHARD-2-$second" "$SHARD" "$second"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: ${{ always() }}
-        with: { name: 'bench3-compare-${{ strategy.job-index }}', path: artifacts/bench, retention-days: 7 }
+        with: { name: 'bench4-compare-${{ strategy.job-index }}', path: artifacts/bench, retention-days: 7 }

@@ -6,7 +6,7 @@ lane="artifacts/lane-$label"; mkdir -p artifacts/bench
 rm -rf /tmp/jest* "$RUNNER_TEMP/orot-jest"
 unset OROT_JEST_CACHE_DIR
 if [[ "$option" == before ]]; then
-  sed -i "s/'100%'/'75%'/" apps/mobile/jest.config.js
+  : # The unchanged lane: no restored code.
 else
   export OROT_JEST_CACHE_DIR="$RUNNER_TEMP/orot-jest"
   mkdir -p "$RUNNER_TEMP/orot-jest"
@@ -18,7 +18,6 @@ start=$(date +%s)
 scripts/ci/run-test-suite.sh "mobile-$shard" "$lane" >"$RUNNER_TEMP/$label.log" 2>&1
 status=$?
 end=$(date +%s)
-git checkout -q apps/mobile/jest.config.js
 grep -E '^(Tests|Test Suites|Time):|Exceeded timeout|●' "$RUNNER_TEMP/$label.log" | head -40
 node -e '
 const fs=require("fs"),os=require("os");const [lane,out,meta]=process.argv.slice(1);
