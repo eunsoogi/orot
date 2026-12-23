@@ -82,6 +82,8 @@ export const duoAcceptanceDiagnosticTests = [
   'OrotUITests/VoiceConversationCallUITests/testLiveConnectingIndicatorInExpandedWindow',
   // Delete keeps its place on the inner display; the host opens and rotates the Duo.
   'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation',
+  // Widget drags follow two columns on the inner display; the host opens and turns the Duo.
+  'OrotUITests/OverviewWidgetDragUITests/testWidgetDragsFollowColumnsOnOpenDuo',
   // The expanded Live transcript diagnostic uses large text and a synthetic call.
   'OrotUITests/LiveVoiceExpandedTranscriptUITests/testExpandedLiveStackWithLargeTextAndLongTranscript',
   'OrotUITests/ChartConsumerAcceptanceUITests/testOverviewNextVisitKeepsLongClinicAndScheduleReadable',

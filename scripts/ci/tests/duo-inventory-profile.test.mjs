@@ -118,7 +118,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     homeLargeText,
     homeBottom,
     'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
-    'OrotUITests/OverviewWidgetDragUITests/testWidgetDragsFollowColumnsOnOpenDuo',
     homeArtifacts,
     settingsHome,
     'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
