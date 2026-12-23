@@ -183,6 +183,8 @@ test.each([
     await act(async () => {
       handle().end(last);
       handle().end(last);
+      // Each touch-up books a frame; let both run before the environment closes.
+      await new Promise(requestAnimationFrame);
     });
     const moves =
       scenario === 'matched marker' || scenario === 'partly visible marker';
