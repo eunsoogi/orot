@@ -53,7 +53,8 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
         review.assertSteadyDelete(testCase: self)
         duo.assertInnerWindows(review)
 
-        let diet = try selectMeal(app, arguments: duo.arguments)
+        // A touch right after launch can be lost, so the page must first answer a measurement.
+        let diet = try selectMeal(app, arguments: duo.arguments) { try duo.require(landscape: false) }
         try toggleUndo(diet)
         try duo.rotate(landscape: true)
         try toggleUndo(diet, landscape: true)
@@ -156,12 +157,13 @@ final class PageActionDeletePlaceUITests: OrotFailFastTestCase {
         reject.tap()
     }
 
-    private func selectMeal(_ app: XCUIApplication, arguments: [String] = []) throws -> PageActionPlaces {
+    private func selectMeal(_ app: XCUIApplication, arguments: [String] = [], prepare: () throws -> Void = {}) throws -> PageActionPlaces {
         launch(app, ["-OROT_PAGE_ACTIONS", "diet"] + arguments)
         let select = app.buttons["diet-export-select"]
         let card = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'diet-meal-card-synthetic'")).firstMatch
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in card.exists && select.exists && select.isEnabled && select.isHittable }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed, app.debugDescription)
+        try prepare()
         select.tap()
         let places = PageActionPlaces(app, actions: [close, share], delete: dietDelete)
         _ = try places.sample("nothing selected") { $0.frame(self.close) != nil }
