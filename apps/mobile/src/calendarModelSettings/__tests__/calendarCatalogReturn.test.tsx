@@ -23,7 +23,7 @@ import { CalendarModelSettingsPanel } from '../CalendarModelSettingsPanel';
 const service = 'com.orot.mobile.voice-settings.v1';
 const endpoint = 'https://api.openai.com/v1/models';
 const fakeKey = 'synthetic-calendar-key';
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 const saved = { providerId: 'openai-api-decisions', modelId: 'gpt-6-luna' };
 const calendar: ModelSettingsServices['calendar'] =
   modelSettingsSelectionFixture();

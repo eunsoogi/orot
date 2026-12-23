@@ -35,7 +35,7 @@ jest.mock('../src/recording/recordingLibraryService', () => ({
   recordingLibraryService: { list: jest.fn(async () => []) },
 }));
 
-const appleOption = createAppleSelectionOption('available');
+const appleOption = createAppleSelectionOption('available', 4096);
 
 test('keeps imported records in Records and only reclassifies and reconfirms an edited Calendar occurrence', async () => {
   const opened = openSqliteTestDatabase(':memory:');
