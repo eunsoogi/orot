@@ -8,6 +8,7 @@ import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDa
 import { createRecordRepository, type RecordRepository } from '@orot/storage';
 import { gate } from '../../../test-support/deferred';
 import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
+import { installOverviewGestureClock } from './testSupport/installOverviewWidgetViewport';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import {
   loadOverviewWidgetSelection,
@@ -22,7 +23,7 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 import {
   choices,
-  grip,
+  dragSurface,
   grid,
   layout,
   measureRenderedMarker,
@@ -43,7 +44,7 @@ test.each([
   'native scroll before the JS scroll event',
   'preview changes grid height without moving its origin',
   'grid moves immediately before release',
-] as const)('fences the rendered grip through %s', async scenario => {
+] as const)('fences the whole-card gesture through %s', async scenario => {
   const width = 654;
   const db = await openMigratedMemoryDatabase();
   mockRecords = createRecordRepository(db.database);
@@ -101,18 +102,7 @@ test.each([
     } as unknown as ReturnType<
       typeof routeScroll.useNavigationRouteScrollPosition
     >);
-  let frame: FrameRequestCallback | undefined;
-  const raf = jest
-    .spyOn(globalThis, 'requestAnimationFrame')
-    .mockImplementation(callback => {
-      frame = callback;
-      return 1;
-    });
-  const cancelRaf = jest
-    .spyOn(globalThis, 'cancelAnimationFrame')
-    .mockImplementation(() => {
-      frame = undefined;
-    });
+  const clock = installOverviewGestureClock();
   const baseline = ['sleep', 'possibilities', 'steps', 'bodyMass'] as const;
   const moved = ['steps', 'possibilities', 'bodyMass', 'sleep'] as const;
   const incremented = ['steps', 'possibilities', 'sleep', 'bodyMass'] as const;
@@ -152,7 +142,7 @@ test.each([
       );
     if (scenario === 'accessible increment') {
       await act(async () =>
-        grip().props.onAccessibilityAction({
+        screen.getByText('sleep').props.onAccessibilityAction({
           nativeEvent: { actionName: 'increment' },
         }),
       );
@@ -162,9 +152,9 @@ test.each([
       expect(screen.queryByTestId('overview-widget-insertion-slot')).toBeNull();
       return;
     }
-    await act(async () => grip().props.onResponderGrant(pointer(x, 115)));
+    await act(async () => dragSurface().begin(pointer(x, 115)));
     expect(screen.getByTestId('overview-widget-insertion-slot')).toBeVisible();
-    await act(async () => grip().props.onResponderMove(pointer(x, 236)));
+    await act(async () => dragSurface().change(pointer(x, 236)));
     const oldTarget = screen.getByTestId('overview-widget-insertion-slot').props
       .accessibilityLabel;
     expect(
@@ -188,14 +178,14 @@ test.each([
     if (scenario === 'preview changes grid height without moving its origin')
       measuredHeight = 240;
     const dropY = scrolled ? 142 : 236;
-    await act(async () => grip().props.onResponderMove(pointer(x, dropY)));
-    await act(async () => frame?.(0));
+    await act(async () => dragSurface().change(pointer(x, dropY)));
+    await clock.tick(0);
     const during = screen.queryByTestId('overview-widget-insertion-slot')?.props
       .accessibilityLabel;
     if (scenario === 'grid moves immediately before release') origin = 350;
     delayMeasure = scenario === 'late release measurement';
     invalidateSample = scenario === 'offset changes during the native sample';
-    await act(async () => grip().props.onResponderRelease(pointer(x, dropY)));
+    await act(async () => dragSurface().end(pointer(x, dropY)));
     if (scenario === 'view hides during prior storage capture') {
       await view.rerender(dashboard(false));
       await act(async () => storage.release());
@@ -203,11 +193,11 @@ test.each([
     if (delayMeasure) {
       await act(async () => lateMeasure?.());
       delayMeasure = false;
-      await act(async () => grip().props.onResponderGrant(pointer(x, 115)));
+      await act(async () => dragSurface().begin(pointer(x, 115)));
       expect(
         screen.getByTestId('overview-widget-insertion-slot'),
       ).toBeVisible();
-      await act(async () => grip().props.onResponderTerminate());
+      await act(async () => dragSurface().cancel());
     }
     expect(screen.queryByTestId('overview-widget-insertion-slot')).toBeNull();
     expect(release).toHaveBeenCalledTimes(
@@ -238,8 +228,7 @@ test.each([
     );
   } finally {
     scroll.mockRestore();
-    raf.mockRestore();
-    cancelRaf.mockRestore();
+    clock.restore();
     rtl.restore();
     dimensions.mockRestore();
     measured.mockRestore();
