@@ -120,7 +120,8 @@ export function createHealthContextTool(
       }
       if (bounded.limited) gaps.push(healthContextPeriodGaps.limited);
       const window = bounded.period;
-      actualWindow = window;
+      let current = window;
+      actualWindow = current;
       const topics = [...new Set(input.topics as HealthContextTopic[])];
       // Custom readers retain the original per-topic read and refresh order.
       const topicRead = healthContextTopicReader(read);
@@ -145,17 +146,17 @@ export function createHealthContextTool(
             : undefined;
         next += chunk.length;
         const reports = topicRead
-          ? await topicRead(actualWindow, chunk, request.signal, trace, moving)
+          ? await topicRead(current, chunk, request.signal, trace, moving)
           : [await read(window, chunk, request.signal, trace)];
         if (moving !== undefined && topicRead)
-          actualWindow = reports[0]!.window;
+          actualWindow = current = reports[0]!.window;
         for (const [index, topic] of chunk.entries()) {
           const report = reports[index]!;
           const scope = {
             kind: 'health_context_period',
             version: 1,
             topic,
-            window: actualWindow,
+            window: current,
           } as const;
           const item = registerHealthContextEvidence({
             registry,

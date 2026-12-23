@@ -216,7 +216,7 @@ test.each([
           ),
         ).toBe(true);
       }
-      expect(route.model).toHaveBeenCalledTimes(available.mock.calls.length);
+      expect(route.stream).toHaveBeenCalledTimes(available.mock.calls.length);
       expect(route.graph).toHaveBeenCalledTimes(1);
       expect(route.steps.get('invokeResponder')).toHaveBeenCalledTimes(1);
       expect(route.steps.get('executeSearch')).toHaveBeenCalledTimes(

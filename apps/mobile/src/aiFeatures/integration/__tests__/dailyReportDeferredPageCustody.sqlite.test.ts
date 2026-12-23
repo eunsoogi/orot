@@ -172,6 +172,7 @@ test.each(custodyCases)(
       active = revisionId;
       stageNames.length = 0;
       generate.mockClear();
+      stream.mockClear();
       const revised = await run({
         kind: 'revise',
         expectedRunId: original.runId,

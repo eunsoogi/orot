@@ -1,5 +1,8 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { createStatefulTwoNodeGraph } from '@orot/agent-runtime';
+import {
+  createProductionChatModel,
+  createStatefulTwoNodeGraph,
+} from '@orot/agent-runtime';
 
 type Runnable = {
   invoke(input: unknown, config?: unknown): Promise<unknown>;
@@ -25,9 +28,18 @@ export function observeConversationGraph() {
     return invoke.apply(this, args);
   });
   const model = jest.spyOn(BaseChatModel.prototype, 'invoke');
+  // Watched answers enter through the streaming adapter, which owns `stream`.
+  const streaming = createProductionChatModel({
+    capabilities: { streaming: false },
+  } as Parameters<typeof createProductionChatModel>[0]);
+  const stream = jest.spyOn(
+    Object.getPrototypeOf(streaming) as BaseChatModel,
+    'stream',
+  );
   return {
     graph,
     model,
+    stream,
     steps,
     expectRoute(nodes: string[], adapter: string, calls = 1) {
       expect(graph).toHaveBeenCalledTimes(1);

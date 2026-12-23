@@ -1,4 +1,4 @@
-import type { EvidenceItem } from '@orot/agent-runtime';
+import type { EvidenceItem, EvidenceReference } from '@orot/agent-runtime';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import type {
   LocalEvidenceReferenceRegistry,

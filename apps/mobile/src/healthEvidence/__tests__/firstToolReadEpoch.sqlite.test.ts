@@ -31,7 +31,7 @@ test.each<[string, (data: Data) => Promise<unknown>]>([
   ['record search', data => data.readCandidates('heart rate', signal())],
   [
     'health summary',
-    data => data.readHealthContext(window, ['measurements'], signal()),
+    data => data.readHealthContext!(window, ['measurements'], signal()),
   ],
 ])(
   'a first %s keeps the proof of an unchanged database',
