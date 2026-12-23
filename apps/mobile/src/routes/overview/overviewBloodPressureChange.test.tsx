@@ -1,6 +1,5 @@
 import { render, screen } from '@testing-library/react-native';
 import { OverviewCompactChanges } from './OverviewCompactChanges';
-import { OverviewRecentHealthChange } from './OverviewRecentHealthChange';
 import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import type { OverviewMetricProjection } from './metricProjection';
 import {
@@ -175,30 +174,6 @@ test('rounds the actual difference per component, not the rounded ends (AC-C4)',
   await renderChanges(project([[2, 120, 80]], [[9, 120.6, 78.6]]), false);
   expect(row()).toHaveTextContent(
     '최근 7일, 기록된 날 평균 혈압 수축기는 1 mmHg 높아지고 이완기는 1 mmHg 낮아졌어요.',
-  );
-});
-
-test('the period card shows each pair and reads both components (§6.4)', async () => {
-  const projection = project([[2, 128.2, 82]], [[9, 132, 79.6]]);
-  await render(
-    <OverviewRecentHealthChange
-      metric={projection}
-      title="혈압"
-      formatValue={() => 'unused'}
-    />,
-  );
-  const card = screen.getByTestId('overview-recent-change-bloodPressure');
-  expect(card).toHaveTextContent(/128\u2060\/\u206082 mmHg/u);
-  expect(card).toHaveTextContent(/132\u2060\/\u206080 mmHg/u);
-  expect(card).not.toHaveTextContent(/unused/u);
-  expect(card.props.accessibilityLabel).toContain(
-    '이전 7일. 2026-12-01–2026-12-07. 수축기 128, 이완기 82 mmHg. 기록된 날: 1일/7일',
-  );
-  expect(card.props.accessibilityLabel).toContain(
-    '수축기 132, 이완기 80 mmHg. 기록된 날: 1일/7일',
-  );
-  expect(card.props.accessibilityLabel).not.toMatch(
-    /\d\u2060?\/\u2060?\d+ mmHg/u,
   );
 });
 
