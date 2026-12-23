@@ -61,6 +61,7 @@ export function visitRouteGenerationResult(
     status: result.status,
     message: result.message,
     caveats,
+    ...('recordsUnread' in result ? { recordsUnread: true as const } : {}),
     ...('providerErrorCode' in result && result.providerErrorCode
       ? { providerErrorCode: result.providerErrorCode }
       : {}),

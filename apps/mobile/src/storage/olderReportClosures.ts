@@ -63,6 +63,16 @@ export async function olderRunKeptForDisplayOnly(sql: SqlExecutor) {
     ].join(' OR ');
 }
 
+/** Drop the display receipts of deleted runs. `ids` is a JSON array. The table
+ * itself stays, because it also records that the opening below ran. */
+export async function forgetOpenedOlderClosures(tx: SqlExecutor, ids: string) {
+  if ((await presentTables(tx, [opened])).size)
+    await tx.execute(
+      `DELETE FROM ${opened} WHERE summary_id IN (SELECT value FROM json_each(?))`,
+      [ids],
+    );
+}
+
 /** Open, once, the saved results that earlier builds closed. Those builds left
  * only a marker with the result ID, so every marked result whose text is still
  * here gets the display receipt in `receipts`, whatever closed it. The marker

@@ -17,18 +17,12 @@ import {
 } from './savedReportSourceEdits';
 import { generatedSummaryDescendants } from './generatedArtifactDescendants';
 import { setupStandaloneSummaryBodyReceipts } from './standaloneSummaryBodyReceipts';
-import {
-  completeSummaries,
-  completeSummaryDeletion,
-} from './summaryDeletionPolicy';
+import { completeSummaries } from './summaryDeletionPolicy';
+import { removeSummaries } from './rewrittenResultRemoval';
 import { setupSummaryCatalogRevisions } from './summaryCatalogRevisions';
 
-// Outer UPSERT conflict handling overrides OR IGNORE inside triggers; filter duplicates explicitly.
-const mark = (
-  select: string,
-) => `INSERT INTO conversation_invalid_summaries (id)
-  SELECT DISTINCT candidate.id FROM (${select}) candidate
-  WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries existing WHERE existing.id = candidate.id);`;
+const mark = `INSERT INTO conversation_invalid_summaries (id)
+  SELECT OLD.id WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries existing WHERE existing.id = OLD.id);`;
 
 /** Remember source revisions that changed even if a later edit restores the old value. */
 export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
@@ -43,31 +37,33 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
   await setupSummaryCatalogRevisions(tx);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS summary_parent_revision_changed AFTER UPDATE ON symptom_summary_runs
     WHEN OLD.id IS NOT NEW.id OR OLD.created_at IS NOT NEW.created_at OR OLD.model_name IS NOT NEW.model_name OR OLD.result_json IS NOT NEW.result_json BEGIN
-    ${mark('SELECT OLD.id AS id')} END`);
+    ${mark} END`);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS summary_parent_removed_fence AFTER DELETE ON symptom_summary_runs BEGIN
-    ${mark('SELECT OLD.id AS id')} END`);
+    ${mark} END`);
   // Compute all summary descendants in one statement even when recursive triggers are disabled.
   const descendants = generatedSummaryDescendants('generated_summary');
   // An edited or deleted record keeps the saved text of the whole chain and
-  // only passes the closing marker on. Every other marker still removes the chain.
+  // only passes the closing marker on. So does a deleted parent, below. The
+  // marker of a parent that was rewritten still removes the chain.
   const marked = generatedSummaryDescendants('generated_summary', 'NEW.id');
   const edited = reportSourceEdited('generated_summary', 'NEW.id');
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER summary_generated_parent_invalidated AFTER INSERT ON conversation_invalid_summaries BEGIN
-    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND NOT ${edited} AND id IN (${marked});
+    ${removeSummaries(`SELECT id FROM (${marked}) WHERE NOT ${edited}
+      AND EXISTS (SELECT 1 FROM symptom_summary_runs parent WHERE parent.id = NEW.id)`)}
     ${markEditedSummaries(`SELECT id FROM (${marked}) WHERE ${edited}`)} END`,
   );
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER summary_generated_parent_removed AFTER DELETE ON symptom_summary_runs BEGIN
-    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${descendants}); END`,
+    ${markEditedSummaries(completeSummaries(descendants))} END`,
   );
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER summary_generated_parent_changed AFTER UPDATE ON symptom_summary_runs
     WHEN OLD.id IS NOT NEW.id OR OLD.created_at IS NOT NEW.created_at OR OLD.model_name IS NOT NEW.model_name OR OLD.result_json IS NOT NEW.result_json BEGIN
-    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${descendants}); END`,
+    ${removeSummaries(descendants)} END`,
   );
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
     await markOnSourceEdit(
@@ -88,9 +84,8 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
   await markOnSourceEdit(
     tx,
     'summary_parent_memory_changed',
-    `UPDATE ON agent_memory_records WHEN ${memoryContentChangedPredicate()}`,
+    `UPDATE ON agent_memory_records WHEN OLD.id IS NOT NEW.id OR ${memoryContentChangedPredicate()}`,
     "record_kind = 'reviewed_memory' AND record_id = OLD.id",
-    'OLD.id IS NEW.id',
   );
   // A correction adds a successor and keeps the cited original row.
   await markOnSourceEdit(
@@ -126,20 +121,16 @@ export async function setupSummaryParentMutationGuards(tx: SqlExecutor) {
 }
 
 /** Mark the summaries that cite an edited source, with the receipt that keeps
- * them readable. A memory earns it only while its own row stays (`sameRow`),
- * because a removed memory still removes them. */
+ * them readable. */
 async function markOnSourceEdit(
   tx: SqlExecutor,
   name: string,
   event: string,
   cited: string,
-  sameRow = '1',
 ) {
-  const citing = `SELECT summary_id AS id FROM symptom_summary_sources WHERE ${cited}`;
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER ${name} AFTER ${event} BEGIN
-    ${markEditedSummaries(`${citing} AND ${sameRow}`)}
-    ${mark(citing)} END`,
+    ${markEditedSummaries(`SELECT summary_id AS id FROM symptom_summary_sources WHERE ${cited}`)} END`,
   );
 }

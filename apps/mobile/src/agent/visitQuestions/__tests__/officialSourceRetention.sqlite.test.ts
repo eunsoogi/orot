@@ -94,13 +94,12 @@ test.each(['period', 'generated'] as const)(
           await reopened.database.execute(
             "DELETE FROM symptom_summary_runs WHERE id = 'summary'",
           );
-        // A deleted in-period row keeps the saved record (#3142); a deleted
-        // cited previous AI result still removes it.
-        const remaining = source === 'period' ? 1 : 0;
+        // Neither a deleted in-period row nor a deleted previous AI result
+        // that the record cites takes the saved record along.
         expect(
           await restored.listForAppointment(question.appointmentId!),
-        ).toHaveLength(remaining);
-        expect(await restored.history(saved.id)).toHaveLength(remaining);
+        ).toHaveLength(1);
+        expect(await restored.history(saved.id)).toHaveLength(1);
       } finally {
         reopened.close();
       }
@@ -196,9 +195,7 @@ test.each(['period', 'generated'] as const)(
           await reopened.database.execute(
             "DELETE FROM symptom_summary_runs WHERE id = 'summary'",
           );
-        expect(await restored.history(saved!.id)).toHaveLength(
-          source === 'period' ? 1 : 0,
-        );
+        expect(await restored.history(saved!.id)).toHaveLength(1);
       } finally {
         reopened.close();
       }

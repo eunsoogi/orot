@@ -14,16 +14,26 @@ import type {
 export type ExplicitQuestion =
   string | { readonly failedQuestion: ConversationSession['messages'][number] };
 
+/** The app's transcript of what the user said on this turn. */
+type SpokenQuestion = { readonly spokenQuestion: string };
+export type TurnPrompt = ExplicitQuestion | SpokenQuestion;
+
 /** Starts a composer turn or an explicit turn without exposing its prompt as a draft. */
 export function prepareConversationRequest(
   session: ConversationSession,
   nextId: () => number,
-  prompt?: ExplicitQuestion,
+  prompt?: TurnPrompt,
   hasPhoto = false,
   localFileDraft?: LocalFileDraftSnapshot,
 ) {
+  const spoken =
+    typeof prompt === 'object' && 'spokenQuestion' in prompt
+      ? prompt.spokenQuestion
+      : undefined;
   const previous =
-    typeof prompt === 'object' ? prompt.failedQuestion : undefined;
+    typeof prompt === 'object' && 'failedQuestion' in prompt
+      ? prompt.failedQuestion
+      : undefined;
   if (
     previous &&
     (previous !== session.messages.at(-1) ||
@@ -33,7 +43,7 @@ export function prepareConversationRequest(
   )
     return null;
   const explicitQuestion =
-    typeof prompt === 'string' ? prompt : previous?.content;
+    typeof prompt === 'string' ? prompt : (spoken ?? previous?.content);
   const question = (explicitQuestion ?? session.draft).trim();
   // An explicit retry must not consume text typed during the wait or preflight,
   // even if the user typed exactly the original question again.
@@ -126,9 +136,11 @@ export function prepareConversationRequest(
       activity: copy.loading,
     },
   };
-  const memoryMode =
-    confirmedChoice === undefined
+  const authored =
+    spoken === undefined
       ? restorePromptToComposer && !hasPhoto
-      : ('quick-choice' as const);
+      : ('spoken' as const);
+  const memoryMode =
+    confirmedChoice === undefined ? authored : ('quick-choice' as const);
   return { request, responseId, change, copy, memoryMode };
 }
