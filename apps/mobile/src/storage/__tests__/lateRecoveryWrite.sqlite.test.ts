@@ -9,6 +9,8 @@ import {
 import { conversationActionRecoveryFixture } from '../testSupport/conversationActionRecoveryFixture';
 import { secret, states, type State } from '../testSupport/deletedMemoryText';
 import {
+  deleteListedMemory,
+  removeSourceOf,
   textLeftByDeletionAt,
   type Flow,
 } from '../testSupport/lateMemoryWrites';
@@ -111,10 +113,30 @@ describe.each(Object.keys(writes))(
         const swept = await textLeftByDeletionAt(state, (database, type) =>
           writes[name]!(database, type).catch(String),
         );
-        expect(swept).toMatchObject({ outcome: 'written', left: [] });
+        expect(swept).toMatchObject({
+          outcome: 'written',
+          left: [],
+          endless: [],
+        });
         expect(swept.deletions).toBeGreaterThan(10);
       },
       120_000,
     );
   },
+);
+
+test.each(Object.keys(writes))(
+  'the person can still erase all text when the source went around the write of %s',
+  async name => {
+    const swept = await textLeftByDeletionAt(
+      'built on an existing record',
+      (database, type) => writes[name]!(database, type).catch(String),
+      'after the deletion',
+      removeSourceOf,
+      deleteListedMemory,
+    );
+    expect(swept).toMatchObject({ outcome: 'written', left: [], endless: [] });
+    expect(swept.deletions).toBeGreaterThan(10);
+  },
+  120_000,
 );

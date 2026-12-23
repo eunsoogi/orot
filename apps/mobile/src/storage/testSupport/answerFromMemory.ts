@@ -46,7 +46,10 @@ export async function memoryEvidence(
 /** The real workflow of an answer that reads the memory. Only the model and the
  * transfer consent are synthetic. */
 export const answerFromMemory =
-  (mode: 'answer' | 'pause'): Flow =>
+  (
+    mode: 'answer' | 'pause' | 'resume',
+    watch: { modelInput?(input: string): void; resuming?(): void } = {},
+  ): Flow =>
   async (database, typeLater) => {
     const f = await coldRagFactoryFixture();
     const storage = await startRequest(database, f.options.request);
@@ -74,8 +77,9 @@ export const answerFromMemory =
       provider: {
         ...f.options.provider,
         stream: undefined,
-        generate: async () =>
-          providerSuccess({
+        generate: async (request: unknown) => {
+          watch.modelInput?.(JSON.stringify(request));
+          return providerSuccess({
             text: JSON.stringify({
               type: 'result',
               value: { answerKind: 'conversation', answer: 'Synthetic' },
@@ -83,12 +87,14 @@ export const answerFromMemory =
             }),
             toolCalls: [],
             finishReason: 'complete' as const,
-          }),
+          });
+        },
       },
     };
     let pause = () => {};
+    let resumed = false;
     f.authorize.mockImplementation(async () => {
-      if (mode === 'pause') pause();
+      if (mode !== 'answer' && !resumed) pause();
       return 'authorized';
     });
     const persisted = await storage.openWorkflowContinuation(
@@ -117,7 +123,12 @@ export const answerFromMemory =
         bindPause: next => {
           pause = next;
         },
-        waitForContinue: async () => false,
+        waitForContinue: async () => {
+          const again = mode === 'resume' && !resumed;
+          resumed = true;
+          watch.resuming?.();
+          return again;
+        },
       },
     ).then(
       result => result.status,
