@@ -198,6 +198,10 @@ public final class HealthKitModule: RCTEventEmitter {
                 }
                 return
             }
+            if scope.isEmpty {
+                resolve(HealthKitBoundary.sampleResult(availability: "available", samples: []))
+                return
+            }
             let descriptor = HKQueryDescriptor(sampleType: sampleType, predicate: scope.predicate)
             let nativeQuery = HKSampleQuery(
                 queryDescriptors: [descriptor],
