@@ -9,13 +9,14 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { Alert, AppState } from 'react-native';
+import { AccessibilityInfo, Alert, AppState } from 'react-native';
 import App from '../App';
 import {
   appRecordsForegroundFixture,
   mediaTitle,
   memoryId,
 } from '../test-support/appRecordsForegroundFixture';
+import { deleteAllDataKo } from '../src/i18n/deleteAllDataKo';
 import { createAppointmentStore } from '../test-support/appointmentStore';
 import { mockNativeModulePerTest } from '../test-support/installNativeModule';
 import { pressAlertButton } from '../test-support/pressAlertButton';
@@ -63,6 +64,8 @@ const installRecorder = mockNativeModulePerTest('RecordingModule');
 const installExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 const tabs = ['overview', 'records', 'schedule', 'settings'];
+const isDeletionText = (message: string) =>
+  Object.values<string>(deleteAllDataKo).includes(message);
 const status = () => screen.getByTestId('settings-delete-data-status');
 
 /** The whole way from Settings, on a real database behind the app's guard. */
@@ -95,6 +98,9 @@ test('deletes everything from Settings and shows it nowhere afterwards', async (
     getState: async () => ({ id: null, status: recorderStatus, durationMs: 0 }),
     removeLocalDataFiles,
   });
+  const announce = jest
+    .spyOn(AccessibilityInfo, 'announceForAccessibility')
+    .mockImplementation(() => {});
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   const appointments = createAppointmentStore();
   const view = await render(
@@ -166,6 +172,15 @@ test('deletes everything from Settings and shows it nowhere afterwards', async (
       expect(status()).toHaveTextContent('모든 데이터를 지웠어요.'),
     );
     expect(screen.queryByTestId('settings-delete-data-confirm')).toBeNull();
+    // The whole app was mounted anew in between; each result is said once.
+    expect(
+      announce.mock.calls.map(([message]) => message).filter(isDeletionText),
+    ).toEqual([
+      '지우는 중이에요.',
+      '녹음 중에는 지울 수 없어요. 녹음을 마친 뒤 다시 시도해 주세요.',
+      '지우는 중이에요.',
+      '모든 데이터를 지웠어요.',
+    ]);
     expect(getSharedBack().enabled).toBe(true);
     expect(await saved()).toEqual({ records: 0, memory: 0 });
 
@@ -185,6 +200,7 @@ test('deletes everything from Settings and shows it nowhere afterwards', async (
   } finally {
     await view.unmount();
     alert.mockRestore();
+    announce.mockRestore();
     AppState.currentState = startingPhase;
     await db.close();
   }

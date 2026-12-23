@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type TextStyle } from 'react-native';
 import { t, type TranslationKey } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppButton } from '../layout/AppButton';
@@ -10,8 +10,10 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import {
   startLocalDataClear,
+  useAnnounceLocalDataClear,
   useLocalDataClearReport,
   useLocalDataClearStatus,
+  type LocalDataClearStatus,
 } from '../localDataClear/localDataClearSession';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
@@ -45,6 +47,15 @@ export function SettingsDeleteDataRoute() {
   // Nothing may be saved until the next attempt could handle the files.
   const held = running || status === 'unsettled';
   const finished = status === 'removed' || status === 'pending';
+  const message =
+    status === 'idle'
+      ? null
+      : t(
+          status === 'unsettled'
+            ? 'deleteAllData.pending'
+            : `deleteAllData.${status}`,
+        );
+  useAnnounceLocalDataClear(message);
   useNavigationLeaveStateRegistration({
     canLeave: !held,
     hasUnsavedChanges: false,
@@ -83,18 +94,14 @@ export function SettingsDeleteDataRoute() {
                 </View>
               </>
             )}
-            {status === 'idle' ? null : (
+            {message === null ? null : (
               <Text
                 accessibilityLiveRegion="polite"
                 accessibilityRole="alert"
-                style={styles.status}
+                style={[styles.status, statusColors[status]]}
                 testID="settings-delete-data-status"
               >
-                {t(
-                  status === 'unsettled'
-                    ? 'deleteAllData.pending'
-                    : `deleteAllData.${status}`,
-                )}
+                {message}
               </Text>
             )}
             {finished ? null : (
@@ -128,6 +135,15 @@ function Explanation({
     </SettingsSubsection>
   );
 }
+
+/** A refusal is no error: nothing was tried, and waiting is enough. */
+const refused = { color: appColors.warning };
+const statusColors: Partial<Record<LocalDataClearStatus, TextStyle>> = {
+  failed: { color: appColors.danger },
+  recording: refused,
+  voice: refused,
+  backup: refused,
+};
 
 const styles = StyleSheet.create({
   content: {
