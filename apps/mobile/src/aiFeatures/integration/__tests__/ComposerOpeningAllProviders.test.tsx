@@ -1,5 +1,7 @@
+import '../testSupport/remoteConversationKeychain';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { deferred } from '../../../../test-support/deferred';
+import { apiKeyProviders } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { submitVisitFixturePrompt } from '../../../ragConversation/testSupport/mountedVisitTemplateFixture';
 import {
   composerOpeningCases,
@@ -13,6 +15,13 @@ import {
 const question = '최근 합성 측정 기록을 알려줘.';
 const opening = '함께 살펴볼게요.';
 const copy = '합성 최종 답변이에요.';
+
+test('an API-key provider cannot join the registry without a case here', () => {
+  expect(apiKeyProviders.map(({ id }) => id).sort()).toEqual([
+    'anthropic-api',
+    'gemini-api',
+  ]);
+});
 
 test.each(composerOpeningCases)(
   'shows only an opening reviewed in time, and none for an urgent turn: %s %s',

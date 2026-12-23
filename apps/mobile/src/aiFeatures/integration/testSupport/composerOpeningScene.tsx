@@ -14,13 +14,13 @@ import {
 import { createAiFeatureServices } from '../featureServices';
 import {
   composerOpeningRoute,
+  type ComposerOpeningReply as Reply,
   type ComposerOpeningRoute,
 } from './composerOpeningRoute';
 import { installComposerOpeningSelection } from './composerOpeningSelection';
 import { installReceiptFixturePlatform } from './conversationReceiptFixturePlatform';
 import { localData } from './featureServiceFixtures';
 
-type Reply = Parameters<typeof composerOpeningRoute>[1];
 export const composerOpeningId = 'conversation-assistant-opening-message';
 
 /** Mounts the composer on the services the app builds: the saved choice, its
@@ -41,7 +41,7 @@ export async function mountComposerOpening(
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
   let turn = composerOpeningRoute(route, reply);
-  const chosen = await installComposerOpeningSelection(route, () => turn);
+  const chosen = await installComposerOpeningSelection(() => turn);
   const { providerId, modelId } = chosen.selection;
   const answerStarted = jest.fn();
   const answerWritten = jest.fn();
@@ -127,6 +127,7 @@ export async function mountComposerOpening(
     async close() {
       await view.unmount();
       restore();
+      chosen.restore();
       f.close();
       jest.restoreAllMocks();
     },

@@ -1,3 +1,4 @@
+import '../testSupport/remoteConversationKeychain';
 import { screen, waitFor } from '@testing-library/react-native';
 import { submitVisitFixturePrompt } from '../../../ragConversation/testSupport/mountedVisitTemplateFixture';
 import {
