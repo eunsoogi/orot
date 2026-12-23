@@ -31,7 +31,8 @@ export const COMPILED_RECORD = 'Compiled iOS inputs';
 const RECORD = /^ pr=([1-9]\d*) fingerprint=([a-f0-9]{64})$/;
 const MAX_RUNS_READ = 20;
 const UNFINISHED = new Set(['queued', 'in_progress', 'waiting', 'requested', 'pending']);
-const POLL_MS = 45_000;
+// Each poll takes two of the 1,000 API requests an hour that all jobs of the repository share.
+const POLL_MS = 60_000;
 // One Mac may take over half an hour to be assigned and its job may run for 40 minutes.
 const MAX_WAIT_MS = 120 * 60_000;
 // One failed request must not give up a compile that is already running.
