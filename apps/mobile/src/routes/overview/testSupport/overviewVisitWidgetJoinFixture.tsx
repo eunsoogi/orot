@@ -116,7 +116,7 @@ export async function openVisitWidgetJoinFixture() {
   const row = f.prepared.appointment;
   const registry = new LocalEvidenceReferenceRegistry();
   const repository = createLocalHealthEvidenceRepository(db);
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const data = { ...localData([]).data, repository };
   const loadSaved = (appointmentId: string) =>
     loadSavedVisitQuestionState({

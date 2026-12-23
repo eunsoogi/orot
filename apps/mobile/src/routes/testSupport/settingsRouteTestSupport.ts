@@ -6,7 +6,7 @@ import {
 import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
 import type { OpenAIAccountSummary } from '../../providers/openai';
 
-const appleOption = createAppleSelectionOption('available');
+const appleOption = createAppleSelectionOption('available', 4096);
 
 /** Supplies saved selection and account states without starting sign-in or permission flows. */
 export function settingsRouteResolverOptions(

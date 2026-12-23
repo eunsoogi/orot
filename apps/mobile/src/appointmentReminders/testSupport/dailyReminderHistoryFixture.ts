@@ -85,7 +85,7 @@ export async function createDailyReminderHistoryFixture() {
     },
     cancel: jest.fn(),
   });
-  const option = { ...createAppleSelectionOption('available'), provider };
+  const option = { ...createAppleSelectionOption('available', 4096), provider };
   const model = { providerId: provider.id, modelId: option.modelId };
   const original = await fixture.storage.continuousSession(
     model,

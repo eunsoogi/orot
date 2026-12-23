@@ -1,4 +1,5 @@
 import { conversationReceiptSelection } from './conversationReceiptSelection';
+import { ownsOverviewPossibilityPreflight } from './overviewConsultedPossibilityOwner';
 import { refreshOwnedOverviewNativeContext } from './overviewPossibilityNativeContext';
 import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -79,6 +80,7 @@ function selectForConversationReport(
   observer: RagConversationObserver | undefined,
   signal: AbortSignal,
   hasPhoto: boolean,
+  parentSignal: AbortSignal | undefined,
 ) {
   const report = deps.selectedAiForReport;
   return report &&
@@ -87,7 +89,12 @@ function selectForConversationReport(
     ((observer?.inputOrigin === 'shortcut' && entry.entryKey !== 'restored') ||
       (observer?.inputOrigin === 'composer' &&
         entry.typedPossibilityReport === true))
-    ? () => report(signal)
+    ? () =>
+        // Only the owned Overview request waits for the window size itself.
+        report(
+          signal,
+          ownsOverviewPossibilityPreflight(entry, parentSignal, observer),
+        )
     : deps.selectedAi;
 }
 
@@ -108,6 +115,7 @@ export async function resolveRagModel(
     input.observer,
     signal,
     input.hasPhoto,
+    input.parentSignal,
   );
   return {
     selectedAi,

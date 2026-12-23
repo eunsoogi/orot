@@ -25,7 +25,7 @@ jest.mock('../../../providers/selection/ProviderSelectionFlow', () => ({
   default: (props: unknown) => mockChooser(props),
 }));
 
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 const [chatGPT, otherChatGPT] = createChatGPTSelectionOptions(
   'fixture-account',
   [

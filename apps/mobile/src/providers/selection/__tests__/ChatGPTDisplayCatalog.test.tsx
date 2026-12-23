@@ -59,7 +59,8 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
     save: jest.fn(),
     clear: jest.fn(),
   };
-  const loadAppleOption = async () => createAppleSelectionOption('available');
+  const loadAppleOption = async () =>
+    createAppleSelectionOption('available', 4096);
   const files = new Map<string, { username: string; password: string }>();
   jest.mocked(getGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? '';
@@ -229,7 +230,9 @@ test('blocks catalog discovery during credential mutation and allows a stable le
           clear: jest.fn(),
         }}
         onBack={jest.fn()}
-        loadAppleOption={async () => createAppleSelectionOption('available')}
+        loadAppleOption={async () =>
+          createAppleSelectionOption('available', 4096)
+        }
       />,
     );
     const refresh = () => screen.getByTestId('settings-provider-load-models');
