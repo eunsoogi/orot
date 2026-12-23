@@ -252,6 +252,8 @@ node scripts/ci/ios-test-simulator.mjs cleanup duo build/ios-duo-owner.json
 
 새 Duo Simulator는 접힌 상태로 켜지고, iOS 27.1 런타임은 XCUITest에서 접힘 각도를 읽거나 바꾸는 기능을 지원하지 않습니다. 펼친 화면이 필요한 `OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation`은 기본 Duo 인벤토리에 넣지 않고 단일 수락 진단으로 선택합니다. XCTest의 방향 지정은 무시되고 앱이 요청하는 회전도 UIKit이 거부하므로, 준비한 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 나오면 3분 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례는 녹음 상세와 식단 선택의 삭제가 동작 수·되돌리기·회전에도 같은 자리에 남는지 확인하며, 실제 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
 
+한눈에 요약의 카드 끌기를 두 열에서 확인하는 `OrotUITests/OverviewWidgetDragUITests/testWidgetDragsFollowColumnsOnOpenDuo`도 같은 이유로 단일 수락 진단으로만 선택합니다. 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 한 번 나오면 150초 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례도 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
+
 문서 사진 가져오기 검증은 기본 Duo 인벤토리와 별도로 단일 수락 진단으로 실행합니다. 새로 소유한 Duo Simulator에서 아래 실행을 선택하면 runner가 합성 사진을 소유 기기의 Photos 보관함에 추가하고, XCTest는 실제 Photos picker에서 사진을 선택합니다. 진단 결과를 확인한 뒤 소유 Simulator를 정리하세요.
 
 ```sh
@@ -305,7 +307,7 @@ node scripts/ci/ios-test-simulator.mjs cleanup core build/ios-core-owner.json
 
 진료 질문의 백그라운드 중단과 재요청은 별도 Core 진단으로 실행합니다. 새로 소유한 Simulator에서 `run-ios-tests.mjs`와 `ios-test-results.mjs`에 `OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn` 한 건을 명시합니다. 합성 요청을 보류한 뒤 홈으로 이동하고, 같은 앱 프로세스에서 네이티브 실행권 종료와 복귀를 확인합니다. 재요청은 같은 합성 예약의 검토 카드 한 개와 SQLite 완료 한 건을 확인합니다. 기존 Core 빌드, 소유권 파일 및 정리 절차를 따릅니다.
 
-같은 선택자에 `TEST_RUNNER_OROT_VISIT_RETRY_RELEASE=1`을 지정하면, 실제 Home 전환 후 테스트 fixture가 기존 네이티브 API로 원래 요청의 실행권을 반납합니다. 앱의 실제 포그라운드 확인이 실행권 상실을 감지해야 하며, SQLite에는 원래 요청의 중단 사유 `lease-check-failed`와 재요청 완료 한 건이 남아야 합니다. 기본 실행은 OS 자연 만료를 기다리며, 실행권을 반납하는 모드의 결과는 자연 만료의 증거와 구분합니다.
+기본 실행은 실제 Home 전환 후 테스트 fixture가 기존 네이티브 API로 원래 요청의 실행권을 반납합니다. 앱의 실제 포그라운드 확인이 실행권 상실을 감지해야 하며, SQLite에는 원래 요청의 중단 사유 `lease-check-failed`와 재요청 완료 한 건이 남아야 합니다. 이 결과는 OS 자연 만료의 증거가 아닙니다. XCTest는 앱에 자체 백그라운드 실행권을 유지하므로 Simulator에서는 자연 만료가 관찰된 적이 없습니다. 자연 만료를 확인하려면 `TEST_RUNNER_OROT_TEST_VISIT_RETRY_NATURAL_EXPIRY=1`을 지정하고, SQLite의 중단 사유가 `expired`인지 따로 기록합니다.
 
 전사 후보 검토의 영속화는 `encounter-review-persistence` 전용 cohort에서 별도로 실행합니다. 기존 state/shared persistence 묶음이 저장한 건강 관찰도 실제 충돌 검사 대상이므로 같은 데이터베이스의 다음 단계로 덧붙이지 않습니다. 다른 작업과 겹치지 않는 제품 경로와 소유권 파일을 사용하세요.
 

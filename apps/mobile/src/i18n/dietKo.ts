@@ -22,7 +22,7 @@ export const dietKo = {
   'diet.openSettings': '설정 열기',
   'diet.camera.takenTitle': '사진을 찍었어요',
   'diet.camera.takenMessage':
-    '같은 식사에 사진을 더 찍을 수 있어요. ({count}/5장)',
+    '같은 식사에 사진을 더 찍을 수 있어요. (지금 {count}장)',
   'diet.camera.more': '한 장 더 찍기',
   'diet.camera.done': '완료',
   'diet.empty.first': '먹은 것을 사진으로 남겨 보세요.',
@@ -72,7 +72,6 @@ export const dietKo = {
   'diet.error.unsupported':
     '이 파일은 등록할 수 없어요. 사진(JPEG, HEIC, PNG)만 올릴 수 있어요.',
   'diet.error.tooLarge': '20MB가 넘는 사진은 등록할 수 없어요.',
-  'diet.error.photoLimit': '한 식사에 사진 5장까지 넣을 수 있어요.',
   'diet.error.unavailable':
     '지금은 사진을 고를 수 없어요. 잠시 뒤 다시 시도해 주세요.',
   'diet.alreadyRegistered': '이미 등록한 사진이에요',
@@ -184,7 +183,6 @@ export const dietKo = {
   'diet.export.selectionEnded': '선택을 마쳤어요',
   'diet.export.selected': '선택됨',
   'diet.export.unselectable': '사진을 찾을 수 없어 내보낼 수 없어요',
-  'diet.export.limit': '한 번에 사진 {limit}장까지 내보낼 수 있어요.',
   'diet.export.mealLabel': '이 식사 내보내기, 사진 {count}장',
   'diet.export.mealLabelEmpty': '이 식사 내보내기',
   'diet.export.firstNotice':

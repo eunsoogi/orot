@@ -22,8 +22,7 @@ enum FormUITestConditions {
         var lastObservation = ""
         // Observe the last scroll too; otherwise a control revealed by the final allowed gesture is reported missing.
         for attempt in 0 ... 16 {
-            // Read-only stages can skip this global AX snapshot when no action can present a keyboard.
-            let keyboard = keyboardMayBeVisible ? app.keyboards.firstMatch : nil
+            let keyboard = keyboardMayBeVisible ? app.keyboards.firstMatch : nil // Read-only stages skip this global AX snapshot.
             guard let window = windowResolver == nil ? FormWindowOwnership.resolve(app, scroll: scroll, target: target) : windowResolver?() else { return nil }
             let applicationFrame = window.frame
             // AX can include the Duo action rail in the scroll frame. A recording editor drag must also fit its primary panel.
@@ -66,7 +65,8 @@ enum FormUITestConditions {
             let proposed = excludedFrame.flatMap { editor in
                 editorGesturePanel != nil ? geometry.gestureOutsideEditor(editor, target: projectedFrame, towardTop: towardTop, maximumScrollFraction: maximumScrollFraction) : nil
             } ?? position.flatMap { geometry.gesture(target: projectedFrame, towardTop: towardTop, horizontalPosition: $0, maximumScrollFraction: maximumScrollFraction, verticalBounds: excludedFrame) }
-            guard let gesture = proposed else { XCTFail("The form gesture has invalid coordinates: \(lastObservation)"); return nil }
+            let editor = excludedFrame ?? (avoidTarget || focusedKeyboardFrame != nil ? projectedFrame : nil)
+            guard let gesture = FormDragStart.clear(proposed, in: geometry, of: try? window.snapshot(), outside: editor) else { XCTFail("The form gesture has invalid coordinates or no start outside a floating control: \(lastObservation)"); return nil }
             let gestureReference = (projectedFrame, geometry.viewport)
             // Anchor to the observed application window, so XCTest cannot re-resolve a disappearing scroller as the coordinate origin.
             let origin = window.coordinate(withNormalizedOffset: .zero)
