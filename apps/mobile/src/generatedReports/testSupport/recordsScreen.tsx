@@ -7,17 +7,10 @@ import { GeneratedReportBrowser } from '../GeneratedReportBrowser';
 import { createGeneratedReportReader } from '../readers';
 import { generatedReportCopy as copy } from '../text';
 
-/** Records over a saved database, with the device unlocked. A test that uses
- * this imports `test-support/mocks/conversationExecution` first. `confirm`
- * takes the key of a row, starts its delete action and accepts it. */
-export async function withRecordsScreen(
-  saved: SqlDatabase,
-  run: (
-    ui: Awaited<ReturnType<typeof render>>,
-    confirm: (key: string) => Promise<void>,
-  ) => Promise<void>,
-) {
-  const database = guardedNativeDatabase(saved);
+/** The app in front with the device unlocked, and an alert that a test can
+ * answer. A test that uses this imports `test-support/mocks/conversationExecution`
+ * first. */
+export function unlockRecords() {
   const phase = AppState.currentState;
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -30,6 +23,26 @@ export async function withRecordsScreen(
     subscribe: () => () => {},
   });
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  return {
+    alert,
+    restore: () => {
+      alert.mockRestore();
+      AppState.currentState = phase;
+    },
+  };
+}
+
+/** Records over a saved database, with the device unlocked. `confirm` takes the
+ * key of a row, starts its delete action and accepts it. */
+export async function withRecordsScreen(
+  saved: SqlDatabase,
+  run: (
+    ui: Awaited<ReturnType<typeof render>>,
+    confirm: (key: string) => Promise<void>,
+  ) => Promise<void>,
+) {
+  const database = guardedNativeDatabase(saved);
+  const { alert, restore } = unlockRecords();
   const reader = createGeneratedReportReader(
     database,
     undefined,
@@ -61,7 +74,6 @@ export async function withRecordsScreen(
     });
   } finally {
     await ui.unmount();
-    alert.mockRestore();
-    AppState.currentState = phase;
+    restore();
   }
 }

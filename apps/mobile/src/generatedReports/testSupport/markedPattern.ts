@@ -1,7 +1,10 @@
 import type { SqlDatabase } from '@orot/storage';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
