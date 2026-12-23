@@ -18,7 +18,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         try RoutesAppearanceUITestConditions.prepare(app) // A fresh install still shows first-run onboarding.
 
         // Conversation History shows the read-only transcript; Records lists the saved results.
-        ConversationHistoryUITestConditions.openHistory(app)
+        openHistory(app)
         NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
@@ -65,6 +65,19 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openOverviewConversation(app)
     }
 
+    /// Overview shows this composer without a transcript, so measure the control only against its dock.
+    @MainActor
+    private func openHistory(_ app: XCUIApplication) {
+        let history = node(app, "conversation-composer-history")
+        let dock = node(app, "rag-conversation-composer")
+        XCTAssertTrue(UITestConditions.exists(history) && UITestConditions.exists(dock), app.debugDescription)
+        XCTAssertTrue(history.isEnabled && history.isHittable, history.debugDescription)
+        XCTAssertTrue(dock.frame.contains(history.frame), "Control: \(history.frame), dock: \(dock.frame)")
+        XCTAssertEqual(history.label, "대화 목록")
+        XCTAssertGreaterThanOrEqual(min(history.frame.width, history.frame.height), 44)
+        history.tap()
+    }
+
     /// Confirms the history header, saved shortcuts, and list remain ordered and reachable after a native Duo rotation.
     @MainActor
     func testLandscapeHistoryKeepsLargeTextAndVoiceOverOrder() throws {
@@ -94,7 +107,7 @@ final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
         ]
         app.launch()
         XCTAssertTrue(UITestConditions.exists(node(app, "rag-conversation-screen")))
-        ConversationHistoryUITestConditions.openHistory(app)
+        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
         NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
 
         let receipt = try NavigationRotationUITestConditions.rotateObservedScene(app, session: session, landscape: true)

@@ -77,34 +77,3 @@ final class ConversationHistoryTimestampUITests: OrotFailFastTestCase {
         text.split(whereSeparator: \.isWhitespace)
     }
 }
-
-/// The composer is the only entry to History; retained-session checks share these steps.
-extension ConversationHistoryUITestConditions {
-    /// The composer owns the only History button.
-    static func openHistory(_ app: XCUIApplication) {
-        let history = UITestConditions.element(app, "conversation-composer-history")
-        // Overview shows this composer without a transcript, so measure the control only against its dock.
-        let dock = UITestConditions.element(app, "rag-conversation-composer")
-        XCTAssertTrue(UITestConditions.exists(history) && UITestConditions.exists(dock), app.debugDescription)
-        XCTAssertTrue(history.isEnabled && history.isHittable, history.debugDescription)
-        XCTAssertTrue(dock.frame.contains(history.frame), "Control: \(history.frame), dock: \(dock.frame)")
-        XCTAssertEqual(history.label, "대화 목록")
-        XCTAssertGreaterThanOrEqual(min(history.frame.width, history.frame.height), 44)
-        history.tap()
-    }
-
-    /// The list creates a conversation; only a wide list stays open, beside an empty preview.
-    static func startNewConversation(_ app: XCUIApplication) throws {
-        openHistory(app)
-        let create = UITestConditions.element(app, "conversation-history-new"), preview = UITestConditions.element(app, "conversation-history-preview-empty")
-        XCTAssertTrue(UITestConditions.exists(create) && create.isHittable, app.debugDescription)
-        create.tap()
-        let conversation = UITestConditions.element(app, "rag-conversation-screen")
-        let created = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in conversation.exists || preview.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [created]), .completed)
-        if preview.exists {
-            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        }
-        XCTAssertTrue(UITestConditions.exists(conversation))
-    }
-}
