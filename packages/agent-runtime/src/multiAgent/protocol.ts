@@ -98,6 +98,7 @@ export function taskResponseSchema<TResult>(
             contract.requireAllEvidenceCitations,
             contract.constrainCitationIds,
             embedded,
+            Boolean(contract.appOwnedConsultedCitationIds),
           ),
         },
       },
