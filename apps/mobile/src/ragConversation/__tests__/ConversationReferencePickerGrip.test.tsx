@@ -94,7 +94,8 @@ test.each(pickers)(
     expect(modal).toHaveProp('presentationStyle', 'pageSheet');
     expect(modal).toHaveProp('allowSwipeDismissal', true);
     const initial = assertGrip();
-    expect(pick.getByTestId(fixture.dock + '-top-lane')).toBeVisible();
+    expect(pick.getByTestId(fixture.dock)).toHaveProp('layoutMode', 'bottom');
+    expect(pick.queryByTestId(fixture.dock + '-top-lane')).toBeNull();
 
     for (const [side, geometry] of [
       ['right', openGeometry],
@@ -134,7 +135,8 @@ test.each(pickers)(
       'geometryChange',
       { nativeEvent: compact },
     );
-    expect(pick.getByTestId(fixture.dock + '-top-lane')).toBeVisible();
+    expect(pick.getByTestId(fixture.dock)).toHaveProp('layoutMode', 'bottom');
+    expect(pick.queryByTestId(fixture.dock + '-top-lane')).toBeNull();
     expect(assertGrip()).toBe(initial);
     expect(close).not.toHaveBeenCalled();
 

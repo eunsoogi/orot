@@ -2,15 +2,15 @@ import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealPrompts';
 import '../testSupport/mockMealSessionDate';
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { mealPhotoNative } from '../mealPhotoNative';
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
+import {
+  card,
+  dock,
+  placement,
+  taskActions,
+} from '../testSupport/dietSelectionSheetRail';
 import {
   mountRegisteredDietRail,
   tallReading,
@@ -54,32 +54,6 @@ const underSheet = (statusBottom: number) => ({
   systemSheetPresented: true,
 });
 
-const dock = () => screen.getByTestId('navigation-page-action-surface');
-const card = () => screen.getByTestId(/^diet-meal-card-meal/);
-
-/** Order, frames and neighbours of the actions as the native dock receives them. */
-function placement() {
-  const { actions, layoutMode, railTopInset, railBottomInset, railRightInset } =
-    dock().props;
-  const buttons = within(dock()).getAllByRole('button');
-  return {
-    order: actions.map((action: { id: string }) => action.id),
-    // VoiceOver follows the mounted order.
-    spoken: buttons.map(button => button.props.testID),
-    layoutMode,
-    railTopInset,
-    railBottomInset,
-    railRightInset,
-    settings: StyleSheet.flatten(
-      screen.getByTestId('navigation-floating-settings').props.style,
-    ),
-    tabs: screen.getByTestId('navigation-right-rail').props.railTopInset,
-    content: StyleSheet.flatten(
-      screen.getByTestId('navigation-content-region').props.style,
-    ),
-  };
-}
-
 async function selectMeal(statusBottom: number) {
   const reading = portrait(statusBottom);
   const owner = await mountRegisteredDietRail('home', reading);
@@ -110,13 +84,18 @@ function holdShare() {
   return { share, finish: (outcome: Outcome) => finish(outcome) };
 }
 
-const invokeShare = () =>
-  act(async () => {
+const invokeShare = async () => {
+  if (dock().props.scrollRailPlan) {
+    await reportShortRailMount(dock(), true, 1);
+    expect(dock().props.shortRailMountRequest.granted).toBe(true);
+  }
+  await act(async () => {
     const { onAction, railActionOwner } = dock().props;
     onAction({
       nativeEvent: { id: 'page:diet-export-execute', railActionOwner },
     });
   });
+};
 
 const everyAction = [
   'page:diet-export-cancel',
@@ -126,7 +105,7 @@ const everyAction = [
 
 describe.each([
   ['room for every action', 258, everyAction],
-  ['too little room', 330, ['page:diet-export-cancel', 'page:overflow']],
+  ['too little room', 330, everyAction],
 ] as const)('with %s', (_, statusBottom, order) => {
   test.each(['cancelled', 'completed'] as const)(
     'actions stay in place from Share until the sheet is %s',
@@ -137,6 +116,16 @@ describe.each([
         expect(before.order).toEqual(order);
         expect(before.spoken).toHaveLength(order.length);
         expect(before.spoken[0]).toBe('diet-export-cancel');
+        if (statusBottom === 330) {
+          expect(before.scrollRail?.pages.flat().slice(0, 3)).toEqual(
+            everyAction,
+          );
+          expect(before.scrollRail!.clip.height).toBeGreaterThanOrEqual(44);
+          expect(
+            screen.queryByTestId('navigation-page-action-overflow'),
+          ).toBeNull();
+          expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+        }
         expect(before.railTopInset).toBeGreaterThanOrEqual(statusBottom);
 
         const { share, finish } = holdShare();
@@ -144,10 +133,8 @@ describe.each([
         await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
         // Every direct selection action is disabled in its own place.
         expect(
-          dock()
-            .props.actions.filter(
-              (action: { id: string }) => action.id !== 'page:overflow',
-            )
+          taskActions()
+            .filter((action: { id: string }) => action.id !== 'page:overflow')
             .every((action: { disabled?: boolean }) => action.disabled),
         ).toBe(true);
         expect(placement()).toEqual(before);
@@ -173,7 +160,7 @@ describe.each([
           await fireEvent.press(card());
         } else {
           await waitFor(() =>
-            expect(dock().props.actions[0]).toMatchObject({ disabled: false }),
+            expect(taskActions()[0]).toMatchObject({ disabled: false }),
           );
           expect(placement()).toEqual(before);
           expect(card()).toBeSelected();
@@ -207,7 +194,7 @@ test('rotation still moves the actions while the sheet is shown', async () => {
       ],
     });
     expect(dock().props.railAvailableHeight).toBe(466);
-    expect(dock().props.railTopInset).toBe(128);
+    expect(placement().railTopInset).toBe(128);
     expect(placement().order[0]).toBe('page:diet-export-cancel');
     await owner.publish(reading);
     expect(placement()).toEqual(before);
@@ -230,8 +217,8 @@ test('a status region that really changed applies once the sheet is gone', async
 
 test('add and share reach the native dock without accent colour', async () => {
   const accents = () =>
-    dock()
-      .props.actions.filter((action: { primary?: boolean }) => action.primary)
+    taskActions()
+      .filter((action: { primary?: boolean }) => action.primary)
       .map((action: { id: string }) => action.id);
   const { owner } = await selectMeal(258);
   try {
