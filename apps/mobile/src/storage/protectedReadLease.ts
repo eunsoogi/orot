@@ -14,6 +14,8 @@ export type ProtectedReadEpoch = {
   readonly ownerIdentity: object;
   active: number;
   mutation: number;
+  /** Advances with `mutation`, except for writes of the local search index. */
+  recordMutation: number;
   workoutMutation: number;
   pendingWorkoutMetadata: number;
   pending: number;
@@ -82,6 +84,13 @@ export function independentReadMutation(owner: SqlDatabase) {
     !e.pending
   )
     return e.mutation;
+}
+/** The settled revision of the records alone. A read may build the search index
+ * from the records it was given; that is not a change of those records. */
+export function settledRecordMutation(owner: SqlDatabase) {
+  return independentReadMutation(owner) === undefined
+    ? undefined
+    : epochs.get(owner)?.recordMutation;
 }
 export function acquireProtectedReadEpoch(owner: SqlDatabase) {
   return acquireEpoch(owner, false);
