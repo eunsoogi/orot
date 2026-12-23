@@ -1,0 +1,15 @@
+name: Assign mobile test shards
+description: Give every mobile test exactly one shard before the shards start, so that all of them read one partition.
+runs:
+  using: composite
+  steps:
+    # Only complete main runs save this record. Without it file sizes decide, and no test is lost.
+    - name: Restore recorded mobile test durations
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .cache/mobile-test-durations/durations.json
+        key: mobile-test-durations-v1-${{ github.run_id }}
+        restore-keys: mobile-test-durations-v1-
+    - name: Assign every mobile test to one shard
+      shell: bash
+      run: node scripts/ci/mobile-shard-assignment.mjs assign .cache/mobile-test-durations/durations.json artifacts/mobile-plan/shards.json

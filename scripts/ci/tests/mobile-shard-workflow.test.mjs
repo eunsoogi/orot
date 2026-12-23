@@ -14,10 +14,13 @@ const indexOf = (steps, text) =>
 
 test('one job decides the partition before any shard starts', () => {
   const { selection, ...jobs } = jobsOf('unit-test');
-  const restore = indexOf(selection.steps, 'actions/cache/restore@');
-  const assign = indexOf(selection.steps, 'mobile-shard-assignment.mjs assign');
+  const action = load('actions/assign-mobile-shards/action').runs.steps;
+  assert.equal(indexOf(action, 'actions/cache/restore@'), 0);
+  assert.equal(indexOf(action, 'mobile-shard-assignment.mjs assign'), 1);
+  assert.equal(action[1]['continue-on-error'], undefined);
+  const assign = indexOf(selection.steps, './.github/actions/assign-mobile-shards');
   const publish = indexOf(selection.steps, 'actions/upload-artifact@');
-  assert.ok(restore >= 0 && restore < assign && assign < publish);
+  assert.ok(assign >= 0 && assign < publish);
   assert.equal(selection.steps[assign]['continue-on-error'], undefined);
   assert.equal(selection.steps[publish].with['if-no-files-found'], 'error');
   for (const shard of [1, 2, 3]) {
