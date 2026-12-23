@@ -52,6 +52,7 @@ function ConversationA2UIModalBody({
     recoverClose,
     activateCompactClose,
     activateRailEscape,
+    activateAccessibilityEscape,
   } = useMeasuredModalClosePlacement(appSpacing.xl, close, fullWindow, {
     testID: 'conversation-a2ui-close-modal',
     label: label,
@@ -63,7 +64,7 @@ function ConversationA2UIModalBody({
       accessibilityViewIsModal
       ref={body.root}
       onLayout={recoverClose ? body.invalidate : undefined}
-      onAccessibilityEscape={close}
+      onAccessibilityEscape={activateAccessibilityEscape}
       style={styles.window}
     >
       <MeasuredModalActionSurface

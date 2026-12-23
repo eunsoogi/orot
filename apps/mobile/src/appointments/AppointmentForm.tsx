@@ -12,6 +12,8 @@ import styles from './appointmentsStyles';
 interface AppointmentFormProps {
   /** Save notices and errors, shown right after the page title. */
   status?: ReactNode;
+  /** Existing route title is hosted by the common scroller when measured. */
+  heading?: ReactNode;
   editing: boolean;
   clinicLabel: string;
   date: string;
@@ -29,6 +31,7 @@ interface AppointmentFormProps {
 /** The action variants clarify save versus close without changing form ownership. */
 export default function AppointmentForm({
   status,
+  heading,
   editing,
   clinicLabel,
   date,
@@ -71,11 +74,15 @@ export default function AppointmentForm({
     // The form replaces the list, so its title sits where the list title does:
     // outside the card, at the shared page gutter, scrolling with the form.
     <View style={styles.panel}>
-      <PageHeading testID="appointment-form-title">
-        {editing
-          ? t('appointments.form.editTitle')
-          : t('appointments.form.newTitle')}
-      </PageHeading>
+      {heading === undefined ? (
+        <PageHeading testID="appointment-form-title">
+          {editing
+            ? t('appointments.form.editTitle')
+            : t('appointments.form.newTitle')}
+        </PageHeading>
+      ) : (
+        heading
+      )}
       {status}
       {/* Apply the reading-width cap inside the screen's measured content region. */}
       <View style={styles.form} testID="appointment-form">

@@ -191,9 +191,10 @@ test.each([
       const escapeOwners = view.container.queryAll(
         node =>
           node.props.accessibilityViewIsModal === true &&
-          node.props.onAccessibilityEscape === close,
+          typeof node.props.onAccessibilityEscape === 'function',
       );
       expect(escapeOwners).toHaveLength(1);
+      expect(escapeOwners[0]!.props.onAccessibilityEscape).not.toBe(close);
       await fireEvent(escapeOwners[0]!, 'accessibilityEscape');
       expect(close).toHaveBeenCalledTimes(1);
       await emit({

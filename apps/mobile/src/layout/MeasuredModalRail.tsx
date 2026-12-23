@@ -61,6 +61,7 @@ export function useMeasuredModalClosePlacement(
     occupiedShort,
     recoverClose: dismissal.recoverClose,
     activateRailEscape: dismissal.activateRailEscape,
+    activateAccessibilityEscape: dismissal.activateAccessibilityEscape,
   };
 }
 
@@ -98,6 +99,7 @@ export function useMeasuredModalRailDismissal(
   return {
     control,
     recoverClose,
+    activateAccessibilityEscape: control.activateAccessibilityEscape,
     activateRailEscape() {
       if (recoverClose && control.isRailEscapeCurrent()) close();
     },

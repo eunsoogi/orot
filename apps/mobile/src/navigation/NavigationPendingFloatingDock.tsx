@@ -1,11 +1,10 @@
-import { useContext, useLayoutEffect, useRef } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import {
   MeasuredFloatingActions,
   measuredFloatingActionTarget as target,
 } from '../layout/MeasuredFloatingActions';
 import { appSpacing } from '../layout/appSpacing';
-import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
+import { useCommittedWindowAction } from './NavigationWindowActionAttachment';
 import { useNavigationWindowObservation } from './NavigationGeometryProvider';
 import { useNavigationContentFrame } from './navigationContentFrame';
 import { settleNavigationRequest } from './nativeNavigationActions';
@@ -110,19 +109,8 @@ function NavigationPendingFloatingDock({
   readonly onBack: () => void;
 }) {
   const window = useNavigationWindowObservation();
-  const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
-  const committed = useRef<object | undefined>(undefined);
-  const render = {};
-  useLayoutEffect(() => {
-    committed.current = render;
-    return () => {
-      if (committed.current === render) committed.current = undefined;
-    };
-  });
-  const current = () =>
-    committed.current === render &&
-    isCurrent(epoch) &&
-    window.isReadingCurrent(window.geometry);
+  const committed = useCommittedWindowAction();
+  const current = () => committed() && window.isReadingCurrent(window.geometry);
   const descriptors = actions.map(action =>
     pageActionDescriptor(action, disabled),
   );

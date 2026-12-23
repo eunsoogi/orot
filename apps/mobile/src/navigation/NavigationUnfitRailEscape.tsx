@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
   MeasuredFloatingActions,
@@ -11,6 +10,7 @@ import {
   type NavigationGeometrySnapshot,
 } from './navigationGeometry';
 import { measuredSafeActionSlot } from './measuredSafeActionSlot';
+import { useCommittedWindowAction } from './NavigationWindowActionAttachment';
 
 type EscapeSlot = Readonly<{ left: number; bottom: number }>;
 
@@ -67,14 +67,7 @@ export function NavigationUnfitRailEscape({
   onAction: (id: string) => void;
   isCurrent: () => boolean;
 }) {
-  const committed = useRef<object | undefined>(undefined);
-  const render = {};
-  useLayoutEffect(() => {
-    committed.current = render;
-    return () => {
-      if (committed.current === render) committed.current = undefined;
-    };
-  });
+  const committed = useCommittedWindowAction();
   return (
     <View
       pointerEvents="box-none"
@@ -90,7 +83,7 @@ export function NavigationUnfitRailEscape({
         pageSize={1}
         position={{ width: target }}
         activate={onAction}
-        isCurrent={() => committed.current === render && isCurrent()}
+        isCurrent={() => committed() && isCurrent()}
         testID="navigation-unfit-rail-actions"
       />
     </View>

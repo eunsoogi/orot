@@ -1,8 +1,8 @@
+import type { ReactNode } from 'react';
 import { t } from '../../i18n';
 import { navigationText } from '../../i18n/navigation';
 import { AppButton as Button } from '../../layout/AppButton';
 import { AppText as Text } from '../../layout/AppText';
-import { PageHeading } from '../../layout/PageHeading';
 import { providerSelectionScreenStyles as styles } from './providerSelectionScreenPresentation';
 import { providerSelectionText } from './text';
 
@@ -11,13 +11,13 @@ export function ProviderSelectionHeading({
   isSettings,
   introduction,
   hideIntroduction,
-  title,
+  settingsHeading,
   onBack,
 }: {
   readonly isSettings: boolean;
   readonly introduction?: string;
   readonly hideIntroduction?: boolean;
-  readonly title?: string;
+  readonly settingsHeading: ReactNode;
   readonly onBack?: () => void;
 }) {
   return (
@@ -31,7 +31,7 @@ export function ProviderSelectionHeading({
         />
       ) : null}
       {isSettings ? (
-        <PageHeading>{title ?? providerSelectionText.title}</PageHeading>
+        settingsHeading
       ) : (
         <Text accessibilityRole="header" style={styles.title}>
           {t('modelSettings.languageTitle')}

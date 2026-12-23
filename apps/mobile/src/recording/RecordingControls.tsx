@@ -7,14 +7,13 @@ import { AppText as Text } from '../layout/AppText';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { t } from '../i18n';
-import { navigationText } from '../i18n/navigation';
 import RecordingLibraryPanel from './RecordingLibraryPanel';
 import { recordingLibraryService as defaultRecordingLibraryService } from './recordingLibraryService';
 import { recordingControlStyles } from './RecordingControls.styles';
 import RecordingControlsProbe from './RecordingControlsProbe';
 import { useRecordingNavigationLeaveState } from './useRecordingNavigationLeaveState';
 import RecordingGuidancePanel from './RecordingGuidancePanel';
-import RecordingScreenHeader from './RecordingScreenHeader';
+import { RecordingRouteHeader } from './RecordingRouteHeader';
 import { RecordingSavedResult } from './RecordingSavedResult';
 import RecordingTranscriptionFeedback from './RecordingTranscriptionFeedback';
 import type { RecordingControlsProps } from './recordingControlsProps';
@@ -117,27 +116,15 @@ export default function RecordingControls({
     </>
   ) : null;
   const header = (
-    <View style={recordingControlStyles.header}>
-      {showLocalBack ? (
-        <View style={recordingControlStyles.back}>
-          <Button
-            accessibilityLabel={navigationText.back.accessibilityLabel}
-            onPress={onBack}
-            testID="recording-back"
-            title={navigationText.back.label}
-          />
-        </View>
-      ) : null}
-      <View style={recordingControlStyles.headerTitle}>
-        <RecordingScreenHeader
-          controlsBusy={controlsBusy}
-          onOpenSavedRecordings={onOpenSavedRecordings}
-          sourceRetryPending={sourceRetryPending}
-          stateReady={stateReady}
-          status={status}
-        />
-      </View>
-    </View>
+    <RecordingRouteHeader
+      showLocalBack={showLocalBack}
+      onBack={onBack}
+      controlsBusy={controlsBusy}
+      onOpenSavedRecordings={onOpenSavedRecordings}
+      sourceRetryPending={sourceRetryPending}
+      stateReady={stateReady}
+      status={status}
+    />
   );
   return (
     // Capture owns the usable route frame; start and stop never depend on page scrolling.

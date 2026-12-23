@@ -49,10 +49,12 @@ export function ConversationSummaryHistory({
           testID="summary-history-screen"
           contentStyle={styles.content}
           trailingGutter={historyGutter}
+          heading={
+            <AppText accessibilityRole="header" style={styles.heading}>
+              {t('summaryHistory.conversationTitle')}
+            </AppText>
+          }
         >
-          <AppText accessibilityRole="header" style={styles.heading}>
-            {t('summaryHistory.conversationTitle')}
-          </AppText>
           <AppText accessibilityRole="header">
             {t('summaryHistory.savedPossibilities')}
           </AppText>

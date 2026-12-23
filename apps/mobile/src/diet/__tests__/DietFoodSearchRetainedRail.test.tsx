@@ -133,7 +133,18 @@ test.each(['left', 'right'] as const)(
     // owner of this sheet's retained observation.
     await emit({ ...geometry, hasHinge: true });
     expect(getRail()).toHaveProp('layoutMode', side);
-    await emit({ windowDetached: firstWindow });
+    const retiredEscape = screen.getByTestId('diet-food-search-surface').props
+      .onAccessibilityEscape;
+    const sensor = screen.getByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    });
+    await act(() => {
+      sensor.props.onGeometryChange({
+        nativeEvent: { windowDetached: firstWindow },
+      });
+      retiredEscape();
+    });
+    expect(close).toHaveBeenCalledTimes(4);
     expect(screen.queryByTestId('diet-food-search-close-surface')).toBeNull();
     await emit({
       ...geometry,
@@ -170,6 +181,13 @@ test.each(['left', 'right'] as const)(
       attachedRailReceipt: undefined,
     });
     expect(screen.queryByTestId('diet-food-search-close-surface')).toBeNull();
+    await act(retiredEscape);
+    expect(close).toHaveBeenCalledTimes(4);
+    await fireEvent(
+      screen.getByTestId('diet-food-search-surface'),
+      'accessibilityEscape',
+    );
+    expect(close).toHaveBeenCalledTimes(5);
     await tree.unmount();
   },
 );

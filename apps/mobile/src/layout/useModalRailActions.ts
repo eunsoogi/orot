@@ -1,5 +1,4 @@
-import { useContext, useLayoutEffect, useRef } from 'react';
-import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
+import { useCommittedWindowAction } from '../navigation/NavigationWindowActionAttachment';
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import {
   useIsNavigationModalPresenterDetached,
@@ -23,19 +22,9 @@ export function useModalRailActions(
 ) {
   const { geometry, isReadingCurrent } = useNavigationWindowObservation();
   const detached = useIsNavigationModalPresenterDetached();
-  const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
-  const committed = useRef<object | undefined>(undefined);
-  const render = {};
-  useLayoutEffect(() => {
-    committed.current = render;
-    return () => {
-      if (committed.current === render) committed.current = undefined;
-    };
-  });
+  const committed = useCommittedWindowAction(!detached);
   const canActivate = () =>
-    !detached &&
-    committed.current === render &&
-    isCurrent(epoch) &&
+    committed() &&
     (Boolean(rail) || geometry === null || isReadingCurrent(geometry));
   const spacing = NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
   const required =

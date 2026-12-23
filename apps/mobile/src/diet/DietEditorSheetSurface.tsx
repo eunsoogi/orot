@@ -145,7 +145,7 @@ function DietEditorSheetStage({
       testID={testID}
       accessibilityViewIsModal={glassClose}
       onAccessibilityEscape={
-        glassClose ? escape.accessibilityEscape : undefined
+        glassClose ? railControl.activateAccessibilityEscape : undefined
       }
     >
       <View

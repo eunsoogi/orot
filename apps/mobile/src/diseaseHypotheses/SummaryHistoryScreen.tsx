@@ -29,10 +29,12 @@ export function SummaryHistoryScreen({
           testID="summary-history-screen"
           contentStyle={styles.content}
           trailingGutter={appSpacing.xxl}
+          heading={
+            <AppText accessibilityRole="header" style={styles.heading}>
+              {t('summaryHistory.title')}
+            </AppText>
+          }
         >
-          <AppText accessibilityRole="header" style={styles.heading}>
-            {t('summaryHistory.title')}
-          </AppText>
           <SavedSummaryHistory
             history={history}
             expanded

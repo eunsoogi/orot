@@ -87,6 +87,11 @@ export function useModalGlassCloseControl({
     rail,
     railActions,
     placement,
+    // VoiceOver may dismiss even when no complete touch target fits. It
+    // still belongs to the same live presentation, not a retired window.
+    activateAccessibilityEscape() {
+      if (placement.canActivate()) activate(actionId);
+    },
     hasDirectRailClose: placement.keepsRailAction(actionId),
     isRailEscapeCurrent: () => placement.isRailEscapeCurrent(actionId),
   };

@@ -106,6 +106,7 @@ function PublicToolSourceSheetBody({
     recoverClose,
     activateCompactClose,
     activateRailEscape,
+    activateAccessibilityEscape,
   } = useMeasuredModalClosePlacement(appSpacing.xxl, close, fullWindow, {
     testID: 'public-tool-source-close',
     label: label,
@@ -128,7 +129,7 @@ function PublicToolSourceSheetBody({
       ref={content.root}
       onLayout={recoverClose ? content.invalidate : undefined}
       accessibilityViewIsModal
-      onAccessibilityEscape={close}
+      onAccessibilityEscape={activateAccessibilityEscape}
     >
       <MeasuredModalActionSurface
         close={

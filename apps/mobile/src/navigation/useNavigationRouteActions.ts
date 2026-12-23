@@ -9,7 +9,8 @@ import {
 export function useNavigationRouteActions(
   actions: readonly NavigationRouteAction[],
   enabled = true,
-  logicalOwner?: object,
+  // Use an actual semantic owner key, not a prop object reconstructed on render.
+  logicalOwner?: string | number | symbol,
 ): boolean {
   const host = useContext(NavigationPrimaryActionContext);
   const ownerKey = useRef(host?.routeKey);

@@ -12,6 +12,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   scroll: { flex: 1 },
+  hostedBody: { paddingTop: 0 },
   panel: { flexGrow: 1, minWidth: 0, gap: appSpacing.lg },
   list: { gap: appSpacing.md },
   listSection: { gap: appSpacing.compact },

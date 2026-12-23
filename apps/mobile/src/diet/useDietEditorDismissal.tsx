@@ -1,12 +1,6 @@
 import { useOwnedModalCompactClose } from '../layout/MeasuredModalRail';
 import type { DietFoodSearchRail } from './useDietFoodSearchRail';
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type ComponentRef,
-} from 'react';
+import { useCallback, useMemo, useRef, type ComponentRef } from 'react';
 import type { View } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
@@ -52,7 +46,6 @@ export function useDietEditorDismissal({
     id,
     back,
     close,
-    disabled,
     isRailEscapeCurrent,
   );
   return { compact, escape };
@@ -63,7 +56,6 @@ function useDietEditorShortClose(
   testID: string,
   back: boolean,
   close: () => void,
-  disabled: boolean | undefined,
   isRailEscapeCurrent: () => boolean,
 ) {
   const heading = useRef<ComponentRef<typeof View>>(null);
@@ -80,21 +72,10 @@ function useDietEditorShortClose(
     },
     [replaceBody],
   );
-  const active = useRef<(() => void) | null>(null);
-  const accessibilityEscape = () => {
-    if (active.current === accessibilityEscape) close();
-  };
-  useLayoutEffect(() => {
-    active.current = disabled ? null : accessibilityEscape;
-    return () => {
-      active.current = null;
-    };
-  });
   const label = back ? navigationText.back : navigationText.close;
   return {
     root,
     bindLane,
-    accessibilityEscape,
     invalidate,
     action: clearance ? (
       <ModalShortRailCloseEscape

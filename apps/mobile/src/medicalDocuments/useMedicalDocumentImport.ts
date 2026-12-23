@@ -231,6 +231,7 @@ export function useMedicalDocumentImport(
     message,
     openSavedDocument,
     reloadSavedDocuments: loadSavedDocuments,
+    reviewGeneration: renderedReview,
     saveMedicalDocument,
     selectMedicalDocument,
     savedDocuments,

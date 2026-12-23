@@ -11,6 +11,7 @@ import { styles } from './MedicalDocumentReview.styles';
 
 interface MedicalDocumentReviewProps {
   readonly document: StagedMedicalDocument;
+  readonly reviewGeneration: number;
   readonly busy: boolean;
   readonly message: string | null;
   readonly onSave: () => void;
@@ -25,6 +26,7 @@ interface MedicalDocumentReviewPreviewProps {
 export function MedicalDocumentReview({
   message,
   document,
+  reviewGeneration,
   busy,
   onSave,
   onCancel,
@@ -61,7 +63,7 @@ export function MedicalDocumentReview({
       },
     ],
     true,
-    document,
+    reviewGeneration,
   );
   const heading = (
     <PageHeading testID="medical-document-review-title">

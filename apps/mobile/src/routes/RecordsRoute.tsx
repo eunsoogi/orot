@@ -81,6 +81,7 @@ export function RecordsRoute({
     savedDocumentsState,
     savedDocumentsError,
     setDeletionBusy,
+    reviewGeneration,
     sourceDetail,
     sourceLoading,
     sourceMessage,
@@ -120,6 +121,7 @@ export function RecordsRoute({
       >
         <RecordsDocumentReview
           document={stagedDocument}
+          reviewGeneration={reviewGeneration}
           busy={activity !== null}
           message={message}
           onSave={guard(saveMedicalDocument)}

@@ -201,7 +201,9 @@ function PhotoViewerStage({
     <View
       style={styles.screen}
       accessibilityViewIsModal
-      onAccessibilityEscape={onClose}
+      onAccessibilityEscape={() => {
+        if (placement.canActivate()) onClose();
+      }}
     >
       <View style={styles.stage} testID={testID + '-stage'}>
         <PhotoZoomViewport

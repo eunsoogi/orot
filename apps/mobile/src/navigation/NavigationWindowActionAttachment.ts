@@ -2,7 +2,9 @@ import {
   createContext,
   createElement,
   useContext,
+  useLayoutEffect,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react';
 
@@ -12,6 +14,20 @@ export const NavigationWindowActionAttachment = createContext<{
   readonly isCurrent: (epoch: number) => boolean;
   readonly retainedRailActivation?: RetainedRailActivation;
 }>({ epoch: 0, isCurrent: () => true });
+
+/** A queued direct action belongs to one committed render and window epoch. */
+export function useCommittedWindowAction(enabled = true) {
+  const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
+  const committed = useRef<object | undefined>(undefined);
+  const render = {};
+  useLayoutEffect(() => {
+    committed.current = render;
+    return () => {
+      if (committed.current === render) committed.current = undefined;
+    };
+  });
+  return () => enabled && committed.current === render && isCurrent(epoch);
+}
 
 export type RetainedRailActivation = {
   readonly revision: number;

@@ -141,6 +141,7 @@ function OverviewDailyReportModalFrame({
     recoverClose,
     activateCompactClose,
     activateRailEscape,
+    activateAccessibilityEscape,
   } = useMeasuredModalClosePlacement(0, onClose, presentation, {
     testID: 'daily-report-detail-close',
     label: label,
@@ -153,7 +154,7 @@ function OverviewDailyReportModalFrame({
       accessibilityViewIsModal
       ref={measure.root}
       onLayout={recoverClose ? measure.invalidate : undefined}
-      onAccessibilityEscape={onClose}
+      onAccessibilityEscape={activateAccessibilityEscape}
     >
       <MeasuredModalActionSurface
         contentStyle={[styles.window, rail?.content]}

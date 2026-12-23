@@ -8,29 +8,10 @@ import {
 import { appSpacing } from '../layout/appSpacing';
 import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { NavigationRouteFloatingHeaderHost } from '../navigation/NavigationRouteFloatingHeader';
+import { createNavigationHeaderScroll } from '../navigation/createNavigationHeaderScroll';
 import { settingsListColors } from '../routes/settingsListColors';
 
 type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
-
-function createViewportScroll() {
-  let offset = 0;
-  const listeners = new Set<() => void>();
-  return {
-    readOffset: () => offset,
-    observeViewportScroll(listener: () => void) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    onScroll({ nativeEvent }: ScrollEvent) {
-      const next = Math.max(0, nativeEvent.contentOffset.y);
-      if (!Number.isFinite(next) || next === offset) return;
-      offset = next;
-      listeners.forEach(listener => listener());
-    },
-  };
-}
 
 /** The owned FlatList remains the only vertical scroller. Only its detached
  * title paint follows offset changes; data and virtual row state do not. */
@@ -39,7 +20,7 @@ export function HealthRecordsLibraryScroll({
 }: {
   children: (onScroll: (event: ScrollEvent) => void) => ReactNode;
 }) {
-  const [scroll] = useState(createViewportScroll);
+  const [scroll] = useState(createNavigationHeaderScroll);
   return (
     <NavigationRouteFloatingHeaderHost scroll={scroll}>
       {children(scroll.onScroll)}

@@ -119,7 +119,7 @@ function PersonalSourceSheetBody({
       accessibilityViewIsModal
       ref={body.root}
       onLayout={recoverClose ? body.invalidate : undefined}
-      onAccessibilityEscape={dismiss}
+      onAccessibilityEscape={control.activateAccessibilityEscape}
     >
       {rail ? (
         <View

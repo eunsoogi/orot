@@ -75,6 +75,7 @@ function ScheduleEventSheetBody({
     recoverClose,
     activateCompactClose,
     activateRailEscape,
+    activateAccessibilityEscape,
   } = useMeasuredModalClosePlacement(0, close, fullWindow, {
     testID: 'schedule-event-sheet-close',
     label: navigationText.close.accessibilityLabel,
@@ -97,7 +98,7 @@ function ScheduleEventSheetBody({
       accessibilityViewIsModal
       ref={body.root}
       onLayout={recoverClose ? body.invalidate : undefined}
-      onAccessibilityEscape={close}
+      onAccessibilityEscape={activateAccessibilityEscape}
     >
       <MeasuredModalActionSurface
         contentStyle={[

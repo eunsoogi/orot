@@ -53,6 +53,7 @@ function ArchivedPairedDetailBody({
     recoverClose,
     activateCompactClose,
     activateRailEscape,
+    activateAccessibilityEscape,
   } = useMeasuredModalClosePlacement(0, close, fullWindow, {
     testID: 'saved-paired-details-close',
     label: label,
@@ -66,7 +67,7 @@ function ArchivedPairedDetailBody({
       accessibilityViewIsModal
       ref={content.root}
       onLayout={recoverClose ? content.invalidate : undefined}
-      onAccessibilityEscape={close}
+      onAccessibilityEscape={activateAccessibilityEscape}
       style={styles.window}
     >
       <MeasuredModalActionSurface
