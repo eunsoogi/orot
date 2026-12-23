@@ -58,6 +58,9 @@ export const recordingControlStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: appSpacing.md,
+    // The title starts at the shared page gutter, clear of the top buttons.
+    marginBottom: appSpacing.xs,
+    paddingHorizontal: appSpacing.sm,
   },
   history: {
     width: 44,

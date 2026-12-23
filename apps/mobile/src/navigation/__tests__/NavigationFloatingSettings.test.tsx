@@ -8,8 +8,6 @@ import {
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { DietHomeHeader } from '../../diet/DietHomeHeader';
-import { FloatingSettingsInsetContext } from '../../layout/floatingSettingsInset';
 import { PageHeading } from '../../layout/PageHeading';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
@@ -23,7 +21,6 @@ import {
   floatingSettingsGap,
   floatingSettingsTarget,
   floatingSettingsTrailingGutter,
-  navigationTopChromePlan,
 } from '../NavigationTopChrome';
 import { useNavigationLeaveStateRegistration } from '../useNavigationLeaveStateRegistration';
 
@@ -98,8 +95,6 @@ test.each([
     expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
     expect(screen.getByTestId('navigation-floating-settings')).toHaveStyle({
       position: 'absolute',
-      width: 44,
-      height: 44,
       right: floatingSettingsTrailingGutter,
     });
     expect(screen.getByTestId('fixture-heading')).toHaveStyle({
@@ -129,7 +124,7 @@ test.each([
   },
 );
 
-test('a camera in the gear lane moves it left; contextual actions keep their strip', () => {
+test('a camera in the gear lane moves it left, not down', () => {
   const geometry = createNavigationGeometrySnapshot({
     ...openGeometry,
     windowBounds: { x: 0, y: 0, width: 390, height: 700 },
@@ -149,57 +144,4 @@ test('a camera in the gear lane moves it left; contextual actions keep their str
     45 + floatingSettingsGap - floatingSettingsTrailingGutter,
   );
   expect(floatingSettingsOffset(lane, geometry, 56)).toBe(0);
-  expect(navigationTopChromePlan(390, 0, true).height).toBe(0);
-  expect(navigationTopChromePlan(390, 1, true).height).toBe(60);
-});
-
-test('Diet keeps visible Add, Export and selection actions clear of the gear', async () => {
-  const add = jest.fn();
-  const exportMeal = jest.fn();
-  const select = jest.fn();
-  const header = (selecting = false) => (
-    <FloatingSettingsInsetContext.Provider value={60}>
-      <DietHomeHeader
-        busy={false}
-        showsAdd={!selecting}
-        showsExport={!selecting}
-        onAdd={add}
-        onExport={exportMeal}
-        canExport
-        selectionActions={
-          selecting
-            ? [
-                {
-                  id: 'finish-diet-selection',
-                  label: '완료',
-                  accessibilityLabel: '완료',
-                  testID: 'fixture-diet-selection',
-                  onPress: select,
-                },
-              ]
-            : undefined
-        }
-      />
-    </FloatingSettingsInsetContext.Provider>
-  );
-  const mounted = await render(header());
-  const row = screen.getByTestId('diet-home-title-row');
-  await fireEvent(row, 'layout', {
-    nativeEvent: { layout: { x: 24, y: 24, width: 390, height: 44 } },
-  });
-  const actions = () => screen.getByTestId('diet-home-title-actions');
-  expect(actions()).toHaveStyle({ end: 60, position: 'absolute' });
-  for (const [id, press] of [
-    ['diet-add', add],
-    ['diet-export-select', exportMeal],
-  ] as const) {
-    const button = screen.getByTestId(id);
-    expect(button).toHaveStyle({ width: 44, height: 44 });
-    await fireEvent.press(button);
-    expect(press).toHaveBeenCalledTimes(1);
-  }
-  await mounted.rerender(header(true));
-  expect(actions()).toHaveStyle({ end: 60, position: 'absolute' });
-  await fireEvent.press(screen.getByTestId('fixture-diet-selection'));
-  expect(select).toHaveBeenCalledTimes(1);
 });

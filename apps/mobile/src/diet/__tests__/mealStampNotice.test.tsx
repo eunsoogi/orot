@@ -10,7 +10,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, View } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -87,7 +87,7 @@ test('the home kept under 등록 확인 shows the notice once after going back, 
   const stack = await render(
     <DietProviders repository={repository} session={fixture.session}>
       <View>
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
         <MealReviewRoute actions={fixture.actions} />
       </View>
     </DietProviders>,
@@ -118,7 +118,7 @@ test('the home kept under 등록 확인 shows the notice once after going back, 
   await stack.rerender(
     <DietProviders repository={repository} session={fixture.session}>
       <View>
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
         <MealDetailRoute actions={fixture.actions} />
       </View>
     </DietProviders>,
@@ -138,7 +138,7 @@ test('a single save from the home carries one combined notice into the detail', 
   ]);
   const home = await render(
     <DietProviders repository={repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   await screen.findByTestId('diet-empty');

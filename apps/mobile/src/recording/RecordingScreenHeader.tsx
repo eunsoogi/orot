@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { AppText as Text } from '../layout/AppText';
+import { PageTitleText } from '../layout/PageTitleText';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { t } from '../i18n';
 import { recordingControlStyles as styles } from './RecordingControls.styles';
@@ -43,13 +43,9 @@ export default function RecordingScreenHeader({
   );
   return (
     <View style={styles.headingRow}>
-      <Text
-        accessibilityRole="header"
-        style={styles.title}
-        testID="recording-title"
-      >
+      <PageTitleText style={styles.title} testID="recording-title">
         {t('recording.title')}
-      </Text>
+      </PageTitleText>
       {onOpenSavedRecordings && !hasDock ? (
         <GlassIconButton
           accessibilityLabel={t('recording.library.title')}

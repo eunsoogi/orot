@@ -11,7 +11,7 @@ import {
 import { StyleSheet } from 'react-native';
 import { pageActionDescriptor } from '../../navigation/navigationActionDescriptor';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   duo,
@@ -55,7 +55,7 @@ function tone(action?: TonePayload) {
 }
 
 const buttons = () =>
-  within(screen.getByTestId('diet-home-title-actions')).getAllByRole('button');
+  within(screen.getByTestId('diet-top-actions')).getAllByRole('button');
 const tones = () =>
   Object.fromEntries(
     buttons().map(button => [
@@ -69,9 +69,7 @@ const placement = () => ({
     button.props.testID,
     StyleSheet.flatten(button.props.style),
   ]),
-  row: StyleSheet.flatten(
-    screen.getByTestId('diet-home-title-actions').props.style,
-  ),
+  row: StyleSheet.flatten(screen.getByTestId('diet-top-actions').props.style),
 });
 const selectionTones = {
   'diet-export-cancel': 'neutral',
@@ -87,7 +85,7 @@ test('header Add and Share stay neutral, and only Delete has the warning tone in
   );
   await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   await screen.findByTestId('diet-meals');
@@ -135,7 +133,7 @@ test('Delete has the same tone in the side and bottom layouts', async () => {
   jest.mocked(useNavigationActionPlacement).mockReturnValue('contextual');
   await render(
     <DuoHost fixture={fixture} layout={duo}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DuoHost>,
   );
   await screen.findByTestId('diet-meals');

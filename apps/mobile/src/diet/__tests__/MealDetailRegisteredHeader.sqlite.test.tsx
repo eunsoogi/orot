@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockMealPhotoNative';
 import {
@@ -12,6 +13,10 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
@@ -22,14 +27,13 @@ import {
 
 const windowBounds = { x: 0, y: 0, width: 390, height: 768 };
 const insets = { top: 59, right: 0, bottom: 34, left: 0 };
-const headerBand = { x: 0, y: 0, width: 390, height: 90 };
 
 type HostMeasurement = (
   ancestor: HostInstance,
   receive: (x: number, y: number, width: number, height: number) => void,
 ) => void;
 
-test('opening a saved meal adds Share and Delete without introducing a second body strip', async () => {
+test('opening a saved meal adds Share and Delete over its scrolling content', async () => {
   const fixture = await dietScreenFixture('2026-12-07');
   const meal = await saveExportMeal(fixture, '2026-12-07T03:34:10.000Z', 2);
   fixture.session.update({ openMealId: meal.mealId });
@@ -50,9 +54,7 @@ test('opening a saved meal adds Share and Delete without introducing a second bo
   };
   const measure = jest
     .spyOn(host.prototype, 'measureLayout')
-    .mockImplementation((_ancestor, receive) =>
-      receive(headerBand.x, headerBand.y, headerBand.width, headerBand.height),
-    );
+    .mockImplementation((_ancestor, receive) => receive(20, 83, 140, 42));
   const controller = createNavigationController('diet-meal');
   const region = () => screen.getByTestId('navigation-content-region');
   const view = await render(
@@ -96,16 +98,6 @@ test('opening a saved meal adds Share and Delete without introducing a second bo
       'layout',
       { nativeEvent: { layout: windowBounds } },
     );
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-band'),
-      'layout',
-      { nativeEvent: { layout: headerBand } },
-    );
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-title'),
-      'layout',
-      { nativeEvent: { layout: { x: 20, y: 24, width: 140, height: 42 } } },
-    );
     expect(screen.getByTestId('diet-meal-loading')).toBeVisible();
     expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
     const originalBody = StyleSheet.flatten(region().props.style);
@@ -114,7 +106,12 @@ test('opening a saved meal adds Share and Delete without introducing a second bo
       await pendingRead;
     });
     await screen.findByTestId('diet-meal-detail-layout');
-    const overlay = screen.getByTestId('navigation-hosted-route-actions');
+    const overlay = screen.getByTestId('navigation-floating-actions');
+    expectNoBand(59);
+    expect(shellTopFrames(390)).toEqual({
+      'diet-meal-export': [274, 82, 44, 44],
+      'diet-meal-delete': [326, 82, 44, 44],
+    });
     expect(StyleSheet.flatten(region().props.style)).toEqual(originalBody);
     expect(screen.getAllByTestId('diet-meal-title')).toHaveLength(1);
     for (const action of ['diet-meal-export', 'diet-meal-delete']) {

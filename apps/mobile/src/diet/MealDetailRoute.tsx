@@ -5,8 +5,6 @@ import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
-import { appSpacing } from '../layout/appSpacing';
-import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice } from './DietNotice';
 import { mealDetailTitleLabel } from './dietFormat';
@@ -137,18 +135,10 @@ function MealDetailEditor({ actions }: DetailProps) {
       {t('diet.detail.title')}
     </PageHeading>
   );
-  const hostedHeading = useNavigationRegisteredRouteHeading(heading, {
-    gap: appSpacing.xxl,
-  });
-  const containerStyle = [
-    styles.container,
-    hostedHeading && styles.hostedHeadingBody,
-  ];
-  const inlineHeading = hostedHeading ? null : heading;
   if (!stored || !mealId) {
     return (
-      <View style={containerStyle} testID="diet-meal-screen">
-        {inlineHeading}
+      <View style={styles.container} testID="diet-meal-screen">
+        {heading}
         {status === 'loading' ? (
           <View
             accessibilityLabel={t('diet.loading')}
@@ -193,8 +183,8 @@ function MealDetailEditor({ actions }: DetailProps) {
   };
 
   return (
-    <View style={containerStyle} testID="diet-meal-screen">
-      {inlineHeading}
+    <View style={styles.container} testID="diet-meal-screen">
+      {heading}
       <MealDetailContent
         stored={stored}
         files={files}

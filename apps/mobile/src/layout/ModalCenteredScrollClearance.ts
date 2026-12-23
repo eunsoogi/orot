@@ -4,8 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import { appSpacing } from './appSpacing';
-import { floatingModalActionTarget } from './FloatingModalActionHeader';
-import { pageHeadingHorizontalInset } from './pageHeadingPresentation';
+import { topActionGutter, topActionRun } from './floatingTopActionGeometry';
 
 export type ModalCenteredScrollMeasurement = {
   readonly viewport: string;
@@ -73,10 +72,8 @@ export function useModalCenteredScrollClearance(
     sample.width,
     Math.min(sample.maximumWidth, viewport.width),
   );
-  const actionWidth =
-    actions * floatingModalActionTarget + (actions - 1) * appSpacing.sm;
   return (
     (viewport.width - occupied) / 2 >=
-    pageHeadingHorizontalInset + actionWidth + appSpacing.xs
+    topActionGutter + topActionRun(actions) + appSpacing.xs
   );
 }

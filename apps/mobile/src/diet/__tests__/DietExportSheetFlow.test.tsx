@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { MEAL_EXPORT_PHOTO_LIMIT } from '../mealPhotoExport';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
@@ -37,7 +37,7 @@ afterEach(() => {
 async function renderHome() {
   return render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
 }

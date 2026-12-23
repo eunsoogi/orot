@@ -9,10 +9,8 @@ import { AppState } from 'react-native';
 import { DailyReportSourceSheetScope } from '../aiFeatures/integration/DailyReportSourceSheetScope';
 import { EvidenceRouteScrollView } from '../aiFeatures/integration/EvidenceRouteScrollView';
 import { EvidenceSourceSections } from '../aiFeatures/integration/EvidenceSourceSections';
-import {
-  PersonalSourceSheet,
-  PersonalSourceSheetStatus,
-} from '../aiFeatures/integration/PersonalSourceSheet';
+import { PersonalSourceSheet } from '../aiFeatures/integration/PersonalSourceSheet';
+import { PersonalSourceSheetStatus } from '../aiFeatures/integration/PersonalSourceSheetStatus';
 import { t } from '../i18n';
 import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import {

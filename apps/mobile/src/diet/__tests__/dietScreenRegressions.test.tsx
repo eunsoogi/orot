@@ -9,7 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
 import { ALBUM_PICK_LIMIT } from '../mealPhotoAdd';
@@ -39,7 +39,7 @@ function screenFor(route: 'home' | 'detail') {
   return render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
       {route === 'home' ? (
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       ) : (
         <MealDetailRoute actions={fixture.actions} />
       )}
