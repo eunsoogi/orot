@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import {
   AppleFoundationModelsProvider,
   type AppleFoundationModelsNativeBridge,
@@ -105,12 +106,9 @@ test.each(['72', '７２', '일흔두'])(
           finishReason: 'complete',
         };
       });
-      const provider = new AppleFoundationModelsProvider({
-        getAvailability: native.getAvailability.bind(native),
-        generate,
-        stream: native.stream.bind(native),
-        cancel: native.cancel.bind(native),
-      });
+      native.generate = generate;
+      streamFromComplete(native);
+      const provider = new AppleFoundationModelsProvider(native);
       const selected = { providerId: provider.id, modelId: apple.modelId };
       const result = await createDailyReportService({
         database: db.database,

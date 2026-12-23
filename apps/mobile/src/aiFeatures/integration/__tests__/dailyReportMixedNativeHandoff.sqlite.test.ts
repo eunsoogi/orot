@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { createRecordRepository } from '@orot/storage';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { makeMedicalDocumentEvidenceSpans } from '../../../medicalDocuments/medicalDocumentImportRecords';
@@ -87,7 +88,7 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
       nativeContextAdmission: true,
       contextWindowTokens: 8192,
     });
-    const stream = jest.spyOn(bridge, 'stream');
+    const stream = streamFromComplete(bridge);
     let observationIndex = -1;
     let documentIndex = -1;
     let attempts = 0;
@@ -241,7 +242,8 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
     );
     expect(saved?.report).toEqual(outcome.report);
     expect(generate).toHaveBeenCalledTimes(distinct ? 4 : 3);
-    expect(stream).not.toHaveBeenCalled();
+    // Every native send is the watched stream with the same Daily owner.
+    expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
     expect(authorize).not.toHaveBeenCalled();
   });
 }

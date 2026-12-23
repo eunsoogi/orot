@@ -1,12 +1,12 @@
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { observeModelStage } from './modelStageDiagnostics';
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import type { LanguageModelStreamEvent } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
 import { ownedConsultedResearchReferences } from './ownedInitialConsultedRead';
 import { observeUntilAbort } from './modelCall';
 import { journaledModelCall } from './journaledModelCall';
-import type { ModelCallOutcome } from './modelCall';
+import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
+import { watchedReport } from './reportReplyWatch';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
 import { canceled, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -59,9 +59,7 @@ export async function revalidateCurrentEvidence<TResult>(
 export async function callModelWithEvidenceFreshness<TResult>(
   context: RuntimeContext<TResult>,
   initialRequest: LanguageModelRequest,
-  onTextEvent?: (
-    event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
-  ) => void,
+  onTextEvent?: ModelTextObserver,
   decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options } = context;
@@ -200,7 +198,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
     context,
     initialRequest,
     consent,
-    onTextEvent,
+    watchedReport(options, onTextEvent),
     prepare,
     () => ensureCurrent('underlying_call_unconfirmed'),
     decideVerifiedReplay,

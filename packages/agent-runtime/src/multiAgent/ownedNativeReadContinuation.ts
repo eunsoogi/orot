@@ -43,7 +43,6 @@ export function validOwnedNativeReadContinuation<T>(
     (nativeReportContext(options.provider, options.execution)?.route === 'on-device' &&
       options.provider.capabilities.toolCalling &&
       options.provider.capabilities.structuredOutput &&
-      !options.provider.stream &&
       !options.operationJournal &&
       !options.checkpointer &&
       !options.initialSearch &&

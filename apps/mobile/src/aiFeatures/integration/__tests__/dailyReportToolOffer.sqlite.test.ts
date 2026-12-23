@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
@@ -134,6 +135,7 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
         contextWindowTokens: 8192,
       });
       let capturedWire: ReturnType<typeof serializeAppleRequest> | undefined;
+      streamFromComplete(bridge);
       jest.spyOn(bridge, 'generate').mockImplementation(async request => {
         capturedWire = serializeAppleRequest(request);
         const facts = request.messages.flatMap(message => {

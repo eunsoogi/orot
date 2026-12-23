@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { anthropicRequestBody } from '../../../providers/apiKey/anthropicRequestBody';
 import { geminiRequestBody } from '../../../providers/apiKey/geminiRequestBody';
@@ -43,7 +44,7 @@ test.each([false, true])(
         finishReason: 'complete' as const,
       };
       bridge.generated = response;
-      const stream = jest.spyOn(bridge, 'stream');
+      const stream = streamFromComplete(bridge);
       const provider = new AppleFoundationModelsProvider(bridge);
       const selection: SelectedAiResolution = {
         status: 'ready',
@@ -74,7 +75,7 @@ test.each([false, true])(
         signal: new AbortController().signal,
       });
       expect(bridge.generateCount).toBe(1);
-      expect(stream).not.toHaveBeenCalled();
+      expect(stream).toHaveBeenCalledTimes(1);
       if (invalid) {
         expect(result).toMatchObject({
           status: 'failed',

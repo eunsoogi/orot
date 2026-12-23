@@ -67,7 +67,8 @@ test.each(noRelevantQuoteCases)(
         ...(expectsWriter ? ['task_response'] : []),
       ]);
       expect(generate).toHaveBeenCalledTimes(scopes.length);
-      expect(stream).not.toHaveBeenCalled();
+      // Every native send is the watched stream with the same Daily owner.
+      expect(stream).toHaveBeenCalledTimes(scopes.length);
       expect(authorizer).not.toHaveBeenCalled();
       expect(resolveSelected).toHaveBeenCalledTimes(1);
       if (expectsWriter) {

@@ -1,5 +1,8 @@
 import type { LanguageModelProvider, LanguageModelRequest } from '@orot/model-runtime';
-import { AppleFoundationModelsProvider } from '../../provider-apple/src';
+import {
+  AppleFoundationModelsProvider,
+  type AppleFoundationModelsNativeBridge,
+} from '../../provider-apple/src';
 import {
   bindNativeReportContext,
   DEFAULT_MULTI_AGENT_BUDGET,
@@ -9,12 +12,17 @@ import {
 } from '../src';
 import { coverage, item, output, task, toolId } from './auditedLocalStagedCompletionInputs';
 
-test.each(['current', 'stale'] as const)(
-  'graph owns one exact native quote and closes callback history (%s)',
-  async (mode) => {
+test.each([
+  ['current', 'streamed'],
+  ['stale', 'streamed'],
+  ['current', 'complete'],
+  ['stale', 'complete'],
+] as const)(
+  'graph owns one exact native quote and closes callback history (%s, %s)',
+  async (mode, transport) => {
     const wires: LanguageModelRequest[] = [];
     let current = true;
-    const native = new AppleFoundationModelsProvider({
+    const bridge: AppleFoundationModelsNativeBridge = {
       async getAvailability() {
         return { status: 'available', nativeContextAdmission: true, contextWindowTokens: 8192 };
       },
@@ -41,14 +49,20 @@ test.each(['current', 'stale'] as const)(
         expect(JSON.stringify(wire.messages)).not.toContain('PRIVATE_SYNTHETIC_EXCERPT');
         return output({ type: 'result', value: 'bounded', citations: [item.evidenceId] });
       },
+      async *stream(...request) {
+        yield { type: 'completed', response: await bridge.generate(...request) };
+      },
       cancel() {},
-    });
+    };
+    const native = new AppleFoundationModelsProvider(bridge);
     const provider: LanguageModelProvider = {
       id: native.id,
       kind: native.kind,
       displayName: native.displayName,
       capabilities: native.capabilities,
       generate: native.generate.bind(native),
+      // The Daily handoff streams each reply through the same owner checks.
+      ...(transport === 'streamed' ? { stream: native.stream.bind(native) } : {}),
     };
     const execution: MultiAgentExecutionIdentity = {
       operationRunId: 'owned-native-quote',

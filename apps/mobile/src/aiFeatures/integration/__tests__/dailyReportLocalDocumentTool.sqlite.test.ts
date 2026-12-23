@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { ordinaryDailyBridge } from '../testSupport/dailyReadAppleProvider';
 import {
   dailyDocumentToolCases,
@@ -109,6 +110,7 @@ test.each(dailyDocumentToolCases)(
         mode === 'wrong-option-provider'
           ? new AppleFoundationModelsProvider(bridge)
           : provider;
+      streamFromComplete(nativeBridge);
       jest.spyOn(nativeBridge, 'generate').mockImplementation(dispatch);
       const modelId = remoteProcessing
         ? 'apple-private-cloud-compute-default'

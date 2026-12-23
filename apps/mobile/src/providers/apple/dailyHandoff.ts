@@ -66,42 +66,42 @@ export function openAppleDailyHandoff(
       owner: AbortController,
     ): LanguageModelProvider {
       let parent: AbortSignal | undefined;
-      return {
-        id: provider.id,
-        kind: provider.kind,
-        displayName: provider.displayName,
-        // Native report admission compares the original capability object by identity.
-        capabilities: provider.capabilities,
-        async generate(wire, options) {
-          const signal = options?.signal;
-          if (
-            !signal ||
-            signal.aborted ||
-            !currentEpoch() ||
-            !current() ||
-            owner.signal.aborted ||
-            (parent && parent !== signal)
-          )
-            return retired();
-          if (!parent) {
-            parent = signal;
-            const abort = () => owner.abort();
-            signal.addEventListener('abort', abort, { once: true });
-            owner.signal.addEventListener(
-              'abort',
-              () => signal.removeEventListener('abort', abort),
-              { once: true },
-            );
-            if (signal.aborted) abort();
-          }
-          const owns = () =>
-            !signal.aborted &&
-            !owner.signal.aborted &&
-            currentEpoch() &&
-            current();
-          if (!owns()) return retired();
-          const stamp = JSON.stringify(wire);
-          const response = await provider.generate(wire, {
+      /** Admits one request of this run, or nothing when its owner has changed. */
+      const admit = (
+        wire: LanguageModelRequest,
+        options: LanguageModelExecutionOptions | undefined,
+      ) => {
+        const signal = options?.signal;
+        if (
+          !signal ||
+          signal.aborted ||
+          !currentEpoch() ||
+          !current() ||
+          owner.signal.aborted ||
+          (parent && parent !== signal)
+        )
+          return;
+        if (!parent) {
+          parent = signal;
+          const abort = () => owner.abort();
+          signal.addEventListener('abort', abort, { once: true });
+          owner.signal.addEventListener(
+            'abort',
+            () => signal.removeEventListener('abort', abort),
+            { once: true },
+          );
+          if (signal.aborted) abort();
+        }
+        const owns = () =>
+          !signal.aborted &&
+          !owner.signal.aborted &&
+          currentEpoch() &&
+          current();
+        if (!owns()) return;
+        const stamp = JSON.stringify(wire);
+        return {
+          owns,
+          execution: {
             ...options,
             signal: owner.signal,
             nativeHandoffFence: fence(
@@ -110,9 +110,39 @@ export function openAppleDailyHandoff(
               () => owns() && JSON.stringify(wire) === stamp,
               () => reprove(owner.signal),
             ),
-          });
-          return owns() ? response : retired();
+          },
+        };
+      };
+      const stream = provider.stream?.bind(provider);
+      return {
+        id: provider.id,
+        kind: provider.kind,
+        displayName: provider.displayName,
+        // Native report admission compares the original capability object by identity.
+        capabilities: provider.capabilities,
+        async generate(wire, options) {
+          const admitted = admit(wire, options);
+          if (!admitted) return retired();
+          const response = await provider.generate(wire, admitted.execution);
+          return admitted.owns() ? response : retired();
         },
+        ...(stream &&
+          ({
+            async *stream(wire, options) {
+              const admitted = admit(wire, options);
+              if (!admitted) {
+                yield retired();
+                return;
+              }
+              for await (const result of stream(wire, admitted.execution)) {
+                if (!admitted.owns()) {
+                  yield retired();
+                  return;
+                }
+                yield result;
+              }
+            },
+          } satisfies Pick<LanguageModelProvider, 'stream'>)),
       };
     },
   };

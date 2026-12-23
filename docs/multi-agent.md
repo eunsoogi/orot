@@ -48,6 +48,8 @@ Every remote model call goes through `ExecutionConsentPort.authorize` before pro
 
 The provider contract does not accept an abort signal for `generate`. If a run is cancelled while that promise is outstanding, the runtime returns `underlying_call_unconfirmed` and stops every downstream node. For streaming providers, it requests iterator return and reports `iterator_return_requested`; that observation does not prove that the provider stopped its underlying operation.
 
+A report reply has no length limit, but it must move forward. When the selected provider declares progress limits, the runtime streams the reply and ends it with `response_stalled` after that time without new text. Repeating one exact block, blank output and closing JSON marks are not new text. Rows of a table, items of a list and similar sentences are.
+
 ## Checkpoint and relaunch behavior
 
 LangGraph checkpoints use the per-thread `BaseCheckpointSaver`; persistent memory items use the separate `BaseStore` contract described in [agent-memory.md](agent-memory.md). State contains only the operation/provider/model IDs, allowed scope and budgets, phase and call counts, evidence references, a small evidence-need enum, selected tool ID, pending-operation key, and terminal flag. It excludes user text, context, evidence content, tool input, model responses, citations, and final results.

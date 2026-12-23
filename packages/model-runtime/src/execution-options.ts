@@ -17,7 +17,7 @@ export interface LanguageModelExecutionOptions {
    * yield as an event, such as reasoning, tool arguments or a private snapshot.
    * Keep-alive frames must not call it. Never part of the request or its identity. */
   readonly onProgress?: (kind: LanguageModelProgressKind) => void;
-  /** Ends only this request, for the lookup-answer limit; the run `signal` stays live.
+  /** Ends only this request, for the limit of a lookup answer or a report; the run `signal` stays live.
    * An adapter that declares `lookupAnswerWatchdog` cancels its active request on it.
    * Kept separate so `signal` identity can still bind a run's native tool results. */
   readonly callSignal?: AbortSignal;

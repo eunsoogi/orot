@@ -55,7 +55,7 @@ test('Daily graph uses the same native owner and cannot replay a wire', async ()
   expect(provider.capabilities).toBe(
     appleFoundationModelsProvider.capabilities,
   );
-  expect(provider.stream).toBeUndefined();
+  expect(provider.stream).toBeDefined();
   const dispose = jest.fn(() => {
     order.push('release');
   });
@@ -154,5 +154,54 @@ test('Daily graph withholds the native send if upstream ownership changes during
   expect(generate).not.toHaveBeenCalled();
   expect(isDailyAppleRequest(request)).toBe(false);
   expect(dispose).toHaveBeenCalledTimes(1);
+  graph.abort();
+});
+
+test('a streamed Daily reply uses the same owner and stops when ownership ends', async () => {
+  const bridge = apple.appleFoundationModelsNativeBridge;
+  jest.spyOn(apple, 'dailyAppleProtection').mockReturnValue('7');
+  jest
+    .spyOn(bridge, 'getAvailability')
+    .mockResolvedValue({ status: 'available' });
+  const cancel = jest.spyOn(bridge, 'cancel').mockImplementation(() => {});
+  let current = true;
+  const stream = jest
+    .spyOn(bridge, 'stream')
+    .mockImplementation(async function* (wire) {
+      expect(takeDailyAppleRequest(wire)).toEqual({
+        dailyOwner: 'synthetic-daily',
+        dailyProtection: '7',
+      });
+      yield { type: 'snapshot', text: 'first' };
+      current = false;
+      yield { type: 'snapshot', text: 'first and protected' };
+    });
+  const handoff = openAppleDailyHandoff(
+    appleFoundationModelsProvider,
+    'synthetic-daily',
+  );
+  if (!handoff) throw new Error('Missing Daily handoff.');
+  const owner = new AbortController();
+  const graph = new AbortController();
+  const provider = handoff.forWorkflow(
+    () => current,
+    async () => true,
+    owner,
+  );
+  const request: LanguageModelRequest = {
+    messages: [{ role: 'user', content: 'Protected synthetic page.' }],
+  };
+  const seen: unknown[] = [];
+  for await (const event of provider.stream!(request, { signal: graph.signal }))
+    seen.push(event);
+  expect(seen).toEqual([
+    { ok: true, value: { type: 'text_delta', text: 'first' } },
+    expect.objectContaining({ ok: false }),
+  ]);
+  expect(cancel).toHaveBeenCalledTimes(1);
+  // The same wire cannot be sent twice, and a retired owner sends nothing.
+  for await (const event of provider.stream!(request, { signal: graph.signal }))
+    expect(event).toMatchObject({ ok: false });
+  expect(stream).toHaveBeenCalledTimes(1);
   graph.abort();
 });

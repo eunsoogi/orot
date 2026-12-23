@@ -28,7 +28,7 @@ export async function invokeProductionRequest(
     event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
   ) => void,
   analysisContextWindow?: number,
-  watchLookupAnswer?: true,
+  watch?: 'lookup_answer' | 'report',
   onStreamTextObserved?: () => void,
 ): Promise<LanguageModelResponse> {
   let response: LanguageModelResponse | undefined;
@@ -55,14 +55,12 @@ export async function invokeProductionRequest(
               ...options,
               // Only this buffered path accepts unvalidated JSON fragments.
               ...(wire.responseFormat ? { privateStructuredDeltas: true as const } : {}),
-              ...(watchLookupAnswer ? { watchLookupAnswer } : {}),
+              ...(watch === 'lookup_answer' ? { watchLookupAnswer: true as const } : {}),
               ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
             };
             // The adapter declares its limits. The call gets its own stop signal so a
             // stalled request is cancelled while the run signal stays live.
-            const limits = watchLookupAnswer
-              ? provider.capabilities.lookupAnswerWatchdog
-              : undefined;
+            const limits = watch ? provider.capabilities.lookupAnswerWatchdog : undefined;
             const iterator = (
               limits
                 ? watchLookupAnswerStream(

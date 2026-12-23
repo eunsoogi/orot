@@ -52,6 +52,8 @@ type LanguageModelTextEvent = Extract<
 >;
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
   readonly watchLookupAnswer?: true;
+  /** A report reply under the same progress limits. */
+  readonly watchReport?: true;
   readonly requiresEvidenceFromStream?: (raw: string, wire: LanguageModelRequest) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
@@ -83,7 +85,11 @@ async function collectStream(
     },
     onTextEvent?.projectOwnedTransport,
     analysisContextWindow,
-    onTextEvent?.watchLookupAnswer,
+    onTextEvent?.watchLookupAnswer
+      ? 'lookup_answer'
+      : onTextEvent?.watchReport
+        ? 'report'
+        : undefined,
     () => {
       textObserved = true;
     },

@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { createRecordRepository } from '@orot/storage';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -127,7 +128,7 @@ test.each([
             toolCalls: [],
           };
         });
-      const stream = jest.spyOn(bridge, 'stream');
+      const stream = streamFromComplete(bridge);
       const route = observeConversationGraph();
       const authorize = jest.fn();
       const service = createDailyReportService({
@@ -197,7 +198,8 @@ test.each([
         );
       expect(save).toHaveBeenCalledTimes(completed ? 1 : 0);
       expect(authorize).not.toHaveBeenCalled();
-      expect(stream).not.toHaveBeenCalled();
+      // Every native send is the watched stream with the same Daily owner.
+      expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
       for (const [index, [wire, , capacity]] of generate.mock.calls.entries()) {
         expectDailySdkDefault(wire, capacity);
         expect(takeDailyAppleRequest(wire)).toEqual({
@@ -223,24 +225,22 @@ test.each([
       expect(route.steps.get('invokeRevision')).toHaveBeenCalledTimes(
         completed ? 1 : 0,
       );
-      if (symptom) {
-        if (completed) {
-          const saved = await service(request);
-          expect(saved).toMatchObject({
-            status: 'reused',
-            context: {
-              sourceSnapshot: {
-                records: [
-                  expect.objectContaining({
-                    source: 'symptom_entry',
-                    recordId: symptom.id,
-                  }),
-                ],
-              },
+      if (symptom && completed) {
+        const saved = await service(request);
+        expect(saved).toMatchObject({
+          status: 'reused',
+          context: {
+            sourceSnapshot: {
+              records: [
+                expect.objectContaining({
+                  source: 'symptom_entry',
+                  recordId: symptom.id,
+                }),
+              ],
             },
-          });
-          expect(generate).toHaveBeenCalledTimes(calls);
-        }
+          },
+        });
+        expect(generate).toHaveBeenCalledTimes(calls);
       }
     } finally {
       connection.close();

@@ -1,3 +1,4 @@
+import { streamFromComplete } from './streamFromComplete';
 import { fitsAnalysisContext } from '@orot/agent-runtime';
 import type {
   LanguageModelRequest,
@@ -67,6 +68,7 @@ export async function run(
     const calls: LanguageModelRequest[] = [];
     const authorize = jest.fn(async () => 'renewal_required' as const);
     const sequence = [reads.health, reads.personal].slice(0, readCount);
+    streamFromComplete(bridge);
     const generate = jest
       .spyOn(bridge, 'generate')
       .mockImplementation(async request => {

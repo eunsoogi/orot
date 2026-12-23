@@ -1,3 +1,4 @@
+import { streamFromComplete } from './streamFromComplete';
 import type {
   LanguageModelRequest,
   LanguageModelResponse,
@@ -61,7 +62,7 @@ export function scriptDailyNoRelevantQuote(
     nativeContextAdmission: true,
     contextWindowTokens: 8192,
   });
-  const stream = jest.spyOn(bridge, 'stream');
+  const stream = streamFromComplete(bridge);
   const scopes: string[] = [];
   let observation = -1;
   let document = -1;

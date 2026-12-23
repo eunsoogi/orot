@@ -8,6 +8,7 @@ import {
   syntheticAnthropicModel,
   syntheticApiHttp,
 } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
+import { bridgeFromReplies } from '../../../providers/apiKey/testSupport/streamFromReplies';
 import { resolveSelectedAiProvider } from '../../../providers/selection/resolveSelectedAiProvider';
 import { loadReportApiKeyOption } from '../../../providers/apiKey/reportApiKeySelection';
 import { dailyReportFailureMessage } from '../dailyReportFailurePresentation';
@@ -67,6 +68,7 @@ test('the stock Daily report recovers its exact Anthropic metadata without Setti
       ),
     },
   );
+  bridgeFromReplies(http.transport);
   const refreshFromModelSettings = () =>
     loadApiKeyCatalogOptions(descriptor, {
       explicitRefreshProvider: descriptor.id,

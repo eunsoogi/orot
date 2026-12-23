@@ -103,11 +103,13 @@ test.each(['on-device', 'approved-pcc', 'missing-pcc'] as const)(
       if (mode === 'missing-pcc') {
         expect(result).toEqual({ status: 'failed', code: 'consent_required' });
         expect(generate).not.toHaveBeenCalled();
+        expect(stream).not.toHaveBeenCalled();
       } else {
         expect(result.status).toBe('completed');
-        expect(generate).toHaveBeenCalledTimes(1);
+        // Both routes send the one report over the watched stream.
+        expect(stream).toHaveBeenCalledTimes(1);
+        expect(generate).not.toHaveBeenCalled();
       }
-      expect(stream).not.toHaveBeenCalled();
       if (remoteProcessing) {
         expect(authorize).toHaveBeenCalledWith(
           expect.objectContaining({

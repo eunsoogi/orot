@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { createDailyReportIdentity } from '@orot/domain';
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -64,7 +65,7 @@ test.each(custodyCases)(
         nativeContextAdmission: true,
         contextWindowTokens: 8192,
       });
-      const stream = jest.spyOn(bridge, 'stream');
+      const stream = streamFromComplete(bridge);
       const stageNames: string[] = [];
       let active = priorId;
       const indexes = { health: -1, first: -1, second: -1, parent: -1 };
@@ -181,7 +182,8 @@ test.each(custodyCases)(
           : ['task_response'],
       );
       expect(generate).toHaveBeenCalledTimes(stageNames.length);
-      expect(stream).not.toHaveBeenCalled();
+      // Every native send is the watched stream with the same Daily owner.
+      expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
       expect(authorize).not.toHaveBeenCalled();
       connection.reopen();
       const reopened = await createDailyReportStorage(

@@ -1,3 +1,4 @@
+import { streamFromComplete } from './streamFromComplete';
 import type {
   JsonObject,
   LanguageModelRequest,
@@ -33,6 +34,7 @@ export function dailyReadAppleProvider(
     toolCalls: [],
     finishReason: 'complete',
   });
+  streamFromComplete(nativeBridge);
   const generate = jest
     .spyOn(nativeBridge, 'generate')
     .mockImplementation(async (request, _signal, capacity) => {
@@ -126,6 +128,7 @@ export function dailyReadAppleProvider(
 }
 
 export function selectDailyAppleProvider(nativeContextWindow?: number) {
+  streamFromComplete(nativeBridge);
   const option = createAppleSelectionOption(
     'available',
     nativeContextWindow,
