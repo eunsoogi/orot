@@ -1,4 +1,4 @@
-import { readMeal } from '@orot/storage';
+import { markMealDeleted, readMeal, removeMealPhoto } from '@orot/storage';
 import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { manualMenuItem } from '../mealEdits';
 import type { MealMenuPhotoProgress } from '../mealMenuRecognition';
@@ -81,9 +81,8 @@ test('a photo over the 4MB bound goes out first in the next request', async () =
     [0xff, 0xd8, 0xff].forEach((value, index) => (photoBytes[index] = value));
     return photoBytes.toString('base64');
   };
-  const order = new Map(
-    (await meal()).photos.map(item => [item.id, item.order]),
-  );
+  const { photos } = (await f.store.readMeal('meal'))!;
+  const order = new Map(photos.map(item => [item.id, item.order]));
   f.photoSource.cleanPhotos.mockImplementation(async ids =>
     ids.map(id => large(order.get(id)!)),
   );
@@ -197,4 +196,24 @@ test('withdrawing the agreement between two requests sends no further photo', as
   });
   expect((await run(photo, ['meal'])).status).toBe('not_consented');
   expect(groups()).toEqual([jpegs(3)]);
+});
+
+test('a photo removed between two requests is not sent, and a deleted meal gets no more', async () => {
+  const { photo, groups } = await mealWith(5, async () => {
+    const { photos } = (await f.store.readMeal('meal'))!;
+    if (photos.length === 5)
+      await removeMealPhoto(f.database, 'meal', photos[3]!.id);
+    return text('김밥');
+  });
+  const result = await run(photo, ['meal']);
+  expect(groups()).toEqual([jpegs(3), [cleanJpeg(4)]]);
+  expect(result.outcomes).toMatchObject([{ photoCount: 4, usedCount: 4 }]);
+
+  const deleted = await f.addMeal('deleted', { photos: 5 });
+  const second = fakePhotoInput(async () => {
+    await markMealDeleted(f.database, deleted.meal.id, lookupNow);
+    return text('없음');
+  });
+  expect((await run(second, ['deleted'])).status).toBe('skipped');
+  expect(second.send).toHaveBeenCalledTimes(1);
 });

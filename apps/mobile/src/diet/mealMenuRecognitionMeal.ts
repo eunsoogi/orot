@@ -91,7 +91,9 @@ export async function recognizeMeal(
     await store.clear(mealId);
     return { end: 'skipped' };
   }
-  const { photoIds, photoCount } = planMealMenuRecognitionPhotos(stored.photos);
+  const plan = planMealMenuRecognitionPhotos(stored.photos);
+  let { photoCount } = plan;
+  let waiting = plan.photoIds;
   let sentCount = 0;
   let usedCount = 0;
   let added = 0;
@@ -125,10 +127,21 @@ export async function recognizeMeal(
     null;
 
   do {
-    const group = photoIds.slice(
-      sentCount,
-      sentCount + MEAL_MENU_RECOGNITION_PHOTO_LIMIT,
-    );
+    if (sentCount) {
+      // The person can edit the meal between two requests. A photo they removed is never
+      // sent, and a deleted meal or a newer lookup ends this one without a write.
+      const latest = await store.readMeal(mealId);
+      const state = latest?.menuRecognition;
+      if (state?.status !== 'running' || state.startedAt !== startedAt)
+        return usedCount
+          ? { end: 'skipped', outcome: found() }
+          : { end: 'skipped' };
+      const kept = new Set(latest?.photos.map(photo => photo.id));
+      waiting = waiting.filter(id => kept.has(id));
+      photoCount = sentCount + waiting.length;
+      if (!waiting.length) break;
+    }
+    const group = waiting.slice(0, MEAL_MENU_RECOGNITION_PHOTO_LIMIT);
     const { reply, count, timedOut } = await requestNames(
       input,
       run,
@@ -142,16 +155,16 @@ export async function recognizeMeal(
     // The size bound can admit fewer photos than asked; the rest go in the next request.
     const ids = group.slice(0, count);
     sentCount += ids.length;
+    waiting = waiting.slice(ids.length);
     if (timedOut) failure = 'timeout';
     else if (reply.status === 'text') {
-      const last = sentCount >= photoIds.length;
       const parsed = await completeMealMenuReply(
         input,
         stored,
         reply.text,
         current,
         now,
-        { ids, startedAt, last },
+        { ids, startedAt, last: !waiting.length },
       );
       if (parsed.fill === 'source_retired')
         return usedCount
@@ -175,7 +188,7 @@ export async function recognizeMeal(
       // A declined photo set is an answer without names, not a broken connection.
       if (reason !== 'refused') failure = reason;
     }
-  } while (!failure && sentCount < photoIds.length);
+  } while (!failure && waiting.length);
 
   if (named && (!failure || !isStopping(failure))) {
     // Closes the running state when the last answer did not close it with its names.
