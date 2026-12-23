@@ -1,10 +1,9 @@
 import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
 import { useMeasuredModalShortCloseContent } from '../layout/useMeasuredModalShortCloseContent';
 import { useMemo } from 'react';
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
+import { MeasuredModalActionSurface } from '../layout/MeasuredModalActionSurface';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSymbol } from '../layout/AppSymbol';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
@@ -23,7 +22,6 @@ import { formatCalendarEventRange } from './dateTime';
 import type { CalendarEvent } from './types';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
-import { appRadii } from '../layout/appRadii';
 
 interface ScheduleEventSheetProps {
   readonly date: string;
@@ -71,10 +69,17 @@ function ScheduleEventSheetBody({
   fullWindow,
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, close, fullWindow);
-  const floatingClose = showCompactClose && fullWindow;
-  const recoverClose = fullWindow && !rail && occupiedShort;
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+  } = useMeasuredModalClosePlacement(0, close, fullWindow, {
+    testID: 'schedule-event-sheet-close',
+    label: navigationText.close.accessibilityLabel,
+    allowEscape: fullWindow,
+  });
   const picked = event ? isSelected(event) : false;
   const preview = useMemo(
     () => [date, event ?? items, picked, draftActive, selectionDisabled],
@@ -86,21 +91,6 @@ function ScheduleEventSheetBody({
       {event ? titleFor(event) : formatCalendarDate(date)}
     </Text>
   );
-  const closeControl = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={navigationText.close.accessibilityLabel}
-      style={styles.close}
-      onPress={activateCompactClose}
-      testID="schedule-event-sheet-close"
-    >
-      {fullWindow ? (
-        <AppSymbol name="xmark" size={20} />
-      ) : (
-        <View accessible={false} pointerEvents="none" style={styles.grabber} />
-      )}
-    </Pressable>
-  );
   return (
     <View
       style={styles.shell}
@@ -109,8 +99,8 @@ function ScheduleEventSheetBody({
       onLayout={recoverClose ? body.invalidate : undefined}
       onAccessibilityEscape={close}
     >
-      <View
-        style={[
+      <MeasuredModalActionSurface
+        contentStyle={[
           styles.shell,
           fullWindow && {
             paddingTop: insets.top,
@@ -118,34 +108,26 @@ function ScheduleEventSheetBody({
           },
           rail?.content,
         ]}
+        close={
+          showCompactClose
+            ? {
+                label: navigationText.close.accessibilityLabel,
+                onPress: activateCompactClose,
+                gutter: appSpacing.xxl,
+                testID: 'schedule-event-sheet-close',
+              }
+            : undefined
+        }
       >
-        {showCompactClose &&
-          (floatingClose ? (
-            <FloatingModalActionHeader
-              includeSideInsets
-              label={navigationText.close.accessibilityLabel}
-              onPress={activateCompactClose}
-              gutter={appSpacing.xxl}
-              leadingGutter={appSpacing.xxl}
-              testID="schedule-event-sheet-close"
-            >
-              {heading}
-            </FloatingModalActionHeader>
-          ) : (
-            closeControl
-          ))}
         <ScrollView
           ref={body.scroll}
           onLayout={recoverClose ? body.invalidate : undefined}
           onContentSizeChange={recoverClose ? body.invalidate : undefined}
           onScroll={recoverClose ? body.onScroll : undefined}
           bounces={recoverClose ? false : undefined}
-          contentContainerStyle={[
-            styles.content,
-            floatingClose && { paddingTop: appSpacing.md },
-          ]}
+          contentContainerStyle={styles.content}
         >
-          {!floatingClose && heading}
+          {heading}
           {event ? (
             <>
               <Text testID="schedule-event-detail-time">
@@ -189,7 +171,7 @@ function ScheduleEventSheetBody({
             ))
           )}
         </ScrollView>
-      </View>
+      </MeasuredModalActionSurface>
       {recoverClose && body.clearance && (
         <ModalShortRailCloseEscape
           action={{
@@ -198,7 +180,7 @@ function ScheduleEventSheetBody({
             accessibilityLabel: navigationText.close.accessibilityLabel,
             testID: 'schedule-event-sheet-close',
           }}
-          onClose={close}
+          onClose={activateRailEscape}
           testID="schedule-event-sheet-close-escape"
           contentClearance={body.clearance}
         />
@@ -217,19 +199,6 @@ function ScheduleEventSheetBody({
 
 const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: appColors.background },
-  close: {
-    alignSelf: 'center',
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  grabber: {
-    width: 36,
-    height: 5,
-    borderRadius: appRadii.full,
-    backgroundColor: appColors.secondary,
-  },
   content: {
     paddingHorizontal: appSpacing.xxl,
     paddingBottom: appSpacing.wide,

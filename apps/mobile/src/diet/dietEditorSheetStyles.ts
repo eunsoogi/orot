@@ -4,6 +4,7 @@ import { appColors } from '../layout/appColors';
 
 export const dietEditorSheetStyles = StyleSheet.create({
   screen: { flex: 1, minWidth: 0 },
+  screenHeading: { alignSelf: 'stretch' },
   side: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
   right: { right: 0 },

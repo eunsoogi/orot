@@ -44,6 +44,19 @@ test('active native regions are compared in window coordinates, not after fake s
   expect(
     fitRegisteredHeaderActionRow({ ...defaultInput, obstacles: [keyboard] }),
   ).toBeUndefined();
+  expect(
+    fitRegisteredHeaderActionRow({
+      ...defaultInput,
+      receipt: includePinnedHeadingGutter(band, title, 44, 0),
+      obstacles: [keyboard],
+    }),
+  ).toEqual({ start: 274, top: 15, width: 96 });
+  expect(
+    fitRegisteredHeaderActionRow({
+      ...defaultInput,
+      obstacles: [{ ...keyboard, y: 102 }],
+    }),
+  ).toBeUndefined();
 });
 
 test('no fit preserves the parent fallback instead of compressing or drawing over the title', () => {

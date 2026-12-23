@@ -41,9 +41,12 @@ test.each([
         includeHiddenElements: true,
       }),
     ).toHaveProp('pointerEvents', 'none');
-    expect(pick.getByTestId('fixture-picker-dock-top-lane')).toBeVisible();
+    expect(pick.queryByTestId('fixture-picker-dock-top-lane')).toBeNull();
     expect(pick.getByTestId('fixture-close')).toBeVisible();
-    expect(pick.queryByTestId('fixture-picker-dock')).toBeNull();
+    expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
+      'layoutMode',
+      'bottom',
+    );
     if (geometry) {
       const { width, height } = geometry.windowBounds;
       const inset = side === 'right' ? 18 : 0;
@@ -81,10 +84,14 @@ test.each([
             navigationFrame.x + navigationFrame.width,
           ) - Math.max(viewportBounds.x, navigationFrame.x);
         expect(Math.max(0, overlap)).toBe(side === 'right' ? 1 : 0);
-        const top = pick.getByTestId('fixture-picker-dock-top-lane');
-        expect(within(top).getByTestId('fixture-close')).toBeVisible();
+        const directDock = pick.getByTestId('fixture-picker-dock');
+        expect(within(directDock).getByTestId('fixture-close')).toBeVisible();
+        expect(pick.queryByTestId('fixture-picker-dock-top-lane')).toBeNull();
         expect(pick.getAllByTestId('fixture-close')).toHaveLength(1);
-        expect(pick.queryByTestId('fixture-picker-dock')).toBeNull();
+        expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
+          'layoutMode',
+          'bottom',
+        );
       } else {
         expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
           'layoutMode',

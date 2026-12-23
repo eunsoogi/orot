@@ -103,8 +103,12 @@ export function useCompactRouteChrome<Name extends string>({
           controller,
           snapshot,
           rootTabs,
+          routeBackAction,
           backDisabled: snapshot.isTransitioning || leaveDisabled,
         });
+        const nativeBack = bindings.actions.find(
+          action => action.id === 'back',
+        );
         const settings = bindings.actions.find(
           action => action.id === 'tab-settings',
         );
@@ -116,7 +120,21 @@ export function useCompactRouteChrome<Name extends string>({
             rootTabs?.contentKey ?? rootTabs?.activeTab,
           ]),
           pages,
-          hasBack: snapshot.canGoBack || Boolean(routeBackAction),
+          hasBack: Boolean(nativeBack),
+          // A measured compact heading can own the same Back semantics; until
+          // it fits, the native bar retains the original direct control.
+          back: nativeBack
+            ? {
+                id: 'navigation-back',
+                label: nativeBack.label,
+                accessibilityLabel: nativeBack.accessibilityLabel,
+                systemImageName: nativeBack.systemImageName,
+                testID: nativeBack.testID,
+                emphasis: 'secondary',
+                disabled: nativeBack.disabled,
+                onPress: () => (available() ? requestBack() : undefined),
+              }
+            : undefined,
           width,
           renderTop: (topPages, columns, settingsPlacement, hosted) => (
             <NavigationTopChrome

@@ -1,3 +1,4 @@
+import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -29,27 +30,40 @@ export function ConversationHistoryHeader({
   readonly onOpenSavedVisitQuestions?: () => void;
   readonly showNewSession: boolean;
 }) {
+  const renderTitle = (hosted = false) => (
+    <Text
+      accessibilityRole="header"
+      style={[styles.heading, hosted && styles.hostedHeading]}
+      testID="conversation-history-title"
+    >
+      {t('ragConversation.history.title')}
+    </Text>
+  );
+  const hosted = useNavigationRegisteredRouteHeading(renderTitle(true), {
+    enabled: !showNewSession,
+    gap: appSpacing.sm,
+    insets: { paddingHorizontal: appSpacing.xxl, paddingTop: appSpacing.xl },
+  });
   return (
-    <View style={styles.header} testID="conversation-history-header">
-      <View style={styles.titleRow} testID="conversation-history-title-row">
-        <Text
-          accessibilityRole="header"
-          style={styles.heading}
-          testID="conversation-history-title"
-        >
-          {t('ragConversation.history.title')}
-        </Text>
-        {showNewSession ? (
-          <GlassIconButton
-            accessibilityRole="button"
-            accessibilityLabel={t('ragConversation.history.newConversation')}
-            style={styles.newButton}
-            onPress={onCreateSession}
-            testID="conversation-history-new"
-            symbolName="plus"
-          />
-        ) : null}
-      </View>
+    <View
+      style={[styles.header, hosted && styles.hostedHeader]}
+      testID="conversation-history-header"
+    >
+      {hosted ? null : (
+        <View style={styles.titleRow} testID="conversation-history-title-row">
+          {renderTitle()}
+          {showNewSession ? (
+            <GlassIconButton
+              accessibilityRole="button"
+              accessibilityLabel={t('ragConversation.history.newConversation')}
+              style={styles.newButton}
+              onPress={onCreateSession}
+              testID="conversation-history-new"
+              symbolName="plus"
+            />
+          ) : null}
+        </View>
+      )}
       <Text style={styles.count} testID="conversation-history-count">
         {t('ragConversation.history.count', { count: conversationCount })}
       </Text>
@@ -133,6 +147,8 @@ const styles = StyleSheet.create({
     paddingBottom: appSpacing.sm,
     gap: appSpacing.sm,
   },
+  hostedHeader: { paddingTop: 0 },
+  hostedHeading: { flex: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.md },
   heading: {
     flex: 1,

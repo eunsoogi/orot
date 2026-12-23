@@ -1,5 +1,10 @@
-import { DietEditorModalHeader } from './DietEditorModalHeader';
-import { useState, type ReactNode } from 'react';
+import {
+  DietEditorModalHeader,
+  dietCompactEditorActions,
+} from './DietEditorModalHeader';
+import { MeasuredModalActionSurface } from '../layout/MeasuredModalActionSurface';
+import { useState } from 'react';
+import type { DietEditorSheetProps as Props } from './dietEditorSheetProps';
 import { useWindowDimensions, View } from 'react-native';
 import {
   SafeAreaProvider,
@@ -21,31 +26,13 @@ import {
 } from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
-import { DietFoodSearchClose } from './DietFoodSearchClose';
+import { useDietFoodSearchClose } from './DietFoodSearchClose';
+import { ModalGlassCloseSurface } from '../layout/ModalGlassCloseAction';
 import { useDietEditorDismissal } from './useDietEditorDismissal';
 import {
   NavigationPrimaryActionContext,
   useNavigationPrimaryActionHost,
 } from '../navigation/useNavigationPrimaryAction';
-
-type Props = {
-  readonly title?: string;
-  readonly glassBack?: boolean;
-  readonly onCancel: () => void;
-  readonly cancelTestID: string;
-  readonly cancelDisabled?: boolean;
-  readonly hideHeader?: boolean;
-  readonly maxWidth?: number;
-  readonly testID?: string;
-  readonly trailingAction?: ReactNode;
-  readonly glassClose?: boolean;
-  readonly preservingRail?: boolean;
-  readonly edgeScrollIndicators?: boolean;
-  readonly editRail?: 'portion' | 'snapshot' | 'custom';
-  readonly compactModalCommit?: boolean;
-  readonly activeCommitId?: string;
-  readonly children: ReactNode;
-};
 
 export function DietEditorSheetSurface(props: Props) {
   const geometry = useNavigationGeometry();
@@ -103,16 +90,6 @@ function DietEditorSheetStage({
     glassClose && !hideHeader,
     activeCommitId ?? editRail,
   );
-  const { compact, escape } = useDietEditorDismissal({
-    glass: glassClose,
-    hidden: hideHeader,
-    rail,
-    preserving: preservingRail,
-    back: glassBack,
-    close: onCancel,
-    disabled: cancelDisabled,
-    id: cancelTestID,
-  });
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
   );
@@ -121,6 +98,26 @@ function DietEditorSheetStage({
     ? actions.filter(action => action.id === activeCommitId)
     : actions;
   const railActions = editRail && rail ? visibleActions : undefined;
+  const railControl = useDietFoodSearchClose({
+    back: glassBack || Boolean(rail && editRail === 'portion'),
+    railActions,
+    close: onCancel,
+    disabled: cancelDisabled,
+    testID: cancelTestID,
+    rail,
+  });
+  const { compact, escape } = useDietEditorDismissal({
+    glass: glassClose,
+    hidden: hideHeader,
+    rail,
+    railCloseAvailable: railControl.hasDirectRailClose,
+    isRailEscapeCurrent: railControl.isRailEscapeCurrent,
+    preserving: preservingRail,
+    back: glassBack,
+    close: onCancel,
+    disabled: cancelDisabled,
+    id: cancelTestID,
+  });
   // The modal owns its first hinge observation. Only an absent modal
   // snapshot may borrow the presenter's confirmed phone placement.
   const confirmedPhone =
@@ -132,21 +129,13 @@ function DietEditorSheetStage({
   const compactHost = compactModalCommit && confirmedPhone && compact.show;
   const legacyEscape = compactModalCommit && !rail && !compactHost;
   const showHeader =
-    !hideHeader &&
-    (compact.show || !glassClose || legacyEscape || title || trailingAction);
+    !hideHeader && (!glassClose || legacyEscape || title || trailingAction);
   const scrollInsets = edgeScrollIndicators
     ? dietEditorScrollInsets(frame?.width ?? 0, insets, maxWidth, rail)
     : undefined;
 
   const close = glassClose ? (
-    <DietFoodSearchClose
-      back={glassBack || Boolean(rail && editRail === 'portion')}
-      railActions={railActions}
-      close={onCancel}
-      disabled={cancelDisabled}
-      testID={cancelTestID}
-      rail={rail}
-    />
+    <ModalGlassCloseSurface control={railControl} />
   ) : null;
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
@@ -201,31 +190,42 @@ function DietEditorSheetStage({
               },
             ]}
           >
-            <View
-              ref={escape.bindLane}
-              collapsable={false}
-              onLayout={({ nativeEvent }) => {
+            <MeasuredModalActionSurface
+              contentRef={escape.bindLane}
+              onContentLayout={({ nativeEvent }) => {
                 escape.invalidate();
                 setMeasuredWidth(nativeEvent.layout.width);
               }}
-              style={[styles.lane, { maxWidth }]}
+              contentStyle={[styles.lane, { maxWidth }]}
+              close={
+                glassClose && !hideHeader && compact.show && !legacyEscape
+                  ? dietCompactEditorActions({
+                      glassBack,
+                      onCancel: compact.activate,
+                      cancelDisabled,
+                      cancelTestID,
+                      compactSave: compactHost ? visibleActions[0] : undefined,
+                      canActivateCompact: compact.canActivate,
+                    })
+                  : undefined
+              }
+              headingStyle={styles.screenHeading}
+              heading={
+                showHeader ? (
+                  <DietEditorModalHeader
+                    title={title}
+                    stacked={stacked}
+                    glassClose={glassClose && !legacyEscape}
+                    glassBack={glassBack}
+                    rail={Boolean(rail)}
+                    trailingAction={trailingAction}
+                    onCancel={compact.show ? compact.activate : onCancel}
+                    cancelDisabled={cancelDisabled}
+                    cancelTestID={cancelTestID}
+                  />
+                ) : undefined
+              }
             >
-              {showHeader && (
-                <DietEditorModalHeader
-                  title={title}
-                  stacked={stacked}
-                  glassClose={glassClose && !legacyEscape}
-                  compactSave={compactHost ? visibleActions[0] : undefined}
-                  glassBack={glassBack}
-                  rail={Boolean(rail)}
-                  showCompactClose={compact.show && !legacyEscape}
-                  canActivateCompact={compact.canActivate}
-                  trailingAction={trailingAction}
-                  onCancel={compact.show ? compact.activate : onCancel}
-                  cancelDisabled={cancelDisabled}
-                  cancelTestID={cancelTestID}
-                />
-              )}
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
                 {editRail ? (
                   <NavigationPrimaryActionContext.Provider
@@ -237,7 +237,7 @@ function DietEditorSheetStage({
                   children
                 )}
               </DietEditorScrollInsetsContext.Provider>
-            </View>
+            </MeasuredModalActionSurface>
           </View>
         </SafeAreaView>
       </View>

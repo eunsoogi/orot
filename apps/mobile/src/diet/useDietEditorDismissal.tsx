@@ -1,8 +1,4 @@
 import { useOwnedModalCompactClose } from '../layout/MeasuredModalRail';
-import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-} from '../navigation/navigationRootLayout';
 import type { DietFoodSearchRail } from './useDietFoodSearchRail';
 import {
   useCallback,
@@ -23,6 +19,8 @@ export function useDietEditorDismissal({
   glass,
   hidden,
   rail,
+  railCloseAvailable,
+  isRailEscapeCurrent,
   preserving,
   back,
   close,
@@ -32,6 +30,8 @@ export function useDietEditorDismissal({
   glass: boolean;
   hidden?: boolean;
   rail?: DietFoodSearchRail;
+  railCloseAvailable: boolean;
+  isRailEscapeCurrent: () => boolean;
   preserving: boolean;
   back: boolean;
   close: () => void;
@@ -47,20 +47,13 @@ export function useDietEditorDismissal({
     disabled,
     true,
   );
-  const railCanClose =
-    rail &&
-    fitsNavigationRailSegment(
-      rail.height,
-      rail.top,
-      rail.bottom,
-      NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-    );
   const escape = useDietEditorShortClose(
-    enabled && !railCanClose && !compact.show && !disabled,
+    enabled && !railCloseAvailable && !compact.show && !disabled,
     id,
     back,
     close,
     disabled,
+    isRailEscapeCurrent,
   );
   return { compact, escape };
 }
@@ -70,7 +63,8 @@ function useDietEditorShortClose(
   testID: string,
   back: boolean,
   close: () => void,
-  disabled?: boolean,
+  disabled: boolean | undefined,
+  isRailEscapeCurrent: () => boolean,
 ) {
   const heading = useRef<ComponentRef<typeof View>>(null);
   const body = useRef<ModalShortExternalBody | null>(null);
@@ -111,7 +105,9 @@ function useDietEditorShortClose(
           accessibilityLabel: label.accessibilityLabel,
           systemImageName: back ? 'chevron.backward' : 'xmark',
         }}
-        onClose={close}
+        onClose={() => {
+          if (isRailEscapeCurrent()) close();
+        }}
         testID={testID + '-short-safe-slot'}
         contentClearance={clearance}
       />

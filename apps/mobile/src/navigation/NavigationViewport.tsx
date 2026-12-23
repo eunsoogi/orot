@@ -24,10 +24,7 @@ import {
   NavigationCompactChromeContext,
   type NavigationCompactChrome,
 } from './NavigationTopChrome';
-import {
-  useCompactChromeGeometry,
-  withNavigationTopClearance,
-} from './useCompactChromeGeometry';
+import { useCompactChromeGeometry } from './useCompactChromeGeometry';
 import { RegisteredHeaderLaneContext } from './navigationRegisteredHeaderLane';
 import { useRegisteredHeaderLane } from './useRegisteredHeaderLane';
 import { NavigationViewportContent } from './NavigationViewportContent';
@@ -121,8 +118,6 @@ export function NavigationViewport({
   const {
     chrome,
     frame,
-    plan,
-    clearance,
     settingsPlacement,
     floatingSettings,
     hosted,
@@ -132,7 +127,6 @@ export function NavigationViewport({
     layout,
     geometry,
     available,
-    viewportBounds?.width,
     consumed,
     safeAreaInsets,
     header.lane,
@@ -145,7 +139,7 @@ export function NavigationViewport({
         : header.binding,
     [header.binding, fittedProbe],
   );
-  const presentationFrame = withNavigationTopClearance(sharedFrame, clearance);
+  const presentationFrame = sharedFrame;
   useEffect(() => {
     if (active && presentationFrame)
       observeNavigationTest('navigation-content-frame', {
@@ -179,10 +173,7 @@ export function NavigationViewport({
                     previous && sameFrame(previous, bounds) ? previous : bounds,
                   )
                 }
-                style={[
-                  styles.fill,
-                  navigationContentRegionStyle(consumed, clearance),
-                ]}
+                style={[styles.fill, navigationContentRegionStyle(consumed)]}
                 testID="navigation-content-region"
               >
                 <NavigationViewportContent
@@ -226,14 +217,9 @@ export function NavigationViewport({
                   </ViewportRailKeyboardClear.Provider>
                 </NavigationOverlayLayoutContext.Provider>
               </View>
-              {compact && (plan.height > 0 || compact.settings) ? (
+              {compact && (topPages.length > 0 || compact.settings) ? (
                 <View pointerEvents="box-none" style={frame}>
-                  {compact.renderTop(
-                    topPages,
-                    plan.columns,
-                    settingsPlacement,
-                    hosted,
-                  )}
+                  {compact.renderTop(topPages, 0, settingsPlacement, hosted)}
                 </View>
               ) : null}
             </View>

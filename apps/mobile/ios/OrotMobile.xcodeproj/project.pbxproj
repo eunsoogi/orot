@@ -242,13 +242,17 @@
 		9E5D3EC520FA49BB3E6E2930 /* NavigationLayoutIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 125FDF1804BB1059B01C0647 /* NavigationLayoutIntegrationTests.swift */; };
 		AD3400000000000000000002 /* NavigationSelectionGlassTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3400000000000000000002 /* NavigationSelectionGlassTests.swift */; };
 		CE7A8B9120FA49BB3E6E2930 /* NavigationRailFrameIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CFA67204BB1059B01C0647 /* NavigationRailFrameIntegrationTests.swift */; };
+		1E0E5799C74A49938DDB0FAE /* NavigationShortRailFrameIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAE3851FC9194452A64DA3C6 /* NavigationShortRailFrameIntegrationTests.swift */; };
 		026FA02E3DF24624A885119D /* NavigationFocusObservationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 624BCD81A97449138708ACDB /* NavigationFocusObservationTests.swift */; };
 		44AEB747A2594CF8970EA120 /* NavigationViewportFrameIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CC3A1946F0241E5AD043C87 /* NavigationViewportFrameIntegrationTests.swift */; };
 		9F3DBEE914E1BB9ECE8C8B62 /* AppointmentConsentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 703671F9B1FDE75159699BF7 /* AppointmentConsentUITests.swift */; };
 		C5E2D6BA892C46F386A24093 /* DisclosureLayoutUITestObservations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 828EFA035C434AB29FEA60DF /* DisclosureLayoutUITestObservations.swift */; };
 		34A69ED6EC6B659BBF1B7EA0 /* ClassificationStagesUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35E167B46BBA7094ECA91C2 /* ClassificationStagesUITests.swift */; };
 		A1011000A1011000A1011001 /* NavigationGlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011001 /* NavigationGlassView.swift */; };
+		EED03CF443BA4615884872B5 /* NavigationGlassSurfacePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFCE107C31D54D19A182921E /* NavigationGlassSurfacePresentation.swift */; };
+		A1011000A1011000A1011056 /* NavigationShortRailScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011056 /* NavigationShortRailScrollView.swift */; };
 		A1011000A1011000A1011002 /* NavigationGlassViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011002 /* NavigationGlassViewManager.m */; };
+		3C2469D7B77F4CBEBC48A42D /* OrotAppMetadata.m in Sources */ = {isa = PBXBuildFile; fileRef = 6E2EE210E70942EFBEE2DCA2 /* OrotAppMetadata.m */; };
 		A1011000A1011000A1011003 /* AppSymbolView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1011000B1011000B1011003 /* AppSymbolView.swift */; };
 		BD05DBD552E74175A662EBF9 /* NavigationGeometryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCDAC1864F6B4D51B4E1BD57 /* NavigationGeometryView.swift */; };
 		85B2B813A2354189AB1E6C62 /* NavigationDockedKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F1FECA3375145879A1A4513 /* NavigationDockedKeyboard.swift */; };
@@ -774,6 +778,7 @@
 		125FDF1804BB1059B01C0647 /* NavigationLayoutIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationLayoutIntegrationTests.swift; sourceTree = "<group>"; };
 		BD3400000000000000000002 /* NavigationSelectionGlassTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationSelectionGlassTests.swift; sourceTree = "<group>"; };
 		D0CFA67204BB1059B01C0647 /* NavigationRailFrameIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationRailFrameIntegrationTests.swift; sourceTree = "<group>"; };
+		BAE3851FC9194452A64DA3C6 /* NavigationShortRailFrameIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationShortRailFrameIntegrationTests.swift; sourceTree = "<group>"; };
 		624BCD81A97449138708ACDB /* NavigationFocusObservationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationFocusObservationTests.swift; sourceTree = "<group>"; };
 		4CC3A1946F0241E5AD043C87 /* NavigationViewportFrameIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationViewportFrameIntegrationTests.swift; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* Orot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Orot.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -906,7 +911,10 @@
 		D2E66F895672FDDE49254D1E /* CalendarRangeSnapshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarRangeSnapshotTests.swift; sourceTree = "<group>"; };
 		F561A51C3C3D4D4F9C7E1A22 /* WindowPresentationAnchorIntegrationTestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WindowPresentationAnchorIntegrationTestSupport.swift; sourceTree = "<group>"; };
 		B1011000B1011000B1011001 /* NavigationGlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGlassView.swift; sourceTree = "<group>"; };
+		FFCE107C31D54D19A182921E /* NavigationGlassSurfacePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGlassSurfacePresentation.swift; sourceTree = "<group>"; };
+		B1011000B1011000B1011056 /* NavigationShortRailScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationShortRailScrollView.swift; sourceTree = "<group>"; };
 		B1011000B1011000B1011002 /* NavigationGlassViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NavigationGlassViewManager.m; sourceTree = "<group>"; };
+		6E2EE210E70942EFBEE2DCA2 /* OrotAppMetadata.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OrotAppMetadata.m; sourceTree = "<group>"; };
 		B1011000B1011000B1011003 /* AppSymbolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSymbolView.swift; sourceTree = "<group>"; };
 		DCDAC1864F6B4D51B4E1BD57 /* NavigationGeometryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationGeometryView.swift; sourceTree = "<group>"; };
 		7F1FECA3375145879A1A4513 /* NavigationDockedKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationDockedKeyboard.swift; sourceTree = "<group>"; };
@@ -1768,6 +1776,7 @@
 				CFA85052B52B46F3A951B8B9 /* ComposerGlassSurfaceTestAssertions.swift */,
 				AA6951880050E87283AFD1C1 /* NavigationPageDockGeometryAssertions.swift */,
 				D0CFA67204BB1059B01C0647 /* NavigationRailFrameIntegrationTests.swift */,
+				BAE3851FC9194452A64DA3C6 /* NavigationShortRailFrameIntegrationTests.swift */,
 				BD3400000000000000000002 /* NavigationSelectionGlassTests.swift */,
 				624BCD81A97449138708ACDB /* NavigationFocusObservationTests.swift */,
 				4CC3A1946F0241E5AD043C87 /* NavigationViewportFrameIntegrationTests.swift */,
@@ -1830,6 +1839,8 @@
 			isa = PBXGroup;
 			children = (
 				B1011000B1011000B1011001 /* NavigationGlassView.swift */,
+				FFCE107C31D54D19A182921E /* NavigationGlassSurfacePresentation.swift */,
+				B1011000B1011000B1011056 /* NavigationShortRailScrollView.swift */,
 				DCDAC1864F6B4D51B4E1BD57 /* NavigationGeometryView.swift */,
 				7F1FECA3375145879A1A4513 /* NavigationDockedKeyboard.swift */,
 				BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */,
@@ -1857,6 +1868,7 @@
 				B1011000B1011000B1011003 /* AppSymbolView.swift */,
 				B20400000000000000000001 /* AppProgressView.swift */,
 				B1011000B1011000B1011002 /* NavigationGlassViewManager.m */,
+				6E2EE210E70942EFBEE2DCA2 /* OrotAppMetadata.m */,
 			);
 			path = Navigation;
 			sourceTree = "<group>";
@@ -2393,6 +2405,8 @@
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
 				7F87354DE04E4862B47213AF /* NativeForegroundDiagnostics.swift in Sources */,
 				A1011000A1011000A1011001 /* NavigationGlassView.swift in Sources */,
+				EED03CF443BA4615884872B5 /* NavigationGlassSurfacePresentation.swift in Sources */,
+				A1011000A1011000A1011056 /* NavigationShortRailScrollView.swift in Sources */,
 				BD05DBD552E74175A662EBF9 /* NavigationGeometryView.swift in Sources */,
 				85B2B813A2354189AB1E6C62 /* NavigationDockedKeyboard.swift in Sources */,
 				ECB8520EAC3B4160993B6DE0 /* NavigationDockedKeyboardDiagnostics.swift in Sources */,
@@ -2429,6 +2443,7 @@
 				A1011000A1011000A1011003 /* AppSymbolView.swift in Sources */,
 				A20400000000000000000001 /* AppProgressView.swift in Sources */,
 				A1011000A1011000A1011002 /* NavigationGlassViewManager.m in Sources */,
+				3C2469D7B77F4CBEBC48A42D /* OrotAppMetadata.m in Sources */,
 				A62F00000000000000000001 /* AppleFoundationModelsModule.swift in Sources */,
 				A62F00000000000000000002 /* AppleFoundationModelsModule.m in Sources */,
 				A7F000000000000000000001 /* ConversationExecutionModule.swift in Sources */,
@@ -2940,6 +2955,7 @@
 				41902629670B426388A081DB /* ComposerGlassSurfaceTestAssertions.swift in Sources */,
 				AA6951880050E87283AFD1C0 /* NavigationPageDockGeometryAssertions.swift in Sources */,
 				CE7A8B9120FA49BB3E6E2930 /* NavigationRailFrameIntegrationTests.swift in Sources */,
+				1E0E5799C74A49938DDB0FAE /* NavigationShortRailFrameIntegrationTests.swift in Sources */,
 				AD3400000000000000000002 /* NavigationSelectionGlassTests.swift in Sources */,
 				026FA02E3DF24624A885119D /* NavigationFocusObservationTests.swift in Sources */,
 				44AEB747A2594CF8970EA120 /* NavigationViewportFrameIntegrationTests.swift in Sources */,

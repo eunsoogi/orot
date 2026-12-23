@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { useNavigationPageRailCapacity } from '../navigation/useNavigationPageRailCapacity';
+import { useNavigationActionPlacement } from '../navigation/useNavigationActionPlacement';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import {
@@ -46,37 +46,26 @@ export function useDietHomeSidebar({
     testID: 'diet-add',
     systemImageName: 'plus',
     navigationPriority: 'primary',
-    emphasis: 'primary',
+    emphasis: 'secondary',
     disabled: addBusy,
     busy: addBusy,
     onPress: onAdd,
   };
   const exports = homeExportActions(exportRail);
-  const undoActions = pendingUndo ? [dietUndoNavigationAction(onUndo)] : [];
-  const actions = [
-    ...undoActions,
-    ...(exportRail.selecting ? [] : [add]),
-    ...exports,
-  ];
-  const { admitted, capacity } = useNavigationPageRailCapacity({
-    rootTabs: true,
-    // Diet's root actions must remain at the top on wide no-rail layouts too.
-    floatWithoutRail: 'all',
-    actionCount: actions.length,
-  });
-  const priority =
-    exportRail.selecting && capacity < actions.length
-      ? (exports.find(action => action.destructive && !action.disabled) ??
-        undoActions[0] ??
-        exports.find(action => action.id === 'diet-export-cancel'))
-      : undefined;
-  // The shared dock chooses the visible prefix, never spill actions into the list body.
+  const undo = dietUndoNavigationAction(onUndo);
+  // The shared dock shows a prefix and moves the rest to More. During selection
+  // a late undo joins the end without bottom-row priority, so it cannot move
+  // Close, Share or Delete; the undo bar in the page stays available for it.
+  const lateUndo = { ...undo, navigationPriority: 'secondary' } as const;
+  const actions = exportRail.selecting
+    ? [...exports, ...(pendingUndo ? [lateUndo] : [])]
+    : [...(pendingUndo ? [undo] : []), add, ...exports];
+  // Diet's root actions must remain at the top on wide no-rail layouts too.
+  const admitted = useNavigationActionPlacement('all') === 'contextual';
   const hasDock = useNavigationRouteActions(
-    priority
-      ? [priority, ...actions.filter(action => action !== priority)]
-      : actions,
+    actions,
     // A verified bottom viewport can own this group's shared floating title lane.
-    admitted && !floatingHomeActions,
+    admitted || floatingHomeActions,
   );
   const headerSelection = exportRail.selecting && !hasDock ? exports : [];
   return {

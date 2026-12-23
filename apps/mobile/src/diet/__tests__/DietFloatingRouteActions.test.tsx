@@ -9,9 +9,9 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View, type HostInstance } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
+import { reportDietFloatingGeometry } from '../testSupport/reportDietFloatingGeometry';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
@@ -25,8 +25,6 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { storedResult } from '../testSupport/dietTestSupport';
-
-const unsafeCompactBlocker = { x: 113, y: 40, width: 278, height: 125 };
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 
@@ -85,64 +83,7 @@ test.each([390, 320, 951, 765, 391])(
         expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
         expect(screen.getAllByTestId('diet-add')).toHaveLength(1);
       }
-      if (width === 951 || width === 765 || width === 391) {
-        // Both measured Duo fixtures have no admitted side rail.
-        await fireEvent(
-          screen.getByTestId('navigation-window-geometry-sensor', {
-            includeHiddenElements: true,
-          }),
-          'geometryChange',
-          {
-            nativeEvent: {
-              ...openGeometry,
-              hasHinge: width !== 391,
-              navigationSide: 'bottom',
-              navigationFrame: { x: 0, y: 603, width, height: 52 },
-              ...(width === 391
-                ? {
-                    windowBounds: { x: 0, y: 0, width, height: 669 },
-                    safeAreaInsets: { top: 59, right: 0, bottom: 34, left: 0 },
-                    reservedRegions: [
-                      {
-                        ...openGeometry.reservedRegions[2],
-                        frame: unsafeCompactBlocker,
-                      },
-                    ],
-                  }
-                : width === 765
-                  ? {
-                      windowBounds: { x: 0, y: 0, width, height: 936 },
-                      navigationFrame: { x: 0, y: 870, width, height: 52 },
-                      safeAreaInsets: {
-                        top: 59,
-                        right: 0,
-                        bottom: 34,
-                        left: 0,
-                      },
-                      reservedRegions: [],
-                    }
-                  : { systemTopBarFrame: { x: 0, y: 0, width, height: 42 } }),
-            },
-          },
-        );
-      }
-      if (width === 320 || width === 390) {
-        await fireEvent(
-          screen.getByTestId('navigation-window-geometry-sensor', {
-            includeHiddenElements: true,
-          }),
-          'geometryChange',
-          {
-            nativeEvent: {
-              windowBounds: { x: 0, y: 0, width, height: 760 },
-              safeAreaInsets: { top: 59, right: 0, bottom: 34, left: 0 },
-              reservedRegionsSupported: false,
-              reservedRegions: [],
-              hasHinge: false,
-            },
-          },
-        );
-      }
+      await reportDietFloatingGeometry(width);
       await screen.findByTestId('diet-meal-card-' + meal.mealId);
       const scroll = () => screen.getByTestId('active-diet-scroll');
       if (width === 951 || width === 765)
@@ -152,60 +93,80 @@ test.each([390, 320, 951, 765, 391])(
       const gearPosition = StyleSheet.flatten(
         screen.getByTestId('navigation-floating-settings').props.style,
       );
-      let assertCompactBand: (() => void) | undefined;
-      if (width === 391) {
-        const checkBand = (measuredTitleHeight: number) => {
-          const title = within(chrome()).getByTestId('diet-home-title-row');
-          const { gap, paddingEnd } = StyleSheet.flatten(title.props.style);
-          const page = StyleSheet.flatten(title.parent?.props.style);
-          const content = StyleSheet.flatten(
-            screen.getByTestId('navigation-content-region').props.style,
-          );
-          const band = StyleSheet.flatten(
-            within(chrome()).getByTestId('diet-home-title-actions').props.style,
-          );
-          expect(content.top).toBe(59);
-          expect(content.left).toBe(0);
-          expect([paddingEnd, band.position, band.end]).toEqual(
-            Array(3).fill(undefined),
-          );
-          expect(band).toMatchObject({ alignSelf: 'flex-end', minHeight: 44 });
-          // marginTop is a flow offset, after the existing heading inset and title.
-          const top =
-            content.top +
-            page.paddingTop +
-            measuredTitleHeight +
-            gap +
-            band.marginTop;
-          const right = content.left + width - page.paddingHorizontal;
-          const left = right - band.width;
-          expect(left).toBeLessThan(
-            unsafeCompactBlocker.x + unsafeCompactBlocker.width,
-          );
-          expect(right).toBeGreaterThan(unsafeCompactBlocker.x);
-          expect(top).toBe(
-            unsafeCompactBlocker.y + unsafeCompactBlocker.height + 8,
-          );
-          expect(top + band.minHeight).toBeLessThanOrEqual(669);
-        };
-        checkBand(0);
-        const titleLayout = { x: 0, y: 0, width: 351, height: 42 };
-        await fireEvent(
-          within(chrome()).getByTestId('diet-home-title-content'),
-          'layout',
-          { nativeEvent: { layout: titleLayout } },
+      const region = () =>
+        StyleSheet.flatten(
+          screen.getByTestId('navigation-content-region').props.style,
         );
-        assertCompactBand = () => checkBand(titleLayout.height);
-        assertCompactBand();
+      const before = region();
+      const height = width === 765 ? 936 : width >= 391 ? 669 : 760;
+      await fireEvent(
+        screen.getByTestId('navigation-visible-viewport'),
+        'layout',
+        {
+          nativeEvent: { layout: { x: 0, y: 0, width, height } },
+        },
+      );
+      const actualWidth = width - (region().left ?? 0) - (region().right ?? 0);
+      const native = View as unknown as {
+        prototype: {
+          measureLayout: (
+            ancestor: HostInstance,
+            receive: (
+              x: number,
+              y: number,
+              width: number,
+              height: number,
+            ) => void,
+          ) => void;
+        };
+      };
+      jest
+        .spyOn(native.prototype, 'measureLayout')
+        .mockImplementation((_owner, read) => read(0, 0, actualWidth, 78));
+      await fireEvent(
+        within(chrome()).getByTestId('navigation-registered-heading-band'),
+        'layout',
+        {
+          nativeEvent: {
+            layout: { x: 0, y: 0, width: actualWidth, height: 78 },
+          },
+        },
+      );
+      await fireEvent(
+        within(chrome()).getByTestId('navigation-registered-heading-title'),
+        'layout',
+        {
+          nativeEvent: {
+            layout: {
+              x: 20,
+              y: 22,
+              width: width === 320 ? 90 : 82,
+              height: 43,
+            },
+          },
+        },
+      );
+      expect(region()).toMatchObject({ top: before.top });
+      expect(region().overflow).toBeUndefined();
+      const floating = () =>
+        screen.getByTestId('navigation-hosted-route-actions');
+      if (width === 391) {
+        // The blocker removes the existing heading's only safe trailing region.
+        // The established dock stays usable rather than adding an in-flow top strip.
+        expect(
+          screen.queryByTestId('navigation-hosted-route-actions'),
+        ).toBeNull();
+        expect(screen.getAllByTestId('diet-add')).toHaveLength(1);
+        expect(screen.getAllByTestId('diet-export-select')).toHaveLength(1);
+        return;
       }
       for (const id of ['diet-add', 'diet-export-select']) {
         expect(within(scroll()).queryByTestId(id)).toBeNull();
-        expect(within(chrome()).getByTestId(id)).toHaveStyle({
+        expect(within(floating()).getByTestId(id)).toHaveStyle({
           width: 44,
           height: 44,
         });
       }
-      expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
       const bodyStyle = StyleSheet.flatten(
         screen.getByTestId('diet-screen').props.style,
       );
@@ -230,15 +191,52 @@ test.each([390, 320, 951, 765, 391])(
       );
       await waitFor(() =>
         expect(
-          within(chrome()).getByTestId('diet-export-select'),
+          within(floating()).getByTestId('diet-export-select'),
         ).toBeEnabled(),
       );
-      await fireEvent.press(within(chrome()).getByTestId('diet-export-select'));
-      assertCompactBand?.();
-      await fireEvent.press(within(chrome()).getByTestId('diet-export-cancel'));
-      assertCompactBand?.();
+      await fireEvent.press(
+        within(floating()).getByTestId('diet-export-select'),
+      );
+      if (width === 320) {
+        const pager = within(floating()).getByTestId(
+          'navigation-floating-action-pages',
+        );
+        const pageWidth = StyleSheet.flatten(pager.props.style).width;
+        expect(typeof pageWidth).toBe('number');
+        expect(
+          screen.queryByTestId('navigation-page-action-overflow'),
+        ).toBeNull();
+        await fireEvent.scroll(pager, {
+          nativeEvent: { contentOffset: { x: 0, y: 0 } },
+        });
+        expect(within(pager).getByTestId('diet-export-execute')).toBeVisible();
+        expect(within(pager).getByTestId('diet-export-cancel')).toBeVisible();
+        await fireEvent.scroll(pager, {
+          nativeEvent: { contentOffset: { x: pageWidth, y: 0 } },
+        });
+        expect(within(pager).getByTestId('diet-export-delete')).toBeVisible();
+        const hiddenCancel = within(pager).getByTestId('diet-export-cancel', {
+          includeHiddenElements: true,
+        });
+        let page = hiddenCancel.parent;
+        while (page && page.props.accessibilityElementsHidden === undefined)
+          page = page.parent;
+        expect(page).toHaveProp('accessibilityElementsHidden', true);
+        await fireEvent.press(hiddenCancel);
+        expect(
+          within(floating()).getByTestId('navigation-floating-action-pages'),
+        ).toBeVisible();
+        await fireEvent.scroll(pager, {
+          nativeEvent: { contentOffset: { x: 0, y: 0 } },
+        });
+        expect(within(pager).getByTestId('diet-export-cancel')).toBeVisible();
+        expect(region().overflow).toBeUndefined();
+      }
+      await fireEvent.press(
+        within(floating()).getByTestId('diet-export-cancel'),
+      );
       fixture.enqueue([storedResult('b', '2026-12-07T08:10:00')]);
-      await fireEvent.press(within(chrome()).getByTestId('diet-add'));
+      await fireEvent.press(within(floating()).getByTestId('diet-add'));
       await waitFor(() =>
         expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal'),
       );

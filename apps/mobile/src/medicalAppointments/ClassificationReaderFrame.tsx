@@ -11,7 +11,7 @@ import { Modal } from 'react-native';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { MeasuredModalGeometry } from '../layout/MeasuredModalRail';
 import { ClassificationReaderWindowBody } from './ClassificationReaderWindowBody';
-import type { ClassificationReaderCloseBand } from './useClassificationReaderCloseBand';
+import type { ModalBodyTopClearance } from '../layout/measuredModalActionLayout';
 
 /** Optional non-layout reader observation; ordinary app routes provide none. */
 export const ClassificationReaderObservationContext =
@@ -97,7 +97,7 @@ export function ClassificationReaderFrame({
   readonly closing: boolean;
   readonly close: () => void;
   readonly dismissed: () => void;
-  readonly closeBand?: ClassificationReaderCloseBand;
+  readonly closeBand?: ModalBodyTopClearance;
   readonly children: ReactNode;
 }) {
   const presentation = useRailPreservingFullscreenPresentation(

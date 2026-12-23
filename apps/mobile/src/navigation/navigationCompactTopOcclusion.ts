@@ -18,10 +18,8 @@ export function fitHostedActions(
   geometry: NavigationGeometrySnapshot,
   receipt: RegisteredHeaderLane,
   count: number,
-  settings: boolean,
+  settings: NavigationGeometryRect | undefined,
 ) {
-  const titleCenter =
-    receipt.band.y + receipt.title.y + receipt.title.height / 2;
   const gap = floatingSettingsGap;
   const target = floatingSettingsTarget;
   const obstacles = geometry.reservedRegions
@@ -29,6 +27,7 @@ export function fitHostedActions(
     .map(region => region.frame);
   if (geometry.dockedKeyboardFrame)
     obstacles.push(geometry.dockedKeyboardFrame);
+  if (settings) obstacles.push(settings);
   return fitRegisteredHeaderActionRow({
     lane,
     receipt,
@@ -37,18 +36,7 @@ export function fitHostedActions(
     gap,
     obstacles,
     gutter: floatingSettingsTrailingGutter,
-    gearClearance: settings
-      ? target +
-        gap +
-        Math.max(
-          floatingSettingsOffset(lane, geometry),
-          floatingSettingsOffset(
-            lane,
-            geometry,
-            Math.max(0, titleCenter - target / 2),
-          ),
-        )
-      : 0,
+    gearClearance: 0,
     rtl: I18nManager.isRTL,
   });
 }

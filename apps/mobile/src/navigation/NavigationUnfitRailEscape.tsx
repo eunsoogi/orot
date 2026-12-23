@@ -1,13 +1,16 @@
+import { useLayoutEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { GlassIconButton } from '../layout/GlassIconButton';
-import { navigationMoreDescriptor } from './navigationActionDescriptor';
+import {
+  MeasuredFloatingActions,
+  measuredFloatingActionTarget as target,
+} from '../layout/MeasuredFloatingActions';
+import type { NavigationGlassAction } from './NavigationGlassSurface';
 import type { NavigationContentFrame } from './navigationContentFrame';
 import {
-  createNavigationGeometrySnapshot,
+  intersect as intersectNavigationRects,
   type NavigationGeometrySnapshot,
 } from './navigationGeometry';
-
-const target = 44;
+import { measuredSafeActionSlot } from './measuredSafeActionSlot';
 
 type EscapeSlot = Readonly<{ left: number; bottom: number }>;
 
@@ -29,69 +32,72 @@ export function navigationUnfitRailSlot(
           height: keyboardHeight,
         }
       : undefined);
-  const clear = createNavigationGeometrySnapshot({
-    ...geometry,
-    viewportBounds: frame.availableContentFrame,
-    reservedRegions: keyboard
-      ? [
-          ...geometry.reservedRegions,
-          {
-            id: 'rail-escape-keyboard',
-            kind: 'occlusion',
-            frame: keyboard,
-            margins: { top: 0, right: 0, bottom: 0, left: 0 },
-            isActive: true,
-          },
-        ]
-      : geometry.reservedRegions,
-  });
-  const viewport = frame.viewportFrame;
-  const fits = clear?.usableRegions
-    .filter(region => region.width >= target && region.height >= target)
-    .sort(
-      (a, b) =>
-        b.y + b.height - (a.y + a.height) ||
-        (side === 'left' ? a.x - b.x : b.x + b.width - (a.x + a.width)),
-    );
-  const region = fits?.[0];
-  if (!region) return undefined;
-
-  return {
-    left:
-      (side === 'left' ? region.x : region.x + region.width - target) -
-      viewport.x,
-    bottom: viewport.y + viewport.height - (region.y + region.height),
-  };
+  const available = intersectNavigationRects(
+    frame.availableContentFrame,
+    geometry.safeAreaFrame,
+  );
+  if (!available) return;
+  // A row can span adjacent unobstructed strips; evaluate the original native
+  // blockers, not one arbitrary fragment of their partition.
+  return measuredSafeActionSlot(
+    { ...frame, availableContentFrame: available },
+    side,
+    [
+      ...geometry.reservedRegions.flatMap(region =>
+        region.isActive ? [region.frame] : [],
+      ),
+      ...(geometry.navigationFrame ? [geometry.navigationFrame] : []),
+      ...(geometry.systemTopBarFrame ? [geometry.systemTopBarFrame] : []),
+      ...(keyboard ? [keyboard] : []),
+    ],
+    target,
+  );
 }
 
-/** One neutral native More opens the existing protected navigation choices. */
+/** The proven single safe slot reuses the original direct controls and the
+ * measured pager. There is no new menu, top row or dispatch authority. */
 export function NavigationUnfitRailEscape({
   slot,
-  disabled,
-  onPress,
+  actions,
+  onAction,
+  isCurrent,
 }: {
   slot: EscapeSlot;
-  disabled: boolean;
-  onPress: () => void;
+  actions: readonly NavigationGlassAction[];
+  onAction: (id: string) => void;
+  isCurrent: () => boolean;
 }) {
-  const more = navigationMoreDescriptor(false);
+  const committed = useRef<object | undefined>(undefined);
+  const render = {};
+  useLayoutEffect(() => {
+    committed.current = render;
+    return () => {
+      if (committed.current === render) committed.current = undefined;
+    };
+  });
   return (
     <View
       pointerEvents="box-none"
-      style={{ marginLeft: slot.left, marginBottom: slot.bottom }}
+      style={[
+        styles.physicalSlot,
+        { marginStart: slot.left, marginBottom: slot.bottom },
+      ]}
       testID="navigation-unfit-rail-escape"
     >
-      <GlassIconButton
-        navigationAction={{ ...more, neutralSelection: true }}
-        symbolName="ellipsis"
-        accessibilityLabel={more.accessibilityLabel}
-        disabled={disabled}
-        onPress={onPress}
-        style={styles.target}
-        testID={more.testID}
+      <MeasuredFloatingActions
+        actions={actions}
+        inDock
+        pageSize={1}
+        position={{ width: target }}
+        activate={onAction}
+        isCurrent={() => committed.current === render && isCurrent()}
+        testID="navigation-unfit-rail-actions"
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ target: { width: target, height: target } });
+const styles = StyleSheet.create({
+  // Keep the native physical slot in LTR and RTL alike.
+  physicalSlot: { direction: 'ltr', width: target },
+});

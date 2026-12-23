@@ -111,7 +111,11 @@ export async function editor() {
   );
 }
 export const sensor = { includeHiddenElements: true } as const;
-export const overlay = 'floating-modal-action-overlay';
+export const compactDock = 'modal-direct-bottom-dock';
+/** Both possible compact action surfaces are prohibited while a real rail owns the editor. */
+export const hasCompactControls = () =>
+  screen.queryByTestId(compactDock) !== null ||
+  screen.queryByTestId('floating-modal-action-overlay') !== null;
 export const geometry = (
   view: ReturnType<typeof screen.getByTestId>,
   value: object,

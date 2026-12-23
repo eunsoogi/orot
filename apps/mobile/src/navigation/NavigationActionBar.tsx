@@ -154,7 +154,16 @@ export function NavigationActionBar<Name extends string>({
       : pageActions
           .slice(0, chrome.directCount)
           .filter(action => chrome.commit?.includes(action) ?? true);
-  const directPrimary = chrome.directCount === 0 ? undefined : primaryAction;
+  const bindCurrent = <Action extends NavigationPrimaryAction>(
+    action: Action,
+  ) => ({
+    ...action,
+    onPress: () => (currentRoute() ? action.onPress() : undefined),
+  });
+  const directPrimary =
+    chrome.directCount === 0 || !primaryAction
+      ? undefined
+      : bindCurrent(primaryAction);
   if (
     !visible.length &&
     !directPages.length &&
@@ -201,7 +210,7 @@ export function NavigationActionBar<Name extends string>({
       keyboardVisible={isKeyboardVisible}
       onAction={nativeBindings.onAction}
       primaryAction={directPrimary}
-      pageActions={directPages}
+      pageActions={directPages.map(bindCurrent)}
       pageActionsDisabled={snapshot.isTransitioning}
       routeKey={routeKey}
       reclaimRootTabInset={Boolean(reclaimRootTabInset)}

@@ -1,4 +1,7 @@
-import type { NavigationGeometrySnapshot } from '../navigation/navigationGeometry';
+import type {
+  NavigationGeometryRect,
+  NavigationGeometrySnapshot,
+} from '../navigation/navigationGeometry';
 import { observedNavigationSide } from '../navigation/navigationDuoGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
@@ -7,6 +10,17 @@ import {
 } from '../navigation/navigationRootLayout';
 
 type VerticalInsets = { readonly top: number; readonly bottom: number };
+
+interface ModalRailGeometry {
+  readonly side: 'left' | 'right';
+  readonly ownedAxis?: NavigationGeometryRect;
+  readonly edge: number;
+  readonly top: number;
+  readonly bottom: number;
+  readonly height: number;
+  readonly controlWidth: number;
+  readonly laneWidth: number;
+}
 
 /** Resolve the same app sidebar in the modal's own geometry, never its parent route. */
 export function usePhotoViewerRail(
@@ -27,7 +41,7 @@ export function measurePhotoViewerRail(
   insets: VerticalInsets,
   requireMountedAxis: boolean,
   allowContainedSheet = false,
-) {
+): ModalRailGeometry | undefined {
   if (!geometry || geometry.hingeObservationPending) return;
   const { windowBounds: window, viewportBounds: viewport = window } = geometry;
   // A UIKit pageSheet may shorten the visible presentation. Derive the
@@ -111,6 +125,7 @@ export function measurePhotoViewerRail(
   // every remaining slot without moving the owned rail to the header.
   return {
     side,
+    ...(mountedInset === undefined ? {} : { ownedAxis: mounted }),
     edge,
     top,
     bottom,

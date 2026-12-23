@@ -194,6 +194,9 @@ RCT_EXPORT_VIEW_PROPERTY(railBackTopInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railBottomInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railRightInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railAvailableHeight, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(scrollRailPlan, NSDictionary)
+RCT_EXPORT_VIEW_PROPERTY(shortRailMountRequest, NSDictionary)
+RCT_EXPORT_VIEW_PROPERTY(onShortRailMount, RCTDirectEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(railActionOwner, NSString)
 RCT_EXPORT_VIEW_PROPERTY(bottomHeight, CGFloat)
 @end
@@ -201,23 +204,6 @@ RCT_EXPORT_VIEW_PROPERTY(bottomHeight, CGFloat)
 // Deliver window and reserved-region changes from the full-window geometry sensor.
 @interface RCT_EXTERN_MODULE (NavigationGeometryViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(onGeometryChange, RCTDirectEventBlock)
-@end
-
-@interface OrotAppMetadata : NSObject <RCTBridgeModule>
-@end
-@implementation OrotAppMetadata
-RCT_EXPORT_MODULE(OrotAppMetadata)
-+ (BOOL)requiresMainQueueSetup {
-    return YES;
-}
-- (NSDictionary *)constantsToExport {
-    // The installed bundle, not a package dependency, owns the version.
-    return @{
-        @"version" :
-                [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"]
-            ?: @""
-    };
-}
 @end
 
 // Render SF Symbols as native images; labels stay on their containing controls.

@@ -1,3 +1,5 @@
+import { useNavigationWindowObservation } from './NavigationGeometryProvider';
+import { MeasuredFloatingActions } from '../layout/MeasuredFloatingActions';
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -18,6 +20,7 @@ export interface NavigationCompactChrome {
   readonly headerOwner?: string;
   readonly pages: readonly NavigationRouteAction[];
   readonly hasBack: boolean;
+  readonly back?: NavigationRouteAction;
   readonly width: number;
   readonly renderTop: (
     pages: readonly NavigationRouteAction[],
@@ -37,6 +40,8 @@ export const NavigationCompactChromeContext = createContext({
   moveSettings: false,
   directCount: null as number | null,
   hideBack: false,
+  compactBackGesture: false,
+  awaitingTopAperture: false,
   commit: null as ReturnType<typeof navigationDirectCommitPlan> | null,
 });
 
@@ -63,7 +68,6 @@ export function NavigationTopChrome({
   onSettings,
   settingsPlacement,
   hosted,
-  columns,
   disabled,
   isCurrent,
 }: {
@@ -76,61 +80,23 @@ export function NavigationTopChrome({
   readonly disabled: boolean;
   readonly isCurrent: () => boolean;
 }) {
+  const observation = useNavigationWindowObservation();
   const { epoch, isCurrent: windowCurrent } = useContext(
     NavigationWindowActionAttachment,
   );
-  const items: ReactNode[] = actions.map(action => {
-    const descriptor = pageActionDescriptor(action, disabled);
-    return (
-      <GlassIconButton
-        key={descriptor.id}
-        navigationAction={descriptor}
-        accessibilityRole="button"
-        accessibilityHint={descriptor.accessibilityHint}
-        accessibilityLabel={descriptor.accessibilityLabel}
-        accessibilityState={{
-          disabled: descriptor.disabled,
-          busy: descriptor.busy,
-        }}
-        disabled={descriptor.disabled}
-        onPress={() => {
-          // A measured target from the previous UIWindow cannot dispatch
-          // into the replacement, even before its fallback has rendered.
-          if (
-            isCurrent() &&
-            (!hosted || windowCurrent(epoch)) &&
-            !descriptor.disabled &&
-            !descriptor.busy
-          )
-            settleNavigationRequest(Promise.resolve(action.onPress()));
-        }}
-        style={styles.control}
-        symbolName={descriptor.systemImageName ?? 'ellipsis'}
-        testID={descriptor.testID}
-      />
+  const items = hosted
+    ? actions.map(action => pageActionDescriptor(action, disabled))
+    : [];
+  function activate(id: string) {
+    const action = actions.find(
+      candidate => pageActionDescriptor(candidate, disabled).id === id,
     );
-  });
-  if (!hosted && settings && items.length) {
-    // Gear alone never participates in the content-height allocation.
-    items.splice(
-      Math.min(columns - 1, items.length),
-      0,
-      <View key="settings-slot" pointerEvents="none" style={styles.control} />,
-    );
-  }
-  const rows = [];
-  for (let index = 0; !hosted && index < items.length; index += columns) {
-    rows.push(
-      <View key={index} pointerEvents="box-none" style={styles.row}>
-        {items.slice(index, index + columns)}
-      </View>,
-    );
+    if (action) settleNavigationRequest(Promise.resolve(action.onPress()));
   }
   return (
     <View
       pointerEvents="box-none"
       style={[
-        !hosted && styles.stack,
         (hosted || settings) && {
           // UIKit must be able to hit every absolute child inside its parent bounds.
           minHeight: Math.max(
@@ -143,16 +109,25 @@ export function NavigationTopChrome({
       ]}
       testID={items.length ? 'navigation-top-chrome' : undefined}
     >
-      {hosted ? (
-        <View
-          pointerEvents="box-none"
-          style={[styles.row, styles.floating, hosted]}
+      {hosted && (
+        <MeasuredFloatingActions
+          actions={items}
+          pageSize={hosted.pageSize}
+          position={{
+            start: hosted.start,
+            top: hosted.top,
+            width: hosted.width,
+          }}
+          activate={activate}
+          isCurrent={() =>
+            isCurrent() &&
+            windowCurrent(epoch) &&
+            !observation.presentationDetached &&
+            observation.isReadingCurrent(observation.geometry) &&
+            (hosted.isCurrent?.() ?? true)
+          }
           testID="navigation-hosted-route-actions"
-        >
-          {items}
-        </View>
-      ) : (
-        rows
+        />
       )}
       {settings ? (
         <View
@@ -188,7 +163,5 @@ export function NavigationTopChrome({
 
 const styles = StyleSheet.create({
   control: { width: target, height: target },
-  row: { flexDirection: 'row', justifyContent: 'flex-end', gap },
-  stack: { padding: gap, gap },
   floating: { position: 'absolute', width: target, height: target },
 });

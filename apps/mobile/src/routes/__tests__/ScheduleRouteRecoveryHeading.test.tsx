@@ -156,13 +156,18 @@ test.each([
         expect(
           screen.queryByTestId('navigation-hosted-route-actions'),
         ).toBeNull();
-        expect(region().top).toBeGreaterThan(initial.top);
+        // The existing bottom dock retains Retry without manufacturing a
+        // top row or moving the recovery content.
+        expect(region()).toEqual(initial);
+        expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
       }
       expect(screen.getAllByTestId('schedule-fallback-title')).toHaveLength(1);
       expect(screen.getByText(t('appointments.openError'))).toBeVisible();
       const retryButton = within(
         screen.getByTestId(
-          hosted ? 'navigation-hosted-route-actions' : 'navigation-top-chrome',
+          hosted
+            ? 'navigation-hosted-route-actions'
+            : 'navigation-direct-pending-dock',
         ),
       ).getByTestId('schedule-retry');
       expect(retryButton).toHaveStyle({ width: 44, height: 44 });

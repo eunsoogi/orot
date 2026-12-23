@@ -82,6 +82,7 @@ test.each(cases)(
         expect(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();
+        expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
         const visibleSave = screen.queryAllByRole('button', { name: '저장' });
         expect(visibleSave.length).toBeLessThanOrEqual(1);
         // A viewport clear of the contour only admits compact after its
@@ -94,29 +95,39 @@ test.each(cases)(
         expect(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();
+        expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
         await measurePortion(disjoint);
         expect(
           screen.queryByTestId('diet-food-editor-back-surface'),
         ).toBeNull();
-        expect(
-          screen.getByTestId('floating-modal-action-overlay'),
-        ).toBeVisible();
+        expect(screen.getByTestId('modal-direct-bottom-dock')).toBeVisible();
         expect(bodySave('getByRole')).toBeEnabled();
       } else {
         await measurePortion({
           ...geometry,
           viewportBounds: { ...base.windowBounds, height: 80 },
         });
-        // The split view still contains the axis. The left rail fits one
-        // overflow target; the right fixture's 84pt status inset fits none.
+        // The split view still contains the axis. Its positive left aperture
+        // pages the same two original controls; the right fixture's 84pt
+        // status inset fits no complete target.
         expect(dock()).toHaveProp('layoutMode', side);
         expect(dock()).toHaveProp('railAvailableHeight', 80);
         expect(
           dock().props.actions.map(({ id }: { id: string }) => id),
-        ).toEqual(side === 'left' ? ['page:overflow'] : []);
+        ).toEqual(
+          side === 'left'
+            ? ['page:back-food-search', 'page:save-food-portion']
+            : [],
+        );
+        expect(dock().props.scrollRailPlan?.pages).toEqual(
+          side === 'left'
+            ? [['page:back-food-search'], ['page:save-food-portion']]
+            : undefined,
+        );
         expect(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();
+        expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
         expect(bodySave('queryByRole')).toBeNull();
       }
       await act(() =>
@@ -161,7 +172,7 @@ test('compact existing portion keeps the original body Save', async () => {
   try {
     await openPortion();
     expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
-    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+    expect(screen.getByTestId('modal-direct-bottom-dock')).toBeVisible();
     expect(screen.queryByTestId('diet-food-portion-rail-save')).toBeNull();
     expect(bodySave('getByRole')).toBeEnabled();
   } finally {

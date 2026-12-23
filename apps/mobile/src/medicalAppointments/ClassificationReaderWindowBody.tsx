@@ -4,20 +4,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
-import {
-  floatingModalActionTarget,
-  FloatingModalPageActions,
-} from '../layout/FloatingModalActionHeader';
+import { MeasuredModalActionSurface } from '../layout/MeasuredModalActionSurface';
+import type { ModalBodyTopClearance } from '../layout/measuredModalActionLayout';
 import {
   MeasuredModalCloseButton,
   useMeasuredModalClosePlacement,
 } from '../layout/MeasuredModalRail';
 import { useMeasuredFullscreenActionLane } from '../layout/useMeasuredFullscreenActionLane';
 import type { RailPreservingFullscreenPresentation } from '../layout/useRailPreservingModal';
-import {
-  useClassificationReaderCloseBand,
-  type ClassificationReaderCloseBand,
-} from './useClassificationReaderCloseBand';
 
 export function ClassificationReaderWindowBody({
   children,
@@ -29,30 +23,34 @@ export function ClassificationReaderWindowBody({
   readonly children: ReactNode;
   readonly close: () => void;
   readonly closing: boolean;
-  readonly closeBand?: ClassificationReaderCloseBand;
+  readonly closeBand?: ModalBodyTopClearance;
   readonly presentation: RailPreservingFullscreenPresentation;
 }) {
-  const { rail } = useMeasuredModalClosePlacement(appSpacing.lg);
+  const label = t('medicalAppointments.closeReader');
+  const testID = 'classification-close-reader';
+  const actionId = 'page:measured-modal-close';
+  const { rail, recoverClose, activateRailEscape } =
+    useMeasuredModalClosePlacement(appSpacing.lg, close, presentation, {
+      label,
+      testID,
+      actionId,
+      allowEscape: true,
+      disabled: closing,
+    });
   const lane = useMeasuredFullscreenActionLane({
     presentation,
     rail: rail?.rail,
     action: close,
     disabled: closing,
   });
-  const owner = useClassificationReaderCloseBand(
-    lane.showCompact ? closeBand : undefined,
-  );
   const passiveContent = lane.passive
     ? {
         [lane.passive.side === 'left' ? 'paddingLeft' : 'paddingRight']:
           lane.passive.laneWidth + appSpacing.lg,
       }
     : undefined;
-  const label = t('medicalAppointments.closeReader');
-  const testID = 'classification-close-reader';
   return (
     <View
-      ref={owner.root}
       style={styles.window}
       testID="classification-reader-window"
       accessibilityViewIsModal
@@ -62,38 +60,39 @@ export function ClassificationReaderWindowBody({
         style={[styles.fill, rail?.content ?? passiveContent]}
         testID="classification-reader-safe-body"
       >
-        <View
-          style={styles.stageOwner}
-          collapsable={false}
-          ref={owner.host}
-          onLayout={owner.onLayout}
-          testID="classification-reader-action-owner"
-        >
-          {lane.showCompact && !owner.fits ? (
-            <View
-              style={styles.protectedBand}
-              pointerEvents="none"
-              testID="classification-reader-protected-band"
-            />
-          ) : null}
-          {children}
-          {lane.showCompact ? (
-            <FloatingModalPageActions
-              actions={[
-                {
-                  id: 'page:classification-close',
+        <MeasuredModalActionSurface
+          bodyTopClearance={lane.showCompact ? closeBand : undefined}
+          railRecovery={
+            recoverClose
+              ? {
+                  actions: [
+                    {
+                      id: actionId,
+                      label,
+                      accessibilityLabel: label,
+                      systemImageName: 'xmark',
+                      testID,
+                    },
+                  ],
+                  onAction: activateRailEscape,
+                  testID: 'classification-reader-rail-recovery',
+                }
+              : undefined
+          }
+          close={
+            lane.showCompact
+              ? {
                   label,
-                  accessibilityLabel: label,
                   testID,
                   disabled: closing,
-                },
-              ]}
-              onAction={lane.activateCompact}
-              insets={{ top: 0, left: 0, right: 0 }}
-              testID="classification-reader-floating-close"
-            />
-          ) : null}
-        </View>
+                  onPress: lane.activateCompact,
+                }
+              : undefined
+          }
+          contentTestID="classification-reader-action-owner"
+        >
+          {children}
+        </MeasuredModalActionSurface>
       </SafeAreaView>
       {rail && (
         <MeasuredModalCloseButton
@@ -115,6 +114,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.lg,
     backgroundColor: appColors.background,
   },
-  stageOwner: { flex: 1, minHeight: 0 },
-  protectedBand: { height: floatingModalActionTarget },
 });

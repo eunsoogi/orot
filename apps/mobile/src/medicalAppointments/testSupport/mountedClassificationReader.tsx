@@ -12,11 +12,12 @@ import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryP
 import { NavigationViewport } from '../../navigation/NavigationViewport';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ClassificationPagedStage } from '../ClassificationPagedStage';
+import { installClassificationModalWitnesses } from './classificationModalWitnesses';
 
 export const readerModal = 'classification-expanded-reader';
 export const readerWindowID = 'a4854411-f96d-4482-9fd1-c6e072137a0e';
 export const readerClose = 'classification-close-reader';
-export const readerTopClose = 'classification-reader-floating-close';
+export const readerTopClose = 'floating-modal-action-overlay';
 
 const compactWindow = 'ef5c9e5f-820b-4d3f-8ab3-89705a37c652';
 const railReceipt = '2ef619e8-610b-48c7-a543-be2bbc59ba7c';
@@ -33,6 +34,7 @@ const frame = (width: number, height: number) => ({
 
 /** Mount the actual reader and both otherwise independent window sensors. */
 export async function mountClassificationReader(side: 'left' | 'right') {
+  const witnesses = installClassificationModalWitnesses();
   const importEvents = jest.fn();
   const controller = createNavigationController('medical');
   const view = await render(
@@ -95,12 +97,14 @@ export async function mountClassificationReader(side: 'left' | 'right') {
   };
   const setParent = (nativeEvent: object) =>
     fireEvent(parent, 'geometryChange', { nativeEvent });
-  const setChild = (nativeEvent: object) =>
-    fireEvent(
+  const setChild = (nativeEvent: object) => {
+    witnesses.geometry(nativeEvent);
+    return fireEvent(
       reader().getByTestId(sensorID, { includeHiddenElements: true }),
       'geometryChange',
       { nativeEvent },
     );
+  };
   const open = async (presentationStyle: 'fullScreen' | 'overFullScreen') => {
     await fireEvent(screen.getByTestId('classification-stage'), 'layout', {
       nativeEvent: { layout: frame(272, 110) },
@@ -150,6 +154,9 @@ export async function mountClassificationReader(side: 'left' | 'right') {
     setChild,
     open,
     escape,
-    unmount: view.unmount,
+    unmount: async () => {
+      await view.unmount();
+      witnesses.restore();
+    },
   };
 }

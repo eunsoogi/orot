@@ -150,11 +150,12 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
     const detail = await screen.findByTestId('overview-daily-report-detail');
     expect(within(detail).getByText('합성 내일 할 일')).toBeVisible();
     expect(within(detail).getByText(`${date} 비서의 분석`)).toBeVisible();
-    const overlay = screen.getByTestId('floating-modal-action-overlay');
+    const overlay = screen.getByTestId('modal-direct-bottom-dock');
+    expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
     const close = within(overlay).getByRole('button', { name: '‹ 한눈에' });
     expect(close).toBeVisible();
     expect(close).toHaveStyle({ width: 44, height: 44 });
-    expect(overlay).toHaveStyle({ position: 'absolute' });
+    expect(overlay).toHaveProp('pointerEvents', 'box-none');
     expect(
       within(detail).queryByRole('button', { name: '‹ 한눈에' }),
     ).toBeNull();

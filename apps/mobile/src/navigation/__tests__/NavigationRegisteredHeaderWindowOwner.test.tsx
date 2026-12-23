@@ -127,7 +127,7 @@ test('same-window readings retain one measured action, but an identical new wind
       StyleSheet.flatten(
         screen.getByTestId('navigation-content-region').props.style,
       ).overflow,
-    ).toBe('hidden');
+    ).toBeUndefined();
     expect(screen.getAllByTestId(retryID)).toHaveLength(1);
     await fireEvent.press(screen.getByTestId(retryID));
     expect(retry).toHaveBeenCalledTimes(1);

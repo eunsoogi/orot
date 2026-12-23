@@ -91,7 +91,7 @@ extension NavigationGlassSurfaceView {
 
     /// The mounted host owns measurement, including layout changes outside the React surface.
     func publishNavigationGeometry(from parent: UIView) {
-        let controls: UIView = rootBar.isHidden ? innerActions : rootBar
+        let controls: UIView = scrollRailPlan == nil ? (rootBar.isHidden ? innerActions : rootBar) : shortRail
         guard !isPageDock, controls.superview === parent else { return }
         NavigationSurfaceGeometry.publish(controls, side: layoutMode, actions: renderedActions) {
             // Read after the actual parent laid out the controls; report no geometry or identity.

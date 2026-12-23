@@ -180,8 +180,19 @@ function MeasuredHeaderBand({
   const bounds =
     observed?.leadingHeight === leadingHeight ? observed?.bounds : undefined;
   const [title, setTitle] = useState<NavigationGeometryRect>();
+  const painted = useRef<{
+    readonly band?: NavigationGeometryRect;
+    readonly title?: NavigationGeometryRect;
+    readonly retire?: () => void;
+  }>({});
   useLayoutEffect(() => {
-    if (bounds && title) return report?.(band, title, topGutter, probe);
+    const retire =
+      bounds && title ? report?.(band, title, topGutter, probe) : undefined;
+    painted.current = { band: bounds, title, retire };
+    return () => {
+      if (painted.current.retire === retire) painted.current = {};
+      retire?.();
+    };
   }, [bounds, report, title, topGutter, probe]);
   return (
     <View
@@ -194,6 +205,8 @@ function MeasuredHeaderBand({
           Math.abs(layout.y - leadingHeight) > 0.5
         )
           return;
+        if (!painted.current.band || !sameFrame(painted.current.band, layout))
+          painted.current.retire?.();
         setBounds(previous =>
           previous?.leadingHeight === leadingHeight &&
           previous &&
@@ -208,11 +221,16 @@ function MeasuredHeaderBand({
       testID="navigation-registered-heading-band"
     >
       <View
-        onLayout={({ nativeEvent: { layout } }) =>
+        onLayout={({ nativeEvent: { layout } }) => {
+          if (
+            !painted.current.title ||
+            !sameFrame(painted.current.title, layout)
+          )
+            painted.current.retire?.();
           setTitle(previous =>
             previous && sameFrame(previous, layout) ? previous : layout,
-          )
-        }
+          );
+        }}
         style={styles.title}
         testID="navigation-registered-heading-title"
       >

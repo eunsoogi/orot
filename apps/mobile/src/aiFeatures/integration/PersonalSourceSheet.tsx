@@ -5,14 +5,14 @@ import {
   usePersonalSourceMeasuredInline,
   usePersonalSourceModalClearance,
 } from './PersonalSourceModalMeasurement';
-import { FloatingModalActionHeader } from '../../layout/FloatingModalActionHeader';
+import { MeasuredModalActionSurface } from '../../layout/MeasuredModalActionSurface';
 import { useRef, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { ModalGlassCloseAction } from '../../layout/ModalGlassCloseAction';
+import { ModalGlassCloseSurface } from '../../layout/ModalGlassCloseAction';
 import { PageHeading } from '../../layout/PageHeading';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
 import { useRetainedMeasuredModalRail } from '../../layout/useRetainedMeasuredModalRail';
@@ -20,6 +20,7 @@ import {
   MeasuredModalGeometry,
   useMeasuredModalPresentation,
   useModalCompactActionLane,
+  useMeasuredModalRailDismissal,
   useOwnedModalCompactClose,
 } from '../../layout/MeasuredModalRail';
 import { NavigationModal } from '../../navigation/NavigationModal';
@@ -92,22 +93,21 @@ function PersonalSourceSheetBody({
     fullWindow,
     !visible,
   );
-  const recoverClose = visible && fullWindow && !rail && occupiedShort;
-  const body = usePersonalSourceModalClearance(recoverClose, children);
   const label = navigationText.close.accessibilityLabel;
+  const { control, recoverClose, activateRailEscape } =
+    useMeasuredModalRailDismissal(rail, dismiss, occupiedShort, {
+      actionId: 'page:close-personal-source',
+      testID: 'conversation-personal-source-close',
+      label,
+      allowEscape: visible && fullWindow,
+    });
+  const body = usePersonalSourceModalClearance(recoverClose, children);
   const heading = (
     <PageHeading style={styles.heading} testID="ai-feature-source-heading">
       {t('ragConversation.tool.sourceKind.personalRecord')}
     </PageHeading>
   );
-  const close = (
-    <ModalGlassCloseAction
-      actionId="page:close-personal-source"
-      close={dismiss}
-      rail={rail}
-      testID="conversation-personal-source-close"
-    />
-  );
+  const close = <ModalGlassCloseSurface control={control} />;
   return (
     <View
       style={styles.window}
@@ -127,8 +127,8 @@ function PersonalSourceSheetBody({
         </View>
       ) : null}
       <SafeAreaView style={styles.screen}>
-        <View
-          style={[
+        <MeasuredModalActionSurface
+          contentStyle={[
             styles.screen,
             pageHeadingStyles.inset,
             styles.content,
@@ -137,9 +137,17 @@ function PersonalSourceSheetBody({
                 ? { marginLeft: Math.max(0, rail.laneWidth - insets.left) }
                 : { marginRight: Math.max(0, rail.laneWidth - insets.right) }),
           ]}
-          testID="conversation-personal-source-content"
-        >
-          {!compact.show ? (
+          contentTestID="conversation-personal-source-content"
+          close={
+            compact.show
+              ? {
+                  label,
+                  onPress: compact.activate,
+                  testID: 'conversation-personal-source-close',
+                }
+              : undefined
+          }
+          heading={
             recoverClose ? (
               <View ref={body.heading} onLayout={body.invalidate}>
                 {heading}
@@ -147,22 +155,14 @@ function PersonalSourceSheetBody({
             ) : (
               heading
             )
-          ) : (
-            <FloatingModalActionHeader
-              label={label}
-              onPress={compact.activate}
-              testID="conversation-personal-source-close"
-              gutter={0}
-            >
-              {heading}
-            </FloatingModalActionHeader>
-          )}
+          }
+        >
           <NavigationPrimaryActionContext.Provider value={null}>
             <PersonalSourceModalMeasurement.Provider value={body.port}>
               {children}
             </PersonalSourceModalMeasurement.Provider>
           </NavigationPrimaryActionContext.Provider>
-        </View>
+        </MeasuredModalActionSurface>
       </SafeAreaView>
       {recoverClose && body.clearance && (
         <ModalShortRailCloseEscape
@@ -172,7 +172,7 @@ function PersonalSourceSheetBody({
             accessibilityLabel: label,
             testID: 'conversation-personal-source-close',
           }}
-          onClose={dismiss}
+          onClose={activateRailEscape}
           testID="conversation-personal-source-close-escape"
           contentClearance={body.clearance}
         />

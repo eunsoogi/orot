@@ -1,8 +1,6 @@
-import type { NavigationContentFrame } from './navigationContentFrame';
-import { useContext } from 'react';
+import { I18nManager } from 'react-native';
 import type { RegisteredHeaderLane } from './navigationRegisteredHeaderLane';
 import {
-  compactTopExtra,
   fitHostedActions,
   floatingSettingsOffset,
 } from './navigationCompactTopOcclusion';
@@ -20,104 +18,42 @@ import type {
   NavigationGeometrySnapshot,
 } from './navigationGeometry';
 import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
-import { navigationRailPresentation } from './navigationRailPresentation';
 import type { NavigationRootLayout } from './navigationRootLayout';
 import {
   floatingSettingsGap,
   floatingSettingsTarget,
   floatingSettingsTrailingGutter,
-  minimumNavigationTopControlWidth,
-  navigationTopChromePlan,
   type NavigationCompactChrome,
 } from './NavigationTopChrome';
 import { useFloatingSettingsTitle } from './useFloatingSettingsTitle';
-import { DockedKeyboardContext } from './useDockedKeyboardPadding';
 
 export function useCompactChromeGeometry(
   compact: NavigationCompactChrome | undefined,
   layout: NavigationRootLayout,
   geometry: NavigationGeometrySnapshot | null,
   physical: NavigationGeometryRect | undefined,
-  fallbackWidth: number | undefined,
   consumed: EdgeInsets | null,
   safeArea: EdgeInsets | null,
   header: RegisteredHeaderLane | undefined,
 ) {
-  const keyboard = useContext(DockedKeyboardContext);
-  const compactPageOwner =
+  // A retained physical rail owns all actions regardless of its remaining height.
+  const ownsTop = Boolean(
     compact &&
+    !(layout.placement === 'right' && layout.physicalRail) &&
     navigationPageActionPlacement(geometry, layout.placement, 'all') ===
-      'header';
-  const directCount = compactPageOwner
-    ? compactRailActionCount(
-        layout,
-        compact,
-        keyboard?.visible ? keyboard.height : 0,
-      )
-    : 0;
+      'header',
+  );
+  // An ordinary iPhone keeps the existing native/route gesture and Escape
+  // ownership. Only a Duo without its physical rail may float its former Back.
+  const compactBackGesture = Boolean(
+    compact &&
+    !(layout.placement === 'right' && layout.physicalRail) &&
+    navigationActionPlacement(geometry) === 'header',
+  );
   const pages = compact?.pages ?? [];
-  // A side rail owns registered controls only when admitted. Settings and
-  // Back retain their independent behavior.
-  const inline = compactPageOwner ? pages.slice(directCount) : [];
-  const width =
-    physical?.width ??
-    fallbackWidth ??
-    Math.max(
-      0,
-      (compact?.width ?? 0) - (safeArea?.left ?? 0) - (safeArea?.right ?? 0),
-    );
-  const layoutTop = (length: number) => {
-    const plan = navigationTopChromePlan(
-      width,
-      length,
-      Boolean(compact?.settings),
-    );
-    const extra =
-      physical && geometry
-        ? compactTopExtra(physical, plan.height, geometry)
-        : 0;
-    return { plan, extra };
-  };
-  const proposed = layoutTop(inline.length);
-  const hosted =
-    physical && geometry && header && inline.length
-      ? fitHostedActions(
-          physical,
-          geometry,
-          header,
-          inline.length,
-          Boolean(compact?.settings),
-        )
-      : undefined;
-  // The Top Strip and the native rail share one commit owner. Keep the same
-  // callbacks in the existing fallback until an actual measured lane can fit.
-  const topFits =
-    Boolean(hosted) ||
-    (physical !== undefined &&
-      width >= minimumNavigationTopControlWidth &&
-      proposed.plan.height + proposed.extra <= physical.height);
-  const fitsRailAlone = !inline.some(action => action.directCommit);
-  const directBottom = topFits
-    ? pages
-    : fitsRailAlone
-      ? pages.slice(0, directCount)
-      : [];
-  const commit = compactPageOwner
-    ? navigationDirectCommitPlan({
-        actions: pages,
-        directBottom,
-        railCapacity: 0,
-        canUseRail: false,
-      })
-    : null;
-  const topPages = commit ? inline.filter(commit.includes) : inline;
-  const { plan, extra } = hosted
-    ? { plan: proposed.plan, extra: 0 }
-    : topPages.length === inline.length
-      ? proposed
-      : layoutTop(topPages.length);
-  const clearance = hosted ? 0 : plan.height + extra;
-  const frameTop = (consumed?.top ?? safeArea?.top ?? 0) + extra;
+  const topBack = compactBackGesture ? undefined : compact?.back;
+  const topActions = topBack ? [topBack, ...pages] : pages;
+  const frameTop = consumed?.top ?? safeArea?.top ?? 0;
   const title = useFloatingSettingsTitle(
     compact?.settings ? (compact.settingsPageKey ?? 'root') : undefined,
     physical,
@@ -127,7 +63,7 @@ export function useCompactChromeGeometry(
     title.center === undefined
       ? floatingSettingsGap
       : Math.max(0, title.center - frameTop - floatingSettingsTarget / 2);
-  const lane = physical && { ...physical, y: physical.y + extra };
+  const lane = physical;
   const bounds = compact?.settings && lane && geometry;
   const settingsOffset =
     bounds && lane ? floatingSettingsOffset(lane, bounds, settingsTop) : 0;
@@ -135,22 +71,58 @@ export function useCompactChromeGeometry(
     bounds && lane
       ? Math.max(settingsOffset, floatingSettingsOffset(lane, bounds))
       : settingsOffset;
+  const gearGutter = floatingSettingsTrailingGutter + settingsOffset;
+  const gear =
+    bounds && lane
+      ? {
+          x:
+            I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
+              ? lane.x + gearGutter
+              : lane.x + lane.width - gearGutter - floatingSettingsTarget,
+          y: lane.y + settingsTop,
+          width: floatingSettingsTarget,
+          height: floatingSettingsTarget,
+        }
+      : undefined;
+  // A route's own title/body measurement, not available viewport height,
+  // is the witness for floating actions.
+  let hosted =
+    ownsTop && lane && geometry && header && topActions.length
+      ? fitHostedActions(lane, geometry, header, topActions.length, gear)
+      : undefined;
+  const hostedBack = Boolean(hosted && topBack);
+  // A short but proven top band may page the same direct task controls. Back
+  // remains on its original native surface rather than disappearing on other pages.
+  // Its
+  // measured aperture never grows, and a zero-fit band grants nothing.
+  if (!hosted && ownsTop && lane && geometry && header) {
+    for (let count = pages.length; count > 0; count--) {
+      const fit = fitHostedActions(lane, geometry, header, count, gear);
+      if (!fit) continue;
+      hosted = { ...fit, pageSize: count };
+      break;
+    }
+  }
+  const commit = hosted
+    ? navigationDirectCommitPlan({
+        actions: pages,
+        directBottom: pages,
+        railCapacity: 0,
+        canUseRail: false,
+      })
+    : null;
+  // Until a top surface claims these IDs, preserve their existing route dock.
+  const topPages = hosted ? (hostedBack ? topActions : pages) : [];
   return {
-    clearance,
     hosted,
     settingsPlacement: { offset: settingsOffset, top: settingsTop },
     floatingSettings: {
       viewport: title.viewport,
       measureTitle: title.measureTitle,
-      // The route body already starts below measured registered top actions.
       clearBelow: compact?.settings
         ? Math.max(
             0,
-            settingsTop +
-              floatingSettingsTarget +
-              floatingSettingsGap -
-              clearance +
-              extra,
+            settingsTop + floatingSettingsTarget + floatingSettingsGap,
           )
         : undefined,
       inset: compact?.settings
@@ -163,13 +135,13 @@ export function useCompactChromeGeometry(
     topPages,
     chrome: {
       moveSettings: Boolean(compact),
-      directCount: compactPageOwner ? directCount : null,
+      directCount: hosted ? 0 : null,
+      awaitingTopAperture: ownsTop && pages.length > 0 && !hosted,
       commit,
-      hideBack: Boolean(
-        compact &&
-        !(layout.placement === 'right' && layout.physicalRail) &&
-        navigationActionPlacement(geometry) === 'header',
-      ),
+      // Ordinary phones suppress discrete Back in every dock. A Duo hands
+      // its native Back off only to an actual non-paged floating owner.
+      hideBack: compactBackGesture || hostedBack,
+      compactBackGesture,
     },
     frame: {
       position: 'absolute' as const,
@@ -178,45 +150,5 @@ export function useCompactChromeGeometry(
       left: consumed?.left ?? safeArea?.left ?? 0,
       right: consumed?.right ?? safeArea?.right ?? 0,
     },
-    plan,
   };
-}
-
-export function withNavigationTopClearance(
-  frame: NavigationContentFrame | null,
-  clearance: number,
-) {
-  if (!frame || !clearance) return frame;
-  const availableContentFrame = frame.availableContentFrame;
-  return {
-    ...frame,
-    preChromeContentTop: frame.preChromeContentTop ?? availableContentFrame.y,
-    availableContentFrame: {
-      ...availableContentFrame,
-      y:
-        availableContentFrame.y +
-        Math.min(clearance, availableContentFrame.height),
-      height: Math.max(0, availableContentFrame.height - clearance),
-    },
-  };
-}
-/** Reuses the real rail allocator on measured native geometry before moving any actions. */
-export function compactRailActionCount(
-  layout: NavigationRootLayout,
-  compact: Pick<NavigationCompactChrome, 'settings' | 'hasBack' | 'pages'>,
-  keyboardHeight: number,
-) {
-  const measured = navigationRailPresentation(
-    layout,
-    keyboardHeight,
-    compact.settings,
-    Number(compact.hasBack),
-    compact.pages.length,
-    compact.hasBack,
-    compact.pages,
-    true,
-  );
-  return measured.rightLayout
-    ? Math.min(compact.pages.length, measured.pageDock.capacity)
-    : 0;
 }

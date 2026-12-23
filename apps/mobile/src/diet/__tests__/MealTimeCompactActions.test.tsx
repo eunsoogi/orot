@@ -80,13 +80,27 @@ test('the real inline meal calendar keeps top actions outside the measured wide 
       nativeEvent: { layout: { x: 0, y: 0, width, height: 518 } },
     });
 
-  expect(bodyStyle().paddingTop).toBe(44);
+  const expectDock = () => {
+    expect(bodyStyle().paddingTop).toBeUndefined();
+    expect(modal.getByTestId('diet-meal-time-actions')).toHaveProp(
+      'layoutMode',
+      'bottom',
+    );
+    expect(modal.queryByTestId('diet-meal-time-actions-top-lane')).toBeNull();
+  };
+  const expectTop = () => {
+    expect(bodyStyle().paddingTop).toBeUndefined();
+    expect(modal.getByTestId('diet-meal-time-actions-top-lane')).toBeVisible();
+    expect(modal.queryByTestId('diet-meal-time-actions')).toBeNull();
+    expect(modal.getAllByTestId('diet-meal-time-save')).toHaveLength(1);
+  };
+
+  expectDock();
   await observe(740);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expectDock();
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBeUndefined();
+  expectTop();
   expect(bodyStyle().overflow).toBeUndefined();
-  expect(modal.getByTestId('diet-meal-time-actions-top-lane')).toBeVisible();
   expect(modal.getByTestId('diet-meal-time-imported')).toBeVisible();
   expect(modal.getByTestId('diet-meal-time-sheet')).toBeVisible();
   expect(modal.getByTestId('diet-meal-time-picker')).toBeVisible();
@@ -94,26 +108,27 @@ test('the real inline meal calendar keeps top actions outside the measured wide 
 
   await observe(375);
   await layOutContent(375);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expectDock();
   await observe(680);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expectDock();
   await observe(740);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBeUndefined();
+  expectTop();
   await changeFontScale(1.4);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBe(44);
+  expectDock();
   await changeFontScale(1);
   await layOutContent(456);
-  expect(bodyStyle().paddingTop).toBeUndefined();
+  expectTop();
   await fireEvent(sensor, 'geometryChange', {
     nativeEvent: { windowDetached: windowID },
   });
-  expect(bodyStyle().paddingTop).toBe(44);
+  expectDock();
   expect(save).not.toHaveBeenCalled();
   await observe(740);
   await layOutContent(456);
+  expectTop();
 
   await fireEvent(modal.getByTestId('diet-meal-time-picker'), 'change', {
     nativeEvent: {

@@ -120,19 +120,19 @@ test.each([['compact', null, null] as const, ...cases])(
         expect(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();
+        expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
       } else {
         const fallbackStillOwns = () => {
           expect(
             screen.queryByTestId('floating-modal-action-overlay'),
           ).toBeNull();
+          expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
           expect(screen.getByTestId('diet-food-editor-back')).toBeEnabled();
           expect(
             form.getByRole('button', { name: t('diet.food.save') }),
           ).toBeEnabled();
         };
-        expect(
-          screen.getByTestId('floating-modal-action-overlay'),
-        ).toBeVisible();
+        expect(screen.getByTestId('modal-direct-bottom-dock')).toBeVisible();
         await measurePortion({ ...phoneFrame, hingeObservationPending: true });
         fallbackStillOwns();
         expect(screen.getAllByTestId('diet-food-editor-back')).toHaveLength(1);
@@ -140,7 +140,7 @@ test.each([['compact', null, null] as const, ...cases])(
           screen.getAllByRole('button', { name: t('diet.food.save') }),
         ).toHaveLength(1);
         await measurePortion({ ...phoneFrame, hasHinge: false });
-        const top = within(screen.getByTestId('floating-modal-action-overlay'));
+        const top = within(screen.getByTestId('modal-direct-bottom-dock'));
         expect(top.getByTestId('diet-food-editor-back')).toBeEnabled();
         expect(top.getByTestId('diet-food-nutrition-rail-save')).toBeEnabled();
         expect(
@@ -182,9 +182,9 @@ test.each([['compact', null, null] as const, ...cases])(
           '0',
         );
         await fireEvent.press(
-          within(
-            screen.getByTestId('floating-modal-action-overlay'),
-          ).getByTestId('diet-food-nutrition-rail-save'),
+          within(screen.getByTestId('modal-direct-bottom-dock')).getByTestId(
+            'diet-food-nutrition-rail-save',
+          ),
         );
         expect(await f.item()).toMatchObject({
           enteredQuantity: item.enteredQuantity,

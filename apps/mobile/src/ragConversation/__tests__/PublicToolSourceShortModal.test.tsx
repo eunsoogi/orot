@@ -1,3 +1,4 @@
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import { observeModalCompactAfterDetach } from '../../layout/testSupport/modalCompactOwnerFixture';
 import '../../../test-support/mocks/safeArea';
 import {
@@ -164,3 +165,66 @@ it('keeps the admitted full-height same-owner Duo rail instead of adding another
     native.restore();
   }
 });
+
+it.each(['first-short', 'tall-axis'] as const)(
+  'retains one verified source dismiss action when a current %s rail mount is rejected and restored',
+  async axis => {
+    const native = mockMeasuredModalBody();
+    const { close, ui, sheet, sensor } = await present('right', true);
+    try {
+      const tall = tallModalPresenter('right');
+      const rail = () => screen.getByTestId(actionID + '-surface');
+      await fireEvent(sensor, 'geometryChange', { nativeEvent: tall });
+      const { railTopInset, railBottomInset } = rail().props;
+      const top = railTopInset + railBottomInset + 46;
+      const short =
+        axis === 'first-short' ? firstShortModal('right', top) : tall;
+      await fireEvent(sensor, 'geometryChange', {
+        nativeEvent: {
+          ...short,
+          navigationFrame: {
+            ...short.navigationFrame,
+            y: Math.max(0, railTopInset - 2),
+          },
+          dockedKeyboardFrame: {
+            x: tall.windowBounds.width / 2,
+            y: top,
+            width: tall.windowBounds.width / 2,
+            height: tall.windowBounds.height - top,
+          },
+        },
+      });
+      expect(rail().props.scrollRailPlan.pages).toEqual([
+        ['page:measured-modal-close'],
+      ]);
+      const report = (mounted: boolean, order: number) =>
+        reportShortRailMount(rail(), mounted, order);
+      await report(true, 1);
+      expect(screen.queryByTestId(escapeID)).toBeNull();
+      const title = screen.getByRole('header');
+      await report(false, 2);
+      const escape = within(screen.getByTestId(escapeID)).getByTestId(actionID);
+      expect(screen.getByRole('header')).toBe(title);
+      expect(
+        within(sheet).queryByTestId('floating-modal-action-overlay'),
+      ).toBeNull();
+      await fireEvent.press(escape);
+      expect(close).toHaveBeenCalledTimes(1);
+      const staleEscape = escape.props.onPress;
+      await report(true, 3);
+      expect(screen.queryByTestId(escapeID)).toBeNull();
+      staleEscape();
+      expect(close).toHaveBeenCalledTimes(1);
+      await fireEvent(rail(), 'action', {
+        nativeEvent: {
+          id: 'page:measured-modal-close',
+          railActionOwner: rail().props.railActionOwner,
+        },
+      });
+      expect(close).toHaveBeenCalledTimes(2);
+    } finally {
+      native.restore();
+      await ui.unmount();
+    }
+  },
+);

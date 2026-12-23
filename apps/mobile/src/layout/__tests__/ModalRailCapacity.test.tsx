@@ -1,10 +1,11 @@
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import {
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import { ActionSheetIOS, View } from 'react-native';
+import { View } from 'react-native';
 import { PublicToolSourceSheet } from '../../ragConversation/PublicToolSourceSheet';
 import { ConfirmActionSheetSurface } from '../ConfirmActionSheetSurface';
 import {
@@ -15,7 +16,7 @@ import {
 const modalSensor = () =>
   screen.getByTestId(geometryID, { includeHiddenElements: true });
 
-test('the public source reader uses top Close only when its own viewport has no rail', async () => {
+test('the public source reader retains Close without fabricating a top band before native measurement', async () => {
   const close = jest.fn();
   await render(
     <PublicToolSourceSheet
@@ -26,18 +27,20 @@ test('the public source reader uses top Close only when its own viewport has no 
     />,
   );
   const button = 'public-tool-source-close';
-  const header = () => screen.getByTestId('floating-modal-action-header');
-  expect(within(header()).getByTestId(button)).toBeEnabled();
-  // The title and the true overlay share the existing first content row.
+  const dock = () => screen.getByTestId('modal-direct-bottom-dock');
+  expect(within(dock()).getByTestId(button)).toBeEnabled();
+  // This test has no measured title/body aperture. Keep the reader title in
+  // the existing scroll body and the direct stock fallback outside it.
+  expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+  expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
   expect(
-    within(header()).getByRole('header', { name: /Sources/ }),
+    within(screen.getByTestId('measured-modal-action-body')).getByRole(
+      'header',
+      {
+        name: /Sources/,
+      },
+    ),
   ).toBeVisible();
-  expect(header()).toHaveStyle({ paddingStart: 24, paddingEnd: 76 });
-  expect(
-    within(header()).getByTestId('floating-modal-action-overlay'),
-  ).toHaveStyle({
-    position: 'absolute',
-  });
   expect(screen.getAllByRole('header')).toHaveLength(1);
   await fireEvent(modalSensor(), 'geometryChange', {
     nativeEvent: modalGeometry('right'),
@@ -46,7 +49,8 @@ test('the public source reader uses top Close only when its own viewport has no 
     'layoutMode',
     'right',
   );
-  expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+  expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+  expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
   expect(screen.getAllByRole('header')).toHaveLength(1);
   expect(screen.getByRole('header', { name: /Sources/ })).toBeVisible();
   await fireEvent(modalSensor(), 'geometryChange', {
@@ -55,19 +59,13 @@ test('the public source reader uses top Close only when its own viewport has no 
       viewportBounds: { x: 0, y: 0, width: 440, height: 760 },
     },
   });
-  await fireEvent.press(within(header()).getByTestId(button));
+  await fireEvent.press(within(dock()).getByTestId(button));
   expect(close).toHaveBeenCalledTimes(1);
 });
 
-test('a two-action sheet uses the same side or compact top at the current proven location', async () => {
+test('a two-action sheet keeps direct controls in its measured short rail and takes no unproved top slot', async () => {
   const cancel = jest.fn();
   const confirm = jest.fn();
-  const menu = jest
-    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-    .mockImplementation(() => {});
-  const dismiss = jest
-    .spyOn(ActionSheetIOS, 'dismissActionSheet')
-    .mockImplementation(() => {});
   const view = await render(
     <ConfirmActionSheetSurface
       cancel={{
@@ -90,7 +88,8 @@ test('a two-action sheet uses the same side or compact top at the current proven
     </ConfirmActionSheetSurface>,
   );
   try {
-    expect(screen.getByTestId('preview-actions-top-lane')).toBeVisible();
+    expect(screen.getByTestId('preview-actions')).toBeVisible();
+    expect(screen.queryByTestId('preview-actions-top-lane')).toBeNull();
     const first = modalGeometry('right');
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: {
@@ -123,22 +122,24 @@ test('a two-action sheet uses the same side or compact top at the current proven
       'right',
     );
     expect(screen.queryByTestId('preview-actions-top-lane')).toBeNull();
-    await fireEvent.press(
-      screen.getByTestId('navigation-page-action-overflow'),
-    );
-    const [options, select] = menu.mock.calls[0]!;
-    expect(options.disabledButtonIndices).toEqual([1]);
-    select(1);
+    const dock = screen.getByTestId('preview-actions');
+    expect(dock.props.scrollRailPlan.pages).toEqual([
+      ['page:cancel-preview'],
+      ['page:keep-preview'],
+    ]);
+    expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+    const railActionOwner = dock.props.railActionOwner;
+    await reportShortRailMount(dock, true, 1);
+    await fireEvent(dock, 'action', {
+      nativeEvent: { id: 'page:keep-preview', railActionOwner },
+    });
     expect(confirm).not.toHaveBeenCalled();
-    await fireEvent.press(
-      screen.getByTestId('navigation-page-action-overflow'),
-    );
-    menu.mock.calls[1]![1](0);
+    await fireEvent(dock, 'action', {
+      nativeEvent: { id: 'page:cancel-preview', railActionOwner },
+    });
     expect(cancel).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
-    menu.mockRestore();
-    dismiss.mockRestore();
   }
 });
 
@@ -180,7 +181,8 @@ test.each([
         ...settled,
         navigationFrame: { ...full.navigationFrame, height: 48 },
       });
-      expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+      expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
       expect(screen.queryByTestId(button)).toBeNull();
       expect(screen.queryByTestId(button + '-surface')).toBeNull();
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
@@ -202,12 +204,14 @@ test.each([
         'layoutMode',
         side,
       );
-      expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+      expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
       await emit({
         ...modalGeometry('compact'),
         windowObservationID: '3cd43aa2-8df7-4a2b-b997-58a0f5c95878',
       });
-      expect(screen.getByTestId('floating-modal-action-header')).toBeVisible();
+      expect(screen.getByTestId('modal-direct-bottom-dock')).toBeVisible();
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
       expect(screen.getAllByTestId(button)).toHaveLength(1);
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
         1,

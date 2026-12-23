@@ -1,41 +1,60 @@
-import { useLayoutEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import { resolveNavigationContentFrame } from '../navigation/navigationContentFrame';
-import { observedAttachedShortNavigationEdge } from '../navigation/navigationDuoGeometry';
+import { occupiedAttachedNavigationEdge } from '../navigation/navigationDuoGeometry';
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import { BOTTOM_NAVIGATION_ROOT_LAYOUT } from '../navigation/navigationRootLayout';
-import { floatingModalActionTarget } from './FloatingModalActionHeader';
-import { GlassIconButton } from './GlassIconButton';
-import { modalShortRailCloseSlot } from './modalShortRailCloseSlot';
+import {
+  floatingModalActionTarget,
+  ModalActionRun,
+} from './FloatingModalActionHeader';
+import { measuredSafeActionSlot } from '../navigation/measuredSafeActionSlot';
 import type { ModalShortCloseContentClearance } from './useMeasuredModalShortCloseContent';
+import { appSpacing } from './appSpacing';
 
-/** A first short contour cannot authorize a rail. Offer only Close at a
- * verified free point of the still-attached full-screen modal. */
+type Clearance = {
+  readonly testID: string;
+  readonly contentClearance?: ModalShortCloseContentClearance;
+};
+
+/** Preserve the original single Close owner of reader/editor surfaces. */
 export function ModalShortRailCloseEscape({
   action,
   onClose,
-  testID,
-  contentClearance,
-}: {
+  ...clearance
+}: Clearance & {
   readonly action: NavigationGlassAction;
   readonly onClose: () => void;
-  readonly testID: string;
-  readonly contentClearance?: ModalShortCloseContentClearance;
 }) {
-  const {
-    geometry,
-    attachedWindowID,
-    readingWindowID,
-    presentationDetached,
-    isReadingCurrent,
-  } = useNavigationWindowObservation();
+  return (
+    <ModalShortRailActionEscape
+      {...clearance}
+      actions={[action]}
+      onAction={onClose}
+    />
+  );
+}
+
+/** A first short contour or a rejected attached host cannot authorize a
+ * speculative rail. Recover the existing direct actions only in a verified
+ * independent body aperture, keeping close first and preserving the real
+ * controls with the existing pager when the whole action run cannot fit. */
+export function ModalShortRailActionEscape({
+  actions,
+  onAction,
+  testID,
+  contentClearance,
+}: Clearance & {
+  readonly actions: readonly NavigationGlassAction[];
+  readonly onAction: (id: string) => void;
+}) {
+  const { geometry, attachedWindowID, readingWindowID, presentationDetached } =
+    useNavigationWindowObservation();
   const side =
     geometry &&
     attachedWindowID &&
     attachedWindowID === readingWindowID &&
     !presentationDetached
-      ? observedAttachedShortNavigationEdge(geometry)
+      ? occupiedAttachedNavigationEdge(geometry)
       : undefined;
   const frame =
     side &&
@@ -43,64 +62,44 @@ export function ModalShortRailCloseEscape({
   const contour = geometry?.navigationFrame;
   const contentIsCurrent = () =>
     !contentClearance || contentClearance.isCurrent();
-  const slot =
-    geometry && contour && side && frame && contentIsCurrent()
-      ? modalShortRailCloseSlot(
-          frame,
-          side,
-          [
-            contour,
-            ...(contentClearance ? [contentClearance.occupied] : []),
-            ...geometry.reservedRegions.flatMap(region =>
-              region.isActive ? [region.frame] : [],
-            ),
-            ...(geometry.dockedKeyboardFrame
-              ? [geometry.dockedKeyboardFrame]
-              : []),
-          ],
-          floatingModalActionTarget,
-        )
-      : undefined;
-  const committed = useRef<(() => void) | undefined>(undefined);
-  const activate = () => {
-    if (
-      geometry &&
-      committed.current === activate &&
-      isReadingCurrent(geometry) &&
-      contentIsCurrent()
-    )
-      onClose();
-  };
-  useLayoutEffect(() => {
-    committed.current = slot ? activate : undefined;
-    return () => {
-      committed.current = undefined;
-    };
-  });
-  if (!slot) return null;
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.slot, { start: slot.left, bottom: slot.bottom }]}
-      testID={testID}
-    >
-      <GlassIconButton
-        symbolName={action.systemImageName ?? 'xmark'}
-        navigationAction={action}
-        accessibilityLabel={action.accessibilityLabel}
-        onPress={activate}
-        style={styles.target}
-        testID={action.testID}
-      />
-    </View>
-  );
-}
 
-const styles = StyleSheet.create({
-  // Start is explicitly physical so RTL's automatic left/right swap cannot move it into an occlusion.
-  slot: { position: 'absolute', direction: 'ltr', zIndex: 2 },
-  target: {
-    width: floatingModalActionTarget,
-    height: floatingModalActionTarget,
-  },
-});
+  if (!geometry || !contour || !side || !frame || !contentIsCurrent())
+    return null;
+  const occupied = [
+    contour,
+    ...(contentClearance ? [contentClearance.occupied] : []),
+    ...geometry.reservedRegions.flatMap(region =>
+      region.isActive ? [region.frame] : [],
+    ),
+    ...(geometry.dockedKeyboardFrame ? [geometry.dockedKeyboardFrame] : []),
+  ];
+  for (let count = actions.length; count >= 1; count--) {
+    const width =
+      count * floatingModalActionTarget + (count - 1) * appSpacing.sm;
+    const slot = measuredSafeActionSlot(
+      frame,
+      side,
+      occupied,
+      floatingModalActionTarget,
+      width,
+    );
+    if (!slot) continue;
+    return (
+      <ModalActionRun
+        actions={actions}
+        onAction={onAction}
+        gutter={0}
+        fitted={{
+          direction: 'ltr',
+          start: slot.left,
+          bottom: slot.bottom,
+          width,
+        }}
+        pageSize={count}
+        isPlacementCurrent={contentIsCurrent}
+        testID={testID}
+      />
+    );
+  }
+  return null;
+}

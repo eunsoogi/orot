@@ -129,8 +129,10 @@ test.each([320, 852])(
     const close = screen.getByRole('button', {
       name: navigationText.close.accessibilityLabel,
     });
-    const overlay = within(sheet).getByTestId('floating-modal-action-overlay');
-    expect(overlay).toHaveStyle({ position: 'absolute' });
+    const overlay = within(sheet).getByTestId('modal-direct-bottom-dock');
+    expect(
+      within(sheet).queryByTestId('floating-modal-action-overlay'),
+    ).toBeNull();
     expect(overlay).toHaveProp('pointerEvents', 'box-none');
     expect(
       within(overlay).getByTestId('conversation-personal-source-close'),

@@ -1,3 +1,4 @@
+import { readerDirectClose as dock } from '../testSupport/classificationModalWitnesses';
 import { act, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import {
@@ -25,6 +26,7 @@ test.each(['left', 'right'] as const)(
     } = await mountClassificationReader(side);
     const expectWait = () => {
       expect(reader().queryByTestId(top)).toBeNull();
+      expect(reader().queryByTestId(dock)).toBeNull();
       expect(reader().queryByTestId(guard)).toBeNull();
       expect(
         reader().queryByTestId(close, { includeHiddenElements: true }),
@@ -65,6 +67,7 @@ test.each(['left', 'right'] as const)(
         side,
       );
       expect(reader().queryByTestId(top)).toBeNull();
+      expect(reader().queryByTestId(dock)).toBeNull();
       expect(reader().queryByTestId(guard)).toBeNull();
       expect(bodyInset()).toBe(initialPadding);
 
@@ -74,8 +77,9 @@ test.each(['left', 'right'] as const)(
       await setChild(compact);
       const formerTop = reader().getByTestId(close).props.onPress;
       expect(typeof formerTop).toBe('function');
-      expect(reader().getByTestId(top)).toBeVisible();
-      expect(reader().getByTestId(guard)).toBeVisible();
+      expect(reader().queryByTestId(top)).toBeNull();
+      expect(reader().queryByTestId(guard)).toBeNull();
+      expect(reader().getByTestId(dock)).toBeVisible();
       await setChild(packet);
       expect(reader().queryByTestId(top)).toBeNull();
       await act(async () => formerTop());

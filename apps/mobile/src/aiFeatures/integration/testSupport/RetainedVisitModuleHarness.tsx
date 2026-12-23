@@ -18,7 +18,9 @@ import type { ReactElement } from 'react';
 export function RetainedVisitModuleHarness({
   dependencies,
   renderModule,
+  compactChrome,
 }: {
+  readonly compactChrome?: boolean;
   readonly dependencies: AiFeatureServiceDependencies;
   readonly renderModule: (input: VisitQuestionsRenderInput) => ReactElement;
 }) {
@@ -40,6 +42,7 @@ export function RetainedVisitModuleHarness({
     >
       <NavigationRouteAdapter
         controller={controller}
+        compactChrome={compactChrome}
         contentLayoutOwner={appContentLayoutOwner}
 
         leaveState={{

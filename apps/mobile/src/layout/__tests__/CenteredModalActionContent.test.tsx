@@ -41,17 +41,22 @@ async function showCenteredWheel() {
 
 test('a centered modal lets its existing empty band host the targets without adding top space', async () => {
   const { body, content, top, layout, close, save } = await showCenteredWheel();
-  const overlay = top()!;
   const wheel = within(content).getByTestId('centered-wheel');
-  expect(body).toHaveStyle({ paddingTop: 44, overflow: 'hidden' });
+  const original = body.props.style;
+  const direct = () => screen.getByTestId('centered-actions');
+  expect(top()).toBeNull();
+  expect(direct()).toBeVisible();
+  expect(body).not.toHaveStyle({ paddingTop: 44, overflow: 'hidden' });
   await layout(body, 400, 312);
-  // No guessed clearance while the intrinsic content has not yet laid out.
-  expect(body).toHaveStyle({ paddingTop: 44, overflow: 'hidden' });
+  // No guessed top clearance while intrinsic content has not laid out.
+  expect(top()).toBeNull();
+  expect(body.props.style).toEqual(original);
   await layout(content, 400, 216);
-  expect(body).not.toHaveStyle({ paddingTop: 44 });
-  expect(top()).toBe(overlay);
+  const overlay = top()!;
   expect(overlay).toHaveStyle({ position: 'absolute' });
   expect(overlay).toHaveProp('pointerEvents', 'box-none');
+  expect(screen.queryByTestId('centered-actions')).toBeNull();
+  expect(body.props.style).toEqual(original);
   expect(within(content).getByTestId('centered-wheel')).toBe(wheel);
   expect(within(body).queryByTestId('centered-close')).toBeNull();
   expect(within(overlay).getByTestId('centered-save')).toBeDisabled();
@@ -62,14 +67,19 @@ test('a centered modal lets its existing empty band host the targets without add
   // A keyboard/reflow can make the same window too short; old measurements
   // from a different content width do not prove the new placement either.
   await layout(body, 400, 311);
-  expect(body).toHaveStyle({ paddingTop: 44 });
+  expect(top()).toBeNull();
+  expect(direct()).toBeVisible();
+  expect(body.props.style).toEqual(original);
   await layout(body, 420, 400);
-  expect(body).toHaveStyle({ paddingTop: 44 });
+  expect(top()).toBeNull();
+  expect(direct()).toBeVisible();
   await layout(content, 420, 216);
-  expect(body).not.toHaveStyle({ paddingTop: 44 });
+  expect(top()).toBeVisible();
+  expect(body.props.style).toEqual(original);
   await layout(content, 420, 0);
-  expect(body).toHaveStyle({ paddingTop: 44 });
-  expect(top()).toBe(overlay);
+  expect(top()).toBeNull();
+  expect(direct()).toBeVisible();
+  expect(body.props.style).toEqual(original);
 });
 
 test.each(['left', 'right'] as const)(
@@ -93,3 +103,50 @@ test.each(['left', 'right'] as const)(
     expect(body).not.toHaveStyle({ paddingTop: 44 });
   },
 );
+
+test('gives a compact centered sheet its measured top controls without padding or clipping the body', async () => {
+  const cancel = jest.fn();
+  const confirm = jest.fn();
+  await render(
+    <ConfirmActionSheetSurface
+      centeredContent
+      cancel={{
+        id: 'page:cancel-check',
+        label: 'Cancel',
+        testID: 'measured-cancel',
+      }}
+      confirm={{
+        id: 'page:save-check',
+        label: 'Save',
+        testID: 'measured-save',
+      }}
+      confirmDisabled={false}
+      onCancel={cancel}
+      onConfirm={confirm}
+      dockTestID="measured-actions"
+      windowTestID="measured-sheet"
+    >
+      <View testID="natural-modal-content" />
+    </ConfirmActionSheetSurface>,
+  );
+  const body = () => screen.getByTestId('measured-sheet-body');
+  const layout = (width: number, height: number) => ({
+    nativeEvent: { layout: { x: 0, y: 0, width, height } },
+  });
+  const originalBody = body().props.style;
+  expect(screen.getByTestId('measured-actions')).toBeVisible();
+  expect(screen.queryByTestId('measured-actions-top-lane')).toBeNull();
+  await fireEvent(body(), 'layout', layout(390, 700));
+  await fireEvent(
+    screen.getByTestId('measured-sheet-centered-content'),
+    'layout',
+    layout(390, 360),
+  );
+  const floating = screen.getByTestId('measured-actions-top-lane');
+  expect(floating).toHaveStyle({ position: 'absolute' });
+  expect(body().props.style).toEqual(originalBody);
+  expect(screen.getAllByTestId('measured-save')).toHaveLength(1);
+  await fireEvent.press(within(floating).getByTestId('measured-save'));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(cancel).not.toHaveBeenCalled();
+});

@@ -1,18 +1,19 @@
-import type { NavigationContentFrame } from '../navigation/navigationContentFrame';
-import type { NavigationGeometryRect } from '../navigation/navigationGeometry';
+import type { NavigationContentFrame } from './navigationContentFrame';
+import type { NavigationGeometryRect } from './navigationGeometry';
 
 /** A complete target can cross adjacent usable strips. Test the original
  * active blockers, not the dimensions of one arbitrarily partitioned strip. */
-export function modalShortRailCloseSlot(
+export function measuredSafeActionSlot(
   {
     availableContentFrame: area,
     viewportFrame: viewport,
-  }: NavigationContentFrame,
+  }: Pick<NavigationContentFrame, 'availableContentFrame' | 'viewportFrame'>,
   side: 'left' | 'right',
   blocked: readonly NavigationGeometryRect[],
   target: number,
+  width = target,
 ) {
-  if (area.width < target || area.height < target) return;
+  if (area.width < width || area.height < target) return;
   const reflect = (rect: NavigationGeometryRect) =>
     side === 'left' ? rect.x : -rect.x - rect.width;
   const blockers = blocked
@@ -28,7 +29,7 @@ export function modalShortRailCloseSlot(
     .map(rect => ({ ...rect, x: reflect(rect) }))
     .sort((a, b) => a.x - b.x);
   const minX = reflect(area);
-  const maxX = minX + area.width - target;
+  const maxX = minX + area.width - width;
   const lowest = area.y + area.height - target;
   // Within each open interval between events, the same horizontal blockers
   // apply. The interval's endpoints cannot add an intersection by touching.
@@ -41,7 +42,7 @@ export function modalShortRailCloseSlot(
   for (const y of [...rows].sort((a, b) => b - a)) {
     let x = minX;
     for (const rect of blockers) {
-      if (x + target <= rect.x) break;
+      if (x + width <= rect.x) break;
       if (
         y < rect.y + rect.height &&
         y + target > rect.y &&
@@ -52,7 +53,7 @@ export function modalShortRailCloseSlot(
     }
     if (x <= maxX) {
       return {
-        left: (side === 'left' ? x : -x - target) - viewport.x,
+        left: (side === 'left' ? x : -x - width) - viewport.x,
         bottom: viewport.y + viewport.height - y - target,
       };
     }

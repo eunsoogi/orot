@@ -106,6 +106,11 @@ export function useRegisteredHeaderLane(
               floatingSettingsTarget,
               topGutter,
             ),
+            isCurrent: () =>
+              alive &&
+              id === request.current &&
+              owner === current.current &&
+              isCurrent(epoch),
             ...(probe === undefined ? {} : { probe }),
           },
         });

@@ -2,7 +2,7 @@ import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
+import { MeasuredModalActionSurface } from '../layout/MeasuredModalActionSurface';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
@@ -46,12 +46,20 @@ function ArchivedPairedDetailBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, close, fullWindow);
   const label = t('savedMemory.close');
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+  } = useMeasuredModalClosePlacement(0, close, fullWindow, {
+    testID: 'saved-paired-details-close',
+    label: label,
+    allowEscape: fullWindow,
+  });
   // Only the active full-window archive can recover Close. The same reader,
   // lease and scroll body stay mounted; this cannot admit archived content.
-  const recoverClose = fullWindow && !rail && occupiedShort;
   const content = useMeasuredModalShortCloseContent(recoverClose, body);
   return (
     <View
@@ -59,25 +67,23 @@ function ArchivedPairedDetailBody({
       ref={content.root}
       onLayout={recoverClose ? content.invalidate : undefined}
       onAccessibilityEscape={close}
-      style={(fullWindow || rail) && styles.window}
+      style={styles.window}
     >
-      <View
-        style={[
-          (fullWindow || rail) && styles.window,
+      <MeasuredModalActionSurface
+        contentStyle={[
+          styles.window,
           fullWindow && {
             paddingTop: insets.top,
             paddingBottom: insets.bottom,
           },
           rail?.content,
         ]}
+        close={
+          showCompactClose
+            ? { label, onPress: activateCompactClose }
+            : undefined
+        }
       >
-        {showCompactClose && (
-          <FloatingModalActionHeader
-            includeSideInsets
-            label={label}
-            onPress={activateCompactClose}
-          />
-        )}
         <ScrollView
           ref={content.scroll}
           onLayout={recoverClose ? content.invalidate : undefined}
@@ -87,7 +93,7 @@ function ArchivedPairedDetailBody({
         >
           <ConversationA2UISurface root={body} />
         </ScrollView>
-      </View>
+      </MeasuredModalActionSurface>
       {recoverClose && content.clearance && (
         <ModalShortRailCloseEscape
           action={{
@@ -96,7 +102,7 @@ function ArchivedPairedDetailBody({
             accessibilityLabel: label,
             testID: 'saved-paired-details-close',
           }}
-          onClose={close}
+          onClose={activateRailEscape}
           testID="saved-paired-details-close-escape"
           contentClearance={content.clearance}
         />

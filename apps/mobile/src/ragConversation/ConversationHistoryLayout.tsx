@@ -1,3 +1,4 @@
+import { NavigationRouteFloatingHeaderHost } from '../navigation/NavigationRouteFloatingHeader';
 import {
   useCallback,
   useEffect,
@@ -5,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type ComponentRef,
 } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
@@ -24,11 +24,7 @@ import {
 } from '../navigation/useNavigationContentInset';
 import { ConversationHistoryListPane } from './ConversationHistoryListPane';
 import { ConversationHistoryPreview } from './ConversationHistoryPreview';
-import type { ConversationSession } from './conversationSessions';
-import type {
-  ConversationHistoryRow,
-  HistoryDeletionActions,
-} from './ConversationHistoryScreen';
+import type { ConversationHistoryLayoutProps } from './conversationHistoryLayoutContracts';
 import { useHistoryPageEdgeScroll } from './useConversationOwnedEdgeScroll';
 /** Measures this screen's usable parent so Duo panels honor the actual native regions. */
 export function ConversationHistoryLayout({
@@ -46,24 +42,7 @@ export function ConversationHistoryLayout({
   conversationCount,
   returnOnCreate = false,
   selectedSession,
-}: {
-  readonly deletion: HistoryDeletionActions | null;
-  readonly feedback?: ReactNode;
-  readonly onBack: () => void;
-  readonly onOpenSelectedSession?: () => void;
-  readonly onCreateSession: () => false | void;
-  readonly onDeleteSession: (id: number) => void;
-  readonly onOpenSavedAnalysis?: () => void;
-  readonly onOpenSavedVisitQuestions?: () => void;
-  readonly onSelectSession: (id: number) => false | void;
-  /** Reached near the end of the listed rows; History reads its next page. */
-  readonly onEndReached?: () => void;
-  readonly rows: readonly ConversationHistoryRow[];
-  /** Listed rows plus saved conversations on pages not read yet. */
-  readonly conversationCount?: number;
-  readonly returnOnCreate?: boolean;
-  readonly selectedSession: ConversationSession | null;
-}) {
+}: ConversationHistoryLayoutProps) {
   const { fontScale, width } = useWindowDimensions();
   const occlusion = useNavigationOcclusion();
   const geometry = useNavigationGeometry();
@@ -72,6 +51,19 @@ export function ConversationHistoryLayout({
   const hostRef = useRef<HostInstance | null>(null);
   const pageRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const pageOffset = useRef(0);
+  const scrollObservers = useRef(new Set<() => void>());
+  const scroll = useMemo(
+    () => ({
+      readOffset: () => pageOffset.current,
+      observeViewportScroll(listener: () => void) {
+        scrollObservers.current.add(listener);
+        return () => {
+          scrollObservers.current.delete(listener);
+        };
+      },
+    }),
+    [],
+  );
   const pageExtent = useRef({ viewport: 0, content: 0 });
   const reachEnd = () => {
     const { viewport, content } = pageExtent.current;
@@ -171,77 +163,80 @@ export function ConversationHistoryLayout({
   };
   return (
     <View style={[styles.screen, inset]} {...edge.hostProps}>
-      {/* A single page moves the header, native rows, and selected preview together. */}
-      <ScrollView
-        ref={pageRef}
-        testID="conversation-history-page"
-        {...edge.scrollProps}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={16}
-        onScroll={event => {
-          pageOffset.current = event.nativeEvent.contentOffset.y;
-          pageExtent.current = {
-            viewport: event.nativeEvent.layoutMeasurement.height,
-            content: event.nativeEvent.contentSize.height,
-          };
-          reachEnd();
-        }}
-        onLayout={event => {
-          pageExtent.current = {
-            ...pageExtent.current,
-            viewport: event.nativeEvent.layout.height,
-          };
-          reachEnd();
-        }}
-        onContentSizeChange={(_width, height) => {
-          pageExtent.current = { ...pageExtent.current, content: height };
-          reachEnd();
-          if (!restoreWideOffset.current) return;
-          // Restore only after the wider preview has contributed its actual height.
-          restoreWideOffset.current = false;
-          pageRef.current?.scrollTo({
-            y: savedWideOffset.current,
-            animated: false,
-          });
-        }}
-      >
-        <View
-          ref={hostRef}
-          onLayout={measureHost}
-          style={styles.measurementHost}
-          testID="conversation-history-measurement-host"
+      {/* Only the existing title band may donate a fixed action slot; rows keep their single scroll owner. */}
+      <NavigationRouteFloatingHeaderHost scroll={scroll}>
+        <ScrollView
+          ref={pageRef}
+          testID="conversation-history-page"
+          {...edge.scrollProps}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={event => {
+            pageOffset.current = event.nativeEvent.contentOffset.y;
+            scrollObservers.current.forEach(listener => listener());
+            pageExtent.current = {
+              viewport: event.nativeEvent.layoutMeasurement.height,
+              content: event.nativeEvent.contentSize.height,
+            };
+            reachEnd();
+          }}
+          onLayout={event => {
+            pageExtent.current = {
+              ...pageExtent.current,
+              viewport: event.nativeEvent.layout.height,
+            };
+            reachEnd();
+          }}
+          onContentSizeChange={(_width, height) => {
+            pageExtent.current = { ...pageExtent.current, content: height };
+            reachEnd();
+            if (!restoreWideOffset.current) return;
+            // Restore only after the wider preview has contributed its actual height.
+            restoreWideOffset.current = false;
+            pageRef.current?.scrollTo({
+              y: savedWideOffset.current,
+              animated: false,
+            });
+          }}
         >
           <View
-            style={[styles.layout, layoutStyle]}
-            testID="conversation-history-layout"
+            ref={hostRef}
+            onLayout={measureHost}
+            style={styles.measurementHost}
+            testID="conversation-history-measurement-host"
           >
             <View
-              style={[styles.panel, panelStyle]}
-              testID="conversation-history-layout-primary"
+              style={[styles.layout, layoutStyle]}
+              testID="conversation-history-layout"
             >
-              <ConversationHistoryListPane
-                deletion={deletion}
-                feedback={feedback}
-                onCreateSession={create}
-                onDeleteSession={onDeleteSession}
-                onOpenSavedAnalysis={onOpenSavedAnalysis}
-                onOpenSavedVisitQuestions={onOpenSavedVisitQuestions}
-                onSelectSession={select}
-                rows={rows}
-                conversationCount={conversationCount}
-              />
-            </View>
-            {plan.columns === 2 ? (
               <View
                 style={[styles.panel, panelStyle]}
-                testID="conversation-history-layout-secondary"
+                testID="conversation-history-layout-primary"
               >
-                <ConversationHistoryPreview session={selectedSession} />
+                <ConversationHistoryListPane
+                  deletion={deletion}
+                  feedback={feedback}
+                  onCreateSession={create}
+                  onDeleteSession={onDeleteSession}
+                  onOpenSavedAnalysis={onOpenSavedAnalysis}
+                  onOpenSavedVisitQuestions={onOpenSavedVisitQuestions}
+                  onSelectSession={select}
+                  rows={rows}
+                  conversationCount={conversationCount}
+                />
               </View>
-            ) : null}
+              {plan.columns === 2 ? (
+                <View
+                  style={[styles.panel, panelStyle]}
+                  testID="conversation-history-layout-secondary"
+                >
+                  <ConversationHistoryPreview session={selectedSession} />
+                </View>
+              ) : null}
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </NavigationRouteFloatingHeaderHost>
     </View>
   );
 }

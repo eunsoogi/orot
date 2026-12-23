@@ -37,3 +37,19 @@ export function navigationMoreDescriptor(root: boolean): NavigationGlassAction {
     primary: !root,
   };
 }
+
+/** The side and its measured no-fit pager always expose the same original action order. */
+export function measuredRailActionDescriptors(
+  navigation: readonly NavigationGlassAction[],
+  pages: readonly NavigationRouteAction[],
+  disabled: boolean,
+) {
+  return [
+    ...navigation.filter(action => action.id === 'back'),
+    ...[
+      ...pages.filter(action => action.railAnchor === 'top'),
+      ...pages.filter(action => action.railAnchor !== 'top'),
+    ].map(action => pageActionDescriptor(action, disabled)),
+    ...navigation.filter(action => action.id !== 'back'),
+  ];
+}

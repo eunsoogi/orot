@@ -97,12 +97,14 @@ test.each(['left', 'right'] as const)(
     // A preserving presenter can establish a lateral policy, never a live
     // top control before the modal receives its own compact geometry.
     expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+    expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
     expect(screen.getByTestId(headingID)).toBeVisible();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side, false),
     });
     expect(screen.queryByTestId(surfaceID)).toBeNull();
     expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+    expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side),
     });
@@ -129,6 +131,7 @@ test.each(['left', 'right'] as const)(
     expect(surface()).toHaveProp('layoutMode', side);
     expect(surface()).toHaveProp('actions', []);
     expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+    expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side),
     });
@@ -170,8 +173,8 @@ test('the compact source sheet keeps one close target outside its scrolling cont
       </ScrollView>
     </PersonalSourceSheet>,
   );
-  const overlay = screen.getByTestId('floating-modal-action-overlay');
-  expect(overlay).toHaveStyle({ position: 'absolute', end: 0 });
+  const overlay = screen.getByTestId('modal-direct-bottom-dock');
+  expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
   expect(overlay).toHaveProp('pointerEvents', 'box-none');
   const button = within(overlay).getByRole('button', {
     name: navigationText.close.accessibilityLabel,
@@ -182,7 +185,7 @@ test('the compact source sheet keeps one close target outside its scrolling cont
   await fireEvent.scroll(scroll, {
     nativeEvent: { contentOffset: { x: 0, y: 92 } },
   });
-  expect(screen.getByTestId('floating-modal-action-overlay')).toBe(overlay);
+  expect(screen.getByTestId('modal-direct-bottom-dock')).toBe(overlay);
   await fireEvent.press(button);
   expect(close).toHaveBeenCalledTimes(1);
 });
@@ -203,17 +206,27 @@ test('an initially compact sheet follows a later measured rail only when that ax
     fireEvent(sensor, 'geometryChange', {
       nativeEvent: {
         ...geometry('right'),
+        windowObservationID: '22486980-d496-40a3-86e8-4cfe1674a462',
         viewportBounds: { ...window, x, width, y: 110, height: 650 },
       },
     });
+  // A four-point overlap with the physical contour is not a usable rail
+  // aperture or proof of a speculative compact dock in this reader.
   await measure(60, window.width - 120);
   expect(screen.queryByTestId(surfaceID)).toBeNull();
-  expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+  expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
+  expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+  expect(screen.getByTestId(headingID)).toBeVisible();
+  // Its own truly disjoint, currently attached sheet can own direct Close.
+  await measure(60, window.width - 180);
+  expect(screen.queryByTestId(surfaceID)).toBeNull();
+  expect(screen.getByTestId('modal-direct-bottom-dock')).toBeVisible();
 
   await measure(0, window.width);
   expect(screen.getByTestId(surfaceID)).toHaveProp('layoutMode', 'right');
   expect(screen.getByTestId(surfaceID)).toHaveProp('railAvailableHeight', 650);
   expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+  expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
   expect(sheet).toHaveProp('presentationStyle', 'pageSheet');
   expect(sheet).toHaveProp('allowSwipeDismissal', true);
   await fireEvent(screen.getByTestId(surfaceID), 'action', {

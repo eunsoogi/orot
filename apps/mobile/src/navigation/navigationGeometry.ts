@@ -100,7 +100,7 @@ function isNonNegativeInsets(insets: NavigationGeometryInsets): boolean {
   );
 }
 
-function intersect(
+export function intersect(
   first: NavigationGeometryRect,
   second: NavigationGeometryRect,
 ): NavigationGeometryRect | null {

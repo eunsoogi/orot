@@ -1,6 +1,7 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
 import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
+import { requestSharedBack } from '../../../../test-support/requestSharedBack';
 jest.mock('../../../storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../../../agent/execution/testSupport/syntheticConsentAuthority',
@@ -113,3 +114,66 @@ test.each(['review', 'saved'] as const)(
     route.unmount();
   },
 );
+
+test('ordinary evidence navigation preserves the selected question and guarded Escape without a discrete Back', async () => {
+  let finish!: (outcome: VisitQuestionRouteGeneration) => void;
+  const operations = createOperations(
+    () =>
+      new Promise(resolve => {
+        finish = resolve;
+      }),
+  );
+  const route = await renderIntegratedRoute(operations, true);
+  try {
+    await startGeneration(route);
+    await act(async () => {
+      finish(readyQuestions());
+    });
+    await waitFor(() =>
+      expect(route.getByTestId('next-visit-question-text-0')).toBeTruthy(),
+    );
+    await fireEvent.changeText(
+      route.getByTestId('next-visit-question-text-0'),
+      '유지할 합성 질문',
+    );
+    await fireEvent.press(route.getByTestId('next-visit-source-0-0'));
+    await waitFor(() =>
+      expect(route.getByTestId('ai-feature-source-detail')).toBeTruthy(),
+    );
+    const sensor = route
+      .getAllByTestId('navigation-window-geometry-sensor', {
+        includeHiddenElements: true,
+      })
+      .at(-1)!;
+    const windowBounds = { x: 0, y: 0, width: 368, height: 800 };
+    await fireEvent(sensor, 'geometryChange', {
+      nativeEvent: {
+        windowBounds,
+        viewportBounds: windowBounds,
+        windowObservationID: 'd9c660be-76b3-45e0-89bd-a5baa7d4cf23',
+        safeAreaInsets: { top: 59, bottom: 34, left: 0, right: 0 },
+        reservedRegionsSupported: true,
+        reservedRegions: [],
+        hasHinge: false,
+      },
+    });
+    // No discrete Back on this ordinary pushed source route. The existing
+    // guarded accessibility Escape returns to the retained question owner.
+    expect(route.queryByTestId('navigation-hosted-route-actions')).toBeNull();
+    expect(route.queryByTestId('navigation-back')).toBeNull();
+    expect(
+      route.getByTestId('navigation-compact-back-gesture-region'),
+    ).toBeVisible();
+    await requestSharedBack();
+    await waitFor(() =>
+      expect(route.queryByTestId('ai-feature-source-detail')).toBeNull(),
+    );
+    expect(route.getByTestId('next-visit-question-text-0')).toHaveDisplayValue(
+      '유지할 합성 질문',
+    );
+    expect(operations.generate).toHaveBeenCalledTimes(1);
+    expect(operations.save).not.toHaveBeenCalled();
+  } finally {
+    await route.unmount();
+  }
+});

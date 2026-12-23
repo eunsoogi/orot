@@ -1,10 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  type ColorValue,
-  StyleSheet,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { type ColorValue, StyleSheet, View } from 'react-native';
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -14,11 +9,7 @@ import {
   useModalCompactActionLane,
 } from './MeasuredModalRail';
 import { appColors } from './appColors';
-import {
-  FloatingModalPageActions,
-  floatingModalActionTarget,
-} from './FloatingModalActionHeader';
-import { appSpacing } from './appSpacing';
+import { FloatingModalPageActions } from './FloatingModalActionHeader';
 import {
   useModalCenteredScrollClearance,
   type ModalCenteredScrollMeasurement,
@@ -27,15 +18,11 @@ import {
   CenteredModalActionContent,
   useCenteredModalActionClearance,
 } from './CenteredModalActionContent';
-import { NavigationActionButton } from '../navigation/NavigationActionButton';
-import {
-  NavigationGlassSurface,
-  type NavigationGlassAction,
-} from '../navigation/NavigationGlassSurface';
-import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
-import { modalGlassRailProps } from './usePhotoViewerRail';
+import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { useModalRailActions } from './useModalRailActions';
+import { MeasuredModalActionSurface } from './MeasuredModalActionSurface';
+import { ConfirmActionDock } from './ConfirmActionDock';
 
 export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
@@ -92,14 +79,15 @@ function ConfirmActionSheetBody({
   // Page sheets can own the native axis when their measured viewport includes it.
   const rail = useRetainedMeasuredModalRail(insets, true);
   const centered = useCenteredModalActionClearance();
-  const useTopOverlay = !rail && top;
+
   const clearsScroll = useModalCenteredScrollClearance(
     centeredScroll,
     confirm ? 2 : 1,
   );
-  const protectTop =
-    useTopOverlay && !clearsScroll && (!centeredContent || !centered.fits);
-  const isDark = useColorScheme() === 'dark';
+  // Use only the body's intrinsic center/side clearance; an unproven
+  // compact sheet keeps its original direct dock, not a padded top strip.
+  const useTopOverlay =
+    !rail && top && (clearsScroll || (centeredContent && centered.fits));
   const actions: NavigationGlassAction[] = [
     {
       id: cancel.id,
@@ -127,49 +115,20 @@ function ConfirmActionSheetBody({
     if (confirm && id === confirm.id && !confirmDisabled) onConfirm?.();
   };
   const placement = useModalRailActions(rail, actions, activate, windowTestID);
+  // A rejected or unadmitted physical rail cannot lend a top slot. Reuse
+  // the independently measured non-top dock without replacing the body.
+  const recover =
+    (rail || occupiedShort) && !placement.keepsRailAction(cancel.id);
+  const recoverAction = (id: string) => {
+    if (placement.isRailEscapeCurrent(id)) activate(id);
+  };
   const dock = (
-    <NavigationGlassSurface
+    <ConfirmActionDock
       key={JSON.stringify([cancel.id, confirm?.id])}
-      clearChrome={Boolean(rail)}
-      actions={placement.actions}
-      isPageDock
-      {...modalGlassRailProps(rail)}
-      onAction={({ nativeEvent }) => placement.activate(nativeEvent.id)}
-      style={rail && [styles.railSurface, { width: rail.controlWidth }]}
-      testID={dockTestID}
-    >
-      <View
-        style={
-          rail
-            ? [
-                styles.fallbackRail,
-                {
-                  paddingTop: rail.top,
-                  ...(rail.side === 'left'
-                    ? { paddingLeft: rail.edge }
-                    : { paddingRight: rail.edge }),
-                },
-              ]
-            : styles.fallbackDock
-        }
-      >
-        {placement.actions.map(action => (
-          <NavigationActionButton
-            key={action.id}
-            accessibilityLabel={action.accessibilityLabel}
-            disabled={Boolean(action.disabled)}
-            isDarkAppearance={isDark}
-            onPress={() => placement.activate(action.id)}
-            primary={action.primary}
-            clearChrome={Boolean(rail)}
-            circular={!rail}
-            rail={Boolean(rail)}
-            symbol={action.systemImageName}
-            testID={action.testID}
-          />
-        ))}
-      </View>
-    </NavigationGlassSurface>
+      rail={rail}
+      placement={placement}
+      dockTestID={dockTestID}
+    />
   );
   return (
     <View
@@ -182,32 +141,43 @@ function ConfirmActionSheetBody({
       testID={windowTestID}
     >
       <SafeAreaView style={styles.body}>
-        <View
-          style={[
-            styles.body,
-            protectTop && styles.protectedBody,
-            rail?.side === 'left' && {
-              paddingLeft: Math.max(0, rail.laneWidth - insets.left),
-            },
-            rail?.side === 'right' && {
-              paddingRight: Math.max(0, rail.laneWidth - insets.right),
-            },
-          ]}
-          onLayout={centeredContent ? centered.onBodyLayout : undefined}
-          testID={windowTestID + '-body'}
+        <MeasuredModalActionSurface
+          railRecovery={
+            recover
+              ? {
+                  actions,
+                  onAction: recoverAction,
+                  testID: windowTestID + '-bottom',
+                }
+              : undefined
+          }
         >
-          {centeredContent ? (
-            <CenteredModalActionContent
-              onLayout={centered.onContentLayout}
-              testID={windowTestID + '-centered-content'}
-            >
-              {children}
-            </CenteredModalActionContent>
-          ) : (
-            children
-          )}
-        </View>
-        {!rail && !top && !occupiedShort ? dock : null}
+          <View
+            style={[
+              styles.body,
+              rail?.side === 'left' && {
+                paddingLeft: Math.max(0, rail.laneWidth - insets.left),
+              },
+              rail?.side === 'right' && {
+                paddingRight: Math.max(0, rail.laneWidth - insets.right),
+              },
+            ]}
+            onLayout={centeredContent ? centered.onBodyLayout : undefined}
+            testID={windowTestID + '-body'}
+          >
+            {centeredContent ? (
+              <CenteredModalActionContent
+                onLayout={centered.onContentLayout}
+                testID={windowTestID + '-centered-content'}
+              >
+                {children}
+              </CenteredModalActionContent>
+            ) : (
+              children
+            )}
+          </View>
+        </MeasuredModalActionSurface>
+        {!rail && !useTopOverlay && !occupiedShort ? dock : null}
       </SafeAreaView>
       {useTopOverlay ? (
         <FloatingModalPageActions
@@ -234,15 +204,7 @@ function ConfirmActionSheetBody({
 const styles = StyleSheet.create({
   window: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
-  protectedBody: { paddingTop: floatingModalActionTarget, overflow: 'hidden' },
   rail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
   right: { right: 0 },
-  railSurface: { height: '100%', padding: 0 },
-  fallbackRail: { gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING },
-  fallbackDock: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: appSpacing.md,
-  },
 });

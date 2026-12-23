@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { GlassIconButton } from '../layout/GlassIconButton';
@@ -52,6 +53,33 @@ function CommitControl({
   );
 }
 
+interface CommitControlsProps {
+  reason?: string | null;
+  save?: Control;
+  cancel?: Control;
+  disabled?: boolean;
+  railSide?: 'left' | 'right';
+  railWidth?: number;
+}
+
+/** Preserve the measured owner's choice of fallback while rendering its controls. */
+export function navigationCommitFallback({
+  pendingCompactDock,
+  physicalShort,
+  escape,
+  ...controls
+}: CommitControlsProps & {
+  readonly pendingCompactDock: boolean;
+  readonly physicalShort: boolean;
+  readonly escape: ReactNode;
+}) {
+  if (pendingCompactDock)
+    return <NavigationCommitControls reason={controls.reason} />;
+  if (physicalShort) return escape ?? null;
+  if (escape !== undefined) return escape;
+  return <NavigationCommitControls {...controls} />;
+}
+
 /** A decision stays reachable when the shared native host cannot expose its checkmark. */
 export function NavigationCommitControls({
   reason,
@@ -60,14 +88,7 @@ export function NavigationCommitControls({
   disabled,
   railSide,
   railWidth,
-}: {
-  reason?: string | null;
-  save?: Control;
-  cancel?: Control;
-  disabled?: boolean;
-  railSide?: 'left' | 'right';
-  railWidth?: number;
-}) {
+}: CommitControlsProps) {
   if (!reason && !save && !cancel) return null;
   const sideInset =
     railSide === 'left'

@@ -1,4 +1,9 @@
 import {
+  RegisteredActionHeading,
+  reportRegisteredActionHeading,
+} from '../testSupport/registeredActionHeading';
+import { navigationRailPresentation } from '../navigationRailPresentation';
+import {
   act,
   fireEvent,
   render,
@@ -16,10 +21,7 @@ import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurfac
 import { navigationTopChromePlan } from '../NavigationTopChrome';
 import { createNavigationGeometrySnapshot } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
-import {
-  compactRailActionCount,
-  compactTopExtra,
-} from '../useCompactChromeGeometry';
+import { compactTopExtra } from '../useCompactChromeGeometry';
 import {
   openGeometry,
   rotatedGeometry,
@@ -51,7 +53,7 @@ test.each([
   [leftSplitGeometry, 'left', 7, 6],
   [rotatedGeometry, 'right', 10, 10],
 ] as const)(
-  'replays native Duo width/height and moves only contextual overflow',
+  'replays native Duo width/height and measures contextual capacity independently of ownership',
   (payload, side, fit, fitWithBack) => {
     const geometry = createNavigationGeometrySnapshot(payload);
     expect(geometry).not.toBeNull();
@@ -64,29 +66,27 @@ test.each([
       label: String(n),
       accessibilityLabel: String(n),
       testID: String(n),
+      railAnchor: 'default' as const,
       onPress: jest.fn(),
     }));
-    expect(
-      compactRailActionCount(
+    const count = (back: boolean, keyboardHeight: number) => {
+      const rail = navigationRailPresentation(
         layout,
-        { settings: true, hasBack: false, pages },
-        0,
-      ),
-    ).toBe(fit);
-    expect(
-      compactRailActionCount(
-        layout,
-        { settings: true, hasBack: true, pages },
-        0,
-      ),
-    ).toBe(fitWithBack);
-    expect(
-      compactRailActionCount(
-        layout,
-        { settings: true, hasBack: true, pages },
-        700,
-      ),
-    ).toBe(0);
+        keyboardHeight,
+        true,
+        Number(back),
+        pages.length,
+        back,
+        pages,
+        true,
+      );
+      return rail.rightLayout
+        ? Math.min(pages.length, rail.pageDock.capacity)
+        : 0;
+    };
+    expect(count(false, 0)).toBe(fit);
+    expect(count(true, 0)).toBe(fitWithBack);
+    expect(count(true, 700)).toBe(0);
   },
 );
 
@@ -143,7 +143,7 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
             },
           ],
     );
-    return <View />;
+    return root ? <View /> : <RegisteredActionHeading />;
   }
   function Harness() {
     const [tab, select] = useState<'overview' | 'settings'>('overview');
@@ -216,6 +216,7 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
       hasHinge: false,
     },
   });
+  await reportRegisteredActionHeading(390, 760);
   const top = await screen.findByTestId('navigation-top-chrome');
   const save = within(top).getByTestId('fixture-save');
   const deletion = within(top).getByTestId('fixture-delete');
@@ -232,6 +233,7 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
   await fireEvent.press(save);
   expect(press).toHaveBeenCalledTimes(1);
   expect(remove).not.toHaveBeenCalled();
+  expect(within(top).queryByTestId('navigation-back')).toBeNull();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
   expect(screen.queryByTestId('navigation-tab-settings')).toBeNull();
   const routeKey = controller.getSnapshot().currentRoute.key;

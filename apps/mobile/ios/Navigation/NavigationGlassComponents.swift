@@ -92,6 +92,10 @@ final class NavigationWindowRailHost: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard ownerIsVisible else { return nil }
         let hit = super.hitTest(point, with: event)
+        if let hit, let manager = owner as? NavigationGlassSurfaceView,
+           !manager.shortRail.isHidden, hit === manager.shortRail || hit.isDescendant(of: manager.shortRail) {
+            return hit
+        }
         return hit is UIControl ? hit : nil
     }
 }
@@ -214,36 +218,5 @@ enum NavigationRootTabContent {
             icon.heightAnchor.constraint(equalToConstant: AppSymbolSizing.compactPointSize),
         ])
         return stack
-    }
-}
-
-/// Insets only the drawn bottom material; the bar and UIKit control frames still own input.
-final class NavigationCompactBottomMaterial: UIVisualEffectView {
-    static let inset: CGFloat = 3
-
-    static func makeEffect() -> UIVisualEffect {
-        if #available(iOS 26.0, *) {
-            let glass = UIGlassEffect(style: .regular)
-            glass.isInteractive = false
-            return glass
-        }
-        return UIBlurEffect(style: .systemMaterial)
-    }
-
-    init() {
-        super.init(effect: Self.makeEffect())
-        isUserInteractionEnabled = false
-        layer.cornerCurve = .continuous
-        clipsToBounds = true
-    }
-
-    @available(*, unavailable)
-    required init?(coder _: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    func update(in bounds: CGRect) {
-        frame = bounds.insetBy(dx: 0, dy: Self.inset)
-        layer.cornerRadius = frame.height / 2
     }
 }

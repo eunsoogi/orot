@@ -14,7 +14,6 @@ import {
   type HostInstance,
 } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { t } from '../../i18n';
 import { loadEmptyHealthRecordsMedicationData } from '../../healthkit/healthRecordsMedicationLibrary';
 import { HealthRecordsRoute } from '../../routes/HealthRecordsRoute';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
@@ -139,15 +138,28 @@ test('the reachable Health Records screen has one current owner across a short r
     expect(screen.queryByTestId(hostedID)).toBeNull();
     expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
     expect(screen.getAllByTestId(listID)).toHaveLength(1);
-    const more = within(screen.getByTestId(escapeID)).getByTestId(toolbarMore);
-    expect(screen.getAllByTestId(toolbarMore)).toHaveLength(1);
-    expect(more).toHaveStyle({ width: 44, height: 44 });
-    await fireEvent.press(more);
-    const [options, staleChoice] = sheet.mock.calls[0]!;
-    const importLabel = t('healthRecords.openHealthDataSettings');
-    expect(options.options.filter(label => label === importLabel)).toHaveLength(
-      1,
+    const direct = within(screen.getByTestId(escapeID)).getByTestId(importID);
+    expect(screen.queryByTestId(toolbarMore)).toBeNull();
+    expect(direct).toHaveStyle({ width: 44, height: 44 });
+    const staleChoice = direct.props.onPress;
+    const list = screen.getByTestId(listID);
+    // The same real route still consumes the shared measured end obstruction.
+    // The synthetic native frame witness does not assert compositor pixels.
+    await fireEvent(screen.getByTestId('navigation-content-region'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 867, height: 182 } },
+    });
+    await fireEvent(
+      screen.getByTestId('navigation-action-bar-overlay'),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 138, width: 951, height: 44 } },
+      },
     );
+    expect(screen.getByTestId(listID)).toBe(list);
+    expect(
+      StyleSheet.flatten(list.props.contentContainerStyle).paddingBottom,
+    ).toBeGreaterThanOrEqual(44);
+    expect(sheet).not.toHaveBeenCalled();
     await inset(30);
     expect(screen.queryByTestId(escapeID)).toBeNull();
     expect(screen.queryByTestId(hostedID)).toBeNull();
@@ -156,7 +168,7 @@ test('the reachable Health Records screen has one current owner across a short r
       'layoutMode',
       'right',
     );
-    await act(() => staleChoice(options.options.indexOf(importLabel)));
+    await act(() => staleChoice());
     expect(controller.getSnapshot().currentRoute.name).toBe('health-records');
 
     await changeGeometry({ windowDetached: windowID });

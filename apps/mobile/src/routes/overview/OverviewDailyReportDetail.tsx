@@ -17,8 +17,7 @@ import { t } from '../../i18n';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { FloatingModalActionHeader } from '../../layout/FloatingModalActionHeader';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { MeasuredModalActionSurface } from '../../layout/MeasuredModalActionSurface';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { NavigationModal } from '../../navigation/NavigationModal';
@@ -135,10 +134,18 @@ function OverviewDailyReportModalFrame({
   readonly presentation: RailPreservingFullscreenPresentation;
   readonly children: (measure?: ModalShortCloseScrollMeasure) => ReactNode;
 }) {
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, onClose, presentation);
   const label = t('dailyReport.overview.closeDetails');
-  const recoverClose = !rail && occupiedShort;
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+  } = useMeasuredModalClosePlacement(0, onClose, presentation, {
+    testID: 'daily-report-detail-close',
+    label: label,
+    allowEscape: true,
+  });
   const measure = useMeasuredModalShortCloseContent(recoverClose, reading);
   return (
     <View
@@ -148,17 +155,16 @@ function OverviewDailyReportModalFrame({
       onLayout={recoverClose ? measure.invalidate : undefined}
       onAccessibilityEscape={onClose}
     >
-      {showCompactClose ? (
-        <SafeAreaView edges={['top', 'left', 'right']}>
-          <FloatingModalActionHeader
-            label={label}
-            onPress={activateCompactClose}
-          />
-        </SafeAreaView>
-      ) : null}
-      <View style={[styles.window, rail?.content]}>
+      <MeasuredModalActionSurface
+        contentStyle={[styles.window, rail?.content]}
+        close={
+          showCompactClose
+            ? { label, onPress: activateCompactClose }
+            : undefined
+        }
+      >
         {children(recoverClose ? measure : undefined)}
-      </View>
+      </MeasuredModalActionSurface>
       {recoverClose && measure.clearance && (
         <ModalShortRailCloseEscape
           action={{
@@ -167,7 +173,7 @@ function OverviewDailyReportModalFrame({
             accessibilityLabel: label,
             testID: 'daily-report-detail-close',
           }}
-          onClose={onClose}
+          onClose={activateRailEscape}
           testID="daily-report-detail-close-escape"
           contentClearance={measure.clearance}
         />

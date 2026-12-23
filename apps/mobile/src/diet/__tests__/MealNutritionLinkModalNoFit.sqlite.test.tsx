@@ -16,7 +16,7 @@ import {
   geometry,
   id,
   openLink,
-  overlay,
+  hasCompactControls,
   registerNutritionLinkFixture,
   roll,
   sensor,
@@ -69,7 +69,7 @@ test('when no safe 44pt slot exists, use the owned dismissal then restore a usab
     });
     await geometry(child, short);
     expect(native).toHaveBeenCalled();
-    expect(screen.queryByTestId(overlay)).toBeNull();
+    expect(hasCompactControls()).toBe(false);
     expect(screen.queryByTestId(closeID)).toBeNull();
     expect(screen.getByTestId('diet-food-search-screen')).toHaveProp(
       'keyboardDismissMode',
@@ -96,7 +96,7 @@ test('when no safe 44pt slot exists, use the owned dismissal then restore a usab
       'layoutMode',
       'right',
     );
-    expect(screen.queryByTestId(overlay)).toBeNull();
+    expect(hasCompactControls()).toBe(false);
     await fireEvent.press(screen.getByTestId(closeID));
     expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
     expect((await readMeal(connection.database, id))?.meal.menuItems).toEqual([

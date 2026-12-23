@@ -129,10 +129,11 @@ test('the real saved-recording destination uses its title band for New Recording
   try {
     await screen.findByTestId('recording-library-item-' + source.id);
     await observeNativeViewport();
-    expect(upper()).toMatchObject({ overflow: 'hidden', top: 119 });
+    const beforeHeading = upper();
+    expect(beforeHeading).toMatchObject({ top: 59 });
+    expect(beforeHeading.overflow).toBeUndefined();
     await admitExistingHeading(24, 78);
-    expect(upper().top).toBe(59);
-    expect(upper().overflow).toBeUndefined();
+    expect(upper()).toEqual(beforeHeading);
     expect(screen.getAllByTestId('saved-recordings-title')).toHaveLength(1);
     expect(screen.getAllByTestId('saved-recordings-new')).toHaveLength(1);
     expect(within(overlay()).getByTestId('saved-recordings-new')).toHaveStyle({

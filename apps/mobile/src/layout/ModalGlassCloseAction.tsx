@@ -11,17 +11,7 @@ import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAc
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 import { useModalRailActions } from './useModalRailActions';
 
-/** One compact action or the native contextual rail, shared by modal readers and editors. */
-export function ModalGlassCloseAction({
-  close,
-  disabled,
-  testID,
-  rail,
-  railActions = [],
-  back = false,
-  actionId,
-  closeAccessibilityLabel,
-}: {
+interface ModalGlassCloseControlProps {
   close: () => void;
   disabled?: boolean;
   testID: string;
@@ -30,8 +20,20 @@ export function ModalGlassCloseAction({
   closeAccessibilityLabel?: string;
   railActions?: readonly NavigationRouteAction[];
   back?: boolean;
-}) {
-  const dark = useColorScheme() === 'dark';
+}
+
+/** The rail and any dismissal escape consume one exact action plan, including
+ * compressed direct targets, rather than a nominal sizing prediction. */
+export function useModalGlassCloseControl({
+  close,
+  disabled,
+  testID,
+  rail,
+  railActions = [],
+  back = false,
+  actionId,
+  closeAccessibilityLabel,
+}: ModalGlassCloseControlProps) {
   const { label, accessibilityLabel } = back
     ? navigationText.back
     : navigationText.close;
@@ -79,10 +81,36 @@ export function ModalGlassCloseAction({
       current.current = null;
     };
   });
+  return {
+    actionId,
+    testID,
+    rail,
+    railActions,
+    placement,
+    hasDirectRailClose: placement.keepsRailAction(actionId),
+    isRailEscapeCurrent: () => placement.isRailEscapeCurrent(actionId),
+  };
+}
+
+/** One compact action or the native contextual rail, shared by modal readers and editors. */
+export function ModalGlassCloseAction(props: ModalGlassCloseControlProps) {
+  const control = useModalGlassCloseControl(props);
+  return <ModalGlassCloseSurface control={control} />;
+}
+
+export function ModalGlassCloseSurface({
+  control,
+}: {
+  readonly control: ReturnType<typeof useModalGlassCloseControl>;
+}) {
+  const dark = useColorScheme() === 'dark';
+  const { actionId, testID, rail, railActions, placement } = control;
   return (
     <NavigationGlassSurface
       key={JSON.stringify([actionId, testID, railActions.map(item => item.id)])}
       actions={placement.actions}
+      scrollRailPlan={placement.scrollRailPlan}
+      shortRailMount={placement.shortRailMount}
       clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}

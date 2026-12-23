@@ -1,84 +1,27 @@
-import {
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import {
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type ModalProps,
-  type ViewStyle,
-} from 'react-native';
-import {
-  SafeAreaInsetsContext,
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-import {
-  NavigationGeometryProvider,
-  useNavigationWindowObservation,
-} from '../navigation/NavigationGeometryProvider';
+import { useContext, useLayoutEffect, useRef } from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import {
   navigationPageActionPlacement,
   occupiedAttachedShortNavigationEdge,
 } from '../navigation/navigationDuoGeometry';
 import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
-import { ModalGlassCloseAction } from './ModalGlassCloseAction';
+import {
+  ModalGlassCloseAction,
+  ModalGlassCloseSurface,
+  useModalGlassCloseControl,
+} from './ModalGlassCloseAction';
 import { useMeasuredFullscreenActionLane } from './useMeasuredFullscreenActionLane';
 import { admitContainedModalClose } from './measuredModalCompactAdmission';
-import {
-  measuredModalStyle,
-  usePreserveMeasuredModalPresenter,
-  type RailPreservingFullscreenPresentation,
-} from './useRailPreservingModal';
+import { type RailPreservingFullscreenPresentation } from './useRailPreservingModal';
 
-export const fullWindowOrientations: ModalProps['supportedOrientations'] = [
-  'portrait',
-  'portrait-upside-down',
-  'landscape-left',
-  'landscape-right',
-];
-
-export function MeasuredModalGeometry({
-  children,
-}: {
-  readonly children: ReactNode;
-}) {
-  const parentInsets = useContext(SafeAreaInsetsContext);
-  const { width, height } = useWindowDimensions();
-  // A standalone modal must mount its inline contents before its first native
-  // safe-area event. This initial view layout cannot admit a physical rail.
-  const initialMetrics =
-    parentInsets == null
-      ? {
-          frame: { x: 0, y: 0, width, height },
-          insets: { top: 0, right: 0, bottom: 0, left: 0 },
-        }
-      : undefined;
-  return (
-    <SafeAreaProvider initialMetrics={initialMetrics}>
-      <NavigationGeometryProvider>{children}</NavigationGeometryProvider>
-    </SafeAreaProvider>
-  );
-}
-
-/** A route measurement may choose the UIKit style once, never position modal controls. */
-export function useMeasuredModalPresentation() {
-  const preserve = usePreserveMeasuredModalPresenter();
-  const [fullWindow] = useState(() => preserve);
-  const modalProps: Pick<
-    ModalProps,
-    'presentationStyle' | 'supportedOrientations'
-  > = {
-    presentationStyle: measuredModalStyle(fullWindow),
-    supportedOrientations: fullWindow ? fullWindowOrientations : undefined,
-  };
-  return { fullWindow, modalProps };
-}
+export {
+  fullWindowOrientations,
+  MeasuredModalGeometry,
+  useMeasuredModalPresentation,
+} from './MeasuredModalGeometry';
 
 /** UIKit style is fixed at mount. The active measured host independently owns
  * its close action, including a contained sheet that still spans the axis. */
@@ -86,6 +29,7 @@ export function useMeasuredModalClosePlacement(
   gutter: number,
   close = idleClose,
   owner: CompactModalOwner = false,
+  target?: MeasuredModalDismissal,
 ) {
   const rail = useRetainedMeasuredModalRail(useSafeAreaInsets(), true);
   const { occupiedShort } = useModalCompactActionLane();
@@ -96,15 +40,67 @@ export function useMeasuredModalClosePlacement(
     owner,
   );
 
+  const dismissal = useMeasuredModalRailDismissal(
+    rail,
+    close,
+    occupiedShort,
+    target,
+  );
   const content: ViewStyle | undefined = rail && {
     [rail.side === 'left' ? 'paddingLeft' : 'paddingRight']:
       rail.laneWidth + gutter,
   };
   return {
-    rail: rail && { rail, content },
+    rail: rail && {
+      rail,
+      content,
+      control: target ? dismissal.control : undefined,
+    },
     showCompactClose: compact.show,
     activateCompactClose: compact.activate,
     occupiedShort,
+    recoverClose: dismissal.recoverClose,
+    activateRailEscape: dismissal.activateRailEscape,
+  };
+}
+
+interface MeasuredModalDismissal {
+  readonly testID: string;
+  readonly label: string;
+  readonly allowEscape: boolean;
+  readonly actionId?: string;
+  readonly disabled?: boolean;
+}
+
+/** Readers retain their independently measured body clearance. A qualified
+ * occupied rail may yield that existing escape only if its actual host rejects
+ * the current plan or the plan cannot fit a whole Close target. */
+export function useMeasuredModalRailDismissal(
+  rail: ReturnType<typeof useRetainedMeasuredModalRail>,
+  close: () => void,
+  occupiedShort: boolean,
+  target?: MeasuredModalDismissal,
+) {
+  const control = useModalGlassCloseControl({
+    actionId: target?.actionId ?? 'page:measured-modal-close',
+    testID: target?.testID ?? 'measured-modal-close',
+    closeAccessibilityLabel: target?.label,
+    disabled: target?.disabled,
+    close,
+    rail,
+  });
+  const recoverClose = Boolean(
+    target?.allowEscape &&
+    !target.disabled &&
+    (rail || occupiedShort) &&
+    !control.hasDirectRailClose,
+  );
+  return {
+    control,
+    recoverClose,
+    activateRailEscape() {
+      if (recoverClose && control.isRailEscapeCurrent()) close();
+    },
   };
 }
 
@@ -164,7 +160,7 @@ export function useOwnedModalCompactClose(
 /** The visible measured rail, unlike the ordinary phone header, dispatches
  * through the native same-window owner. It never adds a second Close button. */
 export function MeasuredModalCloseButton({
-  measurement: { rail },
+  measurement: { rail, control },
   close,
   label,
   testID,
@@ -183,14 +179,18 @@ export function MeasuredModalCloseButton({
       pointerEvents="box-none"
       style={[styles.closeRail, styles[rail.side]]}
     >
-      <ModalGlassCloseAction
-        actionId="page:measured-modal-close"
-        close={close}
-        disabled={disabled}
-        closeAccessibilityLabel={label}
-        testID={testID}
-        rail={rail}
-      />
+      {control ? (
+        <ModalGlassCloseSurface control={control} />
+      ) : (
+        <ModalGlassCloseAction
+          actionId="page:measured-modal-close"
+          close={close}
+          disabled={disabled}
+          closeAccessibilityLabel={label}
+          testID={testID}
+          rail={rail}
+        />
+      )}
     </View>
   );
 }

@@ -196,7 +196,7 @@ export function NavigationRouteScene<Name extends string>({
     </NavigationRouteSceneBody>
   );
 
-  const { hideBack } = useContext(NavigationCompactChromeContext);
+  const { compactBackGesture } = useContext(NavigationCompactChromeContext);
   const scene = (
     <View
       style={styles.fill}
@@ -204,9 +204,9 @@ export function NavigationRouteScene<Name extends string>({
       testID={`navigation-route-scene-${route.key}`}
     >
       <EdgeSwipeBackRegion
-        routeBack={hideBack ? routeGesture : undefined}
+        routeBack={compactBackGesture ? routeGesture : undefined}
         testID={
-          hideBack && escape
+          compactBackGesture && escape
             ? escapeDisabled
               ? 'navigation-compact-back-gesture-region-disabled'
               : 'navigation-compact-back-gesture-region'

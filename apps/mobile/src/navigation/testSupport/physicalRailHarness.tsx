@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
+import type { NavigationSurface } from '../NavigationActionBar';
 import { NavigationTopChrome } from '../NavigationTopChrome';
 import { NavigationViewport } from '../NavigationViewport';
 import { createNavigationController } from '../navigationController';
@@ -48,8 +49,11 @@ export function keyboardBelow(payload: NavigationGeometryPayload, top: number) {
 }
 
 /** Drives production viewport/toolbar components with geometry-only native bridge inputs. */
-export async function mountRailActions(withTabs = true) {
-  const controller = createNavigationController<'root'>('root');
+export async function mountRailActions(
+  withTabs = true,
+  surface?: NavigationSurface,
+) {
+  const controller = createNavigationController<'root' | 'other'>('root');
   const onAdd = jest.fn();
   const onSave = jest.fn();
   const onDelete = jest.fn();
@@ -128,6 +132,7 @@ export async function mountRailActions(withTabs = true) {
               <NavigationActionBar
                 controller={controller}
                 pageActions={actions}
+                surface={surface}
                 rootTabs={
                   withTabs
                     ? createNavigationRootTabs('diet', onSelect)
@@ -144,11 +149,14 @@ export async function mountRailActions(withTabs = true) {
   );
   const rendered = await render(renderWindow(0));
   return {
+    controller,
     report: (nativeEvent: object) =>
       fireEvent(
         screen.getByTestId(sensorID, { includeHiddenElements: true }),
         'geometryChange',
-        { nativeEvent },
+        {
+          nativeEvent,
+        },
       ),
     measureViewport: (width: number, height: number) =>
       fireEvent(screen.getByTestId('navigation-visible-viewport'), 'layout', {
@@ -156,6 +164,7 @@ export async function mountRailActions(withTabs = true) {
       }),
     resizeForKeyboard: (height: number) =>
       rendered.rerender(renderWindow(height)),
+    unmount: rendered.unmount,
     onAdd,
     onSave,
     onDelete,

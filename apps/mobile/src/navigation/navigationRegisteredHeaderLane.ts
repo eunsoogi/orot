@@ -2,17 +2,21 @@ import { createContext } from 'react';
 import type { RefObject } from 'react';
 import type { HostInstance } from 'react-native';
 import type { NavigationGeometryRect } from './navigationGeometry';
+import { fitMeasuredActionRow } from './navigationMeasuredActionGeometry';
 
 export type RegisteredHeaderLane = {
   readonly band: NavigationGeometryRect;
   readonly title: NavigationGeometryRect;
   readonly probe?: object;
   readonly viewportPinned?: true;
+  readonly isCurrent?: () => boolean;
 };
 export type RegisteredHeaderActionRow = {
   readonly start: number;
   readonly top: number;
   readonly width: number;
+  readonly pageSize?: number;
+  readonly isCurrent?: () => boolean;
 };
 export type RegisteredHeaderLaneReporter = (
   band: RefObject<HostInstance | null>,
@@ -88,65 +92,40 @@ export function fitRegisteredHeaderActionRow({
   const { band, title } = receipt;
   if (count < 1 || !validHeaderRect(band) || !validHeaderRect(title)) return;
   // Reported frames are relative to the route content before compact clearance.
-  const width = count * target + (count - 1) * gap;
   const insideLeft = Math.max(band.x, gutter) + (rtl ? gearClearance : 0);
   const insideRight =
     Math.min(endX(band), lane.width - gutter) - (rtl ? 0 : gearClearance);
-  const minTop = Math.max(band.y, 0);
-  const maxTop = Math.min(endY(band), lane.height) - target;
-  if (insideRight - insideLeft < width || maxTop < minTop) return;
+  const top = Math.max(0, band.y);
   const titleRect = { ...title, x: band.x + title.x, y: band.y + title.y };
-  const top = Math.max(
-    minTop,
-    Math.min(maxTop, titleRect.y + (title.height - target) / 2),
-  );
-  const blocks = [
-    titleRect,
-    ...obstacles.map(rect => ({
-      ...rect,
-      x: rect.x - lane.x,
-      y: rect.y - lane.y,
-    })),
-  ].filter(validHeaderRect);
-  // Mirror logical trailing so each candidate uses the same interval search.
-  const leading = rtl ? lane.width - insideRight : insideLeft;
-  const fitAt = (rowTop: number): RegisteredHeaderActionRow | undefined => {
-    let trailing = rtl ? lane.width - insideLeft : insideRight;
-    const intervals = blocks
-      .filter(rect => rect.y < rowTop + target && endY(rect) > rowTop)
-      .map(rect =>
-        rtl
-          ? { left: lane.width - endX(rect), right: lane.width - rect.x }
-          : { left: rect.x, right: endX(rect) },
-      )
-      .sort((a, b) => b.right - a.right);
-    for (const { left, right } of intervals) {
-      if (left < trailing + gap && right + gap > trailing - width)
-        trailing = Math.min(trailing, left - gap);
+  const row = fitMeasuredActionRow({
+    band: {
+      x: insideLeft,
+      y: top,
+      width: insideRight - insideLeft,
+      height: Math.min(endY(band), lane.height) - top,
+    },
+    occupied: [
+      titleRect,
+      ...obstacles.map(rect => ({
+        ...rect,
+        x: rect.x - lane.x,
+        y: rect.y - lane.y,
+      })),
+    ],
+    count,
+    target,
+    gap,
+    rtl,
+    preferredTop: titleRect.y + (title.height - target) / 2,
+    // Only an existing viewport-pinned band proves alternate vertical space.
+    allowVerticalAlternates: receipt.viewportPinned === true,
+  });
+  return (
+    row && {
+      start: rtl ? lane.width - endX(row) : row.x,
+      top: row.y,
+      width: row.width,
+      ...(receipt.isCurrent ? { isCurrent: receipt.isCurrent } : {}),
     }
-    if (trailing - width < leading) return;
-    return { start: trailing - width, top: rowTop, width };
-  };
-  const centered = fitAt(top);
-  if (centered || !receipt.viewportPinned) return centered;
-
-  // Only a physically pinned band remains clear at that window position as
-  // content moves. Collision sets change only at a block edge, so try the
-  // nearest available edge inside the same band without borrowing body space.
-  const candidates = Array.from(
-    new Set([
-      minTop,
-      maxTop,
-      ...blocks.flatMap(rect => [rect.y - target, endY(rect)]),
-    ]),
-  )
-    .filter(value => value >= minTop && value <= maxTop)
-    .sort(
-      (left, right) =>
-        Math.abs(left - top) - Math.abs(right - top) || left - right,
-    );
-  for (const candidate of candidates) {
-    const row = fitAt(candidate);
-    if (row) return row;
-  }
+  );
 }

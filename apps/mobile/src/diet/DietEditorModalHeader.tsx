@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
+import type { ModalCompactActions } from '../layout/MeasuredModalActionSurface';
 import { appColors } from '../layout/appColors';
 import { appFontSizes } from '../layout/appTypography';
 import { pageActionDescriptor } from '../navigation/navigationActionDescriptor';
@@ -18,10 +18,7 @@ export function DietEditorModalHeader({
   glassClose,
   glassBack,
   rail,
-  showCompactClose,
-  canActivateCompact,
   trailingAction,
-  compactSave,
   onCancel,
   cancelDisabled,
   cancelTestID,
@@ -31,10 +28,7 @@ export function DietEditorModalHeader({
   readonly glassClose: boolean;
   readonly glassBack: boolean;
   readonly rail: boolean;
-  readonly showCompactClose: boolean;
-  readonly canActivateCompact: () => boolean;
   readonly trailingAction?: ReactNode;
-  readonly compactSave?: NavigationRouteAction;
   readonly onCancel: () => void;
   readonly cancelDisabled?: boolean;
   readonly cancelTestID: string;
@@ -59,58 +53,60 @@ export function DietEditorModalHeader({
   );
   return (
     <View style={styles.header}>
-      {glassClose && showCompactClose ? (
-        <FloatingModalActionHeader
-          label={
-            (glassBack ? navigationText.back : navigationText.close)
-              .accessibilityLabel
-          }
-          symbol={glassBack ? 'chevron.backward' : 'xmark'}
-          onPress={onCancel}
-          disabled={cancelDisabled}
-          gutter={0}
-          testID={cancelTestID}
-          companion={
-            compactSave
-              ? {
-                  action: {
-                    ...pageActionDescriptor(
-                      compactSave,
-                      Boolean(cancelDisabled),
-                    ),
-                    neutralSelection: true,
-                  },
-                  onPress: () => {
-                    if (
-                      canActivateCompact() &&
-                      !cancelDisabled &&
-                      !compactSave.disabled &&
-                      !compactSave.busy
-                    )
-                      settleNavigationRequest(
-                        Promise.resolve(compactSave.onPress()),
-                      );
-                  },
-                }
-              : undefined
-          }
-        >
-          {heading}
-          {trailingAction}
-        </FloatingModalActionHeader>
-      ) : (
-        <>
-          {stacked && heading}
-          <View style={styles.actions}>
-            {!glassClose && cancel}
-            {!stacked && heading}
-            {trailingAction ??
-              (heading && !stacked && !rail && <View style={styles.spacer} />)}
-          </View>
-        </>
-      )}
+      {stacked && heading}
+      <View style={styles.actions}>
+        {!glassClose && cancel}
+        {!stacked && heading}
+        {trailingAction ??
+          (heading && !stacked && !rail && <View style={styles.spacer} />)}
+      </View>
     </View>
   );
+}
+
+/** The direct compact close and any hosted commit share the measured modal
+ * surface. Preserve the original commit lease and busy/disabled authority. */
+export function dietCompactEditorActions({
+  glassBack,
+  onCancel,
+  cancelDisabled,
+  cancelTestID,
+  compactSave,
+  canActivateCompact,
+}: {
+  readonly glassBack: boolean;
+  readonly onCancel: () => void;
+  readonly cancelDisabled?: boolean;
+  readonly cancelTestID: string;
+  readonly compactSave?: NavigationRouteAction;
+  readonly canActivateCompact: () => boolean;
+}): ModalCompactActions {
+  return {
+    label: (glassBack ? navigationText.back : navigationText.close)
+      .accessibilityLabel,
+    symbol: glassBack ? 'chevron.backward' : 'xmark',
+    onPress: onCancel,
+    disabled: cancelDisabled,
+    testID: cancelTestID,
+    gutter: appSpacing.lg,
+    companion: compactSave
+      ? {
+          action: {
+            ...pageActionDescriptor(compactSave, Boolean(cancelDisabled)),
+            neutralSelection: true,
+          },
+          onPress: () => {
+            if (
+              canActivateCompact() &&
+              !cancelDisabled &&
+              !compactSave.disabled &&
+              !compactSave.busy
+            )
+              settleNavigationRequest(Promise.resolve(compactSave.onPress()));
+          },
+        }
+      : undefined,
+  };
 }
 
 const styles = StyleSheet.create({

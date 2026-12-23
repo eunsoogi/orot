@@ -84,6 +84,7 @@ export function createOperations(
 
 export async function renderIntegratedRoute(
   operations: VisitQuestionRouteOperations,
+  compactChrome = false,
 ) {
   const data = localData([memoryRecord(1)]).data;
   const serviceDependencies: AiFeatureServiceDependencies = {
@@ -111,6 +112,7 @@ export async function renderIntegratedRoute(
   );
   const route = await render(
     <RetainedVisitModuleHarness
+      compactChrome={compactChrome}
       dependencies={serviceDependencies}
       renderModule={renderVisitQuestions}
     />,

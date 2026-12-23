@@ -107,7 +107,7 @@ test.each(['left', 'right'] as const)(
     // reassign ownership to the app's header.
     expect(getRail()).toHaveProp('layoutMode', side);
     expect(screen.queryByTestId('diet-food-search-close')).toBeNull();
-    expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+    expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
     await fireEvent(
       screen.getByTestId('diet-food-search-surface'),
       'accessibilityEscape',

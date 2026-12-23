@@ -1,11 +1,7 @@
 import { DietDayClassificationSlot } from './DietDayClassificationSlot';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
-import {
-  useNavigationRouteFloatingHeader,
-  useNavigationRouteFloatingHeaderAvailable,
-} from '../navigation/NavigationRouteFloatingHeader';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { useNavigationRouteFloatingHeaderAvailable } from '../navigation/NavigationRouteFloatingHeader';
 import { dayNutritionTotals } from '@orot/domain';
 import { useDietOverviewAddEffect } from './useDietOverviewAddEffect';
 import { View } from 'react-native';
@@ -13,7 +9,7 @@ import { t } from '../i18n';
 import { DietHomeDayFallback } from './DietHomeEmpty';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
-import { DietHomeHeader } from './DietHomeHeader';
+import { useDietHomeRegisteredHeading } from './useDietHomeRegisteredHeading';
 import { DietMealGrid } from './DietMealGrid';
 import { DietNutritionSummary } from './DietNutritionSummary';
 import { DietExportProgress, DietNotice } from './DietNotice';
@@ -146,31 +142,29 @@ export function DietHomeRoute({
       onCancel: guard(exporting.rail.onCancel),
     },
   });
-  const heading = (
-    <DietHomeHeader
-      busy={busy}
-      canOpenMenu={guard(() => active && actions.ownership?.isCurrent())}
-      canExport={exporting.rail.canSelect}
-      focusKey={titleFocusKey}
-      onAdd={onAdd}
-      onExport={onExport}
-      showsAdd={sidebar.showsHeaderAdd}
-      showsExport={sidebar.showsHeaderExport}
-      selectionActions={
-        sidebar.showsSelectionActions ? sidebar.exportActions : undefined
-      }
-    />
-  );
-  const floating = useNavigationRouteFloatingHeader(
-    <View style={pageHeadingStyles.inset}>{heading}</View>,
-    active && canFloat && !sidebar.hasDock,
-  );
+  const { registeredHeading, floating } = useDietHomeRegisteredHeading({
+    header: {
+      busy,
+      canOpenMenu: guard(() => active && actions.ownership?.isCurrent()),
+      canExport: exporting.rail.canSelect,
+      focusKey: titleFocusKey,
+      onAdd,
+      onExport,
+      showsAdd: sidebar.showsHeaderAdd,
+      showsExport: sidebar.showsHeaderExport,
+      selectionActions: sidebar.showsSelectionActions
+        ? sidebar.exportActions
+        : undefined,
+    },
+    hasDock: sidebar.hasDock,
+    enabled: active && canFloat,
+  });
   return (
     <View
       style={[styles.container, floating && styles.floatingBody]}
       testID="diet-screen"
     >
-      {floating ? null : heading}
+      {floating ? null : registeredHeading}
       <DietDateHeader
         date={input.state.date}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}

@@ -146,7 +146,6 @@ test.each([false, true])(
       expect(hosted).toHaveStyle({
         position: 'absolute',
         width: 96,
-        height: 44,
       });
       expect(bodyFrame()).toEqual(before);
       expect(screen.getAllByTestId('existing-detail-heading')).toHaveLength(1);
@@ -216,10 +215,11 @@ test('a real Retry keeps the accessible compact fallback when its heading has no
     await layout(false);
     await admitTitle();
     expect(screen.getByTestId('navigation-hosted-route-actions')).toBeVisible();
-    expect(bodyFrame().overflow).toBeUndefined();
+    const original = bodyFrame();
+    expect(original.overflow).toBeUndefined();
     await admitTitle({ ...restoreTitle, width: 350 });
     expect(screen.queryByTestId('navigation-hosted-route-actions')).toBeNull();
-    expect(bodyFrame().overflow).toBe('hidden');
+    expect(bodyFrame()).toEqual(original);
     expect(screen.getAllByTestId('route-load-retry')).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('route-load-retry'));
     expect(retry).toHaveBeenCalledTimes(1);

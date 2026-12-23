@@ -35,6 +35,8 @@ export interface NavigationLayoutFrame {
 }
 
 /** Shared layout measurements keep scrollable content clear of native bottom actions. */
+/** Shared minimum practical hit target for compact floating and rail controls. */
+export const NAVIGATION_MINIMUM_ACTION_TARGET = 44;
 export const NAVIGATION_SURFACE_HEIGHT = 48;
 export const ROOT_TAB_SURFACE_HEIGHT = 52;
 /** Adds room for labels without shrinking root-tab hit areas below a comfortable height. */

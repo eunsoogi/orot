@@ -6,7 +6,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type HostInstance } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { ConversationHistoryContent } from '../../ragConversation/ConversationHistoryScreen';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
@@ -28,6 +28,48 @@ const ordinaryGeometry = {
 const region = () => screen.getByTestId('navigation-content-region');
 const top = () => screen.getByTestId('navigation-top-chrome');
 const upper = () => StyleSheet.flatten(region().props.style);
+
+async function measureHeading(frame: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}) {
+  await fireEvent(screen.getByTestId('navigation-visible-viewport'), 'layout', {
+    nativeEvent: { layout: frame },
+  });
+  const style = upper();
+  const width = frame.width - (style.left ?? 0) - (style.right ?? 0);
+  const native = View as unknown as {
+    prototype: {
+      measureLayout: (
+        node: HostInstance,
+        read: (x: number, y: number, width: number, height: number) => void,
+      ) => void;
+    };
+  };
+  const measure = jest
+    .spyOn(native.prototype, 'measureLayout')
+    .mockImplementation((_owner, read) => read(0, 0, width, 78));
+  try {
+    await fireEvent(
+      screen.getByTestId('navigation-registered-heading-band'),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 0, y: 0, width, height: 78 } },
+      },
+    );
+    await fireEvent(
+      screen.getByTestId('navigation-registered-heading-title'),
+      'layout',
+      {
+        nativeEvent: { layout: { x: 20, y: 24, width: 128, height: 42 } },
+      },
+    );
+  } finally {
+    measure.mockRestore();
+  }
+}
 
 test('registered History + stays outside its own actual scroll clip while creating a conversation', async () => {
   const store = createConversationSessions();
@@ -57,10 +99,10 @@ test('registered History + stays outside its own actual scroll clip while creati
       'geometryChange',
       { nativeEvent: ordinaryGeometry },
     );
-    expect(upper()).toMatchObject({
-      overflow: 'hidden',
-      top: expect.any(Number),
-    });
+    expect(upper().overflow).toBeUndefined();
+    const initialTop = upper().top;
+    await measureHeading(ordinaryGeometry.windowBounds);
+    expect(upper()).toMatchObject({ top: initialTop });
     expect(
       within(region()).queryByTestId('conversation-history-new'),
     ).toBeNull();
@@ -72,7 +114,11 @@ test('registered History + stays outside its own actual scroll clip while creati
     const saved = store.getSnapshot().sessions.length;
     const active = store.getSnapshot().activeId;
     await fireEvent.scroll(page, {
-      nativeEvent: { contentOffset: { x: 0, y: 220 } },
+      nativeEvent: {
+        contentOffset: { x: 0, y: 220 },
+        layoutMeasurement: { width: 390, height: 625 },
+        contentSize: { width: 390, height: 920 },
+      },
     });
     expect(upper()).toEqual(before);
     expect(screen.getAllByTestId('conversation-history-new')).toHaveLength(1);
@@ -106,7 +152,7 @@ test.each([
   ['left', leftSplitGeometry],
   ['right', openGeometry],
 ] as const)(
-  'actual feature recovery only clips content for a migrated top action: %s',
+  'actual feature recovery keeps body bounds when a current title can host a floated action: %s',
   async (mode, geometry) => {
     const retry = jest.fn();
     const controller = createNavigationController<'feature' | 'other'>(
@@ -155,7 +201,10 @@ test.each([
     await screen.findByTestId('route-load-error-content');
     if (mode !== 'left' && mode !== 'right') {
       // An explicit native top system bar on wide Duo also confirms no sidebar.
-      expect(upper()).toMatchObject({ overflow: 'hidden' });
+      const before = upper();
+      await measureHeading(geometry.windowBounds);
+      expect(upper()).toMatchObject({ top: before.top });
+      expect(upper().overflow).toBeUndefined();
       expect(within(region()).queryByTestId('route-load-retry')).toBeNull();
       expect(within(top()).getByTestId('route-load-retry')).toBeVisible();
     } else {

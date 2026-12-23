@@ -15,7 +15,8 @@ import {
   geometry,
   id,
   openLink,
-  overlay,
+  compactDock,
+  hasCompactControls,
   registerNutritionLinkFixture,
   roll,
   sensor,
@@ -50,7 +51,7 @@ test.each(['right', 'left'] as const)(
         nativeEvent: { layout: { ...full.windowBounds, height } },
       });
     expect(sheet()).toHaveProp('presentationStyle', 'overFullScreen');
-    const early = screen.queryByTestId(overlay) !== null;
+    const early = hasCompactControls();
     const { width, height } = full.windowBounds;
     const lane = { x: 90, y: 34, width: width - 180, height: height - 50 };
     const native = jest
@@ -78,7 +79,7 @@ test.each(['right', 'left'] as const)(
           height: full.windowBounds.height - 330,
         },
       });
-      const short = screen.queryByTestId(overlay) !== null;
+      const short = hasCompactControls();
       const escape = screen.getByTestId(closeID + '-short-safe-slot');
       const staleShortClose = within(escape).getByTestId(closeID).props.onPress;
       expect(native).toHaveBeenCalled();
@@ -91,11 +92,11 @@ test.each(['right', 'left'] as const)(
         'layoutMode',
         side,
       );
-      expect(screen.queryByTestId(overlay)).toBeNull();
+      expect(hasCompactControls()).toBe(false);
       await layout(65);
-      const keyboard = screen.queryByTestId(overlay) !== null;
+      const keyboard = hasCompactControls();
       await geometry(child, { windowDetached: full.windowObservationID });
-      const detached = screen.queryByTestId(overlay) !== null;
+      const detached = hasCompactControls();
       expect(screen.queryByTestId(closeID + '-short-safe-slot')).toBeNull();
       await act(async () => staleShortClose());
       expect(screen.getByTestId('diet-food-search-input')).toBeVisible();
@@ -117,7 +118,7 @@ test.each(['right', 'left'] as const)(
 test('ordinary no-sidebar link remains dismissable before child measurement', async () => {
   await editor();
   await openLink();
-  expect(screen.getByTestId(overlay)).toBeVisible();
+  expect(screen.getByTestId(compactDock)).toBeVisible();
   await fireEvent.press(screen.getByTestId(closeID));
   expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
   expect((await readMeal(connection.database, id))?.meal.menuItems).toEqual([
@@ -131,7 +132,7 @@ test.each(['right', 'left'] as const)(
     await editor();
     await openLink();
     expect(sheet()).toHaveProp('presentationStyle', 'pageSheet');
-    expect(screen.getByTestId(overlay)).toBeVisible();
+    expect(screen.getByTestId(compactDock)).toBeVisible();
     const child = within(sheet()).getByTestId(modalWindowSensorID, sensor);
     const stage = screen.getByTestId('diet-food-search-surface-stage');
     const physical = firstShortModal(side);
@@ -141,7 +142,7 @@ test.each(['right', 'left'] as const)(
       nativeEvent: { layout: physical.windowBounds },
     });
     await geometry(child, { ...physical, hasHinge: false });
-    const top = screen.queryByTestId(overlay) !== null;
+    const top = hasCompactControls();
     expect(screen.queryByTestId(closeID + '-surface')).toBeNull();
     expect(screen.queryByTestId(closeID + '-short-safe-slot')).toBeNull();
     const currentClose = screen.queryByTestId(closeID);
@@ -160,7 +161,7 @@ test.each(['right', 'left'] as const)(
         attachedRailReceipt: undefined,
         dockedKeyboardFrame: undefined,
       });
-      expect(screen.getByTestId(overlay)).toBeVisible();
+      expect(screen.getByTestId(compactDock)).toBeVisible();
       await fireEvent.press(screen.getByTestId(closeID));
       expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
     }

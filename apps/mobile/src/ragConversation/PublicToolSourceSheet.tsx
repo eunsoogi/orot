@@ -10,10 +10,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
@@ -21,7 +18,7 @@ import {
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { AppText } from '../layout/AppText';
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
+import { MeasuredModalActionSurface } from '../layout/MeasuredModalActionSurface';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { t } from '../i18n';
@@ -102,10 +99,18 @@ function PublicToolSourceSheetBody({
   readonly open: (choice: PublicToolSourceChoice) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(appSpacing.xxl, close, fullWindow);
   const label = navigationText.close.accessibilityLabel;
-  const recoverClose = fullWindow && !rail && occupiedShort;
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+  } = useMeasuredModalClosePlacement(appSpacing.xxl, close, fullWindow, {
+    testID: 'public-tool-source-close',
+    label: label,
+    allowEscape: fullWindow,
+  });
   const contentKey = useMemo(
     () => ({ state, destination, suffix }),
     [state, destination, suffix],
@@ -125,78 +130,76 @@ function PublicToolSourceSheetBody({
       accessibilityViewIsModal
       onAccessibilityEscape={close}
     >
-      {showCompactClose && (
-        <SafeAreaView edges={['top', 'left', 'right']}>
-          <FloatingModalActionHeader
-            label={label}
-            onPress={activateCompactClose}
-            gutter={appSpacing.xxl}
-            leadingGutter={appSpacing.xxl}
-            testID="public-tool-source-close"
-          >
-            {heading}
-          </FloatingModalActionHeader>
-        </SafeAreaView>
-      )}
-      <ScrollView
-        ref={content.scroll}
-        onLayout={recoverClose ? content.invalidate : undefined}
-        onContentSizeChange={recoverClose ? content.invalidate : undefined}
-        onScroll={recoverClose ? content.onScroll : undefined}
-        bounces={recoverClose ? false : undefined}
-        contentContainerStyle={[
-          styles.content,
-          // Measure this same inner body's actual occupied content when Close
-          // needs a free point, not the viewport's decorative fill.
-          !recoverClose && styles.fill,
-          fullWindow && {
-            paddingTop: showCompactClose
-              ? appSpacing.lg
-              : Math.max(insets.top, appSpacing.xxl),
-            paddingBottom: Math.max(insets.bottom, appSpacing.xxl),
-          },
-          !fullWindow && !rail && { paddingTop: appSpacing.lg },
-          rail?.content,
-        ]}
-      >
-        {!showCompactClose && heading}
-        {state.failed ? (
-          <AppText accessibilityRole="alert">
-            {t('ragConversation.tool.sourceUnavailable')}
-          </AppText>
-        ) : !state.choices ? (
-          <>
-            <ActivityIndicator accessible accessibilityRole="progressbar" />
-            <AppText accessibilityLiveRegion="polite">
-              {t('ragConversation.tool.verifyingSource')}
-            </AppText>
-          </>
-        ) : (
-          state.choices.map((choice, i) => (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={t('ragConversation.tool.openWebSource', {
-                title: choice.title,
-              })}
-              accessibilityState={{
-                busy: state.opening,
-                disabled: state.opening,
-              }}
-              key={choice.url + ':' + i}
-              disabled={state.opening}
-              style={styles.link}
-              onPress={() => open(choice)}
-              onLayout={
-                i === 0
-                  ? () => state.timing?.mark('source_open_public_ready')
-                  : undefined
+      <MeasuredModalActionSurface
+        close={
+          showCompactClose
+            ? {
+                label,
+                onPress: activateCompactClose,
+                gutter: appSpacing.xxl,
+                testID: 'public-tool-source-close',
               }
-            >
-              <AppText style={styles.linkLabel}>{choice.title}</AppText>
-            </Pressable>
-          ))
-        )}
-      </ScrollView>
+            : undefined
+        }
+      >
+        <ScrollView
+          ref={content.scroll}
+          onLayout={recoverClose ? content.invalidate : undefined}
+          onContentSizeChange={recoverClose ? content.invalidate : undefined}
+          onScroll={recoverClose ? content.onScroll : undefined}
+          bounces={recoverClose ? false : undefined}
+          contentContainerStyle={[
+            styles.content,
+            // Measure this same inner body's actual occupied content when Close
+            // needs a free point, not the viewport's decorative fill.
+            !recoverClose && styles.fill,
+            fullWindow && {
+              paddingTop: Math.max(insets.top, appSpacing.xxl),
+              paddingBottom: Math.max(insets.bottom, appSpacing.xxl),
+            },
+            !fullWindow && !rail && { paddingTop: appSpacing.lg },
+            rail?.content,
+          ]}
+        >
+          {heading}
+          {state.failed ? (
+            <AppText accessibilityRole="alert">
+              {t('ragConversation.tool.sourceUnavailable')}
+            </AppText>
+          ) : !state.choices ? (
+            <>
+              <ActivityIndicator accessible accessibilityRole="progressbar" />
+              <AppText accessibilityLiveRegion="polite">
+                {t('ragConversation.tool.verifyingSource')}
+              </AppText>
+            </>
+          ) : (
+            state.choices.map((choice, i) => (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={t('ragConversation.tool.openWebSource', {
+                  title: choice.title,
+                })}
+                accessibilityState={{
+                  busy: state.opening,
+                  disabled: state.opening,
+                }}
+                key={choice.url + ':' + i}
+                disabled={state.opening}
+                style={styles.link}
+                onPress={() => open(choice)}
+                onLayout={
+                  i === 0
+                    ? () => state.timing?.mark('source_open_public_ready')
+                    : undefined
+                }
+              >
+                <AppText style={styles.linkLabel}>{choice.title}</AppText>
+              </Pressable>
+            ))
+          )}
+        </ScrollView>
+      </MeasuredModalActionSurface>
       {recoverClose && content.clearance && (
         <ModalShortRailCloseEscape
           action={{
@@ -205,7 +208,7 @@ function PublicToolSourceSheetBody({
             accessibilityLabel: label,
             testID: 'public-tool-source-close',
           }}
-          onClose={close}
+          onClose={activateRailEscape}
           testID="public-tool-source-close-escape"
           contentClearance={content.clearance}
         />
