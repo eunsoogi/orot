@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { exactMemoryMarker } from './agentMemoryDeletionMarkers';
 import {
+  endWaitingRequests,
   eraseRetiredMemoryRecovery,
   eraseStoppedWaitingRequests,
 } from './retiredMemoryRecovery';
@@ -108,5 +109,6 @@ export async function eraseEarlierRetiredAgentMemories(database: SqlDatabase) {
         String(row.record_json),
         true,
       );
+    await endWaitingRequests(tx);
   });
 }

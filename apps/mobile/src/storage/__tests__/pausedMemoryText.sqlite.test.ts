@@ -13,7 +13,7 @@ test.each(every)(
       state,
       answerFromMemory('pause', { snapshot: false }),
     );
-    expect(swept).toMatchObject({ outcome: 'paused', left: [] });
+    expect(swept).toMatchObject({ outcome: 'paused', left: [], written: [] });
     expect(swept.deletions).toBeGreaterThan(50);
   },
   240_000,
@@ -32,7 +32,11 @@ describe.each([true, false])(
           state,
           answerFromMemory('continue', { reads: kept, snapshot }),
         );
-        expect(swept).toMatchObject({ outcomes: ['result'], left: [] });
+        expect(swept).toMatchObject({
+          outcomes: ['result'],
+          left: [],
+          written: [],
+        });
         expect(swept.deletions).toBeGreaterThan(50);
       },
       240_000,

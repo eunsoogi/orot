@@ -1,27 +1,14 @@
-import type { EvidenceBatch } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
-import type { EvidenceRegistrySnapshot } from '../aiFeatures/integration/evidenceRegistrySnapshot';
-import {
-  memoriesReadBefore,
-  readMemories,
-} from '../aiFeatures/integration/readMemories';
+import { memoriesReadBefore } from '../aiFeatures/integration/readMemories';
 import type { ConversationContinuationCapture } from './conversationContinuationCapture';
 import {
   continuationInput,
   continuationManifest,
   type ConversationContinuationIdentity,
 } from './conversationWorkflowContinuationIdentity';
+import { memoriesInSnapshot } from './memoriesInSnapshot';
 import { createConversationColdResumeStorage } from './conversationColdResumeStorage';
-
-/** The memories that a reconstruction which was not saved would have named. */
-function memoriesOf(reconstruction: JsonObject) {
-  const { registry, evidenceBatches } = reconstruction as unknown as {
-    registry?: EvidenceRegistrySnapshot;
-    evidenceBatches?: readonly EvidenceBatch[];
-  };
-  return readMemories(registry?.entries ?? [], evidenceBatches ?? []);
-}
 
 /** Capture private application state with a source epoch before reads, never with a stored grant. */
 export function saveConversationColdBoundary(
@@ -66,7 +53,7 @@ export function saveConversationColdBoundary(
       // The request still pauses with its model input. Without a snapshot only
       // this says which memories that input can hold, before the request stops.
       const memories = reconstruction
-        ? memoriesOf(reconstruction)
+        ? memoriesInSnapshot(reconstruction)
         : memoriesReadBefore(error);
       if (memories.length)
         await database.execute(

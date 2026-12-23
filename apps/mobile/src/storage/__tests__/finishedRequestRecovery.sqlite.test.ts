@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
 import type { SqlDatabase } from '@orot/storage';
-import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { starts } from '../testSupport/freshStarts';
 import {
   contents,
@@ -32,10 +31,6 @@ const stop = (database: SqlDatabase, status: string) =>
     "UPDATE conversation_requests SET status = ? WHERE id = 'request'",
     [status],
   );
-const held = [
-  'conversation_operation_journal',
-  'conversation_steering_bindings',
-];
 
 /** No row below names the memory, so only the state of the request decides. */
 const finished: Record<string, [Parameters<typeof saveWork>[2], string[]]> = {
@@ -127,11 +122,32 @@ test('a running request is emptied when the app ended during it', () =>
     },
     async database => {
       await launch(database);
-      expect(await tablesWithText(database)).toEqual(held);
-      await createConversationArtifactStorage(
-        database,
-      ).interruptRecoveredRequests();
       expect(await tablesWithText(database)).toEqual([]);
+    },
+  ));
+
+test('a running request that can continue without the memory only stops at the next start', () =>
+  starts(
+    async database => {
+      await opened(database);
+      await saveWork(
+        database,
+        'request',
+        'active',
+        'Other',
+        snapshots['a pause']('request'),
+      );
+      expect(await deleteMemory(database)).toBe(true);
+    },
+    async database => {
+      const before = await rowsOf(database, 'request');
+      delete before.conversation_requests;
+      await launch(database);
+      const after = await rowsOf(database, 'request');
+      expect(after).toMatchObject(before);
+      expect(after.conversation_requests).toMatchObject([
+        { status: 'interrupted', interruption_reason: 'process-interrupted' },
+      ]);
     },
   ));
 

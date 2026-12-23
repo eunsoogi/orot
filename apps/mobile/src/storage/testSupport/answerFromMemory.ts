@@ -18,13 +18,17 @@ export const identity = {
 };
 
 /** A new request, as the conversation starts it. */
-export async function startRequest(database: SqlDatabase, question: string) {
+export async function startRequest(
+  database: SqlDatabase,
+  question: string,
+  { requestId, sessionId, sessionVersion } = identity,
+) {
   const storage = createConversationArtifactStorage(database);
-  await storage.createSession('session', await storage.currentGeneration());
+  await storage.createSession(sessionId, await storage.currentGeneration());
   await storage.startRequest({
-    id: 'request',
-    sessionId: 'session',
-    sessionVersion: 0,
+    id: requestId,
+    sessionId,
+    sessionVersion,
     question,
     createdAt: '2026-11-14T00:00:00.000Z',
   });
@@ -36,15 +40,16 @@ export async function startRequest(database: SqlDatabase, question: string) {
 export async function memoryEvidence(
   database: SqlDatabase,
   registry: Awaited<ReturnType<typeof coldRagFactoryFixture>>['registry'],
-  id = 'memory',
+  id: string | 'everything found' = 'memory',
 ) {
   const storage = new SqlCipherAgentMemoryStorage(database);
   const records = await storage.listRecords();
   const found = await buildMemoryEvidence({ records, storage, registry });
   const items = found.items.filter(
-    item => registry.resolve(item)?.sourceId === id,
+    item =>
+      id === 'everything found' || registry.resolve(item)?.sourceId === id,
   );
-  expect(items).toHaveLength(1);
+  if (id !== 'everything found') expect(items).toHaveLength(1);
   return { items, coverage: [], conflicts: [] };
 }
 
@@ -69,15 +74,20 @@ const refuseSnapshot = (
 
 /** The real workflow of an answer that reads the memory. Only the model and the
  * transfer consent are synthetic. It answers, waits for a decision, or waits
- * and then continues in the open app. */
+ * and then continues in the open app. `sent` collects what the model receives. */
 export const answerFromMemory =
   (
     mode: 'answer' | 'pause' | 'continue',
-    { reads = 'memory', snapshot = true } = {},
+    {
+      reads = 'memory',
+      snapshot = true,
+      owner = identity,
+      sent = [] as string[],
+    } = {},
   ): Flow =>
   async (database, typeLater) => {
     const f = await coldRagFactoryFixture();
-    const storage = await startRequest(database, f.options.request);
+    const storage = await startRequest(database, f.options.request, owner);
     let evidence: Awaited<ReturnType<typeof memoryEvidence>>;
     try {
       evidence = await memoryEvidence(database, f.registry, reads);
@@ -103,8 +113,9 @@ export const answerFromMemory =
       provider: {
         ...f.options.provider,
         stream: undefined,
-        generate: async () =>
-          providerSuccess({
+        generate: async (request: unknown) => {
+          sent.push(JSON.stringify(request));
+          return providerSuccess({
             text: JSON.stringify({
               type: 'result',
               value: { answerKind: 'conversation', answer: 'Synthetic' },
@@ -112,7 +123,8 @@ export const answerFromMemory =
             }),
             toolCalls: [],
             finishReason: 'complete' as const,
-          }),
+          });
+        },
       },
     };
     let pause = () => {};
@@ -122,11 +134,11 @@ export const answerFromMemory =
       return 'authorized';
     });
     const persisted = await storage.openWorkflowContinuation(
-      identity,
+      owner,
       async input => ({
         ...(await captureColdRagConversationState({
           ...f,
-          sessionId: 'session',
+          sessionId: owner.sessionId,
           operationRunId: 'run',
           options,
           signal: f.controller.signal,

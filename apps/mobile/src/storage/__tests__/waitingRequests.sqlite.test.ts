@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
 import type { SqlDatabase } from '@orot/storage';
-import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import {
   deleteMemory,
   launch,
@@ -146,9 +145,6 @@ describe('text that an earlier build saved after the deletion', () => {
         async database => {
           const paused = await rowsOf(database, 'paused');
           await launch(database);
-          await createConversationArtifactStorage(
-            database,
-          ).interruptRecoveredRequests();
           expect(await tablesWithText(database)).toEqual([]);
           expect(await rowsOf(database, 'paused')).toEqual(paused);
           expect(await waiting(database)).toEqual(['paused']);

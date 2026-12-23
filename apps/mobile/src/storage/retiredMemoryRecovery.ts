@@ -108,9 +108,8 @@ async function waitForEarlierDeletions(tx: SqlExecutor) {
 }
 
 /** A running request keeps its rows until it stops: erasing them would cut the
- * answer. A waiting request that stops for good is emptied whatever it read. An
- * app that ended is covered too, because the next opening marks its running
- * requests as interrupted before any of them can continue. */
+ * answer. A waiting request that stops for good is emptied whatever it read. When
+ * the app ended first, endWaitingRequests stops it at the next opening. */
 export async function setupRetiredMemoryRecovery(tx: SqlExecutor) {
   await waitForEarlierDeletions(tx);
   await replaceTriggerDefinition(
@@ -189,17 +188,29 @@ const stoppedWaiting = `SELECT source_id AS id FROM typed_deletion_markers
   WHERE ${waitingFor('source_id')} AND request.status IS NOT 'active'
     AND NOT (request.status IS 'interrupted' AND ${continuesFromSnapshot('source_id')})`;
 
-/** Empty them at startup. Without such a request this writes nothing. */
+const running = `status = 'active' AND EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${waitingFor('conversation_requests.id')})`;
+
+/** Empty them at startup. A request that ran when the app ended stops here as
+ * interruptRecoveredRequests would stop it later, so that opening the database
+ * is enough. */
+export async function endWaitingRequests(tx: SqlExecutor) {
+  await tx.execute(
+    `UPDATE conversation_requests SET status = 'interrupted', interruption_reason = 'process-interrupted' WHERE ${running}`,
+  );
+  const { rows } = await tx.execute(stoppedWaiting);
+  const ids = rows.map(row => String(row.id));
+  await eraseRequests(tx, ids);
+  for (const id of ids)
+    await tx.execute(
+      `DELETE FROM typed_deletion_markers WHERE ${waitingFor('?')}`,
+      [id],
+    );
+}
+
+/** Without such a request this writes nothing. */
 export async function eraseStoppedWaitingRequests(database: SqlDatabase) {
-  if (!(await database.execute(stoppedWaiting)).rows.length) return;
-  await database.transaction(async tx => {
-    const { rows } = await tx.execute(stoppedWaiting);
-    const ids = rows.map(row => String(row.id));
-    await eraseRequests(tx, ids);
-    for (const id of ids)
-      await tx.execute(
-        `DELETE FROM typed_deletion_markers WHERE ${waitingFor('?')}`,
-        [id],
-      );
-  });
+  const { rows } = await database.execute(
+    `${stoppedWaiting} UNION ALL SELECT id FROM conversation_requests WHERE ${running}`,
+  );
+  if (rows.length) await database.transaction(endWaitingRequests);
 }

@@ -115,6 +115,13 @@ describe.each(Object.keys(writes))(
           { afterwards: false },
         );
         expect(swept).toMatchObject({ outcome: 'written', left: [] });
+        // The fixture of a save puts the model input in place itself. The writer
+        // of the app is in `lateInstructionWrite`.
+        expect(
+          swept.written.filter(
+            place => !place.includes('conversation_operation_journal'),
+          ),
+        ).toEqual([]);
         expect(swept.deletions).toBeGreaterThan(10);
       },
       120_000,
