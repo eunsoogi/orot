@@ -3,6 +3,7 @@ import {
   findExcludedMealPhotos,
   recordMealPhotoExclusions,
 } from '@orot/storage';
+import { copyDayOriginal, runOnce } from './dayOriginalCopy';
 import { mealPhotoNative, type DayPhoto } from './mealPhotoNative';
 import {
   prepareImportedPhotos,
@@ -183,6 +184,7 @@ export async function stageDay(
   repository: DietRepository,
   signal: AbortSignal,
   retained: readonly PreparedMealPhoto[] = [],
+  run = runOnce,
 ) {
   const failed: DayPhoto[] = [];
   const prepared: PreparedMealPhoto[] = [];
@@ -198,10 +200,8 @@ export async function stageDay(
     for (const asset of photos) {
       if (signal.aborted) throw new Error('Cancelled');
       if (!chosen.has(asset.assetLocalId)) continue;
-      const result = await mealPhotoNative()
-        .dayPhoto(asset.assetLocalId, day, asset.revision ?? asset.contentHash)
-        .catch(() => null);
-      if (result?.status !== 'stored') {
+      const result = await copyDayOriginal(asset, day, run);
+      if (!result) {
         failed.push(asset);
         continue;
       }
@@ -216,9 +216,11 @@ export async function stageDay(
     if (signal.aborted) throw new Error('Cancelled');
     // A cloud rendition and a local original can have different preview digests.
     // Compare the actual originals once Photos has returned them, before building drafts.
-    const existing = await findRegisteredMealPhotos(await database(), {
-      contentHashes: prepared.map(photo => photo.contentHash),
-    });
+    const existing = await run(async () =>
+      findRegisteredMealPhotos(await database(), {
+        contentHashes: prepared.map(photo => photo.contentHash),
+      }),
+    );
     const seen = new Set([
       ...existing.contentHashes,
       ...retained.map(p => p.contentHash),
@@ -230,7 +232,7 @@ export async function stageDay(
     });
     const kept = new Set(unique.map(photo => photo.id));
     const repeated = ids.filter(id => !kept.has(id));
-    if (repeated.length) await repository.discardPhotos(repeated);
+    if (repeated.length) await run(() => repository.discardPhotos(repeated));
     if (signal.aborted) throw new Error('Cancelled');
     return {
       drafts: suggestMealDrafts([...retained, ...unique]),

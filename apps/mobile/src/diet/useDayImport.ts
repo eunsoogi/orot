@@ -5,6 +5,7 @@ import type { DayPhoto } from './mealPhotoNative';
 import type { DietRepository } from './dietRepository';
 import type { DietRouteActions } from './dietRouteActions';
 import type { DietReview, DietSession } from './dietSession';
+import type { DayJobAccess } from './useDayJobAccess';
 import type { useDayLifecycle } from './useDayLifecycle';
 
 export type FailedDayPhoto = {
@@ -23,7 +24,7 @@ type Stage = Pick<
 export function useDayImport(input: {
   day: string;
   repository: DietRepository;
-  actions: DietRouteActions;
+  access: DayJobAccess;
   session: DietSession;
   withJob: ReturnType<typeof useDayLifecycle>['withJob'];
   active: () => boolean;
@@ -31,7 +32,7 @@ export function useDayImport(input: {
   saving: () => void;
   finished: (error: boolean) => void;
 }) {
-  const { repository, actions, session, withJob, active } = input;
+  const { repository, access, session, withJob, active } = input;
   const pending = useRef<Stage | null>(null);
   const [failed, setFailed] = useState<FailedDayPhoto[]>([]);
   /** Drops any staged originals still owned by this hook when closing or backgrounding. */
@@ -46,7 +47,19 @@ export function useDayImport(input: {
 
   async function proceed(signal: AbortSignal) {
     const stage = pending.current;
-    if (!stage || !active() || signal.aborted) return;
+    if (!stage) return;
+    let refused = false;
+    // Until the screen can open the review the panel still owns the files, so a
+    // real exit during the wait discards them once through its own cleanup.
+    await access.open(signal, actions => {
+      if (pending.current === stage && active())
+        refused = !openReview(stage, actions);
+    });
+    if (refused) await repository.discardPhotos(stage.ids);
+  }
+
+  /** Returns false when navigation refused the review and its files have no owner. */
+  function openReview(stage: Stage, actions: DietRouteActions) {
     // Navigation can synchronously retire this route. Once push accepts the
     // draft, the review route owns its files; panel cleanup cannot discard them.
     pending.current = null;
@@ -58,7 +71,7 @@ export function useDayImport(input: {
           : t('diet.day.saveError'),
       });
       input.close();
-      return;
+      return true;
     }
     input.close();
     const review: DietReview = {
@@ -69,20 +82,15 @@ export function useDayImport(input: {
     let accepted = false;
     try {
       session.update({ review });
-      if (active() && !signal.aborted)
-        accepted = Boolean(actions.push('diet-review'));
+      if (active()) accepted = Boolean(actions.push('diet-review'));
     } finally {
-      if (!accepted) {
-        if (session.getState().review === review)
-          session.update({
-            review: null,
-            ...(active() && !signal.aborted
-              ? { homeNotice: t('diet.day.selectAgain') }
-              : {}),
-          });
-        await repository.discardPhotos(stage.ids);
-      }
+      if (!accepted && session.getState().review === review)
+        session.update({
+          review: null,
+          ...(active() ? { homeNotice: t('diet.day.selectAgain') } : {}),
+        });
     }
+    return accepted;
   }
 
   // The first call shares the classifier's current job. Retry actions acquire
@@ -104,6 +112,7 @@ export function useDayImport(input: {
         repository,
         signal,
         old?.drafts.flatMap(d => d.photos),
+        task => access.run(signal, task),
       );
       if (signal.aborted || !active() || pending.current !== old) {
         await repository.discardPhotos(next.ids);
@@ -134,7 +143,8 @@ export function useDayImport(input: {
   return {
     failed,
     ready: pending.current?.ids.length ?? 0,
-    prepare,
+    prepare: (photos: DayPhoto[], signal: AbortSignal, registered?: number) =>
+      access.hold(() => prepare(photos, signal, registered)),
     discard,
     retry: (items: DayPhoto[]) =>
       withJob(
@@ -144,13 +154,13 @@ export function useDayImport(input: {
             pending.current?.failed
               .map(entry => entry.photo)
               .filter(photo => ids.has(photo.assetLocalId)) ?? [];
-          return prepare(photos, job.signal);
+          return access.hold(() => prepare(photos, job.signal));
         },
         () => input.finished(true),
       ),
     proceed: () =>
       withJob(
-        job => proceed(job.signal),
+        job => access.hold(() => proceed(job.signal)),
         () => input.finished(true),
       ),
   };

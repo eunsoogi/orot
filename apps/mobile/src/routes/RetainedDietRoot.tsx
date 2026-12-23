@@ -182,12 +182,18 @@ export function RetainedDietRoot({
     return null;
   const epoch = admission.epoch;
   const exactTab = captureTab?.();
-  const canAct = () =>
-    admittedEpoch.current === epoch &&
-    !locked.current &&
-    revision.current === actionRevision &&
-    exactTab?.() !== false &&
-    isCurrent();
+  // One stay on this tab with this repository and data. A phase change or a
+  // lock does not end it, unlike the action authority of a single render.
+  const presentationCurrent = () =>
+    admittedEpoch.current === epoch && exactTab?.() !== false;
+  const canAct = Object.assign(
+    () =>
+      presentationCurrent() &&
+      !locked.current &&
+      revision.current === actionRevision &&
+      isCurrent(),
+    { presentationCurrent },
+  );
   return (
     <RetainedRootTabPresentation visible={visible} isActionCurrent={canAct}>
       <NavigationLeaveStateRegistrationProvider

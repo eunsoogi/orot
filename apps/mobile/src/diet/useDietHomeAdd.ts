@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { createSettingsPermissionContinuation } from '../routes/settingsPermissionContinuation';
 import type { DietNoticeContent } from './DietNotice';
 import type { DietRepository } from './dietRepository';
@@ -30,12 +31,17 @@ export function useDietHomeAdd({
   const ports = useDietMenuAnalysis();
   // Saving, with its retry question, outlasts `add.busy`; adding and leaving wait for it.
   const lock = useDietAddLock();
+  // A camera or album prompt makes the app inactive, which retires the push of
+  // the render that was pressed. Open the result with the current render's push.
+  const latestActions = useRef(actions);
+  latestActions.current = actions;
   const startAdd = () =>
     lock.run(async isMounted => {
       const continuation = actionCurrent
         ? createSettingsPermissionContinuation({
             ownership: actions.ownership,
             canContinue: () => isMounted() && actionCurrent(),
+            dismissalWaitMs: null,
           })
         : undefined;
       const ready = continuation?.ready;
@@ -75,13 +81,16 @@ export function useDietHomeAdd({
             return;
           case 'review':
             session.update({ review: step.review });
-            actions.push('diet-review');
+            latestActions.current.push('diet-review');
             return;
           case 'saved':
             await openSavedMeal({
               ports,
               session,
-              actions,
+              actions: {
+                ...actions,
+                push: name => latestActions.current.push(name),
+              },
               isMounted: () => isMounted() && (actionCurrent?.() ?? true),
               mealId: step.mealId,
               notice: step.notice ?? null,

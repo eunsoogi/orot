@@ -52,7 +52,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const isToday = day === localDateKey();
 
   const discardRef = useRef(() => {});
-  const { controller, locked, withJob } = useDayLifecycle(
+  const { controller, locked, withJob, access } = useDayLifecycle(
     actions,
     active,
     () => {
@@ -78,7 +78,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const imports = useDayImport({
     day,
     repository,
-    actions,
+    access,
     session,
     close: () => {
       setData(emptyData);

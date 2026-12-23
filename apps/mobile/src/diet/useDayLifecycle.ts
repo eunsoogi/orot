@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { DietRouteActions } from './dietRouteActions';
+import { useDayJobAccess } from './useDayJobAccess';
 
 /**
  * Owns the abort controller, re-entry lock, and background/route-leave halt
@@ -17,16 +18,20 @@ export function useDayLifecycle(
   const activeRef = useRef(active);
   haltRef.current = onHalt;
   activeRef.current = active;
+  const halt = useRef(() => {
+    controller.current.abort();
+    haltRef.current();
+  }).current;
+  const access = useDayJobAccess(actions, halt);
+  const holdsPhotos = useRef(access.holdsPhotos).current;
 
   useEffect(() => {
-    const halt = () => {
-      controller.current.abort();
-      haltRef.current();
-    };
     const sub = subscribeToAppStateChanges(state => {
       // A route exit owns disposal. Backgrounding only cancels work still
-      // running, preserving consent, retry choices and staged photos.
-      if (state === 'background' && locked.current) controller.current.abort();
+      // running, preserving consent, retry choices and staged photos. Copying
+      // the found photos is not cancelled: it pauses and continues on return.
+      if (state === 'background' && locked.current && !holdsPhotos())
+        controller.current.abort();
     });
     const off = actions.ownership?.subscribe(() => {
       if (
@@ -39,7 +44,7 @@ export function useDayLifecycle(
       sub.remove();
       off?.();
     };
-  }, [actions.ownership]);
+  }, [actions.ownership, halt, holdsPhotos]);
 
   async function withJob(
     work: (job: AbortController) => Promise<void>,
@@ -59,5 +64,5 @@ export function useDayLifecycle(
     }
   }
 
-  return { controller, locked, withJob };
+  return { controller, locked, withJob, access };
 }

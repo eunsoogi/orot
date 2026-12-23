@@ -109,6 +109,8 @@ export const reviewedScreenObservers = {
   'src/diet/DietMenuAnalysisRoute.tsx': 'lock phase',
   'src/diet/dietSelectedMealDeletion.ts': 'lock',
   'src/diet/dietUndoStorage.ts': 'lock',
+  // Pause copying found photos while unreadable; never touch what is displayed.
+  'src/diet/useDayJobAccess.ts': 'lock phase',
   'src/diet/useDayLifecycle.ts': 'phase',
   'src/diet/useDietSelectedMealDeletion.ts': 'phase',
   'src/diet/useMealPhotoExport.ts': 'phase',
