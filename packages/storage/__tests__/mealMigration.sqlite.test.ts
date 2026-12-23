@@ -63,7 +63,7 @@ describe('meal schema migration', () => {
       fixture = openSqliteTestDatabase(path);
       await runMigrations(fixture.database);
       expect((await fixture.database.execute('PRAGMA user_version')).rows[0]!.user_version).toBe(
-        22,
+        23,
       );
       expect((await fixture.database.execute('SELECT * FROM encounters')).rows).toEqual(
         before.rows,
