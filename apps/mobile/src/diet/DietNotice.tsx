@@ -8,6 +8,7 @@ import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
+import { useMealPhotoImportProgress } from './useMealPhotoImportProgress';
 import { useAnnounceDietExportProgress } from './dietExportAnnouncement';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
@@ -129,6 +130,26 @@ export function DietExportProgress() {
       <Text accessibilityRole="alert" style={[styles.text, styles.grow]}>
         {message}
       </Text>
+    </View>
+  );
+}
+
+/** The one progress banner: an export being prepared, or photos being added. The count of an
+ * import changes with every photo, so it is not a live region; its hook speaks now and then. */
+export function DietProgress({
+  exporting,
+  adding,
+}: {
+  readonly exporting: boolean;
+  readonly adding: boolean;
+}) {
+  const importing = useMealPhotoImportProgress(adding);
+  if (exporting) return <DietExportProgress />;
+  if (!importing) return null;
+  return (
+    <View style={[styles.box, styles.progress]} testID="diet-import-progress">
+      <AppButtonProgress color={appColors.secondary} />
+      <Text style={[styles.text, styles.grow]}>{importing}</Text>
     </View>
   );
 }
