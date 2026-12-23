@@ -6,10 +6,7 @@ import {
   type SqlDatabase,
   type StoredMeal,
 } from '@orot/storage';
-import {
-  MEAL_EXPORT_PHOTO_LIMIT,
-  type MealExportChoice,
-} from './mealPhotoExport';
+import type { MealExportChoice } from './mealPhotoExport';
 import type { MealPhotoNative } from './mealPhotoNative';
 import { readCommittedScreen } from '../storage/committedScreenRead';
 
@@ -60,7 +57,6 @@ export function createSelectedMealDeletion(
       const ids = meals.map(item => item.meal.id);
       if (
         !database ||
-        ids.length > MEAL_EXPORT_PHOTO_LIMIT ||
         new Set(ids).size !== ids.length ||
         !meals.every(
           meal => owners.get(meal) === database && meal.deletedAt === null,

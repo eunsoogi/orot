@@ -64,10 +64,12 @@ export async function journaledEvidenceSearch<TResult>(
   };
   try {
     notify(true);
+    await approval.returned();
     const observed = await observeUntilAbort(
       tool.prepareAuthorizedSearch({ ...request, signal: approval.signal }, runtime),
       approval.signal,
     );
+    await approval.returned();
     approval.finishApproval();
     notify(false);
     if (approval.signal.aborted && !request.signal.aborted) {

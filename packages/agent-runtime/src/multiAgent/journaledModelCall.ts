@@ -153,6 +153,7 @@ export async function journaledModelCall<TResult>(
       if (checkpointOnly) context.pause?.confirmCooperativeDecisionFreeWait();
       throw new AuthorizationPaused();
     };
+    await approval?.returned();
     const prepared = prepare ? await prepare(approvalSignal, request) : 'ready';
     if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
     if (prepared !== 'ready') return prepared;
@@ -164,15 +165,12 @@ export async function journaledModelCall<TResult>(
       options.provider,
       providerOwnedReport,
     );
+    await approval?.returned();
     approval?.finishApproval();
     notify(false);
-    if (grant.status !== 'authorized') {
-      // No intent has been written and no provider has been called for this operation.
-      if (approvalSignal.aborted && !signal.aborted && options.checkpointer) {
-        pauseAuthorization();
-      }
-      return grant;
-    }
+    // No intent has been written and no provider has been called for this operation.
+    if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
+    if (grant.status !== 'authorized') return grant;
     if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
     if (confirmOffer?.() === false) return { status: 'consent_required' };
     const claimed = await journal.begin({
