@@ -9,7 +9,7 @@ import {
   localQueryDefinition,
   queryInput,
 } from '../../conversationTools/evidenceSearchQuery';
-import { parseHealthContextToolInput } from '../../conversationTools/healthContextTool';
+import { parseHealthContextToolInput } from '../../conversationTools/healthContextToolInput';
 import {
   healthContextToolDefinition,
   withNativeHealthDayMinimum,

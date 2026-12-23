@@ -1,3 +1,9 @@
+import {
+  providerSuccess,
+  type LanguageModelResponse,
+} from '@orot/model-runtime';
+import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';
+import { healthContextDays } from '../../../healthEvidence/healthContext/window';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
   conversationToolDeclarations,
@@ -120,6 +126,62 @@ test('the answer step reads through a shared tool, inside the question period, a
   expect(observed.scopes).not.toHaveLength(0);
   for (const scope of observed.scopes)
     expect(scope.timeRange).toEqual(healthPatternTimeRange(f.window));
+});
+
+test('a period-summary read inside the question period leaves the answer step able to finish', async () => {
+  const read = jest.fn<
+    ReturnType<HealthContextReader>,
+    Parameters<HealthContextReader>
+  >(async window => ({
+    window,
+    days: healthContextDays(window),
+    quantities: [],
+    medications: [],
+    sleep: [],
+    symptoms: { entryCount: 0, recordedDays: 0, latest: [] },
+    limitations: [],
+    mutationGeneration: 1,
+    deletionGeneration: 0,
+  }));
+  const observed = observedHealthPatternTools({
+    ...localData([]).data,
+    readHealthContext: read,
+  });
+  const f = selectedPatternServiceFixture(false, {
+    toolCalling: true,
+    tools: observed.source,
+  });
+  const { fromInclusive, toExclusive } = healthPatternTimeRange(f.window);
+  f.generate.mockResolvedValueOnce(
+    providerSuccess<LanguageModelResponse>({
+      text: '',
+      toolCalls: [
+        {
+          id: 'call-1',
+          name: appDataReads.health,
+          arguments: {
+            detail: 'summary',
+            topics: ['activity'],
+            window: { fromInclusive, toExclusive, timeZone: 'UTC' },
+          },
+        },
+      ],
+      finishReason: 'tool_calls',
+    }),
+  );
+  f.prepare();
+  await expect(
+    f.service.launch(f.question, { signal: f.signal, isCurrent: f.isCurrent }),
+  ).resolves.toMatchObject({
+    status: 'ready',
+    presentation: 'difference-first',
+    comparison: { outcomeDifference: 3 },
+  });
+  expect(f.generate).toHaveBeenCalledTimes(2);
+  expect(observed.returned).toEqual([1]);
+  expect(read).toHaveBeenCalled();
+  for (const [window] of read.mock.calls)
+    expect(window).toMatchObject({ fromInclusive, toExclusive });
 });
 
 test('the terminal cannot replace checked sources with an injected citation', async () => {

@@ -107,7 +107,7 @@ final class OrotProviderDiagnostics: NSObject {
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ outcome=%@", stage, outcome)
             return
         }
-        guard (feature == "health_summary" && (stage.hasPrefix("opening_") || ["selection", "workflow", "validation", "provider_error", "persistence", "summary_result"].contains(stage))) || (stage != "summary_result" && ["rag", "disease", "visit", "daily_report", "storage"].contains(feature)),
+        guard (feature == "health_pattern" && ["workflow", "validation", "provider_error"].contains(stage)) || (feature == "health_summary" && (stage.hasPrefix("opening_") || ["selection", "workflow", "validation", "provider_error", "persistence", "summary_result"].contains(stage))) || (stage != "summary_result" && ["rag", "disease", "visit", "daily_report", "storage"].contains(feature)),
               ["report_sql_first", "report_sql_repeat", "report_sql_unscoped",
                "report_cache_pending_hit", "report_cache_committed_hit", "report_cache_new_key", "report_cache_generation_miss",
                "report_query_quantity", "report_query_heart_rate", "report_query_sleep", "report_query_symptom", "report_query_other",
@@ -205,7 +205,7 @@ final class OrotProviderDiagnostics: NSObject {
                "task_clinical_rejected", "task_validator_exception", "task_validator_other",
                "owned_writer_disease_odds", "owned_writer_medication_change", "owned_writer_certainty_language",
                "task_json", "task_citations", "task_schema", "task_incomplete", "task_date", "task_quantity",
-               "task_required_source",
+               "task_required_source", "task_read_rejected",
                "task_hypothesis_fields", "task_hypothesis_citations", "task_hypothesis_certainty", "task_hypothesis_section_count",
                "task_claim_field_title", "task_claim_field_summary", "task_claim_field_uncertainty", "task_claim_field_missing_data",
                "task_claim_rule_certainty_adverb", "task_claim_rule_personal_diagnosis", "task_claim_rule_diagnosed", "task_claim_rule_no_uncertainty",

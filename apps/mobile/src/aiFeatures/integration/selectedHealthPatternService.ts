@@ -29,6 +29,7 @@ import {
 } from './selectedHealthPatternTypes';
 import { stableJson } from './evidenceUtils';
 import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
+import { reportHealthPatternOutcome } from './healthPatternOutcomeDiagnostic';
 import { AiProviderSelectionError } from './provider';
 
 const safeFailure = { status: 'failed' } as const;
@@ -219,6 +220,7 @@ export function createSelectedHealthPatternService({
               }
             : undefined,
         });
+        reportHealthPatternOutcome(response);
         if (!actionCurrent()) return cancelled;
         if (response.status === 'cancelled') return cancelled;
         if (response.status !== 'result')
