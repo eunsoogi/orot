@@ -39,6 +39,6 @@ export async function openVersion22MealDatabase(path: string) {
   await database.execute(
     'CREATE TRIGGER app_owned_leftover AFTER DELETE ON custom_foods BEGIN DELETE FROM missing_table WHERE id = OLD.id; END',
   );
-  const { mealId: _mealId, order: _order, ...sixth } = photo('five', 0, hash('d'));
-  return { ...fixture, sixth };
+  // `addMealPhotos` sets the meal and the order itself.
+  return { ...fixture, sixth: photo('five', 0, hash('d')) };
 }
