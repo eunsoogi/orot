@@ -1,3 +1,4 @@
+import { DAILY_ON_DEVICE_BASE_READ_CONSENT as usableTools } from '../dailyReportToolOffer';
 import { dailyOfferedTools } from '../testSupport/dailyOfferedReads';
 import { prepareDailyAppleOwnerFixture } from '../testSupport/dailyAppleOwnerFixture';
 import {
@@ -136,7 +137,7 @@ test.each([
                   })
                 : mode === 'write'
                   ? expect.objectContaining({ status: 'nothing_to_act_on' })
-                  : { status: 'outside_consent' },
+                  : { status: 'outside_consent', usableTools },
           },
         ]);
         expect(correction.prompt).not.toContain(supplement);
