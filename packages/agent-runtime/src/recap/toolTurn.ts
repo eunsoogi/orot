@@ -90,8 +90,9 @@ export function recapToolTurn(input: {
       if (!tool) {
         // The declared result alone: nothing is read, and no parser checked
         // these arguments, so they are not sent back.
-        declaredResults.returned(call);
-        return answer(request, { ...call, arguments: {} }, { ...declared!.result });
+        const usable = input.tools.map(({ id }) => id);
+        const result = declaredResults.answer(call, declared!.result, usable);
+        return answer(request, { ...call, arguments: {} }, result);
       }
       let parsed: JsonObject | undefined;
       try {

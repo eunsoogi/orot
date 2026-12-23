@@ -99,6 +99,9 @@ test.each(affected)(
           result: {
             status: 'nothing_to_act_on',
             reason: nothingToActOnReasons[key as never],
+            usableTools: media.tools
+              .map(item => item.id)
+              .filter(item => item !== id),
           },
         },
       ],

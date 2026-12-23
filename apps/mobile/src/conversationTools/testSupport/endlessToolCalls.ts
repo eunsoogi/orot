@@ -36,17 +36,18 @@ const complete = (text: string): LanguageModelResponse => ({
   toolCalls: [],
 });
 
-/** A staged request names its tools in the prompt; the model picks one there
- * and calls it in the next request. */
-const namesRefusedTool = ({ messages }: LanguageModelRequest) =>
-  messages.some(
-    message =>
-      message.role === 'system' &&
-      /Available reads: ([^.]*)/u
-        .exec(String(message.content))?.[1]
-        ?.split(', ')
-        .includes(refusedTool),
-  );
+/** The tools one request lists. A staged request names them in the prompt; the
+ * model picks one there and calls it in the next request. */
+export const listedTools = ({ messages, tools = [] }: LanguageModelRequest) => {
+  const inventory = messages
+    .map(message =>
+      message.role === 'system'
+        ? /Available reads: ([^.]*)/u.exec(message.content)
+        : null,
+    )
+    .find(Boolean);
+  return inventory ? inventory[1]!.split(', ') : tools.map(({ name }) => name);
+};
 
 /** A synthetic model that calls the refused tool for as long as a request
  * lets it, and answers only when no tool can be called any more. */
@@ -71,7 +72,7 @@ export function endlessToolCaller(
       };
     }
     return complete(
-      namesRefusedTool(request)
+      !request.tools?.length && listedTools(request).includes(refusedTool)
         ? JSON.stringify({ tool: refusedTool })
         : answer(request),
     );
@@ -88,12 +89,34 @@ export function endlessToolCaller(
   };
 }
 
-/** The turn answered in one last request that offers no tool. */
+/** Every request or result that carries the names of the tools that can act
+ * carries exactly these, once. Quotes are escaped once per wire layer. */
+export function expectToolsNamedOnce(
+  sent: readonly unknown[],
+  usable: readonly string[],
+) {
+  const named = sent
+    .map(value =>
+      [
+        ...JSON.stringify(value)
+          .replace(/\\+"/gu, '"')
+          .matchAll(/"usableTools":(\[[^\]]*\])/gu),
+      ].map(([, names]) => JSON.parse(names!)),
+    )
+    .filter(({ length }) => length);
+  expect(named.length).toBeGreaterThan(0);
+  for (const names of named) expect(names).toEqual([usable]);
+}
+
+/** The turn answered in one last request that offers no tool, and its first
+ * refused call named the tools that can act. */
 export function expectOneFinalStep(
   model: ReturnType<typeof endlessToolCaller>,
   calls: number,
+  usable: readonly string[],
 ) {
   expect(model.calls()).toBe(calls);
+  expectToolsNamedOnce(model.requests, usable);
   const last = model.requests.at(-1)!;
   expect(last.toolChoice === 'none' || !last.tools?.length).toBe(true);
 }

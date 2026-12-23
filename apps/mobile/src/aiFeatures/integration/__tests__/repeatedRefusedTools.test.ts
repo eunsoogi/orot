@@ -1,3 +1,4 @@
+import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { MediaToolTurnStep, ToolDefinition } from '@orot/model-runtime';
 import { passiveVisitGeneratedTools } from '../../../agent/visitQuestions/testSupport/passiveVisitGeneratedFixture';
 import {
@@ -9,11 +10,11 @@ import {
   endlessInputs,
   endlessToolCaller,
   expectOneFinalStep,
+  expectToolsNamedOnce,
+  listedTools,
   refusedCall,
   refusedTool,
 } from '../../../conversationTools/testSupport/endlessToolCalls';
-import { appleFoundationModelsProvider } from '../../../providers/apple';
-import { onDeviceContextWindow } from '../../../providers/testSupport/selectedTextProvider';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { limitedConsultedAnswer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { conversationIntentRequests } from '../conversationIntent';
@@ -21,9 +22,8 @@ import { runConversationMediaToolTurn } from '../conversationMediaToolTurn';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createRagConversationService } from '../ragConversationService';
 import { textData } from '../testSupport/conversationToolOfferRequests';
-import { apple } from '../testSupport/featureServiceFixtures';
+import { selectEndlessModel } from '../testSupport/endlessModelSelection';
 import { mediaToolTurnFixture } from '../testSupport/mediaToolTurnFixture';
-import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { selectedPatternServiceFixture } from '../testSupport/selectedPatternServiceFixture';
 
 const mockProtection = jest.fn(async () => true);
@@ -32,64 +32,40 @@ jest.mock('../../../ragConversation/conversationExecutionNative', () =>
     () => mockProtection,
   ),
 );
+const mockRuns: MultiAgentWorkflowOptions<unknown>[] = [];
+jest.mock('@orot/agent-runtime', () => {
+  const runtime = jest.requireActual<typeof import('@orot/agent-runtime')>(
+    '@orot/agent-runtime',
+  );
+  const run: typeof runtime.runMultiAgentWorkflow = (options, invocation) => {
+    mockRuns.push(options as never);
+    return runtime.runMultiAgentWorkflow(options, invocation);
+  };
+  return { ...runtime, runMultiAgentWorkflow: run };
+});
 afterEach(() => jest.restoreAllMocks());
 
 const signal = () => new AbortController().signal;
 const result = (value: unknown, citations: readonly string[] = []) =>
   JSON.stringify({ type: 'result', value, citations });
 type Model = ReturnType<typeof endlessToolCaller>;
-
-/** The app's own on-device provider, or a synthetic cloud provider. */
-function select(where: 'on-device' | 'cloud', model: Model) {
-  const { selected, consent } = publicEvidenceFixture();
-  if (where === 'cloud') {
-    const provider = {
-      ...selected.provider,
-      generate: model.generate,
-      stream: model.stream,
-    };
-    const { modelId } = selected;
-    const window = { contextWindowTokens: 64_000 };
-    const option = { ...selected.option, ...window, modelId };
-    return {
-      consent,
-      selected: { ...selected, provider, option: { ...option, provider } },
-    };
-  }
-  const { provider, modelId } = {
-    ...apple,
-    provider: appleFoundationModelsProvider,
-  };
-  jest
-    .spyOn(provider, 'generate')
-    .mockImplementation(request => model.generate(request));
-  jest
-    .spyOn(provider, 'stream')
-    .mockImplementation(request => model.stream(request));
-  return {
-    consent,
-    selected: {
-      ...selected,
-      provider,
-      modelId,
-      option: { ...apple, ...onDeviceContextWindow },
-      selection: { providerId: provider.id, modelId },
-      recipient: 'on-device',
-      remoteProcessing: false,
-      onDeviceSelectionWitness: {
-        isCurrent: () => true,
-        subscribe: () => () => {},
-      },
-    },
-  };
-}
+/** What the last run listed without the tools that only return a declared
+ * result in that run, whatever its own data made of the shared list. */
+const usable = (model: Model) => {
+  const [longest] = model.requests
+    .map(listedTools)
+    .sort((a, b) => b.length - a.length);
+  const refused = mockRuns.at(-1)!.declaredResultTools!.map(({ id }) => id);
+  expect(refused).toContain(refusedTool);
+  return longest!.filter(id => !refused.includes(id));
+};
 
 function conversation(
   where: 'on-device' | 'cloud',
   model: Model,
   entry?: 'possibilities',
 ) {
-  const { selected, consent } = select(where, model);
+  const { selected, consent } = selectEndlessModel(where, model);
   const send = createRagConversationService({
     consent,
     queryConsent: { authorize: async () => 'denied' },
@@ -119,11 +95,14 @@ test.each(cases)(
     const model = endlessToolCaller(input, () =>
       result({ answerKind: 'conversation', answer: 'Synthetic reply.' }),
     );
-    await expect(conversation(where, model)).resolves.toMatchObject({
+    const outcome = await conversation(where, model);
+    expect(outcome).toMatchObject({
       status: 'answer',
       answer: expect.stringContaining('Synthetic reply.'),
     });
-    expectOneFinalStep(model, calls);
+    // The person is shown none of the names.
+    expect(JSON.stringify(outcome)).not.toContain('usableTools');
+    expectOneFinalStep(model, calls, usable(model));
   },
 );
 
@@ -135,7 +114,7 @@ test.each(cases)(
     );
     const outcome = await conversation(where, model, 'possibilities');
     expect(['insufficient', 'no_evidence']).toContain(outcome.status);
-    expectOneFinalStep(model, calls);
+    expectOneFinalStep(model, calls, usable(model));
   },
 );
 
@@ -153,7 +132,7 @@ test.each(cases)(
     const model = endlessToolCaller(input, () =>
       answer!.replace(/evidence-\d+/gu, 'evidence-1'),
     );
-    const { selected } = select(where, model);
+    const { selected } = selectEndlessModel(where, model);
     await expect(
       runVisitQuestionWorkflow({
         prepared,
@@ -164,7 +143,7 @@ test.each(cases)(
         confirmConsent: async () => true,
       }),
     ).resolves.toMatchObject({ status: 'ready' });
-    expectOneFinalStep(model, calls);
+    expectOneFinalStep(model, calls, usable(model));
   },
 );
 
@@ -185,7 +164,7 @@ test.each(cases)(
         isCurrent: f.isCurrent,
       }),
     ).resolves.toMatchObject({ status: 'ready' });
-    expectOneFinalStep(model, calls);
+    expectOneFinalStep(model, calls, usable(model));
   },
 );
 
@@ -199,6 +178,7 @@ test.each(endlessInputs)(
       toolTurns: true,
     });
     const finals: unknown[] = [];
+    const results: unknown[] = [];
     let index = 0;
     const next = (withoutTools?: true): MediaToolTurnStep => {
       finals.push(withoutTools);
@@ -207,11 +187,19 @@ test.each(endlessInputs)(
       return {
         kind: 'tool_calls',
         calls: [refusedCall(input, index)],
-        continue: async (_results, options) => next(options.withoutTools),
+        continue: async (answered, options) => {
+          results.push(answered);
+          return next(options.withoutTools);
+        },
       };
     };
     const start = jest.fn(async (tools: readonly ToolDefinition[]) => {
-      expect(tools.map(({ name }) => name)).toContain(refusedTool);
+      const refused = media!.declaredResultTools!.map(({ id }) => id);
+      expect(refused).toContain(refusedTool);
+      // The listed tools are the ones that act and the refused ones.
+      expect(tools.map(({ name }) => name).sort()).toEqual(
+        [...media!.tools.map(({ id }) => id), ...refused].sort(),
+      );
       return next();
     });
     await expect(
@@ -225,5 +213,9 @@ test.each(endlessInputs)(
     expect(start).toHaveBeenCalledTimes(1);
     expect(index).toBe(calls);
     expect(finals.filter(Boolean)).toEqual([true]);
+    expectToolsNamedOnce(
+      [results],
+      media!.tools.map(({ id }) => id),
+    );
   },
 );

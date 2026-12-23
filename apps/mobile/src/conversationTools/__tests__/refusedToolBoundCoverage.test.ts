@@ -5,7 +5,7 @@ const recordings =
   'conversationTools/__tests__/repeatedRefusedToolsRecordings.sqlite.test.ts';
 
 /** Where a model that keeps calling refused tools is shown to end in one
- * final step. Questions about an attachment share one tool owner and turn. */
+ * final step, and to be told once which listed tools can act. Questions about an attachment share one tool owner and turn. */
 const bounded: Record<string, string> = {
   'typed Conversation': text,
   'Conversation shortcut': text,
@@ -23,9 +23,9 @@ const bounded: Record<string, string> = {
   'attached health records question': recordings,
 };
 
-test('a voice call is the only feature whose turn has no bound on refused tools yet', () => {
+test('a voice call is the only feature whose turn has no bound on refused tools and names no usable tool yet', () => {
   // The voice service runs a call's tool loop itself; #4432 brings the same
-  // rule to it and then removes this exception.
+  // rules to it and then removes this exception.
   const unbounded = Object.keys(featureToolLists).filter(
     feature => !(feature in bounded),
   );

@@ -5,7 +5,7 @@ import { assertDailyAnalysisContext } from './dailyReportContextBudget';
 import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession } from './dailyLinkSession';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
-import { declaredResultTurn } from '@orot/agent-runtime';
+import { dailyDeclaredAnswers } from './dailyReportDeclaredAnswers';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import { withDailyReadGuidance } from './dailyReportModelPrompt';
@@ -108,7 +108,7 @@ export function bindDailyReportLocalDocumentTool(
         new Set<string>(),
         new Set<number>(),
       ];
-      const declaredResults = declaredResultTurn();
+      const declaredResults = dailyDeclaredAnswers(declared);
       const project = dailyQuoteProject(input.data, signal);
       const spans = [...admitted.values()].flatMap(r => r.span ?? []);
       const quotes = await prepareDailyDocumentQuoteFlow(
@@ -160,12 +160,11 @@ export function bindDailyReportLocalDocumentTool(
           declared,
         );
         if (!accepted) return;
-        const { call, parsed, declared: result } = accepted;
+        const { call, parsed } = accepted;
         ids.add(call.id);
-        if (result) {
-          declaredResults.returned(response.toolCalls[0]!);
+        if (accepted.declared) {
           rounds--;
-          messages = continuation.appendDailyReadResult(messages, call, result);
+          messages = declaredResults.append(messages, accepted.declared, tools);
           continue;
         }
         const fresh = await reproveMatches();

@@ -4,6 +4,7 @@ import {
   other,
   withRecordings,
 } from '../../aiFeatures/integration/testSupport/selectedRecordingSqliteFixture';
+import type { LanguageModelResponse } from '@orot/model-runtime';
 import { conversationToolDeclarations } from '../conversationToolDeclarations';
 import { createSelectedRecordingTranscriptTool } from '../selectedRecordingTranscriptTool';
 import {
@@ -88,6 +89,33 @@ describe('recording review steps use the shared tools', () => {
           expect(answer).toMatch(/outside_consent|nothing_to_act_on/u);
           expect(answer).not.toContain(selectedText);
         }
+      }
+    }));
+
+  it('a refused tool names the transcript read, and the model that calls it next gets it run', () =>
+    withRecordings(async data => {
+      const refusedFirst = (answer: LanguageModelResponse) =>
+        scripted((request, index) => {
+          if (index === 0) return call(conversationToolDeclarations.memory.id);
+          if (index > 1) return answer;
+          const { result } = request.messages.at(-1) as never as {
+            result: { usableTools: string[] };
+          };
+          expect(result.usableTools).toEqual([transcriptRead]);
+          return call(result.usableTools[0]!, 'selected', 'call-2');
+        });
+      const encounter = refusedFirst(candidates('Synthetic'));
+      await expect(
+        extract(data, encounter.provider).result,
+      ).resolves.toHaveLength(1);
+      const model = refusedFirst(recapAnswer('selected revision'));
+      await expect(recap(data, model.provider)).resolves.toMatchObject({
+        status: 'result',
+      });
+      for (const { requests } of [encounter, model]) {
+        expect(requests).toHaveLength(3);
+        expect(toolResult(requests[1]!)).not.toContain(selectedText);
+        expect(toolResult(requests[2]!)).toContain(selectedText);
       }
     }));
 

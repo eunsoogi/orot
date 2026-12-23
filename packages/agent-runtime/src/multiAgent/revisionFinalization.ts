@@ -8,6 +8,7 @@ import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
+import { declaredResultNote } from './declaredResultTools';
 import { nativeToolMessagesForRequest, withNativeTools } from './nativeTools';
 import { canonicalJson, parseJsonOutput, utf8ByteLength } from './protocol';
 import { buildTaskRequest } from './requests';
@@ -161,6 +162,7 @@ export async function prepareRevisionFinalization<TResult>(
     !!context.nativeToolMessages?.length &&
     !groups;
   if (!decisionFits && !readinessOnly) return;
+  const earlier = declaredResultNote(context);
   let decisionRequest = decision;
   if (readinessOnly) {
     const plain = { ...requestControls };
@@ -179,7 +181,7 @@ export async function prepareRevisionFinalization<TResult>(
         ...(scopedMessages ?? options.task.createMessages(input)),
         {
           role: 'system',
-          content: `Allowed scope: ${JSON.stringify(research.allowedScope)}. Available reads: ${original.tools.map((tool) => tool.name).join(', ')}.`,
+          content: `Allowed scope: ${JSON.stringify(research.allowedScope)}. Available reads: ${original.tools.map((tool) => tool.name).join(', ')}.${earlier}`,
         },
       ],
     };
@@ -188,7 +190,7 @@ export async function prepareRevisionFinalization<TResult>(
         decisionRequest,
         original.tools.map((tool) => tool.name),
         (names) =>
-          `Allowed scope: ${JSON.stringify(research.allowedScope)}. Available reads: ${names.join(', ')}.`,
+          `Allowed scope: ${JSON.stringify(research.allowedScope)}. Available reads: ${names.join(', ')}.${earlier}`,
       );
     if (!(await fits(decisionRequest))) return;
   }

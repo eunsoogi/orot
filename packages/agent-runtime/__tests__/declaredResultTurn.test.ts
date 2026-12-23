@@ -1,5 +1,6 @@
 import {
   providerSuccess,
+  type JsonObject,
   type LanguageModelRequest,
   type LanguageModelResponse,
 } from '@orot/model-runtime';
@@ -87,11 +88,29 @@ test('another tool or another input is no repetition, up to the bound', async ()
 
 test('the order of the input fields does not make a new input', () => {
   const turn = declaredResultTurn();
-  turn.returned({ name: 'one', arguments: { a: 1, b: 2 } });
-  turn.returned({ name: 'two', arguments: { a: 1, b: 2 } });
+  const call = (name: string, input: JsonObject) =>
+    turn.answer({ name, arguments: input }, { status: 'outside_consent' }, []);
+  call('one', { a: 1, b: 2 });
+  call('two', { a: 1, b: 2 });
   expect(turn.settled()).toBe(false);
-  turn.returned({ name: 'one', arguments: { b: 2, a: 1 } });
+  call('one', { b: 2, a: 1 });
   expect(turn.settled()).toBe(true);
+});
+
+test.each([
+  ['the names of the tools that can act', ['read', 'save']],
+  ['an empty list when none can act', []],
+])('only the first result of a turn carries %s', (_case, usable) => {
+  const turn = declaredResultTurn();
+  const results = [
+    { status: 'nothing_to_act_on', reason: 'no_answer' },
+    { status: 'outside_consent' },
+  ] as const;
+  expect(
+    results.map((result, index) =>
+      turn.answer({ name: 'one', arguments: { index } }, result, usable),
+    ),
+  ).toEqual([{ ...results[0], usableTools: usable }, results[1]]);
 });
 
 test('a paused turn keeps its count and its final step', async () => {
@@ -128,7 +147,14 @@ test('a paused turn keeps its count and its final step', async () => {
     const awaiting = { ...state, awaitingAuthorization: 'model-2' };
     expect(await preparePrivateOperationContext(resumed, awaiting, 'model-2')).toBe(true);
     expect(resumed.declaredResults?.settled()).toBe(settled);
-    resumed.declaredResults!.returned({ name: 'one', arguments: { any: 'input' } });
+    // The names were given before the pause, so they are not given again.
+    expect(
+      resumed.declaredResults!.answer(
+        { name: 'one', arguments: { any: 'input' } },
+        { status: 'outside_consent' },
+        ['usable'],
+      ),
+    ).toEqual({ status: 'outside_consent' });
     expect(resumed.declaredResults?.settled()).toBe(true);
   }
 });

@@ -46,9 +46,16 @@ enum AppleTranscriptPageProjection {
         return prompt.utf8.elementsEqual(expected.utf8)
     }
 
-    /// A listed tool that ran nothing answers one closed code, never record content.
+    private static let transcriptRead = "local-saved-recording-transcript"
+
+    /// A listed tool that ran nothing answers one closed code, never record content. The first
+    /// one of a page also names the tools that can act, which is the transcript read or none.
     static func isDeclaredResult(_ value: Any?) -> Bool {
-        guard let result = value as? [String: String] else { return false }
+        guard var fields = value as? [String: Any] else { return false }
+        if let usable = fields.removeValue(forKey: "usableTools") {
+            guard let names = usable as? [String], names.isEmpty || names == [transcriptRead] else { return false }
+        }
+        guard let result = fields as? [String: String] else { return false }
         if result == ["status": "outside_consent"] {
             return true
         }
@@ -58,7 +65,7 @@ enum AppleTranscriptPageProjection {
 
     /// Only the transcript read returns excerpts; every other listed tool answers its code.
     static func admits(tool: String, result: Any?) -> Bool {
-        (tool == "local-saved-recording-transcript") != isDeclaredResult(result)
+        (tool == transcriptRead) != isDeclaredResult(result)
     }
 
     /// JSON.stringify supplies both field order and string escaping to the

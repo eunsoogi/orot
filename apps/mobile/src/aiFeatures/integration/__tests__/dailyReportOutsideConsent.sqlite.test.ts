@@ -13,7 +13,10 @@ import {
 } from '../../../conversationTools/testSupport/endlessToolCalls';
 import { run as onDeviceReport } from '../testSupport/dailyReportContinuationCapacityFixture';
 import { createDailyReportService } from '../dailyReportService';
-import { DAILY_REMOTE_READ_CONSENT } from '../dailyReportToolOffer';
+import {
+  DAILY_ON_DEVICE_BASE_READ_CONSENT,
+  DAILY_REMOTE_READ_CONSENT,
+} from '../dailyReportToolOffer';
 import {
   dailyOfferedReads,
   dailyOfferedTools,
@@ -108,7 +111,10 @@ test('reads outside the remote consent return one declared result, read nothing 
     uncovered.map((_name, index) => ({
       role: 'tool',
       toolCallId: `call-${index + 1}`,
-      result: { status: 'outside_consent' },
+      result: {
+        status: 'outside_consent',
+        ...(index === 0 && { usableTools: covered }),
+      },
     })),
   );
   // Nothing parsed the arguments, so they do not travel back.
@@ -124,7 +130,7 @@ describe.each(endlessInputs)(
       const model = endlessToolCaller(input, () => '{"indexes":[0]}');
       const { outcome } = await report([], model.reply);
       expect(outcome).toMatchObject({ status: 'completed' });
-      expectOneFinalStep(model, calls);
+      expectOneFinalStep(model, calls, covered);
     });
 
     test('an on-device report completes in one final step without tools', async () => {
@@ -138,7 +144,7 @@ describe.each(endlessInputs)(
         model.reply,
       );
       expect(outcome).toMatchObject({ status: 'completed' });
-      expectOneFinalStep(model, calls);
+      expectOneFinalStep(model, calls, DAILY_ON_DEVICE_BASE_READ_CONSENT);
     });
   },
 );

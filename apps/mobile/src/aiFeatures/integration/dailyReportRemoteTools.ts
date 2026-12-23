@@ -1,5 +1,5 @@
+import { dailyDeclaredAnswers } from './dailyReportDeclaredAnswers';
 import {
-  declaredResultTurn,
   guardProviderAuthorization,
   type ExecutionConsentPort,
   type OutboundProcessingRequest,
@@ -87,7 +87,7 @@ export function bindDailyReportRemoteTools(input: {
     > {
       const owns = () => !signal.aborted && input.current() && consentCurrent();
       const ids = new Set<string>();
-      const declaredResults = declaredResultTurn();
+      const declaredResults = dailyDeclaredAnswers(declared);
       let messages = initialRequest.messages;
       let rounds = 0;
       while (owns() && rounds++ <= MAX_REMOTE_TOOL_ROUNDS) {
@@ -122,9 +122,12 @@ export function bindDailyReportRemoteTools(input: {
         const { call, parsed } = accepted;
         ids.add(call.id);
         if (accepted.declared) {
-          declaredResults.returned(response.toolCalls[0]!);
           rounds -= 1;
-          messages = appendDailyReadResult(messages, call, accepted.declared);
+          messages = declaredResults.append(
+            messages,
+            accepted.declared,
+            definitions,
+          );
           continue;
         }
         const fresh = await input.reprove(signal);

@@ -70,12 +70,14 @@ enum SelectedEncounterPageWire {
             let excerpts: [String]?
             let status: String?
             let reason: String?
+            let usableTools: [String]?
 
             func object(for tool: String) -> [String: Any]? {
                 var value: [String: Any] = [:]
                 value["excerpts"] = excerpts
                 value["status"] = status
                 value["reason"] = reason
+                value["usableTools"] = usableTools
                 guard AppleTranscriptPageProjection.admits(tool: tool, result: value) else { return nil }
                 return excerpts == nil || value.count == 1 ? value : nil
             }

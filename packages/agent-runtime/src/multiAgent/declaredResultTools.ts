@@ -6,7 +6,12 @@ import { declaredResultTurn } from './declaredResultTurn';
 import type { EvidenceSearchTool } from './evidenceContracts';
 import { executionLimit } from './executionLimits';
 import { rejectNativeToolHandoff } from './nativeToolAdmissionDiagnostic';
-import { appendNativeToolResultMessage, hasToolCallIdentity } from './nativeToolMessages';
+import { usableToolNames } from './scopedToolOffers';
+import {
+  appendNativeToolResultMessage,
+  hasToolCallIdentity,
+  nativeToolMessagesForRequest,
+} from './nativeToolMessages';
 import { canonicalJson, utf8ByteLength } from './protocol';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -51,6 +56,22 @@ export function readsLocallyAtMost(
         !tool.additionalModelCalls,
     ) || options.declaredResultTools?.some((tool) => tool.id === id) === true
   );
+}
+
+/** The declared results of this turn, for a selection request that names its
+ * tools in one sentence and carries no tool messages. Empty before the first. */
+export function declaredResultNote<TResult>(context: RuntimeContext<TResult>): string {
+  const declared = new Set(context.options.declaredResultTools?.map(({ id }) => id));
+  const names = new Map<string, string>();
+  const results: JsonObject[] = [];
+  for (const message of nativeToolMessagesForRequest(context.nativeToolMessages)) {
+    if (message.role === 'assistant')
+      for (const { id, name } of message.toolCalls ?? []) names.set(id, name);
+    if (message.role !== 'tool') continue;
+    const tool = names.get(message.toolCallId);
+    if (tool && declared.has(tool)) results.push({ tool, result: message.result });
+  }
+  return results.length ? ` Results of earlier calls: ${JSON.stringify(results)}.` : '';
 }
 
 /** One model-facing ID has one owner: a read, an action or a declared result. */
@@ -116,9 +137,13 @@ export function answerDeclaredResultTool<TResult>(
   if (!assistant || !AIMessage.isInstance(assistant))
     return rejectNativeToolHandoff(context, 'message_invalid');
   messages.push(assistant);
-  if (!appendNativeToolResultMessage(messages, call.id, { ...tool.result }))
+  const result = (context.declaredResults ??= declaredResultTurn()).answer(
+    call,
+    tool.result,
+    usableToolNames(context, state),
+  );
+  if (!appendNativeToolResultMessage(messages, call.id, result))
     return rejectNativeToolHandoff(context, 'message_invalid');
-  (context.declaredResults ??= declaredResultTurn()).returned(call);
   return {
     modelCalls: state.modelCalls,
     phase: 'revised_response',

@@ -25,7 +25,20 @@ enum AppleTranscriptProjectionTest {
             precondition(AppleTranscriptPageProjection.admits(tool: "local-reviewed-memory", result: code))
             precondition(!AppleTranscriptPageProjection.admits(tool: "local-saved-recording-transcript", result: code))
         }
-        for leak in [["status": "outside_consent", "reason": "page"], ["status": "nothing_to_act_on", "reason": "Foreign text"]] {
+        let transcriptRead = "local-saved-recording-transcript"
+        for usable in [[transcriptRead], []] as [[String]] {
+            let named: [String: Any] = ["status": "outside_consent", "usableTools": usable]
+            precondition(AppleTranscriptPageProjection.admits(tool: "local-reviewed-memory", result: named))
+            precondition(!AppleTranscriptPageProjection.admits(tool: transcriptRead, result: named))
+            precondition(AppleTranscriptPageProjection.matches(prompt: prompt, rows: [raw], source: "recording",
+                                                               results: [["result": named]]))
+        }
+        let leaks: [[String: Any]] = [
+            ["status": "outside_consent", "reason": "page"], ["status": "nothing_to_act_on", "reason": "Foreign text"],
+            ["status": "outside_consent", "usableTools": ["Foreign text"]], ["status": "outside_consent", "usableTools": "page"],
+            ["status": "outside_consent", "usableTools": [transcriptRead, transcriptRead]], ["usableTools": [transcriptRead]],
+        ]
+        for leak in leaks {
             precondition(!AppleTranscriptPageProjection.admits(tool: "local-reviewed-memory", result: leak))
             precondition(!AppleTranscriptPageProjection.matches(prompt: prompt, rows: [raw], source: "recording",
                                                                 results: [["result": leak]]))

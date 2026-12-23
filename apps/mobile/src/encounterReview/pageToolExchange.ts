@@ -19,13 +19,28 @@ function transcriptExcerpts(batch: object) {
   return { excerpts };
 }
 
-/** A tool that ran nothing answers a closed code, never record content. */
-function declaredResult(value: unknown): JsonObject | undefined {
-  const { status, reason, ...rest } = value as Record<string, unknown>;
+/** A tool that ran nothing answers a closed code, never record content. The
+ * first one of a page also names listed tools that can act. */
+function declaredResult(
+  value: object,
+  listed: (name: unknown) => boolean,
+): JsonObject | undefined {
+  const { status, reason, usableTools, ...rest } = value as Record<
+    string,
+    unknown
+  >;
   if (Object.keys(rest).length) return;
-  if (status === 'outside_consent' && reason === undefined) return { status };
+  if (
+    usableTools !== undefined &&
+    !(Array.isArray(usableTools) && usableTools.every(listed))
+  )
+    return;
+  const named: JsonObject =
+    usableTools === undefined ? {} : { usableTools: usableTools as string[] };
+  if (status === 'outside_consent' && reason === undefined)
+    return { status, ...named };
   return status === 'nothing_to_act_on' && typeof reason === 'string'
-    ? { status, reason }
+    ? { status, reason, ...named }
     : undefined;
 }
 
@@ -96,7 +111,9 @@ export function pageToolExchange() {
       const projected =
         pending.name === conversationToolIds.recordingTranscript
           ? transcriptExcerpts(batch)
-          : declaredResult(batch);
+          : declaredResult(batch, name =>
+              first!.tools!.some(tool => tool.name === name),
+            );
       if (!projected) return;
       consumed += 2;
       previous = request.messages.slice(first.messages.length);

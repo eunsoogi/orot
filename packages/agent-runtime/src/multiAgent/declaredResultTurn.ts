@@ -1,4 +1,5 @@
-import type { ToolCall } from '@orot/model-runtime';
+import type { JsonObject, ToolCall } from '@orot/model-runtime';
+import type { DeclaredToolResult } from './declaredResultTools';
 import { canonicalJson } from './protocol';
 
 /**
@@ -16,8 +17,17 @@ export const MAX_DECLARED_RESULTS_PER_TURN = 16;
  * feature uses this same rule. Nothing here is shown to the user.
  */
 export interface DeclaredResultTurn {
-  /** Note one call that got its declared result, with the model's own input. */
-  returned(call: Pick<ToolCall, 'name' | 'arguments'>): void;
+  /**
+   * What the model reads for one call, counted with the model's own input. The
+   * first result of a turn also names the listed tools that can act in this
+   * request, by name only and none when nothing can. The bound is lower than
+   * the longest list, so the names lead a model to a tool that applies.
+   */
+  answer(
+    call: Pick<ToolCall, 'name' | 'arguments'>,
+    result: DeclaredToolResult,
+    usableTools: readonly string[],
+  ): JsonObject;
   /** True when the next request must be the final step without tools. */
   settled(): boolean;
 }
@@ -29,11 +39,13 @@ export function declaredResultTurn(
   const inputs = new Set<string>();
   let { count, settled } = prior;
   return {
-    returned({ name, arguments: input }) {
+    answer({ name, arguments: input }, result, usableTools) {
+      const first = count === 0;
       const key = canonicalJson([name, input]);
       count += 1;
       settled ||= inputs.has(key) || count >= MAX_DECLARED_RESULTS_PER_TURN;
       inputs.add(key);
+      return { ...result, ...(first && { usableTools: [...usableTools] }) };
     },
     settled: () => settled,
   };

@@ -70,7 +70,8 @@ export function exactDailyReadCall(
   | {
       call: LanguageModelResponse['toolCalls'][number];
       parsed: JsonObject;
-      declared?: JsonObject;
+      /** The call as the model sent it, when its tool ran nothing. */
+      declared?: LanguageModelResponse['toolCalls'][number];
     }
   | undefined {
   const call = calls[0];
@@ -87,7 +88,7 @@ export function exactDailyReadCall(
     return {
       call: { ...call, arguments: {} },
       parsed: {},
-      declared: { ...declared },
+      declared: call,
     };
   const parsed = parseDailyReportToolCall(call.name, call.arguments);
   if (!parsed) return;

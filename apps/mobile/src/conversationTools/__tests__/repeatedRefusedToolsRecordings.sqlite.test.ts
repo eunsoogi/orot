@@ -18,6 +18,7 @@ import {
   endlessInputs,
   endlessToolCaller,
   expectOneFinalStep,
+  expectToolsNamedOnce,
   refusedCall,
   refusedTool,
 } from '../testSupport/endlessToolCalls';
@@ -26,6 +27,7 @@ import {
   extract,
   scripted,
   transcript,
+  transcriptRead,
 } from '../testSupport/recordingReviewFixtures';
 import {
   recap,
@@ -72,6 +74,7 @@ test.each(files)(
       });
       expect(made).toBe(calls);
       expect(turn.requests).toHaveLength(calls + 1);
+      expectToolsNamedOnce(turn.requests, []);
       turn.store.dispose();
     }),
 );
@@ -83,7 +86,7 @@ test.each(endlessInputs)(
       const model = endlessToolCaller(input, found);
       const { provider } = scripted(model.reply);
       await expect(extract(data, provider).result).resolves.toMatchObject(plan);
-      expectOneFinalStep(model, calls);
+      expectOneFinalStep(model, calls, [transcriptRead]);
     }),
 );
 
@@ -99,7 +102,7 @@ test.each(endlessInputs)(
       await expect(recap(data, provider)).resolves.toMatchObject({
         status: 'result',
       });
-      expectOneFinalStep(model, calls);
+      expectOneFinalStep(model, calls, [transcriptRead]);
     }),
 );
 
@@ -156,7 +159,7 @@ test.each(endlessInputs)(
       await expect(
         read(encounterPageModel({ ...config, bindPage: () => true })),
       ).resolves.toMatchObject(plan);
-      expectOneFinalStep(model, calls);
+      expectOneFinalStep(model, calls, [transcriptRead]);
       const [first, last] = [model.requests[0]!, model.requests.at(-1)!].map(
         serializeApplePage,
       );
@@ -202,6 +205,10 @@ test.each(endlessInputs)(
       });
       await expect(read(extraction!)).resolves.toMatchObject(plan);
       expect(entries).toHaveLength(calls + 1);
+      expectToolsNamedOnce(
+        entries.map(({ wire }) => wire),
+        [transcriptRead],
+      );
       const [first, last] = [entries[0]!.wire, entries.at(-1)!.wire];
       const { instruction, transcript: spoken, citations, schema } = first;
       const body = { instruction, transcript: spoken, citations, schema };

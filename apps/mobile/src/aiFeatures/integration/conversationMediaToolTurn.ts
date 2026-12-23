@@ -147,8 +147,10 @@ export async function runConversationMediaToolTurn(input: {
     const declared = declaredResultTools.find(({ id }) => id === call.name);
     // The declared result alone: nothing is read, so nothing needs a grant.
     if (declared) {
-      declaredResults.returned(call);
-      return { toolCallId: call.id, result: { ...declared.result } };
+      const result = declaredResults.answer(call, declared.result, [
+        ...byId.keys(),
+      ]);
+      return { toolCallId: call.id, result };
     }
     const tool = byId.get(call.name);
     // A tool the request was not offered never runs, whatever asked for it.

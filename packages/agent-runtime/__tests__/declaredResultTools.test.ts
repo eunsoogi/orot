@@ -93,7 +93,7 @@ test('a call returns the declared result, runs no handler and the model answers'
   expect(requests[1]!.messages.at(-1)).toEqual({
     role: 'tool',
     toolCallId: 'call-1',
-    result: bookmark.result,
+    result: { ...bookmark.result, usableTools: ['synthetic-read', 'synthetic-save'] },
   });
   for (const handler of [search, authorize, execute]) expect(handler).not.toHaveBeenCalled();
   // The call itself asks no model, uses no read budget and commits nothing.
@@ -116,9 +116,36 @@ test('a read outside consent returns its declared result and the run continues',
   expect(requests[1]!.messages.at(-1)).toEqual({
     role: 'tool',
     toolCallId: 'call-1',
-    result: { status: 'outside_consent' },
+    result: { status: 'outside_consent', usableTools: ['synthetic-read', 'synthetic-save'] },
   });
   expect(search).not.toHaveBeenCalled();
+});
+
+test('a listed read that this scope cannot run is not named', async () => {
+  const { options, requests } = setup([callFor(bookmark.id), answer], { actions: [] });
+  const [read] = options.tools;
+  // The publication search cannot follow a time range.
+  const search = {
+    ...read!,
+    id: 'europe-pmc-publication-search',
+    sourceKind: 'external_medical' as const,
+    execution: 'external_read_only' as const,
+  };
+  const execution = {
+    ...options.execution,
+    allowedScope: {
+      sourceKinds: ['personal_record', 'external_medical'] as const,
+      timeRange: {
+        fromInclusive: '2026-01-01T00:00:00.000Z',
+        toExclusive: '2026-01-02T00:00:00.000Z',
+      },
+    },
+  };
+  await runMultiAgentWorkflow({ ...options, execution, tools: [read!, search] });
+  expect(requests[0]!.tools?.map(({ name }) => name)).toContain(search.id);
+  expect(requests[1]!.messages.at(-1)).toMatchObject({
+    result: { usableTools: ['synthetic-read'] },
+  });
 });
 
 test('it works outside the scope that a real save needs', async () => {
@@ -213,6 +240,7 @@ test('a recap chunk continues with the declared result', async () => {
   expect(generate.mock.calls[1]![0].messages.at(-1)).toEqual({
     role: 'tool',
     toolCallId: 'call-1',
-    result: bookmark.result,
+    // The recap has no tool of its own here, so none can act.
+    result: { ...bookmark.result, usableTools: [] },
   });
 });

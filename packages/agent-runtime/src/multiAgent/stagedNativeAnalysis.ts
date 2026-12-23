@@ -16,6 +16,7 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
 import { stagedAnalysisModelDispatch } from './stagedAnalysisModelDispatch';
+import { declaredResultNote } from './declaredResultTools';
 import { canFinishAfterConsultedRead } from './singleConsultedReadFinalization';
 import { consumeNativeToolCall, withNativeTools } from './nativeTools';
 import { canonicalJson } from './protocol';
@@ -132,8 +133,9 @@ export async function runStagedNativeAnalysis<TResult>(
   const preferFinal = options.task.preferBoundedNativeFinalization === true;
   const format = (allowed: readonly string[]) =>
     closedNativeScoutFormat(allowed, canFinalize, preferFinal);
+  const earlier = declaredResultNote(context);
   const inventory = (allowed: readonly string[]) =>
-    `Scope: ${scope}. Available reads: ${allowed.join(', ')}.`;
+    `Scope: ${scope}. Available reads: ${allowed.join(', ')}.${earlier}`;
   const control: LanguageModelRequest = {
     ...base,
     ...(closed ? { responseFormat: format(names) } : {}),
