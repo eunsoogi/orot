@@ -3,7 +3,6 @@ import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
-import { classifyHealthSummaryMemory } from '../../../aiFeatures/integration/classifyHealthSummaryMemory';
 import { conversationVisitQuestionsBookmarkAction } from '../../../aiFeatures/integration/conversationVisitQuestionsBookmarkAction';
 import { createDailyReportService } from '../../../aiFeatures/integration/dailyReportService';
 import {
@@ -54,59 +53,55 @@ const consent = {
 } as unknown as ExecutionConsentPort;
 
 describe('on-device app-data paths with a declared but unlisted provider', () => {
-  it('Health Summary memory classification neither confirms nor dispatches', async () => {
-    const provider = testOnDeviceProvider();
-    const generate = jest.spyOn(provider, 'generate');
-    const confirm = jest.fn(async () => false);
-    const run = (selected: Selected) =>
-      classifyHealthSummaryMemory({
-        question: 'Keep the sleep part of that summary.',
-        selected,
-        current: () => true,
-        confirm,
-        signal: new AbortController().signal,
-        consent,
-      });
-    await expect(run(onDeviceSelection(provider))).resolves.toBeUndefined();
-    expect(confirm).not.toHaveBeenCalled();
-    expect(generate).not.toHaveBeenCalled();
-    await run(onDeviceSelection(appleFoundationModelsProvider));
-    expect(confirm).toHaveBeenCalledTimes(1);
-  });
-
-  it('remembering a Health Summary section reads and selects nothing', async () => {
-    const loadData = jest.fn();
-    const select = jest.fn();
-    const run = (providerId: string) =>
-      rememberHealthSummarySection({
-        observer: {
-          inputOrigin: 'composer',
-          retentionRequestId: 'synthetic-request',
-          retentionSession: { id: 'lease', version: 1 },
-          reportBookmark: {
-            lease: { id: 'lease', version: 1 },
-            section: {
-              current: () => false,
-              signal: new AbortController().signal,
+  // The app holds and proves the summary, so keeping one part of it needs no
+  // listed provider either.
+  it.each([testOnDeviceProvider().id, APPLE_PROVIDER_ID])(
+    'keeping one part of a Health Summary follows the current owner on %s',
+    async providerId => {
+      const loadData = jest.fn();
+      const provider = {
+        ...appleFoundationModelsProvider,
+        id: providerId,
+        generate: jest.fn(),
+      };
+      const confirmProtected = jest.fn(async () => false);
+      const run = (owned: boolean) => {
+        const model = {
+          providerId,
+          modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
+        };
+        return rememberHealthSummarySection({
+          observer: {
+            inputOrigin: 'composer',
+            retentionRequestId: 'synthetic-request',
+            retentionSession: { id: 'lease', version: 1 },
+            reportBookmark: {
+              lease: { id: 'lease', version: 1 },
+              section: {
+                current: () => true,
+                signal: new AbortController().signal,
+                confirmProtected,
+              },
             },
-          },
-          expectedConversationModel: {
-            providerId,
-            modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
-          },
-        } as never,
-        question: 'Remember the sleep part.',
-        protectedRequest: false,
-        signal: new AbortController().signal,
-        loadData,
-        select,
-        consent,
-      });
-    await expect(run(testOnDeviceProvider().id)).resolves.toBeUndefined();
-    await expect(run(APPLE_PROVIDER_ID)).resolves.toBe('ordinary');
-    expect(loadData).not.toHaveBeenCalled();
-    expect(select).not.toHaveBeenCalled();
-  });
+            expectedConversationModel: model,
+            templateProposalOwner: { ...model, current: () => owned },
+          } as never,
+          question: 'Remember the sleep part.',
+          protectedRequest: false,
+          signal: new AbortController().signal,
+          loadData,
+          select: async () => onDeviceSelection(provider),
+          consent,
+        });
+      };
+      await expect(run(false)).resolves.toBeUndefined();
+      expect(confirmProtected).not.toHaveBeenCalled();
+      await expect(run(true)).resolves.toBe('ordinary');
+      expect(confirmProtected).toHaveBeenCalledTimes(1);
+      expect(provider.generate).not.toHaveBeenCalled();
+      expect(loadData).not.toHaveBeenCalled();
+    },
+  );
 
   // The app stores and proves the original, so its bookmark needs no listed
   // provider. The selected model must still be its current owner.
