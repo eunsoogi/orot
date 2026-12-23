@@ -1,14 +1,5 @@
-import {
-  MEAL_LIMITS,
-  newMealFromPhotos,
-  type MealMenuItem,
-} from '@orot/domain';
-import {
-  insertMeal,
-  runMigrations,
-  type SqlDatabase,
-  type StoredMeal,
-} from '@orot/storage';
+import { newMealFromPhotos, type MealMenuItem } from '@orot/domain';
+import { insertMeal, runMigrations, type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import type { InferenceConsentReceipts } from '../../agent/execution/rememberedInferenceConsent';
 import type {
@@ -96,30 +87,7 @@ export async function lookupFixture() {
     receipts,
     digest: sha256,
   });
-  const saved = createMealMenuRecognitionStore(async () => database);
-  // SQLite keeps at most five photos of a meal today. Recognition has no such limit, so
-  // the photos beyond it exist only in what this store reads, not in the database.
-  const beyond = new Map<string, StoredMeal['photos']>();
-  const store: typeof saved = {
-    ...saved,
-    async readMeal(id) {
-      const stored = await saved.readMeal(id);
-      return (
-        stored && {
-          ...stored,
-          photos: [...stored.photos, ...(beyond.get(id) ?? [])],
-        }
-      );
-    },
-    complete(id, names, now, input) {
-      const extra = new Set(beyond.get(id)?.map(photo => photo.id));
-      const source = input?.source && {
-        ...input.source,
-        photos: input.source.photos.filter(photo => !extra.has(photo.id)),
-      };
-      return saved.complete(id, names, now, input && { ...input, source });
-    },
-  };
+  const store = createMealMenuRecognitionStore(async () => database);
   const setting = createMealMenuAutoAnalysisStore(database);
   const photoSource = {
     cleanPhotos: jest.fn(async (ids: readonly string[]) =>
@@ -137,14 +105,12 @@ export async function lookupFixture() {
       mealId: id,
       order,
     }));
-    const stored = photos.slice(0, MEAL_LIMITS.photosPerMeal);
-    beyond.set(id, photos.slice(stored.length));
     const meal = {
-      ...newMealFromPhotos(id, stored, lookupNow),
+      ...newMealFromPhotos(id, photos, lookupNow),
       partySize: 3,
       menuItems: options.menu ?? [],
     };
-    await insertMeal(database, meal, stored);
+    await insertMeal(database, meal, photos);
     return { meal, photos };
   }
   return {
