@@ -16,9 +16,9 @@ The `iOS app compile` check from `ios-compile.yml` compiles the `OrotMobile` tar
 
 ONNX SwiftPM archives hit in every run. The cold pnpm cache cost little; Xcode compilation dominates and has no cross-run cache, so CocoaPods targets and the app are rebuilt on every selected run and a Swift error in the app is reported only after the Pods compile. With Release optimization the warm successful job missed the 15-minute target. The check keeps Release compilation conditions but compiles without the optimizer, whole-module Swift or dSYM generation, and its warm successful job took 11m42s. Optimizer-only failures remain outside this check. The Ubuntu selection and aggregate jobs take seconds; a pull request without native inputs allocates no Mac, as probe run [49432599234](https://github.com/eunsoogi/orot/actions/runs/49432599234) showed with the compile job skipped. Queue time before each job is not included.
 
-### Mac selection from what the build reads (#4467)
+### Mac selection with a reviewed exclusion list (#4467)
 
-The selector used to treat all of `scripts/ci/`, `.github/actions/` and `apps/mobile/ios/` as compile inputs. It now follows the tools that the compile job reaches and leaves out sources that the Xcode project assigns to one test target only. The rules are in [code-quality.md](code-quality.md).
+The selector used to treat all of `scripts/ci/`, `.github/actions/` and `apps/mobile/ios/` as compile inputs. It still does, with two exceptions: four reviewed entries under `scripts/ci/` that no compile or host tool uses, and sources that the Xcode project assigns to one test target only. A file nobody has judged always selects the Mac. The rules are in [code-quality.md](code-quality.md).
 
 Before, measured on 600 workflow runs from 2026-12-22T17:22Z to 2026-12-23T04:52Z. Queue time ends when a runner is assigned and excludes the jobs that never got one.
 
@@ -38,12 +38,16 @@ After, by replaying the 56 recorded pull request runs (56 distinct commits) with
 | --- | ---: | ---: |
 | iOS compile, runs | 56 | 40 |
 | iOS compile, jobs including reruns | 76 | 49 |
-| Swift host regressions, runs | 54 | 36 |
-| Swift host regressions, jobs including reruns | 74 | 45 |
+| Swift host regressions, runs | 54 | 45 |
+| Swift host regressions, jobs including reruns | 74 | 61 |
 
-One commit was stacked on another pull request and is counted with the paths its own run compared. Compared with `main` instead, it also selects the host, which gives 37 runs and 46 jobs.
+One commit was stacked on another pull request and is counted with the paths its own run compared. Compared with `main` instead, it still selects the compile, which gives 41 runs and 50 jobs. The host counts do not change.
 
-The 27 dropped compile jobs come from 16 commits. In 13 of the 27 the change selected only review lists or policy tests that the compile job never loads, in 8 only sources of one test target, and in 6 both. A separate check with `plutil` found none of the dropped iOS paths in the app target, and no replayed commit lost its compile while an app input had changed. No recorded run gained a compile, and no replayed tree had a tool reference that could not be followed.
+The host keeps every test-target source as an input. Its runner names the `OrotUITests` folder, so a rule that treats a source as read when its name or folder appears in a host test excludes only `OrotIntegrationTests`. That would save one more run (5 jobs). Matching names alone would reach 47 jobs, but it would miss a later host test that lists the folder.
+
+The 27 dropped compile jobs come from 16 commits. In 13 of the 27 the change selected only entries on the exclusion list, in 8 only sources of one test target, and in 6 both. A separate check with `plutil` found none of the dropped iOS paths in the app target, and no replayed commit lost its compile while an app input had changed. No recorded run gained a compile.
+
+Among 50 consecutive `main` commits up to `8cd541b8b`, 4 of the 49 adjacent pairs can newly reuse the earlier compile: `8a5e8fcd3`, `eaa175d1e`, `33ecaba62` and `0e7047493`. Their only compile inputs under the old rule were `reviewed-screen-observers.mjs` or `mobile-direct-reader-inventory.mjs`. No pair lost a reuse.
 
 The dropped compile jobs had used 81 Mac minutes across the 12 that were assigned a runner, with a queue median of 19.7 minutes and p90 of 33.5. The times after the change are not measured yet. A commit that no longer selects a compile should finish close to the 14.4 minute median above. That is an estimate, because those commits also differ in other ways, and it does not cover the shorter queue that the remaining jobs may see. Compare at least 40 later pull request commits before claiming a speedup.
 
