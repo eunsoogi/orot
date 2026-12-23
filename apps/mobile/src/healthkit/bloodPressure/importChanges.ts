@@ -174,7 +174,7 @@ export async function applyBloodPressureChanges(
         return deleted;
       },
       undefined,
-      recovery?.active ? () => recovery.assertOwner() : undefined,
+      recovery?.requireCommitOwner,
       undefined,
       records?.identity,
     ),

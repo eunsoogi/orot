@@ -19,6 +19,7 @@ import { AvatarArtwork } from '../assistantAppearance/AvatarArtwork';
 import { defaultAssistantName } from '../assistantAppearance/appearance';
 import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
 import { SettingsListRowFrame } from './SettingsListRowFrame';
+import { openLocalDataClear } from '../localDataClear/localDataClearSession';
 
 interface SettingsRouteProps {
   readonly selectedProvider: string;
@@ -35,6 +36,8 @@ interface SettingsRouteProps {
   readonly onOpenDataSources?: () => void;
   /** Opens the read-only AI tool catalog; hidden where a caller has no such destination. */
   readonly onOpenAiTools?: () => void;
+  /** Opens the deletion of all data; hidden where a caller has no such destination. */
+  readonly onOpenDeleteData?: () => void;
 }
 
 /** The root list only navigates; persisted controls mount on their own screens. */
@@ -49,6 +52,7 @@ export function SettingsRoute({
   onOpenMemory,
   onOpenDataSources,
   onOpenAiTools,
+  onOpenDeleteData,
 }: SettingsRouteProps) {
   useNavigationLeaveStateRegistration({
     canLeave: true,
@@ -160,6 +164,21 @@ export function SettingsRoute({
                 />
               ) : null}
             </View>
+            {onOpenDeleteData ? (
+              <View style={styles.list} testID="settings-delete-data-group">
+                <SettingsRouteRow
+                  symbol="trash.fill"
+                  tone="pink"
+                  title={t('deleteAllData.title')}
+                  onPress={() => {
+                    openLocalDataClear();
+                    onOpenDeleteData();
+                  }}
+                  testID="settings-open-delete-data"
+                  last
+                />
+              </View>
+            ) : null}
             <View style={styles.list} testID="settings-version-group">
               <SettingsRouteAppInfo version={version} />
               {processDiagnosticWitnessEnabled() ? (

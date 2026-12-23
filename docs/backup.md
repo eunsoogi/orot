@@ -90,6 +90,10 @@ When stored records cannot be opened, the stored-records screen can say on which
 
 The date is for display only. It never decides startup, database creation, key handling, restore availability, or Start fresh, and a failure to read, write, or remove it changes nothing else.
 
+## Deleting all data on this iPhone
+
+**설정 > 모든 데이터 지우기** leaves the iCloud backups in place, and restoring one brings the deleted records back. It removes the restore and staging folders, `PreservedBeforeRestore`, and the file list in the ledger, and it is refused while a backup or a restore runs. With automatic backup on, later backups follow the usual retention, so backups from before the deletion expire like any others.
+
 ## Restore
 
 **First run.** Before the app creates an empty database, it checks the database file. Only when there is no file and no sign that one existed on this iPhone (no stored key and no `ready` marker, or the first-run marker is still `pending`) does it look for this account's backups. No backup, no iCloud account, or a restricted account starts fresh without asking. A failed lookup offers **다시 확인** first and **새로 시작** after one confirmation. When a backup is found, the app shows the newest one with its device name, time, and size and offers **이 백업으로 복원** or **복원하지 않고 새로 시작**.

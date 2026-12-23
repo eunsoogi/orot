@@ -339,6 +339,8 @@
 		3271A0000000000000000004 /* MedicalDocumentFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */; };
 		5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001002 /* MealPhotoStampStore.swift */; };
 		5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E010000000000001002 /* ProtectedExportFolder.swift */; };
+		5A7E5E0200000000004474A2 /* RecordingModule+LocalDataFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E0300000000004474A2 /* RecordingModule+LocalDataFiles.swift */; };
+		5A7E5E0200000000004474A1 /* LocalDataFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E0300000000004474A1 /* LocalDataFiles.swift */; };
 		5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E020000000000001002 /* ProtectedExportShare.swift */; };
 		7D9C3958957B49AF9B690150 /* ConversationMaterialGrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9C3958957B49AF9B690250 /* ConversationMaterialGrant.swift */; };
 		7D9C3958957B49AF9B690151 /* ConversationMaterialShareModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9C3958957B49AF9B690251 /* ConversationMaterialShareModule.swift */; };
@@ -1026,6 +1028,8 @@
 		3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentFileStoreTests.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001002 /* MealPhotoStampStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStampStore.swift; path = OrotMobile/MealPhotoStampStore.swift; sourceTree = "<group>"; };
 		5A7E5E010000000000001002 /* ProtectedExportFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportFolder.swift; path = OrotMobile/ProtectedExportFolder.swift; sourceTree = "<group>"; };
+		5A7E5E0300000000004474A2 /* RecordingModule+LocalDataFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecordingModule+LocalDataFiles.swift"; path = "OrotMobile/RecordingModule+LocalDataFiles.swift"; sourceTree = "<group>"; };
+		5A7E5E0300000000004474A1 /* LocalDataFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalDataFiles.swift; path = OrotMobile/LocalDataFiles.swift; sourceTree = "<group>"; };
 		5A7E5E020000000000001002 /* ProtectedExportShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportShare.swift; path = OrotMobile/ProtectedExportShare.swift; sourceTree = "<group>"; };
 		7D9C3958957B49AF9B690250 /* ConversationMaterialGrant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationMaterialGrant.swift; path = OrotMobile/ConversationMaterialGrant.swift; sourceTree = "<group>"; };
 		7D9C3958957B49AF9B690251 /* ConversationMaterialShareModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationMaterialShareModule.swift; path = OrotMobile/ConversationMaterialShareModule.swift; sourceTree = "<group>"; };
@@ -1548,6 +1552,8 @@
 				3271A0000000000000001002 /* StagedProtectedFiles.swift */,
 				5A7E57A00000000000001002 /* MealPhotoStampStore.swift */,
 				5A7E5E010000000000001002 /* ProtectedExportFolder.swift */,
+				5A7E5E0300000000004474A2 /* RecordingModule+LocalDataFiles.swift */,
+				5A7E5E0300000000004474A1 /* LocalDataFiles.swift */,
 				5A7E5E020000000000001002 /* ProtectedExportShare.swift */,
 				7D9C3958957B49AF9B690250 /* ConversationMaterialGrant.swift */,
 				7D9C3958957B49AF9B690251 /* ConversationMaterialShareModule.swift */,
@@ -2625,6 +2631,8 @@
 				3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */,
 				5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */,
 				5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */,
+				5A7E5E0200000000004474A2 /* RecordingModule+LocalDataFiles.swift in Sources */,
+				5A7E5E0200000000004474A1 /* LocalDataFiles.swift in Sources */,
 				5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */,
 				7D9C3958957B49AF9B690150 /* ConversationMaterialGrant.swift in Sources */,
 				7D9C3958957B49AF9B690151 /* ConversationMaterialShareModule.swift in Sources */,

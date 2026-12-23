@@ -1,6 +1,7 @@
 import {
   ACCESSIBLE,
   getGenericPassword,
+  resetGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
 
@@ -57,5 +58,15 @@ export function claimDailyReminderPrompt(
     () => undefined,
     () => undefined,
   );
+  return attempt;
+}
+
+/** Removes both receipts after every record is deleted: they hold a report date. */
+export function forgetDailyReminderPromptReceipt() {
+  const attempt = writer.then(async () => {
+    await resetGenericPassword({ service });
+    await resetGenericPassword({ service: reportService });
+  });
+  writer = attempt.catch(() => undefined);
   return attempt;
 }
