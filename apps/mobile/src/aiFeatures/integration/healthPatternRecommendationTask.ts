@@ -114,6 +114,7 @@ export function patternRecommendationTask(summary: ReadySummary):
       taskType: 'health_pattern_recommendation',
       taskVersion: '3',
       providerDefaultReportOutput: true,
+      nativeEvidenceProgress: 'until_unchanged',
       systemPrompt:
         'Suggest up to six question plans by combining available observation metrics, alignment and grouping. Prefer diverse topics. For comparisons, compose a questionAst with comparison and outcome in either order, then difference or similarity. Omit questionAst for observed_nights, a recorded sleep average only. The app fills in the exact metrics, time and grouping. No other prose, names, numerical findings, clinical advice, diagnosis or causal claims. Offered tools read only the selected period; a read never makes an unavailable plan available. Empty plans is valid if none apply.',
       resultSchema: {

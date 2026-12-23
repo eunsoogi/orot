@@ -1,101 +1,18 @@
-import {
-  InMemoryFakeLanguageModelProvider,
-  type LanguageModelRequest,
-  type LanguageModelResponse,
+import type {
+  LanguageModelRequest,
+  LanguageModelResponse,
 } from '@orot/model-runtime';
-import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
-import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
-import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
-import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
-import { prepareDailyReportFacts } from '../dailyReportPreparedFacts';
-import { prepareDailyReportGraphFacts } from '../dailyReportGraphFacts';
-import { bindDailyReportTaskTools } from '../dailyReportTaskTools';
-import { runDailyReportTask } from '../dailyReportTaskRun';
-import { dailyReportAtomicSaveConsent } from '../testSupport/dailyReportAtomicSaveConsent';
-import {
-  prepareReportDatabase,
-  reportRequest,
-  selectedReportProvider,
-} from '../testSupport/dailyReportFailureStageFixtures';
-import { dailySymptomReadFixture } from '../testSupport/dailySymptomReadFixture';
-import { createDailyReportSnapshotRefresh } from '../dailyReportSnapshotRefresh';
+import { dailyReportTaskToolsFixture } from '../testSupport/dailyReportTaskToolsFixture';
 
 test.each(['current', 'revoked'] as const)(
   'shared Daily graph checks same-day reads and exact remote grant (%s)',
   async mode => {
     const connection = openSqliteTestDatabase(':memory:');
     try {
-      await prepareReportDatabase(connection.database);
-      await createRecordRepository(connection.database).put(
-        'symptom_entry',
-        dailySymptomReadFixture,
-      );
-      const calendar = createDailyReportCalendarWindow({
-        localDate: '2035-01-01',
-        timeZone: 'UTC',
-        requestedAt: '2035-01-01T12:00:00Z',
-      });
-      if (calendar.status !== 'ready') throw new Error('Missing synthetic day');
-      const { context: day } = calendar;
-      const snapshot = await readDailyReportSnapshot(
-        connection.database,
-        day,
-        {},
-      );
-      const provider = new InMemoryFakeLanguageModelProvider({
-        capabilities: { streaming: false, toolCalling: true },
-      });
-      const selected = selectedReportProvider(provider, true);
-      const data = createLocalEvidenceData(connection.database);
-      const request = reportRequest();
-      const { auth, live, switchSelection } = dailyReportAtomicSaveConsent(
-        false,
-        true,
-      );
-      const consent = { authorize: auth, ...live };
-      const input = {
-        data,
-        storage: createDailyReportStorage(connection.database),
-        consent,
-        now: () => '2035-01-01T12:00:00Z',
-        createRunId: () => 'daily-common-tool-test',
-        deadlineContext: { stage: 'workflow' as const, timedOut: false },
-      };
-      const prepared = await prepareDailyReportFacts(
-        { input, request, calendar, external: undefined },
-        snapshot,
-        selected,
-      );
-      const refresh = createDailyReportSnapshotRefresh(
-        connection.database,
-        snapshot,
-        day,
-        {},
-      );
-      const graph = prepareDailyReportGraphFacts({
-        snapshot,
-        prepared,
-        facts: prepared.providerFacts,
-        selected,
-        current: () => true,
-        reproveAdmittedSources: refresh,
-      });
-      if (!graph) throw new Error('Missing checked graph seed');
-      const ordinals = new Map(graph.indexes.map((from, to) => [from, to]));
-      const tools = bindDailyReportTaskTools({
-        selected,
-        snapshot,
-        factSourceIndexes: prepared.factSourceIndexes,
-        ordinals,
-        day,
-        data,
-        current: () => true,
-        reprove: refresh,
-        seed: graph.evidence,
-      });
+      const { provider, tools, graph, request, auth, switchSelection, run } =
+        await dailyReportTaskToolsFixture(connection.database);
       expect(tools.map(tool => tool.id)).toEqual([
         appDataReads.health,
         appDataReads.personal,
@@ -153,21 +70,7 @@ test.each(['current', 'revoked'] as const)(
           return originalSearch(searchRequest);
         },
       );
-      const pending = runDailyReportTask({
-        selected,
-        runId: input.createRunId(),
-        signal: request.signal,
-        reportContext: {
-          localDate: '2035-01-01',
-          timeZone: 'UTC',
-          generationCutoff: day.generationCutoff,
-        },
-        current: () => true,
-        evidence: graph.evidence,
-        allowAnalysis: () => true,
-        tools: [{ ...tools[0]!, search: held }, ...tools.slice(1)],
-        consent,
-      });
+      const pending = run([{ ...tools[0]!, search: held }, ...tools.slice(1)]);
       if (mode === 'revoked') {
         const readSignal = await Promise.race([
           entered,

@@ -1,6 +1,5 @@
 import { serializedReferenceKey, validateEvidenceBatch } from './evidence';
 import type { EvidenceBatch } from './contracts';
-import { searchToolStatus } from './coveragePolicy';
 import { executionLimit } from './executionLimits';
 import { AIMessage, ToolMessage } from '@langchain/core/messages';
 import { toLangChainMessages, toNativeMessages } from '../langchain/messages';
@@ -67,11 +66,7 @@ function checkedNativeHistory<T>(
         : row,
     );
     const batch: EvidenceBatch = { items, coverage, conflicts: p[3] };
-    if (
-      validateEvidenceBatch(batch, scope, state.budget) ||
-      searchToolStatus(batch) !== 'completed'
-    )
-      return;
+    if (validateEvidenceBatch(batch, scope, state.budget)) return;
     if (entry === last) lastToolId = tool.id;
   }
   return { seen: new Set(entries), last, lastToolId };

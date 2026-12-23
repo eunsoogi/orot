@@ -27,6 +27,7 @@ import {
   periodCoverage,
   withinAllowedPeriod,
 } from './healthContextBoundedPeriod';
+import { withRepeatedPeriods } from './repeatedPeriodFindings';
 import { deviceTimeZone } from '../i18n/civilTime';
 
 /** Model-selected period aggregation is separate from ranked raw-record drilldown. Nothing is preloaded before a tool call. */
@@ -41,7 +42,7 @@ export function createHealthContextTool(
 ): EvidenceSearchTool {
   const parse = (value: unknown) =>
     parseHealthContextToolInput(value, feature === 'rag', heartRateCategories);
-  return {
+  return withRepeatedPeriods({
     ...healthContextToolDefinition(feature, heartRateCategories),
     parseInput: parse,
     async search(request) {
@@ -195,5 +196,5 @@ export function createHealthContextTool(
       providerDiagnostic(feature, 'data', 'context_selected');
       return batch();
     },
-  };
+  });
 }

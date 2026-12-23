@@ -121,7 +121,11 @@ test.each(['disease', 'disease-apple', 'disease-apple-assets-lost'] as const)(
       // phase. Only the SDK's transport result and local records are synthetic.
       const apple = new AppleFoundationModelsProvider({
         getAvailability: async () => ({ status: 'available' }),
-        async generate(request) {
+        async generate() {
+          throw new Error('Unexpected unwatched disease reply');
+        },
+        // A report reply is watched, so it arrives through the stream.
+        async *stream(request) {
           const index = requests.push(request) - 1;
           serializeAppleRequest(request);
           if (mode === 'disease-apple-assets-lost' && index === 2)
@@ -129,10 +133,10 @@ test.each(['disease', 'disease-apple', 'disease-apple-assets-lost'] as const)(
               code: 'APPLE_MODEL_UNAVAILABLE',
               userInfo: { status: 'unavailable' },
             });
-          return modelResponseFixture(outputs[index] ?? '');
-        },
-        async *stream() {
-          throw new Error('Unexpected disease stream');
+          yield {
+            type: 'completed',
+            response: modelResponseFixture(outputs[index] ?? ''),
+          };
         },
         cancel() {},
       });
@@ -158,6 +162,7 @@ test.each(['disease', 'disease-apple', 'disease-apple-assets-lost'] as const)(
         ['prepareResponder', 'invokeResponder'],
         'orot-native',
         3,
+        isApple ? route.stream : route.model,
       );
       if (mode === 'disease-apple-assets-lost') {
         expect(outcome).toMatchObject({

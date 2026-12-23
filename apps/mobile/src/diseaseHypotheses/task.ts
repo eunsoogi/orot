@@ -40,6 +40,7 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
   {
     taskType: 'disease_hypothesis_review',
     taskVersion: '1',
+    nativeEvidenceProgress: 'until_unchanged',
     allowRankedLocalEvidence: true,
     allowBoundedExternalEvidence: true,
     // createMessages already emits every admitted fact and exact citation ID.

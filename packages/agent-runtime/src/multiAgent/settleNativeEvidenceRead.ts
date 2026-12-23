@@ -22,6 +22,7 @@ import { combineCheckedEvidencePages } from './checkedEvidencePages';
 import { searchToolStatus } from './coveragePolicy';
 import { executionLimit } from './executionLimits';
 import { exceedsEvidenceCapacity } from './evidenceCapacity';
+import { advancesNativeEvidence, nativeReadObservation } from './nativeReadProgress';
 
 export const unchangedNativeReadResult = {
   status: 'unchanged',
@@ -110,23 +111,20 @@ export async function settleNativeEvidenceRead<TResult>(
     if (!live() || !fresh) return complete();
   }
   if (!live()) return complete();
-  // Query text and provider call IDs do not prove progress. A new source,
-  // covered range, page cursor, or gap remains distinct even for identical input.
-  const observation =
-    context.options.task.nativeEvidenceProgress && toolStatus === 'completed'
-      ? canonicalJson([
-          tool.id,
-          next.map(serializedReferenceKey).sort(),
-          batch.coverage,
-          batch.conflicts,
-          ...(batch.readMetadata !== undefined ? [batch.readMetadata] : []),
-        ])
-      : undefined;
+  // A failed or refused read is observed as well, so repeating it cannot continue the run.
+  const observation = context.options.task.nativeEvidenceProgress
+    ? nativeReadObservation(tool.id, batch)
+    : undefined;
   const unchanged =
     !!observation &&
-    (context.checkedNativeObservations?.has(observation) ??
-      observation === context.lastCheckedNativeObservation) &&
-    combined.items.length === current.items.length;
+    !advancesNativeEvidence({
+      observation,
+      batch,
+      known: current.items,
+      seen:
+        context.checkedNativeObservations ??
+        (context.lastCheckedNativeObservation ? [context.lastCheckedNativeObservation] : []),
+    });
   if (!continuation) {
     const callId = context.pendingNativeToolCallId;
     const result = unchanged

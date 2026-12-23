@@ -147,7 +147,14 @@ export async function invokePreparedEvidenceSearch<TResult>(
         return { status: 'consent_required' };
       // Optional undefined fields are absent in JSON. Retain insertion order for
       // existing range/reference comparisons and checkpoint restoration after validation.
-      searchedBatch = JSON.parse(JSON.stringify(outcome)) as EvidenceBatch;
+      searchedBatch = JSON.parse(
+        JSON.stringify(outcome, (key, value) =>
+          // Only a task that stops on progress reads this marker.
+          key === 'noNewFindings' && !context.options.task.nativeEvidenceProgress
+            ? undefined
+            : value,
+        ),
+      ) as EvidenceBatch;
       return searchedBatch;
     },
   };

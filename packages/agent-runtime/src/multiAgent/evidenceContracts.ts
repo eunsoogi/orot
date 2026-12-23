@@ -55,6 +55,13 @@ export interface EvidenceCoverage {
    * so the failure is not hidden.
    */
   readonly unavailable?: true;
+  /**
+   * The reader compared this result with its earlier reads in the same run and found
+   * nothing new, although the item is a new receipt. Examples are the same statistics
+   * for another period and a web search that returned only known links. App-owned
+   * reports use it to decide whether another read moves the report forward.
+   */
+  readonly noNewFindings?: true;
 }
 
 export interface EvidenceBatch {

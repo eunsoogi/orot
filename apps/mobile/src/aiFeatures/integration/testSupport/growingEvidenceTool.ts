@@ -9,17 +9,26 @@ import type { JsonObject, LanguageModelResponse } from '@orot/model-runtime';
 
 export const growingToolId = 'local-personal-records';
 
+export type SyntheticReadOptions = {
+  admit?(item: EvidenceItem): EvidenceItem | undefined;
+  sourceKind?: EvidenceSourceKind;
+};
+
+/** The synthetic reads of one run: as a tool, or as single batches. */
+export type SyntheticReads = (options?: SyntheticReadOptions) => {
+  readonly tool: EvidenceSearchTool;
+  next(request?: EvidenceSearchRequest): EvidenceBatch;
+  reads(): number;
+};
+
 /** One new synthetic record per read, then the same last record again. */
 export function growingEvidence(
   distinct: number,
   {
     admit = item => item,
     sourceKind = 'personal_record',
-  }: {
-    admit?(item: EvidenceItem): EvidenceItem | undefined;
-    sourceKind?: EvidenceSourceKind;
-  } = {},
-) {
+  }: SyntheticReadOptions = {},
+): ReturnType<SyntheticReads> {
   const admitted = new Map<string, EvidenceItem>();
   let reads = 0;
   const next = (request?: EvidenceSearchRequest): EvidenceBatch => {
@@ -57,7 +66,18 @@ export function growingEvidence(
       conflicts: [],
     };
   };
-  const tool: EvidenceSearchTool = {
+  return {
+    tool: syntheticReadTool(sourceKind, next),
+    next,
+    reads: () => reads,
+  };
+}
+
+export function syntheticReadTool(
+  sourceKind: EvidenceSourceKind,
+  next: (request?: EvidenceSearchRequest) => EvidenceBatch,
+): EvidenceSearchTool {
+  return {
     id: growingToolId,
     description: 'Read one more synthetic record.',
     sourceKind,
@@ -74,7 +94,6 @@ export function growingEvidence(
     parseInput: value => value as JsonObject,
     search: async request => next(request),
   };
-  return { tool, next, reads: () => reads };
 }
 
 export const growingRead = (call: number): LanguageModelResponse => ({

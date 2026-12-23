@@ -41,7 +41,13 @@ export function observeConversationGraph() {
     model,
     stream,
     steps,
-    expectRoute(nodes: string[], adapter: string, calls = 1) {
+    expectRoute(
+      nodes: string[],
+      adapter: string,
+      calls = 1,
+      /** A watched report enters through the streaming adapter. */
+      entry: jest.SpyInstance = model,
+    ) {
       expect(graph).toHaveBeenCalledTimes(1);
       let previous = graph.mock.invocationCallOrder[0]!;
       for (const name of nodes) {
@@ -51,10 +57,10 @@ export function observeConversationGraph() {
         expect(order).toBeGreaterThan(previous);
         previous = order;
       }
-      expect(model).toHaveBeenCalledTimes(calls);
-      for (const instance of model.mock.contexts)
+      expect(entry).toHaveBeenCalledTimes(calls);
+      for (const instance of entry.mock.contexts)
         expect((instance as BaseChatModel)._llmType()).toBe(adapter);
-      expect(model.mock.invocationCallOrder[0]).toBeGreaterThan(previous);
+      expect(entry.mock.invocationCallOrder[0]).toBeGreaterThan(previous);
     },
   };
 }
