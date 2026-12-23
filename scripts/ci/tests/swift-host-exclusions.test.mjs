@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { writeChangeRecord } from '../change-record.mjs';
 import { selectChecksForPaths } from '../changed-paths-select.mjs';
 import { MAC_CHECK_EXCLUSIONS } from '../mac-check-exclusions.mjs';
 import { hostReason, isHostInput } from '../swift-host-selection.mjs';
@@ -76,42 +77,30 @@ test('a complete selection keeps the host when it cannot be selected again', () 
 test('the selection CLI skips the host for an excluded tool only', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'orot-host-exclusions-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
-  const commit = (path) => {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), 'changed\n');
-    git('add', '.');
-    git('commit', '-qm', 'update');
-    return git('rev-parse', 'HEAD');
+  const [event, record] = ['event.json', 'record.json'].map((name) => join(root, name));
+  const [base, head] = ['a'.repeat(40), 'b'.repeat(40)];
+  const change = {
+    action: 'synchronize',
+    pull_request: { base: { sha: base }, head: { sha: head } },
   };
-  git('init', '-q');
-  git('config', 'user.name', 'CI');
-  git('config', 'user.email', 'ci@example.com');
-  git('config', 'maintenance.auto', 'false');
-  const event = join(root, '.git/event.json');
-  const cli = fileURLToPath(new URL('../select-changed-paths.mjs', import.meta.url));
-  const env = { ...process.env, SELECT_SWIFT_HOST: 'true', GITHUB_EVENT_NAME: 'pull_request' };
+  writeFileSync(event, JSON.stringify(change));
+  const env = {
+    ...process.env,
+    SELECT_SWIFT_HOST: 'true',
+    GITHUB_EVENT_NAME: 'pull_request',
+    GITHUB_EVENT_PATH: event,
+    OROT_CHANGE_RECORD: record,
+  };
   for (const name of ['ACTIONS', 'OUTPUT', 'TOKEN']) delete env['GITHUB_' + name];
-  for (const name of ['FORCE_SWIFT_HOST', 'SWIFT_HOST_RECOVERY_CHECK', 'OROT_CHANGE_RECORD'])
-    delete env[name];
-  let base = commit('docs/guide.md');
+  for (const name of ['FORCE_SWIFT_HOST', 'SWIFT_HOST_RECOVERY_CHECK']) delete env[name];
+  const cli = fileURLToPath(new URL('../select-changed-paths.mjs', import.meta.url));
   for (const [path, line] of [
     [EXCLUDED[1], 'run=false reason=unchanged'],
     [TOOL, 'run=true reason=ci-tool-change'],
   ]) {
-    const head = commit(path);
-    const change = {
-      action: 'synchronize',
-      pull_request: { base: { sha: base }, head: { sha: head } },
-    };
-    writeFileSync(event, JSON.stringify(change));
-    const result = spawnSync(process.execPath, [cli], {
-      cwd: root,
-      encoding: 'utf8',
-      env: { ...env, GITHUB_EVENT_PATH: event },
-    });
+    writeChangeRecord(record, [`${base}...${head}`], `M\0${path}\0`);
+    const result = spawnSync(process.execPath, [cli], { encoding: 'utf8', env });
     assert.equal(result.status, 0, result.stderr);
     assert.ok(result.stdout.includes('Swift host regressions: ' + line), result.stdout);
-    base = head;
   }
 });
