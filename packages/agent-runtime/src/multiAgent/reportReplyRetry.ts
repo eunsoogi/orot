@@ -47,6 +47,7 @@ export async function retryStalledReport<T>(
   if (observer) reportTaskStreamEvent(context, { type: 'started' });
   reportProgress(context, { type: 'model_started', phase: 'revised_response' });
   const outcome = await callModelWithEvidenceFreshness(context, request, observer, replay);
+  if (observer && isStalled(outcome)) reportTaskStreamEvent(context, { type: 'started' });
   const next = { ...state, modelCalls: state.modelCalls + 1 };
   // A request without tools cannot start another read or action.
   if (outcome?.status === 'response' && outcome.response.toolCalls.length && !request.tools?.length)

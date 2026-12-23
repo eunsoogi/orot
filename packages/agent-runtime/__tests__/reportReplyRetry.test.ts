@@ -67,21 +67,27 @@ test('another provider failure is not retried', async () => {
   expect(watched).toHaveLength(1);
 });
 
-test('the text of a stopped report leaves the screen before the next reply', async () => {
-  jest.useFakeTimers();
+test('the screen is cleared before the next reply, which is then shown', async () => {
+  jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
   try {
-    const { result, timeline, signals } = run({
+    const { result, timeline, answers, signals } = run({
       report: true,
       silent: true,
       preview: true,
       partial: 'draft',
     });
-    await jest.advanceTimersByTimeAsync(31_000);
+    await jest.advanceTimersByTimeAsync(29_999);
+    const beforeStop = timeline.length;
+    await jest.advanceTimersByTimeAsync(1);
     expect(await result).toMatchObject({ status: 'result' });
     expect(signals[0]?.aborted).toBe(true);
-    const draft = timeline.findIndex((entry) => entry.endsWith(':draft'));
-    expect(draft).toBeGreaterThan(-1);
-    expect(timeline[draft + 1]).toBe('started:');
+    expect(timeline.slice(beforeStop, beforeStop + 2)).toEqual([
+      'started:',
+      'progress:revised_response',
+    ]);
+    const shown = timeline.slice(timeline.lastIndexOf('started:') + 1);
+    expect(shown.some((entry) => entry.includes('draft'))).toBe(false);
+    expect(shown.some((entry) => entry.includes(answers[0]!))).toBe(true);
   } finally {
     jest.useRealTimers();
   }
