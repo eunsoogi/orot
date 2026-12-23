@@ -147,7 +147,7 @@ test.each([undefined, 'on-device', 'private-cloud-compute'] as const)(
     );
     expect(
       screen.getByText(
-        '등록하는 식사의 사진 전부\n사진이 많으면 여러 번 나눠 분석하며, 모델에 따라 이용료가 늘 수 있어요.',
+        '등록하는 식사의 사진 전부\n사진이 많으면 여러 번 나눠 분석하며, 선택한 모델에 따라 이용료가 늘 수 있어요.',
       ),
     ).toBeTruthy();
   },

@@ -30,8 +30,6 @@ import type { MealMenuRecognitionStore } from './mealMenuRecognitionStore';
 export interface DietMenuAnalysisRunInput {
   readonly mealIds: readonly string[];
   readonly photoInput: SupportedPhotoInput;
-  /** Without it the automatic analysis setting applies, as for a registration. */
-  readonly trigger?: MealMenuRecognitionTrigger;
   readonly signal: AbortSignal;
   readonly access?: MealMenuAnalysisAccess;
   readonly onProgress?: (finished: number, total: number) => void;
@@ -101,8 +99,11 @@ export function createDietMenuAnalysisPorts(
         current: () => routeCurrent() && fences.get(input)?.() === true,
       }).catch(() => false),
     decline: () => declineMealMenuAutoAnalysis(deps.setting),
-    run: ({ trigger, photoInput, ...run }) =>
-      runMealMenuRecognition({
+    run: ({ photoInput, ...run }) => {
+      // The detail button also works while the switch is off, so only a switch that
+      // was turned off during this run ends it.
+      let startedOff: boolean | undefined;
+      return runMealMenuRecognition({
         ...run,
         photoInput,
         consent: deps.consent,
@@ -110,10 +111,13 @@ export function createDietMenuAnalysisPorts(
         resolveCatalog: deps.resolveCatalog,
         photos: deps.photos,
         isCurrent: fences.get(photoInput) ?? (() => false),
-        // The switch covers registration only; the detail button works without it.
-        allowed: async () =>
-          trigger === 'manual' || (await deps.setting.read()).state !== 'off',
-      }),
+        async allowed() {
+          const off = (await deps.setting.read()).state === 'off';
+          startedOff ??= off;
+          return startedOff || !off;
+        },
+      });
+    },
     automatic: async () => {
       const stored = await deps.setting.read();
       return (

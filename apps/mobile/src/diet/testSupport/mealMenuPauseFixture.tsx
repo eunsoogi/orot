@@ -6,10 +6,7 @@ import { installOverviewNativeSceneFixture } from '../../routes/overview/testSup
 import { DietMenuAnalysisRoute } from '../DietMenuAnalysisRoute';
 import type { DietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createDietRepository } from '../dietRepository';
-import {
-  createDietSession,
-  type DietMenuAnalysisRequest,
-} from '../dietSession';
+import { createDietSession } from '../dietSession';
 import { runMealMenuRecognition } from '../mealMenuRecognition';
 import {
   recognitionTarget,
@@ -51,12 +48,11 @@ export async function mealMenuPauseFixture() {
   async function open(
     analysis: DietMenuAnalysisPorts,
     input: SupportedPhotoInput,
-    trigger: DietMenuAnalysisRequest['trigger'] = 'manual',
   ) {
     session.update({
       analysis: {
         mealIds: ['meal'],
-        trigger,
+        trigger: 'manual',
         next: 'detail',
         gate: { status: 'ready', input },
       },

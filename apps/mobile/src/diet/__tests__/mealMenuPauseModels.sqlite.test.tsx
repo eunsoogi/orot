@@ -18,10 +18,7 @@ beforeEach(async () => {
 afterEach(() => f.end());
 
 /** Leaves the app while the photos of the second request are being prepared. */
-async function pausedBeforeSecond(
-  adapter: MealPhotoAdapter,
-  trigger: 'registration' | 'manual',
-) {
+async function pausedBeforeSecond(adapter: MealPhotoAdapter, automatic = true) {
   const model = { current: true };
   const ports = createDietMenuAnalysisPorts({
     resolveSelected: async () => adapter.selected,
@@ -35,6 +32,7 @@ async function pausedBeforeSecond(
   const gate = await ports.check('manual');
   if (!('input' in gate)) throw new Error(gate.status);
   await ports.agree(gate.input);
+  if (!automatic) await ports.decline();
   const prepare = f.photoSource.cleanPhotos.getMockImplementation()!;
   let release: () => void = () => undefined;
   f.photoSource.cleanPhotos.mockImplementation(async ids => {
@@ -42,7 +40,7 @@ async function pausedBeforeSecond(
       await new Promise<void>(resolve => (release = resolve));
     return prepare(ids);
   });
-  await f.open(ports, gate.input, trigger);
+  await f.open(ports, gate.input);
   await waitFor(() =>
     expect(f.photoSource.cleanPhotos).toHaveBeenCalledTimes(2),
   );
@@ -55,10 +53,7 @@ async function pausedBeforeSecond(
 
 describe.each(Object.keys(mealPhotoAdapters))('%s', name => {
   test('goes on with the remaining photos after the return', async () => {
-    const { sent } = await pausedBeforeSecond(
-      mealPhotoAdapters[name]!(),
-      'registration',
-    );
+    const { sent } = await pausedBeforeSecond(mealPhotoAdapters[name]!());
     expect(sent()).toEqual([[0, 1, 2]]);
     f.expectOpen();
     await f.comeBack();
@@ -71,7 +66,6 @@ describe.each(Object.keys(mealPhotoAdapters))('%s', name => {
     async change => {
       const { ports, model, sent } = await pausedBeforeSecond(
         mealPhotoAdapters[name]!(),
-        'registration',
       );
       if (change === 'setting') await ports.decline();
       else if (change === 'consent') await f.receipts.clear();
@@ -85,12 +79,11 @@ describe.each(Object.keys(mealPhotoAdapters))('%s', name => {
   );
 });
 
-test('the detail button does not depend on the automatic setting', async () => {
-  const { ports, sent } = await pausedBeforeSecond(
+test('the detail button also goes on when the setting was off from the start', async () => {
+  const { sent } = await pausedBeforeSecond(
     Object.values(mealPhotoAdapters)[0]!(),
-    'manual',
+    false,
   );
-  await ports.decline();
   await f.comeBack();
   await waitFor(() => expect(sent()).toHaveLength(3));
 });

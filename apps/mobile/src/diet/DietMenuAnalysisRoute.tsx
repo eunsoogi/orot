@@ -87,7 +87,6 @@ export function DietMenuAnalysisRoute({
       .run({
         mealIds: request.mealIds,
         photoInput: request.gate.input,
-        trigger: request.trigger,
         signal,
         access,
         onProgress: count => {
