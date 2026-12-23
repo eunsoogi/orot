@@ -182,42 +182,40 @@ final class ChartConsumerAcceptanceUITests: OrotFailFastTestCase {
         darkCapture.lifetime = .keepAlways
         add(darkCapture)
 
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "121",
-            forbiddenTerms: [],
-            phase: "selected-systolic-value",
-            testCase: self,
+        // The card is one image. The adjustable selected measurement is behind its details button.
+        try HealthRecordsBoundaryUITestConditions.tap(
+            app, identifier: "health-record-chart-values-blood_pressure-details",
+            owners: [.init(identifier: "health-records-scroll")], testCase: self,
         )
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "79",
-            forbiddenTerms: [],
-            phase: "selected-diastolic-value",
-            testCase: self,
-        )
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            chart.exists && chart.label.hasPrefix("선택한 측정값")
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [opened]), .completed, chart.debugDescription)
+        UITestConditions.scrollTo(chart, in: scroll)
+        for expected in ["121 mmHg", "79 mmHg", "디자인 검증용 데이터"] {
+            XCTAssertTrue(chart.label.contains(expected), chart.label)
+        }
 
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "디자인 검증용 데이터",
-            forbiddenTerms: [],
-            phase: "selected-source",
-            testCase: self,
-        )
+        // The service returns at most the first 64 characters of an utterance. The newest reading fits its diastolic
+        // value and source; the previous one has no app name, so its speech also reaches the systolic value.
+        let latest = chart.label
+        for (phase, expected) in [
+            ("selected-label", String(latest.prefix(60))),
+            ("selected-diastolic-value", "79"),
+            ("selected-source", "디자인 검증용 데이터"),
+        ] {
+            try voiceOver.assertSpeech(from: chart, expected: expected, forbiddenTerms: [], phase: phase, testCase: self)
+        }
 
-        let initialLabel = chart.label
-        // An adjustable VoiceOver element changes with a one-finger downward swipe.
-        chart.swipeDown()
-        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != initialLabel }, object: nil)
+        // VoiceOver adjusts the focused element with a one-finger flick anywhere on the screen.
+        // The selected measurement is too short for a flick inside it, so use the page behind it.
+        scroll.swipeDown()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in chart.label != latest }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, chart.debugDescription)
         XCTAssertTrue(chart.label.contains("122 mmHg"), chart.label)
         XCTAssertTrue(chart.label.contains("78 mmHg"), chart.label)
-        try voiceOver.assertSpeech(
-            from: chart,
-            expected: "122",
-            forbiddenTerms: [],
-            phase: "previous-selected-systolic-value",
-            testCase: self,
-        )
+        for (phase, expected) in [("previous-selected-systolic-value", "122"), ("previous-selected-diastolic-value", "78")] {
+            try voiceOver.assertSpeech(from: chart, expected: expected, forbiddenTerms: [], phase: phase, testCase: self)
+        }
     }
 }
