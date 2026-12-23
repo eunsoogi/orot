@@ -9,6 +9,9 @@ export interface ConversationResumeBoundary {
   pendingOperation: boolean;
   terminal: boolean;
   awaitingAuthorization?: string;
+  /** IDs of the saved memories that the request read, when no snapshot names
+   * them. Only the deletion of a memory reads this. */
+  readMemories?: readonly string[];
 }
 /** A prepared external query is resumable only before dispatch, never an in-flight tool. */
 export function isSafeConversationResumePhase(value: {

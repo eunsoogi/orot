@@ -21,7 +21,8 @@ const snapshotReadings = (table: string, path: string) =>
 
 /** Which request read which memory, by every source ID that is stored. Journal
  * rows and steering bindings name their evidence only by alias. A request whose
- * other rows are gone too is not listed: only its state can decide. `step` limits
+ * other rows are gone too is not listed: only its state can decide. A pause
+ * without a snapshot names its memories in the boundary. `step` limits
  * the tool steps, which are many; CROSS JOIN makes SQLite read them first. */
 const readings = (step = '1') =>
   [
@@ -39,6 +40,8 @@ const readings = (step = '1') =>
       'conversation_action_recovery',
       '$.reconstruction.reconstruction',
     ),
+    `SELECT saved.request_id, memory.value FROM conversation_workflow_resumes saved,
+      json_each(${json('saved.boundary')}, '$.readMemories') memory`,
   ].join('\n    UNION ALL ');
 
 const tables = [

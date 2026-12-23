@@ -25,17 +25,24 @@ const { copyFileSync } = require('node:fs') as {
   copyFileSync(from: string, to: string): void;
 };
 
-/** Runs a product flow on `database` and returns how it ended. `typeLater` receives how the person adds
- * an instruction. */
+/** Another memory, which the person keeps. */
+export const kept = 'kept-memory';
+
+/** Runs a product flow on `database` and returns how it ended. `typeLater`
+ * receives how the person adds an instruction. */
 export type Flow = (
   database: SqlDatabase,
   typeLater: (type: () => Promise<boolean | undefined>) => void,
 ) => Promise<string>;
 
+/** A flow that repeats without end fails here instead of filling the disk. */
+const mostCalls = 1000;
+
 /** Delete the memory right before the k-th database call of a flow, for every
- * k. The deletion is the one of the memory list, and no product check is
+ * k, and once after its last call. The deletion is the one of the memory list, and no product check is
  * skipped. Returns the calls after which text stayed on the device: once the
- * request stopped, or once the app ended instead and started again. */
+ * request stopped, also when it only paused and the app stays open, or once the
+ * app ended instead and started again. `outcomes` are the ends of the flows. */
 export async function textLeftByDeletionAt(
   state: State,
   flow: Flow,
@@ -65,15 +72,19 @@ export async function textLeftByDeletionAt(
       let type: (() => Promise<boolean | undefined>) | undefined;
       let done = false;
       let own = false;
+      const remove = async () => {
+        // A withdrawn memory is no evidence any more, so both come at once.
+        await withdraw(guarded, state);
+        deleted = (await deleteMemory(guarded)) === true;
+      };
       const before = async () => {
         if (own) return;
         calls += 1;
+        if (calls > mostCalls) throw new Error('The flow does not end.');
         own = true;
         try {
           if (calls === position) {
-            // A withdrawn memory is no evidence any more, so both come at once.
-            await withdraw(guarded, state);
-            deleted = (await deleteMemory(guarded)) === true;
+            await remove();
           }
           if (!done && (deleted || typed === 'as soon as possible'))
             done = (await type?.()) === true;
@@ -96,19 +107,21 @@ export async function textLeftByDeletionAt(
       outcome = await flow(database, value => {
         type = value;
       });
+      if (position > calls) await remove();
     });
+    if (calls > mostCalls) throw new Error('The flow does not end.');
     if (!deleted) return { calls, deleted, outcome, left: false };
     copyFileSync(file('run'), file('ended'));
     const stopped = await open('run', async database => {
       if ((await tablesWithText(database)).length === 0) return [];
-      await createConversationArtifactStorage(database).interruptRequest(
-        'request',
-        'session',
-        0,
-        'interrupted',
-      );
-      // The open app can still continue a paused request; the next start ends it.
-      if (outcome === 'paused') await launch(database);
+      // A paused request already stopped. Only a new start would empty the rest.
+      if (outcome !== 'paused')
+        await createConversationArtifactStorage(database).interruptRequest(
+          'request',
+          'session',
+          0,
+          'interrupted',
+        );
       return tablesWithText(database);
     });
     const restarted = await open('ended', async database => {
@@ -133,18 +146,21 @@ export async function textLeftByDeletionAt(
       async ({ database }) => {
         await launch(database);
         await saveMemory(database, state);
+        await saveMemory(database, 'built on a deleted record', kept, 'Other');
         await database.execute(`VACUUM INTO '${file('seed')}'`);
       },
     );
     const { calls, outcome } = await run(0);
     const left: number[] = [];
+    const outcomes = new Set<string>();
     let deletions = 0;
-    for (let position = 1; position <= calls; position++) {
+    for (let position = 1; position <= calls + 1; position++) {
       const result = await run(position);
       if (result.deleted) deletions += 1;
       if (result.left) left.push(position);
+      outcomes.add(result.outcome);
     }
-    return { outcome, deletions, left };
+    return { outcome, deletions, left, outcomes: [...outcomes] };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

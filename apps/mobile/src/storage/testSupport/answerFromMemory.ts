@@ -31,31 +31,60 @@ export async function startRequest(database: SqlDatabase, question: string) {
   return storage;
 }
 
-/** The saved memory as admitted evidence, with its real reader and check. */
+/** A saved memory as admitted evidence, with its real reader and check. The
+ * search also registers the other memories, as it does for the app. */
 export async function memoryEvidence(
   database: SqlDatabase,
   registry: Awaited<ReturnType<typeof coldRagFactoryFixture>>['registry'],
+  id = 'memory',
 ) {
   const storage = new SqlCipherAgentMemoryStorage(database);
   const records = await storage.listRecords();
-  const { items } = await buildMemoryEvidence({ records, storage, registry });
+  const found = await buildMemoryEvidence({ records, storage, registry });
+  const items = found.items.filter(
+    item => registry.resolve(item)?.sourceId === id,
+  );
   expect(items).toHaveLength(1);
   return { items, coverage: [], conflicts: [] };
 }
 
+/** The app never saves how to continue an answer with this evidence. */
+const refuseSnapshot = (
+  registry: Awaited<ReturnType<typeof coldRagFactoryFixture>>['registry'],
+) =>
+  registry.addReference({
+    reference: {
+      sourceKind: 'personal_record',
+      sourceId: 'appointment',
+      sourceRevision: 'r',
+      evidenceId: 'appointment',
+      evidenceRevision: 'r',
+      locator: { kind: 'live_next_appointment' },
+      effectiveTime: null,
+      reviewState: 'reviewed',
+    },
+    validate: async () => true,
+    readSource: async () => ({ status: 'unavailable' }),
+  });
+
 /** The real workflow of an answer that reads the memory. Only the model and the
- * transfer consent are synthetic. */
+ * transfer consent are synthetic. It answers, waits for a decision, or waits
+ * and then continues in the open app. */
 export const answerFromMemory =
-  (mode: 'answer' | 'pause'): Flow =>
+  (
+    mode: 'answer' | 'pause' | 'continue',
+    { reads = 'memory', snapshot = true } = {},
+  ): Flow =>
   async (database, typeLater) => {
     const f = await coldRagFactoryFixture();
     const storage = await startRequest(database, f.options.request);
     let evidence: Awaited<ReturnType<typeof memoryEvidence>>;
     try {
-      evidence = await memoryEvidence(database, f.registry);
+      evidence = await memoryEvidence(database, f.registry, reads);
     } catch {
       return 'not read'; // Deleted before the answer could read it.
     }
+    if (!snapshot) refuseSnapshot(f.registry);
     const options = {
       ...f.options,
       initialSearch: undefined,
@@ -87,8 +116,9 @@ export const answerFromMemory =
       },
     };
     let pause = () => {};
+    let waits = mode !== 'answer';
     f.authorize.mockImplementation(async () => {
-      if (mode === 'pause') pause();
+      if (waits) pause();
       return 'authorized';
     });
     const persisted = await storage.openWorkflowContinuation(
@@ -117,7 +147,10 @@ export const answerFromMemory =
         bindPause: next => {
           pause = next;
         },
-        waitForContinue: async () => false,
+        waitForContinue: async () => {
+          waits = false;
+          return mode === 'continue';
+        },
       },
     ).then(
       result => result.status,
