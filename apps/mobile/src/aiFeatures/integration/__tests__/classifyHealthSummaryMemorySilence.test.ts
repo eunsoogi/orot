@@ -53,7 +53,7 @@ test.each(reportRoutes)(
   async route => {
     const { work, control, model } = await classify(route, 'never');
     let settled = false;
-    void work.then(() => {
+    const observed = work.then(() => {
       settled = true;
     });
     for (let step = 0; step < 100; step += 1) {
@@ -66,6 +66,7 @@ test.each(reportRoutes)(
     const cancelled = model.cancelled();
     control.abort();
     expect(await work).toBeUndefined();
+    await observed;
     expect(model.cancelled()).toBeGreaterThan(cancelled);
     expect(model.bodies).toHaveLength(1);
   },
