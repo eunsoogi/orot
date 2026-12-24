@@ -7,6 +7,7 @@ on:
       scenario_file: { required: true, type: string }
       scenario_name: { required: true, type: string }
       candidate: { required: false, type: boolean, default: false }
+      compile_cache: { required: false, type: string, default: 'on' }
 
 permissions:
   contents: read
@@ -56,6 +57,7 @@ jobs:
         id: build
         with:
           profile: ${{ needs.selection.outputs.profile }}
+          compile_cache: ${{ inputs.compile_cache }}
       - name: Upload exact portable integration products
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -86,6 +88,10 @@ jobs:
             artifacts/ios-focus/DerivedData/Logs/Build/*.xcactivitylog
           if-no-files-found: warn
           retention-days: 7
+      # Last, so that neither the products nor the evidence wait for it.
+      - name: Store the compile cache
+        if: ${{ always() && !cancelled() }}
+        uses: ./.github/actions/ios-test-compile-cache-save
   completeness:
     name: Validate / Complete
     needs: [selection, products, execution, fixture_execution]

@@ -7,6 +7,7 @@ on:
       profile: { required: true, type: string }
       artifact_name: { required: true, type: string }
       timeout_minutes: { required: true, type: number }
+      compile_cache: { required: false, type: string, default: 'on' }
     outputs:
       archive_digest:
         value: ${{ jobs.validation.outputs.archive_digest }}
@@ -40,6 +41,7 @@ jobs:
         id: build
         with:
           profile: ${{ inputs.profile }}
+          compile_cache: ${{ inputs.compile_cache }}
       - name: Publish verified products before allocating consumers
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -65,3 +67,7 @@ jobs:
             artifacts/ios-focus/product-artifact/manifest.json
           if-no-files-found: warn
           retention-days: 7
+      # Last, so that neither the products nor the evidence wait for it.
+      - name: Store the compile cache
+        if: ${{ always() && !cancelled() }}
+        uses: ./.github/actions/ios-test-compile-cache-save
