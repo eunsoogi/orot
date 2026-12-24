@@ -16,9 +16,9 @@ export const messageNotSent = () => ({
 const joined = (waiting: string, carried: string) =>
   waiting && carried ? `${waiting}\n${carried}` : waiting || carried;
 
-/** The app shows one conversation with one composer. When another conversation becomes the current one,
- * its unsent text and the notice about it move there. Nothing is sent. A
- * deleted conversation is no longer listed, so its text does not move. */
+/** The app shows one conversation with one composer. When another conversation
+ * becomes the current one, unsent text and the notice about it move there.
+ * Nothing is sent. The text of a deleted conversation does not move. */
 export function carryUnsentText(
   options: Pick<ConversationSessionOptions, 'continuousSession'>,
   previous: ConversationSnapshot,
