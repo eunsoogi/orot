@@ -32,13 +32,13 @@ mkdir -p "$orot_host_root/Sources/NativeSwiftRegressions" "$orot_host_root/Tests
 for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPeriodDiagnostics AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness LiveContinuationAudioAttribution \
   BackupEnvelopeFormat BackupEnvelope BackupKeyRing BackupKeychainStorage ICloudBackupFailure ICloudBackupRecords ICloudBackupOperationResults ICloudBackupStore ICloudBackupAvailability \
   ICloudBackupFileSets ICloudBackupManifest ICloudBackupLedger ICloudBackupRetention ICloudBackupRemote ICloudBackupStaging \
-  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
+  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer LocalDataFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
 for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeDailyStreamTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
-  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests; do
+  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests LocalDataFilesTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.

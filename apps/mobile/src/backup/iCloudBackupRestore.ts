@@ -14,6 +14,7 @@ import {
 } from './iCloudBackupRestoreNative';
 import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
 import { suspendScreenReads } from '../storage/committedScreenRead';
+import { duringLocalActivity } from '../localDataClear/localDataClearActivity';
 
 /** The steps a restore screen shows; only `download` can be cancelled. */
 export type ICloudBackupRestoreStage = 'download' | 'verify' | 'finish';
@@ -67,10 +68,12 @@ export async function restoreICloudBackup(
   dependencies?: ICloudBackupRestoreDependencies,
 ): Promise<ICloudBackupRestoreInstall> {
   try {
-    return await restore(
-      snapshotID,
-      options,
-      dependencies ?? (await defaultDependencies()),
+    return await duringLocalActivity('backup', async () =>
+      restore(
+        snapshotID,
+        options,
+        dependencies ?? (await defaultDependencies()),
+      ),
     );
   } catch (error) {
     throw error instanceof ICloudBackupRestoreError

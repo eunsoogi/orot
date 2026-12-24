@@ -183,7 +183,8 @@ test('manual Stop during extraction cannot send or display late file text', asyn
 });
 
 test.each([
-  'answer',
+  // The workflow offers only an answer it validated for saving.
+  'unoffered answer',
   'no_evidence',
   'insufficient',
   'technical',

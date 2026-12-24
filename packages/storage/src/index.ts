@@ -27,6 +27,13 @@ export {
   readMedicalDocumentCatalogSource,
 } from './recentSourcePage';
 export type { RecentSourceCursor, RecentSourceRow } from './recentSourcePage';
+export {
+  CALENDAR_IMPORT_OFF_CHECKPOINT,
+  keptLocalCheckpoints,
+  keptLocalTables,
+  LOCAL_DATA_CLEAR_CHECKPOINT,
+  restartedLocalTables,
+} from './localDataSweep';
 export { createRecordRepository } from './repository';
 export {
   decodeStoredRecord,

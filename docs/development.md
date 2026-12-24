@@ -290,6 +290,15 @@ CI의 CocoaPods 의존성 준비, `OrotTests` 제품, Production 앱, OAuth 패�
 
 GitHub가 제공하는 임시 macOS 러너에서는 checkout 직후, 도구 설치·의존성 복원·빌드·Simulator 준비 전에 독립 단계 `Disable and verify Spotlight`의 공통 bootstrap이 한 번 실행되어 Data 볼륨의 Spotlight 색인을 해제하고 실제 상태를 확인합니다. 명령은 실제 종료와 별도 상태 확인을 기다리고 결과를 `spotlight.log`에 남깁니다. 취소는 권한 경계 안의 supervisor가 소유한 하위 프로세스 그룹만 종료하고 회수합니다. 해제를 확인하지 못하면 해당 작업은 실패합니다. 모든 workflow·재사용 workflow·로컬 composite·matrix 경로는 정책 검사로 확인합니다. 개발용 Mac과 자체 호스팅 러너에서는 이 명령을 실행하지 않으며, Simulator 내부 서비스나 색인 파일을 삭제하지 않습니다.
 
+같은 bootstrap이 작업 시작 시각을 기록하고, iOS 테스트 제품 빌드 작업의 컴파일과 패키징은 `scripts/ci/run-ios-stage.mjs`로 실행합니다. 작업의 20분 제한은 그대로이며 각 단계의 마감은 `scripts/ci/ios-job-stages.mjs`에 정의합니다.
+
+- 끝나지 않는 컴파일은 checkout 시작 후 1,160초, 패키징은 1,185초에 멈춥니다. 멈춘 단계는 종료 코드와 관계없이 124로 실패합니다.
+- 시간 초과와 취소는 통과로 처리하지 않습니다. 취소 신호가 명령까지 전달되도록 workflow에서는 `exec`로 실행합니다.
+- 도구 설정과 플랫폼 의존성 준비는 시간만 기록하며 자체 마감은 없습니다.
+- 단계별 시작·종료와 중단을 시작한 시각은 `stages.jsonl`에 바로 기록합니다. `stage-times.json`과 실행 요약은 checkout, 설정, 플랫폼 의존성, 컴파일, 패키징, 제품 업로드 시간을 보여 줍니다.
+- 빌드가 실패해도 로그, 단계별 시간, 자원 기록을 artifact로 올립니다. Xcode가 빌드 기록(`*.xcactivitylog`)을 남겼으면 함께 보존합니다.
+- 시험 작업의 명령과 제한은 바꾸지 않습니다. 시험 단계의 마감과 기록은 [#4579](https://github.com/eunsoogi/orot/issues/4579)에서 다룹니다.
+
 로컬 Core 검증은 저장소 루트에서 다음 순서로 실행합니다. 기존 제품이나 소유권 파일과 겹치지 않는 경로를 사용하세요.
 
 ```sh
@@ -447,6 +456,8 @@ gh workflow run e2e-test.yml --ref <candidate-branch> \
 workflow나 `scripts/ci`가 비교 범위에 포함된 PR은 공유 영향이 불명확하므로 이 선택 검사에서 실패합니다. 이 경로 자체의 통과 실행을 merge 전에 검증하려면 구현 브랜치의 정확한 head를 base로 삼고, 그 위에 선택 가능한 테스트 변경만 둔 별도 Draft PR을 사용합니다. 그 PR의 head로 dispatch하며 구현 PR 자체의 변경을 테스트 전용 변경으로 취급하지 않습니다.
 
 완료 후 정확한 run과 attempt의 `ios-candidate-selection-*` 및 `ios-focused-result-*` artifact와 실행 로그, Simulator 정리 결과를 확인합니다. 결과에는 선택한 식별자, 제품 manifest digest와 실제 runtime 관측이 포함됩니다. 선택 실행은 기록된 사례만 증명하며 Full 또는 release 증거가 아닙니다. `ios-focused.yml`은 Full E2E의 Keychain authentication에도 재사용됩니다.
+
+화면 전환 시간은 `ios/fixtures`의 `ForegroundResponsivenessUITests` 한 사례로 측정합니다. 여섯 화면을 실제 라우터로 오가며 합성 운동 200건 쓰기를 끈 실행과 켠 실행을 같은 데이터로 비교하고, 첨부한 `route-responsiveness-summary`에 실행 뒤 첫 표시, 이동, 백그라운드 복귀를 나눠 적습니다. 한 실행은 화면을 한 바퀴만 돌아 재방문은 재지 않습니다. 시간은 손을 뗀 뒤 저장된 내용을 처음 누를 수 있는 프레임까지입니다. `writer` 열이 `overlapped`인 행만 쓰기와 겹친 표본이며 `missed`는 비교에 쓰지 않습니다. 측정 결과에는 시간 합격 기준이 없습니다. 관측기는 테스트 제품에서 `OROT_TEST_ROUTE_RESPONSIVENESS=YES`로 실행할 때만 켜집니다.
 
 PR 상태 변경과 제목·본문 수정, main push는 E2E를 시작하지 않습니다. `main`의 수동 Full 실행은 동일한 검증 graph를 실행하지만 release 증거가 되지는 않습니다. 실패·누락·취소·오래된 결과가 있으면 nightly Full receipt와 release 검증은 실패하며, 다음 일일 schedule의 exact main SHA 결과를 기다려야 합니다.
 

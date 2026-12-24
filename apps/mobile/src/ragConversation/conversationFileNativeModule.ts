@@ -1,5 +1,6 @@
 import { optionalNativeModule } from '../native/requireNativeModule';
 import type { SelectedApiDocument } from '../providers/apiKey/apiKeyProviderTypes';
+import { attachedFileName } from './conversationAttachedFile';
 import {
   asRecord,
   matchesReceipt,
@@ -11,6 +12,8 @@ export interface ConversationFileReceipt {
   readonly id: string;
   readonly mediaType: 'application/pdf' | 'text/plain';
   readonly byteCount: number;
+  /** For display only. It is never sent to a model. */
+  readonly name?: string;
 }
 
 export type ConversationFilePickerErrorCode =
@@ -65,10 +68,12 @@ export async function pickConversationFile(
   ) {
     throw Object.assign(new Error('Invalid receipt'), { code: 'UNAVAILABLE' });
   }
+  const name = attachedFileName(result.name);
   return Object.freeze({
     id: result.id,
     mediaType: result.mediaType,
     byteCount: result.byteCount,
+    ...(name ? { name } : {}),
   });
 }
 

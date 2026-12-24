@@ -32,6 +32,7 @@ export const capabilityScenarios = [
   'local-e5',
   'local-query',
   'provider-selection',
+  'route-responsiveness',
   'settings-accounts-layout',
   'settings-scroll-indicator',
   'settings-provider-layout',

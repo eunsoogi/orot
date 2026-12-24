@@ -1,3 +1,4 @@
+import { isClearingLocalData } from '../localDataClear/localDataClearActivity';
 import {
   decideAutomaticBackup,
   pickBackupNotice,
@@ -50,7 +51,7 @@ export function createICloudBackupController(
     pending: false,
   };
   let started: Promise<void> | undefined;
-  let writes = Promise.resolve();
+  let writes: Promise<unknown> = Promise.resolve();
   const listeners = new Set<() => void>();
 
   const set = (next: Partial<ICloudBackupSnapshot>) => {
@@ -65,15 +66,13 @@ export function createICloudBackupController(
     const text = serializeICloudBackupStatus(status);
     writes = writes
       .then(() => native?.writeStatus(text))
-      .then(
-        () => undefined,
-        () => undefined,
-      );
+      .catch(() => undefined);
   };
   const usable = () =>
     native !== undefined &&
     snapshot.status !== undefined &&
-    !snapshot.unavailableInBuild;
+    !snapshot.unavailableInBuild &&
+    !isClearingLocalData();
 
   async function refreshPending() {
     const pending = (await native?.pendingChanges()) === true;
@@ -158,6 +157,8 @@ export function createICloudBackupController(
       update(status => ({ ...status, waiting: decision.wait }));
       return { done: !pending };
     }
+    // A clear that began meanwhile leaves the next trigger to decide again.
+    if (!usable()) return { done: false };
     const result = await execute(true, { allowsCellularAccess: false });
     return { done: result.status !== 'failed', result };
   }

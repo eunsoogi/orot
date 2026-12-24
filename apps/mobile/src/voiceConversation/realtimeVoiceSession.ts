@@ -1,3 +1,4 @@
+import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import { createRealtimeToolRequests } from './realtimeToolRequests';
 import type {
   NativeRealtimeVoice,
@@ -84,6 +85,7 @@ export function createRealtimeVoiceSession(input: {
         })
       : undefined;
   const subscriptions = [
+    trackLocalActivity('voice', () => call !== null),
     input.native.onSystemCall?.((id, active) => {
       // Native activation is an owned lease, not a general background exemption.
       if (id !== call || cleanup || disposed || paused) return;
@@ -94,10 +96,7 @@ export function createRealtimeVoiceSession(input: {
     }) ?? (() => {}),
     input.native.onState((id, phase) => {
       if (!receives(id)) return;
-      if (!valid()) {
-        stop('consent');
-        return;
-      }
+      if (!valid()) return stop('consent');
       publish(phase);
     }),
     input.native.onPaused?.(id => {
