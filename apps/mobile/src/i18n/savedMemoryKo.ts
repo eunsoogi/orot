@@ -37,6 +37,7 @@ export const savedMemoryKo = {
     '이 기억의 저장된 내용을 표시할 수 없어요. 사용할 수 없는 기억은 AI가 재사용하지 않아요.',
   'savedMemory.historicalSnapshot':
     '지금 확인할 수 없는 출처가 있어 저장된 내용만 표시해요. AI는 이 기억을 재사용하지 않아요.',
+  'savedMemory.notReused': 'AI가 재사용하지 않아요',
   'savedMemory.reviewAgain':
     '원래 진료 질문이나 조사 화면에서 최신 근거로 다시 검토해 새 기억을 저장해 주세요. 이 화면에서는 AI 요청을 보내지 않아요.',
   'savedMemory.contentTitle': '기억 내용',

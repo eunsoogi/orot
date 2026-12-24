@@ -15,6 +15,7 @@ test('full cohort plans and focused selections agree on UI preparation for every
     'navigation-features',
     'navigation-routes',
     'navigation-accessibility',
+    'navigation-responsiveness',
     'navigation-imports',
     'recordings-controls',
     'recordings-review',

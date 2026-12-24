@@ -81,7 +81,9 @@ export function EncounterReviewActions({
               disabled,
               onPress: onStart,
             },
-            ...(['cancelled', 'unavailable'].includes(status)
+            ...(['cancelled', 'unavailable', 'model-unavailable'].includes(
+              status,
+            )
               ? [
                   {
                     id: 'restore-encounter',

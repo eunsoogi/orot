@@ -35,7 +35,7 @@ for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPerio
   ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer LocalDataFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeDailyStreamTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests \
+for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeDailyStreamTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests MealPhotoLockWaitTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
   ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests LocalDataFilesTests; do
@@ -43,10 +43,10 @@ for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNa
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
 for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirectory StagedProtectedFiles MealPhotoStampStore MealPhotoStamper \
-  MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
+  MealPhotoImporter MealPhotoLockWait MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoMemorySupport MealPhotoImportMemoryTests MealPhotoExportMemoryTests MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoLockableFiles MealPhotoMemorySupport MealPhotoImportMemoryTests MealPhotoExportMemoryTests MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -75,14 +75,6 @@ xcrun swiftc -parse-as-library "$memory_sources/SavedMemoryShareAccess.swift" \
   "$repository_root/scripts/tests/SavedMemoryShareAccessHostRegression.swift" \
   -o "$orot_host_root/memory-access"
 "$orot_host_root/memory-access"
-
-# Recording export copies with the shared protected-file guard: on a host that cannot
-# create or read protected files those cases are skipped with a reason; the rest still run.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
-
-# Recording backup eligibility: a recording excluded moments earlier reads as included,
-# in this process and in a second one, once the recording store returns. Same skip guard.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
 
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")
@@ -130,10 +122,6 @@ xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
   "$repository_root/scripts/tests/MaterialSwipeArtworkHostRegression.m" \
   -o "$orot_host_root/material-swipe-artwork"
 "$orot_host_root/material-swipe-artwork"
-
-# Shipping navigation action tone, page-icon shape and disabled appearance, and native top button frames.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/top-action-native-host.sh"
 
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -242,6 +230,10 @@ xcrun swiftc -parse-as-library \
   "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \
   -o "$orot_host_root/http-event-stream"
 "$orot_host_root/http-event-stream"
+
+# The checks that have a script of their own. Add a new *-host.sh there.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/standalone-host-checks.sh"
+
 # FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotUITests/"{FormScroll{Geometry,TopOcclusion},OverviewMetricScrollGeometry}.swift \

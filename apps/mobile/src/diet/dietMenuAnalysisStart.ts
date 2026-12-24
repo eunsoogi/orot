@@ -9,10 +9,11 @@ import type { DietMenuAnalysisRequest, DietSession } from './dietSession';
  * silent here; the meal detail explains them in its menu area.
  */
 export async function prepareDietMenuAnalysis(
-  ports: DietMenuAnalysisPorts,
+  ports: Pick<DietMenuAnalysisPorts, 'check'>,
   session: DietSession,
   request: Omit<DietMenuAnalysisRequest, 'gate'>,
-  current: () => boolean = () => true,
+  // May wait for a brief inactive phase to end before it answers.
+  current: () => boolean | Promise<boolean> = () => true,
 ): Promise<boolean> {
   const gate = await ports
     .check(request.trigger)
@@ -23,7 +24,7 @@ export async function prepareDietMenuAnalysis(
     !(request.trigger === 'manual' && gate.status === 'consent_required')
   )
     return false;
-  if (!current()) return false;
+  if (!(await current())) return false;
   session.update({ analysis: { ...request, gate } });
   return true;
 }
@@ -43,7 +44,7 @@ export async function openSavedMeal({
   readonly ports: DietMenuAnalysisPorts;
   readonly session: DietSession;
   readonly actions: DietRouteActions;
-  readonly isMounted: () => boolean;
+  readonly isMounted: () => boolean | Promise<boolean>;
   readonly mealId: string;
   readonly notice: string | null;
 }) {
@@ -53,7 +54,7 @@ export async function openSavedMeal({
     { mealIds: [mealId], trigger: 'registration', next: 'detail' },
     isMounted,
   );
-  if (!isMounted()) {
+  if (!(await isMounted())) {
     session.changed();
     return;
   }
