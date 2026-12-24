@@ -1,4 +1,5 @@
 import { AppState } from 'react-native';
+import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import { createDuplexVoiceSession } from './duplexVoiceSession';
 import { createVoiceController } from './voiceController';
 import {
@@ -63,6 +64,12 @@ export function createVoiceSession(
     const identity = controller.getState().identity;
     if (identity?.turnId === turnId) stop();
   });
+  const untrack = trackLocalActivity('voice', () => {
+    const { phase, error } = controller.getState();
+    return phase === 'error'
+      ? error === 'cleanup'
+      : !['idle', 'stopped', 'ended'].includes(phase);
+  });
   return {
     isSystemCallActive: () => false,
     getState: controller.getState,
@@ -112,6 +119,7 @@ export function createVoiceSession(
     dispose() {
       stop();
       unsubscribe();
+      untrack();
     },
   };
 }

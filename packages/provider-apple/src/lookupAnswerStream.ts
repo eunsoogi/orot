@@ -1,17 +1,20 @@
+import { replyTextProgress } from '@orot/model-runtime';
 import type { AppleGenerationOptions, AppleNativeStreamPacket } from './types';
 import { abortError } from './helpers';
 
-/** Only for replies with already checked evidence. The terminal response is
- * authoritative. Speculative snapshots report progress, never presentation.
+/** Only for replies under the shared progress limits. The terminal response is
+ * authoritative. Speculative snapshots report progress. They stay private for a
+ * lookup answer, and `reveal` passes them on for any other reply.
  * The shared runtime owns the time limits and aborts the call signal. A run
  * signal abort is Stop, which the provider's own listener already cancels. */
 export async function* lookupAnswerStream(
   source: AsyncIterable<AppleNativeStreamPacket>,
   cancel: () => void,
   { signal, callSignal, onProgress }: AppleGenerationOptions,
+  reveal = false,
 ): AsyncIterable<AppleNativeStreamPacket> {
   const iterator = source[Symbol.asyncIterator]();
-  let previous = '';
+  const text = replyTextProgress();
   let stop!: () => void;
   const stopped = new Promise<'stopped'>((resolve) => {
     stop = () => resolve('stopped');
@@ -34,15 +37,15 @@ export async function* lookupAnswerStream(
         yield packet;
         return;
       }
-      // The SDK can repeat a snapshot. Only new nonempty text is progress.
-      if (packet.text.length && packet.text !== previous) {
-        previous = packet.text;
+      // The SDK can repeat a snapshot, and a model can repeat itself. Neither is progress.
+      if (text.snapshot(packet.text)) {
         try {
           onProgress?.('text');
         } catch {
           // Progress observation cannot fail the reply.
         }
       }
+      if (reveal) yield packet;
     }
     throw abortError();
   } finally {

@@ -1,7 +1,8 @@
+import { streamFromComplete } from '../../../aiFeatures/integration/testSupport/streamFromComplete';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
-import { parseHealthContextToolInput } from '../../../conversationTools/healthContextTool';
+import { parseHealthContextToolInput } from '../../../conversationTools/healthContextToolInput';
 import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import {
@@ -90,6 +91,7 @@ test.each(appleVisitPeriodCases)(
       },
     );
     native.generate = generate;
+    streamFromComplete(native);
     const ordinary = makeProvider(outputs);
     const provider = apple
       ? new AppleFoundationModelsProvider(native)

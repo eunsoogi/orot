@@ -156,8 +156,8 @@ test.each<[string, number, ...Layout]>([
   ['an attached right rail', 20, 'right', 880, 760, railWindow('right', 760)],
   ['the left rail of a split window', 38, 'left', 469, 669, leftSplitGeometry],
   ['an attached left rail', 20, 'left', 880, 760, railWindow('left', 760)],
-  ['the top row of an ordinary iPhone', 8, 'top', 390, 760, ordinary],
-  ['the top row of a folded Duo', 8, 'top', 390, 760, foldedDuo],
+  ['the top row of an ordinary iPhone', 20, 'top', 390, 760, ordinary],
+  ['the top row of a folded Duo', 20, 'top', 390, 760, foldedDuo],
   ['the bottom row before geometry arrives', 30, 'bottom', 390, 760, undefined],
 ])('Delete never moves on %s', async (_name, position, ...layout) => {
   const steps = Object.values(await walkReview(...layout));

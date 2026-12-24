@@ -1,3 +1,4 @@
+import { streamFromComplete } from './streamFromComplete';
 import { fitsAnalysisContext } from '@orot/agent-runtime';
 import type {
   LanguageModelRequest,
@@ -10,7 +11,6 @@ import { serializeAppleRequest } from '../../../providers/apple/serializeRequest
 import { takeDailyAppleRequest } from '../../../providers/apple/dailyRequestBinding';
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
 import { createDailyReportService } from '../dailyReportService';
-import * as contextBudget from '../dailyReportContextBudget';
 import { prepareDailyAppleOwnerFixture } from './dailyAppleOwnerFixture';
 import { appDataReads as reads } from '../../../conversationTools/appDataReads';
 import { dailyFixtureLinkId } from './dailyLinkedRows';
@@ -31,7 +31,7 @@ export function minimum(offer: LanguageModelRequest) {
 }
 
 const final: LanguageModelResponse = {
-  text: '{"indexes":[0]}',
+  text: '{"type":"result","value":{"indexes":[0]}}',
   toolCalls: [],
   finishReason: 'complete',
 };
@@ -60,7 +60,6 @@ export async function run(
           ? { nativeContextAdmission: true, contextWindowTokens: window }
           : {}),
       });
-    const admit = jest.spyOn(contextBudget, 'assertDailyAnalysisContext');
     const remote = jest
       .spyOn(apple.applePrivateCloudComputeNativeBridge, 'generate')
       .mockImplementation(async () => {
@@ -69,6 +68,7 @@ export async function run(
     const calls: LanguageModelRequest[] = [];
     const authorize = jest.fn(async () => 'renewal_required' as const);
     const sequence = [reads.health, reads.personal].slice(0, readCount);
+    streamFromComplete(bridge);
     const generate = jest
       .spyOn(bridge, 'generate')
       .mockImplementation(async request => {
@@ -138,7 +138,6 @@ export async function run(
         report,
         heads,
         calls,
-        offers: admit.mock.calls.map(([offer]) => offer),
         wires: generate.mock.calls.map(([request, , capacity]) =>
           serializeAppleRequest(request, capacity),
         ),
@@ -146,7 +145,6 @@ export async function run(
     } finally {
       generate.mockRestore();
       remote.mockRestore();
-      admit.mockRestore();
       availability.mockRestore();
       cancel.mockRestore();
       epoch.mockRestore();

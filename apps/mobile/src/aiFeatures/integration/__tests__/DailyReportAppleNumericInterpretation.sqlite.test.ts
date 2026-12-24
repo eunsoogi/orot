@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import {
   AppleFoundationModelsProvider,
   type AppleFoundationModelsNativeBridge,
@@ -54,14 +55,26 @@ test.each(['72', '７２', '일흔두'])(
       const wrong = `수면 시간이 ${numeric}시간으로 기록됐어요.`;
       const qualitative = '수면 시간이 길어 심박이 늘었어요.';
       const native = new FakeNativeBridge();
-      const stream = jest.fn<
-        ReturnType<AppleFoundationModelsNativeBridge['stream']>,
-        Parameters<AppleFoundationModelsNativeBridge['stream']>
-      >(async function* (request) {
-        const payload = request.messages[1];
-        if (payload?.role !== 'user' || typeof payload.content !== 'string')
-          throw new Error('Missing Daily payload');
-        const facts = JSON.parse(payload.content).facts as { text: string }[];
+      const generate = jest.fn<
+        ReturnType<AppleFoundationModelsNativeBridge['generate']>,
+        Parameters<AppleFoundationModelsNativeBridge['generate']>
+      >(async request => {
+        const facts = request.messages.flatMap(message => {
+          if (message.role !== 'user' || typeof message.content !== 'string')
+            return [];
+          try {
+            return (
+              (
+                JSON.parse(message.content) as {
+                  facts?: { text: string }[];
+                }
+              ).facts ?? []
+            );
+          } catch {
+            return [];
+          }
+        });
+        expect(facts).not.toHaveLength(0);
         const workoutIndex = facts.findIndex(fact =>
           fact.text.includes('workout_duration'),
         );
@@ -70,10 +83,10 @@ test.each(['72', '７２', '일흔두'])(
         );
         expect(workoutIndex).toBeGreaterThanOrEqual(0);
         expect(heartIndex).toBeGreaterThanOrEqual(0);
-        yield {
-          type: 'completed',
-          response: {
-            text: JSON.stringify({
+        return {
+          text: JSON.stringify({
+            type: 'result',
+            value: {
               indexes: [heartIndex, workoutIndex],
               analysis: [
                 {
@@ -87,18 +100,15 @@ test.each(['72', '７２', '일흔두'])(
                   evidenceIndexes: [heartIndex, workoutIndex],
                 },
               ],
-            }),
-            toolCalls: [],
-            finishReason: 'complete',
-          },
+            },
+          }),
+          toolCalls: [],
+          finishReason: 'complete',
         };
       });
-      const provider = new AppleFoundationModelsProvider({
-        getAvailability: native.getAvailability.bind(native),
-        generate: native.generate.bind(native),
-        stream,
-        cancel: native.cancel.bind(native),
-      });
+      native.generate = generate;
+      streamFromComplete(native);
+      const provider = new AppleFoundationModelsProvider(native);
       const selected = { providerId: provider.id, modelId: apple.modelId };
       const result = await createDailyReportService({
         database: db.database,
@@ -121,7 +131,7 @@ test.each(['72', '７２', '일흔두'])(
         throw new Error(
           result.status === 'failed' ? result.code : result.status,
         );
-      expect(stream).toHaveBeenCalledTimes(1);
+      expect(generate).toHaveBeenCalledTimes(1);
       db.close();
       db = openSqliteTestDatabase(path);
       const repo = createRecordRepository(db.database);

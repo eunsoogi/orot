@@ -143,3 +143,47 @@ test('an ordinary stream is unchanged', async () => {
   });
   expect(bridge.cancelled).toEqual([]);
 });
+
+test('a watched report keeps its session and snapshots, and its limit ends only that request', async () => {
+  const bridge = new FakeNativeBridge();
+  const stream = jest.fn(async function* () {
+    yield snapshot('first');
+    yield snapshot('first');
+    await new Promise<void>(() => {});
+  });
+  bridge.stream = stream;
+  const provider = new AppleFoundationModelsProvider(bridge, 'on-device');
+  const owner = new AbortController();
+  const call = new AbortController();
+  const onProgress = jest.fn();
+  const observed: unknown[] = [];
+  const result = (async () => {
+    for await (const event of provider.stream(request, {
+      signal: owner.signal,
+      callSignal: call.signal,
+      onProgress,
+    }))
+      observed.push(event);
+  })();
+  await jest.advanceTimersByTimeAsync(1);
+  expect((stream.mock.calls[0] as unknown[]).slice(3)).toEqual([undefined, expect.any(Function)]);
+  expect(onProgress).toHaveBeenCalledTimes(1);
+  expect(observed).toEqual([{ ok: true, value: { type: 'text_delta', text: 'first' } }]);
+  call.abort();
+  await result;
+  expect(observed.at(-1)).toMatchObject({ ok: false });
+  expect(bridge.cancelled).toHaveLength(1);
+  expect(owner.signal.aborted).toBe(false);
+});
+
+test.each([true, false])(
+  'a reply that native already ended with an error is not cancelled again (watched %s)',
+  async (watch) => {
+    const { result, bridge } = run(async function* () {
+      yield snapshot('partial');
+      yield { type: 'error', code: 'REFUSED', message: 'Synthetic refusal.' };
+    }, watch);
+    expect((await result).at(-1)).toMatchObject({ ok: false });
+    expect(bridge.cancelled).toEqual([]);
+  },
+);

@@ -8,7 +8,6 @@ import { apple, consent, selectionStore } from './featureServiceFixtures';
 import type {
   createAiFeatureServices,
   AiFeatureServiceDependencies,
-  AiFeatureServices,
 } from '../featureServices';
 
 /** The synthetic provider asks the real workflow for its advertised record
@@ -21,8 +20,6 @@ export async function runTranscriptToolFlow(input: {
   remote?: true;
   /** The person did not agree, so no request may reach the provider. */
   denied?: true;
-  /** The feature that asks: Disease Possibility unless given. */
-  ask?: (services: AiFeatureServices) => Promise<unknown>;
 }) {
   const requests: LanguageModelRequest[] = [];
   let transcriptReadAt = -1;
@@ -105,19 +102,15 @@ export async function runTranscriptToolFlow(input: {
       }),
     },
   });
-  if (input.ask) {
-    await input.ask(services);
-    return { requests, transcriptReadAt };
-  }
-  const outcome = await services.generateDiseaseHypotheses();
+  const outcome = await services.sendRagMessage(
+    'Synthetic question about my transcript records',
+    [],
+  );
   if (transcriptReadAt < 0 && !input.denied) {
     expect({
       dispatched: false,
       providerRequests: requests.length,
       status: outcome.status,
-      ...(outcome.status === 'workflow'
-        ? { result: outcome.result.status }
-        : {}),
     }).toEqual({ dispatched: true });
   }
   return { requests, outcome, transcriptReadAt };

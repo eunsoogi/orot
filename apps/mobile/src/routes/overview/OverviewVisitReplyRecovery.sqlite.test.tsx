@@ -91,6 +91,23 @@ const recovered: readonly [
     'complete',
     [read, questions('evidence-99'), questions()],
   ],
+  // Each reply fails for a new reason, so each earns its own correction.
+  [
+    'an unknown evidence ID and then a goal question over a record gap',
+    'gap',
+    [read, questions('evidence-99'), goal, questions()],
+  ],
+  [
+    'a second refused read after a completed one',
+    'gap',
+    [
+      impossibleDate,
+      correctedDate,
+      { calls: [health({ topics: ['everything'] })] },
+      read,
+      questions(),
+    ],
+  ],
 ];
 
 describe.each(visitModelKinds)('%s', model => {

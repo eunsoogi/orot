@@ -135,13 +135,6 @@ test.each([
     sourceKinds: ['personal_record' as const],
     sourceIds: ['restricted-source'],
   },
-  {
-    sourceKinds: ['personal_record' as const],
-    timeRange: {
-      fromInclusive: window.fromInclusive,
-      toExclusive: window.toExclusive,
-    },
-  },
   { sourceKinds: [] },
 ])(
   'never expands restricted scope to read workout context',
@@ -153,6 +146,28 @@ test.each([
     expect(f.read).not.toHaveBeenCalled();
   },
 );
+
+test('reads workout context only inside a period limit', async () => {
+  const f = fixture();
+  const timeRange = {
+    fromInclusive: '2026-02-01T00:00:00Z',
+    toExclusive: '2026-02-15T00:00:00Z',
+  };
+  const result = await f.tool.search({
+    ...request,
+    allowedScope: { ...request.allowedScope, timeRange },
+  });
+  if ('status' in result) throw new Error('Expected period evidence.');
+  expect(f.read).toHaveBeenCalled();
+  for (const [period] of f.read.mock.calls)
+    expect(period).toMatchObject(timeRange);
+  expect(result.items).toHaveLength(1);
+  const content = JSON.parse(
+    result.items[0]!.content.slice('health_context: '.length),
+  );
+  expect(content.period).toMatchObject(timeRange);
+  expect(content.quantities[0].recordedDays).toBe(14);
+});
 
 test('keeps every activity stratum in a narrowed daily result and revalidates its original scope', async () => {
   const f = fixture();

@@ -17,6 +17,7 @@ import {
   reportProvider,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { modelToolCall } from '../testSupport/healthPatternToolsFixture';
 import {
   everything,
@@ -55,13 +56,6 @@ test('finds past health history with records of other kinds and rewrites no entr
   expect(await storedHistory()).toEqual(before);
 });
 
-const askConversation = {
-  ask: (services: ReturnType<typeof createAiFeatureServices>) =>
-    services.sendRagMessage('합성 기록을 찾아 줘.', [], undefined, {
-      inputOrigin: 'composer',
-      suppressContextualOpening: true,
-    }),
-};
 const flow = {
   createServices: createAiFeatureServices,
   query: { query },
@@ -72,10 +66,7 @@ const flow = {
   },
 };
 
-describe.each([
-  ['Conversation', askConversation],
-  ['Disease Possibility', {}],
-])('%s', (_feature, feature) => {
+describe('Conversation', () => {
   test.each([
     ['an on-device model', {}],
     ['an external AI', { remote: true as const }],
@@ -83,7 +74,6 @@ describe.each([
     await store.saveHistory();
     const { requests, transcriptReadAt } = await runTranscriptToolFlow({
       ...flow,
-      ...feature,
       ...model,
     });
     // The answer of the lookup travels in the messages of the next request.
@@ -96,7 +86,6 @@ describe.each([
     await store.saveHistory();
     const { requests } = await runTranscriptToolFlow({
       ...flow,
-      ...feature,
       remote: true,
       denied: true,
     });
@@ -104,7 +93,7 @@ describe.each([
   });
 });
 
-test('Health Pattern Finder finds the entry dated inside the selected period', async () => {
+test('Health Pattern Finder keeps finding dated records beside past health history', async () => {
   await store.saveHistory();
   const { registry } = await store.openTurn();
   const source = createHealthPatternToolSource(openAiFeatureLocalData);
@@ -120,9 +109,10 @@ test('Health Pattern Finder finds the entry dated inside the selected period', a
       timeZone: 'UTC',
     }),
   );
-  // An undated entry cannot be placed in the period, and the note is older.
-  expectWords(found.text, { ...everything, confirmed: false, note: false });
-  expect(found.gaps).toEqual([]);
+  // Its period rule leaves out each entry without an exact time and says so. A
+  // typed date has no time of day. The note is older than the period.
+  expectWords(found.text, { ...nothing, measurement: true });
+  expect(found.gaps).toEqual(['undated_entries_not_in_requested_period']);
 });
 
 test('the lookup of a voice call finds the entries when its index gets stored identities', async () => {
@@ -192,14 +182,15 @@ test('Daily Summary keeps answering from the records of its day beside past heal
     now: () => '2035-01-01T12:00:00Z',
     createRunId: () => 'synthetic-run',
     resolveSelected: async () => selectedTextProvider(provider, true),
-    consent: { authorize: async () => 'authorized' },
+    consent: dailyTestConsent(async () => 'authorized'),
   })(reportRequest());
   expect(result.status).toBe('completed');
   expect(generate.mock.calls[1]![0].messages.at(-1)).toMatchObject({
     role: 'tool',
-    result: { items: [{ kind: 'symptom_entry' }] },
+    result: { coverage: [{ gaps: [], returnedCount: 1 }] },
   });
   const sent = JSON.stringify(generate.mock.calls);
+  expect(sent).toContain('합성 두통');
   expect(sent).not.toContain(words.confirmed);
   expect(sent).not.toContain(words.typed);
 });

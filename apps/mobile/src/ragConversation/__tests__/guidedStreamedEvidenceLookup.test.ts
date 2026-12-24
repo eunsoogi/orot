@@ -1,5 +1,5 @@
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
-import { parseHealthContextToolInput } from '../../conversationTools/healthContextTool';
+import { parseHealthContextToolInput } from '../../conversationTools/healthContextToolInput';
 import {
   healthContextToolDefinition,
   withNativeHealthDayMinimum,

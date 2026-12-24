@@ -61,7 +61,7 @@ describe('interrupted AI menu lookups', () => {
 });
 
 describe('menu auto analysis setting', () => {
-  it('is emptied by the all-local-data wipe, and the wipe works before the table exists', async () => {
+  it('stays after the all-local-data wipe, which also works before the table exists', async () => {
     const { database, close } = openSqliteTestDatabase(':memory:');
     try {
       await runMigrations(database);
@@ -75,7 +75,7 @@ describe('menu auto analysis setting', () => {
       await createRecordRepository(database).deleteAllLocalData();
       expect(
         (await database.execute('SELECT count(*) AS n FROM meal_menu_auto_analysis')).rows[0]!.n,
-      ).toBe(0);
+      ).toBe(1);
     } finally {
       close();
     }

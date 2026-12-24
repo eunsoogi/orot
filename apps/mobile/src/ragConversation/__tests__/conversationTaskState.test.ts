@@ -1,6 +1,8 @@
 import { createDailyReportIdentity } from '@orot/domain';
+import { createConversationSessions } from '../conversationSessions';
 import { createConversationTaskState } from '../conversationTaskState';
 import { createEmptyConversation } from '../conversationEmptySession';
+import type { RagConversationOutcome } from '../service';
 
 test('serializes updates to a task and keeps its saved revision when the same day is revisited', async () => {
   const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
@@ -119,4 +121,66 @@ test('a late report result cannot replace a newer task selection', async () => {
     kind: 'daily_report',
     identity: second,
   });
+});
+
+test('saving a report card keeps the unsent draft', async () => {
+  const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
+  const store = createConversationSessions();
+  const id = store.getSnapshot().activeId;
+  store.setDraft(id, 'synthetic unsent question');
+  await store.saveTaskCard(id, 'card', { kind: 'daily_report', identity });
+  expect(store.getSnapshot().sessions).toHaveLength(1);
+  expect(store.getSnapshot().sessions[0]).toMatchObject({
+    draft: 'synthetic unsent question',
+    messages: [],
+    busy: false,
+    taskCards: [{ revision: 1, task: { kind: 'daily_report' } }],
+  });
+  store.dispose();
+});
+
+test('saving a report card does not end, cancel or replace a running answer', async () => {
+  const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
+  const store = createConversationSessions();
+  const id = store.getSnapshot().activeId;
+  store.setDraft(id, 'synthetic question');
+  let finish!: (value: RagConversationOutcome) => void;
+  let signal: AbortSignal | undefined;
+  const send = store.send(id, (_question, _history, current) => {
+    signal = current;
+    return new Promise(resolve => {
+      finish = resolve;
+    });
+  });
+  await store.saveTaskCard(id, 'card', { kind: 'daily_report', identity });
+  expect(signal?.aborted).toBe(false);
+  expect(store.getSnapshot().sessions[0]?.busy).toBe(true);
+  finish({ status: 'answer', answer: 'synthetic answer', citations: [] });
+  await send;
+  const [session] = store.getSnapshot().sessions;
+  expect(session?.messages.map(message => message.content)).toEqual([
+    'synthetic question',
+    'synthetic answer',
+  ]);
+  expect(session?.taskCards).toHaveLength(1);
+  store.dispose();
+});
+
+test('saving a report card does not leave a conversation that was chosen meanwhile', async () => {
+  const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
+  const store = createConversationSessions();
+  const owner = store.getSnapshot().activeId;
+  const saving = store.saveTaskCard(owner, 'card', {
+    kind: 'daily_report',
+    identity,
+  });
+  store.create();
+  const newer = store.getSnapshot().activeId;
+  expect(newer).not.toBe(owner);
+  await saving;
+  const { activeId, sessions } = store.getSnapshot();
+  expect(activeId).toBe(newer);
+  expect(sessions.find(s => s.id === owner)?.taskCards).toHaveLength(1);
+  expect(sessions.find(s => s.id === newer)?.taskCards ?? []).toHaveLength(0);
+  store.dispose();
 });

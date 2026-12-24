@@ -2,6 +2,7 @@ import { prepareConversationContinuation } from './prepareConversationContinuati
 import type { ConversationColdReconstruction } from '../../storage/conversationContinuationCapture';
 import { createEvidenceRefusal } from './evidenceRefusal';
 import { captureColdRagConversationState } from './coldRagConversationState';
+import { namingReadMemories, readMemories } from './readMemories';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -26,7 +27,7 @@ export function liveRagConversationCapture(
     publicSearch?: import('./coldConversationSearch').ColdConversationSearch;
   },
 ): ConversationColdReconstruction {
-  return async input => {
+  const capture: ConversationColdReconstruction = async input => {
     const saved = completion();
     // Preserve all token and chooser state together; otherwise refuse recovery.
     if (
@@ -76,6 +77,15 @@ export function liveRagConversationCapture(
       ),
     };
   };
+  return input =>
+    namingReadMemories(
+      () =>
+        readMemories(
+          state.registry.snapshot().entries,
+          input.evidenceBatches ?? [],
+        ),
+      () => capture(input),
+    );
 }
 
 /** Keep the capture closure attached to the same retained owner that opens the graph store. */

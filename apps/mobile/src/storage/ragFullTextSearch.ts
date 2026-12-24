@@ -1,3 +1,4 @@
+import { ensureMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import type {
   EvidenceChunk,
   LocalFullTextSearchMatch,
@@ -105,13 +106,12 @@ export class SqlCipherRagFullTextSearchStore implements LocalFullTextSearchStore
 
   private async ensureMemoryTempStore(): Promise<void> {
     if (!this.tempStoreReady) {
-      this.tempStoreReady = this.database
-        .execute('PRAGMA temp_store = MEMORY')
-        .then(() => undefined)
-        .catch(error => {
+      this.tempStoreReady = ensureMemoryOnlyTempStore(this.database).catch(
+        error => {
           this.tempStoreReady = null;
           throw error;
-        });
+        },
+      );
     }
     await this.tempStoreReady;
   }

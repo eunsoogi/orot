@@ -11,6 +11,11 @@ import {
   HEALTH_CONTEXT_HEART_RATE_CATEGORIES,
   type HealthContextHeartRateCategory,
 } from '../healthEvidence/healthContext/types';
+import {
+  healthContextPeriodGaps,
+  periodCoverage,
+  withinAllowedPeriod,
+} from './healthContextBoundedPeriod';
 import { supportedTypedHeartRatePeriod } from '../healthEvidence/typedHeartRateWindow';
 
 /** One heart-rate category over exact instants, as named by a
@@ -89,6 +94,12 @@ export function healthContextHeartRateScope({
   });
 }
 
+type HeartRateRequest = Pick<
+  EvidenceSearchRequest,
+  'input' | 'signal' | 'resultLimit'
+> &
+  Partial<Pick<EvidenceSearchRequest, 'allowedScope'>>;
+
 /** Read one ordinary, resting or walking category through the protected
  * health-context reader. This is an ordinary `local-health-context` read: the
  * caller has already applied its scope checks, and personal-record consent
@@ -98,7 +109,7 @@ async function readHealthContextHeartRate(
   read: HealthContextReader,
   registry: LocalEvidenceReferenceRegistry,
   period: HealthContextHeartRatePeriod,
-  request: Pick<EvidenceSearchRequest, 'input' | 'signal' | 'resultLimit'>,
+  request: HeartRateRequest,
 ): Promise<{ item: EvidenceBatch['items'][number] } | { gap: string }> {
   const { signal } = request;
   if (
@@ -140,6 +151,7 @@ async function readHealthContextHeartRate(
       report,
       registry,
       numeric,
+      boundedPeriod: request.allowedScope?.timeRange !== undefined,
     }),
   };
 }
@@ -150,14 +162,13 @@ export async function searchHealthContextHeartRate(
   read: HealthContextReader,
   registry: LocalEvidenceReferenceRegistry,
   period: HealthContextHeartRatePeriod,
-  request: Pick<EvidenceSearchRequest, 'input' | 'signal' | 'resultLimit'>,
+  request: HeartRateRequest,
 ): Promise<EvidenceBatch> {
-  const result = await readHealthContextHeartRate(
-    read,
-    registry,
-    period,
-    request,
-  );
+  const timeRange = request.allowedScope?.timeRange;
+  const bounded = withinAllowedPeriod(period, timeRange);
+  const result = bounded
+    ? await readHealthContextHeartRate(read, registry, bounded.period, request)
+    : { gap: healthContextPeriodGaps.outside };
   const items = 'item' in result ? [result.item] : [];
   return {
     items,
@@ -165,8 +176,15 @@ export async function searchHealthContextHeartRate(
       {
         sourceKind: 'personal_record',
         searchedSourceIds: items.map(item => item.sourceId),
-        gaps: 'gap' in result ? [result.gap] : [],
+        gaps: [
+          ...('gap' in result ? [result.gap] : []),
+          ...(bounded?.limited ? [healthContextPeriodGaps.limited] : []),
+        ],
         truncated: false,
+        ...periodCoverage(
+          timeRange,
+          items.length > 0 ? bounded?.period : undefined,
+        ),
         resultLimit: request.resultLimit,
         returnedCount: items.length,
       },

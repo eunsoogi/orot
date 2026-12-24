@@ -87,7 +87,7 @@ export function invoke(
     undefined,
     undefined,
     undefined,
-    watch || undefined,
+    watch ? 'lookup_answer' : undefined,
   ).then(
     response => {
       outcome.value = response.text;

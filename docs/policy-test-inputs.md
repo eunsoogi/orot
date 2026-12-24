@@ -8,7 +8,6 @@
 
 | 테스트 | 입력 |
 | --- | --- |
-| `scripts/ci/tests/ai-feature-disease-probe-entry.test.mjs` | `apps/mobile/e2e/aiFeatureVisitQuestionsProbeEntry.tsx`, `apps/mobile/e2e/aiFeatureVisitQuestionsSyntheticEvidence.ts` |
 | `scripts/ci/tests/app-switcher-real-screen.test.mjs` | `apps/mobile/ios/Navigation/**`, `apps/mobile/ios/OrotMobile/**` |
 | `scripts/ci/tests/appointment-viewport-geometry.test.mjs` | `apps/mobile/ios/OrotUITests/AppointmentViewportGeometry.swift` |
 | `scripts/ci/tests/automatic-recap-persistence-test-phases.test.mjs` | `tools` |
@@ -78,7 +77,7 @@
 | `scripts/ci/tests/ios-compile-shared-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile.test.mjs` | `always` |
 | `scripts/ci/tests/ios-core-viewport-profiles.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
+| `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/Navigation/FloatingTopActionGeometry.swift`, `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
 | `scripts/ci/tests/ios-dependency-patch-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-dependency-warning-repairs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-duo-rail-geometry.test.mjs` | `apps/mobile/ios/OrotUITests/NavigationGeometryReservedRegionMatcher.swift` |
