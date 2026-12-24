@@ -6,14 +6,16 @@ import {
   cancelledInline,
   idleUi,
   phaseUi,
-  prepareDayClassification,
   resolveDayBatchOutcome,
-  runDayPhotoBatches,
   unavailableInline,
   type DayInlineOutcome,
   type DayScanInfo,
   type DayUiState,
 } from './dayClassificationState';
+import {
+  prepareDayClassification,
+  runDayPhotoBatches,
+} from './dayClassificationSteps';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
@@ -45,14 +47,14 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const [ui, setUi] = useState<DayUiState>(idleUi);
   const [progress, setProgress] = useState({ count: 0, total: 0 });
   const pendingSend = useRef<PendingSend | null>(null);
+  // A transition that has not left this screen yet is not an exit.
   const active = () =>
-    actions.ownership?.isCurrent() !== false &&
-    actions.ownership?.isRouteActive?.() !== false &&
-    session.getState().date === day;
+    (actions.ownership?.isRouteActive?.() ?? actions.ownership?.isCurrent()) !==
+      false && session.getState().date === day;
   const isToday = day === localDateKey();
 
   const discardRef = useRef(() => {});
-  const { controller, locked, withJob } = useDayLifecycle(
+  const { controller, locked, withJob, access, halt } = useDayLifecycle(
     actions,
     active,
     () => {
@@ -78,7 +80,8 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const imports = useDayImport({
     day,
     repository,
-    actions,
+    access,
+    halt,
     session,
     close: () => {
       setData(emptyData);
@@ -111,6 +114,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
       again,
       signal,
       active,
+      run: (task, settled) => access.run(signal, task, settled),
       onTotal: total => setProgress(prev => ({ ...prev, total })),
       onCount: count => setProgress(prev => ({ ...prev, count })),
     });
@@ -149,6 +153,7 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
           again,
           extend,
           signal: job.signal,
+          run: (task, settled) => access.run(job.signal, task, settled),
         });
         if (!active()) return;
         if (prepared.status === 'aborted') return finishInline(cancelledInline);
@@ -193,7 +198,11 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     return withJob(
       async job => {
         pendingSend.current = null;
-        const digest = await dayConsent().grant(pending.model);
+        const digest = await access.run(
+          job.signal,
+          () => dayConsent().grant(pending.model),
+          Boolean,
+        );
         if (!digest || job.signal.aborted || !active()) {
           if (active()) finishInline(unavailableInline);
           return;
