@@ -53,25 +53,16 @@ export function validateQuestionIdentities(
   return all;
 }
 
-/** Preserve the prior row, including timestamps, when the reviewed content is unchanged. */
-export function sameQuestionContent(
-  a: VisitQuestion,
-  b: VisitQuestion,
+/** Whether the person changed the saved question. Its stored row decides, so an
+ * edit that was undone counts as unchanged. */
+export function editsSavedQuestion(
+  row: VisitQuestion,
+  question: VisitQuestionCandidate,
 ): boolean {
-  if (
-    a.reviewState.status !== 'reviewed' ||
-    a.reviewState.reviewerId !== 'local-user'
-  )
-    return false;
-  const comparable = (row: VisitQuestion) =>
-    Object.fromEntries(
-      Object.entries(row).filter(
-        ([key]) => !['recordedAt', 'ingestedAt', 'reviewState'].includes(key),
-      ),
-    );
   return (
-    localEvidenceFingerprint(comparable(a)) ===
-    localEvidenceFingerprint(comparable(b))
+    row.questionText.trim() !== question.questionText.trim() ||
+    row.rationale?.trim() !== question.rationale.trim() ||
+    row.priority !== question.priority
   );
 }
 
