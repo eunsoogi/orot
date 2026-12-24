@@ -56,6 +56,7 @@ const result = spawn(
     'CODE_SIGN_IDENTITY=' + spec.signing.identity,
     'DEVELOPMENT_TEAM=' + spec.signing.team,
     // Only the hosted Release test build sets this path. The cache returns the same compiler output.
+    // The remarks put every hit and miss into the activity log, so a run can show what it compiled again.
     ...(compilationCache
       ? [
           'COMPILATION_CACHE_ENABLE_CACHING=YES',
