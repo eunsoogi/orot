@@ -21,7 +21,7 @@ jest.mock('../src/storage/settingsConsentRepository', () => ({
 afterEach(() => jest.restoreAllMocks());
 
 function settingsApproval(approved: boolean) {
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const identity = {
     providerId: option.provider.id,
     modelId: option.modelId,

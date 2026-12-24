@@ -91,6 +91,7 @@ export function conversationFailureReporter(
       if (
         kind !== 'answer_memory_not_saved' &&
         kind !== 'protected_memory_not_saved' &&
+        kind !== 'generated_report_unavailable' &&
         pending &&
         !pending.withholdHealthBody &&
         opening &&

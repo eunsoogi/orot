@@ -6,7 +6,7 @@ import {
 import { decodeSavedSymptomSummary } from '../../../storage/symptomSummaryStorageCodec';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { registerHealthContextEvidence } from '../healthContextEvidence';
-import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
+import { appendEarlierSummary } from '../testSupport/appendEarlierSummary';
 
 test('deleting uncited model input keeps its saved summary (#3142)', async () => {
   const f = await fixture();
@@ -27,52 +27,30 @@ test('deleting uncited model input keeps its saved summary (#3142)', async () =>
         window,
       },
     });
-    const persistence = createSymptomSummaryPersistence({
-      registry: f.registry,
-      data: async () => ({}) as never,
-      storage: async () => f.storage,
-    });
-    const outcome = await persistence.save(
-      {
-        status: 'workflow',
-        result: {
-          status: 'result',
-          value: {
-            presentation: 'symptom_summary',
-            hypotheses: [
-              {
-                title: '심박 기록',
-                summary: '심박 기록이에요.',
-                uncertainty: '',
-                missingData: [],
-                supportingEvidence: [f.item],
-                contraryEvidence: [],
-              },
-            ],
+    const { id } = await appendEarlierSummary({
+      ...f,
+      id: 'uncited-input',
+      createdAt: f.saved.createdAt,
+      analysis: {
+        presentation: 'symptom_summary',
+        hypotheses: [
+          {
+            title: '심박 기록',
+            summary: '심박 기록이에요.',
+            uncertainty: '',
+            missingData: [],
+            supportingEvidence: [f.item],
+            contraryEvidence: [],
           },
-          citations: [f.item],
-          checkpoint: { evidenceReferences: [f.item, uncited] },
-          coverage: [],
-        },
-      } as never,
-      {
-        provider: { id: 'synthetic' },
-        modelId: 'synthetic',
-        option: { displayName: 'Synthetic' },
-      } as never,
-      'uncited-input',
-      signal,
-      f.saved.createdAt,
-    );
-    expect(outcome).toMatchObject({
-      result: { value: { savedSummary: { status: 'saved' } } },
+        ],
+      },
+      admitted: [f.item, uncited],
     });
-    const [saved] = await f.storage.list();
-    expect(await f.storage.read(saved!.id)).toMatchObject({
-      inputLineage: 'complete',
-    });
+    const saved = await f.storage.read(id);
+    expect(saved).toMatchObject({ inputLineage: 'complete' });
+    expect(saved?.sources).toHaveLength(2);
     await f.repository.delete('health_observation', 'uncited-steps');
-    expect(await f.storage.read(saved!.id)).not.toBeNull();
+    expect(await f.storage.read(id)).not.toBeNull();
   } finally {
     f.close();
   }

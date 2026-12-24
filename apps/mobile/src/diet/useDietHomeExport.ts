@@ -46,19 +46,18 @@ export function useDietHomeExport({
     owner: admission,
     files,
     pendingUndoMealId,
-    onNotice,
   });
   const selecting = selection.active;
   const announceExport = useAnnounceDietExportNotice();
   const announcedOutcome = useRef(false);
   const exporter = useMealPhotoExport(notice => {
-    selection.notify(notice);
+    onNotice(notice);
     if (!notice) announcedOutcome.current = false;
     else if (announceExport(notice)) announcedOutcome.current = true;
   });
   const deletion = useDietSelectedMealDeletion(
     deleteContext,
-    selection.notify,
+    onNotice,
     selection.end,
   );
   const eligibleToDelete = () =>

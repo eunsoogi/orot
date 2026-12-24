@@ -79,7 +79,7 @@ precondition(LiteratureActionGeometry.decide(window: window, scroll: scroll, doc
   const recipient = consent.indexOf('guard recipientText == "Europe PMC"');
   const allow = consent.indexOf('allow.tap()');
   assert.ok(choice >= 0 && choice < confirm && confirm < recipient && recipient < allow);
-  assert.match(settings, /options=\{\[createAppleSelectionOption\('available'\)\]\}/);
+  assert.match(settings, /options=\{\[createAppleSelectionOption\('available', 4096\)\]\}/);
   assert.match(settings, /selectionStore=\{providerSelectionStore\}/);
   assert.match(fixture, /setCount\(value => value \+ 1\)/);
   assert.match(source, /LiteratureActionReveal\.reveal\(open, in: app, dock: search\)/);

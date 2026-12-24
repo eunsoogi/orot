@@ -152,7 +152,9 @@ export function conversationAuthoredMemoryAction(input: {
         );
         if (
           (!standingApproval?.current() &&
-            (standing || !(await confirm?.(parsed.statement, signal)))) ||
+            (standing ||
+              !confirm ||
+              !(await guard.ask(() => confirm(parsed.statement, signal))))) ||
           !(await guard.recheck())
         )
           return false;

@@ -177,9 +177,12 @@ test('answer-kind bench counts the app-accepted scripted terminal, not the revie
       const scenario = APPLE_TURN_SCENARIOS[0]!;
       const good = await runAppleTurn(services, scenario, 1);
       const goodStages = native.take().map(r => r.stage);
-      expect(goodStages).toEqual(
-        expect.arrayContaining(['first_reply', 'first_reply_review', 'answer']),
-      );
+      // The combined template proposal supplies the opening for independent review.
+      expect(goodStages).toEqual([
+        'template_choice',
+        'first_reply_review',
+        'answer',
+      ]);
       expect(good.status).toBe('answer');
       expect(good.validatedAnswerKind).toBe('conversation');
       kind = 'invalid';

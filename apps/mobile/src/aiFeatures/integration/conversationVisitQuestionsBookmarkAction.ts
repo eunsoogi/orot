@@ -40,6 +40,8 @@ export function conversationVisitQuestionsBookmarkAction(
   const bookmark = observer?.visitQuestionsBookmark;
   const modelOwner = observer?.templateProposalOwner;
   let committed = false;
+  // A save that was started and surely wrote nothing, although no consent is missing.
+  let refused = false;
   let approved: { signal: AbortSignal; operation: Operation } | undefined;
   let pending:
     | {
@@ -59,6 +61,7 @@ export function conversationVisitQuestionsBookmarkAction(
     return {
       actions: [] as LocalActionTool[],
       committed: () => false,
+      refused: () => false,
       confirmTerminal: undefined,
     };
   const current = (signal: AbortSignal) =>
@@ -68,6 +71,10 @@ export function conversationVisitQuestionsBookmarkAction(
     admission.isCurrent() &&
     modelOwner.current() &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
+  const refuse = () => {
+    refused = admission.isCurrent();
+    return false;
+  };
   const confirmTerminal: Confirm = async offer => {
     const staged = pending;
     if (
@@ -82,10 +89,11 @@ export function conversationVisitQuestionsBookmarkAction(
     )
       return;
     pending = undefined;
+    const protection = bookmark.protection();
     try {
       return await staged.receipt.confirmTerminalReadback({
-        current: () => current(offer.signal),
-        confirmProtected: bookmark.confirmProtected,
+        current: () => current(offer.signal) && protection.intact(),
+        confirmProtected: protection.confirm,
         accept: () => {
           committed = true;
           return {
@@ -113,39 +121,44 @@ export function conversationVisitQuestionsBookmarkAction(
       },
       async authorize(value, signal, operation) {
         approved = undefined;
+        if (committed || pending) return false;
         if (
-          committed ||
-          pending ||
           !current(signal) ||
           !exactTarget(value) ||
           !operation ||
           operation.operationRunId !== expectedRunId
         )
-          return false;
+          return refuse();
+        const protection = bookmark.protection();
+        const ready = () => current(signal) && protection.intact();
         if (
           !(await modelOwner.recheck(signal).catch(() => false)) ||
-          !current(signal) ||
-          (await bookmark.confirmProtected().catch(() => false)) !== true ||
-          !current(signal) ||
-          (await admission.confirmDevice().catch(() => false)) !== true ||
-          !current(signal)
+          !ready() ||
+          !(await protection.confirm()) ||
+          !ready()
         )
-          return false;
+          return refuse();
+        const admitted = await admission.confirmDevice().catch(() => false);
+        if (!ready()) return refuse();
+        // Only here the permission of the device or the person is what is missing.
         if (
-          observer.expectedVoiceSelection &&
-          (!(await observer.confirmHistorySave?.(
-            t('savedMemory.generatedReportVisitQuestions'),
-            signal,
-          )) ||
-            !current(signal))
+          admitted !== true ||
+          (observer.expectedVoiceSelection &&
+            !(await observer.confirmHistorySave?.(
+              t('savedMemory.generatedReportVisitQuestions'),
+              signal,
+            )))
         )
           return false;
+        // A lock during the question is over; the write proves the device again.
+        if (!current(signal)) return refuse();
         approved = { signal, operation };
         return true;
       },
       async execute({ input, signal, operationRunId, operationKey }) {
         const grant = approved;
         approved = undefined;
+        refuse();
         if (
           grant?.signal !== signal ||
           !current(signal) ||
@@ -156,30 +169,44 @@ export function conversationVisitQuestionsBookmarkAction(
           throw new UnwrittenSaveError(
             'The original visit questions are unavailable.',
           );
+        const protection = bookmark.protection();
+        const ready = () => current(signal) && protection.intact();
         const storage = await openSavedGeneratedReportReferences();
-        if (!current(signal))
+        if (!ready())
           throw new UnwrittenSaveError(
             'The original visit questions are unavailable.',
           );
-        const receipt = await storage.bookmarkAutomaticVisitQuestions({
-          artifactId: bookmark.artifactId,
-          displayed: bookmark.displayed,
-          lease: bookmark.lease,
-          current: () => current(signal),
-          admission,
-          confirmProtected: bookmark.confirmProtected,
-        });
+        let written = false;
+        const receipt = await storage
+          .bookmarkAutomaticVisitQuestions({
+            artifactId: bookmark.artifactId,
+            displayed: bookmark.displayed,
+            lease: bookmark.lease,
+            // A lock after the write cannot undo it; the readback proves the device again.
+            current: () => (written ? current(signal) : ready()),
+            admission,
+            confirmProtected: protection.confirm,
+          })
+          .catch(error => {
+            refused = false; // The storage failed, so the result is not known.
+            throw error;
+          });
         if (!receipt)
           throw new UnwrittenSaveError(
             'The original visit questions are unavailable.',
           );
-        // The link is committed here, so a lost owner leaves the result unknown.
-        if (!current(signal))
-          throw new Error('The original visit questions are unavailable.');
+        written = true;
+        refused = false;
+        // The link is committed here. A lost owner still gets no receipt below.
         pending = { signal, operation: grant.operation, receipt };
         return { items: [], coverage: [], conflicts: [] };
       },
     },
   ];
-  return { actions, committed: () => committed, confirmTerminal };
+  return {
+    actions,
+    committed: () => committed,
+    refused: () => refused,
+    confirmTerminal,
+  };
 }
