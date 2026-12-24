@@ -2,7 +2,10 @@ import { VisitQuestionGenerationSchema } from '@orot/domain';
 import { installFingerprint } from '../../../storage/testSupport/vectorStore';
 import { visitQuestionCitationKey } from '../evidence';
 import { captureQuestionGeneration } from '../generationMetadata';
-import { assertReviewedVisitQuestions } from '../persistenceValidation';
+import {
+  assertNewVisitQuestionEvidence,
+  assertVisitQuestionWording,
+} from '../persistenceValidation';
 import type { VisitQuestionEvidenceItem } from '../taskContract';
 import { candidate, citation } from '../testSupport/persistenceFixtures';
 
@@ -28,12 +31,12 @@ const capture = async (
   ).sources;
 
 test('records an AI result that was both cited and read once, in cited order', async () => {
-  const read = Array.from({ length: 8 }, (_, index) => answer(`turn-${index}`));
+  const read = Array.from({ length: 24 }, (_, i) => answer(`turn-${i}`));
   const sources = await capture([read[5]!, citation], [...read, ...read]);
   expect(sources.map(source => source.sourceId)).toEqual([
     'turn-5',
     citation.sourceId,
-    ...['turn-0', 'turn-1', 'turn-2', 'turn-3', 'turn-4', 'turn-6', 'turn-7'],
+    ...read.map(item => item.sourceId).filter(id => id !== 'turn-5'),
   ]);
 });
 
@@ -99,7 +102,10 @@ test.each([3, 4])(
       citations,
       generatedArtifactContext: read,
     };
-    const check = () => assertReviewedVisitQuestions([question], metadata);
+    const check = () => {
+      assertVisitQuestionWording(question);
+      assertNewVisitQuestionEvidence(question, metadata);
+    };
     if (count === 3) expect(check).not.toThrow();
     else expect(check).toThrow('priority, or evidence');
   },
