@@ -243,3 +243,27 @@ test.each(['tab', 'screen', 'date', 'local data', 'repository'] as const)(
     expect(f.native.discardPhotos).toHaveBeenCalledTimes(1);
   },
 );
+
+test.each(['local data', 'repository'] as const)(
+  'losing the %s before the first photo is stored says nothing about prepared photos',
+  async lost => {
+    const f = await dayPhotoHarness(3);
+    const copy = f.holdCopy(0);
+    const view = await render(f.root('diet'));
+    try {
+      await f.start();
+      await f.release(f.scan, f.classification);
+      await waitFor(() => expect(f.copy).toHaveBeenCalledTimes(1));
+      if (lost === 'local data')
+        await act(async () => notifyLocalDataCleared());
+      else await view.rerender(f.root('diet', true));
+      await f.release(copy);
+      expect(f.actions.push).not.toHaveBeenCalled();
+      expect(screen.queryByText(photosUnusable)).toBeNull();
+      expect(f.native.discardPhotos).toHaveBeenCalledTimes(1);
+    } finally {
+      await view.unmount();
+      f.close();
+    }
+  },
+);

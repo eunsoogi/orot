@@ -97,11 +97,12 @@ export async function prepareDayClassification(input: {
       },
     };
   }
-  const info = await run(
-    () => scanDay(input.day, input.again, input.signal),
-    found =>
-      found.failed === 0 &&
-      (found.access === 'full' || found.access === 'limited'),
+  const info = await scanDay(
+    input.day,
+    input.again,
+    input.signal,
+    undefined,
+    run,
   );
   if (input.signal.aborted) return { status: 'aborted' as const };
   const stop = inlineOutcomeForScan(info, input.isToday);

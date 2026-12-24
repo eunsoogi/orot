@@ -38,7 +38,8 @@ export function useDayImport(input: {
 }) {
   const { repository, access, halt, session, withJob, active } = input;
   const pending = useRef<Stage | null>(null);
-  const copying = useRef(false);
+  /** The running copy has stored at least one photo. */
+  const copied = useRef(false);
   const [failed, setFailed] = useState<FailedDayPhoto[]>([]);
   const [unopened, setUnopened] = useState<DietNoticeContent | null>(null);
   /** Drops any staged originals still owned by this hook on an exit or a new start. */
@@ -60,7 +61,7 @@ export function useDayImport(input: {
     if (lostWithRepository.current) tellUnusable();
     lostWithRepository.current = false;
     return () => {
-      const held = pending.current !== null || copying.current;
+      const held = pending.current !== null || copied.current;
       const revoked = dataRevoked();
       discard();
       halt();
@@ -122,7 +123,6 @@ export function useDayImport(input: {
   ) {
     if (signal.aborted || !active() || !photos.length) return;
     input.saving();
-    copying.current = true;
     const old = pending.current;
     const chosen = new Set(photos.map(photo => photo.assetLocalId));
     try {
@@ -134,6 +134,7 @@ export function useDayImport(input: {
         signal,
         old?.drafts.flatMap(d => d.photos),
         (task, settled) => access.run(signal, task, settled),
+        () => (copied.current = true),
       );
       // An exit always aborts the job, so nothing else may drop these photos.
       if (signal.aborted || pending.current !== old) {
@@ -160,7 +161,7 @@ export function useDayImport(input: {
     } catch {
       if (!signal.aborted && active()) input.finished(true);
     } finally {
-      copying.current = false;
+      copied.current = false;
     }
   }
 

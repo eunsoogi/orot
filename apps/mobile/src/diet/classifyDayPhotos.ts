@@ -123,7 +123,7 @@ export async function classifyDay(
     if (!runAbort.signal.aborted) runAbort.abort();
   };
   /** One send with its checks. `null` means the run ended while it was checking. */
-  const attempt = async (batch: DayPhoto[]) => {
+  const attempt = async (batch: DayPhoto[], interrupted: () => boolean) => {
     if (stillAllowed && !(await stillAllowed(batch)))
       return { halt: 'accessChanged' };
     if (!current()) return null;
@@ -140,6 +140,8 @@ export async function classifyDay(
       (await consent.has(input));
     if (!current()) return null;
     if (!allowed) return { halt: 'unavailable' };
+    // Photos are not sent while the app is away. `run` repeats the checks after the return.
+    if (interrupted()) return { halt: 'cancelled' };
     return sendUntilAborted(
       () =>
         input.send({
@@ -164,7 +166,7 @@ export async function classifyDay(
       if (batchIndex >= batches.length) return;
       const batch = batches[batchIndex]!;
       const reply = await run(
-        () => attempt(batch),
+        interrupted => attempt(batch, interrupted),
         // Repeating passes every access, model and consent check again.
         answer =>
           !current() ||

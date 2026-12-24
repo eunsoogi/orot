@@ -5,7 +5,8 @@ import XCTest
 /// Album imports that a device lock interrupts, with the shipping importer and file store. The
 /// lock is simulated: originals cannot be read and protected files cannot be written until the
 /// unlock. Photos are synthetic.
-/// On hosts without file protection every store fails, so there only the attempts are checked.
+/// The fake file manager stands in for file protection, so stored files are checked on hosts
+/// without it too. Where even that fails, only the attempts are checked.
 final class MealPhotoLockWaitTests: XCTestCase {
     func testAStepThatALockBrokeRunsAgainAfterTheUnlockAndOthersDoNot() {
         let lock = MealPhotoLockWait()
@@ -26,7 +27,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
     func testALockDuringAnImportStoresEveryPhotoOnceAfterTheUnlock() throws {
         let lock = MealPhotoLockWait()
         let files = LockableFiles()
-        files.onRefusal = { lock.deviceUnlocked() }
+        files.onRefusal = { DispatchQueue.global().async { lock.deviceUnlocked() } }
         var (importer, root) = importer(files, lock)
         defer { try? FileManager.default.removeItem(at: root) }
         var attempts: [String] = []
@@ -45,7 +46,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
         // Only the second photo, which the lock broke, is stored again.
         XCTAssertEqual(files.refusals, 1)
         XCTAssertEqual(attempts.count, 4)
-        guard attempts.count == 4, MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore() else { return }
+        guard attempts.count == 4, LockableFiles.canStore else { return }
         XCTAssertEqual(results.map { $0["id"] as? String }, [attempts[0], attempts[2], attempts[3]])
         XCTAssertEqual(results.map { $0["contentHash"] as? String }, photos.map(MealPhotoProcessor.contentHash))
         // A refused store leaves nothing behind, so each photo has one display copy and one thumbnail.
@@ -55,13 +56,49 @@ final class MealPhotoLockWaitTests: XCTestCase {
         )
     }
 
+    func testACopyThatALockBrokeHalfwayLeavesNoFileBehind() throws {
+        try XCTSkipUnless(LockableFiles.canStore)
+        for broken in [".jpg", ".thumb.jpg"] {
+            let lock = MealPhotoLockWait()
+            let files = LockableFiles()
+            var (importer, root) = importer(files, lock)
+            defer { try? FileManager.default.removeItem(at: root) }
+            // The file is on disk when its protection is refused; the unlock comes after that.
+            var written: [String] = []
+            files.onRefusal = {
+                written = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+                DispatchQueue.global().async { lock.deviceUnlocked() }
+            }
+            var attempts: [String] = []
+            importer.makeIdentifier = {
+                attempts.append(UUID().uuidString.lowercased())
+                if attempts.count == 1 {
+                    lock.deviceLocked()
+                    files.refuse(broken)
+                }
+                return attempts[attempts.count - 1]
+            }
+
+            let result = try importer.importOriginal(MealPhotoStampFixtures.jpeg(width: 64, height: 48, white: 0.5))
+
+            XCTAssertEqual(attempts.count, 2)
+            XCTAssertTrue(written.contains(attempts[0] + broken))
+            let kept = try XCTUnwrap(attempts.last)
+            XCTAssertEqual(result["id"] as? String, kept)
+            XCTAssertEqual(
+                try Set(FileManager.default.contentsOfDirectory(atPath: root.path)),
+                ["\(kept).jpg", "\(kept).thumb.jpg"],
+            )
+        }
+    }
+
     func testALockAfterTheTenthOfThirtyPhotosReadsTheUnreadOneAgain() throws {
         let album = try importAlbum(30, locks: .whileReading(10))
         XCTAssertEqual(album.reads, Array(0 ... 10) + Array(10 ..< 30))
         XCTAssertEqual(album.progress, Array(0 ... 30))
         XCTAssertEqual(album.results.count, 30)
         XCTAssertFalse(album.results.contains { $0["reason"] as? String == "unsupported" })
-        guard MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore() else { return }
+        guard LockableFiles.canStore else { return }
         XCTAssertEqual(album.results.map { $0["contentHash"] as? String }, album.photos.map(MealPhotoProcessor.contentHash))
         XCTAssertEqual(album.files.count, 60)
     }
@@ -71,7 +108,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
         XCTAssertEqual(album.steps, ["read 0", "store", "read 1", "store", "store", "read 2", "store"])
         XCTAssertEqual(album.progress, [0, 1, 2, 3])
         XCTAssertEqual(album.results.count, 3)
-        guard MealPhotoStampFixtures.hostSupportsProtectedMealPhotoStore() else { return }
+        guard LockableFiles.canStore else { return }
         XCTAssertEqual(album.results.map { $0["contentHash"] as? String }, album.photos.map(MealPhotoProcessor.contentHash))
         XCTAssertEqual(album.files.count, 6)
     }
@@ -99,8 +136,6 @@ final class MealPhotoLockWaitTests: XCTestCase {
         let files = LockableFiles()
         let (importer, root) = importer(files, MealPhotoLockWait())
         defer { try? FileManager.default.removeItem(at: root) }
-        // Creating the folder would use up the refusal without reporting it.
-        _ = try? importer.store.directory()
         files.refuse()
         let result = try importer.importOriginal(MealPhotoStampFixtures.jpeg(width: 64, height: 48, white: 0.5))
         XCTAssertEqual(result as NSDictionary, ["status": "failed", "reason": "protection_unavailable"])
@@ -134,7 +169,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
     private func importAlbum(_ count: Int, locks: Lock, unreadable: Int? = nil, ownerLeaves: Bool = false) throws -> Album {
         let lock = MealPhotoLockWait()
         let files = LockableFiles()
-        files.onRefusal = { lock.deviceUnlocked() }
+        files.onRefusal = { DispatchQueue.global().async { lock.deviceUnlocked() } }
         var (importer, root) = importer(files, lock)
         defer { try? FileManager.default.removeItem(at: root) }
         var album = Album()
@@ -189,22 +224,47 @@ final class MealPhotoLockWaitTests: XCTestCase {
     }
 }
 
-/// Refuses to protect the next file, as a locked device does, and then tells of the unlock
-/// from another thread.
+/// Refuses to protect the next photo file, as a locked device does, after its bytes were written.
+/// Reports every other file as protected, also on a host that cannot protect files.
 private final class LockableFiles: FileManager, @unchecked Sendable {
-    var onRefusal: @Sendable () -> Void = {}
-    private var refusesNext = false
+    /// Whether this host lets the shipping store keep a photo with the protection above.
+    static let canStore: Bool = {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("meal-photo-lock-probe-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = MealPhotoFileStore(fileManager: LockableFiles(), rootDirectory: root)
+        return (try? store.store(display: Data([1]), thumbnail: Data([1]), id: UUID().uuidString)) != nil
+    }()
+
+    /// Runs before the refusal is thrown, on the importing thread.
+    var onRefusal: () -> Void = {}
+    private var refused: String?
     private(set) var refusals = 0
 
-    func refuse() {
-        refusesNext = true
+    func refuse(_ suffix: String = ".jpg") {
+        // Without a stored folder no photo file is reached, so the folder is refused instead.
+        refused = Self.canStore ? suffix : ""
     }
 
     override func setAttributes(_ attributes: [FileAttributeKey: Any], ofItemAtPath path: String) throws {
-        guard refusesNext else { return try super.setAttributes(attributes, ofItemAtPath: path) }
-        refusesNext = false
+        guard let suffix = refused, path.hasSuffix(suffix) else {
+            try? super.setAttributes(attributes, ofItemAtPath: path)
+            return
+        }
+        refused = nil
         refusals += 1
-        DispatchQueue.global().async(execute: onRefusal)
+        onRefusal()
         throw CocoaError(.fileWriteNoPermission)
+    }
+
+    override func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+        var attributes = try super.attributesOfItem(atPath: path)
+        attributes[.protectionKey] = FileProtectionType.complete
+        return attributes
+    }
+
+    override func createDirectory(
+        at url: URL, withIntermediateDirectories: Bool, attributes _: [FileAttributeKey: Any]?,
+    ) throws {
+        try super.createDirectory(at: url, withIntermediateDirectories: withIntermediateDirectories, attributes: nil)
     }
 }

@@ -134,7 +134,7 @@ export function useDietJobAccess(
     /** Runs one step and repeats it only when a background or lock broke it. */
     async run<T>(
       signal: AbortSignal,
-      task: () => Promise<T>,
+      task: (interrupted: () => boolean) => Promise<T>,
       settled: (value: T) => boolean = () => true,
     ): Promise<T> {
       for (;;) {
@@ -143,7 +143,7 @@ export function useDietJobAccess(
         const before = interruptions.current;
         let finish: () => T;
         try {
-          const value = await task();
+          const value = await task(() => interruptions.current !== before);
           if (settled(value)) return value;
           finish = () => value;
         } catch (error) {

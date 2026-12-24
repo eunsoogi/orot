@@ -4,6 +4,7 @@ import {
   recordMealPhotoExclusions,
 } from '@orot/storage';
 import { copyDayOriginal } from './dayOriginalCopy';
+import { loadDayPreviews } from './dayPreviews';
 import { runOnce, type InterruptibleRun } from './interruptibleRun';
 import { mealPhotoNative, type DayPhoto } from './mealPhotoNative';
 import {
@@ -53,9 +54,6 @@ export async function filterDay(
   }
   return { fresh, skipped, registered: photos.length - fresh.length - skipped };
 }
-const DAY_PREVIEW_CHUNK_SIZE = 12;
-const DAY_PREVIEW_FALLBACK_CONCURRENCY = 4;
-
 /** Skips registered and (unless rescanning) excluded asset IDs before native decoding. */
 export async function preFilterDayIds(
   ids: readonly string[],
@@ -86,68 +84,27 @@ export async function preFilterDayIds(
   return { candidates, registered: registeredCount, skipped: skippedCount };
 }
 
-/** Loads 512px previews via batched native calls when available, or bounded `dayPhoto` fallback. */
-async function loadDayPreviews(
-  ids: readonly string[],
-  day: string,
-  signal: AbortSignal,
-): Promise<DayPhoto[]> {
-  if (signal.aborted) throw new Error('Cancelled');
-  const native = mealPhotoNative();
-  if (typeof native.dayPhotoPreviews === 'function') {
-    const photos: DayPhoto[] = [];
-    const onAbort = () => {
-      native.cancelDayPhotoPreviews?.().catch(() => {});
-    };
-    signal.addEventListener('abort', onAbort, { once: true });
-    try {
-      for (let i = 0; i < ids.length; i += DAY_PREVIEW_CHUNK_SIZE) {
-        if (signal.aborted) throw new Error('Cancelled');
-        const batch = await native
-          .dayPhotoPreviews(ids.slice(i, i + DAY_PREVIEW_CHUNK_SIZE), day)
-          .catch(() => []);
-        if (signal.aborted) throw new Error('Cancelled');
-        photos.push(...batch.filter(Boolean));
-      }
-      return photos;
-    } finally {
-      signal.removeEventListener('abort', onAbort);
-    }
-  }
-  const ordered: Array<DayPhoto | null> = Array(ids.length).fill(null);
-  let nextIndex = 0;
-  const workers = Math.min(DAY_PREVIEW_FALLBACK_CONCURRENCY, ids.length);
-  await Promise.all(
-    Array.from({ length: workers }, async () => {
-      while (!signal.aborted) {
-        const index = nextIndex++;
-        if (index >= ids.length) return;
-        const photo = await native
-          .dayPhoto(ids[index]!, day, null)
-          .catch(() => null);
-        if (!signal.aborted) ordered[index] = photo;
-      }
-    }),
-  );
-  if (signal.aborted) throw new Error('Cancelled');
-  return ordered.filter((photo): photo is DayPhoto => photo !== null);
-}
-
+/** Every step waits for the return on its own, so a background or lock never starts the
+ * next one and previews that were already read are kept. */
 export async function scanDay(
   day: string,
   again: boolean,
   signal: AbortSignal,
   db = database,
+  run: InterruptibleRun = runOnce,
 ) {
-  const info = await mealPhotoNative().dayPhotos(day);
+  const info = await run(
+    () => mealPhotoNative().dayPhotos(day),
+    found => found.access === 'full' || found.access === 'limited',
+  );
   if (signal.aborted) throw new Error('Cancelled');
-  const pre = await preFilterDayIds(info.ids ?? [], again, db);
+  const pre = await run(() => preFilterDayIds(info.ids ?? [], again, db));
   if (signal.aborted) throw new Error('Cancelled');
   const photos = pre.candidates.length
-    ? await loadDayPreviews(pre.candidates, day, signal)
+    ? await loadDayPreviews(pre.candidates, day, signal, run)
     : [];
   const filtered = photos.length
-    ? await filterDay(photos, again, db)
+    ? await run(() => filterDay(photos, again, db))
     : { fresh: [], registered: 0, skipped: 0 };
   return {
     ...info,
@@ -186,6 +143,7 @@ export async function stageDay(
   signal: AbortSignal,
   retained: readonly PreparedMealPhoto[] = [],
   run: InterruptibleRun = runOnce,
+  onStored: () => void = () => {},
 ) {
   const failed: DayPhoto[] = [];
   const prepared: PreparedMealPhoto[] = [];
@@ -207,6 +165,7 @@ export async function stageDay(
         continue;
       }
       ids.push(result.id);
+      onStored();
       const { photos: items } = prepareImportedPhotos([result], {
         asset,
         now: new Date().toISOString(),
