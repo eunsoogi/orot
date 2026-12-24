@@ -5,8 +5,9 @@ import {
   externalVisitSelectionResultSchema,
 } from './clarificationSelection';
 import { externalVisitQuestionResultSchema } from './taskPrompt';
+import { unknownEvidenceCorrection } from './taskValidation';
 import type { VisitQuestionTaskResult } from './taskContract';
-import { recoverCorrectedVisitForm } from './recoverCorrectedVisitForm';
+import { recoverVisitQuestionSubset } from './recoverVisitQuestionSubset';
 
 /** Collect IDs, not references or facts. The runtime binds every ID to the
  * exact current evidence; clinical and question validators still own acceptance. */
@@ -56,24 +57,7 @@ function embeddedVisitCitationIds(
   return [...citations];
 }
 
-/** Only the known native result shapes can recover a missing mirror. The
- * provider still sees the same guided schema and prompt, and the graph still
- * binds every derived reference before ordinary task validation. */
-function withVisitCitationReadCompatibility(
-  task: TaskResponderContract<VisitQuestionTaskResult>,
-): TaskResponderContract<VisitQuestionTaskResult> {
-  const selectedClarifications =
-    task.createResultSchema === createVisitSelectionResultSchema;
-  if (task.createResultSchema && !selectedClarifications) return task;
-  return {
-    ...task,
-    keepResultCitationWire: true,
-    embeddedResultCitationIds: value =>
-      embeddedVisitCitationIds(value, selectedClarifications),
-  };
-}
-
-function withoutRepeatedCitations(instruction: string) {
+export function withoutRepeatedCitations(instruction: string) {
   return instruction
     .replace('{type:"result",value,citations}', '{type:"result",value}')
     .replace(
@@ -87,28 +71,52 @@ function withoutRepeatedCitations(instruction: string) {
     .replace(
       'citations contain their unique union',
       'the app collects them without an envelope repeat',
+    )
+    .replace('return an empty citations array.', 'omit outer citations.')
+    .replaceAll(' and citations=[]', '')
+    .replace(
+      'Citations contain only the unique exact evidence IDs used in questions.',
+      'Put evidence IDs only inside the questions that use them.',
+    )
+    .replace('exact envelope citation union', 'exact per-question evidence IDs')
+    .replace(
+      'cite only the unique IDs used',
+      'do not add an outer citations field',
     );
 }
 
-/** Opt in only the known original and bounded external Visit codecs.
- * Keep native guided/scoped contracts, unknown variants and caller budgets unchanged. */
-export function withExternalVisitResult(
+/** Both known Visit wires select exact sources once, inside each question.
+ * Only the existing API compatibility codec may accept a partial legacy mirror. */
+export function withVisitResultCodec(
   task: TaskResponderContract<VisitQuestionTaskResult>,
+  kind: 'api' | 'legacy' | 'local',
 ): TaskResponderContract<VisitQuestionTaskResult> {
+  if (kind === 'legacy') return task;
   const selectedClarifications =
     task.createResultSchema === createVisitSelectionResultSchema;
   if (task.createResultSchema && !selectedClarifications) return task;
-  const { closedBoundedSystemPrompt, compactPortableResultInstructions } = task;
+  const {
+    closedBoundedSystemPrompt,
+    compactPortableResultInstructions,
+    correctionInstructionForInvalidEnvelope,
+    correctionInstructionForInvalidResult,
+  } = task;
+  const selectCitationIds = (value: unknown) =>
+    embeddedVisitCitationIds(value, selectedClarifications);
   return {
     ...task,
-    // Some external writers repeat only their first reference at the top.
-    // Keep every cited question, not the incomplete copy of its IDs.
-    acceptPartialEmbeddedCitationMirror: true,
-    embeddedResultCitationIds: value =>
-      embeddedVisitCitationIds(value, selectedClarifications),
-    ...(selectedClarifications
-      ? { createResultSchema: externalVisitSelectionResultSchema }
-      : { resultSchema: externalVisitQuestionResultSchema }),
+    systemPrompt: withoutRepeatedCitations(task.systemPrompt),
+    embeddedResultCitationIds: selectCitationIds,
+    recoverCorrectedSubset: recoverVisitQuestionSubset(
+      task.validateResult,
+      selectCitationIds,
+    ),
+    ...(kind === 'api' && {
+      acceptPartialEmbeddedCitationMirror: true,
+      ...(selectedClarifications
+        ? { createResultSchema: externalVisitSelectionResultSchema }
+        : { resultSchema: externalVisitQuestionResultSchema }),
+    }),
     ...(closedBoundedSystemPrompt && {
       closedBoundedSystemPrompt: input => {
         const instruction = closedBoundedSystemPrompt(input);
@@ -120,23 +128,20 @@ export function withExternalVisitResult(
         compactPortableResultInstructions,
       ),
     }),
+    ...(correctionInstructionForInvalidEnvelope && {
+      correctionInstructionForInvalidEnvelope: reason => {
+        const instruction = correctionInstructionForInvalidEnvelope(reason);
+        // An unknown ID needs its own rule: copy a supplied ID, never a new one.
+        if (!instruction || instruction === unknownEvidenceCorrection)
+          return instruction;
+        return 'Return type=result and value. Use current evidenceIds only inside each supported question, not an outer citations field. Use only supplied evidence and preserve all safety and Korean question constraints.';
+      },
+    }),
+    ...(correctionInstructionForInvalidResult && {
+      correctionInstructionForInvalidResult: reason => {
+        const instruction = correctionInstructionForInvalidResult(reason);
+        return instruction && withoutRepeatedCitations(instruction);
+      },
+    }),
   };
-}
-
-/** Select the existing external codec or the receive-only native compatibility. */
-export function withVisitResultCodec(
-  task: TaskResponderContract<VisitQuestionTaskResult>,
-  kind: 'api' | 'legacy' | 'local',
-): TaskResponderContract<VisitQuestionTaskResult> {
-  if (kind === 'api') return withExternalVisitResult(task);
-  return kind === 'local' ? withVisitCitationReadCompatibility(task) : task;
-}
-
-/** Preserve the chosen codec. Only known Visit wires expose their embedded citation binder. */
-export function withInlineVisitFormRecovery(
-  task: TaskResponderContract<VisitQuestionTaskResult>,
-) {
-  return task.embeddedResultCitationIds
-    ? { ...task, recoverCorrectedSubset: recoverCorrectedVisitForm }
-    : task;
 }

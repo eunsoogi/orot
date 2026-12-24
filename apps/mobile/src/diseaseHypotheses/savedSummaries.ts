@@ -140,7 +140,6 @@ export interface SymptomSummaryHistory {
   ): Promise<
     { analysis: DiseaseHypothesisAnalysis } | SavedSummaryUnavailable | null
   >;
-  retrySave?(): Promise<DiseaseHypothesisAnalysis | null>;
 }
 export interface SymptomSummaryStorage {
   append(value: SavedSymptomSummary, signal?: AbortSignal): Promise<void>;

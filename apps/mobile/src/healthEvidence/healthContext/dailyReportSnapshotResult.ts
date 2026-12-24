@@ -24,3 +24,11 @@ export interface DailyReportSnapshotResult {
     coverage: DailyReportSourceCoverage[];
   };
 }
+
+/** Pair current facts with their same-position receipts. Historical receipts
+ * follow that prefix and remain attached to the snapshot for report lineage. */
+export function dailyReportPrimarySourceRecords(
+  snapshot: DailyReportSnapshotResult,
+) {
+  return snapshot.sourceSnapshot.records.slice(0, snapshot.values.length);
+}

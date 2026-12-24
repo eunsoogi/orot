@@ -37,7 +37,7 @@ function lookupStatus(
 export function createDailyReportSourceResolver(input: {
   data: () => Promise<AiFeatureLocalData>;
   registry: LocalEvidenceReferenceRegistry;
-  report: Feature;
+  report: Pick<Feature, 'lookup'>;
   display?: ReturnType<typeof createDailySupplementReaders>;
 }) {
   const display = input.display;

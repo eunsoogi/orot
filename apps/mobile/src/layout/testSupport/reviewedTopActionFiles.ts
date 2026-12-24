@@ -8,10 +8,6 @@
  * elements in each take a press. */
 export const otherGlassButtons: Record<string, readonly [number, string]> = {
   'diet/MealReviewEditButton.tsx': [1, 'beside a row of the meal review'],
-  'diseaseHypotheses/SummaryHeader.tsx': [
-    1,
-    'in the scrolled page, only where no navigation shell holds it',
-  ],
   'layout/ModalShortRailCloseEscape.tsx': [
     1,
     'Close beside content when a side rail is too short',

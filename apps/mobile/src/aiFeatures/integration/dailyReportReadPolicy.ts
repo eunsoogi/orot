@@ -1,6 +1,9 @@
-import type { JsonObject, JsonValue } from '@orot/model-runtime';
+import type { JsonValue } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
-import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
+import {
+  dailyReportPrimarySourceRecords,
+  type DailyReportSnapshotResult,
+} from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import {
   dailyReportSourceRecordIsAvailable,
   type DailyReportCalendarWindow,
@@ -58,32 +61,11 @@ export function dailyOutOfWindowResult(
   };
 }
 
-/** Reject any health-context request whose relative day count or explicit window
- * reaches outside the report's authorized calendar day `[fromInclusive, effectiveCutoff)`. */
-export function isHealthRequestInDailyWindow(
-  day: DailyReportCalendarWindow,
-  parsed: JsonObject,
-): boolean {
-  if (typeof parsed.days === 'number' && parsed.days > 1) return false;
-  const window = parsed.window as
-    { fromInclusive?: string; toExclusive?: string } | undefined;
-  if (!window) return true;
-  const reqFrom = Date.parse(window.fromInclusive ?? '');
-  const reqTo = Date.parse(window.toExclusive ?? '');
-  const dayFrom = Date.parse(day.interval.fromInclusive);
-  const dayTo = Date.parse(day.interval.toExclusive);
-  const cutoff = Date.parse(day.effectiveCutoff);
-  if (
-    !Number.isFinite(reqFrom) ||
-    !Number.isFinite(reqTo) ||
-    !Number.isFinite(dayFrom) ||
-    !Number.isFinite(dayTo) ||
-    !Number.isFinite(cutoff) ||
-    reqFrom >= reqTo
-  )
-    return false;
-  return reqFrom >= dayFrom && reqTo <= dayTo && reqFrom < cutoff;
-}
+export {
+  isHealthRequestInDailyWindow,
+  dailyRequestedHealthWindow,
+  dailyFactWindowRelation,
+} from './dailyReportHealthWindow';
 
 const ISO_DATE_PATTERN = /\b(\d{4}-\d{2}-\d{2})\b/gu;
 
@@ -203,7 +185,7 @@ export async function projectDailyRead(
   }
   const local = dailyReportSensorFacts(
     fresh.values,
-    fresh.sourceSnapshot.records,
+    dailyReportPrimarySourceRecords(fresh),
   );
   const fact = local.facts[index];
   const members = local.sourceIndexes[index];

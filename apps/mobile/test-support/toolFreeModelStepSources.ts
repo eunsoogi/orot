@@ -60,6 +60,39 @@ function translatesMessages(request: Request, field: Factory['field']) {
   );
 }
 
+function openingDispatchNames(source: ts.SourceFile) {
+  const names = new Set(['dispatchContextualOpening']);
+  for (const statement of source.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      !statement.moduleSpecifier.text.startsWith('.') ||
+      !statement.moduleSpecifier.text.endsWith('/openingReviewTransport') ||
+      statement.importClause?.isTypeOnly
+    )
+      continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const alias of bindings.elements)
+      if (
+        !alias.isTypeOnly &&
+        alias.propertyName?.text === 'dispatchContextualOpening'
+      )
+        names.add(alias.name.text);
+  }
+  return names;
+}
+
+function openingTransportRequest(
+  argument: ts.Expression | undefined,
+  factory: Factory,
+) {
+  const envelope = factory.localValue(argument);
+  return envelope && ts.isObjectLiteralExpression(envelope)
+    ? factory.field(envelope, 'request')
+    : undefined;
+}
+
 /** Inventory feature boundaries, not prompts within a workflow. Count
  * separate request sites in one file separately. Two provider branches
  * dispatching one prepared request still represent one step. */
@@ -69,13 +102,14 @@ export function toolFreeStepSites(
   lookup?: SourceLookup,
 ): number[] {
   if (
-    !/\b(?:runMultiAgentWorkflow|invokeProductionRequest|callModel|invokeDailyAnalysis|generate|stream|send|sendPhotosThroughModel|invoke)\b/u.test(
+    !/\b(?:runMultiAgentWorkflow|invokeProductionRequest|callModel|invokeDailyAnalysis|dispatchContextualOpening|generate|stream|send|sendPhotosThroughModel|invoke)\b/u.test(
       code,
     )
   )
     return [];
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
   const found = new Set<ts.Node>();
+  const openingDispatchers = openingDispatchNames(source);
 
   function examine(call: ts.CallExpression) {
     const kind = callName(call);
@@ -83,8 +117,10 @@ export function toolFreeStepSites(
     // The shared image adapter accepts a port before the request. Only its
     // caller owns the prompt, not a wrapper forwarding a request parameter.
     const photo = kind === 'sendPhotosThroughModel';
+    const opening = openingDispatchers.has(kind);
     const adapter =
       photo ||
+      opening ||
       kind === 'callModel' ||
       kind === 'invokeProductionRequest' ||
       kind === 'invokeDailyAnalysis';
@@ -96,7 +132,13 @@ export function toolFreeStepSites(
       return;
     const factory = modelRequestFactory(source, lookup);
     const { field, locallyAssembled } = factory;
-    const input = factory.localValue(call.arguments[adapter ? 1 : 0]);
+    // Contextual review forwards the assembled model request in its options.
+    // Only that request's tool pool matters, not transport-wrapper properties.
+    const input = factory.localValue(
+      opening
+        ? openingTransportRequest(call.arguments[0], factory)
+        : call.arguments[adapter ? 1 : 0],
+    );
     const preparation = input && factory.siteOf(input);
     function inspect(candidate: Request) {
       if (!factory.withoutOfferedTools(candidate)) return;

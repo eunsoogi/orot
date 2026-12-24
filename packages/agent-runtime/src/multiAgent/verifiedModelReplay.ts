@@ -52,3 +52,21 @@ export async function isRepairableCitationEnvelope(response: LanguageModelRespon
     'The task responder returned an invalid envelope: citations.'
   );
 }
+
+/** Restore only an understood completed, non-protected journal response. */
+export function restoreJournaledModelOutcome(raw: string): ModelCallOutcome | undefined {
+  try {
+    const value = JSON.parse(raw);
+    if (
+      value?.status === 'response' &&
+      typeof value.response?.text === 'string' &&
+      Array.isArray(value.response.toolCalls) &&
+      typeof value.response.finishReason === 'string'
+    ) {
+      return value;
+    }
+  } catch {
+    /* Corrupt private journal data never authorizes another remote operation. */
+  }
+  return undefined;
+}

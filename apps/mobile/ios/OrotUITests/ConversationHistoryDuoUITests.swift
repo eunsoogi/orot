@@ -2,59 +2,84 @@ import XCTest
 
 /// Verifies saved-result routes and Duo history layout, including a native landscape transition.
 final class ConversationHistoryDuoUITests: OrotFailFastTestCase {
-    /// Checks actual titles, button hit targets, and saved-route navigation without starting a provider or rotating.
+    /// Opens an earlier saved possibility and visit questions from Records, uses the possibility's actions, and returns.
     @MainActor
     func testSavedOutputActionsOpenAndReturnFromHistory() throws {
+        UITestConditions.waitLimit = .seconds(90)
+        defer { UITestConditions.waitLimit = nil }
         let app = XCUIApplication()
-        app.launchArguments = ["-OROT_TEST_SCENARIO", "ai-feature-visit-questions", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = [
+            "-OROT_TEST_SCENARIO", "ai-feature-visit-questions",
+            "-OROT_ROUTES_GENERATED_RECORDS", "synthetic", "-OROT_ROUTES_FIXTURE_SESSION", UUID().uuidString,
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        ]
         app.launch()
         defer { UITestConditions.terminateStandaloneApp(app) }
+        try RoutesAppearanceUITestConditions.prepare(app) // A fresh install still shows first-run onboarding.
 
-        XCTAssertTrue(UITestConditions.exists(node(app, "rag-conversation-screen")))
-        NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
-        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
-
-        let page = node(app, "conversation-history-page")
-        let title = node(app, "conversation-history-title")
-        let count = node(app, "conversation-history-count")
-        let savedOutputsTitle = node(app, "conversation-history-saved-outputs-title")
-        XCTAssertTrue(UITestConditions.exists(page))
-        XCTAssertTrue(UITestConditions.exists(title) && title.isHittable)
-        XCTAssertTrue(UITestConditions.exists(count))
-        XCTAssertTrue(UITestConditions.exists(savedOutputsTitle))
-        XCTAssertEqual(title.label, "대화 기록")
-        XCTAssertEqual(savedOutputsTitle.label, "저장된 AI 결과")
-        XCTAssertLessThan(title.frame.minY, count.frame.minY)
-        XCTAssertLessThan(count.frame.minY, savedOutputsTitle.frame.minY)
-
-        let savedAnalysis = node(app, "conversation-saved-analysis")
-        let savedVisitQuestions = node(app, "conversation-saved-visit-questions")
-        XCTAssertTrue(savedAnalysis.exists && savedAnalysis.isHittable && savedAnalysis.isEnabled, app.debugDescription)
-        XCTAssertTrue(savedVisitQuestions.exists && savedVisitQuestions.isHittable && savedVisitQuestions.isEnabled, app.debugDescription)
-        XCTAssertLessThan(savedAnalysis.frame.minY, savedVisitQuestions.frame.minY)
-        XCTAssertGreaterThanOrEqual(savedAnalysis.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(savedAnalysis.frame.height, 44)
-        XCTAssertTrue(savedAnalysis.label.contains("저장된 요약과 가능성"), savedAnalysis.debugDescription)
-        XCTAssertTrue(savedAnalysis.label.contains("다시 살펴봐요"), savedAnalysis.debugDescription)
-        XCTAssertTrue(page.frame.contains(savedAnalysis.frame), app.debugDescription)
-        savedAnalysis.tap()
-        NavigationUITestConditions.route(app, markers: ["disease-hypotheses-screen"])
-        XCTAssertFalse(node(app, "disease-hypotheses-generate").exists)
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
-
-        XCTAssertGreaterThanOrEqual(savedVisitQuestions.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(savedVisitQuestions.frame.height, 44)
-        XCTAssertTrue(savedVisitQuestions.label.contains("저장된 진료 질문"), savedVisitQuestions.debugDescription)
-        XCTAssertTrue(savedVisitQuestions.label.contains("다시 살펴봐요"), savedVisitQuestions.debugDescription)
-        XCTAssertTrue(page.frame.contains(savedVisitQuestions.frame), app.debugDescription)
-        savedVisitQuestions.tap()
-        NavigationUITestConditions.route(app, markers: ["saved-visit-questions-screen"])
-        XCTAssertFalse(node(app, "next-visit-generate").exists)
-        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        NavigationUITestConditions.route(app, markers: ["conversation-history-screen"])
+        // Conversation History shows the read-only transcript; Records lists the saved results.
+        openHistory(app)
+        NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
+        try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
+        let open = app.buttons["records-open-generated-reports"]
+        XCTAssertTrue(UITestConditions.exists(open) && open.label.contains("대화에서 생성한 자료"), app.debugDescription)
+        try GeneratedRecordsRoutesUITestConditions.tap(open, in: app)
+        NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
+
+        let page = node(app, "navigation-route-scroll")
+        let title = node(app, "generated-reports-title")
+        let rows = node(app, "generated-report-rows")
+        XCTAssertTrue(UITestConditions.exists(title) && title.isHittable && UITestConditions.exists(rows), app.debugDescription)
+        XCTAssertEqual(title.label, "대화에서 생성한 자료")
+        XCTAssertLessThan(title.frame.minY, rows.frame.minY)
+        let results = [
+            ("summary:synthetic-routes-possibilities", "질병 가능성", "generated-report-paragraph-", "합성 기록에서 살펴볼 가능성이에요."),
+            ("visit:synthetic-routes-appointment", "진료 질문", "next-visit-saved-question-text-", "합성 건강 기록을 진료에서 확인할까요?"),
+        ]
+        for (key, name, textPrefix, text) in results {
+            let row = app.buttons["generated-report-\(key)"]
+            XCTAssertTrue(UITestConditions.exists(row), app.debugDescription)
+            XCTAssertLessThanOrEqual(title.frame.maxY, row.frame.minY)
+            XCTAssertNotNil(FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll"))
+            XCTAssertTrue(row.isHittable && row.isEnabled, app.debugDescription)
+            XCTAssertGreaterThanOrEqual(min(row.frame.width, row.frame.height), 44)
+            XCTAssertTrue(row.label.contains(name), row.debugDescription)
+            XCTAssertTrue(page.frame.contains(row.frame), "Row \(row.frame), page \(page.frame)")
+            row.tap()
+            NavigationUITestConditions.route(app, markers: ["generated-report-detail"])
+            let saved = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", textPrefix, text)).firstMatch
+            XCTAssertTrue(UITestConditions.exists(saved), app.debugDescription)
+            try RoutesVisibleContentUITestConditions.prose(saved, expected: text, in: app)
+            GeneratedRecordsRoutesUITestConditions.assertReadOnly(app)
+            if name == "질병 가능성" {
+                try GeneratedRecordsRoutesUITestConditions.bookmarkPossibility(app)
+            }
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+            NavigationUITestConditions.route(app, markers: ["generated-report-browser"])
+            XCTAssertFalse(node(app, "generated-report-detail").exists)
+        }
+        // Reopening proves that keeping and returning left the saved result in place; then delete only that result.
+        let possibility = app.buttons["generated-report-\(results[0].0)"]
+        try GeneratedRecordsRoutesUITestConditions.openAndDelete(possibility, in: app)
+        XCTAssertTrue(UITestConditions.exists(app.buttons["generated-report-\(results[1].0)"]))
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["records-title"])
+        try NavigationUITestConditions.openOverviewConversation(app)
+    }
+
+    /// Overview shows this composer without a transcript, so measure the control only against its dock.
+    @MainActor
+    private func openHistory(_ app: XCUIApplication) {
+        let history = node(app, "conversation-composer-history")
+        let dock = node(app, "rag-conversation-composer")
+        XCTAssertTrue(UITestConditions.exists(history) && UITestConditions.exists(dock), app.debugDescription)
+        XCTAssertTrue(history.isEnabled && history.isHittable, history.debugDescription)
+        XCTAssertTrue(dock.frame.contains(history.frame), "Control: \(history.frame), dock: \(dock.frame)")
+        XCTAssertEqual(history.label, "대화 목록")
+        XCTAssertGreaterThanOrEqual(min(history.frame.width, history.frame.height), 44)
+        history.tap()
     }
 
     /// Confirms the history header, saved shortcuts, and list remain ordered and reachable after a native Duo rotation.

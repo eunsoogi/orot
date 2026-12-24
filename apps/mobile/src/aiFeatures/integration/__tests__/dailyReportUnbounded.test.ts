@@ -1,8 +1,8 @@
 import { deferred } from '../../../../test-support/deferred';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../dailyReportService';
-import { selectDailyReportFacts } from '../dailyReportModel';
-import { createDailyReportDeadlineContext } from '../dailyReportDeadline';
+import { runDailyGraphFixture } from '../testSupport/runDailyGraphFixture';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import {
   prepareReportDatabase,
   reportProvider,
@@ -63,43 +63,42 @@ test('rejects a request above the selected context budget without asking consent
   const selected = selectedReportProvider(provider, true);
   if (selected.status !== 'ready') throw new Error('fixture');
   const authorize = jest.fn(async () => 'authorized' as const);
+  const generate = jest.spyOn(provider, 'generate');
   const revalidate = jest.fn(async () => true);
   const input = {
     selected: {
       ...selected,
       option: { ...selected.option, contextWindowTokens: 8192 },
     },
-    consent: { authorize },
-    runId: 'large-report',
+    consent: dailyTestConsent(authorize),
     facts: [{ text: 'x'.repeat(80_000), role: 'evidence' as const }],
     signal: new AbortController().signal,
-    timeoutMs: null,
-    deadlineContext: createDailyReportDeadlineContext(),
     revalidate,
   };
-  expect(await selectDailyReportFacts(input)).toEqual({
-    status: 'failed',
-    code: 'budget_exceeded',
+  expect(await runDailyGraphFixture(input)).toMatchObject({
+    status: 'budget_exceeded',
   });
   expect(authorize).not.toHaveBeenCalled();
-  expect(revalidate).not.toHaveBeenCalled();
+  expect(generate).not.toHaveBeenCalled();
+  expect(revalidate).toHaveBeenCalled();
 
   // The in-budget route still authorizes its exact payload and rechecks source revisions.
   const admitted = {
     ...input,
     facts: [{ text: 'Synthetic admitted fact', role: 'evidence' as const }],
   };
-  expect((await selectDailyReportFacts(admitted)).status).toBe('selected');
+  expect((await runDailyGraphFixture(admitted))?.status).toBe('result');
   expect(authorize).toHaveBeenCalledTimes(1);
+  expect(generate).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(authorize.mock.calls[0])).toContain(
     'Synthetic admitted fact',
   );
-  expect(revalidate).toHaveBeenCalledTimes(1);
+  expect(revalidate).toHaveBeenCalled();
   revalidate.mockResolvedValue(false);
-  expect(await selectDailyReportFacts(admitted)).toEqual({
-    status: 'failed',
-    code: 'source_revision_changed',
+  expect(await runDailyGraphFixture(admitted)).toMatchObject({
+    status: 'stale_evidence',
   });
+  expect(generate).toHaveBeenCalledTimes(1);
 });
 
 test('default service keeps slow provider selection alive without a preparation deadline', async () => {

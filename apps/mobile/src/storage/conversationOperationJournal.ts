@@ -1,3 +1,4 @@
+import { retiredAgentMemoryIds } from './agentMemoryDeletionMarkers';
 import { validAuxiliaryReviewIdentity } from './conversationReviewIdentity';
 import { createConversationSteeringStorage } from './conversationSteeringStorage';
 import type {
@@ -75,6 +76,23 @@ export async function createConversationOperationJournal(
       return undefined;
     }
   }
+  /** The evidence check runs outside the transaction, because it reads the
+   * database itself. When the person deleted a memory in between, it runs again:
+   * a deleted memory must not enter a new row. */
+  async function admitted(
+    identity: WorkflowOperationIdentity,
+    write: (sql: SqlExecutor) => Promise<void>,
+  ) {
+    for (let settled = false; !settled;) {
+      const deleted = (await retiredAgentMemoryIds(database)).size;
+      const epoch = await valid(identity);
+      if (epoch === undefined) return;
+      await database.transaction(async sql => {
+        settled = (await retiredAgentMemoryIds(sql)).size === deleted;
+        if (settled && (await live(sql, epoch))) await write(sql);
+      });
+    }
+  }
   async function row(sql: SqlExecutor, identity: WorkflowOperationIdentity) {
     return (
       await sql.execute(
@@ -96,16 +114,19 @@ export async function createConversationOperationJournal(
     requestId: owner.requestId,
     runId: owner.operationRunId,
     live,
+    valid: async evidenceReferences =>
+      (await valid({
+        operationId: 'steering',
+        input: '',
+        evidenceReferences,
+      })) !== undefined,
   });
   return {
     steering,
     loadPrepared: preparedConversationOperation({ database, live, row, valid }),
     async loadOrCreate(identity) {
-      const epoch = await valid(identity);
-      if (epoch === undefined) return { status: 'invalidated' };
       let result: WorkflowOperationRecord = { status: 'invalidated' };
-      await database.transaction(async sql => {
-        if (!(await live(sql, epoch))) return;
+      await admitted(identity, async sql => {
         const previous = await row(sql, identity);
         if (!previous) {
           await sql.execute(
@@ -139,13 +160,10 @@ export async function createConversationOperationJournal(
       return result;
     },
     async begin(identity) {
-      const epoch = await valid(identity);
-      if (epoch === undefined) return { status: 'blocked' };
       let result: Awaited<ReturnType<WorkflowOperationJournal['begin']>> = {
         status: 'blocked',
       };
-      await database.transaction(async sql => {
-        if (!(await live(sql, epoch))) return;
+      await admitted(identity, async sql => {
         const previous = await row(sql, identity);
         if (
           !previous ||
@@ -166,11 +184,8 @@ export async function createConversationOperationJournal(
     },
     async complete(identity) {
       if (typeof identity.result !== 'string') return false;
-      const epoch = await valid(identity);
-      if (epoch === undefined) return false;
       let completed = false;
-      await database.transaction(async sql => {
-        if (!(await live(sql, epoch))) return;
+      await admitted(identity, async sql => {
         const previous = await row(sql, identity);
         if (
           !previous ||

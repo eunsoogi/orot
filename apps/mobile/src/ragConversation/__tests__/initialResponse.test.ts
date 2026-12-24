@@ -31,6 +31,12 @@ test('admits bounded contextual candidates and keeps them out of answer projecti
     ),
   ).toBeUndefined();
   expect(validateInitialConversationResponse('')).toBeUndefined();
+  // A small model can copy a placeholder from its instructions.
+  for (const text of [
+    '(topic) 이야기를 함께 살펴볼게요.',
+    '[주제] 이야기를 함께 살펴볼게요.',
+  ])
+    expect(validateInitialConversationResponse(text)).toBeUndefined();
   expect(
     applyWorkflowStreamEvent('validated draft', {
       type: 'initial_response',

@@ -14,7 +14,14 @@ import {
   reportFailureOutcome,
 } from '../dailyReportFailureDiagnostics';
 import { dailyReportFailureMessage } from '../dailyReportFailurePresentation';
-import { selectDailyReportFacts } from '../dailyReportModel';
+import { createDailyReportService } from '../dailyReportService';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
+import {
+  prepareReportDatabase,
+  reportRequest,
+} from '../testSupport/dailyReportFailureStageFixtures';
+import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import * as snapshot from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 
 const rejected = () =>
   providerFailure({
@@ -67,12 +74,11 @@ test.each(cases)(
     let generates = 0;
     let streams = 0;
     let authorizes = 0;
-    let rechecks = 0;
     const controller = new AbortController();
     const provider = new InMemoryFakeLanguageModelProvider({
       capabilities: { streaming: false },
       response: {
-        text: '{"indexes":[0]}',
+        text: '{"type":"result","value":{"indexes":[0]}}',
         toolCalls: [],
         finishReason: 'complete',
       },
@@ -128,51 +134,55 @@ test.each(cases)(
         if (
           mode === 'provider-sink' &&
           args[0] === 'daily_report' &&
-          args[1] === 'provider_error' &&
+          args[1] === 'workflow' &&
           args[2] === 'safety_refusal'
         )
           throw new Error('Synthetic failure of the optional refusal sink.');
       },
     });
+    const connection = openSqliteTestDatabase(':memory:');
+    const read = jest.spyOn(snapshot, 'readDailyReportSnapshot');
     const result = await (async () => {
       try {
-        return await selectDailyReportFacts({
-          selected: selectedTextProvider(provider, remote),
-          runId: 'synthetic-closed-test',
-          facts: [{ text: 'Synthetic observation', role: 'evidence' }],
-          allowAnalysis: false,
-          signal: controller.signal,
-          timeoutMs: null,
-          deadlineContext: { stage: 'workflow', timedOut: false },
-          consent: {
-            authorize: async () => {
-              authorizes++;
-              return remote ? 'renewal_required' : 'authorized';
-            },
-          },
-          revalidate: async () => {
-            rechecks++;
-            return true;
-          },
+        await prepareReportDatabase(connection.database);
+        const service = createDailyReportService({
+          database: connection.database,
+          now: () => '2035-01-01T12:00:00Z',
+          createRunId: () => 'synthetic-closed-test',
+          resolveSelected: async () => selectedTextProvider(provider, remote),
+          consent: dailyTestConsent(async () => {
+            authorizes++;
+            return remote ? 'renewal_required' : 'authorized';
+          }),
         });
+        const report = await service(reportRequest(controller.signal));
+        const heads = await connection.database.execute(
+          'SELECT identity_key FROM daily_report_heads',
+        );
+        expect(heads.rows).toHaveLength(expected === 'selected' ? 1 : 0);
+        if (generates || streams)
+          expect(read.mock.calls.length).toBeGreaterThan(2);
+        return report;
       } finally {
         restore();
+        connection.close();
+        read.mockRestore();
       }
     })();
     const refusalEvents = diagnostics.filter(
       ([feature, stage, outcome]) =>
         feature === 'daily_report' &&
-        stage === 'provider_error' &&
+        stage === 'workflow' &&
         outcome === 'safety_refusal',
     );
     expect(refusalEvents).toHaveLength(expected === 'provider_refused' ? 1 : 0);
-    expect(result).toEqual(
+    expect(result).toMatchObject(
       expected === 'selected'
-        ? { status: 'selected', indexes: [0], analysis: [] }
+        ? { status: 'completed' }
         : { status: 'failed', code: expected },
     );
     expect([generates, streams]).toEqual([expectedGenerate, expectedStream]);
-    expect([authorizes, rechecks]).toEqual(remote ? [1, 0] : [0, 1]);
+    expect(authorizes).toBe(remote ? 1 : 0);
   },
 );
 
@@ -208,7 +218,10 @@ test('preserves the refusal even when its workflow diagnostic cannot be reported
       reportDailyWorkflowFailure('provider_refused');
       return { status: 'failed' as const, code: 'provider_refused' as const };
     });
-    expect(result).toEqual({ status: 'failed', code: 'provider_refused' });
+    expect(result).toMatchObject({
+      status: 'failed',
+      code: 'provider_refused',
+    });
     expect(attempts).toBe(1);
     const unrelated = await boundedDailyReport(signal, null, async () => {
       throw new Error('Synthetic independent workflow failure.');
