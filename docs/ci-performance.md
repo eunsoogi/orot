@@ -102,6 +102,41 @@ Decision and safety properties:
 - **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored by exact key over OS/arch/macOS/Xcode build/SDK build, lockfiles, Pods/SwiftPM/vendor/codegen inputs, generated `Pods/Manifest.lock` + codegen outputs, and compile scripts/flags. Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. Full pre-release builds (`release.yml`, `ios-production-validation.yml`) remain independent.
 - **Disable switch**: Set repository variable `IOS_COMPILE_CACHE=off` (also accepts `false`, `0`, `disabled`, `none`, `clean`; unknown values fail safe to a clean build) to bypass restore, validation, CAS flags, and save without changing required check names or runner count.
 
+## Hosted Simulator job limit (#4337)
+
+These runs predate the stage limits and set the baseline for the Release test product build. Each job has a 20-minute limit on `xcode-27`.
+
+| Run, attempt | Source | Whole job | `xcodebuild` | Result |
+| --- | --- | ---: | ---: | --- |
+| [50526724065](https://github.com/eunsoogi/orot/actions/runs/50526724065) | `edaa708cd` | 18m37s | 14m34s | Passed |
+| [50538791417](https://github.com/eunsoogi/orot/actions/runs/50538791417) | `f105533ea` | 17m12s | 14m01s | Passed |
+| [50680515940](https://github.com/eunsoogi/orot/actions/runs/50680515940) | `0bca0110b` | 16m56s | 13m50s | Passed |
+| [50945397761](https://github.com/eunsoogi/orot/actions/runs/50945397761), 1 | `a30ca54a5` | 20m17s | Unfinished | Reached the limit |
+| [50945401642](https://github.com/eunsoogi/orot/actions/runs/50945401642), 1 | `a30ca54a5` | 20m08s | 16m44s | Reached the limit |
+
+Whole-job times here come from the first and last log lines. The test product build produced separate dSYM bundles, and a Debug build also wrote the editor index. Packaging copies only the two runnable apps and the test-run file, so neither output reached a test job. The build no longer creates them. The saved time has not been measured on a hosted runner.
+
+Run 50680515940 had 22 cancelled test jobs, and 19 of them left no log. The other three and two failed jobs kept enough evidence to name the stage:
+
+| Job | Where the time went |
+| --- | --- |
+| Recording evidence | The first UI case waited for `encounter-probe-ready` to read `ready` for the last 8m45s. The element was present and read `failed` in 2,314 of 2,320 snapshots, so the wait could not end. |
+| Recordings / Review | The first UI case polled for `recording-review-scroll` for the last 6m12s. The element never appeared. |
+| Navigation / Imports | `xcodebuild` ran for 13m50s before the app host started. The planned cases never began. |
+| Isolation | `xcodebuild` ran for 9m22s before the app host started, and the first case then failed. |
+| Health observations | The UI runner started 4m45s after its test session, and the first case then failed. |
+
+So a wait without an end and slow test startup are two separate causes. The UI waits have no time limit of their own. In Recording evidence the fixture had already reported a failed setup, but the wait only accepts `ready`. The fixture does not log its error. Isolation and Local model in the same run logged `Canonical database open failed`, the failure tracked in #4308, so the same cause is likely but not observed directly. Why `recording-review-scroll` was missing is unknown. In the first two jobs, the median free memory during the UI case was 66 MB and 68 MB, with up to 2.1 GB in the compressor. That shows memory pressure but does not prove that it caused the slow startup. The 19 jobs without a log stay unexplained. Deadlines and evidence for the test jobs are tracked in #4579.
+
+The build job now stops an unfinished compile 1,160 seconds after checkout started. Release `xcodebuild` took 720, 783 and 880 seconds in three hosted builds after the change, compared with 874, 841 and 830 seconds in three builds before it. Two more builds after the change did not finish and were stopped after 961 and 897 seconds. The ranges overlap and the source revisions differ, so this shows no saving and no reliable margin. #4578 tracks that work.
+
+| Run, attempt | Setup | Platform dependencies | Compile | Result |
+| --- | ---: | ---: | ---: | --- |
+| [51086272081](https://github.com/eunsoogi/orot/actions/runs/51086272081), 6 | 60 s | 129 s | 961 s | Stopped with exit code 124 |
+| [51536458774](https://github.com/eunsoogi/orot/actions/runs/51536458774), 2 | 112 s | 141 s | 897 s | Stopped with exit code 124 |
+
+Both jobs failed before the 20-minute limit and uploaded the build log, stage times and resource samples. Neither had an Xcode activity log, so the slow targets are unknown. The test jobs were skipped.
+
 ## Shared change detection and affected-file checks (#4279)
 
 `Code Quality`, `Unit Test`, `Policy Check` and `iOS Compile` share one change record per event, base and head. On an eligible pull request, formatting, four lint surfaces and policy tests check only affected inputs. The rules and their limits are in [code-quality.md](code-quality.md#변경-범위-선택).
