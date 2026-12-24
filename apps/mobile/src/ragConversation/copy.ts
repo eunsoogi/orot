@@ -70,6 +70,7 @@ export function getRagConversationFailureCopy(
     authored_memory_not_saved: 'historyDisplay.authoredMemoryNotSaved',
     answer_memory_not_saved: 'historyDisplay.answerMemoryNotSaved',
     protected_memory_not_saved: 'historyDisplay.protectedMemoryNotSaved',
+    generated_report_unavailable: 'savedMemory.generatedReportUnavailable',
     health_summary_section_unverified:
       'savedMemory.generatedReportSectionUnverified',
     budget_exceeded: 'ragConversation.failureBudget',
