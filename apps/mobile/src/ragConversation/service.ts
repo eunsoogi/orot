@@ -4,8 +4,8 @@ import {
   freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
-  withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
+import { withRoutedPossibilityReportTask } from './routedPossibilityReportTask';
 import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
@@ -167,11 +167,11 @@ export async function runRagConversationTurn(
         ? options.documentRangeRecovery
         : undefined;
     const reportTask = analysisBudget
-      ? withRoutedPossibilityAnalysisTask(
+      ? withRoutedPossibilityReportTask(
           conversationTask,
           { context },
           analysisBudget,
-          freshRoutedPossibilityVersion(stagedVersion, options),
+          freshRoutedPossibilityVersion(stagedVersion, options, true),
           stagedVersion
             ? options.proveCanonicalHealthPromptEvidence
             : undefined,

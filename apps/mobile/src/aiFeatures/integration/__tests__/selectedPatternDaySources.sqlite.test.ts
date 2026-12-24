@@ -94,7 +94,7 @@ test('a saved result with day sources opens every counted record later', async (
           });
         },
       }),
-    ).resolves.toBe(true);
+    ).resolves.toBe('saved');
 
     const unexpected = async () => {
       throw Error('A saved result must not read or compute again');

@@ -32,6 +32,8 @@ export type PrivateOutcome<TResult> =
       readonly status: Exclude<FailureStatus, 'needs_clarification'>;
       readonly reason: string;
       readonly providerErrorCode?: ProviderErrorCode;
+      /** A provider emitted text before failing; no partial content is retained. */
+      readonly partialStream?: true;
       readonly coverage?: EvidenceBatch['coverage'];
     }
   | { readonly status: 'cancelled'; readonly providerStop: ProviderStopObservation };
@@ -48,6 +50,7 @@ export interface RuntimeContext<TResult> {
   activeModelOperation?: { readonly operationKey: string; callIndex: number };
   pausedCheckpoint?: import('./contracts').MultiAgentCheckpointState;
   readonly options: MultiAgentWorkflowOptions<TResult>;
+  readonly publication?: import('./workflowResultPublication').WorkflowResultPublication<TResult>;
   readonly signal: AbortSignal;
   readonly timedOut: () => boolean;
   readonly onProgress?: (event: MultiAgentProgressEvent) => void;
@@ -66,14 +69,24 @@ export interface RuntimeContext<TResult> {
   researchInput?: JsonObject;
   nativeToolMessages?: import('./nativeTools').NativeToolMessages;
   pendingNativeToolCallId?: string;
+  nativeLocalReadAuthority?: import('./nativeLocalReadAuthority').NativeLocalReadAuthority;
+  retiredNativeToolCallIds?: Set<string>;
+  /** Current-run marker for the last checked tool observation, without content. */
+  lastCheckedNativeObservation?: string;
+  checkedNativeObservations?: Set<string>;
+  finalizeAfterUnchangedRead?: true;
   nativeArgumentCorrectionUsed?: boolean;
+  /** Completed reads when the last argument correction was sent. */
+  nativeArgumentCorrectionReads?: number;
   /** A scope-locked lookup cannot consume a queued change to the user's task. */
   readonly correctingNativeRead?: true;
   outcome?: PrivateOutcome<TResult>;
+  terminalPublicationGrant?: import('./modelAuthorization').ModelAuthorizationGrant;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;
   responseCorrectionOmitRejectedResponse?: true;
-  responseCorrectionMayRecover?: true;
+  /** Rejections already corrected in this answer; present only while corrections can run. */
+  correctedRejections?: Set<string>;
 }
 
 /** Progress observers are optional UI affordances and cannot alter workflow success or failure. */

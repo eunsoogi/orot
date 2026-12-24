@@ -116,7 +116,10 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     let finishTools: ReturnType<AppleToolLifetime['begin']> | undefined;
     try {
       finishTools = this.toolLifetime.begin(request, options.signal);
-      const watch = options.watchLookupAnswer && this.capabilities.lookupAnswerWatchdog;
+      const limited = this.capabilities.lookupAnswerWatchdog;
+      const watch = options.watchLookupAnswer && limited;
+      // A watched report keeps its session and its snapshots: only the stop is added.
+      const stoppable = watch || (options.callSignal && limited);
       // Only the local model starts a fresh session for a watched reply.
       const fresh = watch && this.capabilities.processing === 'on-device';
       const args: [number?, 'fresh'?, (() => void)?] =
@@ -131,7 +134,9 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         yield refusedAppleHandoff();
         return;
       }
-      const packets = watch ? lookupAnswerStream(started.value, cancel, options) : started.value;
+      const packets = stoppable
+        ? lookupAnswerStream(started.value, cancel, options, !watch)
+        : started.value;
       for await (const packet of packets) {
         if (options.signal?.aborted) throw abortError();
         const result = nativeStreamPacket(
@@ -145,6 +150,8 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         }
         if (result.failure) {
           if (packet.type === 'cancelled' && options.signal?.aborted) throw abortError();
+          // Native already ended this request. A later cancel would name a finished one.
+          completed = true;
           yield providerFailure(result.failure);
           return;
         }

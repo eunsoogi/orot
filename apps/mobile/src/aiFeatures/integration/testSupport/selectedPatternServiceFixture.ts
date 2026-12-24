@@ -51,7 +51,6 @@ export function selectedPatternServiceFixture(
     reporter({
       type: 'result',
       value: { presentation: 'difference-first' },
-      citations: ['e1'],
     }),
   );
   let revision = 0;
