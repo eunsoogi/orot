@@ -1,6 +1,7 @@
 import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
+import type { WarmConversationSelectionProof } from './conversationWarmAdmission';
 
 type Model = Pick<
   NonNullable<RagConversationObserver['expectedConversationModel']>,
@@ -16,10 +17,12 @@ interface ProposalOwner {
   /** `app-left` means that only the app was left or locked; every other change has no reason. */
   watch(retire: (reason?: 'app-left') => void): () => void;
 }
+/** Proves the owner of one send. A new check of the saved model ends `current`; `sameChoice`
+ * ends only when the person changes the model, the account or its key. */
+export type TemplateSelectionProof = WarmConversationSelectionProof & {
+  sameChoice(): boolean;
+};
 export interface ConversationTemplateOwner extends Model, ProposalOwner {
-  /** The same request, account, model and conversation, also while the app is away. It permits
-   * keeping a choice in memory, never a write or a send. */
-  readonly sameOwner?: () => boolean;
   /** Optional internal router only; memory and other foreground actions may not borrow it. */
   readonly routing?: ProposalOwner;
 }
@@ -32,6 +35,36 @@ export type PreparedTemplateOpening = Readonly<{
   remoteProcessing: boolean;
   opening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
 }>;
+
+/** Whether the model, account and saved conversation of this send are still the same, wherever
+ * the app is. Every later send checks the model again, so a memory that waits for the person
+ * cannot depend on the number of that check. An owner that cannot be proved never counts. */
+export function captureConversationMemoryOwner(
+  store: ContinuousConversationStore,
+  options: ConversationSessionOptions,
+  model: Model,
+  observer?: RagConversationObserver,
+): () => boolean {
+  const lease = observer?.retentionSession;
+  const requestId = observer?.retentionRequestId;
+  const id = store.getSnapshot().activeId;
+  const proof =
+    lease &&
+    requestId &&
+    options.captureTemplateSelection?.({ ...model, lease, requestId });
+  if (!lease || !proof) return () => false;
+  return () => {
+    const latest = options.retention?.activeLease(id);
+    const session = store.getSnapshot().sessions.find(item => item.id === id);
+    return (
+      proof.sameChoice() &&
+      !!session &&
+      !session.leaseRefreshRequired &&
+      latest?.id === lease.id &&
+      latest.version === lease.version
+    );
+  };
+}
 
 /** Bind one retained, foreground send without changing how its provider or OS lease was admitted. */
 export function captureConversationTemplateOwner(
@@ -127,7 +160,6 @@ export function captureConversationTemplateOwner(
   return {
     ...model,
     ...scope(current),
-    sameOwner,
     ...(routing && { routing }),
   };
 }

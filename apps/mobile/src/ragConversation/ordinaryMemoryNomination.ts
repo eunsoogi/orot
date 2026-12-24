@@ -32,8 +32,10 @@ export function captureOrdinaryMemoryAdmissions(
 /** Follows the owner of a request for its one proposed memory. Leaving or
  * locking the app keeps the proposal in memory; every other change of the owner
  * calls `retire`. */
-export function followOrdinaryMemoryOwner(
+export function followMemoryOwner(
   owner: OrdinaryMemoryModel,
+  /** Also true while the app is away. */
+  same: () => boolean,
   execution: ConversationExecutionAdapter | undefined,
   retire: () => void,
 ) {
@@ -42,7 +44,6 @@ export function followOrdinaryMemoryOwner(
     if (reason === 'app-left') departures += 1;
     else retire();
   });
-  const same = owner.sameOwner ?? owner.current;
   /** Whether the model's choice may be kept in memory. The store is asked only
    * in front of the person; the write checks everything again. */
   async function mayKeep(signal: AbortSignal): Promise<boolean> {

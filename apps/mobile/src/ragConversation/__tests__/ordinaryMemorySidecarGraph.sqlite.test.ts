@@ -75,6 +75,7 @@ test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
         execution: owner.execution,
         captureTemplateSelection: input => ({
           current: owner.current,
+          sameChoice: owner.current,
           recheckOwner: signal =>
             storage.validateWarmLease(model, lease, signal, input.requestId),
         }),

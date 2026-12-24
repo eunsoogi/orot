@@ -6,6 +6,7 @@ import {
   leaveWhileRemembering,
   preference,
 } from '../testSupport/leaveWhileRemembering';
+import { submitPossibilityFixture as submit } from '../testSupport/semanticPossibilityBookmarkFixture';
 
 /** The model is still answering while Health records are removed, so the app
  * reads the shown history again. That read has not finished, or has failed,
@@ -88,7 +89,42 @@ test.each(cases)(
       await f.happens(f.os.comeBack);
       expect(f.modelCheck).toHaveBeenCalledTimes(checks + 1);
       expect(await f.savedNotes()).toEqual([preference]);
+      // A failed history read takes no message until the person retries it.
+      if (read === 'failed') return;
+      // The next message checks the model for itself, and its end checks nothing.
+      const finishNext = f.holdNextAnswer();
+      await submit('오늘은 산책 이야기를 해 볼까요?');
+      await f.happens(() => {});
+      expect(f.session().busy).toBe(true);
+      await f.happens(finishNext);
+      await f.answered();
+      expect(f.modelCheck).toHaveBeenCalledTimes(checks + 2);
     }),
+);
+
+test.each([APPLE_PROVIDER_ID, 'anthropic-api'])(
+  'the check after a return waits for a held memory (%s)',
+  async providerId => {
+    const f = await leaveWhileRemembering(providerId, {
+      writing: app => app.leave(),
+    });
+    try {
+      const checks = f.modelCheck.mock.calls.length;
+      expect(f.session()).toMatchObject({ busy: false, memoryHeld: true });
+      await f.happens(f.os.lock);
+      await f.happens(f.os.open);
+      await f.cover(true);
+      await f.happens(() => {});
+      await f.cover(false);
+      await f.happens(() => {});
+      expect(f.modelCheck).toHaveBeenCalledTimes(checks);
+      await f.happens(f.os.unlock);
+      expect(await f.savedNotes()).toEqual([preference]);
+      expect(f.modelCheck).toHaveBeenCalledTimes(checks + 1);
+    } finally {
+      await f.close();
+    }
+  },
 );
 
 test.each(cases)(

@@ -121,6 +121,7 @@ export function continuousSessionOption(
       const current = () => previous === target && selected();
       return {
         current,
+        sameChoice: selected,
         recheckOwner: async signal =>
           current() &&
           !signal.aborted &&

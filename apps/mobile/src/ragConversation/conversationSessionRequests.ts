@@ -83,13 +83,13 @@ export function createConversationSessionRequests(
   const preparePreview = bindPreview(find, update);
   const stop = createConversationStopHandler({ ...ownership, retainPartial });
   const cancel = (...args: Parameters<typeof stop>) => {
-    ordinaryMemory.discard(args[0]);
+    ordinaryMemory.discardRequest(args[0]);
     return stop(...args);
   };
   return {
     cancel,
     steer(id: number) {
-      ordinaryMemory.discard(id);
+      ordinaryMemory.discardRequest(id);
       return steering.submit(id);
     },
     clearSteering: steering.clear,

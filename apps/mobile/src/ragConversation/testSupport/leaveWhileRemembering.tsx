@@ -136,6 +136,19 @@ export async function leaveWhileRemembering(
     ...f,
     os: app,
     release,
+    /** The next answer of the model stays open until the returned release. */
+    holdNextAnswer() {
+      const answer = f.model.generate.getMockImplementation()!;
+      let finish = () => {};
+      const open = new Promise<void>(resolve => {
+        finish = resolve;
+      });
+      f.model.generate.mockImplementationOnce(async sent => {
+        await open;
+        return answer(sent);
+      });
+      return finish;
+    },
     shown,
     /** Everything that must stand still while the app is away or locked. */
     activity: async () => ({

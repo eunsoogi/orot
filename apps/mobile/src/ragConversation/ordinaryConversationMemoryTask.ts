@@ -13,7 +13,7 @@ import { writeInFront } from './conversationAppReturn';
 import type { ConversationExecutionAdapter } from './conversationExecutionLease';
 import {
   captureOrdinaryMemoryAdmissions,
-  followOrdinaryMemoryOwner,
+  followMemoryOwner,
   type OrdinaryMemoryModel,
 } from './ordinaryMemoryNomination';
 import {
@@ -83,8 +83,8 @@ export function beginOrdinaryConversationMemoryTask(
     return undefined;
   };
   const current = () => active && !signal.aborted;
-  const ownModel = (owner: OrdinaryMemoryModel) => {
-    sameModel = owner.sameOwner ?? owner.current;
+  const ownModel = (sameOwner: () => boolean) => {
+    sameModel = sameOwner;
   };
   const ready = () => narrowSidecar && current() && !!source && !toolMode;
   return {
@@ -116,10 +116,10 @@ export function beginOrdinaryConversationMemoryTask(
     bindSidecar(runId: string, owner: OrdinaryMemoryModel) {
       if (!ready()) return;
       toolMode = true;
-      ownModel(owner);
-      let followed: ReturnType<typeof followOrdinaryMemoryOwner>;
+      sameModel ??= owner.current;
+      let followed: ReturnType<typeof followMemoryOwner>;
       try {
-        followed = followOrdinaryMemoryOwner(owner, execution, discard);
+        followed = followMemoryOwner(owner, sameModel, execution, discard);
         unwatch = followed.unwatch;
       } catch {
         return discard();

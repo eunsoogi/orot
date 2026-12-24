@@ -65,7 +65,7 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   /** Narrow proof for the optional routing call, not a warm or native execution lease. */
   readonly captureTemplateSelection?: (
     identity: import('./conversationTemplateOwner').TemplateSelectionIdentity,
-  ) => WarmConversationSelectionProof | undefined;
+  ) => import('./conversationTemplateOwner').TemplateSelectionProof | undefined;
   /** False once the person replaced the model, account or key that the last check resolved. */
   readonly selectionUnchanged?: () => boolean;
   readonly restoreSteering?: (

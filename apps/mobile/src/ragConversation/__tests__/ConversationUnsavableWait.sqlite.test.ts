@@ -124,6 +124,19 @@ describe.each([
     }),
   );
 
+  test('an unknown lock state does not keep the confirmation waiting', () =>
+    leaving(waits[2], async f => {
+      expect(f.app.heldLeases()).toBe(0);
+      f.app.answerProtection('unknown');
+      f.app.open();
+      await f.progress();
+      expect(f.app.heldLeases()).toBe(1);
+      f.app.answerProtection();
+      f.decide();
+      await f.pending;
+      expect(await f.savedNotes()).toEqual([project]);
+    }));
+
   test.each(waits)('$name is an interrupted request after a restart', wait =>
     leaving(wait, async f => {
       const left = await f.progress();

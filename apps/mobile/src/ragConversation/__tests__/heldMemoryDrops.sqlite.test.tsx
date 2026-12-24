@@ -25,10 +25,6 @@ const changes: readonly {
     name: 'another conversation is opened and left again',
     change: f => f.openAnotherAndReturn(),
   },
-  {
-    name: 'the conversation is stopped',
-    change: f => f.conversations().cancel(f.session().id),
-  },
 ];
 
 /** The answer is on screen and its memory is not committed yet. */
@@ -51,16 +47,31 @@ async function heldMemory(
 }
 
 describe.each(models)('%s', providerId => {
-  test.each(changes)('nothing is saved when $name', ({ change }) =>
-    heldMemory(providerId, { writing: leave }, async f => {
-      expect(f.session().busy).toBe(false);
-      await f.happens(f.os.lock);
-      await f.happens(f.os.open);
-      await f.happens(() => change(f));
-      await f.happens(f.os.unlock);
+  describe.each([
+    { choice: 'called a tool', marksInAnswer: undefined },
+    { choice: 'marked its answer', marksInAnswer: true as const },
+  ])('the model $choice', ({ marksInAnswer }) => {
+    test.each(changes)('nothing is saved when $name', ({ change }) =>
+      heldMemory(providerId, { marksInAnswer, writing: leave }, async f => {
+        expect(f.session().busy).toBe(false);
+        await f.happens(f.os.lock);
+        await f.happens(f.os.open);
+        await f.happens(() => change(f));
+        await f.happens(f.os.unlock);
+        expect(await f.savedNotes()).toEqual([]);
+      }),
+    );
+  });
+
+  test('nothing is saved when the answer is stopped', () =>
+    heldMemory(providerId, { answering: leave, heldAnswer: true }, async f => {
+      expect(f.session().busy).toBe(true);
+      await f.happens(() => f.conversations().cancel(f.session().id));
+      await f.happens(f.release);
+      await f.happens(f.os.comeBack);
       expect(await f.savedNotes()).toEqual([]);
-    }),
-  );
+      expect(f.session().memoryHeld).toBeFalsy();
+    }));
 
   test('without a change the same steps save once', () =>
     heldMemory(providerId, { writing: leave }, async f => {
@@ -74,29 +85,38 @@ describe.each(models)('%s', providerId => {
       expect(f.settlements).toHaveLength(2);
     }));
 
-  test('a spoken conversation that goes on without the person keeps the last two memories', () =>
-    heldMemory(
-      providerId,
-      {
-        spoken: true,
-        marksInAnswer: true,
-        answering: app => app.leave('inactive'),
-      },
-      async f => {
-        const later = [
-          '앞으로 설명은 자세하게 듣고 싶어요.',
-          '앞으로는 한 번에 한 질문씩 듣고 싶어요.',
-        ];
-        for (const words of later)
-          await f.happens(() => {
-            f.say(words).catch(() => undefined);
-          });
-        expect(f.model.steps.length).toBeGreaterThan(2);
-        expect(await f.savedNotes()).toEqual([]);
-        await f.happens(f.os.comeBack);
-        expect((await f.savedNotes()).sort()).toEqual([...later].sort());
-      },
-    ));
+  // The first memory is lost only to the limit: with one answer less it is saved.
+  test.each([
+    { answers: 2, dropped: 0 },
+    { answers: 3, dropped: 1 },
+  ])(
+    'of $answers spoken answers without the person, $dropped lose their memory',
+    ({ answers, dropped }) =>
+      heldMemory(
+        providerId,
+        {
+          spoken: true,
+          marksInAnswer: true,
+          answering: app => app.leave('inactive'),
+        },
+        async f => {
+          const spoken = [
+            preference,
+            '앞으로 설명은 자세하게 듣고 싶어요.',
+            '앞으로는 한 번에 한 질문씩 듣고 싶어요.',
+          ].slice(0, answers);
+          for (const words of spoken.slice(1))
+            await f.happens(() => {
+              f.say(words).catch(() => undefined);
+            });
+          expect(await f.savedNotes()).toEqual([]);
+          await f.happens(f.os.comeBack);
+          expect((await f.savedNotes()).sort()).toEqual(
+            spoken.slice(dropped).sort(),
+          );
+        },
+      ),
+  );
 
   test('an answer that iOS ended keeps nothing', () =>
     heldMemory(providerId, { answering: leave, heldAnswer: true }, async f => {

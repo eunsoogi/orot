@@ -126,6 +126,7 @@ export async function leaveAtDecision(input: {
     execution: app.execution,
     captureTemplateSelection: ({ requestId }) => ({
       current: () => true,
+      sameChoice: () => true,
       recheckOwner: signal =>
         storage.validateWarmLease(model.model, lease, signal, requestId),
     }),

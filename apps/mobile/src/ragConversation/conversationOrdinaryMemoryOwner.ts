@@ -71,6 +71,10 @@ export function createConversationOrdinaryMemoryOwner(
   };
   return {
     discard,
+    /** The request that is under way was stopped, steered or ended. Answers that
+     * finished before it keep their memories; a finishing answer that is stopped
+     * drops its own through its signal. */
+    discardRequest: (id: number) => retire(id, draft),
     dispose: () => {
       for (const id of draft.keys()) discard(id);
       for (const id of awaitingGrant.keys()) discard(id);
