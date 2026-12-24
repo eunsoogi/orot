@@ -78,7 +78,9 @@ const endings: Record<string, (call: Call) => unknown> = {
 test.each(Object.keys(endings))('a released call ends: %s', ending =>
   mutedAway(async call => {
     await released(call);
-    await act(async () => void (await endings[ending]!(call)));
+    await act(async () => {
+      await endings[ending]!(call);
+    });
     expect(call.native.stopRealtimeCall).toHaveBeenCalledTimes(1);
   }),
 );
