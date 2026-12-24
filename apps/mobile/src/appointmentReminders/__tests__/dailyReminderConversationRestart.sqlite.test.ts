@@ -166,7 +166,10 @@ test('a failed intent consumption preserves the selected day and exact card thro
     expect(await storage.readTaskCards('synthetic-session-1', 0)).toEqual(
       expected,
     );
-    expect(current.controller.getSnapshot().routes).toEqual([current.root]);
+    expect(current.controller.getSnapshot().routes).toEqual([
+      current.root,
+      expect.objectContaining({ name: 'conversation-follow-up' }),
+    ]);
     expect(await dailyReminderIntentStore.read()).toEqual({
       ...pending,
       active: false,

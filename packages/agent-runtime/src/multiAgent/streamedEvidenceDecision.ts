@@ -53,22 +53,33 @@ export function observeEvidenceDecision(
   return { provider: observed, decision };
 }
 
-/** Mark every reply of a report task, on any selected model. */
+/** Mark every reply of a report task, on any selected model. A reply with an output
+ * limit is marked where the adapter would otherwise deliver it only when complete:
+ * text that never streams cannot be counted while it is written. */
 export function reportObserver<T>(
-  { task, photoInput }: Pick<RuntimeContext<T>['options'], 'task' | 'photoInput'>,
+  {
+    task,
+    photoInput,
+    provider,
+    replyOutputLimit,
+  }: Pick<RuntimeContext<T>['options'], 'task' | 'photoInput' | 'provider' | 'replyOutputLimit'>,
   onTextEvent?: ModelTextObserver,
 ): ModelTextObserver | undefined {
-  if (task?.nativeEvidenceProgress !== 'until_unchanged' || photoInput) return onTextEvent;
+  const report = task?.nativeEvidenceProgress === 'until_unchanged' && !photoInput;
+  const limited =
+    replyOutputLimit !== undefined && provider.capabilities.structuredOutputStreaming === false;
+  if (!report && !limited) return onTextEvent;
   return Object.assign((event: Parameters<ModelTextObserver>[0]) => onTextEvent?.(event), {
     ...onTextEvent,
-    report: true as const,
+    ...(report && { report: true as const }),
+    ...(limited && { limited: true as const }),
   });
 }
 
 /** Choose how a guided request (schema or tools) may stream. An adapter that
  * declares `structuredOutputStreaming: false` keeps guided requests on its
  * complete path, except when it also declares an ordered stream and the reply is
- * a report, the answer after a lookup, or the Conversation early-stop decision.
+ * a report, has an output limit, answers after a lookup or can stop early for evidence.
  * That stream is private: the display observer sees nothing until the validated
  * result. Undefined means the request uses the complete path. */
 export function guidedStreamObserver(
@@ -79,7 +90,10 @@ export function guidedStreamObserver(
   if (display !== false && (display !== true || onTextEvent !== undefined))
     return { observer: onTextEvent };
   const streams =
-    onTextEvent?.report || onTextEvent?.lookupAnswer || onTextEvent?.requiresEvidenceFromStream;
+    onTextEvent?.report ||
+    onTextEvent?.limited ||
+    onTextEvent?.lookupAnswer ||
+    onTextEvent?.requiresEvidenceFromStream;
   if (!streams || !canStreamOrderedResult(provider)) return;
   return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
 }

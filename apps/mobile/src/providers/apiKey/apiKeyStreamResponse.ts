@@ -1,4 +1,4 @@
-import { readTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
+import { readTerminalGenerationLimit } from '@orot/model-runtime';
 import {
   providerFailure,
   providerSuccess,

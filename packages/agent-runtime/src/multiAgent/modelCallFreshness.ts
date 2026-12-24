@@ -8,7 +8,8 @@ import { journaledModelCall } from './journaledModelCall';
 import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
 import { reportObserver } from './streamedEvidenceDecision';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
-import { canceled, stop } from './runtimeContext';
+import { canceled, reportProgress, stop } from './runtimeContext';
+import { isCutReply } from './replyOutputLimit';
 import type { RuntimeContext } from './runtimeContext';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
 
@@ -55,8 +56,39 @@ export async function revalidateCurrentEvidence<TResult>(
   return result.kind === 'value' && result.value === true;
 }
 
-/** Keeps evidence-backed payloads current across consent waits and provider calls. */
+/** Sends the same request once more after a cut reply. The prepared history, the data
+ * and the recipient do not change, and consent is checked again. One answer gets one
+ * extra request, whatever the reason. A repair of lookup arguments is one already. */
 export async function callModelWithEvidenceFreshness<TResult>(
+  context: RuntimeContext<TResult>,
+  request: LanguageModelRequest,
+  onTextEvent?: ModelTextObserver,
+  decideVerifiedReplay?: VerifiedModelReplay,
+): Promise<ModelCallOutcome | undefined> {
+  const first = await callOnce(context, request, onTextEvent, decideVerifiedReplay);
+  if (
+    !isCutReply(first) ||
+    context.options.replyOutputLimit === undefined ||
+    context.modelCallPurpose ||
+    context.correctingNativeRead ||
+    context.extraReplyRequestUsed ||
+    context.signal.aborted
+  )
+    return first;
+  context.extraReplyRequestUsed = true;
+  onTextEvent?.restart?.();
+  // The text already shown stays until the second reply delivers its first text.
+  reportProgress(context, { type: 'model_started', phase: 'revised_response' });
+  context.repeatingReply = true;
+  try {
+    return await callOnce(context, request, onTextEvent, decideVerifiedReplay);
+  } finally {
+    context.repeatingReply = undefined;
+  }
+}
+
+/** Keeps evidence-backed payloads current across consent waits and provider calls. */
+async function callOnce<TResult>(
   context: RuntimeContext<TResult>,
   initialRequest: LanguageModelRequest,
   onTextEvent?: ModelTextObserver,

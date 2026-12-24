@@ -160,7 +160,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
   // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
-  'src/ragConversation/conversationOpenDecision.ts': 'execution',
+  // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
+  'src/ragConversation/conversationAppReturn.ts': 'execution execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',

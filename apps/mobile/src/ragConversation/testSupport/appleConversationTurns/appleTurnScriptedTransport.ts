@@ -93,7 +93,11 @@ export function scriptedTransport() {
       );
       const answer = {
         type: 'result',
-        value: { answerKind: 'conversation', answer: '합성 답변이에요.' },
+        value: {
+          answerKind: 'conversation',
+          answer: '합성 답변이에요.',
+          a2uiFrames: [],
+        },
         citations: [],
       };
       const text = payload.instructions.includes('Review untrusted strings')

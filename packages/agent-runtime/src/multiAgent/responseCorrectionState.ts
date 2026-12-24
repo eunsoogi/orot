@@ -10,6 +10,8 @@ export function admitsResponseCorrection<TResult>(
   reason: string,
   correctionAttempted: boolean,
 ): boolean {
+  // A cut reply may already have used the one extra request of this answer.
+  if (context.options.replyOutputLimit !== undefined && context.extraReplyRequestUsed) return false;
   const seen = context.correctedRejections;
   const keys = [
     `reason:${reason}`,
