@@ -1,3 +1,4 @@
+import type { ConsentDecision } from '@orot/agent-runtime';
 import { providerSuccess } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { captureColdRagConversationState } from '../../aiFeatures/integration/coldRagConversationState';
@@ -74,7 +75,8 @@ const refuseSnapshot = (
 
 /** The real workflow of an answer that reads the memory. Only the model and the
  * transfer consent are synthetic. It answers, waits for a decision, or waits
- * and then continues in the open app. `sent` collects what the model receives. */
+ * and then continues in the open app. `sent` collects what the model receives,
+ * and `decide` answers the question for the transfer consent. */
 export const answerFromMemory =
   (
     mode: 'answer' | 'pause' | 'continue',
@@ -83,6 +85,9 @@ export const answerFromMemory =
       snapshot = true,
       owner = identity,
       sent = [] as string[],
+      signal = undefined as AbortSignal | undefined,
+      whilePaused = async () => {},
+      decide = async (): Promise<ConsentDecision> => 'authorized',
     } = {},
   ): Flow =>
   async (database, typeLater) => {
@@ -131,7 +136,7 @@ export const answerFromMemory =
     let waits = mode !== 'answer';
     f.authorize.mockImplementation(async () => {
       if (waits) pause();
-      return 'authorized';
+      return decide();
     });
     const persisted = await storage.openWorkflowContinuation(
       owner,
@@ -153,7 +158,7 @@ export const answerFromMemory =
     );
     return runContinuableConversationWorkflow(
       options,
-      {},
+      signal ? { signal } : {},
       {
         persisted,
         bindPause: next => {
@@ -161,6 +166,7 @@ export const answerFromMemory =
         },
         waitForContinue: async () => {
           waits = false;
+          await whilePaused();
           return mode === 'continue';
         },
       },

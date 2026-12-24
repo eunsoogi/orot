@@ -51,11 +51,12 @@ export function saveConversationColdBoundary(
       });
     } catch (error) {
       // The request still pauses with its model input. Without a snapshot only
-      // this says which memories that input can hold, before the request stops.
+      // this says which memories that input can hold, also that it holds none.
+      // The deletion of any memory empties a paused request that does not say it.
       const memories = reconstruction
         ? memoriesInSnapshot(reconstruction)
         : memoriesReadBefore(error);
-      if (memories.length)
+      if (memories)
         await database.execute(
           `UPDATE conversation_workflow_resumes
           SET boundary = json_set(boundary, '$.readMemories', json(?))

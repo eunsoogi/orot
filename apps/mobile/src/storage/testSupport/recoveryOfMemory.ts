@@ -112,12 +112,18 @@ export async function saveWork(
     await database.execute(`INSERT INTO ${statement}`);
 }
 
-/** The continuation owner. Only a pause gives it a boundary. */
-export const owner = (request: string, claimed = 0, paused = true) =>
+/** The continuation owner. Only a pause gives it a boundary, which then says
+ * that the request read no memory. */
+export const owner = (
+  request: string,
+  claimed = 0,
+  paused = true,
+  boundary = '{"readMemories":[]}',
+) =>
   `conversation_workflow_resumes VALUES ('${request}', '${JSON.stringify({
     operationRunId: `run-${request}`,
     threadId: `thread-${request}`,
-  })}', ${paused ? "'checkpoint', '{}'" : 'NULL, NULL'}, 0, ${claimed})`;
+  })}', ${paused ? `'checkpoint', '${boundary}'` : 'NULL, NULL'}, 0, ${claimed})`;
 
 /** What makes a request continuable after the app ended. */
 export const snapshots = {

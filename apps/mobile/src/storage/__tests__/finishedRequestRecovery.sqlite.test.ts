@@ -40,6 +40,10 @@ const finished: Record<string, [Parameters<typeof saveWork>[2], string[]]> = {
     'interrupted',
     [...snapshots['a pause']('request').slice(1), owner('request', 1)],
   ],
+  'interrupted before its pause named what it read': [
+    'interrupted',
+    [owner('request', 0, true, '{}')],
+  ],
   'interrupted before its save was finished': [
     'interrupted',
     [

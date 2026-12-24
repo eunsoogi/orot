@@ -31,10 +31,14 @@ export const continuesFromSnapshot = (id: string) => `(EXISTS (
           AND call.status IN ('pending', 'invalidated'))))`;
 
 /** SQL condition: the process that ran a stopped request may still hold it, and
- * continue it without a snapshot. Never true once that process has ended. */
+ * continue it without a snapshot. Never true once that process has ended. The
+ * boundary names the memories that the request read only after the pause was
+ * captured. Before that, and when they are unknown, the request can end with
+ * the text of a deleted memory, so it does not count. */
 export const mayContinueHere = (id: string) => `(EXISTS (
       SELECT 1 FROM conversation_workflow_resumes own
-      WHERE own.request_id = ${id} AND own.claimed = 0 AND own.boundary IS NOT NULL)
+      WHERE own.request_id = ${id} AND own.claimed = 0
+        AND json_type(${readableJson('own.boundary')}, '$.readMemories') = 'array')
     OR EXISTS (
       SELECT 1 FROM daily_report_warm_checkpoints warm
       WHERE warm.request_id = ${id} AND warm.phase IN ('armed', 'paused')))`;

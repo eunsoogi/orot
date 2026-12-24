@@ -1,19 +1,7 @@
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import type { SqlDatabase } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  aliasProtectedReadEpoch,
-  guardedNativeDatabase,
-} from '../protectedReadEpoch';
+import { aliasProtectedReadEpoch } from '../protectedReadEpoch';
 import {
   deleteMemory,
-  launch,
-  saveMemory,
   secret,
   tablesWithText,
   withdraw,
@@ -25,14 +13,11 @@ import {
   textAfterLaunch,
   textAtEnd,
 } from './endedRequestText';
-import { withSavedReports } from './savedReportsOverOneRecord';
+import { withSavedMemory, type SavedMemoryFiles } from './savedMemoryFile';
 
 const { copyFileSync } = require('node:fs') as {
   copyFileSync(from: string, to: string): void;
 };
-
-/** Another memory, which the person keeps. */
-export const kept = 'kept-memory';
 
 /** Runs a product flow on `database` and returns how it ended. `typeLater`
  * receives how the person adds an instruction. */
@@ -44,6 +29,12 @@ export type Flow = (
 /** A flow that repeats without end fails here instead of filling the disk. */
 const mostCalls = 1000;
 
+interface Options {
+  typed?: 'after the deletion' | 'as soon as possible';
+  afterwards?: boolean;
+  meanwhile?: (database: SqlDatabase) => Promise<string[]>;
+}
+
 /** Delete the memory right before the k-th database call of a flow, for every
  * k, and with `afterwards` once after its last call. The deletion is the one of the memory list, and no product check is
  * skipped. `left` lists the calls after which text stayed on the device: at the
@@ -52,34 +43,22 @@ const mostCalls = 1000;
  * database again. `written` lists the text that a flow wrote after the deletion.
  * `outcomes` are the ends of the flows. `meanwhile` runs right after the
  * deletion, while the request still runs, and returns what it found. */
-export async function textLeftByDeletionAt(
+export const textLeftByDeletionAt = (
+  state: State,
+  flow: Flow,
+  options: Options = {},
+) => withSavedMemory(state, files => sweep(files, state, flow, options));
+
+async function sweep(
+  { file, open }: SavedMemoryFiles,
   state: State,
   flow: Flow,
   {
     typed = 'after the deletion',
     afterwards = true,
     meanwhile = async () => [],
-  }: {
-    typed?: 'after the deletion' | 'as soon as possible';
-    afterwards?: boolean;
-    meanwhile?: (database: SqlDatabase) => Promise<string[]>;
-  } = {},
+  }: Options,
 ) {
-  const directory = mkdtempSync(join(tmpdir(), 'late-memory-write-'));
-  const file = (name: string) => join(directory, `${name}.sqlite`);
-  const open = async <T>(
-    name: string,
-    work: (database: SqlDatabase) => Promise<T>,
-  ) => {
-    const connection = openSqliteTestDatabase(file(name));
-    try {
-      // Only the order of the writes matters here, not a power loss.
-      await connection.database.execute('PRAGMA synchronous = OFF');
-      return await work(guardedNativeDatabase(connection.database));
-    } finally {
-      connection.close();
-    }
-  };
   const run = async (position: number) => {
     let outcome = '';
     copyFileSync(file('seed'), file('run'));
@@ -178,31 +157,17 @@ export async function textLeftByDeletionAt(
     }
     return { calls, deleted, outcome, left, written };
   };
-  try {
-    // The saved reports hold the AI result that a memory can be built on.
-    await withSavedReports(
-      async () => undefined,
-      async ({ database }) => {
-        await launch(database);
-        await saveMemory(database, state);
-        await saveMemory(database, 'built on a deleted record', kept, 'Other');
-        await database.execute(`VACUUM INTO '${file('seed')}'`);
-      },
-    );
-    const { calls, outcome } = await run(0);
-    const left: string[] = [];
-    const written: string[] = [];
-    const outcomes = new Set<string>();
-    let deletions = 0;
-    for (let position = 1; position <= calls + Number(afterwards); position++) {
-      const result = await run(position);
-      if (result.deleted) deletions += 1;
-      left.push(...result.left.map(where => `${position} ${where}`));
-      written.push(...result.written);
-      outcomes.add(result.outcome);
-    }
-    return { outcome, deletions, left, written, outcomes: [...outcomes] };
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+  const { calls, outcome } = await run(0);
+  const left: string[] = [];
+  const written: string[] = [];
+  const outcomes = new Set<string>();
+  let deletions = 0;
+  for (let position = 1; position <= calls + Number(afterwards); position++) {
+    const result = await run(position);
+    if (result.deleted) deletions += 1;
+    left.push(...result.left.map(where => `${position} ${where}`));
+    written.push(...result.written);
+    outcomes.add(result.outcome);
   }
+  return { outcome, deletions, left, written, outcomes: [...outcomes] };
 }

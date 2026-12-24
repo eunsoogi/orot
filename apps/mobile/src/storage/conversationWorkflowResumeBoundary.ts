@@ -10,7 +10,7 @@ export interface ConversationResumeBoundary {
   terminal: boolean;
   awaitingAuthorization?: string;
   /** IDs of the saved memories that the request read, when no snapshot names
-   * them. Only the deletion of a memory reads this. */
+   * them. Missing while that is unknown. Only the deletion of a memory reads it. */
   readMemories?: readonly string[];
 }
 /** A prepared external query is resumable only before dispatch, never an in-flight tool. */

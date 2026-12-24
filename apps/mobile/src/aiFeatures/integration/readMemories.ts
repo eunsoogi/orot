@@ -48,5 +48,6 @@ export async function namingReadMemories<T>(
   }
 }
 
-export const memoriesReadBefore = (error: unknown): readonly string[] =>
-  (error instanceof Error && failures.get(error)) || [];
+/** Undefined when nothing says which memories the answer read. */
+export const memoriesReadBefore = (error: unknown) =>
+  error instanceof Error ? failures.get(error) : undefined;

@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/conversationExecution';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import { states, type State } from '../testSupport/deletedMemoryText';
-import { kept, textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
+import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
+import { kept } from '../testSupport/savedMemoryFile';
 
 const every = Object.keys(states) as State[];
 
