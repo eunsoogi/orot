@@ -12,7 +12,10 @@ import {
   captureRecordsObservationCommit,
 } from '../../healthkit/recordsObservationCommits';
 import { publishHealthKitSyncProgress } from '../../healthkit/syncProgress';
-import { notifyRecentSourceSaved } from '../../storage/recentSourceEvents';
+import {
+  notifyRecentSourceSaved,
+  notifyTranscriptSaved,
+} from '../../storage/recentSourceEvents';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { installReportProtection } from './testSupport/summaryProtection';
@@ -76,7 +79,8 @@ function setup() {
 }
 
 test.each([
-  ['a document or a transcript', notifyRecentSourceSaved],
+  ['a document or a recording', notifyRecentSourceSaved],
+  ['a transcript', notifyTranscriptSaved],
   ['an automatic HealthKit page', commitObservation],
   ['an imported dose', () => settledDoses('complete')],
   ['an explicit health refresh', notifyExplicitHealthDataRefresh],
@@ -97,21 +101,34 @@ test.each([
   }
 });
 
-test('an appointment change is checked, and it can also end a day with records', async () => {
-  const f = setup();
-  try {
-    const { result } = await f.mount();
-    await f.answer('today');
-    await act(async () => {
-      await changeAppointment();
-    });
-    expect(f.check).toHaveBeenCalledTimes(2);
-    await f.answer('other-day');
-    expect(result.current.records).toBe('other-day');
-  } finally {
-    f.restore();
-  }
-});
+test.each([
+  ['an appointment change', changeAppointment],
+  ['an edited exam date', async () => notifyRecentSourceSaved()],
+])(
+  '%s is checked, also during a check, and can end a day with records',
+  async (_name, change) => {
+    const f = setup();
+    try {
+      const { result } = await f.mount();
+      // The running check may have read the day before this write.
+      await act(async () => {
+        await change();
+      });
+      await f.answer('today');
+      expect(f.check).toHaveBeenCalledTimes(2);
+      await f.answer('today');
+      expect(result.current.records).toBe('today');
+      await act(async () => {
+        await change();
+      });
+      expect(f.check).toHaveBeenCalledTimes(3);
+      await f.answer('other-day');
+      expect(result.current.records).toBe('other-day');
+    } finally {
+      f.restore();
+    }
+  },
+);
 
 test('added records never recheck a day that has some, until the day changes', async () => {
   const f = setup();
@@ -120,7 +137,7 @@ test('added records never recheck a day that has some, until the day changes', a
     await f.answer('today');
     await act(async () => {
       commitObservation();
-      notifyRecentSourceSaved();
+      notifyTranscriptSaved();
       settledDoses('complete');
     });
     expect(f.check).toHaveBeenCalledTimes(1);

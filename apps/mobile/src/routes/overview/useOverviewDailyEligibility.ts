@@ -38,7 +38,7 @@ export function useOverviewDailyEligibility(
       return;
     let stop: (() => void) | undefined;
     let running = false;
-    let stale = false;
+    let stale: 'added' | 'changed' | undefined;
     let known: DailyRecordPresence | undefined;
     const waiters = new Set<(records: DailyRecordAnswer) => void>();
     const tell = (records: DailyRecordAnswer) => {
@@ -47,7 +47,7 @@ export function useOverviewDailyEligibility(
     };
     const look = () => {
       running = true;
-      stale = false;
+      stale = undefined;
       stop = pendingPresentationRead(
         async signal => {
           const records = await check(identity, signal);
@@ -59,24 +59,24 @@ export function useOverviewDailyEligibility(
     const settle = (records: DailyRecordPresence | undefined) => {
       running = false;
       if (!owner()) return tell('dropped');
-      // A write during the check can only have added to a day with records.
-      // Any other answer is asked again, and the shown one stays until then.
-      if (stale && records !== 'today') return look();
+      // Records added during the check cannot undo a day that has some. After
+      // any other write it is asked again, and the shown answer stays until then.
+      if (stale === 'changed' || (stale && records !== 'today')) return look();
       known = records;
       setResult({ day, owner, records });
       tell(records);
     };
-    const changed = () => {
+    const recheck = (write: 'added' | 'changed') => {
       // The new day is another card state, which starts its own check.
       if (todayIdentity()?.key !== day) showNewDay();
-      else if (running) stale = true;
-      else look();
-    };
-    const added = () => {
+      else if (running) stale = stale === 'changed' ? stale : write;
       // An import commits many pages; none of them can undo a day with records.
-      if (known !== 'today' || todayIdentity()?.key !== day) changed();
+      else if (write === 'changed' || known !== 'today') look();
     };
-    const unsubscribe = subscribeDailyRecordChanges(added, changed);
+    const unsubscribe = subscribeDailyRecordChanges(
+      () => recheck('added'),
+      () => recheck('changed'),
+    );
     look();
     const ask = () =>
       running

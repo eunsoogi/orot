@@ -5,7 +5,10 @@ import {
   segment,
 } from '../../aiFeatures/integration/testSupport/dailyReportTranscriptFixture';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
-import { subscribeRecentSourceSaved } from '../recentSourceEvents';
+import {
+  subscribeRecentSourceSaved,
+  subscribeTranscriptSaved,
+} from '../recentSourceEvents';
 import { bindTranscriptCorrectionVisibility } from '../transcriptCorrectionVisibility';
 
 test('a transcript announces its save only after it is stored', () =>
@@ -16,7 +19,10 @@ test('a transcript announces its save only after it is stored', () =>
       database,
     );
     const saved = jest.fn();
-    const stop = subscribeRecentSourceSaved(saved);
+    const stop = subscribeTranscriptSaved(saved);
+    // Lists of sources, such as the document catalog, must not reload for it.
+    const listed = jest.fn();
+    const stopListed = subscribeRecentSourceSaved(listed);
     try {
       const source = recording('synthetic-recording', '2035-01-01T01:00:00Z');
       // Without its recording the transcript is refused and nothing is said.
@@ -30,7 +36,9 @@ test('a transcript announces its save only after it is stored', () =>
       expect(
         await records.transcripts.listForRecording(source.id),
       ).toHaveLength(1);
+      expect(listed).not.toHaveBeenCalled();
     } finally {
       stop();
+      stopListed();
     }
   }));

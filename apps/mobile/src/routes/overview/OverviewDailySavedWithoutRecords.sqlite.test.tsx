@@ -2,6 +2,7 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
+import { identity } from './testSupport/overviewDailyArtifactTestFixture';
 import {
   dailyCard,
   dailyConnect,
@@ -14,6 +15,7 @@ const refusal =
   '이 날짜에 사용할 기록을 찾지 못했어요. 건강 기록을 확인하거나 가져온 뒤 다시 시도해 주세요.';
 const earlier = observationAt('2034-12-31T10:00:00.000Z');
 const todays = observationAt('2035-01-01T10:00:00.000Z');
+const later = observationAt('2035-01-01T11:00:00.000Z');
 
 test.each([
   ['records of other days', [earlier]],
@@ -47,6 +49,8 @@ test.each([
       await fireEvent.press(screen.getByTestId(dailyCreate));
       const body = await screen.findByTestId(`${dailyCard}-body`);
       expect(screen.queryByText(refusal)).toBeNull();
+      const cited = await f.reportStorage.lookup(identity);
+      if (cited.status !== 'saved') throw new Error('Expected a summary');
       await f.repository.delete('health_observation', todays.id);
       const takeaway = body.children[0];
       const requests = f.generate.mock.calls.length;
@@ -71,13 +75,20 @@ test.each([
       expect(f.generate).toHaveBeenCalledTimes(requests);
       expect(await changes()).toBe(before);
 
-      await f.repository.put('health_observation', todays);
+      // Another record of today: the one that the summary cites stays deleted.
+      await f.repository.put('health_observation', later);
       await again();
       await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
       expect(screen.queryByText(refusal)).toBeNull();
       await act(async () => {
         await send.mock.results.at(-1)!.value;
       });
+      const renewed = await f.reportStorage.lookup(identity);
+      expect(renewed).toMatchObject({
+        status: 'saved',
+        revision: cited.revision + 1,
+      });
+      expect(renewed).not.toMatchObject({ runId: cited.runId });
       expect(announced()).toBe(2);
     } finally {
       announce.mockRestore();
