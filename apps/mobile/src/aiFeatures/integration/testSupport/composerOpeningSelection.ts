@@ -131,9 +131,11 @@ export async function installComposerOpeningSelection(
     ? applePrivateCloudComputeNativeBridge
     : appleFoundationModelsNativeBridge;
   const bridge = () => turn('apple').transport.bridge;
-  jest
-    .spyOn(native, 'getAvailability')
-    .mockImplementation(() => bridge().getAvailability());
+  jest.spyOn(native, 'getAvailability').mockImplementation(async () => ({
+    ...(await bridge().getAvailability()),
+    // The app offers the on-device model only when it reports its window size.
+    ...(pcc ? {} : { contextWindowTokens: 4096 }),
+  }));
   jest
     .spyOn(native, 'generate')
     .mockImplementation((...sent) => bridge().generate(...sent));
