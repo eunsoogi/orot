@@ -14,10 +14,10 @@ import { utf8ByteLength } from './protocol';
 const WINDOW_SHARE = 8;
 /** Used when the selected model declares no window. */
 const UNDECLARED_WINDOW_LIMIT = 4096;
-/** A low estimate of the text in one output token: recorded Korean replies of the
- * device model use 2.8 to 3.7 bytes. The count therefore reaches the limit no earlier
- * than the model's own tokens do, and never ends a reply that is within it. */
-const BYTES_PER_TOKEN = 4;
+/** A high estimate of the text in one output token: recorded replies of the device model
+ * hold 1.7 to 4.4 bytes. The count therefore reaches the limit no earlier than the
+ * model's own tokens do, and never ends a reply that is within it. */
+const BYTES_PER_TOKEN = 5;
 
 /** The most output tokens one Conversation reply may produce. The rule reads the
  * declared window only, never the provider or where the model runs. */

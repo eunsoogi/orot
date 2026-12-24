@@ -55,13 +55,26 @@ test('stops an endless reply at the limit and sends the same request once more',
   expect(turn.result).toMatchObject({ status: 'result', value: 'valid' });
   expect(turn.requests).toHaveLength(2);
   expect(turn.requests[1]).toEqual(turn.requests[0]);
-  // The third event passes four bytes for each of the 32 tokens. The model is stopped.
-  expect(turn.sent[0]).toBe(3);
+  // The fourth event passes five bytes for each of the 32 tokens. The model is stopped.
+  expect(turn.sent[0]).toBe(4);
   expect(turn.stopped).toEqual([0, 1]);
   expect(turn.executions.map((options) => [options?.replyOutputLimit, options?.repeated])).toEqual([
     [LIMIT, undefined],
     [LIMIT, true],
   ]);
+});
+
+test.each([
+  [5 * LIMIT, 1],
+  [5 * LIMIT + 1, 2],
+])('a reply of %s bytes needs %s requests', async (bytes, requests) => {
+  const last = finished('valid').at(-1)!;
+  if (!last.ok || last.value.type !== 'completed') throw new Error('Expected a reply');
+  const text = last.value.response.text.padEnd(bytes);
+  const response = { ...last.value.response, text };
+  const turn = await run([[delta(text), providerSuccess({ type: 'completed', response })]]);
+  expect(turn.result).toMatchObject({ status: 'result', value: 'valid' });
+  expect(turn.requests).toHaveLength(requests);
 });
 
 test('ends with an output limit failure after a second cut reply', async () => {

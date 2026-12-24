@@ -22,10 +22,13 @@ export function runawayReply(citations: string[], citationsFirst = false) {
 export function hiddenBlankReply(
   text: string,
   limit?: number,
+  countsTokens = true,
 ): Partial<AppleNativeResponse> & {
   readonly error?: { readonly code: string; readonly message: string };
 } {
   const blanks = text.indexOf(' '.repeat(RUNAWAY));
+  if (blanks < 0 && !countsTokens)
+    return { structuredOutput: JSON.parse(text) };
   if (blanks < 0)
     return {
       outputTokenCount: Math.ceil(new TextEncoder().encode(text).length / 4),
@@ -43,6 +46,6 @@ export function hiddenBlankReply(
     text: visible,
     structuredOutput: JSON.parse(visible),
     // The SDK stopped four tokens after the limit in every recorded reply.
-    outputTokenCount: limit + 4,
+    ...(countsTokens && { outputTokenCount: limit + 4 }),
   };
 }

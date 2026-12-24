@@ -74,6 +74,19 @@ describe('whether the SDK cut a reply', () => {
     expect(appleReplyWasCut(sent, reply(output, count))).toBe(cut);
   });
 
+  // A model with a window of 4,096 tokens gets a limit of 512.
+  test.each([
+    [642, false],
+    [767, false],
+    [768, true],
+  ])('%s delivered characters without a count at a limit of 512 tokens', (length, cut) => {
+    const text = '가'.repeat(length);
+    const short = { ...sent, maxOutputTokens: 512 };
+    expect(appleReplyWasCut(short, { ...reply(complete), text })).toBe(cut);
+    // The SDK's own count decides wherever there is one.
+    expect(appleReplyWasCut(short, { ...reply(complete, 511), text })).toBe(false);
+  });
+
   test('a request without a limit has nothing to reach', () => {
     expect(appleReplyWasCut(request, reply(withoutCitations, 5000))).toBe(false);
   });

@@ -41,18 +41,32 @@ export async function runLimitedTurn(
   {
     declared = true,
     contextWindowTokens = declared && isAppleRoute(route) ? 8192 : undefined,
-  }: { contextWindowTokens?: number; declared?: boolean } = {},
+    countsTokens,
+    selectedSource,
+  }: {
+    contextWindowTokens?: number;
+    declared?: boolean;
+    countsTokens?: boolean;
+    /** The turn is about a source that the person attached. */
+    selectedSource?: true;
+  } = {},
 ) {
   const before = answer === 'after a lookup' ? 1 : 0;
   const at = (index: number) => attempts[index - before];
-  const model = await createReportModel(route, (_body, index) => {
+  const scripted = (_body: string, index: number) => {
     if (index < before) return lookup;
     const attempt = at(index);
     // An extra request is a finding, not an endless loop.
     return attempt === undefined || attempt === 'full' || attempt === 'refused'
       ? goodReply(answer)
       : attempt;
-  });
+  };
+  const model = await createReportModel(
+    route,
+    scripted,
+    undefined,
+    countsTokens,
+  );
   const failure = async () => {
     const attempt = at(model.bodies.length);
     if (attempt !== 'full' && attempt !== 'refused') return;
@@ -93,6 +107,7 @@ export async function runLimitedTurn(
   const outcome = await runRagConversationTurn(
     {
       ...fresh,
+      ...(selectedSource && { selectedSource }),
       contextWindowTokens,
       loadCurrentEvidence: async () => ({
         batch: run.initialEvidence,

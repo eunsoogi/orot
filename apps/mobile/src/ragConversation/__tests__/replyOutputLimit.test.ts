@@ -152,3 +152,68 @@ test.each(reportRoutes.filter(isAppleRoute))(
     expect(turn.asked).toHaveLength(2);
   },
 );
+
+/** Version 26.x: a window of 4,096 tokens, so a limit of 512, and no token count. */
+const uncounted = { contextWindowTokens: 4096, countsTokens: false };
+/** A reply of `length` characters whose answer comes after every required field. */
+const answerLast = (length: number, citations?: string[]) => {
+  const text = (answer: string) =>
+    JSON.stringify({
+      ...(citations && { citations }),
+      type: 'result',
+      value: { answerKind: 'grounded', a2uiFrames: [], answer },
+    });
+  // Two bytes per character keep the shared count of bytes below the limit.
+  const room = length - text('').length;
+  return text('7시간 '.repeat(room).slice(0, room));
+};
+
+describe.each(reportRoutes.filter(isAppleRoute))(
+  '%s without a count',
+  route => {
+    test.each([
+      ['about an attached source', undefined, { selectedSource: true }],
+      ['with citations written first', ['evidence'], {}],
+    ] as const)(
+      'a reply %s that was cut inside its answer is never shown or saved',
+      async (_, citations, turnOptions) => {
+        const cut = answerLast(768, citations && [...citations]);
+        const options = { ...uncounted, ...turnOptions };
+        const twice = await runLimitedTurn(
+          route,
+          'after a lookup',
+          [cut, cut],
+          options,
+        );
+        expect(twice.outcome).toEqual(tooLong);
+        expect(twice.asked).toHaveLength(2);
+        expect(JSON.stringify([twice.outcome, twice.shown])).not.toContain(
+          '7시간',
+        );
+        const once = await runLimitedTurn(
+          route,
+          'after a lookup',
+          [cut, goodReply('after a lookup')],
+          options,
+        );
+        expect(once.outcome).toMatchObject(answered);
+        expect(once.asked).toHaveLength(2);
+      },
+    );
+
+    test('completes the largest recorded answer, 357 tokens in 642 characters', async () => {
+      const recorded = answerLast(642, ['evidence']);
+      const turn = await runLimitedTurn(
+        route,
+        'after a lookup',
+        [recorded],
+        uncounted,
+      );
+      expect(turn.outcome).toMatchObject({
+        status: 'answer',
+        answer: expect.stringContaining(JSON.parse(recorded).value.answer),
+      });
+      expect(turn.asked).toHaveLength(1);
+    });
+  },
+);

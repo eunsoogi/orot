@@ -27,13 +27,15 @@ export async function createReportModel(
   route: ReportRoute,
   reply: ExternalReply,
   silent?: SilentPoint,
+  /** The Apple SDK counts output tokens from version 27.0 only. */
+  countsTokens = true,
 ) {
   const remote = route !== 'on-device';
   return {
     /** Native tool calls that nothing has answered or ended. */
     pendingCalls: () => 0,
     ...(isAppleRoute(route)
-      ? appleModel(route, reply, silent)
+      ? appleModel(route, reply, silent, countsTokens)
       : await createExternalProvider(route, reply, silent)),
     remote,
     /** Approvals asked for `requests` requests: the device model needs none. */
@@ -45,7 +47,8 @@ export type ReportModel = Awaited<ReturnType<typeof createReportModel>>;
 function appleModel(
   route: AppleReportRoute,
   reply: ExternalReply,
-  silent?: SilentPoint,
+  silent: SilentPoint | undefined,
+  countsTokens: boolean,
 ) {
   const bodies: string[] = [];
   const answer = (request: LanguageModelRequest) => {
@@ -56,7 +59,7 @@ function appleModel(
           text: next,
           toolCalls: [],
           finishReason: 'complete' as const,
-          ...hiddenBlankReply(next, request.maxOutputTokens),
+          ...hiddenBlankReply(next, request.maxOutputTokens, countsTokens),
         }
       : { text: '', toolCalls: [next], finishReason: 'tool_calls' as const };
   };

@@ -1,6 +1,11 @@
 import type { JsonObject, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { AppleGenerationOptions, AppleNativeResponse, AppleNativeStreamPacket } from './types';
 
+/** A low estimate of the text in one output token. In 829 recorded replies of the device
+ * model (all of version 27) the smallest was 1.547 characters. None of them would pass for
+ * complete at its limit, and none of 948 complete replies, 642 at most, for cut at 512. */
+const CHARACTERS_PER_TOKEN = 1.5;
+
 /** The smaller of the caller's own limit and the reply limit is sent to the SDK. */
 export function withReplyOutputLimit(
   request: LanguageModelRequest,
@@ -20,8 +25,10 @@ export function appleReplyWasCut(
   if (request.maxOutputTokens === undefined || response.finishReason !== 'complete') return false;
   if (response.outputTokenCount !== undefined)
     return response.outputTokenCount >= request.maxOutputTokens;
-  // Before 27.0 there is no count. Guided output has every required field unless it was
-  // cut, so a missing one proves a cut. A cut after the last of them stays unnoticed.
+  // Before 27.0 there is no count, so the size of the delivered text stands in for it.
+  // Output that the SDK counted but never delivered leaves the text short. There a missing
+  // required field still proves a cut, and a cut after the last of them stays unnoticed.
+  if (response.text.length >= request.maxOutputTokens * CHARACTERS_PER_TOKEN) return true;
   return (
     request.responseFormat !== undefined &&
     response.structuredOutput !== undefined &&
