@@ -29,12 +29,13 @@ const run = mealRecognitionRunner(() => f);
 async function skipAfterTenMinutes(
   mealId: string,
   photo: ReturnType<typeof fakePhotoInput>,
+  mealIds: readonly string[] = [mealId],
 ) {
   await f.addMeal(mealId, { photos: 7 });
   await f.consent.grant(recognitionTarget(photo.input));
   const controller = new AbortController();
   let result: MealMenuRecognitionRun | undefined;
-  run(photo, [mealId], { signal: controller.signal }).then(
+  run(photo, [...mealIds], { signal: controller.signal }).then(
     ended => (result = ended),
     () => undefined,
   );
@@ -105,3 +106,26 @@ test.each([
     expect(photo.send).toHaveBeenCalledTimes(group - 1);
   },
 );
+
+test('a silent request holds back the meals after it, and a skip frees every one of them', async () => {
+  const mealIds = ['batch-done', 'batch-silent', 'batch-waiting'] as const;
+  await f.addMeal(mealIds[0]);
+  await f.addMeal(mealIds[2], { photos: 7 });
+  const photo = fakePhotoInput(() =>
+    photo.send.mock.calls.length === 1
+      ? text('김밥')
+      : new Promise<ConversationPhotoReply>(() => {}),
+  );
+  const left = await skipAfterTenMinutes(mealIds[1], photo, mealIds);
+  expect(photo.send).toHaveBeenCalledTimes(2);
+  expect(left.result).toMatchObject({
+    status: 'skipped',
+    outcomes: [{ mealId: mealIds[0], status: 'found' }],
+  });
+  expect(left).toMatchObject({ state: null, names: [] });
+  const done = (await readMeal(f.database, mealIds[0]))!;
+  expect(done.menuRecognition).toMatchObject({ status: 'complete' });
+  expect(done.meal.menuItems.map(item => item.name)).toEqual(['김밥']);
+  await expectSearchWorks(mealIds[1]);
+  await expectSearchWorks(mealIds[2]);
+});
