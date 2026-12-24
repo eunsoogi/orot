@@ -2,6 +2,9 @@
  * Models are synthetic and nothing leaves the test. */
 import { render } from '@testing-library/react-native';
 import type { SqlDatabase } from '@orot/storage';
+import { ConversationReportTask } from '../../aiFeatures/integration/ConversationReportTask';
+import { ConversationSourcePresentationScopes } from '../../aiFeatures/integration/ConversationSourcePresentationScopes';
+import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import {
@@ -35,6 +38,8 @@ export function joinedScreen(
   database: SqlDatabase,
   first: Option = onDevice,
   coldResume?: ConversationSessionOptions['coldResume'],
+  /** Draws stored report cards as the app does. */
+  reports?: AiFeatureServices,
 ) {
   const storage = createConversationArtifactStorage(database);
   let option = first;
@@ -86,12 +91,33 @@ export function joinedScreen(
         onBack={jest.fn()}
         onOpenSource={jest.fn()}
         onSend={send}
+        renderStoredReportTask={
+          reports &&
+          ((card, onChat, onTaskIdentity, onTaskResult) => (
+            <ConversationReportTask
+              {...{ card, onChat, onTaskIdentity, onTaskResult }}
+              services={reports}
+              onBack={jest.fn()}
+              onOpenSource={jest.fn()}
+            />
+          ))
+        }
       />
     );
   }
+  const probe = reports ? (
+    <ConversationSourcePresentationScopes
+      services={reports}
+      onOpenSource={jest.fn()}
+    >
+      <Probe />
+    </ConversationSourcePresentationScopes>
+  ) : (
+    <Probe />
+  );
   const screen = () => (
     <ConversationSessionsProvider options={options}>
-      <Probe />
+      {probe}
     </ConversationSessionsProvider>
   );
   return {

@@ -77,7 +77,6 @@ test('a report card without a result shows its day and neither looks up nor star
     card({
       kind: 'daily_report',
       identity: createDailyReportIdentity('2026-11-14', 'UTC'),
-      reminder: true,
     }),
   );
   expect(screen.getByTestId('daily-report-date')).toBeVisible();

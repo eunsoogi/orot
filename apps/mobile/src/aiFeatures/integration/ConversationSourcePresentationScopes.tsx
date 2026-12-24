@@ -9,7 +9,11 @@ import type { AiFeatureServices } from './featureServices';
 import { DailyReportSourceResolverContext } from './DailyReportSourceLinks';
 import { DailyReportSourceSheetScopeProvider } from './DailyReportSourceSheetScope';
 import { DailyReportHeading } from './DailyReportHeading';
-import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
+import {
+  ConversationReminderDayReport,
+  ConversationSavedReportMessage,
+} from './ConversationSavedReportMessage';
+import { isDailyReminderCardId } from '../../appointmentReminders/dailyReminderCard';
 import type { AiFeatureFlowScreenProps } from './AiFeatureFlowScreenTypes';
 
 /** Both retained Overview and standalone Conversation use the same source ownership boundary. */
@@ -27,11 +31,18 @@ export function ConversationSourcePresentationScopes({
   >;
   readonly children: ReactNode;
 }) {
-  // An earlier card is drawn as it is stored. One without a result shows its
-  // title and day, without the lookup and the requests of a current card.
+  // An earlier card is drawn without the requests of a current card. The card
+  // of a reminder shows the summary that is saved for its day. Another one is
+  // drawn as it is stored, and without a result it shows its title and day.
   const reportCard = useCallback(
-    (task: DailyReportTask) =>
-      task.report && services.dailyReport ? (
+    (task: DailyReportTask, id: string) =>
+      services.dailyReport && (task.reminder || isDailyReminderCardId(id)) ? (
+        <ConversationReminderDayReport
+          identity={task.identity}
+          services={services}
+          onOpenSource={onOpenSource}
+        />
+      ) : task.report && services.dailyReport ? (
         <ConversationSavedReportMessage
           target={task.report}
           services={services}

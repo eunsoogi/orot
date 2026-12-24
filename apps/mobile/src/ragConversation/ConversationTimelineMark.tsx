@@ -16,7 +16,7 @@ export type DailyReportTask = Extract<
 /** Draws a stored report card for reading only: it saves nothing into the card
  * and offers no request. The route supplies it with its report reader. */
 export const ReadOnlyReportCardContext = createContext<
-  ((task: DailyReportTask) => ReactNode) | undefined
+  ((task: DailyReportTask, id: string) => ReactNode) | undefined
 >(undefined);
 
 /** One place of the joined history that holds no message. */
@@ -50,7 +50,7 @@ function EarlierConversationCard({
   const store = useOptionalConversationSessions();
   const renderReport = useContext(ReadOnlyReportCardContext);
   if (card.task.kind === 'daily_report')
-    return <>{renderReport?.(card.task)}</>;
+    return <>{renderReport?.(card.task, card.id)}</>;
   if (card.task.kind !== 'voice_end') return null;
   const readQuote = store?.readEarlierVoiceQuote;
   return (
