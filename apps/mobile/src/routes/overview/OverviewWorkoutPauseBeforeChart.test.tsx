@@ -33,7 +33,8 @@ async function mountWithHeldChart(options: { holdWorkout?: boolean } = {}) {
       await new Promise<void>(resolve => charts.push(resolve));
       if (signal?.aborted) return 'discarded';
       publish({
-        selection: ['heartRate'],
+        // One card has no drag wrapper, so the row would mount again (#4256).
+        selection: ['heartRate', 'sleep'],
         chart: {
           metrics: { heartRate: comparisonMetric('heartRate', 74) },
           quantityTruncated: false,
