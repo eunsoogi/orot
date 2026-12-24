@@ -29,6 +29,8 @@ export async function createReportModel(
 ) {
   const remote = route !== 'on-device';
   return {
+    /** Native tool calls that nothing has answered or ended. */
+    pendingCalls: () => 0,
     ...(isAppleRoute(route)
       ? appleModel(route, reply, silent)
       : await createExternalProvider(route, reply, silent)),
@@ -87,6 +89,7 @@ function appleModel(
     provider,
     modelId: 'synthetic-apple',
     bodies,
+    pendingCalls: calls.held,
     cancelled: () => cancel.mock.calls.length,
   };
 }

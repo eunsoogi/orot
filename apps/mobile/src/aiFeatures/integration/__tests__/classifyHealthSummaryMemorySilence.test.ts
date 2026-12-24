@@ -43,6 +43,8 @@ test.each(reportRoutes)(
     const { work, model } = await classify(route, 'first');
     expect(await throughSilence(work)).toBe('section');
     expect(model.bodies).toHaveLength(1);
+    // Nobody answers this call, so its native producer ends with the step.
+    expect(model.pendingCalls()).toBe(0);
   },
 );
 
