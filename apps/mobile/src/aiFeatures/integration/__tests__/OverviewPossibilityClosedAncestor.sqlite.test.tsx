@@ -99,3 +99,51 @@ test('the newest readable report is shown when the linked one cannot be read', a
     await feature.close();
   }
 });
+
+test.each([16, 40])(
+  'the one readable report is shown behind %i newer ones that cannot be read',
+  async unreadable => {
+    const feature = await mountPossibilityReportScreen('apple');
+    try {
+      const readable = await feature.ask('shortcut', 'health', 'first');
+      const [row] = await feature.storedRows();
+      const saved = JSON.parse(String(row!.result_json));
+      for (let n = 1; n <= unreadable; n += 1) {
+        const id = `closed-${n}`;
+        const createdAt = new Date(
+          Date.parse(saved.createdAt) + n * 1000,
+        ).toISOString();
+        const { question, sessionId } = saved;
+        await feature.storage().startRequest({
+          id,
+          question,
+          sessionId,
+          sessionVersion: 0,
+          createdAt,
+        });
+        await feature.storage().append({ ...saved, id, createdAt });
+        // Its own source was closed, so the row is a candidate that is refused.
+        await feature
+          .database()
+          .execute(
+            "INSERT INTO conversation_artifact_sources (artifact_id, record_kind, record_id) VALUES (?, 'generated_summary', 'closed-summary')",
+            [id],
+          );
+      }
+      await feature
+        .database()
+        .execute(
+          "INSERT INTO conversation_invalid_summaries (id) VALUES ('closed-summary')",
+        );
+      const before = await feature.storedRows();
+      expect(before).toHaveLength(unreadable + 1);
+      await feature.reread();
+      await feature.expectShown(readable);
+      await feature.reopen();
+      await feature.expectShown(readable);
+      expect(await feature.storedRows()).toEqual(before);
+    } finally {
+      await feature.close();
+    }
+  },
+);

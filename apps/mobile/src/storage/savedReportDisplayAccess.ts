@@ -6,19 +6,24 @@ import { reportSourceEdited } from './savedReportSourceEdits';
  * was built on is hidden or deleted. Only its own research that was rewritten
  * under the same ID, or a removal of its own source or direct parent by an
  * earlier build, keeps it out of view. Only durable removal metadata is read:
- * no source body, revision, snapshot or period aggregate is checked on display. `forNewUse` is the stricter rule for a saved
- * report that a new question would use: a hidden or removed ancestor closes it
- * until a Hide is undone. */
+ * no source body, revision, snapshot or period aggregate is checked on display.
+ * `forNewUse` is the stricter rule for a saved report that a new question
+ * would use: a hidden or removed ancestor closes it until a Hide is undone.
+ * For `everyAncestor` alone see readBookmarksClosedToQuestions. */
 export async function savedReportAccessWithdrawn(
   tx: SqlExecutor,
   artifactId: string,
   forNewUse = false,
+  everyAncestor = forNewUse,
 ) {
-  if (
-    (await suppressExplicitlyRemovedHistory(tx, [artifactId], forNewUse)).length
-  )
-    return true;
-  const ancestry = forNewUse
+  const removed = await suppressExplicitlyRemovedHistory(
+    tx,
+    [artifactId],
+    forNewUse,
+    everyAncestor,
+  );
+  if (removed.length) return true;
+  const ancestry = everyAncestor
     ? `WITH RECURSIVE ownership(artifact_id) AS (
       SELECT ?
       UNION

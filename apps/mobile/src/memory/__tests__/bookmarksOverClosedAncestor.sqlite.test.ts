@@ -71,6 +71,15 @@ const kinds = {
     (storage: Storage) =>
       storage.readSavedConversationAnswer('answer-turn', live),
   ],
+  'an answer in the conversation history': [
+    'answer-turn',
+    async (storage: Storage) =>
+      (
+        await storage.readSessionPresentationMany('selected', 0, [
+          'answer-turn',
+        ])
+      )[0],
+  ],
 } as const;
 
 describe.each(Object.keys(kinds) as (keyof typeof kinds)[])('%s', kind => {
@@ -92,45 +101,42 @@ describe.each(Object.keys(kinds) as (keyof typeof kinds)[])('%s', kind => {
       [],
       [[id, 'generated_summary', 'closed-summary']],
     ],
-  ] as const)(
-    'a bookmark over %s is %s',
-    async (_name, result, closed, links) => {
-      const f = await savedVisitQuestionFixture();
-      try {
-        const database = guardedNativeDatabase(f.db);
-        const storage = createConversationArtifactStorage(
-          database,
-          owner => owner === database,
-        );
-        await database.transaction(setupHeardCallAnswers);
-        const saveLinks = await seedSavedReports({ ...f, storage }, database);
-        await saveLinks();
-        expect(await read(storage)).toBeTruthy();
+  ] as const)('over %s is %s', async (_name, result, closed, links) => {
+    const f = await savedVisitQuestionFixture();
+    try {
+      const database = guardedNativeDatabase(f.db);
+      const storage = createConversationArtifactStorage(
+        database,
+        owner => owner === database,
+      );
+      await database.transaction(setupHeardCallAnswers);
+      const saveLinks = await seedSavedReports({ ...f, storage }, database);
+      await saveLinks();
+      expect(await read(storage)).toBeTruthy();
+      await database.execute(
+        "INSERT INTO conversation_invalid_summaries (id) VALUES ('closed-summary')",
+      );
+      for (const parent of closed)
         await database.execute(
-          "INSERT INTO conversation_invalid_summaries (id) VALUES ('closed-summary')",
+          'INSERT INTO conversation_invalid_parents (id) VALUES (?)',
+          [parent],
         );
-        for (const parent of closed)
-          await database.execute(
-            'INSERT INTO conversation_invalid_parents (id) VALUES (?)',
-            [parent],
-          );
-        for (const row of [link(id, 'near'), ...links])
-          await database.execute(
-            'INSERT INTO conversation_artifact_sources (artifact_id, record_kind, record_id) VALUES (?, ?, ?)',
-            [...row],
-          );
-        if (result === 'shown') expect(await read(storage)).toBeTruthy();
-        else expect(await read(storage)).toBeNull();
-        // A model may use none of them: every ancestor still counts for that.
-        await database.transaction(async tx => {
-          expect(await savedReportAccessWithdrawn(tx, id, true)).toBe(true);
-          expect([
-            ...(await savedReportAccessWithdrawnBatch(tx, [id])),
-          ]).toEqual([id]);
-        });
-      } finally {
-        f.close();
-      }
-    },
-  );
+      for (const row of [link(id, 'near'), ...links])
+        await database.execute(
+          'INSERT INTO conversation_artifact_sources (artifact_id, record_kind, record_id) VALUES (?, ?, ?)',
+          [...row],
+        );
+      if (result === 'shown') expect(await read(storage)).toBeTruthy();
+      else expect(await read(storage)).toBeNull();
+      // A model may use none of them: every ancestor still counts for that.
+      await database.transaction(async tx => {
+        expect(await savedReportAccessWithdrawn(tx, id, true)).toBe(true);
+        expect([...(await savedReportAccessWithdrawnBatch(tx, [id]))]).toEqual([
+          id,
+        ]);
+      });
+    } finally {
+      f.close();
+    }
+  });
 });

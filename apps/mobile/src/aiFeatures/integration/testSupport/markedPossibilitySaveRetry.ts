@@ -109,7 +109,7 @@ export async function rejectTamperedMarker(
       [JSON.stringify(tampered), id],
     );
     expect(
-      (await selectPossibilityCandidates(db, undefined, 'overview', 16)).some(
+      (await selectPossibilityCandidates(db, undefined, 'overview')).some(
         row => row.id === id,
       ),
     ).toBe(false);

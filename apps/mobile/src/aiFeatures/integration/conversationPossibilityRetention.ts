@@ -77,6 +77,17 @@ export function conversationPossibilityRetention(
     : reply;
 }
 
+/** Which form a failed save would store is known before the write, and a retry
+ * stores exactly that. */
+export function unsavedPossibilityReply(
+  outcome: Answer,
+  candidate: ConversationRetentionCandidate | undefined,
+): Answer {
+  return candidate?.possibilityConversationOnly
+    ? { ...outcome, possibilityUnsavedReply: true }
+    : outcome;
+}
+
 /** Only the transaction's accepted candidate can identify a saved report. */
 export function possibilityCommit(
   candidate: ConversationRetentionCandidate,

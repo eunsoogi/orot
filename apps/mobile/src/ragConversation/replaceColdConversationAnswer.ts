@@ -1,6 +1,6 @@
 import type { ConversationCheckpointPauseReason } from './conversationCheckpointInterruption';
 import { completionNotice, getRagConversationFailureCopy } from './copy';
-import { possibilityConversationOnlyField } from './conversationReportPresentation';
+import { possibilityReplyField } from './conversationReportPresentation';
 import type { DisplayMessage } from './ConversationMessage';
 import type { ConversationSession } from './conversationSessionTypes';
 import {
@@ -64,9 +64,7 @@ export function replaceColdConversationAnswer(input: {
             visitQuestions: outcome.visitQuestions,
             sourceOwner: Object.freeze({ ...owner }),
             retainedTurnId: input.committed ? input.requestId : undefined,
-            ...possibilityConversationOnlyField(
-              outcome.possibilityConversationOnly,
-            ),
+            ...possibilityReplyField(outcome),
             ...(createdAt && outcome.committedPossibilityOriginal
               ? {
                   committedPossibilityOriginal: true as const,

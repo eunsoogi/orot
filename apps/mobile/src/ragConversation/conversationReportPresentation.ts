@@ -9,6 +9,20 @@ export function possibilityConversationOnlyField(value?: true) {
   return value === true ? { possibilityConversationOnly: true as const } : {};
 }
 
+/** A reply to a report request is prose from the start, also when its save
+ * failed, so that saving it again does not draw it in another form. */
+export function possibilityReplyField(outcome: {
+  readonly possibilityConversationOnly?: true;
+  readonly possibilityUnsavedReply?: true;
+  readonly possibilityPartial?: true;
+}) {
+  return possibilityConversationOnlyField(
+    outcome.possibilityConversationOnly ??
+      outcome.possibilityUnsavedReply ??
+      outcome.possibilityPartial,
+  );
+}
+
 /** The app may retain a typed report request as ordinary dialogue. Require
  * the exact closed disposition; this never grants reopening/source access. */
 export function isPossibilityConversationOnly(value: Record<string, unknown>) {

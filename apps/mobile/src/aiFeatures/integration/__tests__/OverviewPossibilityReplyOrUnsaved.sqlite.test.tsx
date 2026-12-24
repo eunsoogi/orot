@@ -115,18 +115,63 @@ test('a report that was never saved leaves the earlier one after a restart', asy
   }
 });
 
-test('a partial answer that is saved again becomes a reply with the notice', async () => {
+test.each(['shortcut', 'button', 'typed'] as const)(
+  'a partial answer to the %s that was not saved is prose before and after it is saved again',
+  async entry => {
+    const feature = await mountPossibilityReportScreen('apple');
+    try {
+      const earlier = await feature.ask('shortcut', 'health');
+      const undo = await feature.failSaves();
+      await feature.ask(entry, 'partial');
+      expect(feature.drawn()).toBe('prose');
+      expect(feature.session().error).toContain(saveFailed);
+      await feature.expectShown(earlier);
+      await undo();
+      await feature.retrySave();
+      expect(feature.drawn()).toBe('prose');
+      await waitFor(() => expect(feature.session().error).toBe(replyNotice));
+      await feature.expectShown(earlier);
+    } finally {
+      await feature.close();
+    }
+  },
+);
+
+// A typed request without the proof of a report is stored as a reply.
+test('a typed answer that will be a reply keeps its form when it is saved again', async () => {
   const feature = await mountPossibilityReportScreen('apple');
   try {
     const undo = await feature.failSaves();
-    await feature.ask('shortcut', 'partial');
-    expect(feature.drawn()).toBe('card');
+    await feature.ask('typed', 'memory');
+    expect(feature.drawn()).toBe('prose');
     expect(feature.session().error).toContain(saveFailed);
     await undo();
     await feature.retrySave();
     expect(feature.drawn()).toBe('prose');
-    await waitFor(() => expect(feature.session().error).toBe(replyNotice));
   } finally {
     await feature.close();
   }
 });
+
+test.each(['shortcut', 'button'] as const)(
+  'a partial literature answer to the %s is a reply and the earlier report stays',
+  async entry => {
+    const feature = await mountPossibilityReportScreen('apple');
+    try {
+      const earlier = await feature.ask('shortcut', 'health');
+      const partial = await feature.ask(entry, 'partial literature');
+      expect(feature.session().messages.at(-1)!.content).toContain(partial);
+      expect(feature.drawn()).toBe('prose');
+      expect(feature.session().error).toBe(replyNotice);
+      for (const restart of [false, true]) {
+        if (restart) await feature.reopen();
+        await feature.expectShown(earlier);
+        expect(
+          feature.widget().queryByText(partial, { exact: false }),
+        ).toBeNull();
+      }
+    } finally {
+      await feature.close();
+    }
+  },
+);

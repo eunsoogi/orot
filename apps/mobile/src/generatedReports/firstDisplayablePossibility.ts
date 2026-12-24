@@ -9,17 +9,15 @@ import {
   projectConversationPossibility,
 } from './conversationReportEvidence';
 
-/** How many newest candidates At a Glance tries before it shows none. */
-export const overviewPossibilityCandidateLimit = 16;
-
 type Candidate = Readonly<Record<string, SqlValue>>;
 type Lease = Readonly<{ id: string; version: number }>;
 
 /** #3150: the newest candidate an older build saved can still fail the
  * session-scoped display read (no completed request row, a receipt this
  * build cannot decode, a withdrawn source). At a Glance then shows the next
- * newest saved report instead of failing. The display read itself is
- * unchanged: saved reports are shown as committed, with no revalidation. */
+ * newest saved report instead of failing, however many cannot be read. The
+ * display read itself is unchanged: saved reports are shown as committed, with
+ * no revalidation. */
 export async function firstDisplayablePossibility(
   tx: SqlExecutor,
   database: SqlDatabase,

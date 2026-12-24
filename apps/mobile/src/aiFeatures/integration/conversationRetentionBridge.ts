@@ -3,6 +3,7 @@ import { withSavedSourceCount } from '../../ragConversation/evidenceSourceCount'
 import {
   conversationPossibilityRetention,
   possibilityCommit,
+  unsavedPossibilityReply,
 } from './conversationPossibilityRetention';
 import { storeArchivedConversationRichText } from '../../ragConversation/archivedConversationRichTextLayout';
 import { storeArchivedConversationWeightedCards } from '../../ragConversation/archivedConversationWeightedCards';
@@ -93,7 +94,6 @@ export function createConversationRetentionBridge(input: {
           admitted.some(ref => stableJson(ref) === stableJson(citation)),
         ),
       );
-      let attemptedWrite = false;
       const prepare = async (signal: AbortSignal) => {
         if (
           !admitted ||
@@ -217,9 +217,9 @@ export function createConversationRetentionBridge(input: {
           citations,
         };
       };
+      let candidate: Awaited<ReturnType<typeof prepare>> | undefined;
       try {
-        const candidate = await prepare(input.signal);
-        attemptedWrite = true;
+        candidate = await prepare(input.signal);
         await input.observer.onRetentionCandidate(candidate, input.signal);
         // A resolved callback means its atomic commit won the cancellation race.
         // The saved distinct source count is display-only for the first answer.
@@ -232,7 +232,7 @@ export function createConversationRetentionBridge(input: {
         if (!input.signal.aborted) {
           try {
             input.observer.onRetentionFailure?.(
-              attemptedWrite ||
+              candidate ||
                 !retryable ||
                 error instanceof RetainedSourceInvalidError
                 ? undefined
@@ -243,7 +243,8 @@ export function createConversationRetentionBridge(input: {
           }
         }
       }
-      return { outcome, retained: false };
+      const unsaved = unsavedPossibilityReply(outcome, candidate);
+      return { outcome: unsaved, retained: false };
     },
   };
 }

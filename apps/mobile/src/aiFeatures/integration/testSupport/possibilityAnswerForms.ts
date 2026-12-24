@@ -9,7 +9,7 @@ import { window } from './healthContextPersistenceFixture';
 /** What one synthetic answer to a report request rests on, or how it falls
  * short of a report. */
 export type PossibilityAnswerForm =
-  'health' | 'memory' | 'literature' | 'partial';
+  'health' | 'memory' | 'literature' | 'partial' | 'partial literature';
 
 type Request = Pick<LanguageModelRequest, 'messages' | 'responseFormat'> & {
   tools?: readonly { name: string }[];
@@ -64,6 +64,7 @@ export function possibilityAnswerForms() {
   let form: PossibilityAnswerForm = 'health';
   let text = '';
   const asked = new Set<string>();
+  const literature = () => form.endsWith('literature');
   const workflow = (request: Request): LanguageModelResponse => {
     const { messages, tools = [] } = request;
     const body = JSON.stringify([messages, request.responseFormat]);
@@ -87,7 +88,7 @@ export function possibilityAnswerForms() {
             ],
           ]
         : []),
-      ...(form === 'literature'
+      ...(literature()
         ? [
             ['europe-pmc-publication-search', { topics: ['sleep'] }] as [
               string,
@@ -128,31 +129,34 @@ export function possibilityAnswerForms() {
           );
     if (!cited) return said('기록을 확인할게요.');
     const { evidenceId, sourceRevision, evidenceRevision, content } = cited;
-    const value: JsonObject =
-      form === 'literature'
-        ? {
-            answerKind: 'grounded',
-            answer: '합성 문장',
-            localClaims: [
-              {
-                evidenceId,
-                sourceRevision: sourceRevision!,
-                evidenceRevision: evidenceRevision!,
-                span: exactContent(content),
-              },
-            ],
-          }
-        : {
-            answerKind: 'grounded',
-            answer: { ...answer, observations: text },
-            ...(form === 'partial' ? { completion: 'partial' } : {}),
-          };
+    const partial: JsonObject = form.startsWith('partial')
+      ? { completion: 'partial' }
+      : {};
+    const value: JsonObject = literature()
+      ? {
+          answerKind: 'grounded',
+          answer: '합성 문장',
+          localClaims: [
+            {
+              evidenceId,
+              sourceRevision: sourceRevision!,
+              evidenceRevision: evidenceRevision!,
+              span: exactContent(content),
+            },
+          ],
+          ...partial,
+        }
+      : {
+          answerKind: 'grounded',
+          answer: { ...answer, observations: text },
+          ...partial,
+        };
     const response: JsonObject = body.includes('supportingEvidenceIds')
       ? {
           type: 'result',
           value:
             // The claim itself names the source of a literature answer.
-            form === 'literature'
+            literature()
               ? value
               : { ...value, supportingEvidenceIds: [evidenceId] },
         }
@@ -166,7 +170,7 @@ export function possibilityAnswerForms() {
       form = value;
       asked.clear();
       text = `${answer.observations} (${name})`;
-      return value === 'literature' ? '기록에서 확인한 내용' : text;
+      return literature() ? '기록에서 확인한 내용' : text;
     },
   };
 }

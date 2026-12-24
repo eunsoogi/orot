@@ -19,13 +19,14 @@ const typedCandidates = (
         OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL))
       ELSE 0 END`;
 
-/** Order both formats in SQLite so IDs use the same collation on a timestamp
+/** Strict callers take the newest candidate only. At a Glance gets all of them,
+ * newest first and by identity alone, because any number may be unreadable.
+ * Order both formats in SQLite so IDs use the same collation on a timestamp
  * tie. Only the selected identity passes to the existing protected proof. */
 export async function selectPossibilityCandidates(
   tx: SqlExecutor,
   lease: Lease | undefined,
   presentation: 'strict' | 'overview',
-  limit = 1,
 ) {
   const typedArgs = lease
     ? [lease.version, lease.id, presentation]
@@ -33,7 +34,7 @@ export async function selectPossibilityCandidates(
   if (presentation === 'strict')
     return (
       await tx.execute(
-        `${typedCandidates(!lease)} ORDER BY a.created_at DESC, a.id DESC LIMIT ${limit}`,
+        `${typedCandidates(!lease)} ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
         typedArgs,
       )
     ).rows;
@@ -64,7 +65,7 @@ export async function selectPossibilityCandidates(
          AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NULL
        ELSE 0 END ${visible}
      )
-     ORDER BY created_at DESC, id DESC LIMIT ${limit}`,
+     ORDER BY created_at DESC, id DESC`,
     [...typedArgs, ...(lease ? [lease.id, lease.version] : [])],
   );
   return rows;

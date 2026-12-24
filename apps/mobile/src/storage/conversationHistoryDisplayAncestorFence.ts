@@ -11,11 +11,14 @@ import { reportSourceEdited } from './savedReportSourceEdits';
  * With `forNewUse`, every ancestor counts, receipts of the answer do not,
  * conversation parent edges carry transitive Hide, and a summary parent that
  * was closed without a display receipt counts as removed as well: the answer
- * may be shown, but not used again. */
+ * may be shown, but not used again.
+ * `everyAncestor` alone keeps the receipts and Hide as display does, but still
+ * looks past the direct parents. */
 export async function suppressExplicitlyRemovedHistory(
   tx: SqlExecutor,
   ids: readonly string[],
   forNewUse = false,
+  everyAncestor = forNewUse,
 ) {
   if (!ids.length) return [];
   // A summary parent whose row is still here was closed, not removed, and the
@@ -44,7 +47,7 @@ export async function suppressExplicitlyRemovedHistory(
     ? '0'
     : reportSourceEdited('generated_conversation', 'p.root', true);
   const hidden = forNewUse ? 's.hidden <> 0 OR ' : '';
-  const ownOnly = forNewUse ? '' : 'p.artifact_id = p.root AND';
+  const ownOnly = everyAncestor ? '' : 'p.artifact_id = p.root AND';
   const { rows } = await tx.execute(
     `SELECT * FROM (WITH RECURSIVE ownership(root, artifact_id) AS (
        SELECT value, value FROM json_each(?)

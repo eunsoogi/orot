@@ -2,7 +2,6 @@ import type { SqlDatabase } from '@orot/storage';
 import {
   presentPossibility,
   firstDisplayablePossibility,
-  overviewPossibilityCandidateLimit,
 } from './firstDisplayablePossibility';
 import { selectPossibilityCandidates } from './selectPossibilityCandidates';
 import { earlierSavedPossibilityDisplay } from './earlierSavedPossibilityDisplay';
@@ -36,7 +35,6 @@ export async function locateLatestOverviewPossibilitySession(
       tx,
       undefined,
       'overview',
-      overviewPossibilityCandidateLimit,
     );
     const found = await firstDisplayablePossibility(
       tx,
@@ -99,7 +97,6 @@ export async function readLatestOwnedPossibility(
           tx,
           shouldFindNewest ? undefined : lease,
           presentation,
-          overviewPossibilityCandidateLimit,
         );
         const found = await firstDisplayablePossibility(
           tx,
