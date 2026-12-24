@@ -1,6 +1,7 @@
 import { syntheticHealthPatternTools } from '../testSupport/healthPatternToolsFixture';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { AppState } from 'react-native';
+import { t } from '../../../i18n';
 import {
   InMemoryFakeLanguageModelProvider,
   providerSuccess,
@@ -174,9 +175,17 @@ for (const failure of [
           return;
         }
         if (failure !== 'none') {
-          expect(result).toEqual({
-            status: failure === 'source-removed' ? 'failed' : 'cancelled',
-          });
+          expect(result).toEqual(
+            failure === 'source-removed'
+              ? { status: 'failed', kind: 'stale_evidence' }
+              : { status: 'cancelled' },
+          );
+          if (failure === 'source-removed')
+            expect(
+              JSON.stringify(
+                sessions.getSnapshot().sessions.find(row => row.id === id),
+              ),
+            ).toContain(t('ragConversation.failureStaleEvidence'));
           expect(generate).toHaveBeenCalledTimes(1);
           expect(await storage.listCompletionIdentities()).toEqual([]);
           return;

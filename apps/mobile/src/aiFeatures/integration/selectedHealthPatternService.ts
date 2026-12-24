@@ -29,10 +29,9 @@ import {
 } from './selectedHealthPatternTypes';
 import { stableJson } from './evidenceUtils';
 import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
+import { createHealthPatternRunCause } from './healthPatternRunCause';
 import { reportHealthPatternOutcome } from './healthPatternOutcomeDiagnostic';
-import { AiProviderSelectionError } from './provider';
 
-const safeFailure = { status: 'failed' } as const;
 const cancelled = { status: 'cancelled' } as const;
 const noComparison = { status: 'non-comparable' } as const;
 /** Uses the existing analysis graph; the explicit selection is the only path
@@ -114,6 +113,7 @@ export function createSelectedHealthPatternService({
         retired ||= !ownsAction() || !selectionCurrent();
         return !retired;
       };
+      const cause = createHealthPatternRunCause(actionCurrent);
       try {
         const selected = await selectedAi(launchSignal, ownsAction);
         const witness = selected.onDeviceSelectionWitness;
@@ -136,19 +136,29 @@ export function createSelectedHealthPatternService({
         }
         if (!actionCurrent()) return cancelled;
         const identity = selectionIdentity(selected);
-        const selectedCurrent = async () =>
-          actionCurrent() &&
-          selectionIdentity(
-            await selectedAi(launchSignal, actionCurrent, 'report-membership'),
-          ) === identity &&
-          actionCurrent();
+        const selectedCurrent = async () => {
+          if (!actionCurrent()) return false;
+          const latest = await selectedAi(
+            launchSignal,
+            actionCurrent,
+            'report-membership',
+          );
+          return cause.selectionCurrent(selectionIdentity(latest) === identity);
+        };
         const scope = Object.freeze({ window: owner.window });
-        const details = await owner.readSelectedSeries(question.plan, scope, {
-          signal: launchSignal,
-          isCurrent: actionCurrent,
-        });
+        const details = await cause.reading(() =>
+          owner.readSelectedSeries(question.plan, scope, {
+            signal: launchSignal,
+            isCurrent: actionCurrent,
+          }),
+        );
         if (!actionCurrent()) return cancelled;
-        if (details.status !== 'ready') return details;
+        if (details.status === 'failed')
+          return { status: 'failed', kind: 'retrieval_failed' };
+        if (details.status !== 'ready')
+          return details.status === 'denied'
+            ? { status: 'denied' }
+            : noComparison;
         const compared = await selectedPatternComparisonEvidence(
           question.plan,
           scope,
@@ -159,13 +169,14 @@ export function createSelectedHealthPatternService({
         if (!compared) return noComparison;
         const { result, references } = compared;
         const { registry, reproveScope, reproveSourceOwner } = details;
+        const recordsCurrent = (signal: AbortSignal) =>
+          cause.recordsCurrent(details, references, signal);
         const reprove = async (signal: AbortSignal) =>
           !signal.aborted &&
           (await selectedCurrent()) &&
-          (await reproveScope(signal)) &&
-          (await registry.revalidateEvidence(references, signal)) &&
+          (await recordsCurrent(signal)) &&
           actionCurrent();
-        if (!(await reprove(launchSignal))) return cancelled;
+        if (!(await reprove(launchSignal))) return cause.stopped();
 
         // Build the app-owned presentation and original reference receipt once,
         // after the graph has validated the actual writer. A production turn
@@ -204,11 +215,11 @@ export function createSelectedHealthPatternService({
           registry,
           references,
           window: owner.window,
-          tools,
+          tools: cause.tools(tools),
           signal: launchSignal,
           actionCurrent,
           selectedCurrent: async () =>
-            (await selectedCurrent()) && (await reproveScope(launchSignal)),
+            (await selectedCurrent()) && (await recordsCurrent(launchSignal)),
           publish: publish
             ? async ({ value }, authority) => {
                 if (!actionCurrent()) return 'stale_evidence';
@@ -221,24 +232,14 @@ export function createSelectedHealthPatternService({
             : undefined,
         });
         reportHealthPatternOutcome(response);
-        if (!actionCurrent()) return cancelled;
-        if (response.status === 'cancelled') return cancelled;
-        if (response.status !== 'result')
-          return response.status === 'consent_required'
-            ? { status: 'denied' }
-            : safeFailure;
-        if (!publish && !(await reprove(launchSignal))) return cancelled;
+        const ended = cause.ended(response);
+        if (ended || response.status !== 'result') return ended ?? cancelled;
+        if (!publish && !(await reprove(launchSignal))) return cause.stopped();
         return publish
-          ? (published ?? safeFailure)
+          ? (published ?? { status: 'failed', kind: 'validation_failed' })
           : makeResult(response.value);
       } catch (error) {
-        if (!actionCurrent()) return cancelled;
-        return error instanceof AiProviderSelectionError
-          ? {
-              status: 'model-unavailable',
-              providerErrorCode: error.providerErrorCode,
-            }
-          : safeFailure;
+        return cause.thrown(error);
       } finally {
         unsubscribeSelection?.();
         if (active === linked.controller) active = undefined;

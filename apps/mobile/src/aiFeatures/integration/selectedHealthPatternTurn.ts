@@ -73,7 +73,12 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
             requestText: question,
             onRetentionCandidate,
           });
-          if (!saved) return live() ? 'stale_evidence' : 'consent_required';
+          if (saved !== 'saved')
+            return !live()
+              ? 'consent_required'
+              : saved === 'changed'
+                ? 'stale_evidence'
+                : 'unavailable';
           savedAnswer = answer;
           return 'published';
         } finally {
@@ -98,13 +103,13 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
                 : outcome.status === 'model-unavailable'
                   ? (providerFailureKind(outcome.providerErrorCode) ??
                     'provider_unavailable')
-                  : outcome.status === 'cancelled'
-                    ? 'cancelled'
-                    : 'retrieval_failed',
+                  : outcome.status === 'failed'
+                    ? outcome.kind
+                    : 'cancelled',
           };
     }
     if (savedAnswer === undefined)
-      return { status: 'failure', kind: 'retrieval_failed' };
+      return { status: 'failure', kind: 'validation_failed' };
     if (current()) input.settled(outcome);
     // Existing archive source pills carry canonical retained ordinal identities.
     return {

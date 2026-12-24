@@ -45,7 +45,7 @@ test('a rejected answer leaves only closed reason codes', async () => {
   f.prepare();
   await expect(
     f.service.launch(f.question, { signal: f.signal, isCurrent: f.isCurrent }),
-  ).resolves.toEqual({ status: 'failed' });
+  ).resolves.toEqual({ status: 'failed', kind: 'retrieval_failed' });
   expect(
     report.mock.calls.filter(([feature]) => feature === 'health_pattern'),
   ).toEqual([

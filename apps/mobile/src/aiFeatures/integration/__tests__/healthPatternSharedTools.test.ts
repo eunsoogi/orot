@@ -196,7 +196,7 @@ test('the terminal cannot replace checked sources with an injected citation', as
   f.prepare();
   await expect(
     f.service.launch(f.question, { signal: f.signal, isCurrent: f.isCurrent }),
-  ).resolves.toEqual({ status: 'failed' });
+  ).resolves.toEqual({ status: 'failed', kind: 'validation_failed' });
 });
 
 test('the answer step rejects a number the app did not compute', async () => {
@@ -214,7 +214,7 @@ test('the answer step rejects a number the app did not compute', async () => {
   f.prepare();
   await expect(
     f.service.launch(f.question, { signal: f.signal, isCurrent: f.isCurrent }),
-  ).resolves.toEqual({ status: 'failed' });
+  ).resolves.toEqual({ status: 'failed', kind: 'validation_failed' });
   const task = healthPatternAnswerTask(HEALTH_PATTERN_CATALOG[0]!, {
     status: 'difference',
     lower: { mean: 70 },
