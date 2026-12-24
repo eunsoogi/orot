@@ -55,9 +55,6 @@ export function captureGeneratedBookmarks(
   store: ConversationSessions,
   sessionId: number,
   current: ReportBookmarkVisibility | undefined,
-  /** The caller proves the foreground again before it writes, so an app switch
-   * alone does not retire the target. Everything else still does. */
-  keepThroughAppSwitch = false,
 ) {
   const report = latestReportArtifact(store, sessionId);
   const live = !report ? latestReportCandidate(store, sessionId) : undefined;
@@ -91,7 +88,9 @@ export function captureGeneratedBookmarks(
     sessionId,
     current,
     allowOwnSend: true,
-    parkDisplay: () => keepThroughAppSwitch,
+    // Every save proves the foreground again before it writes, so an app switch
+    // alone does not retire the target. Everything else still does.
+    parkDisplay: () => true,
     onLost: () => stopProtection?.(),
   });
   const preparedVisit = visit
@@ -101,7 +100,6 @@ export function captureGeneratedBookmarks(
         lease,
         visit,
         owner.current,
-        keepThroughAppSwitch,
       )
     : undefined;
   const target: BoundReportBookmark | undefined = report && {

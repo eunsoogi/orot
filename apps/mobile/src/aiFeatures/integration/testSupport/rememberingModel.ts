@@ -14,6 +14,7 @@ import { saveConversationHealthHistory } from '../../../storage/conversationHeal
 import { recoverConversationHealthHistoryResult } from '../../../storage/recoverConversationHealthHistory';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import type { AiFeatureLocalData } from '../localData';
 import { createRagConversationService } from '../ragConversationService';
 import { apple, localData } from './featureServiceFixtures';
 
@@ -31,24 +32,31 @@ export type SaveCall = Readonly<{
 
 /** The shipping integration and service over a test database, with a synthetic
  * model that proposes `statement` or makes `call` once it is offered, or only
- * replies without one. */
+ * replies without one. `calls` are made in order, one in each response. */
 export function rememberingModel(input: {
   readonly providerId: string;
   readonly statement?: string;
   readonly call?: SaveCall;
+  readonly calls?: readonly SaveCall[];
   /** Runs each time the model is asked, before it answers. */
   readonly onAsk?: () => void;
+  /** Runs when the model makes its call with this ordinal. */
+  readonly onCall?: (ordinal: number) => void;
+  /** Local data beyond the saves, such as a repository that reads them back. */
+  readonly data?: Partial<AiFeatureLocalData>;
   readonly consent?: false;
+  /** Answers the permission question before each request to the model. */
+  readonly authorize?: () => Promise<'authorized'>;
   readonly database: SqlDatabase;
   readonly storage: ReturnType<typeof createConversationArtifactStorage>;
 }) {
   const { providerId, statement, database, storage } = input;
-  const call =
-    input.call ??
-    (statement
-      ? { name: ids.currentStatement, arguments: { statement } }
-      : undefined);
-  let called = false;
+  const { calls = input.call ? [input.call] : [] } = input;
+  const planned =
+    !calls.length && statement
+      ? [{ name: ids.currentStatement, arguments: { statement } }]
+      : calls;
+  let made = 0;
   const steps: string[] = [];
   const offered: string[][] = [];
   const generate = jest.fn(async (sent: LanguageModelRequest) => {
@@ -56,12 +64,14 @@ export function rememberingModel(input: {
     input.onAsk?.();
     const names = (sent.tools ?? []).map(tool => tool.name);
     offered.push(names.filter(name => saves.has(name)).sort());
-    if (call && !called && names.includes(call.name)) {
-      called = true;
+    const call = planned[made];
+    if (call && names.includes(call.name)) {
+      made += 1;
+      input.onCall?.(made);
       return providerSuccess({
         text: modelReply,
         finishReason: 'tool_calls' as const,
-        toolCalls: [{ id: 'save-call', ...call }],
+        toolCalls: [{ id: `save-call-${made}`, ...call }],
       });
     }
     return providerSuccess({
@@ -90,7 +100,7 @@ export function rememberingModel(input: {
     authorize: async () =>
       input.consent === false
         ? ('renewal_required' as const)
-        : ('authorized' as const),
+        : ((await input.authorize?.()) ?? ('authorized' as const)),
   };
   const search = jest.fn();
   const registry = new LocalEvidenceReferenceRegistry();
@@ -111,6 +121,7 @@ export function rememberingModel(input: {
   });
   const loadData = async () => ({
     ...localData([]).data,
+    ...input.data,
     openConversationArtifactStorage: async () => storage,
     saveConversationHistory: (
       save: Parameters<typeof saveConversationHealthHistory>[1],
@@ -147,7 +158,15 @@ export function rememberingModel(input: {
   });
   /** Lets the model make its call once more, for a repeated request. */
   const renewCall = () => {
-    called = false;
+    made = 0;
   };
-  return { sendRagMessage, steps, offered, search, model, renewCall };
+  return {
+    sendRagMessage,
+    steps,
+    offered,
+    search,
+    model,
+    registry,
+    renewCall,
+  };
 }

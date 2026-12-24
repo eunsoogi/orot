@@ -96,6 +96,7 @@ export function createActionNodes<TResult>(context: RuntimeContext<TResult>) {
           return completeState();
         }
         notify(Boolean(approval));
+        await approval?.returned();
         const decision = await observeUntilAbort(
           tool.authorize(
             input,
@@ -104,6 +105,7 @@ export function createActionNodes<TResult>(context: RuntimeContext<TResult>) {
           ),
           approvalSignal,
         );
+        await approval?.returned();
         if (approvalSignal.aborted && !context.signal.aborted && approval) {
           pausedBeforeDispatch = true;
           throw new AuthorizationPaused();
@@ -116,10 +118,6 @@ export function createActionNodes<TResult>(context: RuntimeContext<TResult>) {
         }
         if (decision.kind !== 'value' || !decision.value) {
           stop(context, 'The local action needs an explicit user decision.', 'consent_required');
-          return completeState();
-        }
-        if (context.signal.aborted) {
-          canceled(context);
           return completeState();
         }
         if (!sidecar) await context.options.beforeLocalAction?.(state, approvalSignal);

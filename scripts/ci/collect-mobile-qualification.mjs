@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { MOBILE_SHARD_COUNT } from './mobile-selection-plan.mjs';
 import { currentVersions, evaluateQualification } from './mobile-selection-qualification.mjs';
 
 const REPOSITORY = 'eunsoogi/orot';
@@ -47,12 +48,24 @@ async function comparisons(runId) {
   }
 }
 
+/**
+ * Sum the job time of one complete run. Runs with another number of shards also spend another amount
+ * of setup time, so mixing them would distort the cost comparison between main and pull requests.
+ */
+export function completeRunSeconds(jobs) {
+  const shards = new Set(jobs.map(([name]) => /^mobile_shard_([1-5]) \//.exec(name)?.[1]));
+  if (jobs.length !== MOBILE_SHARD_COUNT || shards.size !== jobs.length || shards.has(undefined))
+    return null;
+  if (jobs.some(([, conclusion]) => conclusion !== 'success')) return null;
+  return jobs.reduce((sum, [, , from, to]) => sum + (Date.parse(to) - Date.parse(from)) / 1000, 0);
+}
+
 async function mobileSeconds(runId) {
   const filter = '.jobs[] | select(.name | startswith("mobile_shard_"))';
-  const fields = '[.conclusion, .started_at, .completed_at]';
-  const jobs = await api(`${API}/runs/${runId}/jobs?per_page=100`, `${filter} | ${fields}`);
-  if (jobs.length !== 3 || jobs.some(([conclusion]) => conclusion !== 'success')) return null;
-  return jobs.reduce((sum, [, from, to]) => sum + (Date.parse(to) - Date.parse(from)) / 1000, 0);
+  const fields = '[.name, .conclusion, .started_at, .completed_at]';
+  return completeRunSeconds(
+    await api(`${API}/runs/${runId}/jobs?per_page=100`, `${filter} | ${fields}`),
+  );
 }
 
 async function readRuns(runs) {

@@ -61,12 +61,26 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             app.launchArguments = [
                 "-OROT_E2E_PROBE", "medical-appointment-app-navigation",
                 "-OROT_HOME_CONVERSATION_VISIT", "YES",
-                "-UIPreferredContentSizeCategoryName", category,
-                "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                "-UIPreferredContentSizeCategoryName", category, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             ]
             app.launch()
             try RoutesAppearanceUITestConditions.prepare(app)
+            OverviewWidgetSlotUITestConditions.assertHeartReading(app)
             try verifyReadingClearance(app)
+            app.terminate()
+        }
+        // Drag, drop, VoiceOver and editor order share one settled layout; the second launch reads the stored order.
+        app.launchArguments = [
+            "-OROT_E2E_PROBE", "medical-appointment-app-navigation", "-OROT_HOME_CONVERSATION_VISIT", "YES",
+            "-OROT_TEST_NAVIGATION_OBSERVATION", "YES", "-OROT_TEST_OVERVIEW_WIDGET_OBSERVATION", "YES",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        ]
+        var layout: OverviewWidgetDragUITestConditions.Layout?
+        for _ in 0 ..< 2 {
+            app.launch()
+            try RoutesAppearanceUITestConditions.prepare(app)
+            OverviewWidgetSlotUITestConditions.assertHeartReading(app)
+            layout = try OverviewWidgetDragUITestConditions.checkWidgetSlots(app, prior: layout, fixtureLanguage: "en", testCase: self)
             app.terminate()
         }
     }
