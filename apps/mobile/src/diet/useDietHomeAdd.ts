@@ -116,7 +116,9 @@ export function useDietHomeAdd({
         await discardReview(previous.review);
       }
       setNotice(null);
-      const outcome = await add.run(undefined, ready);
+      const outcome = await add.run(ready, (task, settled) =>
+        access.run(signal, task, settled),
+      );
       const step = await registerAddedPhotos(
         outcome,
         repository,
@@ -150,7 +152,16 @@ export function useDietHomeAdd({
           return;
         case 'saved':
           await openSavedMeal({
-            ports,
+            ports: {
+              ...ports,
+              // A lock can make the stored model or consent unreadable for a moment.
+              check: trigger =>
+                access.run(
+                  signal,
+                  () => ports.check(trigger),
+                  gate => gate.status !== 'unavailable',
+                ),
+            },
             session,
             actions: {
               ...actions,

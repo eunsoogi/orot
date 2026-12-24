@@ -42,7 +42,7 @@ function MealDetailEditor({ actions }: DetailProps) {
   const [mealId] = useState(state.openMealId);
   useOpenMealDetail(session, mealId);
   const detail = useMealDetail(repository, session, mealId, state.revision);
-  const add = useMealDetailPhotoAdd(repository, mealId, detail);
+  const add = useMealDetailPhotoAdd(repository, mealId, detail, actions);
   const stored = detail.state.status === 'ready' ? detail.state.stored : null;
   const files = useMealPhotoFiles(
     repository,

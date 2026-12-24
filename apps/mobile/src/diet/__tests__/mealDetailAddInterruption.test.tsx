@@ -40,7 +40,7 @@ test.each(['inactive', 'background'] as const)(
     };
     try {
       const view = await renderHook(() =>
-        useMealDetailPhotoAdd(f.repository, mealId, detail),
+        useMealDetailPhotoAdd(f.repository, mealId, detail, f.actions),
       );
       let adding!: Promise<void>;
       await act(async () => {
@@ -64,3 +64,59 @@ test.each(['inactive', 'background'] as const)(
     }
   },
 );
+
+test('a duplicate check broken in the background is repeated for an open meal', async () => {
+  const app = captureDisplayTransitions();
+  const f = await dietScreenFixture();
+  jest.mocked(mealPhotoNative).mockReturnValue(f.native);
+  const first = preparedPhoto('a');
+  const added = [storedResult('b'), storedResult('c')];
+  f.store(first.id, ...added.map(photo => photo.id));
+  const drafts = [{ key: first.id, photos: [first] }];
+  await f.repository.saveDrafts(
+    drafts,
+    mealIdsFor(drafts),
+    '2026-12-07T05:00:00.000Z',
+  );
+  const mealId = `meal-${first.id}`;
+  jest.mocked(f.native.pickPhotos).mockResolvedValueOnce(added);
+  const broken = deferred<void>();
+  const check = jest
+    .spyOn(f.repository, 'withoutRegistered')
+    .mockImplementationOnce(async () => {
+      await broken.promise;
+      throw new Error('disk I/O error');
+    });
+  const detail = {
+    setError: jest.fn(),
+    write: async (operation: () => Promise<void>) => {
+      await operation();
+      return true;
+    },
+  };
+  try {
+    const view = await renderHook(() =>
+      useMealDetailPhotoAdd(f.repository, mealId, detail, f.actions),
+    );
+    let adding!: Promise<void>;
+    await act(async () => {
+      adding = view.result.current.addPhotos();
+    });
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    await act(async () => app.move('background'));
+    await act(async () => broken.resolve());
+    expect(check).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      app.move('active');
+      await adding;
+    });
+    expect(check).toHaveBeenCalledTimes(2);
+    const meal = await f.repository.readMeal(mealId);
+    expect(meal?.photos).toHaveLength(3);
+    expect(detail.setError).not.toHaveBeenCalledWith(expect.any(String));
+    expect(f.native.discardPhotos).not.toHaveBeenCalled();
+  } finally {
+    f.close();
+    app.restore();
+  }
+});

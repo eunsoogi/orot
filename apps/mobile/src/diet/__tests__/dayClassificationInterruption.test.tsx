@@ -101,3 +101,28 @@ test('cancelling while the app is away ends the run without another send', async
     f.closeAll();
   }
 });
+
+test('a send broken in the background is not repeated without consent', async () => {
+  const f = await present();
+  const sent = deferred<{ status: 'failed'; reason: 'offline' }>();
+  f.model.send.mockReturnValueOnce(sent.promise as never);
+  try {
+    await fireEvent.press(screen.getByTestId(button));
+    await waitFor(() => expect(f.model.send).toHaveBeenCalledTimes(1));
+    await away();
+    // Only the stored answer changes, so nothing else can stop the repeat.
+    const consent = jest.spyOn(f.consent, 'has').mockResolvedValue(false);
+    await act(async () =>
+      sent.resolve({ status: 'failed', reason: 'offline' }),
+    );
+    await act(async () => app.move('active'));
+    await waitFor(() => expect(consent).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByText('이날 사진 분류 0%')).toBeNull(),
+    );
+    expect(f.model.send).toHaveBeenCalledTimes(1);
+    expect(f.actions.push).not.toHaveBeenCalled();
+  } finally {
+    f.closeAll();
+  }
+});
