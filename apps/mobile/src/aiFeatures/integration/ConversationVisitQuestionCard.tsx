@@ -80,6 +80,10 @@ export function ConversationVisitQuestionCard({
         state={visit.review}
         theme={theme}
         presentation={presentation}
+        // Overview shows the card without the answer text of its message.
+        answerText={
+          presentation === 'overview-widget' ? undefined : message.content
+        }
         isSaving={saving}
         controlsDisabled={regenerating}
         saveMessage={notice}
