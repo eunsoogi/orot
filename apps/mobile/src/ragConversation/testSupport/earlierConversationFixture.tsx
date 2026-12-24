@@ -14,7 +14,11 @@ import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
-import type { ConversationSender } from '../conversationSessionTypes';
+import type {
+  ConversationSender,
+  ConversationSessionOptions,
+} from '../conversationSessionTypes';
+import { allowWarmConversationSender } from '../warmConversationSender';
 
 const at = '2026-11-16T00:00:00.000Z';
 export const earlierQuestion = 'Synthetic earlier question';
@@ -22,8 +26,11 @@ export const earlierAnswer = 'Synthetic earlier answer';
 export const currentQuestion = 'Synthetic current question';
 
 /** Synthetic photo transport behind the app's own photo send. */
-export function photoTransport(granted = true) {
-  const photo = setupPhotoSend();
+export function photoTransport(
+  granted = true,
+  options?: Parameters<typeof setupPhotoSend>[0],
+) {
+  const photo = setupPhotoSend(options);
   jest.mocked(ports.pick).mockResolvedValue(photo.input.jpegBase64);
   const live = { current: () => true, subscribe: () => () => {} };
   jest
@@ -41,12 +48,18 @@ export type EarlierConversationEntry = 'reply' | 'daily-reminder';
  * the photo transport are synthetic. */
 export async function earlierConversationFixture(
   models: readonly [earlier: string, current: string] = ['a', 'b'],
+  /** Replaces the synthetic selection, for example with the one of the app. */
+  selection?: (
+    storage: ReturnType<typeof createConversationArtifactStorage>,
+    synthetic: NonNullable<ConversationSessionOptions['continuousSession']>,
+  ) => Partial<ConversationSessionOptions>,
 ) {
   const f = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
   const storage = createConversationArtifactStorage(f.database);
   let modelId = models[0];
   let counter = 0;
   let foreground = true;
+  let revision = 1;
   const resolveModel = jest.fn(async () => modelId);
   const strict = jest.fn(async () => {
     throw new Error('Display history must not use the strict reader.');
@@ -56,16 +69,17 @@ export async function earlierConversationFixture(
     createId: () => `extra-${++counter}`,
     now: () => at,
   });
+  const continuousSession = async (signal: AbortSignal) => {
+    const model = { providerId: 'synthetic', modelId: await resolveModel() };
+    const id = `conversation-${++counter}`;
+    return {
+      model,
+      ...(await storage.continuousSession(model, id, at, signal)),
+    };
+  };
   const store = createConversationSessions({
     useProtectedPromptHistory: true,
-    continuousSession: async signal => {
-      const model = { providerId: 'synthetic', modelId: await resolveModel() };
-      const id = `conversation-${++counter}`;
-      return {
-        model,
-        ...(await storage.continuousSession(model, id, at, signal)),
-      };
-    },
+    continuousSession,
     retention,
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
       async () => storage,
@@ -73,6 +87,7 @@ export async function earlierConversationFixture(
     restoreSession: strict,
     restoreSessionPage: strict,
     writeDirectPhotoReply: storage.writeDirectPhotoReply,
+    ...selection?.(storage, continuousSession),
   });
   const committing =
     (answer: string): ConversationSender =>
@@ -167,11 +182,16 @@ export async function earlierConversationFixture(
     current,
     session,
     activeId,
+    storage,
     resolveModel,
     committing,
     /** Another model is selected without the screen having confirmed it yet. */
     chooseModel(value: string) {
       modelId = value;
+    },
+    /** The selection number that the app gives its screens after a change. */
+    nextRevision() {
+      revision++;
     },
     /** The next lookup of the selected model fails until this is undone. */
     failModel: () =>
@@ -210,7 +230,9 @@ export async function earlierConversationFixture(
       <ConversationScreen
         onBack={jest.fn()}
         onOpenSource={jest.fn()}
-        onSend={send}
+        onSend={selection ? allowWarmConversationSender(send) : send}
+        voiceSelection={{ revision, resolve: jest.fn() }}
+        navigationRouteKey="synthetic-route"
         isEntryCurrent={isEntryCurrent}
       />
     ),

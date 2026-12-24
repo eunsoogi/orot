@@ -11,15 +11,20 @@ export const notSent = t('ragConversation.preflight.failed');
 
 /** The Conversation screen with a message that was not sent yet. */
 export async function unsentMessageScreen(
-  models?: Parameters<typeof earlierConversationFixture>[0],
+  ...options: Parameters<typeof earlierConversationFixture>
 ) {
   jest.clearAllMocks();
   jest.mocked(ports.hasPicker).mockReturnValue(true);
-  const f = await earlierConversationFixture(models);
+  const f = await earlierConversationFixture(...options);
   jest.mocked(useConversationSessions).mockReturnValue(f.store);
   await render(f.renderScreen());
   return {
     ...f,
+    /** The app draws the screen again with a new selection number. */
+    async changeRevision() {
+      f.nextRevision();
+      await screen.rerender(f.renderScreen());
+    },
     synchronize: () => act(async () => f.store.synchronizeModel(true)),
     draftsElsewhere: () =>
       f.store
@@ -36,6 +41,18 @@ export const input = () => screen.getByTestId('rag-conversation-input');
 export const type = (text = typed) => fireEvent.changeText(input(), text);
 export const pressSend = () =>
   fireEvent.press(screen.getByTestId('rag-conversation-send'));
-export const attachPhoto = () =>
-  fireEvent.press(screen.getByRole('button', { name: '사진 첨부' }));
+/** The attachment menu of the composer; its choice counts once it is closed. */
+export async function attachPhoto() {
+  await fireEvent.press(
+    screen.getByRole('button', { name: t('ragConversation.attachment.open') }),
+  );
+  const choice = screen.getByTestId('attachment-choice-photos');
+  const { onDismiss } = screen.getByTestId(
+    'conversation-attachment-sheet',
+  ).props;
+  await fireEvent.press(choice);
+  await act(async () => {
+    onDismiss();
+  });
+}
 export const preview = () => screen.queryByTestId('conversation-photo-preview');
