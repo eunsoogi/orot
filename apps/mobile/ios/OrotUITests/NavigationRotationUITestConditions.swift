@@ -1,12 +1,12 @@
 import UIKit
 import XCTest
 
-/// Correlates native scene rotation with the history page and its actual AX window owner.
+/// Correlates native scene rotation with one page and its actual AX window owner.
 @MainActor
 enum NavigationRotationUITestConditions {
     /// A changed app frame alone is not rotation proof; retain the native scene event and matching AX window.
-    static func rotateObservedScene(_ app: XCUIApplication, session: String, landscape: Bool) throws -> [String: Any] {
-        let scroll = UITestConditions.element(app, "conversation-history-page")
+    static func rotateObservedScene(_ app: XCUIApplication, session: String, landscape: Bool, scrollID: String = "conversation-history-page") throws -> [String: Any] {
+        let scroll = UITestConditions.element(app, scrollID)
         let control = UITestConditions.element(app, "rotation-transition-request")
 
         func command(_ mode: String, timeout: TimeInterval = 15) throws -> [String: Any] {
@@ -51,7 +51,7 @@ enum NavigationRotationUITestConditions {
         let requested = try command(landscape ? "request" : "portrait")
         XCTAssertEqual(requested["status"] as? String, "sampled")
 
-        // Wait for the actual history window to reflow before the probe's single read command.
+        // Wait for the actual page window to reflow before the probe's single read command.
         let reflowed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             guard scroll.exists, control.exists,
                   let owner = owningWindow(app, scroll: scroll, target: control, reportFailure: false) else { return false }
@@ -60,7 +60,7 @@ enum NavigationRotationUITestConditions {
                 (landscape ? frame.width > frame.height : frame.height > frame.width)
         }, object: nil)
         guard XCTWaiter.wait(for: [reflowed], timeout: 15) == .completed else {
-            throw NSError(domain: "HistoryWindowReflowUnavailable", code: 1)
+            throw NSError(domain: "WindowReflowUnavailable", code: 1, userInfo: [NSLocalizedDescriptionKey: "Window \(initial); receipt \((try? command("read")) ?? requested)"])
         }
 
         // The shared probe advances on each press, so one post-reflow read preserves this generation.
@@ -217,7 +217,7 @@ enum NavigationRotationUITestConditions {
         let windows = app.windows.allElementsBoundByIndex.filter(\.exists)
         guard scroll.exists, target.exists, !scroll.identifier.isEmpty, !target.identifier.isEmpty else {
             if reportFailure {
-                XCTFail("The history page and rotation control need stable accessibility identifiers")
+                XCTFail("The page and rotation control need stable accessibility identifiers")
             }
             return nil
         }
@@ -225,7 +225,7 @@ enum NavigationRotationUITestConditions {
         let targetCounts = windows.map { $0.descendants(matching: .any).matching(identifier: target.identifier).count }
         guard let index = matchingOwnerIndex(scrollCounts: scrollCounts, targetCounts: targetCounts) else {
             if reportFailure {
-                XCTFail("No unique AX window owns the history page and rotation control")
+                XCTFail("No unique AX window owns the page and rotation control")
             }
             return nil
         }

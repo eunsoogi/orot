@@ -1,8 +1,5 @@
 import { createRecordRepository } from '@orot/storage';
-import type {
-  DiseaseHypothesisAnalysis,
-  DiseaseHypothesisRunOutcome,
-} from '../src/diseaseHypotheses/types';
+import type { DiseaseHypothesisAnalysis } from '../src/diseaseHypotheses/types';
 import type {
   SavedSymptomSummary,
   SymptomSummaryHistory,
@@ -37,7 +34,7 @@ const references = topics.map(topic => {
     locator: { kind: 'structured_record', recordId: record.id },
   };
 });
-export const syntheticSummary: DiseaseHypothesisAnalysis = {
+const syntheticSummary: DiseaseHypothesisAnalysis = {
   presentation: 'symptom_summary',
   hypotheses: topics.map((topic, index) => ({
     title: prose[topic][0]!,
@@ -49,26 +46,15 @@ export const syntheticSummary: DiseaseHypothesisAnalysis = {
   })),
 };
 
-/** Retains the removed possibilities screen's visual assertions without a provider call. */
-export function retainedDiseaseVisualResult(): DiseaseHypothesisRunOutcome {
-  const first = syntheticSummary.hypotheses[0]!;
-  return {
-    status: 'workflow',
-    result: {
-      status: 'result',
-      value: { hypotheses: [{ ...first, title: '합성 가능성 평가' }] },
-      citations: first.supportingEvidence,
-      coverage: [],
-      checkpoint: {} as never,
-    },
-  };
-}
 const saved: SavedSymptomSummary = {
   id: 'synthetic-summary-appearance',
   createdAt: '2035-01-01T00:00:00Z',
   modelName: '합성 요약 모델',
   modelId: 'synthetic-summary-model',
   providerId: 'synthetic-local',
+  // The cited records are this synthetic model's only input. History offers a
+  // saved result for reading only when its complete input set was recorded.
+  inputLineage: 'complete',
   analysis: syntheticSummary,
   sources: topics.map((topic, index) => ({
     reference: references[index]!,

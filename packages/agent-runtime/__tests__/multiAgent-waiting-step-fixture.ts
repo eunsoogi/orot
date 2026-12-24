@@ -19,7 +19,7 @@ import { operationJournalFixture } from './workflow-operation-journal-fixture';
 const CHECKPOINT_LIMIT = 40;
 
 /** Interactive runs have no graph step limit. Refusing a write ends a repeating run in the test. */
-class BoundedSaver extends MemorySaver {
+export class BoundedSaver extends MemorySaver {
   saved = 0;
 
   async put(...args: Parameters<MemorySaver['put']>) {

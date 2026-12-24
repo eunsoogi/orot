@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../../../aiFeatures/integration/testSupport/streamFromComplete';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
@@ -71,6 +72,7 @@ test('AC1: never offers any visit-question- tool ID and matches shared builder o
   const clarify =
     '{"type":"result","value":{"status":"needs_clarification","message":"어떤 내용을 준비할까요?"},"citations":[]}';
   const appleBridge = new FakeNativeBridge();
+  streamFromComplete(appleBridge);
   const appleRequests: LanguageModelRequest[] = [];
   appleBridge.generate = jest.fn(async request => {
     appleRequests.push(request);

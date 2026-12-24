@@ -14,9 +14,13 @@ export function createFeatureSelectors(
 ) {
   async function selectedAi(
     purpose?: Parameters<typeof resolveSelectedAiProvider>[2],
+    allowPendingContext = false,
   ) {
+    const resolver = allowPendingContext
+      ? { ...options, allowPendingContext }
+      : options;
     return requireSelectedAi(
-      await resolveSelectedAiProvider(options, undefined, purpose),
+      await resolveSelectedAiProvider(resolver, undefined, purpose),
     );
   }
   const selectedAiForReport = (

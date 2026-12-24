@@ -10,7 +10,9 @@ orot_test_frameworks="$(xcrun --sdk macosx --show-sdk-platform-path)/Developer/L
 python3 - "$repository_root/apps/mobile/ios/OrotUITests/UITestConditions.swift" "$orot_test_root/UITestConditions.swift" <<'PY'
 import pathlib,sys
 source=pathlib.Path(sys.argv[1]).read_text()
-functions=[]
+limit='    static var waitLimit: Duration?\n'
+assert source.count(limit)==1
+functions=[limit]
 for name in ('wait','exists','value'):
     start=f'    static func {name}('
     assert source.count(start)==1,f'{name} must be declared once'

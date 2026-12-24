@@ -71,6 +71,7 @@ export function encounterExtractionTask(
   return {
     taskType: 'encounter-extraction',
     taskVersion: '1',
+    nativeEvidenceProgress: 'until_unchanged',
     resultSchema,
     systemPrompt:
       'Extract explicitly stated medication and follow-up plan candidates from the selected consultation transcript. ' +

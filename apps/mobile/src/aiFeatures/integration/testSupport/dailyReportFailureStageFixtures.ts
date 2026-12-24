@@ -1,3 +1,4 @@
+import { dailyTestConsent } from './dailyTestConsent';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
@@ -20,10 +21,48 @@ export const reportObservation = HealthObservationSchema.parse({
 });
 
 export function reportProvider(response = '{"indexes":[0]}') {
-  return new InMemoryFakeLanguageModelProvider({
+  const provider = new InMemoryFakeLanguageModelProvider({
     capabilities: { streaming: false },
     response: { text: response, toolCalls: [], finishReason: 'complete' },
   });
+  // The fixture supplies a model result on the advertised shared graph wire.
+  // Older direct model-unit tests still exercise the standalone request format.
+  const generate = provider.generate.bind(provider);
+  provider.generate = async request => {
+    const result = await generate(request);
+    if (
+      !result.ok ||
+      !request.messages.some(
+        message =>
+          message.role === 'system' &&
+          typeof message.content === 'string' &&
+          message.content.includes(
+            'In the result value, copy supplied fact.index',
+          ),
+      )
+    )
+      return result;
+    try {
+      const value = JSON.parse(result.value.text);
+      if (
+        value &&
+        typeof value === 'object' &&
+        Object.hasOwn(value, 'indexes') &&
+        !Object.hasOwn(value, 'type')
+      )
+        return {
+          ok: true,
+          value: {
+            ...result.value,
+            text: JSON.stringify({ type: 'result', value }),
+          },
+        };
+    } catch {
+      /* deliberately malformed fixture stays malformed */
+    }
+    return result;
+  };
+  return provider;
 }
 
 export { selectedReportProvider };
@@ -43,7 +82,7 @@ export function reportService(
     createRunId: options.createRunId ?? (() => 'synthetic-run'),
     resolveSelected: async () =>
       selectedReportProvider(model, options.remoteProcessing),
-    consent: { authorize: options.authorize ?? (async () => 'authorized') },
+    consent: dailyTestConsent(options.authorize),
   });
 }
 

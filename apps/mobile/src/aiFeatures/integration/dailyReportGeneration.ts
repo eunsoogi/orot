@@ -1,4 +1,3 @@
-import { createDailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import { trackDailyReportHistoricalDispatch } from './dailyReportHistoricalDispatch';
 import { prepareReportCalendar } from './dailyReportSystemCalendar';
 import { observeInitialDailyReportSnapshot } from './dailyReportDataDiagnostics';
@@ -22,7 +21,6 @@ export async function generateDailyReport(
   request: DailyReportServiceRequest,
   calendar: ReadyCalendar,
 ) {
-  const dispatchAuthority = createDailyReportDispatchAuthority();
   let external: Awaited<ReturnType<typeof prepareReportCalendar>> | undefined;
   // The optional local calendar read does not authorize provider selection.
   // Keep projection and model dispatch behind both input results.
@@ -100,7 +98,6 @@ export async function generateDailyReport(
         trackDailyReportHistoricalDispatch(
           {
             ...input,
-            dispatchAuthority,
             ...(conversationSupplement ? { conversationSupplement } : {}),
           },
           !!external,
@@ -127,7 +124,6 @@ export async function generateDailyReport(
       run,
     });
   } finally {
-    dispatchAuthority.dispose();
     external?.snapshot.dispose();
   }
 }

@@ -1,3 +1,4 @@
+import { canonicalJson } from './protocol';
 import { executionLimit } from './executionLimits';
 import { revalidateOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { evidenceSearchCapacity } from './evidenceCapacity';
@@ -81,6 +82,10 @@ export async function invokePreparedEvidenceSearch<TResult>(
   state: WorkflowState,
   tool: EvidenceSearchTool,
   store?: BaseStore,
+  authority: { signal: AbortSignal; current(): boolean } = {
+    signal: context.signal,
+    current: () => true,
+  },
 ): Promise<PreparedSearchResult> {
   const pending = state.pendingOperation;
   const input = context.researchInput;
@@ -97,6 +102,7 @@ export async function invokePreparedEvidenceSearch<TResult>(
     // Preserve the domain receiver even when a service implements methods on its prototype.
     parseInput: (value) => tool.parseInput(value),
     search: async (request, runtime) => {
+      if (!authority.current()) return { status: 'consent_required' as const };
       let dispatched: ReturnType<typeof journaledEvidenceSearch>;
       try {
         dispatched = journaledEvidenceSearch(context, tool, request, runtime);
@@ -132,9 +138,23 @@ export async function invokePreparedEvidenceSearch<TResult>(
         return { status: 'consent_required' };
       }
       if ('status' in outcome) return outcome;
+      if (
+        outcome.readMetadata !== undefined &&
+        (tool.execution !== 'local_read_only' ||
+          !context.pendingNativeToolCallId ||
+          !validReadMetadata(outcome.readMetadata))
+      )
+        return { status: 'consent_required' };
       // Optional undefined fields are absent in JSON. Retain insertion order for
       // existing range/reference comparisons and checkpoint restoration after validation.
-      searchedBatch = JSON.parse(JSON.stringify(outcome)) as EvidenceBatch;
+      searchedBatch = JSON.parse(
+        JSON.stringify(outcome, (key, value) =>
+          // Only a task that stops on progress reads this marker.
+          key === 'noNewFindings' && !context.options.task.nativeEvidenceProgress
+            ? undefined
+            : value,
+        ),
+      ) as EvidenceBatch;
       return searchedBatch;
     },
   };
@@ -148,7 +168,7 @@ export async function invokePreparedEvidenceSearch<TResult>(
     executionLimits: state.budget.executionLimits,
   });
   const standardTool = createLangChainEvidenceTool(invocationTool, {
-    signal: context.signal,
+    signal: authority.signal,
     timedOut: context.timedOut,
     reserveSearch: () =>
       context.options.task.stagedConsultedResult?.initialLocalRead
@@ -163,9 +183,29 @@ export async function invokePreparedEvidenceSearch<TResult>(
   // Plain arguments keep native message conversion at its existing boundary. No graph
   // runnable config enters this private invocation, so query/evidence callbacks stay disabled.
   const result = JSON.parse(await standardTool.invoke(input)) as PreparedSearchResult;
+  if (!authority.current()) return { status: 'consent_required' };
   if (approvalPaused) return { status: 'paused' };
   // Only a successful standard invocation releases the exact JSON data it validated.
   // Its canonical transport ordering must not rewrite the graph's domain representation.
   if (result.status !== 'result') return result;
-  return searchedBatch ? { status: 'result', batch: searchedBatch } : { status: 'invalid_output' };
+  if (!searchedBatch) return { status: 'invalid_output' };
+  const retained = context.options.retainCheckedEvidenceBatch?.(
+    pending.operationKey,
+    searchedBatch,
+  );
+  if (retained && canonicalJson(retained) !== canonicalJson(searchedBatch))
+    return { status: 'invalid_output' };
+  return { status: 'result', batch: retained ?? searchedBatch };
+}
+
+function validReadMetadata(value: unknown): boolean {
+  const valid = (item: unknown): boolean => {
+    if (item === null || typeof item === 'string' || typeof item === 'boolean') return true;
+    if (typeof item === 'number') return Number.isFinite(item);
+    if (Array.isArray(item)) return item.every(valid);
+    if (item && typeof item === 'object' && Object.getPrototypeOf(item) === Object.prototype)
+      return Object.values(item).every(valid);
+    return false;
+  };
+  return !!value && typeof value === 'object' && !Array.isArray(value) && valid(value);
 }

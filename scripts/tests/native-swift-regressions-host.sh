@@ -35,7 +35,7 @@ for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPerio
   ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests \
+for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeDailyStreamTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
   ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests; do
@@ -46,7 +46,7 @@ for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirector
   MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoMemorySupport MealPhotoImportMemoryTests MealPhotoExportMemoryTests MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -166,26 +166,27 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/live-native-tool-registry"
 
 # The shipping voice call, common transport, tool bridge and socket queue over a synthetic
-# wire: two tool calls in one response run neither, keep the call and allow the next question.
+# wire: two tool calls in one response run neither, and speech, the next question or mute before
+# a tool request is finished settles that request alone. The call and its other tools stay.
 (cd "$repository_root" && node scripts/tests/extract-live-voice-call-host.mjs \
   "$orot_host_root/LiveVoiceSocketFrameHost.swift" "$orot_host_root/LiveVoiceBridgeHost.swift")
 live_call_sources=()
 for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonToolCatalog LiveCommonV3SourcePins LiveContinuationAudioAttribution \
-  LiveConversationToolsSettingsWitness LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
+  LiveConversationToolsSettingsWitness LiveInterruptedAnswers LiveInterruptedRounds LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
   RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallStop \
   RealtimeVoiceCallTools RealtimeVoiceCanonicalHealthAdmission RealtimeVoiceCanonicalHealthMailbox RealtimeVoiceConnectingCue \
   RealtimeVoiceNativeResultBatch RealtimeVoiceResultDispatchAuthority RealtimeVoiceSocket RealtimeVoiceToolLease VoiceSystemCallLifecycle \
   AudioSessionOwnership; do
   live_call_sources+=("$live_native_sources/$source.swift")
 done
-xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
-  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
-  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "${live_call_sources[@]}" \
-  "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
-  "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,ParallelCallsHostRegression}.swift \
-  -o "$orot_host_root/live-voice-parallel-calls"
-"$orot_host_root/live-voice-parallel-calls"
+for calls in ParallelCalls Interrupt; do
+  xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+    -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+    -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+    "${live_call_sources[@]}" "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
+    "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,"$calls"*}.swift -o "$orot_host_root/live-voice-calls"
+  "$orot_host_root/live-voice-calls"
+done
 
 # Invoke the shipping UIKit item source on Mac Catalyst without showing a chooser.
 xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -235,7 +236,7 @@ TMPDIR="$orot_host_root" "$repository_root/scripts/tests/standalone-host-checks.
 
 # FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \
-  "$repository_root/apps/mobile/ios/OrotUITests/"FormScroll{Geometry,TopOcclusion}.swift \
+  "$repository_root/apps/mobile/ios/OrotUITests/"{FormScroll{Geometry,TopOcclusion},OverviewMetricScrollGeometry}.swift \
   "$repository_root/scripts/tests/FormScrollGeometryHostRegression.swift" \
   -o "$orot_host_root/form-scroll-geometry"
 "$orot_host_root/form-scroll-geometry"

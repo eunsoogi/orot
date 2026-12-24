@@ -18,7 +18,7 @@ import {
   type ResolveConversationModelDisplay,
 } from '../provider';
 
-const option = createAppleSelectionOption('available');
+const option = createAppleSelectionOption('available', 4096);
 const local = { providerId: option.provider.id, modelId: option.modelId };
 const pcc = { providerId: APPLE_PCC_PROVIDER_ID, modelId: APPLE_PCC_MODEL_ID };
 const remote = {

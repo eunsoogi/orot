@@ -29,6 +29,7 @@ import { syntheticAnthropicKey } from '../../../providers/apiKey/testSupport/syn
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { todayIdentity } from '../dailyReportTodayIdentity';
 import { createAiFeatureServices } from '../featureServices';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import {
   coldOverviewReportWire,
   expectSingleReportMetadataGet,
@@ -92,6 +93,10 @@ test.each(['authorize', 'deny'] as const)(
       subscribe: () => () => {},
     });
     const { stale, live, release, load } = coldOverviewReportWire();
+    const reportPosts = () =>
+      [...live.requests, ...live.streams].filter(
+        request => request.method === 'POST',
+      );
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
       await apiKeyCredentialStore(vendor).saveKey(syntheticAnthropicKey);
@@ -105,20 +110,19 @@ test.each(['authorize', 'deny'] as const)(
         request.providerId === next.providerId &&
         request.modelId === next.modelId &&
         request.consentScope?.purpose === 'daily_report' &&
-        request.payload.responseFormat?.name === 'DailyReportResult';
+        request.consentScope?.policyVersion === 'daily-report-analysis-v2' &&
+        request.payload.responseFormat?.name === 'task_response';
       // The optional opening and all other payloads have no synthetic grant.
-      const authorize = jest.fn(async (request: OutboundProcessingRequest) =>
+      const consent = dailyTestConsent(async request =>
         decision === 'authorize' && isDaily(request)
           ? ('authorized' as const)
           : ('renewal_required' as const),
       );
-      const services = createAiFeatureServices(
-        { authorize },
-        {
-          loadLocalData: async () => data,
-          selectedAi: { loadReportApiKeyOption: load },
-        },
-      );
+      const { authorize } = consent;
+      const services = createAiFeatureServices(consent, {
+        loadLocalData: async () => data,
+        selectedAi: { loadReportApiKeyOption: load },
+      });
       const options = services.conversationSessionOptions();
       let store!: ConversationSessions;
       function Dashboard({ shown }: { shown: boolean }) {
@@ -206,8 +210,9 @@ test.each(['authorize', 'deny'] as const)(
         await waitFor(async () =>
           expect(await storage.listCompletionIdentities()).toHaveLength(1),
         );
-        expect(live.streams).toHaveLength(1);
-        expect(JSON.parse(live.streams[0]!.body!)).toMatchObject({
+        const posts = reportPosts();
+        expect(posts).toHaveLength(1);
+        expect(JSON.parse(posts[0]!.body!)).toMatchObject({
           model: next.modelId,
         });
       } else {
@@ -222,7 +227,7 @@ test.each(['authorize', 'deny'] as const)(
         });
         expect((await report.lookup(identity)).status).toBe('missing');
         expect(await storage.listCompletionIdentities()).toEqual([]);
-        expect(live.streams).toEqual([]);
+        expect(reportPosts()).toEqual([]);
       }
       expectSingleReportMetadataGet(stale.requests, first.modelId);
     } finally {

@@ -13,14 +13,22 @@ export type TemplateSelectionIdentity = Model & {
 interface ProposalOwner {
   current(): boolean;
   recheck(signal: AbortSignal): Promise<boolean>;
-  watch(retire: () => void): () => void;
+  /** `app-left` means that only the app was left or locked; every other change has no reason. */
+  watch(retire: (reason?: 'app-left') => void): () => void;
 }
 export interface ConversationTemplateOwner extends Model, ProposalOwner {
   /** Optional internal router only; memory and other foreground actions may not borrow it. */
   readonly routing?: ProposalOwner;
-  /** This owner proves saves; it never admits a template routing call. */
-  readonly savesOnly?: true;
 }
+
+/** An opening that came with the template choice and still needs its review. */
+export type PreparedTemplateOpening = Readonly<{
+  request: string;
+  owner: ConversationTemplateOwner;
+  recipient: string;
+  remoteProcessing: boolean;
+  opening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
+}>;
 
 /** Bind one retained, foreground send without changing how its provider or OS lease was admitted. */
 export function captureConversationTemplateOwner(
@@ -101,7 +109,7 @@ export function captureConversationTemplateOwner(
           (event.kind === 'phase' && (!keepsPhase() || !now())) ||
           (event.kind === 'protectedData' && !event.available)
         )
-          retire();
+          retire('app-left');
       });
     },
   });
@@ -116,7 +124,6 @@ export function captureConversationTemplateOwner(
   return {
     ...model,
     ...scope(current),
-    ...(proof.savesOnly && { savesOnly: true }),
     ...(routing && { routing }),
   };
 }
