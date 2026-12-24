@@ -21,6 +21,8 @@ export function useConversationDirectPhoto(
 ) {
   const publish = useDirectPhotoPublisher();
   const active = useRef<AbortController | null>(null);
+  const composerLeft = useRef(false);
+  const { continuous } = store;
   const owner = useRef(isEntryCurrent);
   owner.current = isEntryCurrent;
   const { id: sessionId } = session;
@@ -41,19 +43,20 @@ export function useConversationDirectPhoto(
       // request is cancelled and may expose an interruption, never a pending row.
       if (accepted.getSnapshot()?.sessionId !== sessionId) {
         const controller = active.current;
-        if (
-          controller &&
-          (sceneLeaving ||
-            AppState.currentState === 'inactive' ||
-            AppState.currentState === 'background')
-        )
+        const appLeft =
+          AppState.currentState === 'inactive' ||
+          AppState.currentState === 'background';
+        // A new selection number replaces the composer: its message returns.
+        composerLeft.current = sceneLeaving && !appLeft && continuous;
+        if (controller && (sceneLeaving || appLeft) && !composerLeft.current)
           accepted.interruptUnleased(controller);
         controller?.abort();
+        composerLeft.current = false;
         active.current = null;
       }
       publish?.(null);
     },
-    [accepted, publish, sessionId],
+    [accepted, continuous, publish, sessionId],
   );
   const {
     state,
@@ -132,7 +135,8 @@ export function useConversationDirectPhoto(
     action.controller.signal.addEventListener(
       'abort',
       () => {
-        if (!returnStoppedPhoto(store, sessionId, images)) return;
+        const left = composerLeft.current;
+        if (!returnStoppedPhoto(store, sessionId, images, left)) return;
         // The composer owns the photos again; the ended Send must not clear them.
         active.current = null;
         setState({ images });

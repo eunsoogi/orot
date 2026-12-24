@@ -130,33 +130,31 @@ export function conversationDispatch(input: {
         input.photoDrafts.get(id).status === 'empty' &&
         isWarmConversationSender(sender);
       const planned = allowWarm
-        ? prepareWarmDispatchRoute(
-            input,
-            id,
-            controller,
-            reservationOwner.signal,
-          )
+        ? prepareWarmDispatchRoute(input, id, controller, reservationOwner)
         : undefined;
       const reservation = planned?.reservation;
       let early = planned?.early;
       if (planned?.stopWatching) stopWatchingSelection = planned.stopWatching;
+      const refused = () => new Error(messageNotSent().error);
       let ready = await prepare(allowWarm);
       if (!current()) return;
       // Another check of the model replaced the one of this Send.
-      if (!ready) throw new Error(messageNotSent().error);
+      if (!ready) throw refused();
       if (early && (await early.started) !== 'short-lease-admitted') {
-        if (execution?.currentPhase?.() !== 'active' || !current()) return;
+        if (execution?.currentPhase?.() !== 'active') throw refused();
         early = undefined;
       }
       let warm =
         typeof ready === 'object' && 'kind' in ready ? ready : undefined;
-      if (warm && hasPhoto() && current()) {
+      const closed = reservation && reservationOwner.signal.aborted;
+      if (warm && (hasPhoto() || closed) && current()) {
         warm = undefined;
         closeReservation();
         ready = await prepare(false);
-        if (typeof ready === 'object' && 'kind' in ready) return;
       }
-      if (!ready || !current()) return;
+      if (!current()) return;
+      if (!ready || (!warm && typeof ready === 'object' && 'kind' in ready))
+        throw refused();
       dispatched = true;
       const plan =
         typeof ready === 'object' && !('kind' in ready) ? ready : undefined;
@@ -189,11 +187,7 @@ export function conversationDispatch(input: {
       await sending;
     } catch (error) {
       if (dispatched) throw error;
-      if (
-        current() &&
-        (prompt !== undefined || input.find(id)?.draft === session.draft)
-      )
-        input.update(id, messageNotSent());
+      if (current()) input.update(id, messageNotSent());
     } finally {
       stopWatchingSelection();
       closeReservation();

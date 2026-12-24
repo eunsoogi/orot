@@ -6,9 +6,11 @@ import type {
   ConversationSnapshot,
 } from './conversationSessionTypes';
 
-/** The existing text for a Send that did not start. */
-export const messageNotSent = () => ({
-  error: t('ragConversation.preflight.failed'),
+/** The existing text for a Send that did not start, or the given reason. */
+export const messageNotSent = (
+  reason = t('ragConversation.preflight.failed'),
+) => ({
+  error: reason,
   errorSurface: 'composerPreflight' as const,
 });
 
@@ -45,13 +47,14 @@ export function carryUnsentText(
   );
 }
 
-/** A photo message that a new check of the model or another current conversation
- * stopped returns to the composer with its text. Call this while its outgoing
- * row still exists. */
+/** A photo message returns to the composer with its text when a new check of the
+ * model, another current conversation or a new composer (`composerLeft`) stopped
+ * it. Call this while its outgoing row still exists. */
 export function returnStoppedPhoto(
   store: ConversationSessions,
   sessionId: number,
   images: readonly string[],
+  composerLeft: boolean,
 ) {
   const { activeId, sessions } = store.getSnapshot();
   const from = sessions.find(item => item.id === sessionId);
@@ -61,11 +64,15 @@ export function returnStoppedPhoto(
   );
   if (!store.continuous || !from || !to || !outgoing) return false;
   // Stop by the person, or leaving the app, has its own handling.
-  if (from === to && !from.modelSelectionPending) return false;
+  if (from === to && !from.modelSelectionPending && !composerLeft) return false;
   store.setDraft(activeId, joined(to.draft, outgoing.content));
   store.directPhotoDrafts.restore(activeId, images);
   // After the transfer began, "not sent" would not be true.
-  if (from.directPhotoActivityId !== outgoing.id) store.refuseSend(activeId);
-  else store.setError(activeId, t('ragConversation.photo.imageInterrupted'));
+  store.refuseSend(
+    activeId,
+    from.directPhotoActivityId === outgoing.id
+      ? t('ragConversation.photo.imageInterrupted')
+      : undefined,
+  );
   return true;
 }
