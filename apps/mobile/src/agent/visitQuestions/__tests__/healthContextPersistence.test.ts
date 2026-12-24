@@ -62,12 +62,13 @@ test('stores a fixed computed source and restores a readable original without ra
   }
 });
 
-test('rechecks inside the transaction and retains the existing list when health facts change after preflight', async () => {
+test('rechecks a new question inside the transaction and retains the existing list when health facts change after preflight', async () => {
   const f = await visitHealthFixture();
   try {
     await f.save();
     await expect(
       f.save({
+        questions: [{ ...f.question, identity: { id: 'new-question' } }],
         revalidateEvidence: async () => {
           await f.records.put('health_observation', {
             ...f.observation,

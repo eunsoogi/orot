@@ -19,17 +19,20 @@ import type {
   SavedQuestionRevision,
 } from './taskContract';
 import {
-  sameQuestionContent,
+  editsSavedQuestion,
   validateQuestionIdentities,
 } from './persistenceIdentity';
 import {
   assertCurrentVisitQuestionRecord,
-  assertReviewedVisitQuestions,
+  assertNewVisitQuestionEvidence,
+  assertVisitQuestionList,
+  assertVisitQuestionWording,
   collectVisitQuestionCitations,
   isUpcomingConfirmedCalendarAppointment,
 } from './persistenceValidation';
 import {
   createReviewedVisitQuestionRecord,
+  editSavedVisitQuestionRecord,
   saveReviewedVisitQuestionMemory,
 } from './persistenceRecords';
 import { assertHealthPeriodCurrent } from '../../storage/healthPeriodDependencies';
@@ -62,17 +65,24 @@ export interface SaveReviewedVisitQuestionsResult {
   readonly memoryStatus: 'saved' | 'retry_required';
 }
 
-/** Replaces only this appointment's reviewed list, then upserts its source-linked memory. */
+/** Replaces only this appointment's reviewed list, then upserts its source-linked memory.
+ * Only new questions are checked against the records. A saved question belongs
+ * to the person: later record changes neither block it nor rewrite its sources. */
 export async function saveReviewedVisitQuestions(
   input: SaveReviewedVisitQuestionsInput,
 ): Promise<SaveReviewedVisitQuestionsResult> {
   if (!input.appointmentId.trim())
     throw new Error('An appointment ID is required.');
-  assertReviewedVisitQuestions(
-    input.questions,
-    input.evidence.metadataByCitation,
+  assertVisitQuestionList(input.questions);
+  // The transaction below rejects a saved revision that has no matching row.
+  const added = input.questions.filter(
+    question => !question.identity?.expectedRevision,
   );
-  const citations = collectVisitQuestionCitations(input.questions);
+  for (const question of added) {
+    assertVisitQuestionWording(question);
+    assertNewVisitQuestionEvidence(question, input.evidence.metadataByCitation);
+  }
+  const citations = collectVisitQuestionCitations(added);
   const current = citations.length
     ? await input.revalidateEvidence(citations)
     : await input.revalidateEvidence(citations, { allowEmpty: true });
@@ -104,11 +114,12 @@ export async function saveReviewedVisitQuestions(
       );
     }
     // Recheck edits against the appointment read in this transaction before any prior list is replaced.
-    assertReviewedVisitQuestions(
-      input.questions,
-      input.evidence.metadataByCitation,
-      appointment.effectiveAt,
-    );
+    for (const question of added)
+      assertNewVisitQuestionEvidence(
+        question,
+        input.evidence.metadataByCitation,
+        appointment.effectiveAt,
+      );
     for (const citation of citations) {
       const metadata = input.evidence.metadataByCitation.get(
         visitQuestionCitationKey(citation),
@@ -137,79 +148,43 @@ export async function saveReviewedVisitQuestions(
       input.expectedSavedQuestions,
       input.questions,
     );
-    const legacyRecords = new Map<string, (typeof previous)[number]>();
-    for (const question of input.questions) {
-      const reference = question.legacySource;
-      if (!reference) continue;
-      const original = previous.find(row => row.id === reference.id);
-      if (
-        !original ||
-        original.appointmentId !== input.appointmentId ||
-        original.kind !== question.kind ||
-        original.kind === 'clarification' ||
-        original.evidenceSpanIds.length !== 0 ||
-        original.healthContextSources?.length ||
-        original.conversationSources?.length ||
-        localEvidenceFingerprint(original) !== reference.revision ||
-        legacyRecords.has(reference.id)
-      ) {
-        throw new Error(
-          'The saved legacy question changed or cannot be verified.',
-        );
+    const savedSourceDates: { sourceId: string; date: string }[] = [];
+    const reviewed: VisitQuestionCreate[] = [];
+    const changed: VisitQuestionCreate[] = [];
+    for (const [index, question] of input.questions.entries()) {
+      const position = index + 1;
+      const row = existing.get(question.identity!.id);
+      const edited = !!row && editsSavedQuestion(row, question);
+      let next: VisitQuestionCreate;
+      if (!row)
+        next = createReviewedVisitQuestionRecord({
+          appointment,
+          appointmentId: input.appointmentId,
+          question,
+          position,
+          now: input.now,
+          metadataByCitation: input.evidence.metadataByCitation,
+          generation: preparedGenerations[index],
+        });
+      else if (edited) {
+        assertVisitQuestionWording(question);
+        next = editSavedVisitQuestionRecord(row, question, position, input.now);
+      } else next = VisitQuestionCreateSchema.parse({ ...row, position });
+      reviewed.push(next);
+      // An untouched question is written only when its place in the list moved.
+      if (edited || row?.position !== position) changed.push(next);
+      // Memory lists the dates of cited sources; a source that is gone has none.
+      for (const id of row?.evidenceSpanIds ?? []) {
+        const span = await writer.get('evidence_span', id);
+        if (span?.effectiveAt)
+          savedSourceDates.push({
+            sourceId: span.sourceRecordId,
+            date: span.effectiveAt,
+          });
       }
-      if (!sql)
-        throw new Error('Atomic legacy source validation is unavailable.');
-      const stale = await sql.execute(
-        "SELECT artifact_id FROM transcript_artifact_staleness WHERE artifact_kind = 'visit_question' AND artifact_id = ? LIMIT 1",
-        [original.id],
-      );
-      if (stale.rows.length)
-        throw new Error(
-          'The saved legacy question has stale transcript evidence.',
-        );
-      // Preserve historical provenance; a legacy reference never certifies its source as current.
-      legacyRecords.set(reference.id, original);
     }
-    // Existing questions retain their original metadata, never the newest candidate batch's caveats.
-    const generations = input.questions.map((question, index) => {
-      const previousQuestion = previous.find(
-        row => row.id === question.identity?.id,
-      );
-      return previousQuestion
-        ? previousQuestion.generation
-        : preparedGenerations[index];
-    });
-    const reviewed = input.questions.map((question, index) =>
-      createReviewedVisitQuestionRecord({
-        appointment,
-        appointmentId: input.appointmentId,
-        question,
-        previousEffectiveAt: existing.get(question.identity!.id)?.effectiveAt,
-        position: index + 1,
-        now: input.now,
-        metadataByCitation: input.evidence.metadataByCitation,
-        generation: generations[index],
-        ...(question.legacySource
-          ? { legacyRecord: legacyRecords.get(question.legacySource.id)! }
-          : {}),
-      }),
-    );
     const deletion = await beginVisitNotice(sql, input, reviewed);
-    for (let index = 0; index < reviewed.length; index += 1) {
-      const question = reviewed[index]!;
-      const prior = existing.get(question.id);
-      if (prior && sameQuestionContent(prior, question)) {
-        reviewed[index] = VisitQuestionCreateSchema.parse(prior);
-        continue;
-      }
-      if (prior?.healthContextSources?.length) {
-        if (!sql)
-          throw new Error('Atomic health-period storage is unavailable.');
-        await sql.execute(
-          'DELETE FROM visit_question_periods WHERE question_id = ?',
-          [question.id],
-        );
-      }
+    for (const question of changed) {
       await writer.put('visit_question', question);
       deletion.wrote(question.id);
       if (sql) await markCurrentVisitPeriod(sql, question);
@@ -220,7 +195,7 @@ export async function saveReviewedVisitQuestions(
       }
     }
     const deleted = await deletion.finish();
-    return { appointment, questions: reviewed, deleted };
+    return { appointment, questions: reviewed, deleted, savedSourceDates };
   });
   notifyVisitNotice(saved.deleted);
   notifyReviewedQuestionCommit(input.appointmentId);
@@ -236,6 +211,7 @@ export async function saveReviewedVisitQuestions(
         saved.questions,
         citations,
         input.evidence.metadataByCitation,
+        saved.savedSourceDates,
       );
   return { questions: saved.questions, memoryStatus };
 }
