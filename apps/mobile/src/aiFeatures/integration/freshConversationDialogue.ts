@@ -22,6 +22,8 @@ type LegacyHistory = Awaited<ReturnType<typeof loadConversationHistory>>;
 export type FreshConversationHistory = LegacyHistory & {
   priorDialogueSummary?: string;
   excludedTurnIds?: ReadonlySet<string>;
+  /** Turns were left out because no model may read them any more. */
+  closedTurnsOmitted?: true;
   remoteDialogue?: import('./remoteDialogueGuard').RemoteDialogueProof;
   historicalDialogueParents?: readonly HistoricalDialogueParent[];
   /** Host-only originals; redaction changes disqualify a source from this tool. */
@@ -98,6 +100,7 @@ export async function loadFreshConversationDialogue(
   const omit = expected.filter(
     ({ id, question }) => !selectedQuestions.get(id)?.has(question),
   );
+  const closed = recoverImplicitHistory && window?.hasClosedTurns === true;
   const omittedIds = new Set(omit.map(({ id }) => id));
   const admitted = selected.filter(({ id }) => !omittedIds.has(id));
   const turns = withinTranscriptBudget(admitted, fits);
@@ -106,9 +109,11 @@ export async function loadFreshConversationDialogue(
     ...projected,
     omitted:
       omit.length > 0 ||
+      closed ||
       turns.length < admitted.length ||
       window?.hasOlderEligibleTurns === true,
     excludedQuestions: omit.map(turn => turn.question),
+    ...(closed ? { closedTurnsOmitted: true as const } : {}),
     ...(omittedIds.size ? { excludedTurnIds: omittedIds } : {}),
     dialogueOwnerIsCurrent: () =>
       storage.protectedPromptHistoryIsCurrent(

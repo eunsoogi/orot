@@ -1,4 +1,4 @@
-import { reportSourceEdited } from './savedReportSourceEdits';
+import { closedToModelUse } from './closedToModelUse';
 import type { SqlExecutor } from '@orot/storage';
 import {
   inConversationOrder,
@@ -23,15 +23,9 @@ const owner = `SELECT s.id FROM conversation_artifact_sessions s
  WHERE s.id=? AND s.version=? AND s.hidden=0
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id=s.id)`;
 const document = `CASE WHEN json_valid(a.result_json) THEN a.result_json ELSE '{}' END`;
-// An answer kept after a cited source was deleted or changed (#3158) is
-// never sent back to a model: its stored text may repeat the removed data.
 // Exclude heart-rate category and Overview heart-rate turns: their answers
 // stay readable but are not reused as priorDialogue (see heartRateAnswerReuse).
-const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
- AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
- AND NOT ${reportSourceEdited('generated_conversation', 'a.id')}
- AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)
- AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a.id AND r.session_id=a.session_id
+const reusable = `NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a.id AND r.session_id=a.session_id
    AND (r.status <> 'completed' OR r.input_json IS NOT NULL))
  AND NOT EXISTS (SELECT 1 FROM json_each(${document}, '$.sources') source
    WHERE json_type(source.value, '$.scope.window.typedHeartRateCategory') IS NOT NULL
@@ -41,15 +35,19 @@ const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHER
         'overview_heart_rate_comparison'
       ))`;
 
+/** An answer that is closed, or was built on one that is, never goes back to a
+ * model: its text may repeat what was removed (#3158, #4624). */
+const open = 'a.id NOT IN (SELECT id FROM closed)';
 /** Apply the same committed text scope before limiting the implicit window.
  * A retained legacy partial has no request checkpoint to reject it earlier. */
-const eligibleText = `${visible}
+const committedText = `${reusable}
  AND json_extract(${document}, '$.id')=a.id
  AND json_extract(${document}, '$.sessionId')=a.session_id
  AND json_extract(${document}, '$.createdAt')=a.created_at
  AND json_extract(${document}, '$.status')='complete'
  AND json_type(${document}, '$.submittedInput') IS NULL
  AND json_type(${document}, '$.treatmentContext') IS NULL`;
+const eligibleText = `${open} AND ${committedText}`;
 
 /** Saved call captions of the active owner, joined to their call-end marker.
  * Removing the session, the marker or the caption row removes them here. */
@@ -58,8 +56,14 @@ export const PROTECTED_PROMPT_CALLS_SQL = `owner o
   JOIN conversation_voice_observed_captions c ON c.session_id=m.session_id AND c.marker_id=m.id`;
 
 /** Shared with the full-session prompt reader so both apply the same owner
- * and committed text eligibility. Alias `a` is a `conversation_artifacts` row. */
+ * and committed text eligibility. Alias `a` is a `conversation_artifacts` row.
+ * Eligibility reads `closed`, which `closedPromptTurns` defines. */
 export const PROTECTED_PROMPT_OWNER_SQL = owner;
+export const closedPromptTurns = (sql: SqlExecutor) =>
+  closedToModelUse(
+    sql,
+    'SELECT c.id FROM owner o JOIN conversation_artifacts c ON c.session_id=o.id',
+  );
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
 export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
 
@@ -81,8 +85,10 @@ export function createProtectedPromptHistory(
       if (signal.aborted) return null;
       await ensure();
       if (signal.aborted) return null;
+      const closed = await closedPromptTurns(database);
+      if (signal.aborted) return null;
       const { rows } = await database.execute(
-        `SELECT * FROM (WITH owner AS (${owner}), wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
+        `SELECT * FROM (WITH RECURSIVE owner AS (${owner}), ${closed}, wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
           SELECT a.id, a.created_at FROM conversation_artifacts a JOIN owner o ON o.id=a.session_id
           WHERE ${eligibleText} AND ? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)
           ORDER BY a.created_at DESC, a.id DESC LIMIT 5
@@ -99,9 +105,11 @@ export function createProtectedPromptHistory(
           WHERE ${eligibleText}
         )
         SELECT r.id, r.created_at, r.question, r.answer,
-          EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns, NULL AS caption_json FROM owner o
+          EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns,
+          EXISTS(SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
+            AND NOT (${open}) AND ${committedText}) AS has_closed_turns, NULL AS caption_json FROM owner o
         LEFT JOIN text_rows r ON 1
-        UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, c.caption_json FROM ${PROTECTED_PROMPT_CALLS_SQL}
+        UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, 0, c.caption_json FROM ${PROTECTED_PROMPT_CALLS_SQL}
           WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)))`,
         [
           sessionId,
@@ -142,6 +150,8 @@ export function createProtectedPromptHistory(
         hasOlderEligibleTurns:
           window.length < ordered.length ||
           rows.some(row => row.has_older_turns === 1),
+        /** A turn of this conversation is left out because it is closed. */
+        hasClosedTurns: rows.some(row => row.has_closed_turns === 1),
       };
     },
     /** Recheck only the active owner and admitted committed identities, never sources. */
@@ -154,15 +164,19 @@ export function createProtectedPromptHistory(
       if (signal.aborted) return false;
       await ensure();
       if (signal.aborted) return false;
+      const closed = await closedToModelUse(database, 'SELECT id FROM wanted');
+      if (signal.aborted) return false;
       const { rows } = await database.execute(
-        `SELECT * FROM (WITH owner AS (${owner}), wanted AS (
+        `SELECT * FROM (WITH RECURSIVE owner AS (${owner}), wanted AS (
           SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.createdAt') AS created_at
           FROM json_each(?)
-        )
+        ), ${closed}
         SELECT 1 AS current FROM owner o WHERE NOT EXISTS (
+          SELECT 1 FROM wanted WHERE id IN (SELECT id FROM closed)
+        ) AND NOT EXISTS (
           SELECT 1 FROM wanted w WHERE NOT EXISTS (
             SELECT 1 FROM conversation_artifacts a
-            WHERE a.session_id=o.id AND a.id=w.id AND a.created_at=w.created_at AND ${visible}
+            WHERE a.session_id=o.id AND a.id=w.id AND a.created_at=w.created_at AND ${reusable}
           ) AND NOT EXISTS (
             SELECT 1 FROM conversation_voice_end_markers m
             JOIN conversation_voice_observed_captions c ON c.session_id=m.session_id AND c.marker_id=m.id

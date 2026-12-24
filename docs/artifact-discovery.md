@@ -46,6 +46,17 @@ useful partial and failed or cancelled work, retain explicit user review for
 editable clinical drafts, and make failed writes recoverable. Consent and public
 search boundaries remain separate from local discovery.
 
+Display and model use are separate checks (#4624). A conversation answer can stay
+on the screen after a source it cites was edited or deleted, but no model reads
+it any more. `closedToModelUse` is the one rule for every model: an answer and its
+question are left out when the answer, one of its sources, or any answer it was
+built on was edited, deleted, closed or is missing, or an answer it was built on
+is in a hidden conversation. Conversation history, the check before a request is
+sent or resumed, the stored summary of older turns and the lookup of saved
+answers use it. Opening a saved citation on the screen does not. A request says
+with `priorDialogueOmitted` that turns were left out, and a stored summary that
+covers such a turn is dropped or written again from the remaining turns.
+
 The retained AI consumers to cover are record conversation, symptom summary,
 disease-possibility analysis and visit-question generation. Health Review and
 Symptom Journal are being removed separately; this contract must preserve their
