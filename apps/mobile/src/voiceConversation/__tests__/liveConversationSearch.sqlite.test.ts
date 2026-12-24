@@ -6,10 +6,7 @@ import {
   throughSilence,
   useVirtualTime,
 } from '../../aiFeatures/integration/testSupport/silentReply';
-import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
-import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { loadLiveResponsesSettings } from '../../voiceSettings/liveResponsesSettings';
-import { liveResponsesCommonToolsV5Permissions } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import { prepareLiveConversationSearch } from '../liveConversationSearch';
 import {
   canonicalLiveCommonRegistration,
@@ -17,7 +14,10 @@ import {
 } from '../createLiveCommonHealthPort';
 import type { LiveCommonConversationPort } from '../liveCommonConversationRun';
 import { witness } from '../testSupport/fakeLiveCommonNative';
-import { searchFixture } from '../testSupport/liveConversationSearchFixture';
+import {
+  allowLiveCommonTools,
+  searchFixture,
+} from '../testSupport/liveConversationSearchFixture';
 import { fixture } from '../testSupport/liveResponsesProtectedFixture';
 import {
   registeredLiveConversationTools,
@@ -145,20 +145,7 @@ test.each([
       .mockImplementation(async () =>
         current() ? settings : { kind: 'unavailable' },
       );
-    jest.mocked(settingsConsentRepository).mockResolvedValue({
-      read: async () => ({
-        version: 1,
-        catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
-        identity: {
-          providerId: 'openai-live-responses',
-          recipient: 'OpenAI Responses (Live)',
-          modelId: v5.backendModel,
-          authorityGeneration: v5.generation,
-          credentialEpoch: v5.credentialEpoch,
-        },
-        permissions: liveResponsesCommonToolsV5Permissions,
-      }),
-    } as unknown as Awaited<ReturnType<typeof settingsConsentRepository>>);
+    allowLiveCommonTools(v5);
     const search = await prepareLiveConversationSearch(
       v5.policy,
       current,
