@@ -7,6 +7,7 @@ import {
 } from '@orot/model-runtime';
 import { bindPossibilityCompletion } from './apiKey/responseSchemaCheck';
 import { readTerminalGenerationLimit } from './trustedTerminalGenerationLimit';
+import { bindDailyReportTaskTerminalSelection } from './dailyReportTerminalSelection';
 
 type ContextLimitCode = 'context_limit' | 'report_context_limit';
 
@@ -32,7 +33,7 @@ function classify<T>(
 export function reportOutputLengthProvider(
   provider: LanguageModelProvider,
   remote: boolean,
-  scope?: 'routed' | 'owned-possibility',
+  scope?: 'routed' | 'owned-possibility' | 'owned-daily',
 ): LanguageModelProvider {
   if (
     !remote ||
@@ -48,7 +49,9 @@ export function reportOutputLengthProvider(
   const bind = (request: LanguageModelRequest) =>
     scope === 'owned-possibility'
       ? bindPossibilityCompletion(request)
-      : request;
+      : scope === 'owned-daily'
+        ? bindDailyReportTaskTerminalSelection(request)
+        : request;
   const stream = provider.stream?.bind(provider);
   const observedStream: LanguageModelProvider['stream'] = stream
     ? async function* (request, options) {

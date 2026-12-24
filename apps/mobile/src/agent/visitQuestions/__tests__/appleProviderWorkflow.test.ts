@@ -1,4 +1,5 @@
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import { streamFromComplete } from '../../../aiFeatures/integration/testSupport/streamFromComplete';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import * as diagnostics from '../../../providers/diagnostics';
 import { visitNativeToolDenialObserver } from '../visitNativeToolDenialObserver';
@@ -14,6 +15,7 @@ import {
 function setup() {
   const prepared = preparedContext();
   const native = new FakeNativeBridge();
+  streamFromComplete(native);
   const provider = new AppleFoundationModelsProvider(native);
   const selected = selectedOption(provider, 'on-device');
   const run = (signal = new AbortController().signal) =>
