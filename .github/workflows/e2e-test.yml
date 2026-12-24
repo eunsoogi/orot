@@ -1,6 +1,5 @@
 name: E2E Test
-on:
-  # Run the complete inventory nightly or by explicit dispatch from main.
+on: # Run the complete inventory nightly or by explicit dispatch from main.
   schedule: [{ cron: '0 18 * * *' }]
   workflow_dispatch:
     inputs:
@@ -13,7 +12,8 @@ on:
       source_run_id: { type: string, required: false }
       source_attempt: { type: string, required: false }
       compile_cache: { type: choice, options: ['on', 'off'], default: 'on' }
-permissions: { contents: read }
+permissions:
+  contents: read
 concurrency:
   # Full and candidate runs retain the Mac reservation; report mode uses an independent Linux-only group.
   group: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'report' && format('ios-ci-report-{0}', github.run_id) || format('ios-ci-macos-{0}', github.repository) }}

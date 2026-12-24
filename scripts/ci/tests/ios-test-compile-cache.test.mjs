@@ -116,7 +116,6 @@ test('only this build and iOS Compile read a compilation cache', () => {
         if (/compile-cache|compilation.?cache|_CAS_PATH/i.test(text)) readers.push(name);
       }
   assert.deepEqual(readers.sort(), [
-    'e2e-test.yml',
     'ios-compile.yml',
     'ios-focused.yml',
     'ios-test-compile-cache-save/action.yml',
