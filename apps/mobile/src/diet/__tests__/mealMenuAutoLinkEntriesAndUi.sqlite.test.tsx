@@ -14,7 +14,7 @@ import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePh
 import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createDietRepository } from '../dietRepository';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { DietMenuAnalysisRoute } from '../DietMenuAnalysisRoute';
 import { MealCardMenuPills } from '../MealCardMenuPills';
 import { MealDetailRoute } from '../MealDetailRoute';
@@ -106,7 +106,7 @@ test('home, review, and detail entries save identical All-search snapshots', asy
       let mealId: string;
       let view: Awaited<ReturnType<typeof render>>;
       if (entry === 'home') {
-        view = await render(h.wrap(<DietHomeRoute actions={h.ui.actions} />));
+        view = await render(h.wrap(<DietHomeScreen actions={h.ui.actions} />));
         await screen.findByTestId('diet-empty');
         h.ui.enqueue([storedResult('a', '2026-12-07T08:10:00')]);
         await fireEvent.press(screen.getByTestId('diet-add'));

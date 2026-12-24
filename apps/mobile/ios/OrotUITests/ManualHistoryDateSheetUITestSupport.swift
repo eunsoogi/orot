@@ -169,15 +169,16 @@ enum ManualHistoryDateSheetUITestSupport {
         let done = app.buttons["date-selection-done"]
         XCTAssertTrue(cancel.isHittable && done.isHittable, app.debugDescription)
         XCTAssertEqual(cancel.frame.midY, done.frame.midY, accuracy: 1)
-        let header = UITestConditions.element(app, "date-selection-compact-header").frame
-        let picker = UITestConditions.element(app, "date-selection-native-picker")
-        XCTAssertTrue(header.contains(cancel.frame) && header.contains(done.frame), app.debugDescription)
+        let sheet = UITestConditions.element(app, "date-selection-native-sheet").frame
+        XCTAssertEqual(sheet.maxX - done.frame.maxX, 20, accuracy: 1)
+        XCTAssertEqual(done.frame.minX - cancel.frame.maxX, 8, accuracy: 1)
+        let line = cancel.frame.midY, picker = UITestConditions.element(app, "date-selection-native-picker")
         for id in ["date-selection-month-title", "date-selection-previous-month", "date-selection-next-month"] {
             let month = app.buttons[id]
             XCTAssertTrue(month.exists && !month.frame.intersects(cancel.frame) && !month.frame.intersects(done.frame))
         }
         picker.swipeUp()
-        XCTAssertEqual(cancel.frame.midY, header.midY, accuracy: 1, app.debugDescription)
+        XCTAssertEqual(cancel.frame.midY, line, accuracy: 1, app.debugDescription)
         let window = app.frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
         let grabberTop = UITestConditions.element(app, "date-selection-native-sheet").frame.minY

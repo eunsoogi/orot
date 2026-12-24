@@ -9,7 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo, undoMealDelete } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -59,7 +59,7 @@ async function deleteOnHome() {
   const mealId = await saveMeal('2026-12-07T03:34:10.000Z', 'a');
   await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   await screen.findByTestId(`diet-meal-card-${mealId}`);
@@ -143,7 +143,7 @@ test('a home under another screen moves focus to undo once it is back on top', a
   const home = (onTop: boolean) => (
     <DietProviders repository={fixture.repository} session={fixture.session}>
       <FakeStackScreen onTop={onTop}>
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       </FakeStackScreen>
     </DietProviders>
   );

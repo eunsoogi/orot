@@ -182,7 +182,6 @@ export function OverviewDailyReportNativeBody({
       kind="daily-summary"
       subtitle={saved ? subtitle : undefined}
       interactive={currentAction()}
-      registeredRouteHeading={Boolean(saved && report)}
     >
       {saved && report ? (
         <>

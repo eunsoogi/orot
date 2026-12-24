@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   duo,
@@ -64,7 +64,7 @@ async function seed() {
 async function compact() {
   await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   await screen.findByTestId('diet-meals');
@@ -100,7 +100,7 @@ it('selectively removes both chosen meals via the Duo rail and retains only the 
   jest.mocked(useNavigationActionPlacement).mockReturnValue('contextual');
   await render(
     <DuoHost fixture={fixture} layout={duo}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DuoHost>,
   );
   await screen.findByTestId('diet-meals');

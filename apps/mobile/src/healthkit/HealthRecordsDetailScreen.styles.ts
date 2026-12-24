@@ -14,7 +14,7 @@ export const healthRecordsDetailStyles = StyleSheet.create({
     paddingBottom: appSpacing.bottom,
   },
   header: { gap: appSpacing.cozy, marginBottom: appSpacing.sm },
-  unhostedTitleInset: { paddingTop: pageHeadingStyles.inset.paddingTop },
+  titleInset: { paddingTop: pageHeadingStyles.inset.paddingTop },
   topBar: {
     alignItems: 'center',
     flexDirection: 'row',

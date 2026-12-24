@@ -77,3 +77,21 @@ final class DateSelectionDayButton: UIButton {
         sendSubviewToBack(selection)
     }
 }
+
+extension DateSelectionCalendarView {
+    static let maximumWidth: CGFloat = 440
+    static let sidePadding: CGFloat = 6
+
+    /// Months outside the bounds have no selectable day, so they are never shown.
+    static func clamp(_ month: CalendarMonth, to bounds: ClosedRange<CivilDay>) -> CalendarMonth {
+        min(max(month, CalendarMonth(bounds.lowerBound)), CalendarMonth(bounds.upperBound))
+    }
+
+    /// Text-style font for the current content size; bold keeps the text style so
+    /// `adjustsFontForContentSizeCategory` scales it once, never twice.
+    static func font(_ style: UIFont.TextStyle, bold: Bool) -> UIFont {
+        let base = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style)
+        guard bold, let descriptor = base.withSymbolicTraits(.traitBold) else { return UIFont(descriptor: base, size: 0) }
+        return UIFont(descriptor: descriptor, size: 0)
+    }
+}

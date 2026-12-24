@@ -137,7 +137,6 @@
 - `apps/mobile/e2e/appleWorkflowProbe.ts`: 4
 - `apps/mobile/e2e/chartFoundationEntry.tsx`: 14
 - `apps/mobile/e2e/checkpointPersistenceOperation.ts`: 1
-- `apps/mobile/e2e/checkpointProbeEntry.tsx`: 1
 - `apps/mobile/e2e/conversationVisualProbeEntry.tsx`: 1
 - `apps/mobile/e2e/dailyReportVisualProbeEntry.tsx`: 3
 - `apps/mobile/e2e/encounterPersistenceOperation.ts`: 1
