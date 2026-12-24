@@ -41,6 +41,13 @@ function closedSupport(status: unknown): ImageInputSupport {
   return status === 'modelUnsupported' ? 'model-unsupported' : 'unavailable';
 }
 
+/** Native tags of a request that ended before the model answered it. */
+const UNANSWERED: readonly unknown[] = [
+  undefined,
+  'GENERATION_FAILED',
+  'PCC_NETWORK_UNAVAILABLE',
+];
+
 let requestSequence = 0;
 
 export function createAppleImageInputPort(
@@ -83,9 +90,22 @@ export function createAppleImageInputPort(
         );
         if (!current()) return null;
         const value = (reply as { text?: unknown } | null)?.text;
-        return typeof value === 'string' && value.trim() ? value.trim() : null;
+        const answer = typeof value === 'string' ? value.trim() : '';
+        if (!answer)
+          onFailure?.({
+            code: 'malformed_response',
+            message: 'The Apple model answered the photo without text.',
+            retryable: false,
+            answered: true,
+          });
+        return answer || null;
       } catch (error) {
-        if (current()) onFailure?.(appleNativeFailure(error));
+        const code = (error as { code?: unknown } | null)?.code;
+        if (current())
+          onFailure?.({
+            ...appleNativeFailure(error),
+            ...(UNANSWERED.includes(code) ? {} : { answered: true as const }),
+          });
         return null;
       } finally {
         signal.removeEventListener('abort', cancel);

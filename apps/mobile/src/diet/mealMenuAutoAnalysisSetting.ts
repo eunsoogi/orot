@@ -34,6 +34,8 @@ export interface MealMenuAutoAnalysisStore {
 /**
  * The state registration acts on, for the current account and model:
  * - stored `on` and this target has a receipt: `on`;
+ * - stored `on`, and this target was agreed only under the earlier text that promised
+ *   three photos: `earlier_text` until registration has asked about it once;
  * - stored `on`, no receipt for this target, but the granted one still exists: the
  *   account or model changed, so `unasked` (the consent step names the new recipient);
  * - stored `on` and the granted receipt is gone: consent was revoked in
@@ -44,12 +46,15 @@ export async function resolveMealMenuAutoAnalysis(input: {
   readonly store: MealMenuAutoAnalysisStore;
   readonly consent: MealMenuRecognitionConsent;
   readonly target: MealMenuRecognitionTarget;
-}): Promise<MealMenuAutoAnalysis> {
+}): Promise<MealMenuAutoAnalysis | 'earlier_text'> {
   const stored = await input.store.read();
   if (stored.state === 'off') return 'off';
   if (await input.consent.has(input.target)) return 'on';
   if (stored.state === 'unasked') return 'unasked';
-  if (await input.consent.hasDigest(stored.grantedDigest)) return 'unasked';
+  if (await input.consent.hasDigest(stored.grantedDigest))
+    return (await input.consent.earlierQuestionOpen(input.target))
+      ? 'earlier_text'
+      : 'unasked';
   await input.store.write({ state: 'off' });
   return 'off';
 }

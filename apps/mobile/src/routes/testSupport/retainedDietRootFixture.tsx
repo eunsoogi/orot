@@ -53,9 +53,18 @@ export async function createHarness(stampedPhotos = false) {
   const days = jest.spyOn(fixture.repository, 'loadDay');
   const files = jest.spyOn(fixture.repository, 'photoFiles');
   const controller = createNavigationController<AppNavigationRoute>('root');
+  const home = controller.getSnapshot().currentRoute;
   const actions: NavigationRouteActions<AppNavigationRoute> = {
     ...fixture.actions,
-    route: controller.getSnapshot().currentRoute,
+    route: home,
+    ownership: {
+      isCurrent: () => {
+        const { currentRoute, isTransitioning } = controller.getSnapshot();
+        return !isTransitioning && currentRoute === home;
+      },
+      isRouteActive: () => controller.getSnapshot().currentRoute === home,
+      subscribe: controller.subscribe,
+    },
     registerLeaveState: () => () => {},
   };
   const selected = { current: 'diet' as AppRootTab };
@@ -80,14 +89,17 @@ export async function createHarness(stampedPhotos = false) {
     ? withMealPhotoStamps(fixture.repository, fixture.native)
     : fixture.repository;
   const repository = () => renderedRepository;
+  const otherRepository = () => renderedRepository;
   function Diet() {
     const scene = useRootTabPresentation(actions);
     return <DietHomeScreen actions={scene.actions} active={scene.visible} />;
   }
-  const root = (tab: AppRootTab) => {
+  const root = (tab: AppRootTab, changedRepository = false) => {
     selected.current = tab;
     return (
-      <DietRepositoryContext.Provider value={repository}>
+      <DietRepositoryContext.Provider
+        value={changedRepository ? otherRepository : repository}
+      >
         <DietSessionContext.Provider value={fixture.session}>
           <AppRetainedConversationTab
             actions={actions}
@@ -119,6 +131,7 @@ export async function createHarness(stampedPhotos = false) {
       for (const listener of phaseListeners) listener(next);
     },
     confirmAvailable,
+    controller,
     root,
     days,
     files,

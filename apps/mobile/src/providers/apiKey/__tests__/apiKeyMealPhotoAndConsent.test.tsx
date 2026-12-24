@@ -102,6 +102,7 @@ describe.each(['anthropic-api', 'gemini-api'] as const)(
         await expect(photoInput.send(sendCall())).resolves.toEqual({
           status: 'failed',
           reason,
+          ...(status === 0 ? {} : { answered: true }),
         });
       },
     );

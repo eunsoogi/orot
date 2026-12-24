@@ -94,7 +94,7 @@ final class HostVoiceCall {
     static let read = "local-personal-records"
     static let save = "save-past-health-history"
 
-    let wire = HostVoiceWire()
+    let wire = HostVoiceWire(), app = HostVoiceApp()
     private let audio = HostVoiceAudio()
     private let pins = LiveCommonV3SourcePins()
     private(set) var call: RealtimeVoiceCall!
@@ -113,13 +113,13 @@ final class HostVoiceCall {
         let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { [wire] in wire }))
         call = RealtimeVoiceCall(
             audio: audio, socket: socket,
-            ownership: AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in }),
-            permission: { $0(true) }, foreground: { true },
+            ownership: AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in }), systemCall: app,
+            permission: { $0(true) }, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
             emit: { [weak self] name, _ in MainActor.assumeIsolated { self?.emitted.append(name) } },
         )
         call.reportTermination = { [weak self] stage in MainActor.assumeIsolated { self?.endings.append(stage.rawValue) } }
         transport = LiveCanonicalContextV3Transport(
-            call: "call", requested: LiveCanonicalContextV3Transport.registration(selected), witness: { selected },
+            call: "call", requested: LiveCanonicalContextV3Transport.registration(selected), witness: { [app] in app.consented ? selected : nil },
             startupCurrent: { $0 == "call" }, owns: { [weak self] in self?.call.ownsManagedV3($0) == true },
             ownsRequest: { [weak self] in self?.call.managedResponses?.ownsCompleted($0) == true },
             sourceTicketCurrent: pins.matches,
@@ -139,6 +139,7 @@ final class HostVoiceCall {
         wire.deliver(["type": "session.started", "event_id": "started", "session": session])
         precondition(opened, "the call opens")
         precondition(transport.acknowledge(owner) != nil, "the call owns its tools")
+        call.acknowledgeManagedBackgroundOwner(owner)
     }
 
     private var owner: Owner {

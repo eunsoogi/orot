@@ -32,6 +32,7 @@ export function fakeDietMenuAnalysis(
     check: jest.fn(async (_trigger: MealMenuRecognitionTrigger) => gate),
     agree: jest.fn(async (_input: SupportedPhotoInput) => true),
     decline: jest.fn(async () => undefined),
+    earlierTextAsked: jest.fn(async () => undefined),
     run: jest.fn(async (_input: DietMenuAnalysisRunInput) => run),
     automatic: jest.fn(async () => options.automatic ?? false),
     subscribeModel: jest.fn((_listener: () => void) => () => undefined),

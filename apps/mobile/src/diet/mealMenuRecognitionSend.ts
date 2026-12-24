@@ -1,5 +1,6 @@
 import { runImageAnalysisWorkflow } from '@orot/agent-runtime';
 import type { ConversationPhotoReply } from '../aiFeatures/integration/conversationModelPhotoInput';
+import type { MealMenuAnalysisAccess } from './mealMenuAnalysisAccess';
 import type { MealMenuRecognitionInput } from './mealMenuRecognition';
 import { recognitionTarget } from './mealMenuRecognitionGate';
 import { MEAL_MENU_RECOGNITION_PROMPT } from './mealMenuRecognitionResponse';
@@ -25,39 +26,55 @@ export function sendUntilAborted(
 
 /**
  * One meal's analysis as LangGraph steps: prepare clean photos, admit (cancellation,
- * selection and consent rechecked after the photos are ready), then analyze through
+ * selection, app access and consent rechecked after the photos are ready), then analyze through
  * the selected model adapter. Only the fixed prompt and the clean photos are sent.
  */
 export function analyzeMealPhotos(
-  input: Pick<MealMenuRecognitionInput, 'photoInput' | 'consent' | 'isCurrent'>,
-  run: { readonly live: () => boolean; readonly consentValid: () => boolean },
+  input: Pick<
+    MealMenuRecognitionInput,
+    'photoInput' | 'consent' | 'isCurrent' | 'allowed'
+  >,
+  run: {
+    readonly live: () => boolean;
+    readonly consentValid: () => boolean;
+    readonly access?: Pick<MealMenuAnalysisAccess, 'open'>;
+  },
   signal: AbortSignal,
   prepare: () => Promise<readonly string[] | null>,
+  /** Called as the photos go out; the returned callback runs the moment the request ends. */
+  onSend?: () => () => void,
 ): Promise<ConversationPhotoReply | 'not_consented'> {
   return runImageAnalysisWorkflow<ConversationPhotoReply | 'not_consented'>({
     prepare,
     unprepared: { status: 'failed', reason: 'unavailable' },
     async admit() {
-      if (signal.aborted || !run.live()) return { status: 'cancelled' };
+      const live = () =>
+        !signal.aborted && run.live() && run.access?.open() !== false;
+      if (!live()) return { status: 'cancelled' };
       if (
         !run.consentValid() ||
         !(await input.consent.has(recognitionTarget(input.photoInput))) ||
+        (await input.allowed?.().catch(() => false)) === false ||
         !run.consentValid()
       )
         return 'not_consented';
-      return run.live() ? null : { status: 'cancelled' };
+      return live() ? null : { status: 'cancelled' };
     },
-    analyze: photos =>
-      sendUntilAborted(
-        () =>
-          input.photoInput.send({
-            jpegBase64s: photos,
-            prompt: MEAL_MENU_RECOGNITION_PROMPT,
-            signal,
-            // The provider samples this again immediately before the native bridge.
-            isCurrent: () => input.isCurrent() && run.consentValid(),
-          }),
-        signal,
-      ),
+    async analyze(photos) {
+      let ended: (() => void) | undefined;
+      const reply = await sendUntilAborted(() => {
+        ended = onSend?.();
+        return input.photoInput.send({
+          jpegBase64s: photos,
+          prompt: MEAL_MENU_RECOGNITION_PROMPT,
+          signal,
+          // The provider samples this again immediately before the native bridge and
+          // after the answer. An app switch is left out, or it would drop that answer.
+          isCurrent: () => input.isCurrent() && run.consentValid(),
+        });
+      }, signal);
+      ended?.();
+      return reply;
+    },
   });
 }

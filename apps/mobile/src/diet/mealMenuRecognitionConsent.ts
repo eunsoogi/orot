@@ -14,14 +14,28 @@ import type { InferenceConsentReceipts } from '../agent/execution/rememberedInfe
  * The receipt is the SHA-256 of the existing permission key, which binds the provider
  * (including the account or active credential epoch when supplied), the model, the
  * disclosed recipient and this scope. A different account, key or model therefore asks
- * again. Receipts live in the existing `inference_consent_receipts` table, so "외부 전송
+ * again. The policy version changes with the disclosed amount: `v1` promised at most three
+ * photos per meal, so its receipts do not cover `v2`, which discloses every photo.
+ * Receipts live in the existing `inference_consent_receipts` table, so "외부 전송
  * 동의 내역" clears them with every other remembered permission.
  */
 export const mealMenuRecognitionConsentScope = Object.freeze({
   purpose: 'meal_menu_recognition',
   dataCategories: Object.freeze(['meal_photo']),
+  policyVersion: 'clean-meal-photos-names-only-v2',
+});
+
+/** The text before that: at most three photos per meal. It no longer allows a request. */
+const earlierConsentScope = Object.freeze({
+  ...mealMenuRecognitionConsentScope,
   policyVersion: 'clean-meal-photos-names-only-v1',
 });
+/**
+ * Its digest is stored beside the receipts once registration has asked about the changed
+ * text. It is not a permission key, so it grants nothing, and clearing the receipts
+ * removes it together with the earlier agreements it is about.
+ */
+const EARLIER_QUESTION = 'meal_menu_recognition:earlier-text-asked:v2';
 
 export interface MealMenuRecognitionTarget {
   readonly providerId: string;
@@ -39,6 +53,13 @@ export interface MealMenuRecognitionConsent {
     target: MealMenuRecognitionTarget,
     current?: () => boolean,
   ): Promise<string | null>;
+  /**
+   * Whether this target was agreed under the earlier text and registration has not asked
+   * about the change yet. Registration never opens the consent step otherwise (#3878).
+   */
+  earlierQuestionOpen(target: MealMenuRecognitionTarget): Promise<boolean>;
+  /** Registration asked once, for every target; the answer does not matter. */
+  closeEarlierQuestion(): Promise<void>;
 }
 
 /** Metadata only: the permission key never contains photos or meal data. */
@@ -47,7 +68,10 @@ export const dayPhotoScope = {
   dataCategories: ['day_photo_thumbnails'],
   policyVersion: 'day-jpeg-512-v1',
 } as const;
-type PhotoScope = typeof dayPhotoScope | typeof mealMenuRecognitionConsentScope;
+type PhotoScope =
+  | typeof dayPhotoScope
+  | typeof mealMenuRecognitionConsentScope
+  | typeof earlierConsentScope;
 
 function permissionKey(target: MealMenuRecognitionTarget, scope: PhotoScope) {
   const request: OutboundProcessingRequest = {
@@ -86,15 +110,15 @@ export function createMealMenuRecognitionConsent(options: {
     providerId: string,
   ) => Promise<string | null | undefined>;
 }): MealMenuRecognitionConsent {
-  async function digestFor(target: MealMenuRecognitionTarget) {
+  async function digestFor(
+    target: MealMenuRecognitionTarget,
+    scope: PhotoScope = options.scope ?? mealMenuRecognitionConsentScope,
+  ) {
     const epoch = options.credentialEpoch
       ? await options.credentialEpoch(target.providerId)
       : undefined;
     if (epoch === null) throw new Error('Meal menu credential is unavailable.');
-    const key = permissionKey(
-      target,
-      options.scope ?? mealMenuRecognitionConsentScope,
-    );
+    const key = permissionKey(target, scope);
     if (!key) throw new Error('Meal menu permission is not declared.');
     const material =
       typeof epoch === 'string' ? `${key}\ncredentialEpoch:${epoch}` : key;
@@ -114,15 +138,34 @@ export function createMealMenuRecognitionConsent(options: {
       return false;
     }
   }
+  async function has(target: MealMenuRecognitionTarget, scope?: PhotoScope) {
+    const valid = captureMealMenuConsentValidity();
+    if (!valid()) return false;
+    try {
+      return await hasDigest(await digestFor(target, scope), valid);
+    } catch {
+      return false;
+    }
+  }
   return {
-    async has(target) {
-      const valid = captureMealMenuConsentValidity();
-      if (!valid()) return false;
+    has: target => has(target),
+    async earlierQuestionOpen(target) {
+      if (!(await has(target, earlierConsentScope))) return false;
+      // Asking twice is worse than not asking, so an unreadable mark counts as asked.
       try {
-        return await hasDigest(await digestFor(target), valid);
+        return !(await options.receipts.has(
+          await options.digest(EARLIER_QUESTION),
+        ));
       } catch {
         return false;
       }
+    },
+    async closeEarlierQuestion() {
+      const valid = captureMealMenuConsentValidity();
+      await options.receipts.save(
+        await options.digest(EARLIER_QUESTION),
+        valid,
+      );
     },
     hasDigest: digest => hasDigest(digest),
     async grant(target, current = () => true) {
