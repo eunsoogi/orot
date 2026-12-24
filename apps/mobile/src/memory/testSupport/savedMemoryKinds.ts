@@ -75,7 +75,7 @@ export function nameInMemoryText(
     // conversation, with or without a question before the save.
     case 'history automatic note':
     case 'history local statement':
-      return '대화에서 자동으로 저장한 메모';
+      return '대화에서 저장한 메모';
     default:
       return undefined;
   }
