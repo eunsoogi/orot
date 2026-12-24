@@ -14,7 +14,6 @@ interface NativeHttpEventStreamModule {
     url: string,
     headers: Readonly<Record<string, string>>,
     body: string,
-    watchedAnswer: boolean,
   ): void;
   cancel(id: string): void;
 }
@@ -25,7 +24,7 @@ let nextRequestId = 0;
 /** The iOS delegate refuses redirects before URLSession can replay a key.
  * RN's ordinary fetch has no response-body reader and cannot enforce this. */
 export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
-  async function* (request, signal, options) {
+  async function* (request, signal) {
     if (signal?.aborted) throw new ApiConnectionError('cancelled');
     const native = optionalNativeModule<NativeHttpEventStreamModule>(
       'HttpEventStreamModule',
@@ -65,13 +64,7 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
     signal?.addEventListener('abort', abort, { once: true });
     try {
       if (signal?.aborted) throw new ApiConnectionError('cancelled');
-      native.start(
-        id,
-        request.url,
-        request.headers,
-        request.body,
-        options?.watchedAnswer === true,
-      );
+      native.start(id, request.url, request.headers, request.body);
       while (!signal?.aborted) {
         const packet = packets.shift();
         if (!packet) {
@@ -85,7 +78,6 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
         stopped =
           packet.type === 'end' ||
           packet.type === 'failure' ||
-          packet.type === 'stalled' ||
           packet.type === 'httpError';
         yield packet;
         if (stopped) return;

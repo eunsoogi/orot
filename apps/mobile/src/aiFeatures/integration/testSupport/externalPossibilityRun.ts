@@ -6,14 +6,14 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createRagConversationService } from '../ragConversationService';
-import type { createExternalProvider } from './externalProviderAdapters';
+import type { ReportModel } from './reportRoutes';
 import { localData, memoryRecord } from './featureServiceFixtures';
 
-/** Runs the production Disease Possibility route with one outside provider over
+/** Runs the production Disease Possibility route with one selected model over
  * synthetic notes, and keeps its turn as the conversation does. */
 export async function runExternalPossibility(
   database: SqlDatabase,
-  { provider, modelId }: Awaited<ReturnType<typeof createExternalProvider>>,
+  { provider, modelId, remote }: ReportModel,
   notes: number,
 ) {
   const artifacts = createConversationArtifactStorage(database);
@@ -40,7 +40,7 @@ export async function runExternalPossibility(
   const { data } = localData(records);
   data.openConversationArtifactStorage = async () => artifacts;
   const send = createRagConversationService({
-    selectedAi: async () => selectedTextProvider(provider, true, modelId),
+    selectedAi: async () => selectedTextProvider(provider, remote, modelId),
     // Only the selected model may receive the request, no public search.
     consent: {
       authorize: async request =>

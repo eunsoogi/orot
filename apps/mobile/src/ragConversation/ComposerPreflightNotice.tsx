@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -28,27 +26,14 @@ function ComposerPreflightNotice({ message }: { readonly message: string }) {
 
 export function ComposerPreflightAccessory({
   message,
-  retry,
-  retryDisabled,
   children,
 }: {
   readonly message: string;
-  readonly retry?: () => void;
-  readonly retryDisabled: boolean;
   readonly children: ReactNode;
 }) {
   return (
     <>
       {message ? <ComposerPreflightNotice message={message} /> : null}
-      {retry ? (
-        <AppButton
-          variant="text"
-          size="compact"
-          title={t('assistantAppearance.retry')}
-          disabled={retryDisabled}
-          onPress={retry}
-        />
-      ) : null}
       {children}
     </>
   );

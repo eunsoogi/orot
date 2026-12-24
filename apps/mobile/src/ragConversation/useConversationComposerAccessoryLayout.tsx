@@ -25,7 +25,6 @@ const detailsTargetHeight = 44;
  * The measured cap also governs the first layout while text has not wrapped yet. */
 export function useConversationComposerAccessoryLayout({
   warning,
-  retry,
   fieldBudget,
   trayHeight,
   photo,
@@ -35,7 +34,6 @@ export function useConversationComposerAccessoryLayout({
   isCurrent,
 }: {
   readonly warning: string;
-  readonly retry: boolean;
   readonly fieldBudget?: number;
   readonly trayHeight: number;
   readonly photo?: ComposerPhotoAccessoryInput;
@@ -49,12 +47,10 @@ export function useConversationComposerAccessoryLayout({
   const budget = Math.max(minimum, fieldBudget ?? Infinity);
   const room = budget - minimum;
   const notice = composerPhotoAccessory(photo);
-  const active =
-    Boolean(warning || retry || notice.label) && Number.isFinite(room);
+  const active = Boolean(warning || notice.label) && Number.isFinite(room);
   const detailsOnly = active && room < detailsTargetHeight;
   const owner = JSON.stringify([
     warning,
-    retry,
     notice.status,
     notice.unavailable,
     notice.cleanup,

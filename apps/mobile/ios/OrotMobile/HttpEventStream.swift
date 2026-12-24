@@ -6,21 +6,6 @@ enum HttpEventStreamPacket: Sendable {
     case httpError(Int, String)
     case end
     case failure
-    /// A watched answer went idle at the transport. The runtime treats it as a stall.
-    case stalled
-}
-
-/// URLSession limits for one stream. An ordinary request keeps the 60 s idle and
-/// 300 s total limits. While the shared lookup-answer watchdog guards a reply, that
-/// watchdog decides when silence or a slow answer ends, so the transport limits sit
-/// far above it and a transport timeout is reported as a stall, not as unavailable.
-struct HttpEventStreamLimits: Sendable, Equatable {
-    let idle: TimeInterval
-    let total: TimeInterval
-    let timeoutIsStall: Bool
-
-    static let ordinary = HttpEventStreamLimits(idle: 60, total: 300, timeoutIsStall: false)
-    static let watchedAnswer = HttpEventStreamLimits(idle: 86400, total: 604_800, timeoutIsStall: true)
 }
 
 /// A URLSession delegate serializes data callbacks per request. It owns framing at
@@ -29,7 +14,6 @@ final class HttpEventStream: NSObject, URLSessionDataDelegate, @unchecked Sendab
     private static let maximumResponseBytes = 8 * 1024 * 1024
     private static let maximumErrorBytes = 64 * 1024
     private let emit: @Sendable (HttpEventStreamPacket) -> Void
-    private let timeoutIsStall: Bool
     private var pending = Data()
     private var status: Int?
     private var receivedBytes = 0
@@ -37,12 +21,15 @@ final class HttpEventStream: NSObject, URLSessionDataDelegate, @unchecked Sendab
     private var firstLine = true
     private var finished = false
 
-    private init(timeoutIsStall: Bool, emit: @escaping @Sendable (HttpEventStreamPacket) -> Void) {
-        self.timeoutIsStall = timeoutIsStall
+    private init(emit: @escaping @Sendable (HttpEventStreamPacket) -> Void) {
         self.emit = emit
     }
 
-    static func start(_ request: URLRequest, limits: HttpEventStreamLimits = .ordinary,
+    /// No timer ends an answer or a report. URLSession has no value for "off", so its
+    /// idle and total limits get the largest interval; its defaults are 60 s and 7 days.
+    static let noTimeLimit = TimeInterval.greatestFiniteMagnitude
+
+    static func start(_ request: URLRequest,
                       emit: @escaping @Sendable (HttpEventStreamPacket) -> Void) -> URLSession
     {
         let configuration = URLSessionConfiguration.ephemeral
@@ -50,9 +37,9 @@ final class HttpEventStream: NSObject, URLSessionDataDelegate, @unchecked Sendab
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
         configuration.httpShouldSetCookies = false
-        configuration.timeoutIntervalForRequest = limits.idle
-        configuration.timeoutIntervalForResource = limits.total
-        let delegate = HttpEventStream(timeoutIsStall: limits.timeoutIsStall, emit: emit)
+        configuration.timeoutIntervalForRequest = noTimeLimit
+        configuration.timeoutIntervalForResource = noTimeLimit
+        let delegate = HttpEventStream(emit: emit)
         let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
         session.dataTask(with: request).resume()
         return session
@@ -109,10 +96,6 @@ final class HttpEventStream: NSObject, URLSessionDataDelegate, @unchecked Sendab
     }
 
     func urlSession(_ session: URLSession, task _: URLSessionTask, didCompleteWithError error: Error?) {
-        if timeoutIsStall, (error as? URLError)?.code == .timedOut {
-            finish(.stalled, session)
-            return
-        }
         guard error == nil, let status else {
             finish(.failure, session)
             return

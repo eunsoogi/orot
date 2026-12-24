@@ -6,7 +6,6 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
-import { t } from '../../i18n';
 import { appColors } from '../../layout/appColors';
 import { ConversationComposer } from '../ConversationComposer';
 import { OverviewComposerOmitsFooter } from '../ConversationOverviewContent';
@@ -117,23 +116,4 @@ test('reserves measured warning height without losing the scaled editor line', a
   } finally {
     await act(() => Dimensions.set({ window: original }));
   }
-});
-
-test('keeps a recovery action with the warning it explains', async () => {
-  const props = makeProps();
-  const retryAnswer = jest.fn();
-  await render(
-    <ConversationComposer
-      {...props}
-      preflightError={warning}
-      retryAnswer={retryAnswer}
-    />,
-  );
-  const retry = within(field()).getByRole('button', {
-    name: t('assistantAppearance.retry'),
-  });
-  expect(warningText()).toBeTruthy();
-  await fireEvent.press(retry);
-  expect(retryAnswer).toHaveBeenCalledTimes(1);
-  expect(props.onSend).not.toHaveBeenCalled();
 });

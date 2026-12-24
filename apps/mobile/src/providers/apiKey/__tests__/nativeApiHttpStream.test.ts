@@ -22,7 +22,6 @@ it('cancels a pending native read and ignores packets that arrive afterward', as
     outbound.url,
     outbound.headers,
     outbound.body,
-    false,
   );
   controller.abort();
   deliverPacket(id, {
@@ -62,28 +61,4 @@ it('isolates simultaneous streams and closes both listeners on completion', asyn
   await second.return?.();
   expect(native.cancel.mock.calls).toEqual([[firstId], [secondId]]);
   expect(native.removeListeners).toHaveBeenCalledTimes(2);
-});
-
-it('passes the watched-answer flag and ends at a native stall', async () => {
-  const native = observeBridge();
-  const iterator = nativeApiHttpStreamTransport(outbound, undefined, {
-    watchedAnswer: true,
-  })[Symbol.asyncIterator]();
-  const pending = iterator.next();
-  const id = native.start.mock.calls[0]![0] as string;
-  expect(native.start).toHaveBeenCalledWith(
-    id,
-    outbound.url,
-    outbound.headers,
-    outbound.body,
-    true,
-  );
-  deliverPacket(id, { type: 'stalled' });
-  await expect(pending).resolves.toEqual({
-    done: false,
-    value: { type: 'stalled', id },
-  });
-  await expect(iterator.next()).resolves.toMatchObject({ done: true });
-  // The native session removed itself; cancel is idempotent and stops listening.
-  expect(native.removeListeners).toHaveBeenCalledWith(1);
 });

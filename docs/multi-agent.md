@@ -48,7 +48,7 @@ Every remote model call goes through `ExecutionConsentPort.authorize` before pro
 
 The provider contract does not accept an abort signal for `generate`. If a run is cancelled while that promise is outstanding, the runtime returns `underlying_call_unconfirmed` and stops every downstream node. For streaming providers, it requests iterator return and reports `iterator_return_requested`; that observation does not prove that the provider stopped its underlying operation.
 
-A report reply has no length limit, but it must move forward. When the selected provider declares progress limits, the runtime streams the reply and ends it with `response_stalled` after that time without new text. Repeating one exact block, blank output and closing JSON marks are not new text. Rows of a table, items of a list and similar sentences are. The runtime then asks once more in a fresh session with the same checked evidence, inside the original call budget. It discards the text of the stopped reply, and a second stop ends the run. This applies to every selected model that declares the limits.
+No timer ends an answer or a report, on any model. Neither the runtime, an adapter nor the network transport measures silence or total time for one. It ends when the model completes it, the person stops it, or a real error arrives, such as a lost connection, a refusal, a reached context limit or a failed validation. The stop action stays available for the whole wait. Text that repeats or stays blank is not judged here either.
 
 ## Checkpoint and relaunch behavior
 

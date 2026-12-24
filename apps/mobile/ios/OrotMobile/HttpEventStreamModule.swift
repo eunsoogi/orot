@@ -15,10 +15,8 @@ final class HttpEventStreamModule: RCTEventEmitter, @unchecked Sendable {
         [Self.packetEvent]
     }
 
-    /// `watchedAnswer` marks a reply guarded by the lookup-answer watchdog: the
-    /// watchdog, not the transport limits, ends it.
-    @objc(start:url:headers:body:watchedAnswer:)
-    func start(_ id: String, url rawURL: String, headers: [String: String], body: String, watchedAnswer: Bool) {
+    @objc(start:url:headers:body:)
+    func start(_ id: String, url rawURL: String, headers: [String: String], body: String) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             guard let url = URL(string: rawURL), url.scheme == "https", url.host != nil,
@@ -33,8 +31,7 @@ final class HttpEventStreamModule: RCTEventEmitter, @unchecked Sendable {
             request.httpBody = Data(body.utf8)
             request.allHTTPHeaderFields = headers
             sessions[id]?.invalidateAndCancel()
-            let limits: HttpEventStreamLimits = watchedAnswer ? .watchedAnswer : .ordinary
-            sessions[id] = HttpEventStream.start(request, limits: limits) { [weak self] packet in
+            sessions[id] = HttpEventStream.start(request) { [weak self] packet in
                 DispatchQueue.main.async { [weak self] in
                     self?.deliver(packet, id: id)
                 }
@@ -78,9 +75,6 @@ final class HttpEventStreamModule: RCTEventEmitter, @unchecked Sendable {
             sessions.removeValue(forKey: id)
         case .failure:
             event["type"] = "failure"
-            sessions.removeValue(forKey: id)
-        case .stalled:
-            event["type"] = "stalled"
             sessions.removeValue(forKey: id)
         }
         sendEvent(withName: Self.packetEvent, body: event)

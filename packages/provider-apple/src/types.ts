@@ -36,12 +36,8 @@ export interface AppleGenerationOptions {
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
   readonly signal?: AppleCancellationSignal;
   readonly analysisContextWindow?: number;
-  /** Ephemeral observation only. Never included in the request or its identity. */
-  readonly watchLookupAnswer?: true;
-  /** Ephemeral progress for the shared lookup-answer watchdog. */
-  readonly onProgress?: (kind: 'text' | 'reasoning' | 'tool_arguments') => void;
-  /** Ends only this request when the shared lookup-answer limit expires. */
-  readonly callSignal?: AppleCancellationSignal;
+  /** Keeps the snapshots of an answer after a record lookup private. */
+  readonly lookupAnswer?: true;
 }
 
 export type AppleNativeStreamPacket =

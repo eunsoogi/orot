@@ -28,7 +28,7 @@ import type { useConversationScreenControls } from './useConversationScreenContr
 
 type Controls = Pick<
   ReturnType<typeof useConversationScreenControls>,
-  'photo' | 'status' | 'trailingAction' | 'restart'
+  'photo' | 'status' | 'trailingAction'
 >;
 
 /** Input callbacks belong to one uninterrupted route/session activation.

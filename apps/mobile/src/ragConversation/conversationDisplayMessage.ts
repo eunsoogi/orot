@@ -98,9 +98,4 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly visitQuestionsUnavailable?: boolean;
   /** Failed prompts stay visible when the user has already drafted a different question. */
   readonly failed?: boolean;
-  /** Only a draft filled by timeout recovery may be consumed by explicit Retry. */
-  readonly lookupRetry?: {
-    readonly origin: 'composer' | 'shortcut';
-    readonly restoredDraftRevision?: number;
-  };
 }

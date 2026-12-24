@@ -1,9 +1,7 @@
-/** Registers at iteration start and closes the provider iterator immediately on abort.
- * `release` runs once the iteration ends, for a signal that links other signals. */
+/** Registers at iteration start and closes the provider iterator immediately on abort. */
 export function cancellableStream<T>(
   source: AsyncIterable<T>,
   signal?: AbortSignal,
-  release?: () => void,
 ): AsyncIterable<T> {
   if (!signal) return source;
   return {
@@ -12,10 +10,7 @@ export function cancellableStream<T>(
       const cancel = () => {
         iterator.return?.().catch(() => undefined);
       };
-      const clean = () => {
-        signal.removeEventListener('abort', cancel);
-        release?.();
-      };
+      const clean = () => signal.removeEventListener('abort', cancel);
       if (signal.aborted) cancel();
       else signal.addEventListener('abort', cancel, { once: true });
       return {

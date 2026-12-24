@@ -122,9 +122,9 @@ test.each(['disease', 'disease-apple', 'disease-apple-assets-lost'] as const)(
       const apple = new AppleFoundationModelsProvider({
         getAvailability: async () => ({ status: 'available' }),
         async generate() {
-          throw new Error('Unexpected unwatched disease reply');
+          throw new Error('Unexpected complete disease reply');
         },
-        // A report reply is watched, so it arrives through the stream.
+        // A report reply arrives through the private stream.
         async *stream(request) {
           const index = requests.push(request) - 1;
           serializeAppleRequest(request);

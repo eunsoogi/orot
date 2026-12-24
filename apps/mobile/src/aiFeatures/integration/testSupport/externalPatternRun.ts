@@ -13,7 +13,7 @@ import type { openFinalSaveSqlite } from '../../../storage/testSupport/finalSave
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
 import { unlockedForegroundApp } from './unlockedForegroundApp';
 import { createAiFeatureServices } from '../featureServices';
-import type { createExternalProvider } from './externalProviderAdapters';
+import type { ReportModel } from './reportRoutes';
 import { dailyTestConsent } from './dailyTestConsent';
 import { localData } from './featureServiceFixtures';
 
@@ -59,13 +59,24 @@ export function committedPatternReader(
   };
 }
 
-/** Launches the production Health Pattern route with one outside provider. Its
+/** Launches the production Health Pattern route with one selected model. Its
  * saved selection is given; the provider suites cover loading that selection. */
 export async function runExternalPattern(
   database: SqlDatabase,
-  { provider, modelId }: Awaited<ReturnType<typeof createExternalProvider>>,
+  { provider, modelId, remote }: ReportModel,
 ) {
-  const selected = selectedTextProvider(provider, true, modelId);
+  const selected = {
+    ...selectedTextProvider(provider, remote, modelId),
+    // The device model proves that the saved choice still owns the run.
+    ...(remote
+      ? {}
+      : {
+          onDeviceSelectionWitness: {
+            isCurrent: () => true,
+            subscribe: () => () => {},
+          },
+        }),
+  };
   jest.spyOn(resolver, 'resolveSelectedAiProvider').mockResolvedValue(selected);
   const restore = unlockedForegroundApp();
   const controller = new AbortController();

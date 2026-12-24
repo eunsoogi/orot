@@ -20,6 +20,7 @@ import {
   responsesTurn,
 } from '../../../providers/openAiResponses/testSupport/responsesToolTurn';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
+import { staySilent, type SilentPoint } from './silentReply';
 
 /** Every outside provider a person can choose for a report. */
 export const externalProviders = [
@@ -34,27 +35,37 @@ export type ExternalProvider = (typeof externalProviders)[number];
 export type ExternalReply = (body: string, index: number) => string | ToolCall;
 
 /** The real adapter of each outside provider. Only its native or HTTP transport
- * is synthetic, so no account, key, network or paid model is used. */
+ * is synthetic, so no account, key, network or paid model is used. `silent`
+ * makes every reply wait before its first output or in the middle. */
 export async function createExternalProvider(
   vendor: ExternalProvider,
   reply: ExternalReply,
+  silent?: SilentPoint,
 ): Promise<{
   provider: LanguageModelProvider;
   modelId: string;
   bodies: readonly string[];
+  /** Requests that were ended before their reply. */
+  cancelled: () => number;
 }> {
   const bodies: string[] = [];
+  let ended = 0;
+  const cancelled = () => ended;
+  const cancel = () => {
+    ended += 1;
+  };
   const answer = (body: string) => reply(body, bodies.push(body) - 1);
   if (vendor === 'chatgpt-plan') {
     const modelId = 'gpt-synthetic';
     return {
       provider: createChatGPTPlanProvider({
-        bridge: syntheticPlanBridge(answer),
+        bridge: syntheticPlanBridge(answer, cancel, silent),
         issuedClientID: 'synthetic',
         model: { slug: modelId, displayName: 'Synthetic plan model' },
       }),
       modelId,
       bodies,
+      cancelled,
     };
   }
   if (vendor === 'openai-api-responses') {
@@ -63,33 +74,40 @@ export async function createExternalProvider(
     const provider = createOpenAiResponsesConversationProvider(
       modelId,
       revision,
-      async function* (request) {
+      async function* (request, signal) {
+        signal?.addEventListener('abort', cancel);
         const next = answer(request.body ?? '');
         const id = `synthetic-${bodies.length}`;
-        if (typeof next !== 'string') {
-          const item = responsesCallItem(next);
-          yield* responsesTurn(id, [item], [responsesItemDone(item)]);
-          return;
-        }
-        yield* responsesTurn(id, [
-          {
-            type: 'message',
-            role: 'assistant',
-            status: 'completed',
-            phase: 'final_answer',
-            content: [{ type: 'output_text', text: next }],
-          },
-        ]);
+        const call =
+          typeof next === 'string' ? undefined : responsesCallItem(next);
+        const packets = call
+          ? responsesTurn(id, [call], [responsesItemDone(call)])
+          : responsesTurn(id, [
+              {
+                type: 'message',
+                role: 'assistant',
+                status: 'completed',
+                phase: 'final_answer',
+                content: [{ type: 'output_text', text: next }],
+              },
+            ]);
+        await staySilent(silent, 'first');
+        yield* packets.slice(0, 2);
+        await staySilent(silent, 'middle');
+        yield* packets.slice(2);
       },
     );
     if (!provider) throw new Error('Missing synthetic Responses account.');
-    return { provider, modelId, bodies };
+    return { provider, modelId, bodies, cancelled };
   }
   const modelId = 'selected-model';
   const wire = (body: string) => {
     const next = answer(body);
     return typeof next === 'string'
-      ? { json: textReply(vendor, next), frames: textFrames(vendor, [next]) }
+      ? {
+          json: textReply(vendor, next),
+          frames: textFrames(vendor, halves(next)),
+        }
       : toolReply(vendor, next);
   };
   const provider = createApiKeyLanguageModelProvider({
@@ -103,22 +121,37 @@ export async function createExternalProvider(
     credentialCurrent: () => true,
     modelDisplayName: 'Synthetic provider',
     requestKey: async () => streamKey,
-    transport: async request => ({
-      status: 200,
-      json: wire(request.body ?? '').json,
-    }),
-    streamTransport: async function* (request) {
+    transport: async (request, signal) => {
+      signal?.addEventListener('abort', cancel);
+      const { json } = wire(request.body ?? '');
+      if (silent) await staySilent(silent, silent);
+      return { status: 200, json };
+    },
+    streamTransport: async function* (request, signal) {
+      signal?.addEventListener('abort', cancel);
+      const { frames } = wire(request.body ?? '');
+      const middle = Math.ceil(frames.length / 2);
+      await staySilent(silent, 'first');
       yield { type: 'open' };
-      for (const frame of wire(request.body ?? '').frames)
-        yield streamFrame(frame);
+      yield* frames.slice(0, middle).map(streamFrame);
+      await staySilent(silent, 'middle');
+      yield* frames.slice(middle).map(streamFrame);
       yield { type: 'end' };
     },
   });
-  return { provider, modelId, bodies };
+  return { provider, modelId, bodies, cancelled };
 }
+
+/** Two parts, so a reply can stop in the middle of its text. */
+const halves = (text: string) => {
+  const middle = Math.ceil(text.length / 2);
+  return [text.slice(0, middle), text.slice(middle)] as const;
+};
 
 function syntheticPlanBridge(
   answer: (body: string) => string | ToolCall,
+  cancel: () => void,
+  silent?: SilentPoint,
 ): ChatGPTPlanNativeBridge {
   const listeners = new Set<(event: ChatGPTPlanNativeEvent) => void>();
   return {
@@ -134,9 +167,16 @@ function syntheticPlanBridge(
         typeof next === 'string'
           ? []
           : [{ ...next, arguments: JSON.stringify(next.arguments) }];
-      for (const listener of listeners)
-        listener({ requestId, type: 'completed', text, toolCalls });
+      const emit = (event: ChatGPTPlanNativeEvent) => {
+        for (const listener of listeners) listener(event);
+      };
+      await staySilent(silent, 'first');
+      if (silent === 'middle' && text) {
+        emit({ requestId, type: 'text_delta', text: halves(text)[0] });
+        await staySilent(silent, 'middle');
+      }
+      emit({ requestId, type: 'completed', text, toolCalls });
     },
-    cancelResponse() {},
+    cancelResponse: cancel,
   };
 }

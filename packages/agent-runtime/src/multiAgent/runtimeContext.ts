@@ -45,7 +45,6 @@ export interface RuntimeContext<TResult> {
   /** Auxiliary classification is journaled and consented, but must not consume task steering. */
   readonly modelCallPurpose?: 'preview_review';
   /** A responder reserves one successor from its existing budget, never a fresh turn budget. */
-  lookupReplyRetried?: boolean;
   midTurnSteeringBudget?: { available: boolean; used: boolean };
   activeModelOperation?: { readonly operationKey: string; callIndex: number };
   pausedCheckpoint?: import('./contracts').MultiAgentCheckpointState;
