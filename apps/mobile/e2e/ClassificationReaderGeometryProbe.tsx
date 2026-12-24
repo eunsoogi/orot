@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { ClassificationReaderSceneControl } from './ClassificationReaderSceneControl';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ClassificationPagedStage } from '../src/medicalAppointments/ClassificationPagedStage';
+import type { ClassificationReaderLayoutReceipt } from '../src/medicalAppointments/useClassificationReaderLayout';
 import { useClassificationLayoutReceipt } from './classificationLayoutReceipt';
 
 // Indexed synthetic text makes both truncation and duplicated pages observable.
@@ -61,20 +62,27 @@ export function ClassificationReaderGeometryProbe() {
           actionLabel="Local action"
           onAction={action}
           testID="classification-geometry-stage"
-          layoutObservation={receipt => (
-            <Text
-              accessible
-              pointerEvents="none"
-              style={styles.receipt}
-              testID="classification-reader-layout-observation"
-              accessibilityLabel={JSON.stringify(receipt)}
-            >
-              {JSON.stringify(receipt)}
-            </Text>
-          )}
+          layoutObservation={renderReaderLayoutObservation}
         />
       </View>
     </View>
+  );
+}
+/** The no-store fixture exposes only measured numeric geometry; no production content is copied. */
+function renderReaderLayoutObservation(
+  receipt: ClassificationReaderLayoutReceipt,
+) {
+  const label = JSON.stringify(receipt);
+  return (
+    <Text
+      accessible
+      pointerEvents="none"
+      style={styles.receipt}
+      testID="classification-reader-layout-observation"
+      accessibilityLabel={label}
+    >
+      {label}
+    </Text>
   );
 }
 const styles = StyleSheet.create({

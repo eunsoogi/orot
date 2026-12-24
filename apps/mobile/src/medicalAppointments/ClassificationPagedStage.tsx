@@ -234,7 +234,7 @@ export function ClassificationPagedStage(props: Props) {
           >
             <View
               testID="classification-reader-scroll-content"
-              style={{ width: '100%', height: contentHeight }}
+              style={[styles.readerScrollContent, { height: contentHeight }]}
             >
               {content}
             </View>
