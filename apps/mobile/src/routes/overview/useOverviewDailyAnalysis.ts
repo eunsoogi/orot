@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
+import type { RetainedRouteActionAuthority } from '../../navigation/navigationRouteContracts';
+import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+import { overviewChoiceOptions } from '../../ragConversation/selectConversationChoice';
+import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
+import { useDailyAnalysisPress } from './useDailyAnalysisPress';
+
+type TurnInput = Parameters<typeof startConversationReportTurn>;
+type Regeneration = TurnInput[6];
+
+/** The one owner of an analysis started from the Daily card. A press starts at
+ * most one, only for the day it was made on, and only while its screen stays. */
+export function useOverviewDailyAnalysis(input: {
+  store: ConversationSessions;
+  session: { readonly id: number } | undefined;
+  send: TurnInput[2];
+  todayKey: string | undefined;
+  canCreate: boolean;
+  canAct: RetainedRouteActionAuthority;
+  ask: Parameters<typeof useDailyAnalysisPress>[0];
+  /** The card itself tells why a day without records cannot be analyzed. */
+  explained: boolean;
+  failedDate: RefObject<string | undefined>;
+  refresh: () => void;
+  settled: () => void;
+}) {
+  const { store, session, todayKey, canAct, failedDate, refresh } = input;
+  const press = useDailyAnalysisPress(input.ask);
+  const creating = useRef<Promise<unknown> | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  // Past midnight the card can still show the day before, and the records of
+  // the new day are unchecked. The press moves the card on instead.
+  const dayPassed = () => todayIdentity()?.key !== todayKey;
+  const start = (regenerate?: Regeneration) => {
+    if (dayPassed()) return refresh();
+    const operation = startConversationReportTurn(
+      store,
+      canAct,
+      input.send,
+      undefined,
+      'direct-user-tap',
+      overviewChoiceOptions,
+      regenerate,
+    );
+    if (!operation) return;
+    creating.current = operation;
+    failedDate.current = undefined;
+    setBusy(true);
+    const done = (rejected: boolean) => {
+      if (creating.current !== operation) return;
+      creating.current = undefined;
+      const finished = store
+        .getSnapshot()
+        .sessions.find(item => item.id === session?.id);
+      if (rejected || finished?.error) failedDate.current = todayKey;
+      setBusy(false);
+      input.settled();
+    };
+    operation.then(
+      () => done(false),
+      () => done(true),
+    );
+  };
+  const create = (regenerate?: Regeneration) => {
+    if (!input.canCreate || creating.current || !canAct()) return;
+    if (dayPassed()) return refresh();
+    press(
+      () => canAct() && store.getSnapshot().activeId === session?.id,
+      () => start(regenerate),
+      () => {
+        if (input.explained && !dayPassed()) return;
+        // Read the day again without the failure of an earlier analysis.
+        failedDate.current = undefined;
+        refresh();
+      },
+    );
+  };
+  useEffect(
+    () => () => {
+      creating.current = undefined;
+    },
+    [],
+  );
+  return { busy, create };
+}

@@ -21,6 +21,7 @@ import {
 } from './OverviewDailyReportDetail';
 import { OverviewReportDetail } from './OverviewReportNavigation';
 import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
+import { useDailyAnalysisPress } from './useDailyAnalysisPress';
 import type { OverviewDailyPublication } from './overviewDailyPublication';
 
 export function OverviewDailyReportNativeBody({
@@ -47,11 +48,11 @@ export function OverviewDailyReportNativeBody({
   >;
   readonly services: Pick<
     AiFeatureServices,
-    'dailyReportSources' | 'sendRagMessage'
+    'dailyReportSources' | 'overviewDailyEligibility' | 'sendRagMessage'
   >;
 }) {
-  // The shell already admitted this exact publication before the push.
-  // Route and phase changes renew action tickets, never the displayed body.
+  // The shell already admitted this publication. Route and phase changes renew
+  // action tickets, never the displayed body.
   const active = useRef<AbortController | undefined>(undefined);
   const [actionStamp, setActionStamp] = useState<AbortController>();
   const pending = useRef<AbortController | undefined>(undefined);
@@ -98,11 +99,9 @@ export function OverviewDailyReportNativeBody({
     };
   }, [lease, sessionId, sharedPublication]);
   const publication = lease.current();
-  const candidate = publication?.value;
+  const value = publication?.value;
   const saved =
-    candidate?.context.identity.key === todayIdentity()?.key
-      ? candidate
-      : undefined;
+    value?.context.identity.key === todayIdentity()?.key ? value : undefined;
   const currentAction = lease.captureActions();
   const canAct = () =>
     Boolean(saved && actionStamp && active.current === actionStamp) &&
@@ -117,6 +116,15 @@ export function OverviewDailyReportNativeBody({
     canAct() &&
     (await confirmProtection(actionStamp.signal, canAct).catch(() => false)) &&
     canAct();
+  // The summary can outlive the records of its day.
+  const press = useDailyAnalysisPress(() =>
+    saved && actionStamp
+      ? services.overviewDailyEligibility?.(
+          saved.context.identity,
+          actionStamp.signal,
+        )
+      : undefined,
+  );
   const regenerate = async () => {
     if (
       !publication ||
@@ -213,7 +221,7 @@ export function OverviewDailyReportNativeBody({
                 overview
               />
             }
-            onRegenerate={busy ? undefined : regenerate}
+            onRegenerate={busy ? undefined : () => press(canAct, regenerate)}
           />
         </>
       ) : null}

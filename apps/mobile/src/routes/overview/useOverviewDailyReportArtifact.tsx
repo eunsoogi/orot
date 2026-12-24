@@ -5,12 +5,12 @@ import {
   canSelectConversationChoice,
   overviewChoiceOptions,
 } from '../../ragConversation/selectConversationChoice';
-import { startConversationReportTurn } from '../../ragConversation/startConversationReportTurn';
 import { useConversationPresentationSnapshot } from '../../ragConversation/useConversationPresentationSnapshot';
 import type { OverviewDailyReportOwner } from './overviewDailyPublication';
 export type { OverviewDailyReportOwner } from './overviewDailyPublication';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
+import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
   shownToday,
@@ -18,7 +18,6 @@ import {
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
 
-type Regeneration = Parameters<typeof startConversationReportTurn>[6];
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
@@ -33,18 +32,16 @@ export function useOverviewDailyReportArtifact(
   } = input;
   const { dailyReport, dailyReportSources } = services;
   const [read, setRead] = useState<State>({ status: 'loading' });
-  const localRecords = useOverviewDailyEligibility(
+  const { records: localRecords, ask } = useOverviewDailyEligibility(
     read,
     services.overviewDailyEligibility,
   );
   const [generation, refresh] = useReducer((value: number) => value + 1, 0);
   const displaying = useRef<AbortController | undefined>(undefined);
-  const creating = useRef<Promise<unknown> | undefined>(undefined);
   const settled = useRef(false);
   const readFailed = useRef(false);
   const ownerCurrent = useRef<(() => boolean) | undefined>(undefined);
   const failedDate = useRef<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
   const abort = useCallback(() => {
     settled.current = false;
     ownerCurrent.current = undefined;
@@ -166,49 +163,24 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
-  const start = (regenerate?: Regeneration) => {
-    if (!canCreate || creating.current || !canAct()) return;
-    // Past midnight the card can still show the day before, and the records of
-    // the new day are unchecked. The press moves the card on instead.
-    if (todayIdentity()?.key !== todayKey) return refresh();
-    const operation = startConversationReportTurn(
-      store,
-      canAct,
-      services.sendRagMessage,
-      undefined,
-      'direct-user-tap',
-      overviewChoiceOptions,
-      regenerate,
-    );
-    if (!operation) return;
-    creating.current = operation;
-    failedDate.current = undefined;
-    const startedSession = session?.id;
-    setBusy(true);
-    const done = (rejected: boolean) => {
-      if (creating.current !== operation) return;
-      creating.current = undefined;
-      const finished = store
-        .getSnapshot()
-        .sessions.find(item => item.id === startedSession);
-      if (rejected || finished?.error) failedDate.current = todayKey;
-      setBusy(false);
-      if (canAccess()) {
-        abort();
-        refresh();
-      }
-    };
-    operation.then(
-      () => done(false),
-      () => done(true),
-    );
-  };
-  useEffect(
-    () => () => {
-      creating.current = undefined;
+  const { busy, create } = useOverviewDailyAnalysis({
+    store,
+    session,
+    send: services.sendRagMessage,
+    todayKey,
+    canCreate,
+    canAct,
+    ask,
+    // A card without a summary already shows why nothing starts.
+    explained: read.status === 'empty',
+    failedDate,
+    refresh,
+    settled: () => {
+      if (!canAccess()) return;
+      abort();
+      refresh();
     },
-    [],
-  );
+  });
   if (!canAccess() && !(active && canPresent())) return undefined;
   const allowedBody =
     read.status === 'saved' && read.value.context.identity.key === todayKey;
@@ -226,7 +198,7 @@ export function useOverviewDailyReportArtifact(
       blocked={
         canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
       }
-      onCreate={start}
+      onCreate={create}
       openDetail={input.openDetail}
       dailyReportSources={dailyReportSources}
       localRecords={localRecords}

@@ -1,13 +1,23 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import type { DailyRecordPresence } from '../../../aiFeatures/integration/dailyReportOverviewEligibility';
 import {
-  type dailyArtifactFixture,
+  dailyArtifactFixture,
   identity,
 } from './overviewDailyArtifactTestFixture';
 
+/** Answer the record check of a mounted App from the test. */
+export async function checkedDailyFixture() {
+  const fixture = await dailyArtifactFixture();
+  const records = jest.fn(async (): Promise<DailyRecordPresence> => 'today');
+  Object.assign(fixture.services, { overviewDailyEligibility: records });
+  return { ...fixture, records };
+}
+
 /** Exercise the retained native detail action against a genuine SQLite saved head. */
 export async function expectOverviewDailyRegeneration(
-  fixture: Awaited<ReturnType<typeof dailyArtifactFixture>>,
+  fixture: Awaited<ReturnType<typeof checkedDailyFixture>>,
 ) {
+  const { records } = fixture;
   const previous = await fixture.reportStorage.lookup(identity);
   if (previous.status !== 'saved') throw new Error('Expected saved Daily head');
   const regenerate = 'overview-daily-report-regenerate';
@@ -23,6 +33,12 @@ export async function expectOverviewDailyRegeneration(
       ),
     );
   expect(reportCalls()).toHaveLength(1);
+  // The summary outlived the records of its day: a press starts nothing.
+  records.mockResolvedValue('other-day');
+  await fireEvent.press(press);
+  expect(records).toHaveBeenCalled();
+  expect(fixture.services.sendRagMessage).not.toHaveBeenCalled();
+  records.mockResolvedValue('today');
   await fireEvent.press(press);
   await waitFor(() =>
     expect(fixture.services.sendRagMessage).toHaveBeenCalledTimes(1),

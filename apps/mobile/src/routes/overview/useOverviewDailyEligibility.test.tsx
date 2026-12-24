@@ -85,13 +85,13 @@ test.each([
   try {
     const { result } = await f.mount();
     await f.answer('other-day');
-    expect(result.current).toBe('other-day');
+    expect(result.current.records).toBe('other-day');
     await act(async () => save());
     expect(f.check).toHaveBeenCalledTimes(2);
     // The shown answer stays while the new one is read.
-    expect(result.current).toBe('other-day');
+    expect(result.current.records).toBe('other-day');
     await f.answer('today');
-    expect(result.current).toBe('today');
+    expect(result.current.records).toBe('today');
   } finally {
     f.restore();
   }
@@ -107,7 +107,7 @@ test('an appointment change is checked, and it can also end a day with records',
     });
     expect(f.check).toHaveBeenCalledTimes(2);
     await f.answer('other-day');
-    expect(result.current).toBe('other-day');
+    expect(result.current.records).toBe('other-day');
   } finally {
     f.restore();
   }
@@ -128,7 +128,7 @@ test('added records never recheck a day that has some, until the day changes', a
     await act(async () => commitObservation());
     expect(f.check).toHaveBeenCalledTimes(2);
     expect(f.check.mock.calls[1]![0]).toBe(nextDay);
-    expect(result.current).toBeUndefined();
+    expect(result.current.records).toBeUndefined();
   } finally {
     f.restore();
   }
@@ -145,10 +145,10 @@ test('a record saved during the check is asked about again before the wait is sh
     });
     expect(f.check).toHaveBeenCalledTimes(1);
     await f.answer('other-day');
-    expect(result.current).toBeUndefined();
+    expect(result.current.records).toBeUndefined();
     expect(f.check).toHaveBeenCalledTimes(2);
     await f.answer('today');
-    expect(result.current).toBe('today');
+    expect(result.current.records).toBe('today');
   } finally {
     f.restore();
   }
@@ -164,15 +164,15 @@ test('leaving the app resumes only an unfinished check and keeps a shown answer'
     expect(f.check).toHaveBeenCalledTimes(2);
     await f.answer('other-day');
     await f.move('background');
-    expect(result.current).toBe('other-day');
+    expect(result.current.records).toBe('other-day');
     // A record saved while away waits for the return; the text stays.
     await act(async () => commitObservation());
     expect(f.check).toHaveBeenCalledTimes(2);
-    expect(result.current).toBe('other-day');
+    expect(result.current.records).toBe('other-day');
     await f.move('active');
     expect(f.check).toHaveBeenCalledTimes(3);
     await f.answer('today');
-    expect(result.current).toBe('today');
+    expect(result.current.records).toBe('today');
   } finally {
     f.restore();
   }

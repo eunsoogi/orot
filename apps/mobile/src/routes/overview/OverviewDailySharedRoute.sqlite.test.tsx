@@ -29,7 +29,10 @@ import {
 } from './testSupport/overviewDailyHistoryJourney';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-import { expectOverviewDailyRegeneration } from './testSupport/expectOverviewDailyRegeneration';
+import {
+  expectOverviewDailyRegeneration,
+  withDailyRecordCheck,
+} from './testSupport/expectOverviewDailyRegeneration';
 const scene = registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
@@ -80,7 +83,7 @@ test.each([
       end: jest.fn(),
       subscribe: () => () => {},
     });
-    const fixture = await dailyArtifactFixture();
+    const fixture = withDailyRecordCheck(await dailyArtifactFixture());
     const appointments = createAppointmentStore();
     const restoreHistory = installDailyHistorySource(fixture.retention.options);
     let mounted: Awaited<ReturnType<typeof render>> | undefined;
