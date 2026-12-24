@@ -109,28 +109,44 @@ extension LiveVoiceInterruptedWhileInactive {
         }
     }
 
-    /// Withdrawing the tools also withdraws the proof that the call may go on while away.
+    /// Withdrawing the tools also withdraws the proof that the call may go on while away. The proof
+    /// alone decides too, with its tools still there.
     private static func withoutProof() {
-        for rounds in 0 ... 1 {
-            for away in [UIState.inactive, .background] {
-                let voice = asked(0)
-                for _ in 0 ..< rounds {
-                    voice.mute()
-                    voice.unmute()
+        let losses: [(String, (HostVoiceCall) -> Void)] = [
+            ("the tools", { $0.call.retireManagedResponses() }),
+            ("the proof alone", { $0.call.managedBackgroundOwner = nil }),
+        ]
+        for (loss, lose) in losses {
+            for rounds in 0 ... 1 {
+                for away in [UIState.inactive, .background] {
+                    let voice = asked(0)
+                    for _ in 0 ..< rounds {
+                        voice.mute()
+                        voice.unmute()
+                    }
+                    lose(voice)
+                    voice.app.state = away
+                    if away == .background {
+                        post(UIApplication.didEnterBackgroundNotification)
+                    }
+                    expect(!voice.isConnected && voice.call.id == nil && voice.wire.closed, "the call without \(loss) ends, state \(away.rawValue)", voice)
                 }
-                voice.call.retireManagedResponses()
-                voice.app.state = away
-                if away == .background {
-                    post(UIApplication.didEnterBackgroundNotification)
+            }
+            for lostAway in [false, true] {
+                let muted = asked(0)
+                muted.mute()
+                if !lostAway {
+                    lose(muted)
                 }
-                expect(!voice.isConnected && voice.call.id == nil && voice.wire.closed, "the call ends, state \(away.rawValue)", voice)
+                leave(muted)
+                if lostAway {
+                    expect(muted.call.id == "call", "the call is kept until it loses \(loss)", muted)
+                    lose(muted)
+                    muted.answerAloud(1)
+                }
+                expect(muted.call.id == nil && muted.wire.closed, "a mute does not replace \(loss) in the background", muted)
             }
         }
-        let muted = asked(0)
-        muted.mute()
-        muted.call.retireManagedResponses()
-        leave(muted)
-        expect(muted.call.id == nil && muted.wire.closed, "a mute does not replace the proof in the background", muted)
     }
 
     private static func backgroundEndings() {

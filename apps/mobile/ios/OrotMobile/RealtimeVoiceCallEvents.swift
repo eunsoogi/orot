@@ -42,6 +42,11 @@ extension RealtimeVoiceCall {
                 emit("VoiceRealtimeTranscript", line)
             }
         }
+        // A muted call writes no audio, and those writes are what notices a lost proof of ownership.
+        if paused, managedResponsesTransport, !mayKeepConnection() {
+            fail(.liveTransportFailed)
+            return
+        }
         switch type {
         case "session.started":
             guard let startID = liveStartID, !paused,
