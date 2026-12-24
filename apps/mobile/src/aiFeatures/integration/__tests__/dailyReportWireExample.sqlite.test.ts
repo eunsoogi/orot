@@ -1,3 +1,4 @@
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { providerSuccess } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
@@ -63,7 +64,7 @@ test.each(['admitted', 'out-of-scope', 'source-changed'] as const)(
               ? Math.max(...facts.map(fact => fact.index)) + 1
               : observation.index;
           return providerSuccess({
-            text: JSON.stringify({ indexes: [index], analysis: [] }),
+            text: encodeDailyGraphResult({ indexes: [index], analysis: [] }),
             toolCalls: [],
             finishReason: 'complete',
           });

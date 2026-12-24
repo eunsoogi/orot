@@ -8,10 +8,11 @@ import {
   type NavigationRootLayout,
   type RightNavigationRootLayout,
 } from './navigationRootLayout';
+import { pageActionRailLayout } from './navigationPageActionLayout';
 import {
-  pageActionRailLayout,
   splitPageActions,
-} from './navigationPageActionLayout';
+  type PlacedPageAction,
+} from './navigationPinnedAction';
 import { navigationRailAnchorInsets } from './navigationRailAnchorLayout';
 
 /** Keyboard occlusion may suspend controls, but must not change window navigation identity. */
@@ -22,7 +23,7 @@ export function navigationRailPresentation(
   navigationCount: number,
   actionCount: number,
   hasContextualBack = false,
-  actions: readonly { railAnchor?: 'default' | 'top' | 'bottom' }[] = [],
+  actions: readonly PlacedPageAction[] = [],
   compact = false,
 ) {
   const candidate = layout.placement === 'right' ? layout : undefined;

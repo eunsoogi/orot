@@ -117,8 +117,9 @@ test('keeps formatting, unit, and policy checks as independent Linux leaves', ()
   assert.match(typecheck, /needs: selection/);
   assert.match(typecheck, /pnpm typecheck/);
 
-  const lanes = ['mobile_shard_1', 'mobile_shard_2', 'mobile_shard_3', 'unit_packages'];
-  const laneInputs = ['mobile-1', 'mobile-2', 'mobile-3', 'packages'];
+  const shards = [1, 2, 3, 4, 5];
+  const lanes = [...shards.map((id) => `mobile_shard_${id}`), 'unit_packages'];
+  const laneInputs = [...shards.map((id) => `mobile-${id}`), 'packages'];
   for (const [index, id] of lanes.entries()) {
     const job = jobBlock(unitTestWorkflow, id);
     assert.match(job, /needs: selection/);
@@ -143,7 +144,7 @@ test('keeps formatting, unit, and policy checks as independent Linux leaves', ()
   assert.match(units, /name: Unit and component tests/);
   assert.match(units, /runs-on: ubuntu-24\.04/);
   assert.match(units, /if: \$\{\{ always\(\) \}\}/);
-  assert.ok(units.includes(`needs: [selection, ${lanes.join(', ')}]`));
+  assert.deepEqual(yaml.load(unitTestWorkflow).jobs.unit_tests.needs, ['selection', ...lanes]);
   assert.match(units, /scripts\/ci\/require-unit-lanes\.sh/);
   for (const lane of lanes) assert.ok(units.includes(`needs.${lane}.result`));
 

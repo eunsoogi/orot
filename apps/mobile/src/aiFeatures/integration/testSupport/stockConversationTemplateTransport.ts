@@ -140,7 +140,7 @@ export function stockConversationTemplateTransport(
   );
   jest
     .spyOn(appleFoundationModelsNativeBridge, 'getAvailability')
-    .mockResolvedValue({ status: 'available' });
+    .mockResolvedValue({ status: 'available', contextWindowTokens: 4096 });
   jest
     .spyOn(applePrivateCloudComputeNativeBridge, 'getAvailability')
     .mockResolvedValue({ status: 'available' });

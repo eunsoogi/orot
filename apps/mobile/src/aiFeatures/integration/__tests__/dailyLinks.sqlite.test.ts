@@ -25,6 +25,7 @@ import {
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 jest.mock('../openDailyReportDatabase');
 afterEach(() => {
   jest.restoreAllMocks();
@@ -127,7 +128,7 @@ test.each([
         };
       const evidenceIndexes = declined ? [heartIndex, workoutIndex] : [0];
       return {
-        text: JSON.stringify({
+        text: encodeDailyGraphResult({
           indexes: evidenceIndexes,
           analysis: [
             {
@@ -159,9 +160,9 @@ test.each([
         name: linkCalls[0],
         arguments: { query: 'linked' },
       });
-      expect(payloads[1]?.nativeToolResults[0]?.result).toEqual({
-        items: [],
-        reason: 'link_consent_declined',
+      expect(payloads[1]?.nativeToolResults[0]?.result).toMatchObject({
+        evidenceIds: [],
+        readMetadata: { items: [], reason: 'link_consent_declined' },
       });
       for (const linkName of linkCalls)
         expect(payloads[1]?.toolNames).not.toContain(linkName);
@@ -211,9 +212,8 @@ test.each([
         });
       expect(payloads).toHaveLength(1);
       expect(result.status).not.toBe('completed');
-      const heads = (await readAtomicReportPersistence(database, 'direct'))
-        .heads;
-      expect(heads).toEqual([]);
+      const saved = await readAtomicReportPersistence(database, 'direct');
+      expect(saved.heads).toEqual([]);
       expect((await storage.lookup(identity)).status).toBe('missing');
       return;
     }

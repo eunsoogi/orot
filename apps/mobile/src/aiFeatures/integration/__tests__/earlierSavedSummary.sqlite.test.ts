@@ -25,21 +25,20 @@ test('an earlier saved summary is listed and reopens with its source, without a 
       );
     const stored = await rows();
     expect(stored).toContain(f.saved.id);
-    const diseaseRunner = jest.fn();
+    const loadAppleOption = jest.fn(async () => apple);
     const services = createAiFeatureServices(consent, {
       selectedAi: {
         selectionStore: selectionStore({
           providerId: apple.provider.id,
           modelId: apple.modelId,
         }),
-        loadAppleOption: async () => apple,
+        loadAppleOption,
       },
       loadLocalData: async () => ({
         ...localData([]).data,
         readHealthContext: f.read,
       }),
       summaryStorage: async () => f.storage,
-      diseaseRunner,
     });
 
     expect(await services.summaryHistory!.list()).toMatchObject([
@@ -57,7 +56,10 @@ test('an earlier saved summary is listed and reopens with its source, without a 
       signal,
     );
     expect(source.status).toBe('available');
-    expect(diseaseRunner).not.toHaveBeenCalled();
+    expect(loadAppleOption).not.toHaveBeenCalled();
+    // Nothing on the services can make a new standalone summary or possibility.
+    expect(services).not.toHaveProperty('summarizeSymptoms');
+    expect(services).not.toHaveProperty('generateDiseaseHypotheses');
     expect(await rows()).toBe(stored);
   } finally {
     f.close();

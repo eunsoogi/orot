@@ -36,7 +36,7 @@ jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: () => undefined,
 }));
 
-const base = createAppleSelectionOption('available');
+const base = createAppleSelectionOption('available', 4096);
 function option(modelId: string) {
   const provider: LanguageModelProvider = {
     ...base.provider,

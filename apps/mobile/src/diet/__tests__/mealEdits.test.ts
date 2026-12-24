@@ -130,7 +130,7 @@ test('prepared photos record failures, drop repeated content and resolve times',
   );
 });
 
-test('review drafts split at a photo and merge back within five photos', () => {
+test('review drafts split at a photo and merge back, also past five photos', () => {
   const photos = ['1', '2', '3'].map(digit => preparedPhoto(digit));
   const drafts = [{ key: photos[0]!.id, photos }];
   const split = splitMealDraft(drafts, 0, 2);
@@ -141,8 +141,12 @@ test('review drafts split at a photo and merge back within five photos', () => {
     { key: 'x', photos: ['4', '5', '6'].map(digit => preparedPhoto(digit)) },
     { key: 'y', photos: ['7', '8', '9'].map(digit => preparedPhoto(digit)) },
   ];
-  expect(canMergeWithPrevious(big, 1)).toBe(false);
-  expect(mergeWithPrevious(big, 1)).toEqual(big);
+  expect(canMergeWithPrevious(big, 1)).toBe(true);
+  const [merged, ...rest] = mergeWithPrevious(big, 1);
+  expect(rest).toEqual([]);
+  expect(merged!.photos.map(({ id }) => id)).toEqual(
+    big.flatMap(draft => draft.photos.map(({ id }) => id)),
+  );
 });
 
 test('the spoken detail title names the year only for another year', () => {

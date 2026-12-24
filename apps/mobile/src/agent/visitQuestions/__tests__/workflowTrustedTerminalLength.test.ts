@@ -8,6 +8,7 @@ import {
   textReply,
   toolReply,
 } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
+import { streamFromReplies } from '../../../providers/apiKey/testSupport/streamFromReplies';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import { runVisitQuestionWorkflow } from '../workflow';
@@ -150,7 +151,7 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
                 }
               : {}),
             requestKey: async () => streamKey,
-            transport: async wire => {
+            streamTransport: streamFromReplies(async wire => {
               if (vendor === 'anthropic-api')
                 expect(JSON.parse(wire.body ?? '{}').max_tokens).toBe(
                   reportMaximum,
@@ -189,10 +190,10 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
                 json = ['unknown-terminal', 'mismatched-terminal'].includes(
                   mode,
                 )
-                  ? {}
+                  ? { candidates: [{ finishReason: 'SYNTHETIC_UNKNOWN' }] }
                   : textReply(vendor, text);
               return { status: 200, json };
-            },
+            }),
           });
     const { selection, option } = selectedOption(provider);
     const result = await runVisitQuestionWorkflow({

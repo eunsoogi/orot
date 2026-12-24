@@ -67,12 +67,41 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with: { name: '${{ inputs.mobile_plan }}', path: artifacts/mobile-plan }
 
+      # Pull requests start from the code that this shard's last daily main run transformed. Release and
+      # daily runs transform everything again, and collecting maps on main needs its own output.
+      - name: Locate transformed test code
+        id: transform
+        if: ${{ startsWith(inputs.lane, 'mobile-') }}
+        env:
+          LANE: ${{ inputs.lane }}
+          INPUTS: ${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.nvmrc', 'vendor/patches/**', 'apps/mobile/package.json', 'apps/mobile/jest.config.js', 'apps/mobile/babel.config.js', 'scripts/jest/fast-transformer.cjs', 'scripts/jest/test-map-support.cjs') }}
+        run: |
+          printf 'OROT_JEST_CACHE_DIR=%s/orot-jest\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'key=jest-transform-v1-%s-%s-node-%s-%s-%s-\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(node -p process.versions.node)" "$INPUTS" "$LANE" >> "$GITHUB_OUTPUT"
+
+      - name: Restore transformed test code
+        if: ${{ startsWith(inputs.lane, 'mobile-') && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/orot-jest/jest-transform-cache-*
+          key: ${{ steps.transform.outputs.key }}${{ github.run_id }}
+          restore-keys: ${{ steps.transform.outputs.key }}
+
       - name: Run unit and component tests
         env:
           UNIT_LANE: ${{ inputs.mobile_plan != '' && 'mobile-selected' || inputs.lane }}
           # Collect lightweight per-test line and translation-key maps only on trusted main runs.
           OROT_MOBILE_TEST_MAP_COLLECT: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '0' }}
         run: scripts/ci/run-test-suite.sh "$UNIT_LANE" artifacts/unit
+
+      - name: Save transformed test code
+        if: ${{ startsWith(inputs.lane, 'mobile-') && github.workflow == 'Unit Test' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/orot-jest/jest-transform-cache-*
+          key: ${{ steps.transform.outputs.key }}${{ github.run_id }}
 
       - name: Upload unit test logs and results
         if: ${{ always() }}

@@ -20,6 +20,12 @@ export function registerCapabilityTestEntry(
       // Inspect production transcript geometry using synthetic reply identities only.
       require('./replyFocusNativeProbeEntry');
       break;
+    case 'page-action-places':
+      // Production pages with synthetic data, for the real frames of their actions.
+      require('./pageActionPlacesProbeEntry').registerPageActionPlacesProbe(
+        settings,
+      );
+      break;
     case 'backup':
       require('./backupProbeEntry');
       break;
@@ -43,9 +49,6 @@ export function registerCapabilityTestEntry(
       break;
     case 'calendar':
       require('./calendarProbeEntry');
-      break;
-    case 'apple-foundation-models':
-      require('./appleFoundationModelsProbeEntry');
       break;
     case 'automatic-transcription':
       require('./automaticTranscriptionProbeEntry');

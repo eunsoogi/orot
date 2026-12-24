@@ -1,11 +1,7 @@
 import { DietDayClassificationSlot } from './DietDayClassificationSlot';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
-import {
-  useNavigationRouteFloatingHeader,
-  useNavigationRouteFloatingHeaderAvailable,
-} from '../navigation/NavigationRouteFloatingHeader';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { PageHeading } from '../layout/PageHeading';
 import { dayNutritionTotals } from '@orot/domain';
 import { useDietOverviewAddEffect } from './useDietOverviewAddEffect';
 import { View } from 'react-native';
@@ -13,10 +9,9 @@ import { t } from '../i18n';
 import { DietHomeDayFallback } from './DietHomeEmpty';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
-import { DietHomeHeader } from './DietHomeHeader';
 import { DietMealGrid } from './DietMealGrid';
 import { DietNutritionSummary } from './DietNutritionSummary';
-import { DietExportProgress, DietNotice } from './DietNotice';
+import { DietNotice, DietProgress } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
@@ -131,46 +126,23 @@ export function DietHomeRoute({
       () => undefined,
     ),
   );
-  const onExport = guard(exporting.rail.onSelect);
-  const canFloat = useNavigationRouteFloatingHeaderAvailable('all');
-  const sidebar = useDietHomeSidebar({
-    floatingHomeActions: active && canFloat,
+  useDietHomeSidebar({
     addBusy: busy,
     onAdd,
     pendingUndo: Boolean(pendingUndo),
     onUndo,
     exportRail: {
       ...exporting.rail,
-      onSelect: onExport,
+      onSelect: guard(exporting.rail.onSelect),
       onExport: guard(exporting.rail.onExport),
       onCancel: guard(exporting.rail.onCancel),
     },
   });
-  const heading = (
-    <DietHomeHeader
-      busy={busy}
-      canOpenMenu={guard(() => active && actions.ownership?.isCurrent())}
-      canExport={exporting.rail.canSelect}
-      focusKey={titleFocusKey}
-      onAdd={onAdd}
-      onExport={onExport}
-      showsAdd={sidebar.showsHeaderAdd}
-      showsExport={sidebar.showsHeaderExport}
-      selectionActions={
-        sidebar.showsSelectionActions ? sidebar.exportActions : undefined
-      }
-    />
-  );
-  const floating = useNavigationRouteFloatingHeader(
-    <View style={pageHeadingStyles.inset}>{heading}</View>,
-    active && canFloat && !sidebar.hasDock,
-  );
   return (
-    <View
-      style={[styles.container, floating && styles.floatingBody]}
-      testID="diet-screen"
-    >
-      {floating ? null : heading}
+    <View style={styles.container} testID="diet-screen">
+      <PageHeading accessibilityFocusKey={titleFocusKey} testID="diet-title">
+        {t('diet.title')}
+      </PageHeading>
       <DietDateHeader
         date={input.state.date}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}
@@ -187,14 +159,10 @@ export function DietHomeRoute({
           measureCurrent={canAct}
         />
       ) : null}
-      {exporting.preparing ? <DietExportProgress /> : null}
+      <DietProgress adding={busy} exporting={exporting.preparing} />
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
-        <DietUndoBar
-          mealId={pendingUndo}
-          onUndo={onUndo}
-          registerNavigationAction={!sidebar.hasDock}
-        />
+        <DietUndoBar mealId={pendingUndo} onUndo={onUndo} />
       ) : null}
       {day.status !== 'ready' || meals.length === 0 ? (
         <DietHomeDayFallback

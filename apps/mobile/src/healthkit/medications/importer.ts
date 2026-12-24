@@ -7,6 +7,7 @@ import {
   MEDICATION_DEFINITION_LIMIT,
 } from './syncTypes';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
+import { healthImportLease } from '../healthImportRetirement';
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 
 export type { MedicationSyncOptions, MedicationSyncResult } from './syncTypes';
@@ -44,6 +45,7 @@ async function importMedications(
       options.now,
     );
   }
+  const requireUncleared = healthImportLease();
   const checkpoint = await options.repository.getSyncCheckpoint(
     DOSE_EVENT_CHECKPOINT_KEY,
   );
@@ -85,6 +87,7 @@ async function importMedications(
     doseEvents.status === 'completed',
     options.measureCommit,
     markCommitted,
+    requireUncleared,
   );
   return { definitions, doseEvents };
 }

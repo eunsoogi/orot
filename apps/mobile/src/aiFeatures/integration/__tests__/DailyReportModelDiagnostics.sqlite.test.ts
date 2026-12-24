@@ -12,13 +12,13 @@ import {
 const install = mockNativeModulePerTest('OrotProviderDiagnostics');
 const cases = [
   ['selection-started', 'completed', false, false],
-  ['provider_error-started', 'completed', false, false],
-  ['provider_error-completed', 'completed', true, false],
+  ['provider_wait-started', 'completed', false, false],
+  ['provider_wait-completed', 'completed', true, false],
   ['validation-completed', 'completed', false, false],
-  ['provider_error-failed', 'provider_refused', false, false],
-  ['provider_error-failed', 'provider_refused', false, true],
+  ['workflow-safety_refusal', 'provider_refused', false, false],
+  ['workflow-safety_refusal', 'provider_refused', false, true],
   ['all-model-stages', 'provider_refused', true, false],
-  ['provider_error-provider_unavailable', 'provider_unavailable', false, false],
+  ['workflow-provider_unavailable', 'provider_unavailable', false, false],
   ['workflow-consent_required', 'consent_required', true, false],
 ] as const;
 
@@ -69,7 +69,9 @@ test.each(cases)(
               (broken !== 'validation-completed' ||
                 injectedFaults.length === 0)) ||
             (broken === 'all-model-stages' &&
-              ['selection', 'provider_error', 'validation'].includes(stage))
+              ['selection', 'provider_wait', 'validation', 'workflow'].includes(
+                stage,
+              ))
           ) {
             injectedFaults.push(receipt);
             throw new Error('Synthetic unavailable diagnostics observer.');
@@ -82,7 +84,7 @@ test.each(cases)(
       });
       const result = await service(reportRequest());
       expect(injectedFaults.length).toBeGreaterThan(0);
-      if (broken === 'provider_error-failed')
+      if (broken === 'workflow-safety_refusal')
         expect(injectedFaults).toEqual([broken]);
       expect(authorize).toHaveBeenCalledTimes(remoteProcessing ? 1 : 0);
       expect(generate).toHaveBeenCalledTimes(denied || streaming ? 0 : 1);

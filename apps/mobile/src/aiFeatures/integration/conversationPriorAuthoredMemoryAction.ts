@@ -109,7 +109,7 @@ export function conversationPriorAuthoredMemoryAction(input: {
         if (
           !(await guard.recheck()) ||
           !current() ||
-          !(await confirm(selected.question, signal)) ||
+          !(await guard.ask(() => confirm(selected.question, signal))) ||
           !current() ||
           !(await guard.recheck()) ||
           !current()

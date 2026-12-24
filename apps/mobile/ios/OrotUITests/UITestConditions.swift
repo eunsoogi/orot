@@ -15,7 +15,8 @@ enum UITestConditions {
     static func wait(for conditions: [XCTNSPredicateExpectation], cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) -> XCTWaiter.Result {
         precondition(!conditions.isEmpty && conditions.allSatisfy { !$0.isInverted })
         var pending = conditions
-        while !cancelled() {
+        let deadline = waitLimit.map { ContinuousClock.now.advanced(by: $0) }
+        while !cancelled(), deadline.map({ $0 > .now }) ?? true {
             pending.removeAll { condition in
                 condition.predicate.evaluate(with: condition.object) && (condition.handler?() ?? true)
             }
@@ -28,6 +29,9 @@ enum UITestConditions {
         }
         return .interrupted
     }
+
+    /// A case sets this so each wait, also inside shared helpers, ends as a failure; nil leaves the condition as the only end.
+    static var waitLimit: Duration?
 
     static func exists(_ element: XCUIElement, cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }) -> Bool {
         let condition = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in element.exists }, object: nil)
@@ -88,11 +92,7 @@ enum UITestConditions {
             },
             object: nil,
         )
-        XCTAssertEqual(
-            UITestConditions.wait(for: [boundsChanged]),
-            .completed,
-            "Appointments must observe the device's updated UIKit bounds.",
-        )
+        XCTAssertEqual(wait(for: [boundsChanged]), .completed, "Appointments must observe the device's updated UIKit bounds.")
     }
 
     /// Requests real scene geometry and requires a correlated callback before checking AX reflow.

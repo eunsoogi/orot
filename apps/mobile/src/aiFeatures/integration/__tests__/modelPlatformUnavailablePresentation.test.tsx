@@ -8,7 +8,13 @@ import type { ProviderSelectionOption } from '../../../providers/selection/types
 
 afterEach(() => jest.restoreAllMocks());
 
-it.each(['disabled', 'modelNotReady', 'unsupportedLanguage'] as const)(
+// 'available' without a window size is refused with its own reason.
+it.each([
+  'disabled',
+  'modelNotReady',
+  'unsupportedLanguage',
+  'available',
+] as const)(
   'preserves the exact saved local name and native %s reason without granting readiness',
   async reason => {
     const option = createAppleSelectionOption(reason);

@@ -139,6 +139,9 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
+  // Resume only a mounted detail read whose current admission failed, once the live owner returns.
+  // Keep a settled body or still-pending read unchanged; do not renew retired actions.
+  'src/memory/useRetryUnsettledMemoryRead.ts': 'phase',
   // Retire only a queued scroll frame. On return, check the retained page and focus again.
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
@@ -150,6 +153,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
+  'src/ragConversation/conversationOpenDecision.ts': 'execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',

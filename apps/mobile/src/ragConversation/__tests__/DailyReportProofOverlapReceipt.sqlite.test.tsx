@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../../aiFeatures/integration/dailyReportService';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
+import { dailyTestConsent } from '../../aiFeatures/integration/testSupport/dailyTestConsent';
 import { calendarFixture } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
 import {
   prepareReportDatabase,
@@ -59,11 +60,13 @@ test.each([
         return transaction(operation);
       });
     const query = calendar.bridge.listEventsInRange.bind(calendar.bridge);
-    let nativeRead = 0;
+    let authorizationCompleted = false;
+    let calendarProofHeld = false;
     jest
       .spyOn(calendar.bridge, 'listEventsInRange')
       .mockImplementation(async (...args) => {
-        if (++nativeRead === 2) {
+        if (authorizationCompleted && !calendarProofHeld) {
+          calendarProofHeld = true;
           calendarEntered();
           await heldCalendar.wait;
         }
@@ -73,12 +76,13 @@ test.each([
       database: f.database,
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'synthetic-receipt-run',
-      consent: {
-        authorize: async () => {
-          nextTransactionIsReproof = true;
-          return 'authorized';
-        },
-      },
+      consent: dailyTestConsent(async () => {
+        // The shared graph also proves sources before asking consent. Hold the
+        // two independent reproofs of the exact authorized payload.
+        authorizationCompleted = true;
+        nextTransactionIsReproof = true;
+        return 'authorized';
+      }),
       resolveSelected: async () => selectedReportProvider(activeProvider, true),
       calendarReader: calendar.read,
     });

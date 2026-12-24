@@ -1,5 +1,6 @@
 import {
   providerFailure,
+  replyTextProgress,
   type LanguageModelExecutionOptions,
   type LanguageModelStreamEvent,
   type LookupAnswerWatchdog,
@@ -58,7 +59,7 @@ export type WatchedStreamOpener = (
   onProgress: NonNullable<LanguageModelExecutionOptions['onProgress']>,
 ) => AsyncIterable<StreamResult>;
 
-/** Stops one reply after a completed lookup when no progress arrives in time.
+/** Stops one lookup answer or report reply when no progress arrives in time.
  * The adapter cancels its request on the call signal. A pending `next()` of an
  * unresponsive producer may never settle, so this never waits for it: a late
  * event is not read, and the caller gets only the closed `response_stalled`. */
@@ -80,7 +81,7 @@ export async function* watchLookupAnswerStream(
     progressed = true;
     clock.arm(limits.progressGapMs);
   };
-  let snapshot = '';
+  const text = replyTextProgress();
   clock.arm(limits.firstProgressMs);
   if (signal?.aborted) stop();
   else signal?.addEventListener('abort', stop, { once: true });
@@ -107,12 +108,10 @@ export async function* watchLookupAnswerStream(
       const result = next.value;
       if (!result.ok || result.value.type === 'completed') finished = true;
       else if (result.value.type === 'tool_call') progress();
-      else if (result.value.type === 'text_delta' && result.value.text) progress();
-      else if (result.value.type === 'text_snapshot') {
-        // Identical or empty snapshots are not new output.
-        if (result.value.text && result.value.text !== snapshot) progress();
-        snapshot = result.value.text;
-      }
+      // Unchanged text, or one block repeated over and over, is not new output.
+      else if (result.value.type === 'text_delta') {
+        if (text.delta(result.value.text)) progress();
+      } else if (text.snapshot(result.value.text)) progress();
       yield result;
       if (finished) return;
     }

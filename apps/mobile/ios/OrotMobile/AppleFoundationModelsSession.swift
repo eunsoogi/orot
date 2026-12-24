@@ -190,7 +190,7 @@ import Foundation
             }
             #if !(OROT_TESTS && targetEnvironment(simulator))
                 if usesNativeTools(request) {
-                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId) { generation in
+                    return try await AppleNativeToolRegistry.shared.run(request, requestId: requestId, protectionEpoch: { OrotAppleProtectionEpoch() }) { generation in
                         try await AppleNativeToolSession.respond(request, generation: generation, snapshot: snapshot)
                     }
                 }

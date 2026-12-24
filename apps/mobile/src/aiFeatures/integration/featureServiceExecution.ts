@@ -93,9 +93,7 @@ export function toolsFor(
       },
     }),
     // Conversation only, and last so existing tool positions stay stable:
-    // imported documents are reachable without guessing their words. The
-    // Disease Possibility screen and Health Record Summary keep their own
-    // document paths.
+    // imported documents are reachable without guessing their words.
     ...(feature === 'rag'
       ? [createConversationDocumentTool(data, registry)]
       : []),
@@ -114,7 +112,6 @@ export function executionOptions(input: {
   > & {
     readonly usesPublicWeb?: boolean;
   };
-  readonly medicalExplanation?: boolean;
   readonly consentPurpose:
     'symptom_summary' | 'disease_hypotheses' | 'record_conversation';
   /** A period-bound feature limits every tool read to this range. */

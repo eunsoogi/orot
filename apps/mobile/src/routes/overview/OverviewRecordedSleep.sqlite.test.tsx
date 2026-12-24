@@ -152,7 +152,9 @@ test('a provider cannot replace an observed average with a comparison, a differe
         }),
       );
       await other();
-      expect(await screen.findByText(t('healthPatterns.failed'))).toBeVisible();
+      expect(
+        await screen.findByText(t('ragConversation.failureValidation')),
+      ).toBeVisible();
       expect(screen.queryByTestId('health-pattern-result')).toBeNull();
     }
     expect(f.generate).toHaveBeenCalledTimes(3);

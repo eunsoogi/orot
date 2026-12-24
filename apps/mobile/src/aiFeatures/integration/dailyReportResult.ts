@@ -2,7 +2,10 @@ import type { DailyReportContext } from '@orot/domain';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
-import type { selectCurrentDailyReportFacts } from './dailyReportCurrentSelection';
+import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
+import type { prepareDailyReportFacts } from './dailyReportPreparedFacts';
+import type { createDailyReportSnapshotRefresh } from './dailyReportSnapshotRefresh';
+import type { ReportModelAnalysis } from './dailyReportModelAnalysis';
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
 import { reportModelClaims } from './dailyReportModelAnalysis';
 import {
@@ -12,10 +15,19 @@ import {
   type DailyReportSupplement,
 } from './dailyReportSupplement';
 
-export type DailyReportSelectedFacts = Extract<
-  Awaited<ReturnType<typeof selectCurrentDailyReportFacts>>,
-  { status: 'selected' }
->;
+export type DailyReportSelectedFacts = {
+  status: 'selected';
+  selection: {
+    status: 'selected';
+    indexes: number[];
+    analysis: ReportModelAnalysis[];
+  };
+  snapshot: DailyReportSnapshotResult;
+  prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
+  refresh?: ReturnType<typeof createDailyReportSnapshotRefresh>;
+  proven: DailyReportSnapshotResult;
+  currentOwner(): boolean;
+};
 
 /** Keep the dispatched records and coverage. Only the generation and revision
  * come from the local snapshot confirmed for this publication. */

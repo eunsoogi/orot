@@ -7,13 +7,13 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
     private let canvas = MedicalDocumentViewerPage(frame: .zero)
     private let scroll = UIScrollView()
     private let actionChrome = MedicalDocumentViewerActionChrome(frame: .zero)
-    private var updatingActionChrome = false
+    private var placement: MedicalDocumentViewerPlacement?
     private var page = 1
     private var previousOffsets: [Int] = []
     private var offset = 0
     private var nextOffset: Int?
-    private var previousButton: UIBarButtonItem?
-    private var nextButton: UIBarButtonItem?
+    private var hasPrevious = false
+    private var hasNext = false
 
     private var firstAppearance: ((MedicalDocumentLocalFileController) -> Void)?
     var closed: (() -> Void)?
@@ -32,15 +32,14 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         view.accessibilityViewIsModal = true
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            barButtonSystemItem: .close, target: self, action: #selector(close),
-        )
-        navigationItem.rightBarButtonItem?.accessibilityIdentifier = MedicalDocumentViewerActionChrome.Action.close.identifier
+        // The buttons float over the document; no bar takes room for them.
+        navigationController?.setNavigationBarHidden(true, animated: false)
         canvas.accessibilityIdentifier = "medical-document-original-content"
         scroll.accessibilityIdentifier = "medical-document-original-viewport"
-        navigationController?.navigationBar.accessibilityIdentifier = "medical-document-original-toolbar"
+        // The placement states every inset; UIKit must not add the safe area again.
+        scroll.contentInsetAdjustmentBehavior = .never
         actionChrome.activate = { [weak self] action in
-            guard let self, ownsActionChrome else { return }
+            guard let self, !actionChrome.isOnRail || ownsActionChrome else { return }
             switch action {
             case .close: close()
             case .previous: previousPage()
@@ -72,11 +71,6 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         canvas.canPrepare = canPrepare
         canvas.admitPaint = admitPaint
         canvas.keepPaint = keepPaint
-        previousButton = pageButton("chevron.left", label: "이전 페이지", action: #selector(previousPage))
-        nextButton = pageButton("chevron.right", label: "다음 페이지", action: #selector(nextPage))
-        previousButton?.accessibilityIdentifier = MedicalDocumentViewerActionChrome.Action.previous.identifier
-        nextButton?.accessibilityIdentifier = MedicalDocumentViewerActionChrome.Action.next.identifier
-        navigationItem.leftBarButtonItems = [previousButton, nextButton].compactMap(\.self)
         scroll.minimumZoomScale = 1
         scroll.maximumZoomScale = pdf == nil ? 1 : 4
         scroll.delegate = self
@@ -89,39 +83,21 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // UIKit may reenter layout while changing its navigation bar.
-        guard !updatingActionChrome else { return }
-        updatingActionChrome = true
-        let frame = viewerFrame()
-        updatingActionChrome = false
-        guard scroll.frame != frame else { return }
-        scroll.frame = frame
-        layoutPage()
-    }
-
-    private func viewerFrame() -> CGRect {
         actionChrome.frame = view.bounds
-        if ownsActionChrome, let navigationController {
-            _ = actionChrome.reconcile(safe: view.safeAreaLayoutGuide.layoutFrame)
-            if let receipt = actionChrome.receipt {
-                // The fallback is removed only after a live target has been laid out.
-                if !navigationController.isNavigationBarHidden {
-                    navigationController.setNavigationBarHidden(true, animated: false)
-                }
-                actionChrome.frame = view.bounds
-                let frame = actionChrome.reconcile(safe: view.safeAreaLayoutGuide.layoutFrame)
-                if actionChrome.receipt == receipt {
-                    return frame
-                }
-                // A failed post-transition proof must not leave an unreachable close or oscillate.
-                actionChrome.reject(receipt)
-            }
+        let next = actionChrome.reconcile(safe: view.safeAreaLayoutGuide.layoutFrame, admitsRail: ownsActionChrome)
+        guard placement != next else { return }
+        let old = placement
+        placement = next
+        let start = CGPoint(x: -next.insets.left, y: -next.insets.top)
+        let atStart = old.map { scroll.contentOffset.y <= -$0.insets.top + 0.5 } ?? true
+        scroll.frame = next.frame
+        scroll.contentInset = next.insets
+        scroll.verticalScrollIndicatorInsets = next.insets
+        layoutPage()
+        // The first line is clear of the buttons until the reader scrolls it under them.
+        if atStart {
+            scroll.contentOffset = start
         }
-        actionChrome.retirePresentation()
-        if let navigationController, navigationController.isNavigationBarHidden {
-            navigationController.setNavigationBarHidden(false, animated: false)
-        }
-        return view.bounds.inset(by: view.safeAreaInsets)
     }
 
     private var ownsActionChrome: Bool {
@@ -195,17 +171,16 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
         if let pdf {
             canvas.page = pdf.page(at: page)
             canvas.pageLabel = "페이지 \(page) / \(pdf.numberOfPages)"
-            previousButton?.isEnabled = page > 1
-            nextButton?.isEnabled = page < pdf.numberOfPages
-            navigationItem.title = "\(page) / \(pdf.numberOfPages)"
+            hasPrevious = page > 1
+            hasNext = page < pdf.numberOfPages
         } else if let text {
             nextOffset = nil
-            nextButton?.isEnabled = false
-            previousButton?.isEnabled = !previousOffsets.isEmpty
+            hasNext = false
+            hasPrevious = !previousOffsets.isEmpty
             canvas.text = (text, offset, { [weak self] consumed in
                 guard let self, consumed > offset else { return }
                 nextOffset = consumed < text.length ? consumed : nil
-                nextButton?.isEnabled = nextOffset != nil
+                hasNext = nextOffset != nil
                 syncViewerActions()
             })
         }
@@ -216,26 +191,26 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
 
     private func syncViewerActions() {
         actionChrome.setPageControls(.init(
-            previous: previousButton?.isEnabled == true,
-            next: nextButton?.isEnabled == true,
-            counter: navigationItem.title,
+            previous: hasPrevious, next: hasNext, counter: pdf.map { "\(page) / \($0.numberOfPages)" },
         ))
     }
 
     private func layoutPage() {
-        guard scroll.bounds.width > 0, scroll.bounds.height > 0 else { return }
+        guard let placement, placement.page.width > 0, placement.page.height > 0 else { return }
         let size = canvas.page.flatMap {
-            MedicalDocumentFileRaster.fittedPage($0, maximum: scroll.bounds.width)
-        } ?? scroll.bounds.size
+            MedicalDocumentFileRaster.fittedPage($0, maximum: placement.page.width)
+        } ?? placement.page
         scroll.setZoomScale(1, animated: false)
         canvas.frame = CGRect(origin: .zero, size: size)
         scroll.contentSize = size
+        if let title = placement.title {
+            let counter = actionChrome.counter
+            if counter.superview !== scroll {
+                scroll.addSubview(counter)
+            }
+            // The document starts at the insets, so its title lies above it.
+            counter.frame = title.offsetBy(dx: -placement.insets.left, dy: -placement.insets.top)
+        }
         canvas.setNeedsDisplay()
-    }
-
-    private func pageButton(_ image: String, label: String, action: Selector) -> UIBarButtonItem {
-        let button = UIBarButtonItem(image: UIImage(systemName: image), style: .plain, target: self, action: action)
-        button.accessibilityLabel = label
-        return button
     }
 }

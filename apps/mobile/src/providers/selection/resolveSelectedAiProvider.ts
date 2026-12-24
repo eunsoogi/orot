@@ -20,6 +20,7 @@ import {
   createAppleSelectionOption,
   createChatGPTSelectionOptions,
   loadAppleSelectionOption,
+  loadSizedAppleOption,
 } from './options';
 import type { ProviderSelection } from './types';
 import { nativeChatGPTSelectionServices } from './chatGPTServices';
@@ -166,11 +167,16 @@ export async function resolveSelectedAiProvider(
   const accountId = selectedChatGPTAccountId(selection);
   if (!accountId) {
     try {
-      const ready = readySelection(
-        selection,
-        [await (options.loadAppleOption ?? loadAppleSelectionOption)()],
-        Boolean(display),
-      );
+      const load = options.loadAppleOption ?? loadAppleSelectionOption;
+      const mayBePending = Boolean(display) || options.allowPendingContext;
+      const option = await (mayBePending ? load() : loadSizedAppleOption(load));
+      const ready = readySelection(selection, [option], Boolean(display));
+      if (
+        ready.status === 'ready' &&
+        !mayBePending &&
+        option.nativeContextProbePending
+      )
+        return { status: 'unavailable', reason: 'apple-model-not-ready' };
       // This witness is tied to the selection read above and never reissues after a change.
       if (
         ready.status === 'ready' &&

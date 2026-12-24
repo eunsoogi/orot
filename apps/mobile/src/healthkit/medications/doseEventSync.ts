@@ -12,6 +12,7 @@ import {
   type MedicationRepository,
   type MedicationSyncResult,
 } from './syncTypes';
+import { healthImportLease } from '../healthImportRetirement';
 import { mapDoseEvent } from './doseEventMapper';
 import { doseEventId, preserveIngestedAt } from './syncIdentity';
 import {
@@ -47,6 +48,7 @@ export async function syncDoseEventChanges(
   const recovery =
     !replay && isCompositeDoseCursor(cursor) ? doseRecovery?.fence : undefined;
   let recovering = false;
+  const requireUncleared = healthImportLease();
 
   const checkRecovery = async () => {
     if (!recovery) throw new Error('Medication recovery owner is missing.');
@@ -116,6 +118,7 @@ export async function syncDoseEventChanges(
       (!replay || checkpoint === null) && !recovering,
       measureCommit,
       markUpsertsCommitted,
+      requireUncleared,
       recovering ? recovery : undefined,
     );
     upserted += changes.upserted;
@@ -142,6 +145,7 @@ async function applyDoseEventPage(
   allowBatchInsert: boolean,
   measureCommit?: MeasureHealthSyncOperation,
   markUpsertsCommitted?: (pending: boolean) => void,
+  requireUncleared?: () => void,
   recovery?: MedicationDoseRecoveryAttempt['fence'],
 ): Promise<{ upserted: number; deleted: number; cursorAdvanced: boolean }> {
   const ingestedAt = now();
@@ -169,21 +173,12 @@ async function applyDoseEventPage(
   let upserted = 0;
   let deleted = 0;
   recovery?.requireCurrent();
-  if (
-    candidates.length === 0 &&
-    deletedIds.size === 0 &&
-    !cursorAdvanced &&
-    !recovery
-  ) {
+  const empty = candidates.length === 0 && deletedIds.size === 0;
+  if (empty && !cursorAdvanced && !recovery) {
     return { upserted, deleted, cursorAdvanced: false };
   }
 
-  if (
-    !replay &&
-    candidates.length === 0 &&
-    deletedIds.size === 0 &&
-    cursorAdvanced
-  ) {
+  if (!replay && empty && cursorAdvanced) {
     const advance = tryAdvanceSpecialEmptyObservationAnchor(
       repository,
       'medications',
@@ -239,6 +234,7 @@ async function applyDoseEventPage(
       () => {
         covered = true;
       },
+      requireUncleared,
     ),
   );
   if (covered) markUpsertsCommitted?.(false);
