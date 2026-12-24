@@ -1,12 +1,12 @@
 import {
   providerFailure,
+  readTerminalGenerationLimit,
   type LanguageModelProvider,
   type LanguageModelRequest,
   type LanguageModelStreamEvent,
   type ProviderResult,
 } from '@orot/model-runtime';
 import { bindPossibilityCompletion } from './apiKey/responseSchemaCheck';
-import { readTerminalGenerationLimit } from './trustedTerminalGenerationLimit';
 import { bindDailyReportTaskTerminalSelection } from './dailyReportTerminalSelection';
 
 type ContextLimitCode = 'context_limit' | 'report_context_limit';

@@ -34,8 +34,9 @@ export function validateRequest(request: LanguageModelRequest): ProviderError | 
     : undefined;
 }
 
-export function analysisArguments(options: AppleGenerationOptions): [] | [number] {
+export function analysisArguments(options: AppleGenerationOptions): [number?, 'repeat'?] {
   const window = options.analysisContextWindow;
+  if (options.repeated) return [window, 'repeat'];
   return window === undefined ? [] : [window];
 }
 

@@ -141,6 +141,21 @@ test.each([true, false])(
   },
 );
 
+test.each([true, false])(
+  'authorization resume remembers the one extra reply request (used = %s)',
+  async (used) => {
+    const { journal } = operationJournalFixture();
+    const { context, state } = fixture();
+    const options = { ...context.options, operationJournal: journal };
+    const paused = { ...context, options, ...(used && { extraReplyRequestUsed: true }) };
+    expect(await preparePrivateOperationContext(paused, state, 'read')).toBe(true);
+    const resumed = Object.assign(fixture().context, { options });
+    const waiting = { ...state, awaitingAuthorization: 'read' };
+    expect(await preparePrivateOperationContext(resumed, waiting, 'read')).toBe(true);
+    expect(resumed.extraReplyRequestUsed).toBe(used || undefined);
+  },
+);
+
 test('protected authorization resume restores a checked read terminal without opening competing tools', async () => {
   const { journal, records } = operationJournalFixture();
   const { context, state } = fixture();

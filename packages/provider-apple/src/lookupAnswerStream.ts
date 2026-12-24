@@ -8,6 +8,8 @@ import { abortError } from './helpers';
 export async function* lookupAnswerStream(
   source: AsyncIterable<AppleNativeStreamPacket>,
   signal?: AppleCancellationSignal,
+  /** The runtime counts the text of a limited reply. It does not show it. */
+  limited = false,
 ): AsyncIterable<AppleNativeStreamPacket> {
   const iterator = source[Symbol.asyncIterator]();
   let stop!: () => void;
@@ -20,10 +22,8 @@ export async function* lookupAnswerStream(
       const result = await Promise.race([iterator.next(), stopped]);
       if (signal?.aborted || result === 'stopped') throw abortError();
       if (result.done) return;
-      if (result.value.type !== 'snapshot') {
-        yield result.value;
-        return;
-      }
+      if (limited || result.value.type !== 'snapshot') yield result.value;
+      if (result.value.type !== 'snapshot') return;
     }
     throw abortError();
   } finally {

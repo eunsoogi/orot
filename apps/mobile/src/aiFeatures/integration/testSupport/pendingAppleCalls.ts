@@ -17,8 +17,11 @@ export function pendingAppleCalls(privateCloud: boolean) {
       for (const [callId, call] of held)
         if (call.requestId === requestId) held.delete(callId);
     },
-    begin(request: LanguageModelRequest, requestId: string) {
-      const result = request.messages.filter(m => m.role === 'tool').at(-1);
+    /** A repeated request keeps its messages but links no call to its result. */
+    begin(request: LanguageModelRequest, requestId: string, repeat = false) {
+      const result = repeat
+        ? undefined
+        : request.messages.filter(m => m.role === 'tool').at(-1);
       const previous = result && held.get(result.toolCallId);
       if (result && !previous)
         throw new Error('No pending native callback matches this result.');

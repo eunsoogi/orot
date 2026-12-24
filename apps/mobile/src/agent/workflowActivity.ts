@@ -46,6 +46,6 @@ export function applyWorkflowStreamEvent(
     event.type === 'layout_skeleton'
   )
     return current;
-  if (event.type === 'started') return '';
+  if (event.type === 'started') return event.keepsDraft ? current : '';
   return event.type === 'text_delta' ? current + event.text : event.text;
 }

@@ -1,3 +1,4 @@
+import type { AppleRequestSession } from '@orot/provider-apple';
 import { isRecapTransformation } from './recapRequest';
 import type {
   LanguageModelInputPart,
@@ -46,7 +47,7 @@ export function serializeAppleRecapRequest(
 export function serializeAppleRequest(
   request: LanguageModelRequest,
   analysisContextWindow?: number,
-  lookupSession?: 'fresh',
+  session?: AppleRequestSession,
 ): AppleNativeRequest {
   const sourcedByApplication =
     request.responseFormat?.sourceAttribution === 'application' &&
@@ -130,6 +131,7 @@ export function serializeAppleRequest(
       ].join('\n'),
     );
   }
+  const linked = session === 'repeat' ? [] : request.messages;
   const format = request.responseFormat;
   const compactSchemaNames = createCompactSchemaNames();
   const mode =
@@ -144,7 +146,7 @@ export function serializeAppleRequest(
           : 'text';
   return {
     ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
-    ...(lookupSession === 'fresh' && { freshLookupSession: true as const }),
+    ...(session === 'fresh' && { freshLookupSession: true as const }),
     instructions: instructions.join('\n\n'),
     ...(nativeToolInstructions === undefined ? {} : { nativeToolInstructions }),
     prompt: conversation.join('\n'),
@@ -175,10 +177,12 @@ export function serializeAppleRequest(
         )
       : undefined,
     nativeToolChoice: request.toolChoice === 'required' ? 'required' : 'auto',
-    nativeToolCalls: request.messages.flatMap(message =>
+    // The prompt above already holds every tool result. These two fields only resume a
+    // native call that waits for its result, and a repeated request has none waiting.
+    nativeToolCalls: linked.flatMap(message =>
       message.role === 'assistant' ? (message.toolCalls ?? []) : [],
     ),
-    nativeToolResults: request.messages.flatMap(message =>
+    nativeToolResults: linked.flatMap(message =>
       message.role === 'tool'
         ? [{ toolCallId: message.toolCallId, result: message.result }]
         : [],
