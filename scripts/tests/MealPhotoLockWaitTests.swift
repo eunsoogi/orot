@@ -139,7 +139,7 @@ final class MealPhotoLockWaitTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         var album = Album()
         var hasLocked = false
-        // Locks once, at the first try of the chosen step.
+        /// Locks once, at the first try of the chosen step.
         func locksNow(_ step: Lock) -> Bool {
             guard step == locks, !hasLocked else { return false }
             hasLocked = true
