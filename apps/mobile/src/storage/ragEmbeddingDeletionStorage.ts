@@ -7,6 +7,7 @@ import {
 } from './agentMemorySymptomQuarantine';
 
 import { EMBEDDING_MODELS_TABLE } from './ragEmbeddingModel';
+import { withoutExistingPastHistory } from './ragPastHistoryIdentity';
 import {
   createEmbeddingSchemaIfAbsent,
   embeddingSchema,
@@ -161,9 +162,11 @@ export async function findRemovedRagEvidence(
     if (typeof row.source_record_id === 'string')
       removedSourceIds.add(row.source_record_id);
   }
-  for (const row of missingRecords.rows) {
-    if (typeof row.record_id === 'string') removedSourceIds.add(row.record_id);
-  }
+  const missingIds = missingRecords.rows.flatMap(row =>
+    typeof row.record_id === 'string' ? [row.record_id] : [],
+  );
+  for (const id of await withoutExistingPastHistory(executor, missingIds))
+    removedSourceIds.add(id);
   return {
     sourceRecordIds: [...removedSourceIds],
     chunkIds: removedChunks.rows.flatMap(row =>
