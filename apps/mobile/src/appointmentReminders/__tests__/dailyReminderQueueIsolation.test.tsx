@@ -34,10 +34,11 @@ test.each(['dismissal locked', 'read locked', 'unlocked'] as const)(
   'daily cleanup %s neither loops appointment guards nor loses pending conversation',
   async mode => {
     jest.clearAllMocks();
-    const entry = parseDailyReminderEntry(
-      { kind: 'daily_report', deliveryTimestamp: '1700000000' },
-      'Asia/Seoul',
-    )!;
+    // A reminder of today stays on the root, whose guard this test watches.
+    const entry = parseDailyReminderEntry({
+      kind: 'daily_report',
+      deliveryTimestamp: String(Date.now() / 1000),
+    })!;
     let saved = { entry, active: true };
     jest
       .mocked(dailyReminderIntentStore.read)
