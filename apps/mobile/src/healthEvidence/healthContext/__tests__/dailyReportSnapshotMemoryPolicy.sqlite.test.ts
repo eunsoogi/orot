@@ -171,7 +171,7 @@ test('the prepared snapshot still drives a real Apple provider adapter and saves
     await initializeMemoryOnlyTempStore(f.database);
     const bridge = new FakeNativeBridge();
     bridge.generated = {
-      text: '{"indexes":[0]}',
+      text: '{"type":"result","value":{"indexes":[0]}}',
       toolCalls: [],
       finishReason: 'complete',
     };

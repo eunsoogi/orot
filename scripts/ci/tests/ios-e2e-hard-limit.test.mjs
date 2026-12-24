@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
 import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
+import { iosTestImpactForPath } from '../ios-test-impact.mjs';
 import { workflow } from './fixtures/ios-workflow.mjs';
 
 // Inspect executable leaves, including producer and nested cohort jobs: a wrapper has no timeout of its own.
@@ -37,7 +38,7 @@ test('the hosted execution plan never advertises a test allowance above 20 minut
 });
 
 for (const [suite, count] of [
-  ['navigation', 4],
+  ['navigation', 5],
   ['recordings', 3],
   ['calendar', 2],
 ]) {
@@ -80,6 +81,21 @@ test('large-text navigation has an independent hard-limited job', () => {
       .cohort,
     'navigation-accessibility',
   );
+});
+
+test('route timing runs alone and its own source selects only that job', () => {
+  const cohort = 'navigation-responsiveness';
+  assert.deepEqual(
+    iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
+    [
+      'OrotUITests/ForegroundResponsivenessUITests/testRoutesReachSavedContentWithAndWithoutSyntheticWrites',
+    ],
+  );
+  const path = 'apps/mobile/ios/OrotUITests/ForegroundResponsivenessUITests.swift';
+  assert.deepEqual(iosTestImpactForPath(path).cohorts, [cohort]);
+  const job = workflow('.github/workflows/ios-navigation-tests.yml').jobs.responsiveness;
+  assert.equal(job.if, "${{ contains(fromJSON(inputs.cohorts), '" + cohort + "') }}");
+  assert.equal(job['timeout-minutes'], 20);
 });
 
 // Whole original journeys keep their own setup/reset/cleanup; only independent methods change VM ownership.

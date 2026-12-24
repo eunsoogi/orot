@@ -39,6 +39,7 @@ import { setupSettingsConsentGrants } from './settingsConsentCommitReceipt';
 import { voicePairSelectionSchema } from './settingsVoicePairSelection';
 import { setupSummaryWindowLinks } from './summaryWindowLink';
 import { setupUserStatementMemoryGuards } from './userStatementMemoryGuards';
+import { setupRetiredMemoryRecovery } from './retiredMemoryRecovery';
 import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
 
 /** Schema whose owners would otherwise create it with their first write.
@@ -47,7 +48,8 @@ import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
  * moves, so a first write must not be what creates a table. Each owner keeps
  * its own idempotent setup for databases opened without this startup; add a
  * new owner's setup here as well. This installs definitions only: no record,
- * request, consent or resume row is read or written.
+ * request, consent or resume row is read or written. The one exception is the
+ * first installation of setupRetiredMemoryRecovery: it marks requests to empty.
  *
  * Run it last in the startup schema transaction. Several triggers are only
  * installed on tables that already exist, and later entries watch tables of
@@ -98,6 +100,7 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     installConversationColdResume,
     setupConversationActionRecovery,
     setupConversationActionRecoveryClaims,
+    setupRetiredMemoryRecovery,
   ])
     await setup(tx);
   await tx.execute(voicePairSelectionSchema);

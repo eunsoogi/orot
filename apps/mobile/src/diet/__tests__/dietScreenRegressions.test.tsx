@@ -9,7 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
 import { MealDetailRoute } from '../MealDetailRoute';
@@ -38,7 +38,7 @@ function screenFor(route: 'home' | 'detail') {
   return render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
       {route === 'home' ? (
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       ) : (
         <MealDetailRoute actions={fixture.actions} />
       )}
@@ -140,3 +140,27 @@ test.each([6, 30, 100])(
     expect(screen.getByTestId('diet-meal-add-photo')).toBeVisible();
   },
 );
+
+test('a failed photo save keeps its error over the left-out notice', async () => {
+  const mealId = await saveMeal('4', '5', '6', '7');
+  fixture.session.update({ openMealId: mealId });
+  await screenFor('detail');
+  await screen.findByTestId('diet-meal-photos');
+  // Another write adds the same photo to the meal while the picker is open.
+  jest.spyOn(fixture.native, 'pickPhotos').mockImplementationOnce(async () => {
+    const concurrent = preparedPhoto('8', '2026-12-07T03:04:00.000Z');
+    fixture.store(concurrent.id);
+    await fixture.repository.addPhotos(mealId, [concurrent]);
+    const picked = storedResult('8', '2026-12-07T12:20:00');
+    fixture.store(picked.id);
+    return [picked, { status: 'failed', reason: 'too_large' }];
+  });
+  await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
+  expect(await screen.findByText('이미 등록한 사진이에요')).toBeVisible();
+  expect(
+    screen.queryByText('20MB가 넘는 사진은 등록할 수 없어요.', {
+      exact: false,
+    }),
+  ).toBeNull();
+  expect((await fixture.repository.readMeal(mealId))!.photos).toHaveLength(5);
+});

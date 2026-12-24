@@ -10,6 +10,8 @@ import {
   DAILY_NO_MATCH_REASON,
   dailyOutOfWindowResult,
   isHealthRequestInDailyWindow,
+  dailyRequestedHealthWindow,
+  dailyFactWindowRelation,
   projectDailyRead,
   queryMentionsOutOfWindowDate,
   type DailyRead,
@@ -30,21 +32,6 @@ function recordTopic(value: LocalHealthEvidenceRecord): HealthContextTopic {
       return 'activity';
   }
   return 'measurements';
-}
-
-function recordInSubWindow(
-  snapshot: DailyReportSnapshotResult,
-  members: readonly number[],
-  window?: { fromInclusive?: string; toExclusive?: string },
-): boolean {
-  if (!window?.fromInclusive || !window.toExclusive) return true;
-  const from = Date.parse(window.fromInclusive);
-  const to = Date.parse(window.toExclusive);
-  return members.some(position => {
-    const receipt = snapshot.sourceSnapshot.records[position];
-    const start = Date.parse(receipt?.occurrence.startInclusive ?? '');
-    return Number.isFinite(start) && start >= from && start < to;
-  });
 }
 
 const GENERAL_QUERY =
@@ -95,8 +82,8 @@ export interface DailyReadExecutionContext {
   readonly facts: readonly ReportModelFact[];
   readonly data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   readonly signal: AbortSignal;
-  /** Maps canonical prepared fact indexes to remote-safe indexes when remote. */
-  readonly remoteIndexMap?: ReadonlyMap<number, number>;
+  /** Maps canonical prepared fact indexes to the ordinals the model was shown. */
+  readonly ordinals: ReadonlyMap<number, number>;
 }
 
 /** Shared projection loop for window-bound same-day health and personal reads. */
@@ -113,9 +100,7 @@ async function collectProjectedDailyReads(
   const reads: DailyRead[] = [];
   for (const read of ctx.admitted.values()) {
     if (read.name !== toolName) continue;
-    const exposedIndex = ctx.remoteIndexMap
-      ? ctx.remoteIndexMap.get(read.index)
-      : read.index;
+    const exposedIndex = ctx.ordinals.get(read.index);
     if (
       exposedIndex === undefined ||
       ctx.facts[exposedIndex]?.role !== 'evidence'
@@ -158,14 +143,14 @@ export async function executeDailyScopedRead(
     const topics = new Set(
       (parsed.topics as readonly HealthContextTopic[] | undefined) ?? [],
     );
-    const window = parsed.window as
-      { fromInclusive?: string; toExclusive?: string } | undefined;
+    const window = dailyRequestedHealthWindow(ctx.day, parsed)?.effective;
     return collectProjectedDailyReads(
       ctx,
       appDataReads.health,
       (first, members) =>
         (!topics.size || topics.has(recordTopic(first))) &&
-        recordInSubWindow(ctx.fresh, members, window),
+        (!window ||
+          dailyFactWindowRelation(ctx.fresh, members, window).overlaps),
     );
   }
   const query = String(parsed.query ?? '');

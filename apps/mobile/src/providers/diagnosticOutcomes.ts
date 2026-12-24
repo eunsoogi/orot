@@ -51,6 +51,7 @@ export type Outcome =
   | 'unsupported_input'
   | 'task_json'
   | 'task_required_source'
+  | 'task_read_rejected'
   | 'task_required_lookup'
   | 'task_tool_protocol'
   | 'task_independent_citations'

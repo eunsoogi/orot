@@ -1,5 +1,6 @@
 import { possibilityConversationOnlyField } from './conversationReportPresentation';
 import { currentFileConversationAnswer } from './currentFileConversationTurn';
+import type { SavedFileTurn } from './conversationFileTurnRetention';
 import type { RagConversationOutcome } from './outcome';
 import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationSession } from './conversationSessionTypes';
@@ -23,7 +24,8 @@ export function conversationCompletedAnswer(input: {
     answerCreatedAt?: () => string | undefined;
   }>;
   retentionUnavailable?: boolean;
-  currentFile?: boolean;
+  /** Present for a file question, whether or not its answer was saved. */
+  currentFile?: { readonly saved: () => SavedFileTurn | undefined };
   dailyReport?: ConversationSession['dailyReport'];
   copy: { noEvidence: string; insufficient: string };
   outcome: Exclude<
@@ -44,6 +46,7 @@ export function conversationCompletedAnswer(input: {
         input.userMessageId,
         messageId,
         outcome,
+        input.currentFile.saved(),
       ),
     );
   if (

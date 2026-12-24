@@ -1,11 +1,10 @@
 import {
-  isOutputLengthLimited,
-  isNativeModelRateLimited,
-  isNativeModelSafetyRefusal,
+  type MultiAgentRunResult,
+  type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import {
   providerDiagnostic,
-  reportProviderException,
+  readProviderDiagnosticsBridge,
 } from '../../providers/diagnostics';
 import type { Outcome } from '../../providers/diagnosticTypes';
 import type { DailyReportFailureCode } from './dailyReportTypes';
@@ -24,6 +23,9 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
     case 'partial_stream':
     case 'timeout':
       return 'provider_unavailable';
+    // The no-progress limit ended a reply that no longer moved forward.
+    case 'provider_answer_stalled':
+      return 'timeout';
     case 'budget_exceeded':
       return 'budget_exceeded';
     case 'consent_required':
@@ -45,6 +47,7 @@ type DailyModelDiagnosticStage =
   | 'data'
   | 'persistence'
   | 'provider_error'
+  | 'provider_wait'
   | 'validation'
   | 'workflow'
   | 'preflight_context';
@@ -66,47 +69,6 @@ export function reportDailyWorkflowFailure(code: DailyReportFailureCode) {
   reportDailyModelDiagnostic('workflow', reportFailureOutcome(code));
 }
 
-/** Preserve trusted provider terminal failures without including their payloads. */
-export function reportDailyProviderFailure(error: unknown) {
-  if (isOutputLengthLimited(error)) {
-    reportDailyModelDiagnostic('provider_error', 'invalid_output');
-    return 'provider_output_length' as const;
-  }
-  if (isNativeModelSafetyRefusal(error)) {
-    reportDailyModelDiagnostic('provider_error', 'safety_refusal');
-    return 'provider_refused' as const;
-  }
-  if (isNativeModelRateLimited(error)) {
-    reportDailyModelDiagnostic('provider_error', 'rate_limited');
-    return 'provider_rate_limited' as const;
-  }
-  try {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      (error.code === 'unsupported_capability' ||
-        error.code === 'provider_unavailable')
-    ) {
-      reportDailyModelDiagnostic('provider_error', error.code);
-    } else reportProviderException('daily_report', error);
-  } catch {
-    // Classifying an unfamiliar error is optional, too. It cannot replace it.
-  }
-}
-
-/** Distinguish app admission, later app budget, and typed provider context.
- * Only fixed stage and outcome tokens reach the best-effort observer. */
-export function reportDailyBudgetFailure(
-  boundary: 'admission' | 'continuation' | 'provider_context',
-) {
-  reportDailyModelDiagnostic(
-    boundary === 'provider_context' ? 'provider_error' : 'preflight_context',
-    boundary === 'continuation' ? 'budget_exhausted' : 'budget_exceeded',
-  );
-  return { status: 'failed', code: 'budget_exceeded' } as const;
-}
-
 /** Internal metadata admission is distinct from actual provider failure. */
 export function reportDailyOutputUnavailable(
   errorCode: 'credential_unavailable' | 'provider_catalog_refresh_required',
@@ -119,4 +81,70 @@ export function reportDailyOutputUnavailable(
         ? 'provider_unavailable'
         : errorCode,
   } as const;
+}
+
+type NativeDenial = NonNullable<
+  MultiAgentWorkflowOptions['onNativeToolDenial']
+>;
+const dailyNativeDenialTokens = {
+  reply_shape: 'daily_native_tool_reply_shape',
+  ambiguous_calls: 'daily_native_tool_ambiguous_calls',
+  missing_identity: 'daily_native_tool_missing_identity',
+  not_available: 'daily_native_tool_not_available',
+  arguments_rejected: 'daily_native_tool_arguments_rejected',
+  source_denied: 'daily_native_tool_source_denied',
+  identity_reused: 'daily_native_tool_identity_reused',
+  message_invalid: 'daily_native_tool_message_invalid',
+} satisfies Record<Parameters<NativeDenial>[0], string>;
+export function dailyNativeToolDenialObserver(): NativeDenial | undefined {
+  const bridge = readProviderDiagnosticsBridge();
+  if (!bridge) return;
+  return outcome => {
+    if (Object.hasOwn(dailyNativeDenialTokens, outcome))
+      bridge.report(
+        'daily_report',
+        'validation',
+        dailyNativeDenialTokens[outcome],
+      );
+  };
+}
+
+export function dailyGraphFailure(
+  result: MultiAgentRunResult<unknown> | undefined,
+): DailyReportFailureCode {
+  if (!result) return 'cancelled';
+  switch (result.status) {
+    case 'cancelled':
+      return 'cancelled';
+    case 'consent_required':
+      return 'consent_required';
+    case 'budget_exceeded':
+      return 'budget_exceeded';
+    case 'stale_evidence':
+      return 'source_unconfirmed_after_dispatch';
+    case 'invalid_output':
+    case 'needs_clarification':
+      return 'malformed_output';
+    case 'unavailable': {
+      switch (result.providerErrorCode) {
+        case 'rate_limited':
+          return 'provider_rate_limited';
+        case 'safety_refusal':
+          return 'provider_refused';
+        case 'output_length_limit':
+          return 'provider_output_length';
+        case 'response_stalled':
+          return 'provider_answer_stalled';
+        case 'context_limit':
+        case 'report_context_limit':
+          return 'budget_exceeded';
+        default:
+          return result.partialStream
+            ? 'partial_stream'
+            : 'provider_unavailable';
+      }
+    }
+    default:
+      return 'provider_unavailable';
+  }
 }

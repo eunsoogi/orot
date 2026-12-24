@@ -13,7 +13,10 @@ root=pathlib.Path(sys.argv[1]);out=pathlib.Path(sys.argv[2]);ui=root/'apps/mobil
 appointments=(ui/'AppointmentsUITests.swift').read_text()
 navigation=(ui/'AiFeatureNavigationUITests.swift').read_text()
 appearance=(ui/'AppearanceUITestConditions.swift').read_text()
-envelope=appointments.split('let app = XCUIApplication()',1)[1].split('        try launch(app)',1)[0]
+# Take the case whose teardown touches only the app and the device, not the appearance fixture.
+case='    func testLargeTextKeepsAppointmentDetailsInOneReadableColumn() throws {'
+assert appointments.count(case)==1
+envelope=appointments.split(case,1)[1].split('let app = XCUIApplication()',1)[1].split('        try launch(app',1)[0]
 clock=re.findall(r'        let started = ContinuousClock.now\n',navigation)
 gate=re.findall(r'        XCTAssertLessThan\(started.duration\(to: .now\).*\n',navigation)
 assert len(clock)<=1 and len(gate)<=1
@@ -39,6 +42,7 @@ import Foundation
     }
     static var now: Instant { .init(time: Host.time) }
 }
+@MainActor final class XCUIDevice { enum Orientation { case portrait }; static let shared = XCUIDevice(); var orientation = Orientation.portrait }
 @MainActor final class App { func terminate() { Host.terminations += 1 } }
 @MainActor func XCTAssertLessThanOrEqual<T: Comparable>(_ value: T, _ limit: T) { if value > limit { Host.failures += 1 } }
 @MainActor func XCTAssertLessThan<T: Comparable>(_ value: T, _ limit: T, _ message: String) { if value >= limit { Host.failures += 1 } }
@@ -59,7 +63,7 @@ func appearance(elapsed: Double, receipt: Observation) -> Bool {
     let observationElapsed = elapsed
     let lastObservation: Observation? = receipt
     let session = "owned", command = "dark", applicationScheme = "dark", expectedOverride = 2
-    let previousObservation = Observation(session: session, status: "refreshed", command: "light", appliedCount: 1,
+    let previousObservation = Observation(session: session, status: "refreshed", strategy: nil, command: "light", appliedCount: 1,
         applicationScheme: "light", windowStyle: 1, overrideStyle: 1, originalOverrideStyle: 0)
     __PREDICATE__
 }
@@ -77,7 +81,7 @@ func appearance(elapsed: Double, receipt: Observation) -> Bool {
         }
         for invalid in ["none", "session", "status", "command", "count", "scheme", "window", "override", "original"] {
             let receipt = Observation(session: invalid == "session" ? "foreign" : "owned",
-                status: invalid == "status" ? "pending" : "refreshed", command: invalid == "command" ? "light" : "dark",
+                status: invalid == "status" ? "pending" : "refreshed", strategy: nil, command: invalid == "command" ? "light" : "dark",
                 appliedCount: invalid == "count" ? 1 : 2, applicationScheme: invalid == "scheme" ? "light" : "dark",
                 windowStyle: invalid == "window" ? 1 : 2, overrideStyle: invalid == "override" ? 1 : 2,
                 originalOverrideStyle: invalid == "original" ? 1 : 0)

@@ -6,6 +6,23 @@ import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 
 type ReadyModel = Extract<SelectedAiResolution, { status: 'ready' }>;
 
+/** The result of a Start whose model was not resolved, equal for every model.
+ * A selection replaced during this Start says nothing about the model that is
+ * selected now, so it keeps the general status. */
+export function unresolvedModelResult(
+  selected: Exclude<SelectedAiResolution, ReadyModel>,
+  selectionCurrent?: (() => boolean) | null,
+) {
+  if (selected.status === 'selection-required')
+    return { status: selected.status };
+  return {
+    status:
+      selectionCurrent?.() === false
+        ? ('unavailable' as const)
+        : ('model-unavailable' as const),
+  };
+}
+
 /** Bind the running review to the model selection that admitted it. Model
  * availability and selection invalidation never imply withdrawal of consent. */
 export function createEncounterStartAdmission(

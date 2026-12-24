@@ -1,3 +1,4 @@
+import { bindPreparedTemplateOpening } from './bindPreparedTemplateOpening';
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
 import { namesStoredOriginal } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
@@ -15,7 +16,6 @@ import { createConversationSessionOptions } from './conversationSessionOptions';
 import { openSummaryStorage } from './symptomSummaryPersistence';
 import { restoreHealthSummary } from './restoreHealthSummary';
 import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
-
 type DailyReportInput = Parameters<typeof createConversationDailyReport>[0];
 /** Wire typed conversation turns to their template owners. Health Record
  * Summary was removed: saved summaries are only restored for reading here,
@@ -135,8 +135,6 @@ export function createConversationSummaryIntegration(input: {
         consent: input.consent,
       });
       if (scopedMemory && typeof scopedMemory !== 'string') return scopedMemory;
-      // Ordinary discussion does not lend the last report bookmark authority.
-      // Its existing sender, intent, and current model stay unchanged.
       let observer =
         scopedMemory === 'ordinary' && originalObserver
           ? { ...originalObserver, reportBookmark: undefined }
@@ -162,8 +160,6 @@ export function createConversationSummaryIntegration(input: {
           select: input.selectText ?? input.selectedAi,
           consent: input.consent,
         });
-        // Only the already-started ordinary proposal can continue without
-        // foreground UI. New typed template actions retain foreground admission.
         const backgroundOrdinary =
           !admission.current() &&
           proposed?.intent === 'ordinary' &&
@@ -190,10 +186,16 @@ export function createConversationSummaryIntegration(input: {
           admission,
           Boolean(report),
         );
-        // A local proposal only returns an action. Without a template owner,
-        // keep the ordinary on-device turn's reviewed opening.
-        if (proposed?.spent && (target || !proposed.localActionOnly))
+        const withPreparedOpening =
+          !target && !backgroundOrdinary
+            ? bindPreparedTemplateOpening(observer, question, proposed)
+            : observer;
+        // An action-only local proposal keeps the usual reviewed opening.
+        const spentOpening =
+          proposed?.spent && (target || !proposed.localActionOnly);
+        if (spentOpening && withPreparedOpening === observer)
           observer = { ...observer, suppressContextualOpening: true };
+        else observer = withPreparedOpening;
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
           return admission.prepareVisit(
             question,

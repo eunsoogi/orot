@@ -48,6 +48,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly delivery?: import('./conversationMessageDelivery').ConversationMessageDelivery;
   readonly deliveryPending?: boolean;
   readonly localFilePrompt?: true;
+  /** The file a saved question was about, on both of its rows. Display only. */
+  readonly attachedFile?: import('./conversationAttachedFile').ConversationAttachedFile;
   /** Render-only quick-choice queue state; never a receipt or stored turn. */
   readonly localChoicePending?: true;
   readonly steeringInstructions?: readonly import('../storage/conversationSteeringStorage').StoredSteeringInstruction[];

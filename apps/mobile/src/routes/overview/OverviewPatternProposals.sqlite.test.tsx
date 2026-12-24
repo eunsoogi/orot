@@ -188,7 +188,7 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
     }
   },
 );
-test('the graph deadline retires an unresponsive provider without overwriting the menu or retrying', async () => {
+test('a slow provider keeps its request until it answers, without a time limit or a retry', async () => {
   const f = fixture();
   const pending = deferred<typeof valid>();
   try {
@@ -199,12 +199,11 @@ test('the graph deadline retires an unresponsive provider without overwriting th
     await ask();
     await waitFor(() => expect(f.generate).toHaveBeenCalledTimes(1));
     const signal = f.generate.mock.calls[0]![1]?.signal;
+    await act(async () => jest.advanceTimersByTimeAsync(10 * 60_000));
     expect(signal?.aborted).toBe(false);
-    await act(async () => jest.advanceTimersByTimeAsync(15_001));
-    expect(signal?.aborted).toBe(true);
-    await other();
-    await act(async () => pending.resolve(valid));
     expect(visibleLabels()).toEqual(prior);
+    await act(async () => pending.resolve(valid));
+    expect(await screen.findByText(worded)).toBeVisible();
     expect(f.generate).toHaveBeenCalledTimes(1);
   } finally {
     pending.resolve(valid);

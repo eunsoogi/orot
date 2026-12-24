@@ -48,6 +48,14 @@ export function SavedMemoryContent({ memory }: { memory: AgentSavedMemory }) {
         >
           {memory.text}
         </AppText>
+        {memory.reviewAgain && (
+          <AppText
+            style={styles.unavailable}
+            testID="saved-memory-review-again"
+          >
+            {t('savedMemory.reviewAgain')}
+          </AppText>
+        )}
       </View>
       <View style={styles.metadata} testID="saved-memory-metadata">
         {/* Identify the text itself so native tests can distinguish it from its AX label projection. */}

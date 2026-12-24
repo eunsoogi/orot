@@ -1,5 +1,5 @@
 import { EvidenceConversationPhoto } from './EvidenceConversationPhoto';
-import { PersonalSourceSheetStatus } from './PersonalSourceSheet';
+import { PersonalSourceSheetStatus } from './PersonalSourceSheetStatus';
 import { EvidenceRouteScrollView } from './EvidenceRouteScrollView';
 import { EvidenceSourceHeading } from './EvidenceSourceHeading';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
@@ -123,7 +123,6 @@ export function EvidenceSourceDetailScreen({
       routeKey={navigationRouteKey}
       localSheet={sheet}
       heading={pageLane ? (sourceStack.length ? null : heading) : undefined}
-      lendHeading={hasDock && unavailable}
       style={styles.screen}
       contentContainerStyle={
         sheet

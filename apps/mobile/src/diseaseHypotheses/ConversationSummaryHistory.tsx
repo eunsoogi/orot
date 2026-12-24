@@ -79,11 +79,7 @@ export function ConversationSummaryHistory({
                 {t('summaryHistory.selected')}
               </AppText>
               <DiseaseHypothesesScreenOutput
-                state={{ status: 'result', value: selected }}
-                preview=""
-                lastOperation="summary"
-                hasSharedCancel
-                onCancel={() => {}}
+                analysis={selected}
                 onOpenSource={onOpenSource}
               />
             </View>

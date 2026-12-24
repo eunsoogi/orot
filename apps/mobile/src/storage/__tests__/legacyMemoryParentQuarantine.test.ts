@@ -87,6 +87,7 @@ test('reviewed memory is quarantined with its exact parent without deleting the 
         createdAt: 1,
         reason: 'unverifiable_parent',
         recovery: 'review_again',
+        saved: expect.objectContaining({ text: record.text }),
       },
     ]);
     await storage.compact([]);
@@ -125,15 +126,13 @@ test('reviewed memory is quarantined with its exact parent without deleting the 
           [record.id],
         )
       ).rows,
-    ).toHaveLength(0);
-    expect(
-      (
-        await f.database.execute(
-          'SELECT memory_id FROM memory_parent_quarantine WHERE memory_id=?',
-          [record.id],
-        )
-      ).rows,
-    ).toHaveLength(0);
+    ).toHaveLength(1);
+    expect(await storage.listUnavailableMetadata()).toMatchObject([
+      { id: record.id, reason: 'source_removed', saved: { text: record.text } },
+    ]);
+    expect((await storage.listRecords()).map(row => row.id)).toEqual([
+      'unrelated-review',
+    ]);
   } finally {
     f.close();
   }

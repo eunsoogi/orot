@@ -96,6 +96,14 @@ final class AppointmentReminderDelivery: NSObject, UNUserNotificationCenterDeleg
         defaults.set(Array(handled.suffix(256)), forKey: replyHandledKey)
     }
 
+    /// After every record was deleted, no tap may open or name a deleted visit, chat or report.
+    func forgetAll() {
+        lock.lock()
+        defer { lock.unlock() }
+        pending = nil
+        [dailyKey, replyKey, replyHandledKey].forEach(defaults.removeObject)
+    }
+
     func consumeTarget() -> [String: String]? {
         lock.lock()
         defer { lock.unlock() }

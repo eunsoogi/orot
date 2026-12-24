@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
@@ -24,7 +25,7 @@ function selected(remoteProcessing = false) {
   const provider = new InMemoryFakeLanguageModelProvider({
     capabilities: { streaming: false },
     response: {
-      text: '{"indexes":[0]}',
+      text: '{"type":"result","value":{"indexes":[0]}}',
       toolCalls: [],
       finishReason: 'complete',
     },
@@ -66,15 +67,13 @@ test('readmits a corrected source with fresh exact consent before its only model
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run',
       resolveSelected: async () => ai.resolve,
-      consent: {
-        authorize: async () => {
-          await repo.put('health_observation', {
-            ...observation,
-            value: { kind: 'quantity', amount: 99, unit: 'count/min' },
-          });
-          return 'authorized';
-        },
-      },
+      consent: dailyTestConsent(async () => {
+        await repo.put('health_observation', {
+          ...observation,
+          value: { kind: 'quantity', amount: 99, unit: 'count/min' },
+        });
+        return 'authorized';
+      }),
     });
     const result = await service(request());
     expect(result.status).toBe('completed');
@@ -104,7 +103,7 @@ test('reuses only when saved sources are allowed by the current scope', async ()
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run',
       resolveSelected: async () => ai.resolve,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
     });
     expect((await service(request())).status).toBe('completed');
     expect(await service({ ...request(), scope: { sourceIds: [] } })).toEqual({
@@ -132,7 +131,7 @@ test('keeps conflicting same-instant measurements even when the model selects on
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run',
       resolveSelected: async () => ai.resolve,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
     });
     const result = await service(request());
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
@@ -199,7 +198,7 @@ test('summarizes conflicting samples without omitting member provenance', async 
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'run',
       resolveSelected: async () => ai.resolve,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
     });
     const result = await service(request());
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));

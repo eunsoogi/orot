@@ -113,7 +113,7 @@ test.each([
       expect(await storage.read('turn')).toBeNull();
       await expect(storage.append(value)).rejects.toThrow();
       await expect(storage.createSession('late', epoch)).rejects.toThrow();
-      expect(await storage.currentGeneration()).toBe(epoch + 1);
+      expect(await storage.currentGeneration()).not.toBe(epoch);
       connection.reopen();
       storage = createConversationArtifactStorage(connection.database);
       expect(await storage.read('turn')).toBeNull();

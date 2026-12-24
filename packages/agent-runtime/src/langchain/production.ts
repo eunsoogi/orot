@@ -28,7 +28,8 @@ export async function invokeProductionRequest(
     event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
   ) => void,
   analysisContextWindow?: number,
-  watchLookupAnswer?: true,
+  watch?: 'lookup_answer' | 'report',
+  onStreamTextObserved?: () => void,
 ): Promise<LanguageModelResponse> {
   let response: LanguageModelResponse | undefined;
   const observed: LanguageModelProvider = {
@@ -54,14 +55,12 @@ export async function invokeProductionRequest(
               ...options,
               // Only this buffered path accepts unvalidated JSON fragments.
               ...(wire.responseFormat ? { privateStructuredDeltas: true as const } : {}),
-              ...(watchLookupAnswer ? { watchLookupAnswer } : {}),
+              ...(watch === 'lookup_answer' ? { watchLookupAnswer: true as const } : {}),
               ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
             };
             // The adapter declares its limits. The call gets its own stop signal so a
             // stalled request is cancelled while the run signal stays live.
-            const limits = watchLookupAnswer
-              ? provider.capabilities.lookupAnswerWatchdog
-              : undefined;
+            const limits = watch ? provider.capabilities.lookupAnswerWatchdog : undefined;
             const iterator = (
               limits
                 ? watchLookupAnswerStream(
@@ -88,6 +87,19 @@ export async function invokeProductionRequest(
                 if (result.ok) {
                   const event = result.value;
                   if (event.type === 'completed') response = event.response;
+                  // Observe only the presence of actual text before terminal failure.
+                  // Structured deltas stay private, and no text leaves this callback.
+                  if (
+                    !signal?.aborted &&
+                    (event.type === 'text_delta' || event.type === 'text_snapshot') &&
+                    event.text.length > 0
+                  ) {
+                    try {
+                      onStreamTextObserved?.();
+                    } catch {
+                      /* Failure observation cannot change provider behavior. */
+                    }
+                  }
                   // Keep general LangChain previews buffered. Only a closed, ephemeral
                   // projection is allowed to observe owned native text before completion.
                   if (

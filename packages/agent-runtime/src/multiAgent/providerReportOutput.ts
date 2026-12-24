@@ -1,5 +1,6 @@
-import { fitsProviderReportInput } from './analysisContextBudget';
-import { fitsSelectedAnalysisContext } from './nativeContextTokens';
+import { fitsProviderReportInput, fitsRoutedAnalysisContext } from './analysisContextBudget';
+import { fitsSelectedAnalysisContext, nativeAnalysisFit } from './nativeContextTokens';
+import { nativeReportContext } from './nativeReportContext';
 import {
   externalReportOutputRequest,
   supportsProviderDefaultReportOutput,
@@ -50,6 +51,29 @@ export async function fitsSelectedTaskAnalysisContext<TResult>(
   return (
     fitsTaskReportInput(options, request, selectedWindow) ??
     fitsSelectedAnalysisContext(options.provider, options.execution, request, selectedWindow)
+  );
+}
+
+/** Whether a request fits capacity that the selected model measured or declared.
+ * Without either, only the provider can decide, so nothing is held back here. */
+export async function fitsKnownTaskCapacity<TResult>(
+  options: SelectedReport<TResult>,
+  request: LanguageModelRequest,
+  selectedWindow?: number,
+): Promise<boolean> {
+  const { provider, execution } = options;
+  const known =
+    fitsTaskReportInput(options, request, selectedWindow) ??
+    (await nativeAnalysisFit(provider, execution, request));
+  if (known !== undefined) return known;
+  return (
+    !!nativeReportContext(provider, execution) ||
+    fitsRoutedAnalysisContext(
+      request,
+      execution.remoteProcessing,
+      provider.capabilities.contextWindowTokens,
+      selectedWindow,
+    )
   );
 }
 

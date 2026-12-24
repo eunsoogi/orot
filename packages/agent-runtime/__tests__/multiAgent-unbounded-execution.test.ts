@@ -98,3 +98,106 @@ test('unbounded execution cannot bypass exact-request consent or source freshnes
   expect((await runMultiAgentWorkflow(stale.options)).status).toBe('stale_evidence');
   expect(stale.requests).toHaveLength(12);
 });
+
+test.each(['advancing', 'unchanged', 'conflicting', 'late-call', 'alternating'] as const)(
+  'native report continuation distinguishes overlapping evidence from %s scope progress',
+  async (mode) => {
+    const rounds = mode === 'advancing' ? 10 : mode === 'alternating' ? 3 : 2;
+    let page = 0;
+    const search = jest.fn(async () => {
+      const recordId = String(20000 + ++page);
+      return {
+        status: 'available' as const,
+        publications: [
+          mode === 'conflicting' && page > 1
+            ? { ...publication, abstract: 'Different content at the same source revision.' }
+            : publication,
+          ...(mode === 'advancing' && page > 1
+            ? [
+                {
+                  ...publication,
+                  recordId,
+                  originalUrl: 'https://europepmc.org/article/MED/' + recordId,
+                },
+              ]
+            : []),
+        ],
+      };
+    });
+    const tool = createEuropePmcEvidenceSearchTool({
+      service: { search },
+      consent: { authorize: async () => 'authorized' },
+    });
+    const other = { ...tool, id: 'other-synthetic-publication-search' };
+    const f = makeProvider([]);
+    const provider = {
+      ...f.provider,
+      capabilities: { ...f.provider.capabilities, toolCalling: true },
+    };
+    f.generate.mockImplementation(async (request) => {
+      f.requests.push(request);
+      if (f.requests.length <= rounds || mode === 'late-call') {
+        return providerSuccess({
+          text: '',
+          toolCalls: [
+            {
+              id: 'new-call-' + f.requests.length,
+              name: mode === 'alternating' && f.requests.length === 2 ? other.id : tool.id,
+              arguments: {
+                query: mode === 'advancing' ? 'same scope' : 'page ' + f.requests.length,
+              },
+            },
+          ],
+          finishReason: 'tool_calls',
+        });
+      }
+      if (f.requests.length > rounds + 1)
+        throw new Error('An already completed report was dispatched again.');
+      return providerSuccess({
+        text: scriptedOutputs()[2]!,
+        toolCalls: [],
+        finishReason: 'complete',
+      });
+    });
+    const original = workflowOptions(provider, tool);
+    const result = await runMultiAgentWorkflow({
+      ...original,
+      ...(mode === 'alternating' ? { tools: [tool, other] } : {}),
+      task: { ...original.task, nativeEvidenceProgress: 'until_unchanged' },
+      execution: {
+        ...original.execution,
+        budget: {
+          ...original.execution.budget,
+          executionLimits: 'unbounded',
+          timeoutMs: null,
+        },
+      },
+    });
+    if (mode === 'conflicting' || mode === 'late-call') {
+      expect(result.status).toBe('invalid_output');
+      expect(search).toHaveBeenCalledTimes(2);
+      expect(f.requests).toHaveLength(mode === 'late-call' ? 3 : 2);
+      return;
+    }
+    if (result.status !== 'result') {
+      throw new Error(
+        'Expected a completed report: ' +
+          ('reason' in result ? result.reason : result.status) +
+          '; searches=' +
+          search.mock.calls.length +
+          ', requests=' +
+          f.requests.length,
+      );
+    }
+    // At most the checked no-progress observation may execute; nothing follows it.
+    expect(search).toHaveBeenCalledTimes(rounds);
+    expect(f.requests).toHaveLength(rounds + 1);
+    expect(f.requests.at(-1)?.messages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: 'tool', toolCallId: 'new-call-' + rounds }),
+      ]),
+    );
+    if (mode === 'unchanged' || mode === 'alternating')
+      expect(f.requests.at(-1)?.tools ?? []).toEqual([]);
+  },
+);

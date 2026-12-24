@@ -3,7 +3,7 @@ import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealPrompts';
 import '../testSupport/mockMealSessionDate';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
@@ -41,7 +41,7 @@ async function saveMeal(capturedAt: string, digit: string) {
 function renderHome() {
   return render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
 }

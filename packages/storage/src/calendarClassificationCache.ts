@@ -64,13 +64,6 @@ export async function createCalendarClassificationCacheTable(executor: SqlExecut
   await executor.execute('INSERT OR IGNORE INTO calendar_classification_generation VALUES (1, 0)');
 }
 
-export async function clearCalendarClassificationCache(executor: SqlExecutor) {
-  await executor.execute(
-    'UPDATE calendar_classification_generation SET generation = generation + 1 WHERE singleton = 1',
-  );
-  await executor.execute('DELETE FROM calendar_classification_cache');
-}
-
 export function createCalendarClassificationCache(
   database: SqlDatabase,
 ): CalendarClassificationCache {

@@ -1,4 +1,4 @@
-import { toProviderError } from '../src/errors';
+import { isServiceReply, toProviderError } from '../src/errors';
 
 test('preserves only the explicit offline native category', () => {
   expect(toProviderError({ kind: 'offline' })).toMatchObject({
@@ -14,4 +14,24 @@ test('preserves only the explicit offline native category', () => {
   ]) {
     expect(toProviderError(error).connectivity).toBeUndefined();
   }
+});
+
+test('tells an error the service replied with from a request that got no reply', () => {
+  for (const error of [
+    { httpStatusCode: 503 },
+    { kind: 'authentication', httpStatusCode: 401 },
+    { kind: 'provider', bodyShape: 'error_event' },
+    { userInfo: { kind: 'provider', bodyShape: 'error_object' } },
+    { kind: 'incomplete' },
+    { kind: 'malformed_response' },
+  ])
+    expect(isServiceReply(error)).toBe(true);
+  for (const error of [
+    { kind: 'offline' },
+    { kind: 'transport' },
+    { kind: 'interrupted' },
+    { kind: 'authentication' },
+    new Error('cut'),
+  ])
+    expect(isServiceReply(error)).toBe(false);
 });

@@ -27,7 +27,10 @@ import {
 import type { EncounterReviewService, ReviewResult } from './controller';
 import type { ReviewDiagnostics, ReviewDiagnosticAttempt } from './diagnostics';
 import { createEncounterStartDiagnostics } from './startDiagnostics';
-import { createEncounterStartAdmission } from './startAdmission';
+import {
+  createEncounterStartAdmission,
+  unresolvedModelResult,
+} from './startAdmission';
 import { runEncounterOperation } from './encounterOperation';
 import {
   openEncounterReviewSessions,
@@ -183,7 +186,7 @@ export function createEncounterReviewService(
       if (selected.status !== 'ready') {
         if (selected.status !== 'selection-required')
           diagnostics?.unavailable('provider_selection');
-        return { status: selected.status };
+        return unresolvedModelResult(selected, startSelection);
       }
       if (signal.aborted) return { status: 'cancelled' };
       const admission = createEncounterStartAdmission(selected, consent, stock);
