@@ -11,8 +11,11 @@ import { iosTestBuildSpec } from './ios-test-config.mjs';
 
 export const testCompileCachePath = 'artifacts/ios-test-compile-cache';
 
-/** Saving starts at the latest this long after checkout, so it cannot push a finished build over the job limit. */
-export const saveDeadlineSeconds = 1175;
+/**
+ * Saving starts at the latest this long after checkout. It took up to 20 seconds, the job then needed up to 12 more,
+ * and GitHub counts from up to 5 seconds before checkout. A later save could end the job as cancelled.
+ */
+export const saveDeadlineSeconds = 1160;
 
 // These decide when a new cache is worth saving, not whether an entry matches. The app's own files and
 // project are left out, because every change to them would otherwise store another copy.

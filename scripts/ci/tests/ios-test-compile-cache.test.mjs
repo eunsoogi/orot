@@ -132,6 +132,15 @@ test('a stopped build stores its work under its own key, and copies stay limited
   assert.equal(save({ secondsSinceCheckout: saveDeadlineSeconds + 1 }).reason, 'no-time-left');
 });
 
+test('a save fits after a stopped compile, never follows a stopped packaging step, and ends before the job limit', () => {
+  const graceSeconds = 10;
+  const reportingSeconds = 5;
+  assert.ok(stageDeadlineSeconds.compile + graceSeconds + reportingSeconds <= saveDeadlineSeconds);
+  assert.ok(stageDeadlineSeconds.packaging > saveDeadlineSeconds);
+  // Longest hosted times: 20 s to save, 12 s to end the job, 5 s between the job start and checkout.
+  assert.ok(saveDeadlineSeconds + 20 + 12 + 5 < jobLimitSeconds);
+});
+
 test('cache notes are counted from the activity log', (t) => {
   const directory = temporary(t);
   assert.equal(countCacheNotes(directory), null);
