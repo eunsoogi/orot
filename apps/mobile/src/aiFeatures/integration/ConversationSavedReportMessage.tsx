@@ -20,7 +20,7 @@ export function ConversationSavedReportMessage({
   onOpenSource,
 }: {
   target: NonNullable<ConversationEntryContext['dailyReport']>;
-  services: AiFeatureServices;
+  services: Pick<AiFeatureServices, 'dailyReport'>;
   onOpenSource: (source: EvidenceReference) => void;
 }) {
   const targetKey = JSON.stringify([

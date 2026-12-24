@@ -1,6 +1,13 @@
 import { useRef, useSyncExternalStore } from 'react';
 
-type Request = { readonly sessionId: number; readonly messageId: string };
+type Request = {
+  /** Absent for a stored entry of the joined history. Whichever conversation is
+   * shown reaches that entry, and its durable id is unique. */
+  readonly sessionId?: number;
+  readonly messageId: string;
+};
+const shownIn = (request: Request, sessionId: number) =>
+  request.sessionId === undefined || request.sessionId === sessionId;
 type Target = Request & { readonly generation: number };
 export type ReplyFocusHandle = {
   readonly generation: number;
@@ -42,9 +49,9 @@ export function useReplyFocusForSession(
   const canReveal = () =>
     !!current &&
     replyFocus.get() === current &&
-    live.current.sessionId === current.sessionId &&
+    shownIn(current, live.current.sessionId) &&
     live.current.isEntryCurrent?.() === true;
-  return current?.sessionId === sessionId
+  return current && shownIn(current, sessionId)
     ? {
         generation: current.generation,
         messageId: current.messageId,

@@ -88,7 +88,7 @@ export function ConversationHistory(
   const { visibleMessages, showActivityBubble } =
     useConversationHistoryPresentation({
       saved: savedHistoryDisplay,
-      previousDisplayOwner: props.previousDisplayOwner,
+      joined: props.joinedHistory,
       messages,
       pendingMessage,
       requestSessionId: props.requestSessionId,

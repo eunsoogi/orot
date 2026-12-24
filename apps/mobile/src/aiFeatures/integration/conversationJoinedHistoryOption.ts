@@ -1,41 +1,13 @@
 import type { RetainedConversationTask } from '../../ragConversation/conversationTaskState';
 import type { SavedHistoryDisplayRow } from '../../ragConversation/conversationSavedHistoryDisplay';
 import type {
-  JoinedTimelineCursor,
-  JoinedTimelineItem,
-} from '../../storage/conversationJoinedTimeline';
+  JoinedHistoryEntry,
+  ReadJoinedHistory,
+} from '../../ragConversation/joinedHistoryDisplay';
+import type { JoinedTimelineItem } from '../../storage/conversationJoinedTimeline';
 import { conversationSavedHistoryDisplayOption } from './conversationSavedHistoryDisplayOption';
 import type { createConversationSessionStorage } from './conversationSessionStorage';
 import { fingerprint } from './evidenceUtils';
-
-/** One entry of the joined reading. The conversation id and version belong to
- * the row, so citations, captions and an interrupted request keep their owner. */
-export type JoinedHistoryEntry =
-  | ({
-      readonly conversation: { readonly id: string; readonly version: number };
-      /** Stored outside the current session, so it can only be read. */
-      readonly earlier: boolean;
-      /** A conversation starts with this entry. */
-      readonly begins?: 'conversation';
-    } & (
-      | {
-          readonly kind: 'turn';
-          readonly row: SavedHistoryDisplayRow;
-          readonly photoCount?: number;
-        }
-      | { readonly kind: 'card'; readonly card: RetainedConversationTask }
-    ))
-  /** One place for neighbouring stored rows that cannot be read. */
-  | { readonly kind: 'unreadable'; readonly begins?: 'conversation' };
-
-export type ReadJoinedHistory = (
-  signal: AbortSignal,
-  cursor?: JoinedTimelineCursor,
-) => Promise<{
-  /** Oldest first, as the transcript is drawn. */
-  readonly entries: readonly JoinedHistoryEntry[];
-  readonly nextCursor: JoinedTimelineCursor | null;
-}>;
 
 type OpenStorage = ReturnType<typeof createConversationSessionStorage>;
 type Storage = Awaited<ReturnType<OpenStorage>>;
@@ -107,9 +79,15 @@ async function readReadableBodies(
 export function conversationJoinedHistoryOption(
   openStorage: OpenStorage,
 ): ReadJoinedHistory {
-  return async function readPage(signal, cursor) {
+  return async function readPage(signal, cursor, current) {
     const storage = await openStorage();
     const page = await storage.listJoinedTimeline(cursor);
+    if (
+      current !== undefined &&
+      page.currentId !== undefined &&
+      page.currentId !== current
+    )
+      return { entries: [], nextCursor: null, currentId: page.currentId };
     const stamp = fingerprint(page);
     // A removal, a new version or a new row between the two reads must not mix
     // two states on one page. The caller offers its usual retry.
@@ -187,7 +165,12 @@ export function conversationJoinedHistoryOption(
       ...(afterUnreadable ? { afterUnreadable: true as const } : {}),
     };
     // A page that only continues the line above it has nothing to show.
-    if (!entries.length && nextCursor) return readPage(signal, nextCursor);
-    return { entries: entries.reverse(), nextCursor };
+    if (!entries.length && nextCursor)
+      return readPage(signal, nextCursor, current);
+    return {
+      entries: entries.reverse(),
+      nextCursor,
+      ...(page.currentId === undefined ? {} : { currentId: page.currentId }),
+    };
   };
 }

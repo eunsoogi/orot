@@ -49,6 +49,23 @@ export function createConversationDisplayReads(
     ) {
       return choose(!afterWrites, source => source.joined(cursor, limit));
     },
+    /** Whether new turns belong to another conversation than this one. Before
+     * the first selection of a model no conversation is an earlier one. */
+    async isEarlierConversation(sessionId: string) {
+      await ensure();
+      let earlier = false;
+      await database.transaction(async tx => {
+        const pointer = await tx.execute(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_active_model'",
+        );
+        if (!pointer.rows.length) return;
+        const { rows } = await tx.execute(
+          'SELECT session_id FROM conversation_active_model WHERE singleton = 1',
+        );
+        earlier = Boolean(rows[0]) && rows[0]?.session_id !== sessionId;
+      });
+      return earlier;
+    },
     readTaskCards(
       sessionId: string,
       version: number,

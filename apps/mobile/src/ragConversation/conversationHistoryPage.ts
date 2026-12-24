@@ -28,6 +28,8 @@ export type ConversationInitialPageAdmission = {
 export type ConversationHistoryReaderOwner = {
   durableId: string;
   cursor?: ConversationHistoryCursor;
+  /** Place in the joined reading. The cursor above stays unset meanwhile. */
+  joinedCursor?: import('../storage/conversationJoinedTimeline').JoinedTimelineCursor;
   initialized: boolean;
   exhausted: boolean;
   nextId: number;

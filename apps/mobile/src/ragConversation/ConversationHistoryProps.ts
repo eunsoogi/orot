@@ -24,8 +24,8 @@ export interface ConversationHistoryProps {
   /** Resolve ownership when native events arrive; a captured render can be stale. */
   readonly ownsViewport?: () => boolean;
   readonly messages: readonly DisplayMessage[];
-  readonly previousDisplayOwner?: import('./usePreviousConversationDisplay').PreviousDisplayOwner;
   readonly savedHistoryDisplay?: ConversationSession['savedHistoryDisplay'];
+  readonly joinedHistory?: ConversationSession['joinedHistory'];
   readonly voiceEndCards?: readonly VoiceMarkerPresentation[];
   readonly pendingMessage: ConversationSession['pendingMessage'];
   readonly error: string;

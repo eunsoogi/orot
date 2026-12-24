@@ -165,7 +165,6 @@ export function ConversationScreen({
         >
           {overviewContent || (
             <ConversationHistory
-              previousDisplayOwner={{ store, route: isEntryCurrent }}
               coldResumeBusy={busy || session.restoring || session.retryingSave}
               onContinueCold={requestId =>
                 store.resumeCold(id, requestId).catch(() => {})

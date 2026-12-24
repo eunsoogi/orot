@@ -10,6 +10,9 @@ import {
   reminderHistoryPending,
 } from './dailyReminderHistoryRecovery';
 
+/** The reminder's card is read at its place in the joined history. */
+export const EARLIER_REMINDER_CARD = 'earlier-card';
+
 /** Bind before card persistence so a retry cannot move one notification into another session. */
 export function createDailyReminderConversationOwner(input: {
   sessions: ConversationSessions;
@@ -48,7 +51,9 @@ export function createDailyReminderConversationOwner(input: {
       throw new DailyReminderHistoryPending(owner);
     return session;
   }
-  return async (entry: DailyReminderEntry): Promise<number> => {
+  return async function resolve(
+    entry: DailyReminderEntry,
+  ): Promise<number | typeof EARLIER_REMINDER_CARD> {
     assertCurrent();
     let owner = entry.conversationOwner;
     if (owner !== undefined && !validDailyReminderConversationOwner(owner))
@@ -95,6 +100,14 @@ export function createDailyReminderConversationOwner(input: {
         throw new Error('Reminder conversation lease changed.');
       available(id, owner);
       return id;
+    }
+    // A reminder card that is stored in an earlier conversation stays there.
+    // Without one, the card belongs to the conversation that is current now.
+    if (await retention.isEarlierConversation?.(owner.id)) {
+      const stored = await retention.hasStoredTaskCard?.(owner, entry.entryKey);
+      assertCurrent();
+      if (stored) return EARLIER_REMINDER_CARD;
+      return resolve({ ...entry, conversationOwner: undefined });
     }
     const existing = input.sessions.getSnapshot().sessions.find(session => {
       const lease = retention.activeLease(session.id);

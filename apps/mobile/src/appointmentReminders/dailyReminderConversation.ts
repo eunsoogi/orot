@@ -1,6 +1,10 @@
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { dailyReminderPromptRendezvous } from './dailyReminderPromptRendezvous';
-import { createDailyReminderConversationOwner } from './dailyReminderConversationOwner';
+import {
+  createDailyReminderConversationOwner,
+  EARLIER_REMINDER_CARD,
+} from './dailyReminderConversationOwner';
+import { replyFocus } from '../replyNotifications/replyFocus';
 import {
   DailyReminderHistoryPending,
   heldReminder,
@@ -67,7 +71,20 @@ export function createDailyReminderConversation(input: {
     if (!current()) return 'busy' as const;
     let owner: number;
     try {
-      owner = await resolveOwner(entry);
+      const resolved = await resolveOwner(entry);
+      if (resolved === EARLIER_REMINDER_CARD) {
+        retryHistory.release(entry.entryKey);
+        // Reading only: the card, its result and the active conversation stay.
+        if (
+          !current() ||
+          (before.currentRoute.name !== 'conversation-follow-up' &&
+            !input.controller.push('conversation-follow-up'))
+        )
+          return 'busy' as const;
+        replyFocus.set({ messageId: entry.entryKey });
+        return 'opened' as const;
+      }
+      owner = resolved;
     } catch (error) {
       // A redelivery replaces or ends the watch an earlier delivery started.
       retryHistory.release(entry.entryKey);

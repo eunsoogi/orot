@@ -16,12 +16,14 @@ export type ConversationSessions = ReturnType<
 >;
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 type Retention = ReturnType<typeof createConversationSessionRetention>;
+type EarlierRead = import('./conversationRetentionReadActions').EarlierRead;
 export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
-  readonly readPreviousDisplay?: import('./usePreviousConversationDisplay').ReadPreviousConversationDisplay;
+  /** Every stored turn of every conversation, for the current one's transcript. */
+  readonly readJoinedHistory?: import('./joinedHistoryDisplay').ReadJoinedHistory;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
   readonly readPlainContextPage?: ReturnType<
     typeof import('../storage/plainConversationContext').createPlainConversationContextReader
@@ -94,6 +96,7 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     | 'saveTaskCard'
     | 'discardUnpublished'
     | 'readExplicitPriorVoiceContext'
+    | EarlierRead
     | 'readCommittedCompletion'
     | 'adoptTurn'
     | 'releaseAdoptedTurn'
@@ -109,6 +112,7 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
         | 'saveTaskCard'
         | 'discardUnpublished'
         | 'readExplicitPriorVoiceContext'
+        | EarlierRead
         | 'readCommittedCompletion'
         | 'adoptTurn'
         | 'releaseAdoptedTurn'
@@ -217,6 +221,8 @@ export interface ConversationSession {
   /** A saved conversation listed in History; it restores only once active. */
   readonly listed?: { readonly id: string; readonly version: number };
   readonly savedHistoryDisplay?: readonly import('./conversationSavedHistoryDisplay').SavedHistoryDisplayItem[];
+  /** Stored order of the loaded history, with the rows of earlier conversations. */
+  readonly joinedHistory?: readonly import('./joinedHistoryDisplay').JoinedHistoryItem[];
   readonly historyHasMore?: boolean;
   readonly historyLoading?: boolean;
   readonly historyLoadFailed?: boolean;

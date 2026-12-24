@@ -4,7 +4,11 @@ import type { ScrollView } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import type { DisplayMessage } from './ConversationMessage';
-import { conversationReadingTurnId } from './conversationReadingAnchor';
+import {
+  conversationFocusTurnId,
+  conversationReadingTurnId,
+  currentConversationHasMore,
+} from './conversationReadingAnchor';
 
 const pageSize = 20;
 /** Keep paired authored input with its answer when the display window cuts across a turn. */
@@ -82,12 +86,13 @@ export function useConversationTranscriptWindow(input: {
   const focused = target
     ? messages.findIndex(item =>
         input.focusId
-          ? (item.retainedTurnId ?? item.toolMessageId) === target
+          ? conversationFocusTurnId(item) === target
           : conversationReadingTurnId(item) === target,
       )
     : -1;
   useConversationHistoryTarget({
     ...input,
+    hasMore: input.focusId ? input.hasMore : currentConversationHasMore(input),
     focusId: target,
     found: focused >= 0,
   });

@@ -35,6 +35,8 @@ export type JoinedTimelinePage = {
   /** Rows without a readable time or id exist. They have no known place, so
    * they follow the oldest entry, on the last page only. */
   readonly unplaced: boolean;
+  /** The conversation that new turns belong to. Absent when no row was read. */
+  readonly currentId?: string | null;
 };
 
 /** Read one page across every conversation that is not hidden, newest first by
@@ -64,6 +66,7 @@ export function conversationJoinedTimeline(
       );
       const items: JoinedTimelineItem[] = [];
       let from = cursor;
+      let currentId: string | null | undefined;
       // One more entry than the page needs proves a next page and decides
       // whether the oldest entry begins its conversation. Entries that are
       // never shown are dropped after selection; only then is more read, in
@@ -77,6 +80,7 @@ export function conversationJoinedTimeline(
           from?.sessionId ?? null,
           count,
         ]);
+        currentId ??= rows[0]?.current_id as typeof currentId;
         const read = rows.map(row => ({
           createdAt: row.created_at as string,
           id: row.id as string,
@@ -124,6 +128,7 @@ export function conversationJoinedTimeline(
         unplaced: last
           ? false
           : (await tx.execute(unplacedTimelineSql)).rows[0]?.unplaced === 1,
+        ...(currentId === undefined ? {} : { currentId }),
       };
     });
     return page;

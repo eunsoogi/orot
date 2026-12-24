@@ -34,6 +34,7 @@ export function conversationHistoryRecoveryProps(
     entryChoicesMayEnd:
       !session.pendingMessage && !hasConversationFooter(session),
     savedHistoryDisplay: visibleSavedHistoryDisplay(session, active),
+    joinedHistory: session.joinedHistory,
     voiceEndCards: session.taskCards
       ?.filter(card => card.task.kind === 'voice_end')
       .map(card => {

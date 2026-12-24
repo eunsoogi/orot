@@ -10,7 +10,11 @@ import {
   setup,
 } from '../../../storage/testSupport/conversationHistoryDisplayFixture';
 import { savedHealthPattern } from '../../../storage/testSupport/savedHealthPatternFixture';
-import { conversationPreviousDisplayOption } from '../conversationPreviousDisplayOption';
+import {
+  joinedHistoryTranscript,
+  prependJoinedHistory,
+} from '../../../ragConversation/joinedHistoryDisplay';
+import { conversationJoinedHistoryOption } from '../conversationJoinedHistoryOption';
 import { readSelectedPatternDocument } from '../readSelectedPatternDocument';
 
 const storedAnswer = async (
@@ -76,7 +80,7 @@ test('a saved sleep average is stated once in its reopened document', async () =
   }
 });
 
-test('the previous conversation drops the retired sentence without changing the stored answer', async () => {
+test('an earlier conversation drops the retired sentence without changing the stored answer', async () => {
   const f = await setup(':memory:');
   const owned = guardedNativeDatabase(f.db);
   const storage = createConversationArtifactStorage(
@@ -102,16 +106,17 @@ test('the previous conversation drops the retired sentence without changing the 
       citations: [f.personal.reference],
     });
     const before = await storedAnswer(f.db, 'comparison');
-    const second = await storage.continuousSession(
-      model('b'),
-      'second',
-      date,
+    await storage.continuousSession(model('b'), 'second', date, signal);
+    const joined = await conversationJoinedHistoryOption(async () => storage)(
       signal,
     );
-    const previous = await conversationPreviousDisplayOption(
-      async () => storage,
-    )({ id: second.id, version: second.version }, signal);
-    expect(previous?.rows).toMatchObject([{ answer: current }]);
+    expect(joined.entries).toMatchObject([{ earlier: true }]);
+    let id = 0;
+    const shown = joinedHistoryTranscript(
+      prependJoinedHistory(joined.entries, [], () => --id),
+      [],
+    );
+    expect(shown.at(-1)?.content).toBe(current);
     expect(await storedAnswer(f.db, 'comparison')).toBe(before);
     expect(before).toContain('진단을 뜻하지 않아요');
   } finally {
