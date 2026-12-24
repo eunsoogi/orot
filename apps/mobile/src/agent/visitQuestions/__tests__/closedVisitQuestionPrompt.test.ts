@@ -28,6 +28,7 @@ const suggestions = (overrides: Partial<typeof fact> = {}) => ({
 function closedVisitFixture(
   contextWindowTokens: 4096 | 8192 | undefined,
   open = false,
+  local = false,
 ) {
   const { provider } = makeProvider([]);
   const structured: LanguageModelProvider = {
@@ -54,6 +55,7 @@ function closedVisitFixture(
       structured.capabilities,
       () => false,
       false,
+      local ? 'local' : 'legacy',
     ),
     evidence,
   );
@@ -90,10 +92,12 @@ function closedVisitFixture(
 async function visitWire(
   contextWindowTokens: Parameters<typeof closedVisitFixture>[0],
   open = false,
+  local = false,
 ) {
   const { provider, task, input, budget } = closedVisitFixture(
     contextWindowTokens,
     open,
+    local,
   );
   const request = await buildTaskRequest(provider, task, input, budget);
   if (request.status !== 'ready') throw new Error(request.status);
@@ -173,4 +177,13 @@ test('open 8K planning and closed portable 4K keep their existing variants', asy
   expect(portable.wire.instructions).toContain('Final only: no tools');
   expect(portable.wire.mode).toBe('text');
   expect(portable.wire.prompt).toContain('1–3 IDs from rows');
+});
+
+test('the local portable Visit wire also selects source aliases only inside questions', async () => {
+  const { wire } = await visitWire(4096, false, true);
+  expect(wire.mode).toBe('text');
+  expect(wire.prompt).toContain('{type:"result",value}');
+  expect(wire.prompt).not.toContain('{type:"result",value,citations}');
+  expect(wire.prompt).toContain('evidenceIds');
+  expect(wire.prompt).toContain('evidence-1');
 });

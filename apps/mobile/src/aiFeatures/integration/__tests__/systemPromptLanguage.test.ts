@@ -1,10 +1,8 @@
-import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
 import { ragConversationTask } from '../../../ragConversation/task';
 import { createAppointmentClassificationTask } from '../../../medicalAppointments/classificationTask';
 import { visitQuestionSystemPrompt } from '../../../agent/visitQuestions/taskPrompt';
 
 test.each([
-  ['disease review', diseaseHypothesisTask.systemPrompt],
   ['conversation', ragConversationTask.systemPrompt],
   [
     'calendar classification',

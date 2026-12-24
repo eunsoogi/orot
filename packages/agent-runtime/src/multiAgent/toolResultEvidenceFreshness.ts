@@ -7,13 +7,14 @@ import { canceled, stop, type RuntimeContext } from './runtimeContext';
 export async function evidenceIsFresh<TResult>(
   context: RuntimeContext<TResult>,
   batch: EvidenceBatch,
+  signal = context.signal,
 ): Promise<boolean> {
   try {
     // Observe the wait after retrieval separately from both search and provider admission.
     const guard = () =>
       observeUntilAbort(
-        context.options.revalidateEvidence(referencesFromBatch(batch), context.signal),
-        context.signal,
+        context.options.revalidateEvidence(referencesFromBatch(batch), signal),
+        signal,
       );
     const observe = context.options.onModelStage;
     const observed = await (observe

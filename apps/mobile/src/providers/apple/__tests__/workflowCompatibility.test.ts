@@ -12,7 +12,6 @@ import { FakeBridge } from '../../../../../../packages/provider-openai/__tests__
 import { createAppointmentClassificationTask } from '../../../medicalAppointments/classificationTask';
 import { createVisitQuestionTaskResponder } from '../../../agent/visitQuestions/taskContract';
 import { serializeAppleRequest } from '../serializeRequest';
-import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
 import { evidence as recordEvidence } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 const input = {
@@ -137,7 +136,7 @@ test('serializes named source choices and their constrained citation IDs for App
   const built = await buildTaskRequest(
     new AppleFoundationModelsProvider(new FakeNativeBridge()),
     {
-      ...diseaseHypothesisTask,
+      ...(createVisitQuestionTaskResponder() as TaskResponderContract<unknown>),
       createResultSchema: () => ({
         type: 'object',
         required: ['sections'],

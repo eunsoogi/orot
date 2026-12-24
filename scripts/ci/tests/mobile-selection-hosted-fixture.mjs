@@ -130,7 +130,9 @@ export async function mainRun(
     },
     {
       'mobile_shard_1 / mobile-1': passed ? 'success' : results.complete ? 'failure' : 'cancelled',
-      'mobile_shard_2 / mobile-2': 'success',
+      ...Object.fromEntries(
+        [2, 3, 4, 5].map((id) => [`mobile_shard_${id} / mobile-${id}`, 'success']),
+      ),
       'mobile_shadow_pilot / Mobile shadow selection pilot': audited ? 'success' : 'failure',
     },
   );

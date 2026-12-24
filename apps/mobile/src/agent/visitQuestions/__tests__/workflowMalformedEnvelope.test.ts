@@ -39,7 +39,8 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
     secondSearch.toolCalls[0]!.id = 'model-search-2';
     const malformed = JSON.parse(valid!) as { citations: unknown };
     malformed.citations = 'evidence-2';
-    const corrected = JSON.parse(valid!) as { citations: unknown };
+    const corrected = JSON.parse(valid!) as { citations?: unknown };
+    if (correction === 'valid') delete corrected.citations;
     if (correction === 'malformed') corrected.citations = 'evidence-2';
     if (correction === 'unknown') corrected.citations = ['unknown-evidence'];
     const controller = new AbortController();
@@ -48,6 +49,8 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
         firstSearch!,
         JSON.stringify(secondSearch),
         JSON.stringify(malformed),
+        JSON.stringify(corrected),
+        // Only an unknown ID gets one more correction, and this model repeats it.
         JSON.stringify(corrected),
       ],
       (_request, index) => {
@@ -85,9 +88,9 @@ test.each(['valid', 'malformed', 'unknown', 'cancelled', 'stale'] as const)(
       expect(result.status).toBe(
         correction === 'valid' ? 'ready' : 'rejected_output',
       );
-      expect(requests).toHaveLength(4);
+      expect(requests).toHaveLength(correction === 'unknown' ? 5 : 4);
       expect(JSON.stringify(requests[3])).toContain(
-        'array of exact current evidenceId',
+        'only inside each supported question',
       );
       expect(JSON.stringify(requests[3])).not.toContain('private-source-');
     }

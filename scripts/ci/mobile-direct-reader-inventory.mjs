@@ -85,7 +85,11 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   },
   {
     path: 'apps/mobile/src/memory/__tests__/HistoryMemoryCorrection.sqlite.test.tsx',
-    kind: 'fs-read',
+    kind: 'helper',
+  },
+  {
+    path: 'apps/mobile/src/memory/__tests__/savedMemoryPrivacyText.sqlite.test.ts',
+    kind: 'helper',
   },
   {
     path: 'apps/mobile/src/memory/__tests__/savedMemoryReadDiagnostics.test.js',
