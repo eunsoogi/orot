@@ -9,7 +9,7 @@ import {
 import type { MealMenuRecognitionOutcome } from '../mealMenuRecognition';
 import { passedGate } from '../testSupport/dietMenuAnalysisSupport';
 
-const sent = { photoCount: 1, sentCount: 1 };
+const sent = { photoCount: 1, sentCount: 1, usedCount: 1 };
 const found = (mealId: string): MealMenuRecognitionOutcome => ({
   ...sent,
   mealId,
@@ -62,6 +62,48 @@ test('sign-in and usage limit stops say why', () => {
       2,
     ),
   ).toMatch(/^AI 사용 한도에 도달했어요\./);
+});
+
+const partly = (mealId: string): MealMenuRecognitionOutcome => ({
+  ...found(mealId),
+  photoCount: 7,
+  sentCount: 6,
+  usedCount: 3,
+});
+
+test.each([
+  [
+    'finished',
+    undefined,
+    '메뉴도 찾아 넣었어요. 맞는지 확인해 주세요.\n사진 8장 중 4장으로 찾았어요.',
+  ],
+  [
+    'stopped',
+    'auth',
+    '사진 8장 중 4장으로 찾았어요.\nAI 계정에 다시 로그인해 주세요.',
+  ],
+  ['skipped', undefined, '사진 8장 중 4장으로 찾았어요.'],
+  ['not_consented', undefined, '사진 8장 중 4장으로 찾았어요.'],
+] as const)(
+  'a %s run says how many photos were used when a meal stopped on the way',
+  (status, stopReason, summary) => {
+    expect(
+      mealsSavedSummary(
+        { status, stopReason, outcomes: [partly('a'), found('b')] },
+        2,
+      ),
+    ).toBe(summary);
+  },
+);
+
+test('photos of meals that were never reached count as not used', () => {
+  expect(
+    mealsSavedSummary(
+      { status: 'stopped', stopReason: 'quota', outcomes: [partly('a')] },
+      2,
+      12,
+    ),
+  ).toMatch(/^사진 12장 중 3장으로 찾았어요\.\nAI 사용 한도/);
 });
 
 const detailRequest = (): DietMenuAnalysisRequest => ({
@@ -154,7 +196,7 @@ test('the saved meal detail receives its own auto-fill counts before returning',
     added: 2,
     overflow: 3,
     photoCount: 4,
-    sentCount: 3,
+    usedCount: 3,
   };
   const leave = jest.fn(async () => {
     expect(session.getState()).toMatchObject({
@@ -176,6 +218,7 @@ test('the saved meal detail receives its own auto-fill counts before returning',
           overflow: 3,
           photoCount: 4,
           sentCount: 3,
+          usedCount: 3,
         },
       ],
     },

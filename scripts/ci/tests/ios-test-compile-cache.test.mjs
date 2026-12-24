@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import {
@@ -38,15 +47,23 @@ test('only the Release test product uses the cache, and one run can turn it off'
     assert.equal(testCompileCachePolicy('core', value).reason, 'turned-off');
 });
 
-test('a fallback prefix never reaches another Xcode, SDK or processor', () => {
-  const { prefix, key } = testCompileCacheKeys(toolchain);
+test('a fallback prefix never reaches another Xcode, SDK or processor', (t) => {
+  // The key hashes files that Git lists, so a small repository stands in for this one.
+  const root = temporary(t);
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  writeFileSync(join(root, 'pnpm-lock.yaml'), 'before');
+  const keys = (change) => testCompileCacheKeys({ ...toolchain, ...change }, root);
+  const { prefix, key } = keys();
   assert.ok(key.startsWith(prefix));
   for (const change of [{ xcodeBuild: '27B99' }, { sdkBuild: '24B9' }, { runnerArch: 'X64' }]) {
-    const other = testCompileCacheKeys({ ...toolchain, ...change });
+    const other = keys(change);
     assert.equal(other.key.startsWith(prefix), false);
     assert.equal(key.startsWith(other.prefix), false);
   }
-  assert.throws(() => testCompileCacheKeys({ ...toolchain, xcodeBuild: undefined }), /toolchain/);
+  assert.throws(() => keys({ xcodeBuild: undefined }), /toolchain/);
+  writeFileSync(join(root, 'pnpm-lock.yaml'), 'after');
+  assert.equal(keys().prefix, prefix);
+  assert.notEqual(keys().key, key);
 });
 
 test('a restored cache is named by its key and is dropped when its toolchain or contents differ', (t) => {
@@ -67,6 +84,29 @@ test('a restored cache is named by its key and is dropped when its toolchain or 
   store();
   writeFileSync(join(root, 'cas/entry'), 'cut');
   assert.equal(prepare('p-new'), 'missing');
+});
+
+test('a store that a stopped build left open is closed before its size is judged', (t) => {
+  const root = join(temporary(t), 'cache');
+  const index = join(root, 'plugin/v1.1/v9.index');
+  mkdirSync(join(root, 'plugin/v1.1'), { recursive: true });
+  writeFileSync(index, 'compiled');
+  // The empty space that Xcode reserves counts as file size but holds nothing.
+  truncateSync(index, 12 * 1024 ** 3);
+  const finalize = (validate) => finalizeTestCompileCache(relative('', root), toolchain, validate);
+  assert.equal(finalize(() => {}).reason, 'cache_exceeds_budget');
+  const damaged = finalize(() => {
+    throw new Error('invalid');
+  });
+  assert.deepEqual(damaged, { saveable: false, reason: 'store_invalid' });
+  const closed = [];
+  const result = finalize((store) => {
+    closed.push(store);
+    truncateSync(index, 8);
+  });
+  assert.deepEqual(closed, [join(root, 'plugin')]);
+  assert.equal(result.saveable, true);
+  assert.equal(result.totalBytes, 8);
 });
 
 test('a stopped build stores its work under its own key, and copies stay limited', () => {

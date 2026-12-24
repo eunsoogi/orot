@@ -60,7 +60,7 @@ extension RealtimeVoiceCall {
                               var session = event["session"] as? [String: Any],
                               socket.admitResponsesTransport({ [weak self] in
                                   guard let self else { return false }
-                                  return id == identifier && liveSocketEpoch == epoch && managedExecutionAllowed() && managedAdmission.backendAllowed() && managedExecutionAllowed()
+                                  return id == identifier && liveSocketEpoch == epoch && mayKeepConnection() && managedAdmission.backendAllowed() && mayKeepConnection()
                               }) else { fail(); return }
                         managedResponsesTransport = true
                         session["delegation"] = configuration
@@ -130,10 +130,11 @@ extension RealtimeVoiceCall {
         // A pending call has no confirmed session to mute, so close rather than send an out-of-order control.
         guard liveIsCurrent() else { try stop(identifier); return }
         guard !paused || opening != nil else { return }
-        managedBackgroundOwner = nil
+        // Settle the open request first: while inactive, only the background proof still owns it.
         if managedResponses?.suspendForMute() != true {
             retireManagedResponses()
         }
+        managedBackgroundOwner = nil
         guard liveIsCurrent() else { return }
         paused = true; liveUnmuteID = nil; ready = false; audioStarting = false
         captureEpoch = UUID(); lifecycleEpoch = UUID()

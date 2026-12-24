@@ -1,20 +1,67 @@
 import { t } from '../i18n';
 import { announceMealsSaved } from './dietPrompts';
-import type { DietMenuAnalysisRequest, DietSession } from './dietSession';
-import type { MealMenuRecognitionRun } from './mealMenuRecognition';
+import type {
+  DietMenuAnalysisRequest,
+  DietMenuResult,
+  DietSession,
+} from './dietSession';
+import type {
+  MealMenuRecognitionOutcome,
+  MealMenuRecognitionRun,
+} from './mealMenuRecognition';
+
+/** Some photos of the meal were used before its analysis stopped. */
+const stoppedOnTheWay = (outcome: MealMenuRecognitionOutcome) =>
+  outcome.usedCount > 0 && outcome.usedCount < outcome.photoCount;
+
+function detailResult(
+  outcome: MealMenuRecognitionOutcome,
+  trigger: DietMenuResult['trigger'],
+): DietMenuResult {
+  const found = outcome.status === 'found' ? outcome : null;
+  return {
+    mealId: outcome.mealId,
+    trigger,
+    added: found?.added ?? 0,
+    overflow: found?.overflow ?? 0,
+    photoCount: outcome.photoCount,
+    usedCount: outcome.usedCount,
+  };
+}
 
 /**
- * The one line the saved alert adds about menus (SPEC 7.2). Nothing when analysis did not
- * run or was skipped; the reason when sign-in or the usage limit stopped it.
+ * What the saved alert adds about menus (SPEC 7.2): the reason when sign-in or the usage
+ * limit stopped the analysis, else how many meals got a menu. When a meal stopped on the
+ * way, the photos used of all saved photos follow, so a part never reads as everything.
+ * Nothing else is said when analysis did not run or was skipped.
  */
 export function mealsSavedSummary(
   run: MealMenuRecognitionRun | null,
   total: number,
+  photoTotal?: number | null,
 ): string | undefined {
-  if (!run || run.status === 'skipped' || run.status === 'not_consented')
-    return undefined;
-  if (run.stopReason === 'auth') return t('diet.menuResult.auth');
-  if (run.stopReason === 'quota') return t('diet.menuResult.quota');
+  if (!run) return undefined;
+  const sum = (count: (outcome: MealMenuRecognitionOutcome) => number) =>
+    run.outcomes.reduce((all, outcome) => all + count(outcome), 0);
+  const photos = run.outcomes.some(stoppedOnTheWay)
+    ? t('diet.menuResult.usedPhotos', {
+        count: photoTotal ?? sum(outcome => outcome.photoCount),
+        used: sum(outcome => outcome.usedCount),
+      })
+    : undefined;
+  if (run.status === 'skipped' || run.status === 'not_consented') return photos;
+  const reason =
+    run.stopReason === 'auth'
+      ? t('diet.menuResult.auth')
+      : run.stopReason === 'quota'
+        ? t('diet.menuResult.quota')
+        : undefined;
+  // The same order as on the meal detail: what was found, the photos used, the reason.
+  const lines = reason ? [photos, reason] : [menusFound(run, total), photos];
+  return lines.filter(Boolean).join('\n');
+}
+
+function menusFound(run: MealMenuRecognitionRun, total: number) {
   const found = run.outcomes.filter(
     outcome => outcome.status === 'found',
   ).length;
@@ -27,19 +74,23 @@ export function mealsSavedSummary(
  * Ends one analysis screen exactly once, also after it was already closed by `<` (then
  * `leave` is null). The meals are stored before analysis starts, so every path reloads the
  * 식단 screens and only decides what the person sees next:
- * - `detail`: the found count for the meal detail underneath (failures are stored on the
- *   meal by the engine and shown from there);
- * - `saved`: the saved alert with the menu line, then the 식단 list;
+ * - `detail`: the found count for the meal detail underneath, and how many photos were
+ *   used when the work stopped on the way (the failure itself is stored on the meal);
+ * - `saved`: the saved alert with the menu lines, then the 식단 list; a meal that stopped
+ *   on the way keeps its photo numbers for its own detail;
  * - `settings`: straight back.
  */
 export async function completeDietMenuAnalysis({
   request,
   run,
+  photoTotal,
   session,
   leave,
 }: {
   readonly request: DietMenuAnalysisRequest;
   readonly run: MealMenuRecognitionRun | null;
+  /** All photos of the request, when known; meals never reached are not in `run`. */
+  readonly photoTotal?: number | null;
   readonly session: DietSession;
   readonly leave: (() => Promise<unknown>) | null;
 }): Promise<void> {
@@ -55,32 +106,36 @@ export async function completeDietMenuAnalysis({
     await leave?.();
     return;
   }
+  const earlierResults = session
+    .getState()
+    .savedMenuResults.filter(item => !request.mealIds.includes(item.mealId));
   if (request.next === 'detail') {
-    const found = run?.outcomes.find(
-      outcome =>
-        outcome.mealId === request.mealIds[0] && outcome.status === 'found',
+    const outcome = run?.outcomes.find(
+      item =>
+        item.mealId === request.mealIds[0] &&
+        (item.status === 'found' ||
+          (item.status === 'failed' && item.usedCount > 0)),
     );
     session.changed({
       analysis: null,
-      menuResult:
-        found?.status === 'found'
-          ? {
-              mealId: found.mealId,
-              trigger: request.trigger,
-              added: found.added,
-              overflow: found.overflow,
-              photoCount: found.photoCount,
-              sentCount: found.sentCount,
-            }
-          : null,
+      menuResult: outcome ? detailResult(outcome, request.trigger) : null,
+      savedMenuResults: earlierResults,
     });
     await leave?.();
     return;
   }
-  session.changed({ analysis: null });
+  session.changed({
+    analysis: null,
+    savedMenuResults: [
+      ...earlierResults,
+      ...(run?.outcomes ?? [])
+        .filter(stoppedOnTheWay)
+        .map(outcome => detailResult(outcome, request.trigger)),
+    ],
+  });
   await announceMealsSaved(
     request.mealIds.length,
-    mealsSavedSummary(run, request.mealIds.length),
+    mealsSavedSummary(run, request.mealIds.length, photoTotal),
   );
   if (session.getState().analysis) return;
   await leave?.();

@@ -18,6 +18,7 @@ final class RealtimeVoiceCall {
     var systemCallActive = false
     let permission: (@escaping (Bool) -> Void) -> Void
     let foreground: () -> Bool
+    let background: () -> Bool
     var token: AudioSessionOwnership.Token?
     var id: String?
     var opening: ((Result<Void, Error>) -> Void)?
@@ -55,11 +56,12 @@ final class RealtimeVoiceCall {
          ownership: AudioSessionOwnership = .shared, systemCall: VoiceSystemCallPort? = nil,
          permission: @escaping (@escaping (Bool) -> Void) -> Void = RealtimeVoiceCall.requestPermission,
          foreground: @escaping () -> Bool = { UIApplication.shared.applicationState == .active },
+         background: @escaping () -> Bool = { UIApplication.shared.applicationState == .background },
          emit: @escaping (String, [String: Any]) -> Void)
     {
         self.audio = audio; self.socket = socket; self.ownership = ownership
-        self.permission = permission; self.foreground = foreground; self.systemCall = systemCall
-        self.emit = emit
+        self.permission = permission; self.foreground = foreground; self.background = background
+        self.systemCall = systemCall; self.emit = emit
         audio.drained = { [weak self] in
             guard let self else { return }
             guard ready, !paused else { return }
@@ -192,18 +194,6 @@ final class RealtimeVoiceCall {
                 routeSignature = currentRoute()
             }
         } catch { fail() }
-    }
-
-    /// Clear the background allowance before tearing down the system call or releasing audio.
-    func endSystemCall() {
-        systemCallActive = false; systemCallPending = false
-        if let id {
-            emit("VoiceRealtimeSystemCall", ["callId": id, "active": false])
-        }
-        if let owner = systemCallOwner {
-            systemCall?.end(owner: owner)
-        }
-        systemCallOwner = nil
     }
 
     func currentRoute() -> String {

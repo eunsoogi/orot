@@ -119,7 +119,8 @@ test.each(['remove-unsent', 'reorder'] as const)(
       'manual',
       edit,
     );
-    expect(requests).toHaveLength(1);
+    // The fourth photo follows in its own request unless the person removed it.
+    expect(requests).toHaveLength(edit === 'reorder' ? 2 : 1);
     expect(run).toMatchObject({ outcomes: [{ status: 'found', added: 1 }] });
     expect(saved?.meal.menuItems[0]).toEqual(manual);
     expect(saved?.meal.menuItems[1]).toMatchObject({

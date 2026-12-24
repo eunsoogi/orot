@@ -16,8 +16,7 @@ export const dietOnDeviceKo = {
   'diet.analysis.analyzingOnDevice':
     '기기 안의 {provider}가 사진에서 메뉴를 찾고 있어요',
   'diet.analysis.photosAnalyzingOnDevice': '사진 {count}장 분석 중',
-  'diet.analysis.photosFirstThreeOnDevice':
-    '사진 {count}장 중 앞의 3장 분석 중',
+  'diet.analysis.photosReachedOnDevice': '사진 {count}장 중 {done}장 분석 중',
   'settings.dietMenuAuto.pendingOnDevice':
     '다음 등록 때 기기 안 분석 동의를 확인해요.',
   'settings.dietMenuAuto.offOnDevice':
