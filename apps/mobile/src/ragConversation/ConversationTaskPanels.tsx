@@ -5,7 +5,8 @@ import {
   ConversationRetainedActions,
   type RetainedHealthActions,
 } from './ConversationRetainedActions';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { ConversationFooterCard } from './ConversationFooterCard';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ConversationEntryContext } from '../aiFeatures/integration/conversationIntent';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
@@ -223,7 +224,7 @@ export function ConversationStoredTaskCards({
           if (card.task.kind === 'daily_report') {
             const actions = reportActions(store, session, card.id);
             return (
-              <Fragment key={card.id}>
+              <ConversationFooterCard key={card.id} id={card.id}>
                 {renderStoredReportTask?.(
                   card,
                   actions.select,
@@ -231,7 +232,7 @@ export function ConversationStoredTaskCards({
                   actions.result,
                   session.id,
                 )}
-              </Fragment>
+              </ConversationFooterCard>
             );
           }
           // Retain historical artifacts in storage without reopening the retired

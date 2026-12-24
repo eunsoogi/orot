@@ -113,6 +113,7 @@ function hasRestoredChoiceTail(history?: ConversationHistoryProps) {
     ) &&
     (history.messages.length ||
       history.savedHistoryDisplay?.length ||
+      history.joinedHistory?.length ||
       history.voiceEndCards?.length),
   );
 }

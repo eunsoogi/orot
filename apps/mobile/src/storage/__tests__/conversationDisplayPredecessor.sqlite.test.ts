@@ -2,8 +2,8 @@ import {
   withMigratedDatabase,
   withReopenableDatabase,
 } from '../../../test-support/withMigratedDatabase';
-import { type SqlDatabase } from '@orot/storage';
-import { conversationPreviousDisplayOption } from '../../aiFeatures/integration/conversationPreviousDisplayOption';
+import type { SqlDatabase } from '@orot/storage';
+import { conversationJoinedHistoryOption } from '../../aiFeatures/integration/conversationJoinedHistoryOption';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { continuousConversationStorage } from '../continuousConversationStorage';
@@ -108,17 +108,17 @@ test.each([false, true])(
           answer: 'Synthetic final',
         },
       ]);
-      const previousDisplay = await conversationPreviousDisplayOption(
-        async () => reopened,
-      )({ id: b.id, version: b.version }, signal());
-      expect(previousDisplay?.rows).toEqual([
-        {
+      const readJoined = conversationJoinedHistoryOption(async () => reopened);
+      expect((await readJoined(signal())).entries[0]).toMatchObject({
+        earlier: true,
+        conversation: { id: a.id, version: a.version },
+        row: {
           question: 'Synthetic question',
           answer: 'Synthetic final',
           initialResponse: opening,
           ...(dialogueOnly ? { possibilityConversationOnly: true } : {}),
         },
-      ]);
+      });
       expect((await readDisplay(b.id, b.version, signal())).rows).toEqual([]);
       for (const stale of [
         { ...authority, id: a.id },

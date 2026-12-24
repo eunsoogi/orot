@@ -220,3 +220,28 @@ test('every row that is read again gets back only its own file', () => {
   expect(restored[1]).toBe(second);
   expect(restored[2]).toBe(first);
 });
+
+test('the drawn row of this conversation opens the text, an earlier one never', () => {
+  const { files, empty } = cleared();
+  const joined = (earlier: boolean) => ({
+    ...savedRow(),
+    markId: -3,
+    entry: {
+      kind: 'turn' as const,
+      row: savedRow().row,
+      conversation: { id: earlier ? 'earlier' : 'current', version: 1 },
+      earlier,
+    },
+  });
+  const next = files.update(empty, 1, {
+    ...read,
+    savedHistoryDisplay: [savedRow()],
+    joinedHistory: [joined(true), joined(false)],
+  });
+  const opened = next.sessions[0]!.joinedHistory!.map(({ entry }) =>
+    entry.kind === 'turn' && entry.row.kind === 'answer'
+      ? opensLocalFileText(entry.row.attachedFile!)
+      : undefined,
+  );
+  expect(opened).toEqual([false, true]);
+});
