@@ -165,3 +165,22 @@ test('saving a report card does not end, cancel or replace a running answer', as
   expect(session?.taskCards).toHaveLength(1);
   store.dispose();
 });
+
+test('saving a report card does not leave a conversation that was chosen meanwhile', async () => {
+  const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
+  const store = createConversationSessions();
+  const owner = store.getSnapshot().activeId;
+  const saving = store.saveTaskCard(owner, 'card', {
+    kind: 'daily_report',
+    identity,
+  });
+  store.create();
+  const newer = store.getSnapshot().activeId;
+  expect(newer).not.toBe(owner);
+  await saving;
+  const { activeId, sessions } = store.getSnapshot();
+  expect(activeId).toBe(newer);
+  expect(sessions.find(s => s.id === owner)?.taskCards).toHaveLength(1);
+  expect(sessions.find(s => s.id === newer)?.taskCards ?? []).toHaveLength(0);
+  store.dispose();
+});
