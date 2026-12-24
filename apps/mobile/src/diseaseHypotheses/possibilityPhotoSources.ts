@@ -1,4 +1,3 @@
-import type { DiseaseHypothesisRunOutcome } from './types';
 import type {
   PhotoObservation,
   PhotoPresentation,
@@ -84,20 +83,4 @@ export function capturePossibilityPhotoSources(
         : [];
     }),
   });
-}
-
-/** The standalone producer calls this only while its photograph review still owns publication. */
-export function attachPossibilityPhotoSources(
-  value: DiseaseHypothesisRunOutcome,
-  sources: PossibilityPhotoSources,
-): DiseaseHypothesisRunOutcome {
-  if (value.status !== 'workflow' || value.result.status !== 'result')
-    return value;
-  return {
-    ...value,
-    result: {
-      ...value.result,
-      value: { ...value.result.value, possibilityPhotoSources: sources },
-    },
-  };
 }

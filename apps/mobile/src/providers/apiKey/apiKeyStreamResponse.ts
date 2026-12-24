@@ -79,9 +79,15 @@ export function streamApiKeyResponse(
     const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
     const signal = linked.signal;
     // Only a watched reply has a call signal; its transport limits defer to the watchdog.
-    const transportOptions = execution?.callSignal
-      ? { watchedAnswer: true as const }
-      : undefined;
+    const transportOptions =
+      execution?.callSignal || execution?.onTransportDispatch
+        ? {
+            ...(execution.callSignal && { watchedAnswer: true as const }),
+            ...(execution.onTransportDispatch && {
+              onTransportDispatch: execution.onTransportDispatch,
+            }),
+          }
+        : undefined;
     const current = () => !signal?.aborted && credentialCurrent?.() !== false;
     try {
       if (!current()) throw new ApiConnectionError('cancelled');

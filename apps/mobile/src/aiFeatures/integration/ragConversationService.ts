@@ -209,7 +209,7 @@ export function createRagConversationService(
           registry,
           workflow: {
             ...run.conversationRunWorkflow(
-              mutation.execution,
+              opening.bindFinal?.(mutation.execution) ?? mutation.execution,
               historyIsCurrent,
               guardHistory,
               searchPlan,
@@ -218,13 +218,13 @@ export function createRagConversationService(
           },
         }),
         run.conversationRunInvocation(
-          observer,
+          opening.observeFinal?.(observer) ?? observer,
           Boolean(report || photo) || historyHasDurableContext(history),
           registry,
           { providerId: selected.provider.id, modelId: selected.modelId },
           run.modelCheckpointScope(signal, deps.consent, entry, photo),
         ),
-      ).finally(mutation.disposeAnswerMemory);
+      ).finally(opening.finalize(mutation.disposeAnswerMemory));
       return await finish.finishConversationWorkflow({
         outcome: finish.answerMemoryOutcome(outcome, mutation.memorySaved()),
         priorDialogueOmitted: history.omitted,
