@@ -135,8 +135,15 @@ test('a refusal is "not found" and an unreadable photo is reported without sendi
       reason: 'unavailable',
       photoCount: 1,
       sentCount: 0,
+      usedCount: 0,
     },
-    { mealId: 'b', status: 'not_found', photoCount: 1, sentCount: 1 },
+    {
+      mealId: 'b',
+      status: 'not_found',
+      photoCount: 1,
+      sentCount: 1,
+      usedCount: 0,
+    },
   ]);
   expect(photo.send).toHaveBeenCalledTimes(1);
 });
