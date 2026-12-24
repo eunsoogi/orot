@@ -1,31 +1,13 @@
+import { AppState } from 'react-native';
 import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import { createRealtimeToolRequests } from './realtimeToolRequests';
-import type {
-  NativeRealtimeVoice,
-  RealtimeTranscript,
-} from './nativeRealtimeVoice';
-import type { Preferences } from '../voiceSettings/liveVoicePreferences';
+import type { RealtimeVoiceSessionInput } from './nativeRealtimeVoiceTypes';
 import { initialVoiceState, type VoiceState } from './voiceTurn';
 
 let nextCall = 0;
 
 /** A consent grant is scoped to one model and visible conversation, never to saved settings alone. */
-export function createRealtimeVoiceSession(input: {
-  native: NativeRealtimeVoice;
-  toolsCurrent?: () => boolean;
-  executeTool?: Parameters<typeof createRealtimeToolRequests>[0]['execute'];
-  model: string;
-  liveAudioOnly?: boolean;
-  sessionId: number;
-  credentials: (id: string) => Promise<{
-    model: string;
-    apiKey: string;
-    preferences?: Preferences;
-  }>;
-  isCurrent: () => boolean;
-  changed: (state: VoiceState, paused?: boolean) => void;
-  transcript: (event: RealtimeTranscript) => void;
-}) {
+export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
   let toolsEnabled = false;
   let state = initialVoiceState;
   let call: string | null = null;
@@ -120,7 +102,9 @@ export function createRealtimeVoiceSession(input: {
       }
     }),
     input.native.onInterrupted(id => {
-      if (id === call) stop('provider');
+      // A muted call that ends while the app is away has ended, without an error.
+      const away = paused && AppState.currentState !== 'active';
+      if (id === call) stop(away ? undefined : 'provider');
     }),
   ];
   const start = (enableTools = false) => {
@@ -238,6 +222,7 @@ export function createRealtimeVoiceSession(input: {
     },
     isSystemCallActive: () =>
       systemCallActive && !!call && !cleanup && !disposed,
+    isMuted: () => paused && !!call && !cleanup && !disposed,
     cancelTools: () => {
       toolRequests?.cancel();
       if (toolsEnabled && call)

@@ -130,8 +130,11 @@ export function LiveConversationVoiceEntry(
       if (
         !session.isSystemCallActive() &&
         (phase === 'background' ||
-          (phase === 'inactive' && session.getState().phase !== 'authorizing'))
+          (phase === 'inactive' &&
+            !session.isMuted() &&
+            session.getState().phase !== 'authorizing'))
       ) {
+        // Mute already stopped both; only the background ends a muted call.
         // Stop capture and tool dispatch. Keep the transcript and its
         // revocation listener until dismissal or an actual owner change.
         permission.park();
