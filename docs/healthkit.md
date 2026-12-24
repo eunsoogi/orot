@@ -22,6 +22,8 @@ Other features request the systolic and diastolic component types for blood pres
 
 The common-observation importer requests the selected heart-rate, step-count, and body-mass features together before starting any anchored query or local transaction. Unsupported selected features remain separate outcomes, while a native request failure stops the import before query or storage work. Concurrent identical imports for one repository share the in-flight operation; a completed or failed operation is removed so an explicit retry can run. Standalone feature flows retain the single-feature request method.
 
+Deleting all data from Settings removes the category choices, the cursors and the marks of deleted samples. Import stays off until the user chooses categories again, and the next import reads from a null cursor. An import that was reading during the deletion stores nothing.
+
 ## Query model
 
 Queries require a feature, a sample kind belonging to that feature, a bounded date interval, and a finite result limit. Results describe only the samples visible to the app. An empty result is not labeled as denied, as proof that no health data exists, or as a normal/healthy value. The lower-level native query methods do not persist data or map it into Orot records; feature importers own those operations.

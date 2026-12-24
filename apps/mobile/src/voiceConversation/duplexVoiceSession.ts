@@ -1,3 +1,4 @@
+import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import type { VoiceConversationDependencies } from './createVoicePorts';
 import type { VoiceIdentity } from './voiceIdentity';
 import {
@@ -153,6 +154,7 @@ export function createDuplexVoiceSession(
     })();
   };
   const subscriptions = [
+    trackLocalActivity('voice', () => call !== null),
     native.onSystemCall?.((id, active) => {
       // Native activation is an owned lease, not a general background exemption.
       if (id !== call || cleanup || disposed) return;
