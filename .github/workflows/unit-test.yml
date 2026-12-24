@@ -242,8 +242,7 @@ jobs:
         with: { persist-credentials: false }
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
-        with:
-          log_directory: artifacts/native-swift-host
+        with: { log_directory: artifacts/native-swift-host }
       - uses: ./.github/actions/ios-host-dependencies
       - name: Observe host file-protection capability
         run: swift scripts/tests/host-file-protection-capability.swift
