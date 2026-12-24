@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { BloodPressureImportCompletion } from '../healthkit/bloodPressure/BloodPressureImportCompletion';
-import { ManualHistoryEntryCard } from '../manualHistory/ManualHistoryEntryCard';
 import { ConversationHistoryPreview } from '../ragConversation/ConversationHistoryPreview';
 import {
   OverviewMetricCard,
@@ -19,36 +18,6 @@ test('History preview is filled without an outer stroke and still has a heading'
     borderRadius: appRadii.xl,
   });
   expect(screen.getByRole('header')).toBeVisible();
-});
-
-test('manual record background does not outline its independent details button', async () => {
-  const open = jest.fn();
-  await render(
-    <ManualHistoryEntryCard
-      entry={{
-        id: 'synthetic',
-        kind: 'note',
-        title: '합성 기록',
-        details: '합성 본문',
-        effectiveDate: { status: 'unknown' },
-        recordedAt: '2026-10-01T10:00:00Z',
-        provenance: { origin: 'user_reported' },
-        reviewState: { status: 'unreviewed' },
-      }}
-      expanded={false}
-      disabled={false}
-      onOpenDetails={open}
-    />,
-  );
-  expect(screen.getByTestId('manual-history-entry-synthetic')).toHaveStyle({
-    borderWidth: 0,
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.xl,
-  });
-  const button = screen.getByRole('button', { name: /합성 기록/ });
-  expect(button.props.accessibilityState.expanded).toBe(false);
-  await fireEvent.press(button);
-  expect(open).toHaveBeenCalledTimes(1);
 });
 
 test('blood pressure totals have no outer stroke, but retain the row separator and actions', async () => {

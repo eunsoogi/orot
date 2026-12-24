@@ -4,7 +4,7 @@ import {
 } from './currentFileConversationTurn';
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
 import { getRagConversationCopy } from './copy';
-import { t } from '../i18n';
+import { conversationQuestionTitle } from './conversationQuestionTitle';
 import { captureMessageInstant } from './conversationMessageTimestamp';
 import type {
   ConversationSession,
@@ -91,14 +91,12 @@ export function prepareConversationRequest(
   const change: Partial<ConversationSession> = {
     preparingQuickChoice: undefined,
     ...(restorePromptToComposer ? { draft: '' } : {}),
-    // A reopened saved conversation keeps its saved title, as History lists it.
-    title:
-      localFileDraft !== undefined ||
-      session.messages.length ||
-      (session.savedHistoryDisplay?.length &&
-        session.title !== copy.newConversation)
-        ? session.title
-        : (question || t('ragConversation.photo.message')).slice(0, 36),
+    // A file question names the conversation only once it is saved.
+    title: conversationQuestionTitle(
+      session,
+      question,
+      localFileDraft !== undefined || session.messages.length > 0,
+    ),
     messages: [
       ...session.messages.filter(
         message =>
@@ -119,7 +117,12 @@ export function prepareConversationRequest(
               : new Date().toISOString(),
         },
         deliveryPending: true,
-        ...(localFileDraft === undefined ? {} : { localFilePrompt: true }),
+        ...(localFileDraft === undefined
+          ? {}
+          : {
+              localFilePrompt: true,
+              attachedFile: localFileDraft.attachedFile,
+            }),
         ...(hasPhoto ? { photoAttached: true } : {}),
       },
     ],

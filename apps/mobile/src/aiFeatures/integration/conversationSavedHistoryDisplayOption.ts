@@ -160,6 +160,7 @@ export function conversationSavedHistoryDisplayOption(
               ...(row.directPhoto ? { directPhoto: true } : {}),
               ...possibilityReportPresentation(row, row.directPhoto),
               ...(row.delivery ? { delivery: row.delivery } : {}),
+              ...(row.attachedFile ? { attachedFile: row.attachedFile } : {}),
               ...(row.answerCreatedAt
                 ? { answerCreatedAt: row.answerCreatedAt }
                 : {}),
