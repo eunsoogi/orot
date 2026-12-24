@@ -72,6 +72,7 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
         request.body,
         options?.watchedAnswer === true,
       );
+      options?.onTransportDispatch?.();
       while (!signal?.aborted) {
         const packet = packets.shift();
         if (!packet) {

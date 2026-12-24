@@ -77,7 +77,6 @@ export function GeneratedReportDetailPresentation({
   return (
     <SavedReportDetail
       testID="generated-material-detail"
-      registeredRouteHeading
       kind={row.kind}
       focusKey={row.key}
       hidden={!visible}

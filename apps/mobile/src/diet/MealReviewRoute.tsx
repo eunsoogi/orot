@@ -29,7 +29,7 @@ import { appFontSizes } from '../layout/appTypography';
 
 /**
  * 등록 확인 for two or more album photos (SPEC 5.1): photos taken within 30 minutes of each
- * other are suggested as one meal of up to five photos. The person splits or merges, then
+ * other are suggested as one meal. The person splits or merges, then
  * saves. Leaving without saving discards the new files; nothing is written to the database.
  * A successful save shows a confirmation alert and then returns to the 식단 list; a failed save
  * keeps the unsaved meals on screen with the error so the person can try again.
@@ -153,7 +153,7 @@ export function MealReviewRoute({
       </View>
     );
 
-  const failed = failureNotice(review.failures);
+  const failed = failureNotice(review.failures, review.failedPositions);
   return (
     <View style={styles.container} testID="diet-review-screen">
       <PageHeading testID="diet-review-title">

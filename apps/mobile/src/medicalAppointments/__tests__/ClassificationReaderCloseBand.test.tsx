@@ -1,5 +1,7 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import * as workflow from '../classificationWorkflow';
 import {
   event,
@@ -12,7 +14,7 @@ const modal = 'classification-expanded-reader';
 const close = 'classification-close-reader';
 const open = 'medical-appointment-import';
 const stage = 'medical-appointment-confirmation';
-const guard = 'classification-reader-protected-band';
+const paddedStage = 'classification-reader-stage';
 const first = '3f2c74dd-d42a-4a21-b5b0-ff86af79149f';
 const second = '70afbb95-1dd7-4dac-a104-3d935ba76ea8';
 const insets = { top: 47, left: 0, right: 0, bottom: 34 };
@@ -55,6 +57,9 @@ test('the existing expanded calendar review donates only its measured empty clos
     .mockResolvedValue(result(events));
   const entered = await renderScreen([events], repository());
   const visibleReader = () => within(screen.getByTestId(modal));
+  const clearance = () =>
+    StyleSheet.flatten(visibleReader().getByTestId(paddedStage).props.style)
+      .paddingTop;
   const measureGeometry = (nativeEvent: object) =>
     fireEvent(
       visibleReader().getByTestId('navigation-window-geometry-sensor', {
@@ -92,11 +97,11 @@ test('the existing expanded calendar review donates only its measured empty clos
     await openReader();
     const firstDismiss = screen.getByTestId(modal).props.onDismiss;
     await measureGeometry(nativeWindow(first));
-    await measure(stage, shape(358, 719));
+    await measure(stage, shape(358, 688));
     await measureLine();
-    expect(visibleReader().getByTestId(guard)).toBeVisible();
+    expect(clearance()).toBe(75);
     await measureOwner(763);
-    expect(visibleReader().queryByTestId(guard)).toBeNull();
+    expect(clearance()).toBeUndefined();
     expect(visibleReader().getAllByTestId(close)).toHaveLength(1);
     expect(visibleReader().getByTestId(close)).toBeEnabled();
     expect(visibleReader().getByTestId(open)).toBeEnabled();
@@ -106,27 +111,27 @@ test('the existing expanded calendar review donates only its measured empty clos
       ...nativeWindow(first),
       dockedKeyboardFrame: { x: 275, y: 47, width: 110, height: 90 },
     });
-    expect(visibleReader().getByTestId(guard)).toBeVisible();
+    expect(clearance()).toBe(75);
     await measureGeometry(nativeWindow(first));
-    expect(visibleReader().queryByTestId(guard)).toBeNull();
+    expect(clearance()).toBeUndefined();
     await measureGeometry(nativeWindow(first, 164));
     await measureOwner(83);
     await measure(stage, shape(358, 39));
-    expect(visibleReader().getByTestId(guard)).toBeVisible();
+    expect(clearance()).toBe(75);
 
     await measureGeometry({ windowDetached: first });
     await measureGeometry(nativeWindow(second));
-    await measure(stage, shape(358, 719));
-    expect(visibleReader().getByTestId(guard)).toBeVisible();
+    await measure(stage, shape(358, 688));
+    expect(clearance()).toBe(75);
     await measureOwner(763);
-    expect(visibleReader().queryByTestId(guard)).toBeNull();
+    expect(clearance()).toBeUndefined();
     await fireEvent.press(visibleReader().getByTestId(close));
     await act(async () => firstDismiss());
     expect(classify).not.toHaveBeenCalled();
 
     await openReader();
     await measureGeometry(nativeWindow(second));
-    await measure(stage, shape(358, 719));
+    await measure(stage, shape(358, 688));
     await measureLine();
     await measureOwner(763);
     const dismiss = screen.getByTestId(modal).props.onDismiss;

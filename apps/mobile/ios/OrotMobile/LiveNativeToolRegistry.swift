@@ -32,11 +32,6 @@ struct LiveNativeToolRegistry {
 
     typealias ReceiptScope = (id: String, response: String)
 
-    struct InterruptedRounds {
-        var mutedDelegationID: String?
-        var retiredBySpeech: ReceiptScope?
-    }
-
     /// A known tool-event ID can be compared after speech retires its round.
     /// An unseen event cannot borrow that round's scope or gain execution authority.
     func receipt(for envelope: [String: Any], owner: LiveResponsesAdmission.Owner,

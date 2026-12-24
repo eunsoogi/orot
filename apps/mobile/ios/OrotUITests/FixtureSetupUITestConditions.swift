@@ -12,7 +12,7 @@ enum FixtureSetupUITestConditions {
         "memory-fixture-state", "provider-selection-probe-summary", "recording-library-visual-status",
         "routes-generated-records-fixture-state", "saved-layout-fixture-receipt", "saved-report-source-fixture-status",
         "settings-boundary-status", "settings-canonical-open-status", "settings-consent-native-setup",
-        "settings-consent-native-status", "visit-persistence-failure",
+        "settings-consent-native-status", "summary-visual-fixture-state", "visit-persistence-failure",
     ]
 
     /// The review probe adds its setup step and error category to `failed`, so the assertion message names both.

@@ -25,7 +25,8 @@ export interface ProviderSelectionOption {
   /** Declared by the exact catalog model, or by the live Apple availability result. */
   readonly contextWindowTokens?: number;
   readonly nativeContextAdmission?: true;
-  /** Available local SDK has not yet reported a positive window. Never authorizes native analysis. */
+  /** Available local SDK has not yet reported a positive window. Never authorizes
+   * native analysis, and never comes with an assumed size. */
   readonly nativeContextProbePending?: true;
   /** Set by adapters whose account plan declares no input window that can size
    * remote dialogue history, so history uses the default budget even if a

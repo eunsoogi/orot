@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/localAndMemoryStorage';
 import { NativeModules } from 'react-native';
-import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository } from '@orot/storage';
+import { deferred } from '../../../test-support/deferred';
 import {
   getProtectedMedicalDocumentSourceIds,
   markMedicalDocumentPersisted,
@@ -9,16 +9,12 @@ import {
   medicalDocumentNativeBridge,
 } from '../medicalDocumentNativeBridge';
 import type { StagedMedicalDocument } from '../medicalDocumentNativeBridge';
-import { createLocalE5RagService } from '../../rag/localE5RagService';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../../storage/secureDatabase';
+import { everythingUnfinished } from '../../localDataClear/clearMarker';
 import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWithMemory';
-
-jest.mock('../../rag/localE5RagService', () => ({
-  createLocalE5RagService: jest.fn(),
-}));
 
 const stagedDocument: StagedMedicalDocument = {
   id: '77777777-7777-4777-8777-777777777777',
@@ -80,58 +76,41 @@ test('keeps a selected original protected until a fresh database snapshot reconc
   }
 });
 
-test('restores an unsaved original without losing protection after local deletion rolls back', async () => {
+test('keeps an unsaved original and its protection after local deletion rolls back', async () => {
   const previousNativeModule = NativeModules.MedicalDocumentImportModule;
   const activeDocument = {
     ...stagedDocument,
     id: '99999999-9999-4999-8999-999999999999',
   };
   const reconcileMedicalDocumentFiles = jest.fn().mockResolvedValue(undefined);
-  const restoreMedicalDocumentDeletion = jest.fn().mockResolvedValue(undefined);
+  const removeFiles = jest.fn(async () => []);
   NativeModules.MedicalDocumentImportModule = {
     pickMedicalDocument: jest.fn().mockResolvedValue(activeDocument),
     discardMedicalDocument: jest.fn().mockResolvedValue(undefined),
     ensureMedicalDocumentOriginal: jest.fn().mockResolvedValue(undefined),
     reconcileMedicalDocumentFiles,
     stageMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
-    restoreMedicalDocumentDeletion,
+    restoreMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
     commitMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
   };
 
   const deletionFailure = new Error('Synthetic local deletion failure.');
   const repository = {
     list: jest.fn().mockResolvedValue([]),
-    listAllLocalDeletionReferences: jest.fn().mockResolvedValue([]),
     deleteAllLocalData: jest.fn().mockRejectedValue(deletionFailure),
   } as unknown as RecordRepository;
-  const prepare = jest.fn().mockResolvedValue(undefined);
-  const clear = jest.fn().mockResolvedValue(undefined);
-  const memory = {
-    forgetAll: jest.fn().mockResolvedValue(0),
-  } as unknown as AgentMemoryService;
-
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({} as never);
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({
+    execute: jest.fn().mockResolvedValue({ rows: [] }),
+  } as never);
   jest.mocked(openLocalStorage).mockResolvedValue(repository);
-  jest
-    .mocked(createLocalE5RagService)
-    .mockReturnValue({ prepare, clear } as never);
   await medicalDocumentNativeBridge.pick();
 
   try {
-    await expect(
-      removeAllLocalDataWithMemory(memory, {
-        audioDeletion: {
-          reconcile: jest.fn().mockResolvedValue(undefined),
-          stage: jest.fn().mockResolvedValue(undefined),
-          restore: jest.fn().mockResolvedValue(undefined),
-          commit: jest.fn().mockResolvedValue(undefined),
-        },
-      }),
-    ).rejects.toBe(deletionFailure);
-
-    expect(restoreMedicalDocumentDeletion).toHaveBeenCalledWith(
-      activeDocument.id,
+    await expect(removeAllLocalDataWithMemory({ removeFiles })).rejects.toBe(
+      deletionFailure,
     );
+
+    expect(removeFiles).not.toHaveBeenCalled();
     await medicalDocumentFileDeletion.reconcile([]);
     expect(reconcileMedicalDocumentFiles).toHaveBeenLastCalledWith([
       activeDocument.id,
@@ -159,14 +138,8 @@ test('retires the whole document batch before failed cleanup can interleave', as
     ...stagedDocument,
     id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
   };
-  let signalFirstCommit!: () => void;
-  const firstCommitStarted = new Promise<void>(resolve => {
-    signalFirstCommit = resolve;
-  });
-  let rejectFirstCommit!: (error: Error) => void;
-  const firstCommit = new Promise<void>((_resolve, reject) => {
-    rejectFirstCommit = reject;
-  });
+  const removalStarted = deferred();
+  const removal = deferred();
   const reconcileMedicalDocumentFiles = jest.fn().mockResolvedValue(undefined);
   NativeModules.MedicalDocumentImportModule = {
     pickMedicalDocument: jest
@@ -178,48 +151,35 @@ test('retires the whole document batch before failed cleanup can interleave', as
     reconcileMedicalDocumentFiles,
     stageMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
     restoreMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
-    commitMedicalDocumentDeletion: jest.fn((sourceId: string) =>
-      sourceId === firstDocument.id
-        ? (signalFirstCommit(), firstCommit)
-        : Promise.resolve(),
-    ),
+    commitMedicalDocumentDeletion: jest.fn().mockResolvedValue(undefined),
   };
 
   const repository = {
     list: jest.fn().mockResolvedValue([]),
-    listAllLocalDeletionReferences: jest.fn().mockResolvedValue([]),
     deleteAllLocalData: jest.fn().mockResolvedValue({ sourceRecordIds: [] }),
   } as unknown as RecordRepository;
-  const prepare = jest.fn().mockResolvedValue(undefined);
-  const clear = jest.fn().mockResolvedValue(undefined);
-  const memory = {
-    forgetAll: jest.fn().mockResolvedValue(0),
-  } as unknown as AgentMemoryService;
-
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({} as never);
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue({
+    execute: jest.fn().mockResolvedValue({
+      rows: [{ value: JSON.stringify(everythingUnfinished) }],
+    }),
+  } as never);
   jest.mocked(openLocalStorage).mockResolvedValue(repository);
-  jest
-    .mocked(createLocalE5RagService)
-    .mockReturnValue({ prepare, clear } as never);
   await medicalDocumentNativeBridge.pick();
   await medicalDocumentNativeBridge.pick();
 
   try {
-    const deletion = removeAllLocalDataWithMemory(memory, {
-      audioDeletion: {
-        reconcile: jest.fn().mockResolvedValue(undefined),
-        stage: jest.fn().mockResolvedValue(undefined),
-        restore: jest.fn().mockResolvedValue(undefined),
-        commit: jest.fn().mockResolvedValue(undefined),
+    const deletion = removeAllLocalDataWithMemory({
+      removeFiles: async () => {
+        removalStarted.resolve();
+        await removal.promise;
+        throw new Error('Synthetic native cleanup failure.');
       },
     });
-    await firstCommitStarted;
+    await removalStarted.promise;
     const interleavedReconcile = medicalDocumentFileDeletion.reconcile([]);
-    rejectFirstCommit(new Error('Synthetic native cleanup failure.'));
+    removal.resolve();
 
-    await expect(deletion).resolves.toMatchObject({
-      medicalDocumentCleanupPending: true,
-    });
+    await expect(deletion).resolves.toEqual({ files: 'unsettled' });
     await interleavedReconcile;
 
     expect(reconcileMedicalDocumentFiles).toHaveBeenLastCalledWith([]);

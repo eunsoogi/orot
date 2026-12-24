@@ -178,23 +178,30 @@ export function consultedPossibilityNativeStream(
         response: await reply(request, id, analysisWindow),
       };
     } catch (error) {
-      if (
-        mode !== 'stock-native-assets-lost' &&
-        mode !== 'stock-native-assets-retired' &&
-        mode !== 'stock-native-overflow'
-      )
-        throw error;
       const native = error as {
         code: string;
         message: string;
         userInfo?: { status: 'unavailable' };
       };
+      // The real bridge sends every native failure, a refusal included, as a packet.
+      const refused = mode.endsWith('refusal');
       const overflow = mode === 'stock-native-overflow';
+      if (
+        !refused &&
+        !overflow &&
+        mode !== 'stock-native-assets-lost' &&
+        mode !== 'stock-native-assets-retired'
+      )
+        throw error;
       expect(native.code).toBe(
-        overflow ? 'CONTEXT_LIMIT_EXCEEDED' : 'APPLE_MODEL_UNAVAILABLE',
+        refused
+          ? 'SAFETY_REFUSAL'
+          : overflow
+            ? 'CONTEXT_LIMIT_EXCEEDED'
+            : 'APPLE_MODEL_UNAVAILABLE',
       );
       expect(native.userInfo?.status).toBe(
-        overflow ? undefined : 'unavailable',
+        refused || overflow ? undefined : 'unavailable',
       );
       yield {
         type: 'error',

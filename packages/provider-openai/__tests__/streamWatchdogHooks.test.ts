@@ -42,13 +42,16 @@ it('a throwing progress callback cannot break the stream', async () => {
   const calls: string[] = [];
   const events = [];
   for await (const result of provider(bridge).stream!(baseRequest, {
+    onTransportDispatch: () => {
+      calls.push('handoff');
+    },
     onProgress: (kind) => {
       calls.push(kind);
       throw new Error('observer failed');
     },
   }))
     events.push(result);
-  expect(calls).toEqual(['reasoning', 'tool_arguments']);
+  expect(calls).toEqual(['handoff', 'reasoning', 'tool_arguments']);
   expect(events.at(-1)).toMatchObject({ ok: true, value: { type: 'completed' } });
   expect(bridge.cancelled).toEqual([]);
 });

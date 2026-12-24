@@ -1,27 +1,19 @@
-import type { WorkflowSteeringAppliedReceipt } from '@orot/agent-runtime';
+import type {
+  EvidenceReference,
+  WorkflowSteeringAppliedReceipt,
+} from '@orot/agent-runtime';
 import { createLiveSteering } from './conversationLiveSteering';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { setupConversationSteering } from './conversationSteeringSchema';
-import { steeringReceiptTimes } from './conversationSteeringReceiptTimes';
+import {
+  readSteering,
+  type StoredSteeringInstruction,
+} from './conversationSteeringRead';
+import { retiredAgentMemoryIds } from './agentMemoryDeletionMarkers';
 
-export interface StoredSteeringInstruction {
-  readonly id: string;
-  readonly text: string;
-  readonly sequence: number;
-  /** True only after the live provider acknowledges this instruction. */
-  readonly serverAccepted?: boolean;
-  /** View receipt only: set by the in-memory composer owner, never read from SQLite. */
-  readonly submittedHere?: true;
-  /** Local user submission time, never a transmission receipt. */
-  readonly submittedAt?: string;
-  /** Local observation times of real provider receipts, not provider clock or user comprehension. */
-  readonly sentAt?: string;
-  readonly readAt?: string;
-  readonly status:
-    'queued' | 'prepared' | 'applied' | 'not_applied' | 'delivery_pending';
-}
+export type { StoredSteeringInstruction };
 /**
  * Serialized protected-DB operations. An operation's first bound payload is immutable;
  * later messages remain queued even if approval is still waiting. No call is sent here.
@@ -31,6 +23,7 @@ export async function createConversationSteeringStorage(input: {
   requestId: string;
   runId: string;
   live(sql: SqlExecutor, epoch: number): Promise<boolean>;
+  valid(evidence: readonly EvidenceReference[]): Promise<boolean>;
 }) {
   const { database, requestId, runId } = input;
   await setupConversationSteering(database);
@@ -51,29 +44,7 @@ export async function createConversationSteeringStorage(input: {
     ).rows[0]?.value;
     return typeof epoch === 'number' && input.live(sql, epoch);
   }
-  async function read(sql: SqlExecutor): Promise<StoredSteeringInstruction[]> {
-    const rows = (
-      await sql.execute(
-        `SELECT q.id, q.text, q.sequence, q.status, l.status AS live_status, t.submitted_at, t.sent_at, t.read_at
-         FROM conversation_steering q LEFT JOIN conversation_live_steering l
-         ON l.request_id=q.request_id AND l.run_id=q.run_id AND l.id=q.id
-         LEFT JOIN conversation_steering_receipt_times t
-         ON t.request_id=q.request_id AND t.run_id=q.run_id AND t.id=q.id
-         WHERE q.request_id = ? AND q.run_id = ? ORDER BY q.sequence`,
-        keys,
-      )
-    ).rows;
-    return rows.map(row => ({
-      id: String(row.id),
-      text: String(row.text),
-      sequence: Number(row.sequence),
-      status: row.status as StoredSteeringInstruction['status'],
-      ...steeringReceiptTimes(row),
-      ...(row.live_status === 'accepted' || row.live_status === 'pending'
-        ? { serverAccepted: true }
-        : {}),
-    }));
-  }
+  const read = (sql: SqlExecutor) => readSteering(sql, keys);
   return {
     ...createLiveSteering({ database, keys, live, emit }),
     subscribe(
@@ -136,11 +107,15 @@ export async function createConversationSteeringStorage(input: {
     async bind(
       operationId: string,
       request: LanguageModelRequest,
+      evidence: readonly EvidenceReference[] = [],
     ): Promise<LanguageModelRequest | undefined> {
       if (!operationId || operationId.length > 300) return undefined;
       const base = stableJson(request);
       let result: LanguageModelRequest | undefined;
-      await database.transaction(async sql => {
+      let checkedAt: number | undefined;
+      let unchecked = false;
+      const save = async (sql: SqlExecutor) => {
+        unchecked = false;
         if (!(await live(sql))) return;
         const existing = (
           await sql.execute(
@@ -188,6 +163,13 @@ export async function createConversationSteeringStorage(input: {
           result = request;
           return;
         }
+        // A memory that the person deleted must not enter a new row.
+        const deleted = (await retiredAgentMemoryIds(sql)).size;
+        if (evidence.length && deleted !== checkedAt) {
+          checkedAt = deleted;
+          unchecked = true;
+          return;
+        }
         const payload: LanguageModelRequest = {
           ...request,
           messages: [
@@ -206,7 +188,13 @@ export async function createConversationSteeringStorage(input: {
           [...keys, through],
         );
         result = payload;
-      });
+      };
+      await database.transaction(save);
+      // The check reads the database itself, so it runs between transactions.
+      while (unchecked) {
+        if (!(await input.valid(evidence))) return undefined;
+        await database.transaction(save);
+      }
       return result;
     },
     async acknowledge(operationId: string): Promise<boolean> {

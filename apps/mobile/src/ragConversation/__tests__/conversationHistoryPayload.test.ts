@@ -29,6 +29,21 @@ test('does not resend prior AI prose whose complete source lineage is unavailabl
   );
 });
 
+test('a memory command that the user typed is not sent again as history', () => {
+  expect(
+    conversationHistoryPayload(
+      [
+        {
+          id: 1,
+          role: 'user',
+          content: '기억해 줘: 라일락 프로젝트의 데모는 매주 금요일이에요.',
+        },
+      ],
+      '',
+    ),
+  ).toEqual([]);
+});
+
 test('the workflow also strips previous assistant prose supplied directly to the service', async () => {
   const f = fixture();
   f.generate.mockReset().mockResolvedValueOnce(

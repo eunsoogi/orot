@@ -13,6 +13,8 @@ import {
   type RefObject,
 } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { useTopActionContentTop } from '../layout/useTopActionContentTop';
 import { t } from '../i18n';
 import { ComposerInlineAction } from './ComposerInlineAction';
 import { ConversationReferencePickerSheet } from './ConversationReferencePickerSheet';
@@ -163,9 +165,7 @@ export function useConversationComposerAccessoryLayout({
             windowTestID="rag-conversation-composer-details"
           >
             {viewer}
-            <ScrollView keyboardShouldPersistTaps="handled">
-              {content}
-            </ScrollView>
+            <ComposerDetailsScroll>{content}</ComposerDetailsScroll>
           </ConversationReferencePickerSheet>
         );
       if (detailsOnly) return null;
@@ -205,6 +205,23 @@ export function useConversationComposerAccessoryLayout({
       );
     },
   };
+}
+
+/** Its first row starts below the buttons of the sheet and scrolls under them. */
+function ComposerDetailsScroll({ children }: { readonly children: ReactNode }) {
+  const contentTop = useTopActionContentTop();
+  return (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={
+        contentTop !== undefined && {
+          paddingTop: contentTop - pageHeadingStyles.inset.paddingTop,
+        }
+      }
+    >
+      {children}
+    </ScrollView>
+  );
 }
 
 const accessoryStyles = StyleSheet.create({ boundedLane: { flexGrow: 0 } });

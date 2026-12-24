@@ -8,6 +8,7 @@ import {
 } from '../testSupport/dailyReportFailureStageFixtures';
 
 jest.mock('../../../providers/diagnostics', () => ({
+  ...jest.requireActual('../../../providers/diagnostics'),
   providerDiagnostic: jest.fn(),
   reportProviderException: jest.fn(),
 }));
@@ -29,7 +30,7 @@ test('reports malformed model output at validation and leaves storage empty', as
     });
     expect(providerDiagnostic).toHaveBeenCalledWith(
       'daily_report',
-      'validation',
+      'workflow',
       'invalid_output',
     );
     expect(

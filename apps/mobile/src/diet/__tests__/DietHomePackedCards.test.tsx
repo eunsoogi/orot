@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react-native';
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { startMealUndo } from '../dietUndo';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { withMealPhotoStamps } from '../stampedDietRepository';
@@ -52,7 +52,7 @@ const cardOrder = () =>
 async function renderPacked(repository = fixture.repository) {
   await render(
     <DietProviders repository={repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
   await screen.findByTestId(`diet-meal-card-${ids[3]}`);

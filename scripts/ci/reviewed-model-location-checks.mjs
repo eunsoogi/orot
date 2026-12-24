@@ -9,15 +9,12 @@ export const remainingDifferences = {
   'apps/mobile/src/agent/visitQuestions/directOverviewVisitEvidence.ts': 1,
   'apps/mobile/src/agent/visitQuestions/evidenceTools.ts': 1,
   'apps/mobile/src/agent/visitQuestions/overviewVisitPrefetch.ts': 1,
-  'apps/mobile/src/agent/visitQuestions/overviewVisitRecovery.ts': 2,
+  'apps/mobile/src/agent/visitQuestions/overviewVisitRecovery.ts': 1,
   'apps/mobile/src/agent/visitQuestions/ownedDirectOverviewVisitTask.ts': 2,
   'apps/mobile/src/agent/visitQuestions/workflow.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyDocumentOwner.ts': 1,
-  'apps/mobile/src/aiFeatures/integration/dailyReportCurrentSelection.ts': 2,
-  'apps/mobile/src/aiFeatures/integration/dailyReportModel.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportProviderSelection.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportReadContinuation.ts': 3,
-  'apps/mobile/src/aiFeatures/integration/dailyReportRemoteTools.ts': 1,
   'apps/mobile/src/aiFeatures/integration/dailyReportToolOffer.ts': 2,
   'apps/mobile/src/aiFeatures/integration/dailyReportWarmPause.ts': 1,
   'apps/mobile/src/aiFeatures/integration/overviewConsultedPossibility.ts': 1,
@@ -40,7 +37,7 @@ export const remainingDifferences = {
   'packages/agent-runtime/src/multiAgent/stagedNativeAnalysis.ts': 1,
   'packages/agent-runtime/src/multiAgent/stagedNativeInitialBudget.ts': 1,
   'packages/agent-runtime/src/multiAgent/stagedRepeatedLocalRead.ts': 1,
-  'packages/agent-runtime/src/multiAgent/workflow.ts': 1,
+  'packages/agent-runtime/src/multiAgent/workflowRun.ts': 1,
 };
 
 // Ask for or prove consent, check the same model and recipient, or tell the person
@@ -69,8 +66,9 @@ export const consentChecks = {
   'apps/mobile/src/aiFeatures/integration/conversationModelPhotoInput.ts': 3,
   'apps/mobile/src/aiFeatures/integration/conversationPhotoPreparation.ts': 1,
   'apps/mobile/src/aiFeatures/integration/conversationPhotoService.ts': 2,
-  'apps/mobile/src/aiFeatures/integration/dailyReportCandidatePersistence.ts': 2,
-  'apps/mobile/src/aiFeatures/integration/dailyReportModel.ts': 3,
+  'apps/mobile/src/aiFeatures/integration/dailyReportCandidatePersistence.ts': 1,
+  // The Daily transfer consent does not cover imported medical documents.
+  'apps/mobile/src/aiFeatures/integration/dailyReportGraphFacts.ts': 1,
   'apps/mobile/src/aiFeatures/integration/featurePhotoInput.ts': 6,
   'apps/mobile/src/aiFeatures/integration/healthPatternRecommendations.ts': 1,
   'apps/mobile/src/aiFeatures/integration/recordingSelectionRecipient.ts': 1,
@@ -128,8 +126,12 @@ export const consentChecks = {
   'apps/mobile/src/voiceConversation/runLiveConversationTurn.ts': 1,
   'apps/mobile/src/voiceConversation/voiceTurn.ts': 1,
   'apps/mobile/src/voiceSettings/liveConversationToolsAuthorization.ts': 1,
-  'packages/agent-runtime/src/multiAgent/modelAuthorization.ts': 2,
+  'packages/agent-runtime/src/multiAgent/modelAuthorization.ts': 3,
   'packages/agent-runtime/src/multiAgent/modelCallFreshness.ts': 3,
+  // A cloud model may read local records only while its transfer consent is live.
+  'packages/agent-runtime/src/multiAgent/nativeLocalReadAuthority.ts': 1,
+  // Only a consent that can be withdrawn live may cover publishing the result.
+  'packages/agent-runtime/src/multiAgent/workflowResultPublication.ts': 1,
 };
 
 // Token counting, window size, session handling and native handoff.
@@ -138,8 +140,7 @@ export const adapterHandling = {
   'apps/mobile/src/agent/visitQuestions/workflow.ts': 1,
   'apps/mobile/src/aiFeatures/integration/coldNativeReportOutput.ts': 1,
   'apps/mobile/src/aiFeatures/integration/conversationContextRoute.ts': 2,
-  'apps/mobile/src/aiFeatures/integration/dailyReportContextBudget.ts': 4,
-  'apps/mobile/src/aiFeatures/integration/dailyReportProviderObservation.ts': 1,
+  'apps/mobile/src/aiFeatures/integration/dailyReportContextBudget.ts': 1,
   'apps/mobile/src/aiFeatures/integration/overviewPossibilityNativeContext.ts': 2,
   'apps/mobile/src/aiFeatures/integration/remoteConversationDialogue.ts': 1,
   'apps/mobile/src/aiFeatures/integration/remoteDialogueGuard.ts': 1,
@@ -154,10 +155,12 @@ export const adapterHandling = {
   'apps/mobile/src/providers/selection/conversationNativeSelectionWitness.ts': 1,
   'apps/mobile/src/providers/selection/savedSelectionRecord.ts': 1,
   'apps/mobile/src/providers/transcriptRecap.ts': 3,
-  'packages/agent-runtime/src/multiAgent/analysisContextBudget.ts': 2,
+  'packages/agent-runtime/src/multiAgent/analysisContextBudget.ts': 1,
   'packages/agent-runtime/src/multiAgent/budgetValidation.ts': 1,
   'packages/agent-runtime/src/multiAgent/contextualInitialReply.ts': 2,
   'packages/agent-runtime/src/multiAgent/nativeContextTokens.ts': 2,
   'packages/agent-runtime/src/multiAgent/nativeReportContext.ts': 3,
+  // Native handoff: checks that the bound native session is the on-device one.
+  'packages/agent-runtime/src/multiAgent/ownedNativeReadContinuation.ts': 1,
   'packages/agent-runtime/src/multiAgent/providerReportOutput.ts': 1,
 };

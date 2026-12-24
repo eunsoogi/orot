@@ -7,9 +7,17 @@ import {
   setTitleEligible,
   settleReview,
 } from '../testSupport/recordingReviewActionFixture';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions } from 'react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import { ActionSheetIOS, Dimensions } from 'react-native';
+import { reviewCopy } from '../../encounterReview/strings';
 import { pending } from '../../encounterReview/testSupport/pending';
+import { t } from '../../i18n';
 import { tallModalPresenter } from '../../layout/testSupport/firstShortModalGeometryFixture';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -57,6 +65,17 @@ const railWindow = (side: 'left' | 'right', height: number) => {
   };
 };
 const foldedDuo: NavigationGeometryPayload = { ...ordinary, hasHinge: true };
+
+/** Presses a direct action, or the same one from More. */
+async function pressAction(id: string, label: string) {
+  const direct = screen.queryByTestId(id);
+  if (direct) return fireEvent.press(direct);
+  const sheet = jest.mocked(ActionSheetIOS.showActionSheetWithOptions);
+  await fireEvent.press(screen.getByTestId(moreId));
+  const [{ options }, select] = sheet.mock.lastCall!;
+  expect(options).toContain(label);
+  await act(async () => select(options.indexOf(label)));
+}
 
 /** Saves one set of candidates, rejects the next, and records every position. */
 async function walkReview(
@@ -117,7 +136,7 @@ async function walkReview(
   await record('running a third time');
   await settleReview('start', { status: 'pending', pending });
   await record('new candidates');
-  await fireEvent.press(screen.getByTestId('encounter-deny'));
+  await pressAction('encounter-deny', reviewCopy.deny);
   await record('rejecting');
   await settleReview('decide', { status: 'denied' });
   await record('rejected');
@@ -137,8 +156,8 @@ test.each<[string, number, ...Layout]>([
   ['an attached right rail', 20, 'right', 880, 760, railWindow('right', 760)],
   ['the left rail of a split window', 38, 'left', 469, 669, leftSplitGeometry],
   ['an attached left rail', 20, 'left', 880, 760, railWindow('left', 760)],
-  ['the top row of an ordinary iPhone', 8, 'top', 390, 760, ordinary],
-  ['the top row of a folded Duo', 8, 'top', 390, 760, foldedDuo],
+  ['the top row of an ordinary iPhone', 20, 'top', 390, 760, ordinary],
+  ['the top row of a folded Duo', 20, 'top', 390, 760, foldedDuo],
   ['the bottom row before geometry arrives', 30, 'bottom', 390, 760, undefined],
 ])('Delete never moves on %s', async (_name, position, ...layout) => {
   const steps = Object.values(await walkReview(...layout));
@@ -158,22 +177,48 @@ test('the right rail keeps the other actions under Back, apart from Delete', asy
     expect(step[exportId]! - step[deleteId]!).toBeGreaterThan(120);
 });
 
-/**
- * Where not every action fits, More takes the end and Delete goes into it.
- * No other direct action may take that place.
- */
+/** The layouts of the report: three actions fit and four do not. */
 test.each<[string, ...Layout]>([
   ['a short right rail', 'right', 880, 340, railWindow('right', 340)],
   ['a short left rail', 'left', 880, 340, railWindow('left', 340)],
   ['a narrow bottom row', 'bottom', 320, 700, undefined],
-])('only More can take the place of Delete on %s', async (_name, ...layout) => {
+])('Delete stays and More stands beside it on %s', async (_name, ...layout) => {
   const steps = Object.values(await walkReview(...layout));
   const end = steps[0]![deleteId]!;
   expect(end).toBeDefined();
-  expect(steps.some(step => moreId in step)).toBe(true);
-  for (const step of steps) {
-    const direct = deleteId in step;
-    expect(moreId in step).toBe(!direct);
-    expect(step[direct ? deleteId : moreId]).toBe(end);
-  }
+  const placesOf = (id: string) => [
+    ...new Set(steps.flatMap(step => step[id] ?? [])),
+  ];
+  expect(placesOf(deleteId)).toEqual([end]);
+  expect(steps.every(step => deleteId in step)).toBe(true);
+  // Both kinds of state occur, and More never stands where Delete stands.
+  expect(steps.filter(step => moreId in step)).toHaveLength(3);
+  expect(placesOf(moreId)).toEqual([expect.any(Number)]);
+  expect(placesOf(moreId)[0]).toBeGreaterThanOrEqual(end + 48);
+  for (const step of steps)
+    expect(Object.values(step).filter(place => place < end + 44)).toEqual([
+      end,
+    ]);
+});
+
+test('review actions and export go into More in their order', async () => {
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
+  await walkReview('right', 880, 340, railWindow('right', 340));
+  await fireEvent.press(screen.getByTestId('encounter-start'));
+  await settleReview('start', { status: 'pending', pending });
+  const dock = screen.getByTestId('navigation-page-action-surface');
+  // VoiceOver follows the mounted order, which is the visible one.
+  expect(
+    within(dock)
+      .getAllByRole('button')
+      .map(button => button.props.testID),
+  ).toEqual(['encounter-save', moreId, deleteId]);
+  jest.spyOn(ActionSheetIOS, 'dismissActionSheet').mockImplementation(() => {});
+  sheet.mockClear();
+  await fireEvent.press(screen.getByTestId(moreId));
+  expect(sheet.mock.calls[0]![0].options).toEqual([
+    reviewCopy.deny,
+    t('recording.export.title'),
+    expect.any(String),
+  ]);
 });

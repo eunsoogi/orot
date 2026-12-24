@@ -1,3 +1,4 @@
+import { streamFromComplete } from './streamFromComplete';
 import type {
   JsonObject,
   LanguageModelRequest,
@@ -27,12 +28,18 @@ export function dailyReadAppleProvider(
   let heart = -1;
   let plan = -1;
   let quoted = false;
+  const issued = new Set<string>();
+  const terminal = (indexes: number[]): LanguageModelResponse => ({
+    text: JSON.stringify({ type: 'result', value: { indexes } }),
+    toolCalls: [],
+    finishReason: 'complete',
+  });
+  streamFromComplete(nativeBridge);
   const generate = jest
     .spyOn(nativeBridge, 'generate')
     .mockImplementation(async (request, _signal, capacity) => {
       expectDailySdkDefault(request, capacity);
       const serialized = serializeAppleRequest(request);
-      const count = serialized.nativeToolResults.length;
       if (request.responseFormat?.name === 'DailyDocumentQuoteRanges') {
         const source = request.messages.at(-1);
         if (source?.role !== 'user' || typeof source.content !== 'string')
@@ -49,58 +56,30 @@ export function dailyReadAppleProvider(
         };
       }
       if (quoted) {
-        if (mode === 'invalid-source')
-          return {
-            text: JSON.stringify({ indexes: [9999] }),
-            toolCalls: [],
-            finishReason: 'complete',
-          };
+        if (mode === 'invalid-source') return terminal([9999]);
         const next: readonly (readonly [string, string, JsonObject])[] = [
           ['local-health-context', 'lookup-1', { topics: ['measurements'] }],
           ['local-personal-records', 'lookup-2', { query: 'appointment' }],
         ];
-        const offered = next.find(([name]) =>
-          serialized.toolNames.includes(name),
-        );
+        const offered =
+          mode === 'replay-read' && issued.has('lookup-1')
+            ? next[0]
+            : next.find(
+                ([name, id]) =>
+                  !issued.has(id) && serialized.toolNames.includes(name),
+              );
         if (offered) {
           const [name, id, args] = offered;
+          issued.add(id);
           return {
             text: '',
             finishReason: 'tool_calls',
             toolCalls: [{ id, name, arguments: args }],
           };
         }
-        return {
-          text: JSON.stringify({ indexes: [plan, heart, index] }),
-          toolCalls: [],
-          finishReason: 'complete',
-        };
+        return terminal([plan, heart, index]);
       }
-      if (mode === 'read' && (count === 1 || count === 2)) {
-        const args: JsonObject =
-          count === 1 ? { topics: ['measurements'] } : { query: 'appointment' };
-        return {
-          text: '',
-          finishReason: 'tool_calls',
-          toolCalls: [
-            {
-              id: 'lookup-' + count,
-              name:
-                count === 1 ? 'local-health-context' : 'local-personal-records',
-              arguments: args,
-            },
-          ],
-        };
-      }
-      if (count) {
-        return {
-          text: JSON.stringify({
-            indexes: [plan, heart, mode === 'invalid-source' ? 9999 : index],
-          }),
-          toolCalls: [],
-          finishReason: 'complete',
-        };
-      }
+      if (serialized.nativeToolResults.length) return terminal([index]);
       const user = request.messages.find(message => message.role === 'user');
       if (user?.role !== 'user' || typeof user.content !== 'string')
         throw new Error('Missing report input.');
@@ -148,10 +127,12 @@ export function dailyReadAppleProvider(
   };
 }
 
+/** Without a size this is a small reported window without native admission. */
 export function selectDailyAppleProvider(nativeContextWindow?: number) {
+  streamFromComplete(nativeBridge);
   const option = createAppleSelectionOption(
     'available',
-    nativeContextWindow,
+    nativeContextWindow ?? 4096,
     nativeContextWindow !== undefined,
   );
   const { provider, modelId } = option;
@@ -194,50 +175,5 @@ export function singleObservationCall(): LanguageModelResponse {
         arguments: { topics: ['measurements'] },
       },
     ],
-  };
-}
-
-/** Finish from an already admitted quotation after a different tool is denied. */
-export function settledQuoteThenWrongRead(
-  model: ReturnType<typeof dailyReadAppleProvider>,
-) {
-  const original = model.generate.getMockImplementation()!;
-  let stage = 0;
-  return async (
-    ...args: Parameters<typeof original>
-  ): Promise<LanguageModelResponse> => {
-    if (++stage < 3) return original(...args);
-    const { index, heart } = model.indexes;
-    expectDailySdkDefault(args[0], args[2]);
-    const wire = serializeAppleRequest(args[0]);
-    if (stage === 3) {
-      expect(wire.toolNames).toContain('local-personal-records');
-      expect(wire.prompt).toContain('exactExcerptQuotes');
-      return {
-        text: '',
-        finishReason: 'tool_calls',
-        toolCalls: [
-          {
-            id: 'wrong-after-quote',
-            name: 'local-personal-records',
-            arguments: { query: '2034-12-31' },
-          },
-        ],
-      };
-    }
-    expect(stage).toBe(4);
-    expect(wire.nativeToolResults.at(-1)).toMatchObject({
-      toolCallId: 'wrong-after-quote',
-      result: {
-        items: [],
-        status: 'out_of_window',
-        reason: 'requested_window_outside_daily_report_window',
-      },
-    });
-    return {
-      text: JSON.stringify({ indexes: [heart, index] }),
-      finishReason: 'complete',
-      toolCalls: [],
-    };
   };
 }

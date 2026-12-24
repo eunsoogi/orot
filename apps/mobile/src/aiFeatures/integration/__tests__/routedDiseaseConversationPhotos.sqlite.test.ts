@@ -9,72 +9,32 @@ import {
   decoded,
   firstJPEG,
   openPhotoAnalysis,
-  period,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { conversationTaskInput } from '../../../ragConversation/conversationEntryContext';
 import { conversationWorkflowContext } from '../../../ragConversation/conversationWorkflowContext';
-import type { RagConversationOutcome } from '../../../ragConversation/outcome';
 import type { RagConversationRunOptions } from '../../../ragConversation/service';
 import { requestsRoutedPossibilityReport } from '../../../ragConversation/structuredPossibilityReport';
 import { captureColdRagConversationState } from '../coldRagConversationState';
-import { routedDiseaseConversationPhotos } from '../routedDiseaseConversationPhotos';
+import {
+  possibilityAnswer as answer,
+  possibilityQuestion as question,
+  possibilityReport as report,
+  runRoutedPossibility as routed,
+  sentImages,
+} from '../testSupport/routedPossibilityRunFixture';
 
-type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
-const question = '질환 가능성을 검토해 주세요.';
-const answer = {
-  status: 'answer',
-  answer: '검토 보고서',
-  citations: [],
-} as unknown as RagConversationOutcome;
-/** A Conversation-requested Disease report: the explicit Analyze choice. */
-const report = {
-  question,
-  entryIntent: 'possibilities',
-  explicitPossibilityChoice: true,
-  previousMessages: [],
-  workflow: {},
-} as unknown as RagConversationRunOptions;
 /** The same request on a turn with a newly attached photo. */
 const photoTurn = {
   ...report,
   photoEvidence: [{ evidenceId: 'photo-1' }],
   workflow: { photoInput: { evidenceIds: ['photo-1'] } },
 } as unknown as RagConversationRunOptions;
-const sentImages = (f: Fixture) =>
-  f.photo.startPhotoResponse.mock.calls.map(([, , { directPhoto }]) =>
-    'jpegBase64s' in directPhoto
-      ? directPhoto.jpegBase64s.map(decoded)
-      : 'jpegBase64' in directPhoto
-        ? [decoded(directPhoto.jpegBase64)]
-        : [],
-  );
-
-/** Run the routed wrapper over a synthetic main run that records its input. */
-async function routed(
-  f: Fixture,
-  options: RagConversationRunOptions,
-  during?: () => unknown,
-) {
-  const main = jest.fn(async (_options: RagConversationRunOptions) => {
-    await during?.();
-    return answer;
-  });
-  const outcome = await routedDiseaseConversationPhotos(
-    main as never,
-    f.selected,
-    f.photo.controller.signal,
-    () => period.toExclusive,
-  )(options, {});
-  expect(main).toHaveBeenCalledTimes(1);
-  return { outcome, options: main.mock.calls[0]![0] };
-}
-
 test('a Conversation-requested report gets earlier photos once as context it cannot cite', async () => {
   const f = await openPhotoAnalysis();
   try {
     await f.approve();
     await f.add('1', [firstJPEG]);
-    const run = await routed(f, report);
+    const run = await routed(f);
     expect(sentImages(f)).toEqual([[decoded(firstJPEG)]]);
     const context = conversationWorkflowContext(run.options);
     // Still the routed report, never the photo-reading task.
@@ -160,7 +120,7 @@ test('without an image permission the report sends no image and adds a local lin
   try {
     await f.approve('text');
     await f.add('1', [firstJPEG]);
-    const run = await routed(f, report);
+    const run = await routed(f);
     expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
     expect(run.options).not.toHaveProperty('conversationPhotoContext');
     expect(run.outcome).toMatchObject({
@@ -182,7 +142,7 @@ test('meals are not used and get one local line', async () => {
       { ...mealWith('lunch-1', photos), menuItems: [food()] },
       photos,
     );
-    const run = await routed(f, report);
+    const run = await routed(f);
     expect(JSON.stringify(run.options)).not.toContain('김치찌개');
     expect(run.outcome).toMatchObject({
       answer:
@@ -230,7 +190,7 @@ test.each(['푸른 자국', '팔의 원형 자국'])(
     try {
       await f.approve();
       await f.add('1', [firstJPEG, firstJPEG]);
-      const run = await routed(f, report);
+      const run = await routed(f);
       const context = conversationWorkflowContext(run.options);
       const lines = JSON.stringify(
         conversationTaskInput(question, context, []).conversationPhotoContext,

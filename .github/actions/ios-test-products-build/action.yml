@@ -15,6 +15,9 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/ios-native-toolchain
+    - name: Record the setup time
+      shell: bash
+      run: node scripts/ci/ios-job-stages.mjs mark setup
     # Xcode can warn when its Simulator registry contains device records with unavailable runtimes.
     # Remove those records before dependency setup and test-product compilation scan the registry.
     - name: Remove unavailable Simulator devices
@@ -25,6 +28,9 @@ runs:
       shell: bash
       run: node scripts/ci/ios-build-inventory.mjs after-cleanup artifacts/ios-focus/inventory.jsonl
     - uses: ./.github/actions/ios-platform-dependencies
+    - name: Record the platform dependencies time
+      shell: bash
+      run: node scripts/ci/ios-job-stages.mjs mark platform-dependencies
     - name: Verify generated Xcode project metadata
       shell: bash
       run: node scripts/ci/ios-test-project-source-inputs.mjs
@@ -40,7 +46,7 @@ runs:
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
-      run: scripts/ci/run-command.sh ios-focus-build artifacts/ios-focus/build.log -- node scripts/ci/build-ios-tests.mjs "$PROFILE" artifacts/ios-focus/DerivedData
+      run: exec node scripts/ci/run-ios-stage.mjs compile -- scripts/ci/run-command.sh ios-focus-build artifacts/ios-focus/build.log -- node scripts/ci/build-ios-tests.mjs "$PROFILE" artifacts/ios-focus/DerivedData
     - name: Verify test products contain only the mock model call boundary
       shell: bash
       env:
@@ -53,4 +59,4 @@ runs:
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
-      run: scripts/ci/run-command.sh ios-focus-products artifacts/ios-focus/products.log -- node scripts/ci/ios-test-products.mjs create "$PROFILE" artifacts/ios-focus/DerivedData/Build/Products artifacts/ios-focus/product-artifact
+      run: exec node scripts/ci/run-ios-stage.mjs packaging -- scripts/ci/run-command.sh ios-focus-products artifacts/ios-focus/products.log -- node scripts/ci/ios-test-products.mjs create "$PROFILE" artifacts/ios-focus/DerivedData/Build/Products artifacts/ios-focus/product-artifact

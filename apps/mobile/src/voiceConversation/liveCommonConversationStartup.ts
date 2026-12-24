@@ -177,7 +177,7 @@ export function bindLiveCommonConversationStartup(input: {
     input.reportUnsaved,
   );
   return {
-    cancelCurrent: run.cancelCurrent,
+    mute: run.mute,
     registration: startup.registration,
     observeTranscript: startup.observeTranscript,
     async credentials(id: string) {

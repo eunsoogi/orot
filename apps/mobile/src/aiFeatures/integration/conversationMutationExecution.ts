@@ -206,6 +206,7 @@ export function conversationMutationExecution(input: {
         reportCommitted: Boolean(
           reportBookmark?.committed() || visitBookmark?.committed(),
         ),
+        reportRefused: visitBookmark?.refused(),
       });
       if (receipt !== 'not_attempted') return receipt;
       return observer?.memoryCommand ? 'command-not-saved' : receipt;

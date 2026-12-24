@@ -36,7 +36,6 @@ import {
 import {
   overviewLayer2VisitCases,
   overviewUrgentVisitRequests as urgent,
-  routedVisitRequests,
 } from '../testSupport/urgentTemplateKindRequests';
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
 jest.mock('../visitQuestionsRouteOperations', () =>
@@ -46,16 +45,18 @@ jest.mock('../visitQuestionsRouteOperations', () =>
 );
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
+const adapters = [
+  ...conversationTemplateAdapters,
+  ...urgentApiTemplateAdapters,
+] as const;
 const visit = { ...appointment, effectiveAt: '2035-11-01T00:00:00Z' };
 const questionText = '검사 전에 준비할 것이 있나요?';
 type RouterChoice = () =>
   string | { intent: string; urgency?: 'urgent' | 'not-urgent' };
 
-/** Mounts At a Glance and configures the native router choice. */
+/** Mounts At a Glance and configures the router choice. */
 async function mountForcedVisitRoute(
-  adapter:
-    | (typeof conversationTemplateAdapters)[number]
-    | (typeof urgentApiTemplateAdapters)[number],
+  adapter: (typeof adapters)[number],
   routerChoice: RouterChoice = () => ({
     intent: 'visit-questions',
     urgency: 'not-urgent',
@@ -64,7 +65,7 @@ async function mountForcedVisitRoute(
   jest.clearAllMocks();
   const transport =
     adapter === 'claude' || adapter === 'gemini'
-      ? stockApiUrgentTemplateTransport(adapter)
+      ? stockApiUrgentTemplateTransport(adapter, routerChoice)
       : stockConversationTemplateTransport(adapter, routerChoice);
   const ragRunner = jest.fn<
     ReturnType<typeof runRagConversationTurn>,
@@ -178,12 +179,8 @@ async function mountForcedVisitRoute(
   return { feature, transport, ragRunner, consent, generate };
 }
 test.each(
-  [...conversationTemplateAdapters, ...urgentApiTemplateAdapters].flatMap(
-    adapter =>
-      (adapter === 'claude' || adapter === 'gemini'
-        ? [...urgent, ...routedVisitRequests]
-        : urgent
-      ).map(request => [adapter, request] as const),
+  adapters.flatMap(adapter =>
+    urgent.map(request => [adapter, request] as const),
   ),
 )('%s skips templates on the ordinary route: %s', async (adapter, request) => {
   const { feature, transport, ragRunner, consent, generate } =
@@ -194,13 +191,11 @@ test.each(
     await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(1));
     expect(ragRunner.mock.calls[0]![0].question).toBe(request);
     expect(transport.proposals).toEqual([]);
-    if ('assertOrdinarySelection' in transport) {
-      transport.assertOrdinarySelection(
-        ragRunner.mock.calls[0]![0].workflow.execution,
-        request,
-        consent.authorize.mock.calls,
-      );
-    } else expect(consent.authorize).not.toHaveBeenCalled();
+    if ('assertSelection' in transport) {
+      transport.assertSelection(ragRunner.mock.calls[0]![0].workflow.execution);
+      expect(transport.unexpectedRequests()).toBe(0);
+    }
+    expect(consent.authorize).not.toHaveBeenCalled();
     expect(generate).not.toHaveBeenCalled();
     expect(screen.queryByTestId('inline-visit-review')).toBeNull();
     expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
@@ -212,7 +207,7 @@ test.each(
 });
 
 test.each(
-  conversationTemplateAdapters.flatMap(adapter =>
+  adapters.flatMap(adapter =>
     overviewLayer2VisitCases.map(entry => [adapter, ...entry] as const),
   ),
 )(
@@ -238,6 +233,8 @@ test.each(
         expect(screen.queryByTestId('inline-visit-review')).toBeNull();
       }
       expect(transport.proposals).toEqual([request]);
+      if ('assertSelection' in transport)
+        expect(transport.unexpectedRequests()).toBe(0);
     } finally {
       await feature.close();
       jest.restoreAllMocks();

@@ -5,7 +5,10 @@ import XCTest
 @MainActor
 final class ConversationVisitRetryUITests: OrotFailFastTestCase {
     func testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn() {
-        let controlledRelease = ProcessInfo.processInfo.environment["OROT_TEST_VISIT_RETRY_RELEASE"] == "1"
+        // XCTest holds its own background assertion on the app, so no Simulator run has seen the OS expire this lease.
+        // Release the same real lease by default; request the natural expiry only where the system can really end it.
+        let naturalExpiry = ProcessInfo.processInfo.environment["OROT_TEST_VISIT_RETRY_NATURAL_EXPIRY"] == "1"
+        let controlledRelease = !naturalExpiry
         let token = UUID().uuidString
         let wake = "com.orot.tests.conversation-background-failure.\(token)" as CFString
         let center = CFNotificationCenterGetDarwinNotifyCenter()
