@@ -230,17 +230,8 @@ export async function pressCreateVisitQuestions(input: {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     // Read before the card unmounts.
     const card = JSON.stringify(screen.toJSON());
-    const scene = {
-      f,
-      storage,
-      store,
-      loadLocalData,
-      mount,
-      emit,
-      wires,
-      leave,
-    };
-    await input.afterCreate?.(scene);
+    const scene = { f, storage, store, loadLocalData, mount, emit, leave };
+    await input.afterCreate?.({ ...scene, wires });
     return {
       outcome: outcome!,
       denials,
