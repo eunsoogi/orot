@@ -114,18 +114,18 @@ export function registerChatGPTPlanDirectPhoto(
       if (!current() || !result.ok || result.value.type === 'tool_call') return null;
       if (result.value.type === 'completed') {
         const response = result.value.response;
-        const text =
+        const answer =
           response.finishReason === 'complete' && !response.toolCalls.length
             ? response.text.trim()
             : '';
-        if (!text)
+        if (!answer)
           onFailure?.({
             code: 'malformed_response',
             message: 'ChatGPT answered the photo without text.',
             retryable: false,
             answered: true,
           });
-        return text || null;
+        return answer || null;
       }
     }
     return null;
