@@ -1,6 +1,7 @@
 import '../../../../test-support/mocks/memoryDatabase';
 import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { daily, pattern, possibility } from '../testSupport/externalReportRuns';
+import { steerablePlan } from '../testSupport/externalProviderAdapters';
 import { runExternalVisit } from '../testSupport/externalVisitRun';
 import { recapReport } from '../testSupport/reportRecapRun';
 import { reportRoutes, type ReportRoute } from '../testSupport/reportRoutes';
@@ -38,17 +39,25 @@ const reports: readonly [string, Run][] = [
   ['Recap of a recording', recapReport],
 ];
 
+/** The usual request count proves that no reply was cancelled and asked again. */
+async function completesThroughSilence(run: Run, route: ReportRoute) {
+  const usual = await throughSilence(run(route));
+  expect(usual).toBeGreaterThan(0);
+  for (const silent of ['first', 'middle'] as const) {
+    jest.clearAllMocks();
+    expect(await throughSilence(run(route, silent))).toBe(usual);
+  }
+}
+
 describe.each(reports)('%s', (_kind, run) => {
   test.each(reportRoutes)(
     'with %s completes when each reply is silent for ten minutes',
-    async route => {
-      const usual = await throughSilence(run(route));
-      expect(usual).toBeGreaterThan(0);
-      for (const silent of ['first', 'middle'] as const) {
-        jest.clearAllMocks();
-        // The usual count proves that no reply was cancelled and asked again.
-        expect(await throughSilence(run(route, silent))).toBe(usual);
-      }
-    },
+    route => completesThroughSilence(run, route),
   );
 });
+
+test('Disease Possibility with a model that accepts added instructions completes when each reply is silent for ten minutes', () =>
+  completesThroughSilence(
+    (route, silent) => possibility(route, 'short', silent),
+    steerablePlan,
+  ));

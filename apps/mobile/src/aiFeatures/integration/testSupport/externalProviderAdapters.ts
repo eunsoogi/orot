@@ -29,7 +29,11 @@ export const externalProviders = [
   'anthropic-api',
   'gemini-api',
 ] as const;
-export type ExternalProvider = (typeof externalProviders)[number];
+/** A plan model that accepts added instructions answers a conversation over
+ * its own connection. */
+export const steerablePlan = 'chatgpt-plan-steerable';
+export type ExternalProvider =
+  (typeof externalProviders)[number] | typeof steerablePlan;
 
 /** Answers one wire body with text or a tool call. */
 export type ExternalReply = (body: string, index: number) => string | ToolCall;
@@ -55,13 +59,18 @@ export async function createExternalProvider(
     ended += 1;
   };
   const answer = (body: string) => reply(body, bodies.push(body) - 1);
-  if (vendor === 'chatgpt-plan') {
+  if (vendor === 'chatgpt-plan' || vendor === steerablePlan) {
     const modelId = 'gpt-synthetic';
+    const steerable = vendor === steerablePlan;
     return {
       provider: createChatGPTPlanProvider({
-        bridge: syntheticPlanBridge(answer, cancel, silent),
+        bridge: syntheticPlanBridge(answer, cancel, silent, steerable),
         issuedClientID: 'synthetic',
-        model: { slug: modelId, displayName: 'Synthetic plan model' },
+        model: {
+          slug: modelId,
+          displayName: 'Synthetic plan model',
+          ...(steerable && { supportsMidTurnSteering: true }),
+        },
       }),
       modelId,
       bodies,
@@ -152,31 +161,46 @@ function syntheticPlanBridge(
   answer: (body: string) => string | ToolCall,
   cancel: () => void,
   silent?: SilentPoint,
+  steerable = false,
 ): ChatGPTPlanNativeBridge {
   const listeners = new Set<(event: ChatGPTPlanNativeEvent) => void>();
+  const emit = (event: ChatGPTPlanNativeEvent) => {
+    for (const listener of listeners) listener(event);
+  };
+  const respond: ChatGPTPlanNativeBridge['startResponse'] = async (
+    requestId,
+    _account,
+    request,
+  ) => {
+    const next = answer(JSON.stringify(request));
+    const text = typeof next === 'string' ? next : '';
+    const toolCalls =
+      typeof next === 'string'
+        ? []
+        : [{ ...next, arguments: JSON.stringify(next.arguments) }];
+    await staySilent(silent, 'first');
+    if (steerable) emit({ requestId, type: 'steering_ready' });
+    if (silent === 'middle' && text) {
+      emit({ requestId, type: 'text_delta', text: halves(text)[0] });
+      await staySilent(silent, 'middle');
+    }
+    emit({ requestId, type: 'completed', text, toolCalls });
+  };
   return {
     listModels: async () => [],
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    async startResponse(requestId, _account, request) {
-      const next = answer(JSON.stringify(request));
-      const text = typeof next === 'string' ? next : '';
-      const toolCalls =
-        typeof next === 'string'
-          ? []
-          : [{ ...next, arguments: JSON.stringify(next.arguments) }];
-      const emit = (event: ChatGPTPlanNativeEvent) => {
-        for (const listener of listeners) listener(event);
-      };
-      await staySilent(silent, 'first');
-      if (silent === 'middle' && text) {
-        emit({ requestId, type: 'text_delta', text: halves(text)[0] });
-        await staySilent(silent, 'middle');
-      }
-      emit({ requestId, type: 'completed', text, toolCalls });
-    },
+    startResponse: steerable
+      ? async () => {
+          throw new Error('Expected the connection for added instructions.');
+        }
+      : respond,
+    ...(steerable && {
+      startSteerableResponse: respond,
+      steerResponse: async () => {},
+    }),
     cancelResponse: cancel,
   };
 }
