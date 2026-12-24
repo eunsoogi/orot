@@ -17,6 +17,9 @@ interface ProposalOwner {
   watch(retire: (reason?: 'app-left') => void): () => void;
 }
 export interface ConversationTemplateOwner extends Model, ProposalOwner {
+  /** The same request, account, model and conversation, also while the app is away. It permits
+   * keeping a choice in memory, never a write or a send. */
+  readonly sameOwner?: () => boolean;
   /** Optional internal router only; memory and other foreground actions may not borrow it. */
   readonly routing?: ProposalOwner;
 }
@@ -124,6 +127,7 @@ export function captureConversationTemplateOwner(
   return {
     ...model,
     ...scope(current),
+    sameOwner,
     ...(routing && { routing }),
   };
 }

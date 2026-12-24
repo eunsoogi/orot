@@ -7,6 +7,7 @@ import type {
   RagConversationObserver,
   RagConversationOutcome,
 } from './service';
+import type { WarmConversationSelectionProof } from './conversationWarmAdmission';
 import type { ArtifactContinuation } from './artifactContinuation';
 import type { createConversationSessionRetention } from './conversationSessionRetention';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -46,16 +47,13 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly prepareWarmSend?: (
     lease: { readonly id: string; readonly version: number },
     signal: AbortSignal,
-  ) => Promise<
-    | import('./conversationWarmAdmission').WarmConversationSelectionProof
-    | undefined
-  >;
+  ) => Promise<WarmConversationSelectionProof | undefined>;
   /** Narrow proof for the optional routing call, not a warm or native execution lease. */
   readonly captureTemplateSelection?: (
     identity: import('./conversationTemplateOwner').TemplateSelectionIdentity,
-  ) =>
-    | import('./conversationWarmAdmission').WarmConversationSelectionProof
-    | undefined;
+  ) => WarmConversationSelectionProof | undefined;
+  /** False once the person replaced the model, account or key that the last check resolved. */
+  readonly selectionUnchanged?: () => boolean;
   readonly restoreSteering?: (
     sessionId: string,
     requestId: string,
@@ -206,6 +204,8 @@ export interface ConversationSession {
   readonly directPhotoActivityId?: number;
   readonly pendingMessage: ConversationPendingMessage | null;
   readonly busy: boolean;
+  /** A memory of a finished answer waits in the app; nothing on screen shows it. */
+  readonly memoryHeld?: boolean;
   readonly preparingSend?: boolean;
   /** Display only until the exact choice becomes an owned outgoing request. */
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;

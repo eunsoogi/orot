@@ -115,20 +115,21 @@ export function createConversationWarmAdmission(
               status: 'failure',
               kind: signal?.aborted ? 'cancelled' : 'provider_unavailable',
             };
+          const templateProposalOwner =
+            model &&
+            captureConversationTemplateOwner(
+              store,
+              options,
+              epoch,
+              model,
+              signal,
+              observer,
+            );
+          if (templateProposalOwner)
+            observer?.onOrdinaryMemoryModel?.(templateProposalOwner);
           return sender(question, history, signal, {
             ...observer,
-            ...(model
-              ? {
-                  templateProposalOwner: captureConversationTemplateOwner(
-                    store,
-                    options,
-                    epoch,
-                    model,
-                    signal,
-                    observer,
-                  ),
-                }
-              : {}),
+            ...(model ? { templateProposalOwner } : {}),
             expectedConversationModel:
               model && warm
                 ? { ...model, isCurrent: current, isDurablyCurrent: recheck }

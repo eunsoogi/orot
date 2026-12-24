@@ -9,6 +9,13 @@ import type { LocalConversationMemoryScope } from '../storage/ordinaryConversati
 import type { OrdinaryConversationCompletionIdentity } from '../storage/ordinaryConversationMemoryCompletion';
 import type { CapturedOrdinaryConversationMemory } from '../storage/ordinaryConversationMemoryNote';
 import type { ConversationRetentionCandidate } from './conversationRetention';
+import { writeInFront } from './conversationAppReturn';
+import type { ConversationExecutionAdapter } from './conversationExecutionLease';
+import {
+  captureOrdinaryMemoryAdmissions,
+  followOrdinaryMemoryOwner,
+  type OrdinaryMemoryModel,
+} from './ordinaryMemoryNomination';
 import {
   canProposeReplyPreferenceSpan,
   validateReplyPreferenceSpan,
@@ -28,11 +35,13 @@ export type OrdinaryConversationMemoryPort = {
 
 /** A fresh composer may carry one in-memory proposal, never a resumable grant.
  * The capture starts before any caller await. Only the detached post-presentation
- * path can consume it, with the app/attempt and protected store still required. */
+ * path can consume it, with the app/attempt and protected store still required.
+ * Leaving or locking the app keeps the proposal here until the person returns. */
 export function beginOrdinaryConversationMemoryTask(
   port: OrdinaryConversationMemoryPort,
   question: string,
   signal: AbortSignal,
+  execution?: ConversationExecutionAdapter,
 ) {
   const originalScope = localConversationMemoryScope(question);
   const scopes: LocalConversationMemoryScope[] = originalScope
@@ -48,20 +57,7 @@ export function beginOrdinaryConversationMemoryTask(
   )
     scopes.push('authored-note');
   if (signal.aborted || scopes.length === 0) return;
-  // Read each independent enrollment before awaiting; a later Settings enable must
-  // not retroactively enroll a pending response from an older composer turn.
-  const admissions = new Map<
-    LocalConversationMemoryScope,
-    ReturnType<typeof port.capture>
-  >();
-  for (const scope of scopes) {
-    try {
-      const pending = port.capture(scope).catch(() => undefined);
-      admissions.set(scope, pending);
-    } catch {
-      /* Optional scope unavailable; never substitute the other grant. */
-    }
-  }
+  const admissions = captureOrdinaryMemoryAdmissions(port, scopes);
   let mixedAdmitted = false;
   let active = true;
   let issued = false;
@@ -73,11 +69,13 @@ export function beginOrdinaryConversationMemoryTask(
   let toolMode = false;
   let nominated:
     { scope: LocalConversationMemoryScope; statement: string } | undefined;
-  let modelCurrent: (() => boolean) | undefined;
+  let sameModel: (() => boolean) | undefined;
   let unwatch: (() => void) | undefined;
+  const ended = new AbortController();
   const discard = (): undefined => {
     unwatch?.();
     unwatch = undefined;
+    ended.abort();
     active = false;
     source = undefined;
     proposed = false;
@@ -85,6 +83,9 @@ export function beginOrdinaryConversationMemoryTask(
     return undefined;
   };
   const current = () => active && !signal.aborted;
+  const ownModel = (owner: OrdinaryMemoryModel) => {
+    sameModel = owner.sameOwner ?? owner.current;
+  };
   const ready = () => narrowSidecar && current() && !!source && !toolMode;
   return {
     async hasStandingAuthoredNote(allowMixedLocalNote = false) {
@@ -111,17 +112,15 @@ export function beginOrdinaryConversationMemoryTask(
         terminalAdmitted = true;
       },
     }),
-    bindSidecar(
-      runId: string,
-      owner: NonNullable<
-        import('./conversationObserver').RagConversationObserver['templateProposalOwner']
-      >,
-    ) {
+    ownModel,
+    bindSidecar(runId: string, owner: OrdinaryMemoryModel) {
       if (!ready()) return;
       toolMode = true;
-      modelCurrent = owner.current;
+      ownModel(owner);
+      let followed: ReturnType<typeof followOrdinaryMemoryOwner>;
       try {
-        unwatch = owner.watch(discard);
+        followed = followOrdinaryMemoryOwner(owner, execution, discard);
+        unwatch = followed.unwatch;
       } catch {
         return discard();
       }
@@ -132,20 +131,14 @@ export function beginOrdinaryConversationMemoryTask(
         originalScope,
         async stage(witness, toolSignal) {
           const receipt = await admissions.get(witness.scope);
-          if (receipt && current() && modelCurrent?.() && !toolSignal.aborted) {
-            try {
-              if (!(await owner.recheck(toolSignal))) return false;
-            } catch {
-              return false;
-            }
-          }
-          if (!current() || !modelCurrent?.() || toolSignal.aborted)
+          if (!receipt || !current() || !(await followed.mayKeep(toolSignal)))
             return false;
           if (
+            !current() ||
             nominated ||
             issued ||
             terminalAdmitted ||
-            !receipt?.isCurrent() ||
+            !receipt.isCurrent() ||
             (receipt.scope ?? 'reply-preferences') !== witness.scope
           )
             return false;
@@ -225,24 +218,31 @@ export function beginOrdinaryConversationMemoryTask(
       try {
         if (!selectedScope) return false;
         const receipt = await admissions.get(selectedScope);
-        const canCommit = () =>
+        const allowed = () =>
+          receipt?.isCurrent() === true &&
           current() &&
           ownerCurrent() &&
-          (!toolMode || modelCurrent?.() === true);
+          sameModel?.() !== false;
         if (
-          !receipt?.isCurrent() ||
+          !receipt ||
           (receipt.scope ?? 'reply-preferences') !== selectedScope ||
-          !canCommit() ||
-          !admitSettlement() ||
-          !canCommit()
+          !allowed() ||
+          !admitSettlement()
         )
           return false;
-        return await port.save(receipt, exact, canCommit);
+        signal.addEventListener('abort', discard, { once: true });
+        return await writeInFront({
+          execution,
+          signal: ended.signal,
+          current: allowed,
+          write: fence => port.save(receipt, exact, fence),
+        });
       } catch {
         // The validated reply already exists. Optional local storage failures
         // cannot become answer failures or queue a provider/background retry.
         return false;
       } finally {
+        signal.removeEventListener('abort', discard);
         discard();
       }
     },

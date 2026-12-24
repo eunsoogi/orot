@@ -22,7 +22,7 @@ const waits = [
     calls: [{ name: ids.ordinaryMemory, arguments: { statement: preference } }],
     leaveAt: 'model',
     saves: 0,
-    result: { notes: [], answers: 0 },
+    result: { notes: [preference], answers: 0 },
   },
   {
     name: 'a second health history save after the first one was stored',

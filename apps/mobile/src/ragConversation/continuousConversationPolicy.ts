@@ -208,6 +208,7 @@ export function continuousConversationPolicy<
     continuous: enabled,
     readPreviousDisplay: options.readPreviousDisplay,
     synchronizeModel,
+    selectionUnchanged: options.selectionUnchanged,
     recoverReportSelection,
     supportsOwnedReportLease: Boolean(reportLane),
     retryRestore: createCanonicalHistoryRetry(

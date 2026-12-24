@@ -87,6 +87,10 @@ export type RagConversationObserver = Pick<
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
+  /** The owner of this send, so that its memory is dropped when the model changes. */
+  readonly onOrdinaryMemoryModel?: (
+    owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
+  ) => void;
   /** Whether `bindOrdinaryMemorySidecar` can bind now, without binding. */
   readonly ordinaryMemorySidecarReady?: () => boolean;
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */

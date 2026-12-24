@@ -24,6 +24,7 @@ export function continuousSessionOption(
   | 'captureWarmExecution'
   | 'prepareSavedHistoryRetry'
   | 'captureTemplateSelection'
+  | 'selectionUnchanged'
 > {
   if (!selectedAi) return {};
   let previous:
@@ -130,6 +131,7 @@ export function continuousSessionOption(
           !signal.aborted,
       };
     },
+    selectionUnchanged: () => templateSelection?.() !== false,
     prepareWarmSend: (lease, signal) =>
       warmNativeChatGPTSelection(previous, lease, signal, openStorage),
     continuousSession: signal => loadSession(signal, selectedAi),

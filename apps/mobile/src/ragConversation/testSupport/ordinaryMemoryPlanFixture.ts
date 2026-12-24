@@ -83,6 +83,7 @@ export function testOrdinaryMemoryOwner() {
   type Execution =
     import('../conversationExecutionLease').ConversationExecutionAdapter;
   const listeners = new Set<Parameters<Execution['subscribe']>[0]>();
+  let selected = true;
   const execution: Execution = {
     bridgeAvailable: true,
     currentPhase: () => 'active',
@@ -105,8 +106,10 @@ export function testOrdinaryMemoryOwner() {
   };
   return {
     execution,
+    /** Whether the model and account of the request are still selected. */
+    current: () => selected,
     retire: () => {
-      for (const listener of listeners) listener({ kind: 'phase' });
+      selected = false;
     },
     listenerCount: () => listeners.size,
   };

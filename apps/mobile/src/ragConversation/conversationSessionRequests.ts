@@ -47,7 +47,8 @@ export function createConversationSessionRequests(
   activeSelection?: (id: number) => number | undefined,
 ) {
   const steering = createConversationSteeringOwner(find, update);
-  const ordinaryMemory = createConversationOrdinaryMemoryOwner(memoryPort);
+  const app = { execution, activeSelection, find, update };
+  const ordinaryMemory = createConversationOrdinaryMemoryOwner(memoryPort, app);
   let messageId = 0;
   const saveRecovery = createConversationRequestSaveRecovery(update, find);
   const controllers = new Map<number, AbortController>();
@@ -65,10 +66,8 @@ export function createConversationSessionRequests(
   });
   const retainPartial = retainPartialFor(find, update, () => ++messageId);
   const ownership = {
-    find,
-    update,
+    ...app,
     conversationScope,
-    activeSelection,
     cold,
     confirmPhotoResume: photo?.consent.confirm,
     retention,
