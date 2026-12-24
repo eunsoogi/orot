@@ -25,12 +25,17 @@ export type CarriedSummaryPorts = Readonly<{
 
 /** Write the carried summary again with one request.
  *
+ * `maySend` is asked once the material is read and the permission is checked,
+ * right before the request goes to the model. After a yes it must stay yes:
+ * it is asked again during the call, and a no would drop the answer.
+ *
  * Whatever goes wrong, nothing is stored: the summary before it stays, and the
  * waiting reports go into the summary of the next report. No outcome is logged. */
 export async function writeCarriedSummary(
   database: SqlDatabase,
   pending: readonly PendingCarriedReport[],
   { consent, resolveSelected }: CarriedSummaryPorts,
+  maySend: () => boolean,
   signal: AbortSignal,
 ): Promise<boolean> {
   const selected = await (resolveSelected?.() ??
@@ -57,6 +62,10 @@ export async function writeCarriedSummary(
     ),
     consent,
     signal,
+    undefined,
+    undefined,
+    undefined,
+    maySend,
   );
   if (outcome.status !== 'response' || signal.aborted) return false;
   const claims = readCarriedSummaryAnswer(

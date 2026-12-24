@@ -25,7 +25,7 @@ import {
   type CarriedSummaryMaterial,
   type CarriedTurnEntry,
 } from './summaryRequest';
-import type { CarriedSummarySizes } from './summarySize';
+import { claimsWithinSummary, type CarriedSummarySizes } from './summarySize';
 
 type Item = Readonly<{
   at: string;
@@ -100,6 +100,11 @@ async function* newestFirst(
 /** Put the one request together, from nothing but the summary before it, saved
  * reports and Conversation turns.
  *
+ * The summary before it may come from a model with a larger window. Only its
+ * leading whole claims within the current size are read. Its sources all stay
+ * sources of the new summary. When not even its first claim fits, the request
+ * is put together as if there were none.
+ *
  * 1. The waiting reports are reserved first, newest first. One that does not
  *    fit loses whole statements from its end.
  * 2. The conversation since the summary before it follows, newest first, in
@@ -117,6 +122,11 @@ export async function carriedSummaryMaterial(
   provider: LanguageModelProvider,
   signal: AbortSignal,
 ) {
+  const carried = claimsWithinSummary(
+    previous?.claims ?? [],
+    sizes.summaryTokens,
+  );
+  const before = carried.length ? previous : undefined;
   const reports: { at: string; entry: CarriedReportEntry }[] = [];
   const turns: CarriedTurnEntry[] = [];
   const sources: CarriedSummarySource[] = [];
@@ -124,7 +134,7 @@ export async function carriedSummaryMaterial(
     report?: CarriedReportEntry,
     turn?: CarriedTurnEntry,
   ): CarriedSummaryMaterial => ({
-    ...(previous ? { previousSummary: previous.claims } : {}),
+    ...(before ? { previousSummary: carried } : {}),
     reports: [
       ...(report ? [report] : []),
       ...[...reports]
@@ -154,7 +164,7 @@ export async function carriedSummaryMaterial(
   if (!reports.length) return;
 
   const reserved = new Set(settled.map(({ id }) => id));
-  const earlier = previous
+  const earlier = before
     ? []
     : (await listEarlierReports(database)).map(({ kind, id, at }): Item => ({
         id,
@@ -168,7 +178,7 @@ export async function carriedSummaryMaterial(
   let conversationTokens = 0;
   for await (const item of newestFirst(
     database,
-    previous?.cutoff,
+    before?.cutoff,
     earlier,
     newest => {
       cutoff = { createdAt: newest.createdAt, id: newest.id };

@@ -103,7 +103,11 @@ export function syntheticReports(
         citations: [source.reference],
       });
     },
-    async visitQuestions(id = 'visit-questions', createdAt = later(10)) {
+    async visitQuestions(
+      id = 'visit-questions',
+      createdAt = later(10),
+      citesRecord = false,
+    ) {
       const appointmentId = f.result.appointmentId;
       const appointment = (await f.records.get('appointment', appointmentId))!;
       await f.records.put('appointment', {
@@ -128,14 +132,16 @@ export function syntheticReports(
         sourceRevision: revision,
         evidenceRevision: revision,
       };
+      const record = citesRecord ? [await reports.source()] : [];
       await f.turn(id, createdAt, {
         sources: [
           {
             reference,
             records: [{ kind: 'appointment', id: appointmentId, revision }],
           },
+          ...record,
         ],
-        citations: [reference],
+        citations: [reference, ...record.map(source => source.reference)],
         visitQuestions: {
           appointmentId,
           source: reference,

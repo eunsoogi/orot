@@ -29,27 +29,32 @@ async function run(database: SqlDatabase): Promise<void> {
   running.add(database);
   try {
     while (front && waiting.delete(database)) {
-      const { readPendingCarriedReports } = await carriedSummaryModules.store();
-      const { writeCarriedSummary } = await carriedSummaryModules.writer();
-      const pending = await readPendingCarriedReports(database);
+      const ports: CarriedSummaryPorts = front;
       const done = attempted.get(database) ?? new Set<string>();
       attempted.set(database, done);
-      if (pending.every(report => done.has(key(report)))) continue;
-      // The app may have left while the reports were read.
-      if (!front) {
-        waiting.add(database);
-        break;
+      let pending: readonly PendingCarriedReport[] = [];
+      let sent = false;
+      try {
+        const { readPendingCarriedReports } =
+          await carriedSummaryModules.store();
+        const { writeCarriedSummary } = await carriedSummaryModules.writer();
+        pending = await readPendingCarriedReports(database);
+        if (pending.some(report => !done.has(key(report))))
+          await writeCarriedSummary(
+            database,
+            pending,
+            ports,
+            () => (sent ||= front === ports),
+            new AbortController().signal,
+          );
+      } catch {
+        // The report is saved and shown whatever happens here.
       }
-      for (const report of pending) done.add(key(report));
-      await writeCarriedSummary(
-        database,
-        pending,
-        front,
-        new AbortController().signal,
-      ).catch(() => false);
+      // The app left before anything was sent, so these reports still have
+      // their one request. It is sent on return.
+      if (!sent && front !== ports) waiting.add(database);
+      else for (const report of pending) done.add(key(report));
     }
-  } catch {
-    // The report is saved and shown whatever happens here.
   } finally {
     running.delete(database);
   }

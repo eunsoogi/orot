@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
 import { noteCarriedReport } from '../../storage/carriedSummaryStore';
 import {
   carriedReportSaved,
@@ -211,7 +212,11 @@ test('a permission reader that could open a question is never used', () =>
   withCarriedSummary(routes.remote, async f => {
     f.leaveApp();
     const authorize = jest.fn(async () => 'authorized' as const);
-    const close = openCarriedSummaryRuns({ consent: { authorize } });
+    // The model is ready, so only the refusal of the reader stops the request.
+    const close = openCarriedSummaryRuns({
+      consent: { authorize },
+      resolveSelected: async () => selectedTextProvider(f.provider, true),
+    });
     await f.possibility();
     await settle();
     close();

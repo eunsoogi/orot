@@ -3,6 +3,7 @@ import {
   InMemoryFakeLanguageModelProvider,
   type LanguageModelProvider,
   type LanguageModelRequest,
+  type LanguageModelResponse,
 } from '@orot/model-runtime';
 import {
   join,
@@ -86,6 +87,7 @@ export async function carriedSummaryHarness(path: string, route: Route) {
   const requests: LanguageModelRequest[] = [];
   let respond: () => string | Promise<string> = () =>
     summaryAnswer('새 요약 문장입니다.');
+  let finishReason: LanguageModelResponse['finishReason'] = 'complete';
   const provider: LanguageModelProvider = new InMemoryFakeLanguageModelProvider(
     { id: 'summary-model', capabilities: { streaming: false } },
   );
@@ -93,7 +95,7 @@ export async function carriedSummaryHarness(path: string, route: Route) {
     requests.push(request);
     return {
       ok: true,
-      value: { text: await respond(), toolCalls: [], finishReason: 'complete' },
+      value: { text: await respond(), toolCalls: [], finishReason },
     };
   };
   const authorize = jest.fn<
@@ -108,10 +110,14 @@ export async function carriedSummaryHarness(path: string, route: Route) {
     ...recap,
     consent,
     storage,
+    provider,
     requests,
     authorize,
     respond: (next: typeof respond) => {
       respond = next;
+    },
+    finishWith: (next: typeof finishReason) => {
+      finishReason = next;
     },
     select: (next: Route) => {
       selectedRoute = next;
@@ -173,6 +179,9 @@ export async function carriedSummaryHarness(path: string, route: Route) {
         sessionVersion: 0,
         question: value.question,
         createdAt,
+        ...(value.submittedInput
+          ? { submittedInput: value.submittedInput }
+          : {}),
       });
       await storage.append(value);
     },
