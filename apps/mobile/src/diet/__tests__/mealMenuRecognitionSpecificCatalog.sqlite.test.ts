@@ -73,7 +73,7 @@ test('recognized menus link the highest-ranked All search result while keeping p
   ).resolves.toMatchObject({
     outcomes: [{ status: 'found', added: 5 }],
   });
-  expect(photo.send).toHaveBeenCalledTimes(1);
+  expect(photo.send).toHaveBeenCalledTimes(2);
   const sent = photo.send.mock.calls[0]![0];
   expect(sent.jpegBase64s).toEqual([cleanJpeg(0), cleanJpeg(1), cleanJpeg(2)]);
   expect(sent.prompt).toContain('국·반찬·음료 대신');

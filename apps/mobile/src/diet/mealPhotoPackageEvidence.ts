@@ -1,4 +1,5 @@
-/** The first photos admitted to one menu recognition request, in display order. */
+/** The most photos one request carries. A meal has no such limit: its photos go out in
+ * consecutive requests. */
 export const MEAL_MENU_RECOGNITION_PHOTO_LIMIT = 3;
 const maxPackageLinesPerPhoto = 8;
 const maxPackageLineLength = 60;

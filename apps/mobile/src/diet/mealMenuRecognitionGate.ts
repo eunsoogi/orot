@@ -31,7 +31,12 @@ export type MealMenuRecognitionGate =
   | { readonly status: 'unsupported' }
   | { readonly status: 'unavailable' }
   | { readonly status: 'offline' }
-  | { readonly status: 'consent_required'; readonly input: SupportedPhotoInput }
+  | {
+      readonly status: 'consent_required';
+      readonly input: SupportedPhotoInput;
+      /** The one exception that opens the consent step during registration. */
+      readonly askAtRegistration?: true;
+    }
   | { readonly status: 'ready'; readonly input: SupportedPhotoInput };
 
 export type MealMenuRecognitionTrigger =
@@ -92,7 +97,10 @@ export async function checkMealMenuRecognition(input: {
     target,
   });
   if (automatic === 'off') return { status: 'disabled' };
-  return automatic === 'on'
-    ? { status: 'ready', input: photoInput }
-    : { status: 'consent_required', input: photoInput };
+  if (automatic === 'on') return { status: 'ready', input: photoInput };
+  return {
+    status: 'consent_required',
+    input: photoInput,
+    ...(automatic === 'earlier_text' ? { askAtRegistration: true } : {}),
+  };
 }

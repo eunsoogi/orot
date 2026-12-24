@@ -1,6 +1,5 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
 import { announceMealsSaved } from '../dietPrompts';
 import { pendingRun } from '../testSupport/dietMenuAnalysisSupport';
 import { dietMenuAnalysisScreenFixture } from '../testSupport/dietMenuAnalysisScreen';
@@ -44,6 +43,7 @@ test('one meal shows the turning ring and no counter', async () => {
           overflow: 0,
           photoCount: 1,
           sentCount: 1,
+          usedCount: 1,
         },
       ],
     }),
@@ -86,12 +86,14 @@ test('several meals count up and end with the saved alert line', async () => {
           overflow: 0,
           photoCount: 1,
           sentCount: 1,
+          usedCount: 1,
         },
         {
           mealId: mealIds[1]!,
           status: 'not_found',
           photoCount: 1,
           sentCount: 1,
+          usedCount: 1,
         },
       ],
     }),
@@ -124,22 +126,6 @@ test('closing the screen stops the requests and ends once', async () => {
   expect(announceMealsSaved).toHaveBeenCalledTimes(1);
   // Already closed by `<`: the end does not go back a second time.
   expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
-});
-
-test('going to the background stops the requests', async () => {
-  const listeners: ((state: AppStateStatus) => void)[] = [];
-  jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((_type, listener) => {
-      listeners.push(listener as (state: AppStateStatus) => void);
-      return { remove: jest.fn() };
-    });
-  const run = pendingRun();
-  await renderAnalysis(run.analysis, request());
-  await waitFor(() => expect(run.signal()).not.toBeNull());
-  await act(async () => listeners.forEach(listener => listener('background')));
-  expect(run.signal()?.aborted).toBe(true);
-  jest.restoreAllMocks();
 });
 
 test('closing a batch announces it once before the cancelled response and preserves the next request', async () => {

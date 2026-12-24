@@ -161,6 +161,8 @@ test('ownership lost in held SQLite DML rolls back the automatic menu state', as
         grant: async () => 'a'.repeat(64),
         has: async () => false,
         hasDigest: async () => false,
+        earlierQuestionOpen: async () => false,
+        closeEarlierQuestion: async () => undefined,
       },
     }).catch(() => false);
     await submitted.promise;
