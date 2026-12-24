@@ -83,6 +83,8 @@ export function buildManualHistoryEvidence(input: {
   readonly candidates: readonly ManualHistoryEvidence[];
   readonly repository: Pick<ManualHistoryRepository, 'getEvidence'>;
   readonly registry: LocalEvidenceReferenceRegistry;
+  /** The read is bound to a period, so each entry carries its date for the period checks. */
+  readonly calendarDates?: boolean;
 }): {
   readonly items: readonly EvidenceItem[];
   readonly chunks: readonly EvidenceChunk[];
@@ -109,6 +111,9 @@ export function buildManualHistoryEvidence(input: {
           },
           // A date-only history entry has no precise instant; its date stays visible in the content.
           effectiveTime: null,
+          ...(input.calendarDates && entry.effectiveDate.status === 'known'
+            ? { effectiveDate: entry.effectiveDate.date }
+            : {}),
           reviewState:
             entry.reviewState.status === 'reviewed' ? 'reviewed' : 'unreviewed',
         },

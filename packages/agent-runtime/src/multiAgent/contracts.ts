@@ -33,6 +33,7 @@ export type {
   EvidenceSearchRequest,
   EvidenceSearchTool,
   EvidenceSourceKind,
+  EvidenceLocalDays,
   EvidenceTimeRange,
   ExecutionConsentPort,
   ExternalMedicalQueryConsentDecision,

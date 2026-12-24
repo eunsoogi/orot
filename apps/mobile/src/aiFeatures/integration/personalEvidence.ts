@@ -6,6 +6,7 @@ import type { ReviewState } from '@orot/domain';
 import type { RecordKind } from '@orot/storage';
 import { STRUCTURED_RECORD_KINDS, type EvidenceChunk } from '@orot/rag';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
+import { medicalDocumentExamDate } from '../../medicalDocuments/medicalDocumentExamDate';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { stableJson } from './evidenceUtils';
 import {
@@ -38,6 +39,8 @@ export function buildPersonalEvidence(
     readonly persistedChunks: readonly EvidenceChunk[];
     readonly staleArtifacts: readonly StaleEvidenceArtifact[];
     readonly registry: LocalEvidenceReferenceRegistry;
+    /** The read is bound to a period, so a document stands in it by its exam date. */
+    readonly calendarDates?: boolean;
   },
 ): {
   readonly items: readonly EvidenceItem[];
@@ -82,8 +85,19 @@ export function buildPersonalEvidence(
     const content =
       (persisted?.text ?? `${entry.kind}: ${stableJson(payload(record))}`) +
       (semantics ? `\nsourceSemantics: ${stableJson(semantics)}` : '');
+    const examDate =
+      input.calendarDates &&
+      entry.kind === 'evidence_span' &&
+      sourceEntry?.kind === 'source_record' &&
+      sourceEntry.record.sourceKind === 'medical_document'
+        ? medicalDocumentExamDate(entry.record)
+        : null;
+    // The person picked a day. The start of that day is only how it is stored.
+    const reference = examDate
+      ? { ...source.reference, effectiveTime: null, effectiveDate: examDate }
+      : source.reference;
     const { item, chunk } = input.registry.addSearchPair(
-      { ...source, content },
+      { ...source, reference, content },
       record.reviewState as ReviewState,
       persisted?.metadata.recordType ?? 'evidence_span',
       persisted?.id,

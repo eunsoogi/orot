@@ -43,7 +43,8 @@ const sameRecord = (a: EvidenceItem, b: EvidenceItem) =>
   a.content === b.content &&
   a.sourceKind === b.sourceKind &&
   a.sourceId === b.sourceId &&
-  a.effectiveTime === b.effectiveTime;
+  a.effectiveTime === b.effectiveTime &&
+  a.effectiveDate === b.effectiveDate;
 
 /** A read moves the report forward only when it returns a record, or states
  * something, that no earlier read of the same tool did. */

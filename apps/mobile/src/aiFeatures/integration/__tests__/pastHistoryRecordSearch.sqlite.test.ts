@@ -10,6 +10,7 @@ import { toolsFor } from '../featureServiceExecution';
 import { createAiFeatureServices } from '../featureServices';
 import {
   createHealthPatternToolSource,
+  healthPatternLocalDays,
   healthPatternTimeRange,
 } from '../healthPatternSharedTools';
 import { openAiFeatureLocalData } from '../localData';
@@ -93,7 +94,7 @@ describe('Conversation', () => {
   });
 });
 
-test('Health Pattern Finder keeps finding dated records beside past health history', async () => {
+test('Health Pattern Finder finds the typed entry of its period beside dated records', async () => {
   await store.saveHistory();
   const { registry } = await store.openTurn();
   const source = createHealthPatternToolSource(openAiFeatureLocalData);
@@ -101,17 +102,18 @@ test('Health Pattern Finder keeps finding dated records beside past health histo
     selected: selectedTextProvider(reportProvider(), true),
     registry,
   });
-  const found = await lookUp(
-    tools,
-    healthPatternTimeRange({
-      fromInclusive: '2026-10-01T00:00:00.000Z',
-      toExclusive: '2026-10-29T00:00:00.000Z',
-      timeZone: 'UTC',
-    }),
-  );
-  // Its period rule leaves out each entry without an exact time and says so. A
-  // typed date has no time of day. The note is older than the period.
-  expectWords(found.text, { ...nothing, measurement: true });
+  const window = {
+    fromInclusive: '2026-10-01T00:00:00.000Z',
+    toExclusive: '2026-10-29T00:00:00.000Z',
+    timeZone: 'UTC',
+  };
+  const found = await lookUp(tools, {
+    timeRange: healthPatternTimeRange(window),
+    localDays: healthPatternLocalDays(window),
+  });
+  // The typed entry stands in the period by its date. The confirmed entry has
+  // no date, and the note is older than the period.
+  expectWords(found.text, { ...nothing, typed: true, measurement: true });
   expect(found.gaps).toEqual(['undated_entries_not_in_requested_period']);
 });
 

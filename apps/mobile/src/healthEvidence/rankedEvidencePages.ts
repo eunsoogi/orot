@@ -91,8 +91,8 @@ export async function readRankedEvidencePage(
         : '0';
   const cursor = options.cursor;
   // An imported document is admitted only for a query it actually matches;
-  // zero-score documents must not fill an unrelated feature's page. Date-unknown documents
-  // stay eligible inside a requested period and are labelled in their chunk.
+  // zero-score documents must not fill an unrelated feature's page. A period that names its
+  // days admits documents by exam date; any other period keeps date-unknown ones, labelled.
   const scope = candidateScopeCondition(kind, options.scope, {
     includeDateUnknown: documentExcerpts,
   });
