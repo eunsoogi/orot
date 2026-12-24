@@ -69,16 +69,40 @@ async function putEarlierAnswers(artifacts: Artifacts, count: number) {
   }
 }
 
-/** Generates one question on a real surface over SQLite, saves it unedited and
- * reads it back as a new launch does. The model reads `earlier` AI answers,
- * `searches` times, and cites the first `cited` periods. Only the model's
- * replies and native ports are synthetic. The caller mocks secureDatabase. */
-export async function saveGeneratedVisitQuestion(input: {
+const questionTexts = [
+  '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?',
+  '심박수 기록은 다음 진료에서 어떻게 확인하면 좋을까요?',
+  '두통 기록은 다음 진료에서 어떻게 이야기할까요?',
+];
+
+/** One reply with a question for each entry of `cites`. */
+function questionsReply(cites: readonly (readonly number[])[]) {
+  const reply = JSON.parse(questions().text);
+  const [template] = reply.value.questions;
+  const ids = cites.map(entry => entry.map(number => `evidence-${number}`));
+  reply.value.questions = ids.map((evidenceIds, index) => ({
+    ...template,
+    questionText: questionTexts[index],
+    evidenceIds,
+  }));
+  reply.citations = [...new Set(ids.flat())];
+  return { text: JSON.stringify(reply) };
+}
+
+/** Generates questions on a real surface over SQLite, saves all of them
+ * unedited in one press and reads them back as a new launch does. The model
+ * reads three periods, then `earlier` AI answers `searches` times. Only its
+ * replies and the native ports are synthetic. The caller mocks secureDatabase. */
+export async function saveGeneratedVisitQuestions(input: {
   readonly surface: (typeof visitSaveSurfaces)[number];
   readonly model?: VisitModelKind;
   readonly earlier: number;
   readonly searches?: number;
-  readonly cited: number;
+  /** Evidence numbers that each question cites: 1 to 3 are the periods (sleep,
+   * heart rate, symptoms), 4 and later are the earlier AI answers. */
+  readonly cites: readonly (readonly number[])[];
+  /** Before generation, when only the synthetic records are stored. */
+  readonly beforeCreate?: (f: Fixture) => Promise<unknown>;
   /** After the question is shown and before the save button is pressed. */
   readonly beforeSave?: (f: Fixture) => Promise<unknown>;
 }) {
@@ -97,6 +121,8 @@ export async function saveGeneratedVisitQuestion(input: {
   const artifacts = createConversationArtifactStorage(f.database);
   await putThreeTopics(f);
   await putEarlierAnswers(artifacts, input.earlier);
+  await input.beforeCreate?.(f);
+  const savedBefore = (await f.records.list('visit_question')).length;
 
   const registry = new LocalEvidenceReferenceRegistry();
   // Jest cannot run the app's lazy imports, so each call that holds one gets
@@ -145,24 +171,18 @@ export async function saveGeneratedVisitQuestion(input: {
     ...{ loadLocalData, registry, loadSaved, generatedArtifactTools },
     registerSource: registerVisitQuestionSource,
   });
-  const answer = JSON.parse(questions().text);
-  const cites = Array.from(
-    { length: input.cited },
-    (_, index) => `evidence-${index + 1}`,
-  );
-  answer.value.questions[0].evidenceIds = cites;
-  answer.citations = cites;
   const search = {
     calls: [{ name: appDataReads.conversation, args: { query: '합성' } }],
   };
   const replies: SyntheticVisitReply[] = [
     { calls: [health({ topics: ['sleep', 'measurements', 'symptoms'] })] },
     ...Array.from({ length: input.searches ?? 1 }, () => search),
-    { text: JSON.stringify(answer) },
+    questionsReply(input.cites),
   ];
-  const provider = syntheticVisitProvider(model, () =>
+  const receive = jest.fn(() =>
     replies.length > 1 ? replies.shift()! : replies[0]!,
   );
+  const provider = syntheticVisitProvider(model, receive);
   const local = model === 'on-device';
   const selectedAi = {
     ...{ status: 'ready', provider, modelId: visitModelId },
@@ -200,15 +220,19 @@ export async function saveGeneratedVisitQuestion(input: {
   try {
     shown = await showGeneratedVisitQuestion(input.surface, {
       ...{ f, store, services, access, loadSaved, runTurn },
+      // Questions saved before come first and are selected already.
+      select: input.cites.map((_, index) => savedBefore + index),
     });
     const button = shown.saveButton;
     await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
     await input.beforeSave?.(f);
+    const modelCalls = receive.mock.calls.length;
     await pressWhenEnabled(button);
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3000);
     });
     expect(save).toHaveBeenCalledTimes(1);
+    expect(receive).toHaveBeenCalledTimes(modelCalls);
     return {
       rows: await f.records.list('visit_question'),
       restored: await loadSaved(

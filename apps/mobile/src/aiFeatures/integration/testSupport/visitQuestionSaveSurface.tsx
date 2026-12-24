@@ -37,8 +37,8 @@ export async function pressWhenEnabled(testID: string) {
   await fireEvent.press(screen.getByTestId(testID));
 }
 
-/** Generates one question on the surface and selects it where the surface asks
- * for that. Returns the button that saves it. */
+/** Generates questions on the surface and selects them where the surface asks
+ * for that. Returns the button that saves them. */
 export async function showGeneratedVisitQuestion(
   surface: (typeof visitSaveSurfaces)[number],
   input: {
@@ -51,6 +51,7 @@ export async function showGeneratedVisitQuestion(
     >;
     readonly loadSaved: Parameters<typeof visitReplyCard>[1]['loadSaved'];
     readonly runTurn: RunTurn;
+    readonly select: readonly number[];
   },
 ) {
   const { f, store, services, access } = input;
@@ -87,12 +88,13 @@ export async function showGeneratedVisitQuestion(
     },
   })(store);
   await pressWhenEnabled('overview-artifact-visit-questions-create');
-  await screen.findByTestId('inline-visit-select-0');
+  await screen.findByTestId(`inline-visit-select-${input.select[0]}`);
   if (surface === 'Conversation') {
     await view.unmount();
     view = await render(<ConversationCard {...{ store, services }} />);
   }
-  await pressWhenEnabled('inline-visit-select-0');
+  for (const index of input.select)
+    await pressWhenEnabled(`inline-visit-select-${index}`);
   return { saveButton: 'inline-visit-save', unmount: view.unmount };
 }
 

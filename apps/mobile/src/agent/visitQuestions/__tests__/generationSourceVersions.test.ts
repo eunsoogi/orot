@@ -1,6 +1,8 @@
 import { VisitQuestionGenerationSchema } from '@orot/domain';
 import { installFingerprint } from '../../../storage/testSupport/vectorStore';
+import { visitQuestionCitationKey } from '../evidence';
 import { captureQuestionGeneration } from '../generationMetadata';
+import { assertReviewedVisitQuestions } from '../persistenceValidation';
 import type { VisitQuestionEvidenceItem } from '../taskContract';
 import { candidate, citation } from '../testSupport/persistenceFixtures';
 
@@ -76,3 +78,29 @@ test('reads a row saved earlier with a repeated version as it was stored', async
   const stored = { version: 1, caveats: [], sources: [source!, source!] };
   expect(VisitQuestionGenerationSchema.parse(stored)).toEqual(stored);
 });
+
+test.each([3, 4])(
+  'a question may cite up to three sources however many were read: %s',
+  count => {
+    const citations = Array.from({ length: count }, (_, index) => ({
+      ...citation,
+      evidenceId: `excerpt-${index}`,
+    }));
+    const read = Array.from({ length: 8 }, (_, i) => answer(`turn-${i}`));
+    const none = { sourceRecordIds: [], sourceRecordRevisions: [] };
+    const metadata = new Map(
+      [...citations, ...read].map(source => [
+        visitQuestionCitationKey(source),
+        { ...none, sourceDates: [] },
+      ]),
+    );
+    const question = {
+      ...candidate,
+      citations,
+      generatedArtifactContext: read,
+    };
+    const check = () => assertReviewedVisitQuestions([question], metadata);
+    if (count === 3) expect(check).not.toThrow();
+    else expect(check).toThrow('priority, or evidence');
+  },
+);
