@@ -10,7 +10,7 @@ import {
 } from '../../navigation/navigationNativeRemovalView';
 import type { NativeRouteParamList } from '../../navigation/nativeRouteRegistry';
 import { useNativeRouteRemoval } from '../../navigation/useNativeRouteRemoval';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { startMealUndo } from '../dietUndo';
 import { useDietUndoRemovalFocus } from '../dietUndoRemovalFocus';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -74,7 +74,7 @@ test('the Undo button waits for its own detail transition to end, not the matchi
       <NativeRemovalViewContext.Provider value={view}>
         <FakeStackScreen onTop={popped}>
           <NativeStack popped={popped} />
-          <DietHomeRoute actions={fixture.actions} />
+          <DietHomeScreen actions={fixture.actions} />
         </FakeStackScreen>
       </NativeRemovalViewContext.Provider>
     </DietProviders>

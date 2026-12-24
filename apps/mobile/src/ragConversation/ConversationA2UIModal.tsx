@@ -1,6 +1,3 @@
-import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
-import { useMeasuredModalShortCloseContent } from '../layout/useMeasuredModalShortCloseContent';
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   createContext,
   useCallback,
@@ -10,16 +7,8 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  MeasuredModalCloseButton,
-  MeasuredModalGeometry,
-  useMeasuredModalClosePlacement,
-  useMeasuredModalPresentation,
-} from '../layout/MeasuredModalRail';
-import { appColors } from '../layout/appColors';
-import { t } from '../i18n';
+import { Pressable } from 'react-native';
+import { ConversationA2UIModalView } from './ConversationA2UIModalView';
 import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 import {
   ConversationA2UILocalDraftOwner,
@@ -27,7 +16,6 @@ import {
 } from './conversationA2UILocalDraftOwner';
 import type { ConversationA2UINode } from './conversationA2UI';
 import type { createConversationA2UIModalArbiter } from './conversationA2UIModalArbiter';
-import { appSpacing } from '../layout/appSpacing';
 
 export const ConversationA2UIModalRoot = createContext<
   ConversationA2UINode | undefined
@@ -142,105 +130,3 @@ export function ConversationA2UIModal({
     </>
   );
 }
-
-function ConversationA2UIModalView({
-  close,
-  panel,
-}: {
-  readonly close: () => void;
-  readonly panel: ReactNode;
-}) {
-  const { fullWindow, modalProps } = useMeasuredModalPresentation();
-  return (
-    <Modal visible onRequestClose={close} animationType="none" {...modalProps}>
-      <MeasuredModalGeometry>
-        <ConversationA2UIModalBody
-          close={close}
-          panel={panel}
-          fullWindow={fullWindow}
-        />
-      </MeasuredModalGeometry>
-    </Modal>
-  );
-}
-
-function ConversationA2UIModalBody({
-  close,
-  panel,
-  fullWindow,
-}: {
-  readonly close: () => void;
-  readonly panel: ReactNode;
-  readonly fullWindow: boolean;
-}) {
-  const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(appSpacing.xl, close, fullWindow);
-  const label = t('savedMemory.close');
-  const recoverClose = fullWindow && !rail && occupiedShort;
-  const body = useMeasuredModalShortCloseContent(recoverClose, panel);
-  return (
-    <View
-      accessibilityViewIsModal
-      ref={body.root}
-      onLayout={recoverClose ? body.invalidate : undefined}
-      onAccessibilityEscape={close}
-      style={styles.window}
-    >
-      <View
-        style={[
-          styles.sheet,
-          fullWindow && {
-            paddingTop: Math.max(insets.top, appSpacing.xl),
-            paddingBottom: Math.max(insets.bottom, appSpacing.xl),
-          },
-          rail?.content,
-        ]}
-      >
-        {showCompactClose && (
-          <FloatingModalActionHeader
-            includeSideInsets
-            label={label}
-            onPress={activateCompactClose}
-            testID="conversation-a2ui-close-modal"
-          />
-        )}
-        <ScrollView
-          ref={body.scroll}
-          onLayout={recoverClose ? body.invalidate : undefined}
-          onContentSizeChange={recoverClose ? body.invalidate : undefined}
-          onScroll={recoverClose ? body.onScroll : undefined}
-          bounces={recoverClose ? false : undefined}
-        >
-          {panel}
-        </ScrollView>
-      </View>
-      {recoverClose && body.clearance && (
-        <ModalShortRailCloseEscape
-          action={{
-            id: 'page:a2ui-close',
-            label,
-            accessibilityLabel: label,
-            testID: 'conversation-a2ui-close-modal',
-          }}
-          onClose={close}
-          testID="conversation-a2ui-close-escape"
-          contentClearance={body.clearance}
-        />
-      )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          label={label}
-          testID="conversation-a2ui-close-modal"
-        />
-      )}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  window: { flex: 1, backgroundColor: appColors.background },
-  sheet: { flex: 1, padding: appSpacing.xl },
-});

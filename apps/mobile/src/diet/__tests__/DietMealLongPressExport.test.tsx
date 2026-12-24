@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import {
@@ -27,7 +27,7 @@ afterEach(() => fixture.close());
 async function mount(actions = fixture.actions) {
   const view = await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={actions} />
+      <DietHomeScreen actions={actions} />
     </DietProviders>,
   );
   await screen.findByTestId('diet-meals');
@@ -35,7 +35,7 @@ async function mount(actions = fixture.actions) {
 }
 const card = (id: string) => screen.getByTestId(`diet-meal-card-${id}`);
 const titleLayout = () =>
-  StyleSheet.flatten(screen.getByTestId('diet-home-title-row').props.style);
+  StyleSheet.flatten(screen.getByTestId('diet-title').props.style);
 
 test('long press enters selection with only its meal and no title height change or export', async () => {
   const first = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 2);
@@ -59,7 +59,7 @@ test('long press enters selection with only its meal and no title height change 
   expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
   expect(titleLayout()).toEqual(before);
   expect(
-    within(screen.getByTestId('diet-home-title-row')).getByTestId(
+    within(screen.getByTestId('diet-top-actions')).getByTestId(
       'diet-export-cancel',
     ),
   ).toBeVisible();

@@ -1,6 +1,7 @@
 import { NativeEventEmitter } from 'react-native';
-import type { EmitterSubscription } from 'react-native';
+import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 import { optionalEventKitCalendarModule } from './calendarNativeModule';
+import { switchableCalendarModule } from './switchableCalendarModule';
 import type {
   CalendarAccessState,
   CalendarBridge,
@@ -13,7 +14,7 @@ import type {
   ScheduleCalendarRangeEvents,
 } from './types';
 
-interface NativeCalendarModule {
+export interface NativeCalendarModule {
   readEventSourceState?: () => Promise<CalendarSourceState>;
   areScheduleTimelineSourceReceiptsCurrent?: (
     sourceOwner: string,
@@ -47,9 +48,9 @@ function unavailable<T>(): Promise<T> {
 }
 
 export function createCalendarBridge(
-  nativeModule:
-    | NativeCalendarModule
-    | undefined = optionalEventKitCalendarModule<NativeCalendarModule>(),
+  nativeModule: NativeCalendarModule | undefined = switchableCalendarModule(
+    optionalEventKitCalendarModule<NativeCalendarModule>(),
+  ),
 ): EventKitCalendarBridge & CalendarRangeBridge {
   const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : null;
   const reproveSchedule =
@@ -106,12 +107,15 @@ export function createCalendarBridge(
           )
         : unavailable(),
     addEventStoreListener(listener) {
-      if (!emitter) return { remove: () => undefined };
-      const subscription: EmitterSubscription = emitter.addListener(
-        'eventStoreChanged',
-        listener,
-      );
-      return subscription;
+      // Deleting all data turns the import off, which changes every read.
+      const stopClear = subscribeLocalDataClear(listener);
+      const subscription = emitter?.addListener('eventStoreChanged', listener);
+      return {
+        remove() {
+          stopClear();
+          subscription?.remove();
+        },
+      };
     },
   };
 }

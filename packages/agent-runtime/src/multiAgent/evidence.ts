@@ -154,7 +154,8 @@ export function validateEvidenceBatch(
         (sourceId) => !isSourceAllowed(scope, coverage.sourceKind, sourceId),
       ) ||
       coverage.gaps.some((gap) => !gap.trim()) ||
-      (coverage.unavailable !== undefined && !isUnavailableReadCoverage(coverage))
+      (coverage.unavailable !== undefined && !isUnavailableReadCoverage(coverage)) ||
+      (coverage.noNewFindings !== undefined && coverage.noNewFindings !== true)
     ) {
       return 'Evidence coverage metadata was invalid or outside the allowed scope.';
     }

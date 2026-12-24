@@ -137,6 +137,7 @@ export function registerHealthContextEvidence(input: {
   readonly numeric?: HealthNumericRequests;
   readonly original?: EvidenceReference;
   readonly expectedRevision?: string;
+  readonly boundedPeriod?: boolean;
 }) {
   const { scope, report } = input;
   const revision =
@@ -209,8 +210,8 @@ export function registerHealthContextEvidence(input: {
       evidenceId: id,
       evidenceRevision: revision,
       locator: { ...scope, window: { ...scope.window } },
-      // An aggregate spans a period; import time and a fictitious single event time would be misleading.
-      effectiveTime: null,
+      // An aggregate has no single event time. A period-bound run states only where it starts.
+      effectiveTime: input.boundedPeriod ? scope.window.fromInclusive : null,
       reviewState: 'unknown',
     },
     content: healthContextContent(

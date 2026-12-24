@@ -58,6 +58,7 @@ test('the scenario is explicit and ordinary builds exclude the observer', () => 
   expect(mobile('index.js')).not.toMatch(/e2e/);
   for (const file of [
     'RouteResponsivenessObservation.swift',
+    'RouteResponsivenessObserver.swift',
     'RouteResponsivenessProbe.swift',
     'RouteResponsivenessObservation.m',
   ]) {

@@ -65,7 +65,8 @@
     "jest": "29.7.0",
     "prettier": "3.9.9",
     "test-renderer": "1.2.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "yoga-layout": "3.2.1"
   },
   "engines": {
     "node": ">=22.13.0"

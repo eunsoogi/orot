@@ -111,17 +111,20 @@ describe.each(['generated', 'stored'] as const)('%s report', surface => {
             ok: true,
             value: {
               text: JSON.stringify({
-                indexes: [sleepIndex],
-                analysis:
-                  surface === 'stored'
-                    ? []
-                    : [
-                        {
-                          kind: 'interpretation',
-                          text: interpretation,
-                          evidenceIndexes: [sleepIndex],
-                        },
-                      ],
+                type: 'result',
+                value: {
+                  indexes: [sleepIndex],
+                  analysis:
+                    surface === 'stored'
+                      ? []
+                      : [
+                          {
+                            kind: 'interpretation',
+                            text: interpretation,
+                            evidenceIndexes: [sleepIndex],
+                          },
+                        ],
+                },
               }),
               toolCalls: [],
               finishReason: 'complete',

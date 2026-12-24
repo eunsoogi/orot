@@ -9,7 +9,6 @@ import {
 import {
   ActionSheetIOS,
   Dimensions,
-  StyleSheet,
   View,
   type HostInstance,
 } from 'react-native';
@@ -20,6 +19,7 @@ import { HealthRecordsRoute } from '../../routes/HealthRecordsRoute';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { appContentLayoutOwner } from '../appContentLayoutPolicy';
+import { expectNoBand } from '../../layout/testSupport/topActionFrames';
 import { createNavigationController } from '../navigationController';
 import {
   emitKeyboard,
@@ -36,7 +36,7 @@ import {
 
 const importID = 'health-records-open-health-import';
 const escapeID = 'navigation-unfit-rail-escape';
-const hostedID = 'navigation-hosted-route-actions';
+const hostedID = 'navigation-floating-actions';
 const toolbarMore = 'navigation-page-action-overflow';
 type LayoutMeasurement = (
   host: HostInstance,
@@ -60,9 +60,7 @@ test('the reachable Health Records screen has one current owner across a short r
   };
   const measure = jest
     .spyOn(report.prototype, 'measureLayout')
-    .mockImplementation((_host, receive) =>
-      receive(0, 0, ordinary.windowBounds.width, 82),
-    );
+    .mockImplementation((_host, receive) => receive(20, 83, 132, 42));
   const sheet = jest
     .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
     .mockImplementation(() => {});
@@ -180,34 +178,9 @@ test('the reachable Health Records screen has one current owner across a short r
       'layout',
       { nativeEvent: { layout: ordinary.windowBounds } },
     );
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-band'),
-      'layout',
-      {
-        nativeEvent: {
-          layout: {
-            x: 0,
-            y: 0,
-            width: ordinary.windowBounds.width,
-            height: 82,
-          },
-        },
-      },
-    );
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-title'),
-      'layout',
-      {
-        nativeEvent: { layout: { x: 20, y: 24, width: 132, height: 42 } },
-      },
-    );
     expect(screen.queryByTestId(escapeID)).toBeNull();
     expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
-    expect(
-      StyleSheet.flatten(
-        screen.getByTestId('navigation-content-region').props.style,
-      ).top,
-    ).toBe(ordinary.safeAreaInsets.top);
+    expectNoBand(ordinary.safeAreaInsets.top);
     expect(screen.getAllByTestId(importID)).toHaveLength(1);
     const current = within(screen.getByTestId(hostedID)).getByTestId(importID);
     expect(current).toHaveStyle({ width: 44, height: 44 });

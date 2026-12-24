@@ -1,4 +1,5 @@
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 
 const schemaReady = new WeakMap<SqlDatabase, Promise<void>>();
@@ -11,22 +12,32 @@ const schemaReady = new WeakMap<SqlDatabase, Promise<void>>();
 export function ensureAgentMemorySchema(database: SqlDatabase) {
   let ready = schemaReady.get(database);
   if (ready) return ready;
-  ready = database
-    .execute(
-      'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
-    )
-    .then(async () => {
-      await database.execute(
-        'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
-      );
-      await ensureTypedDeletionMarkers(database);
-    });
+  ready = installAgentMemorySchema(database);
   const pending = ready;
   schemaReady.set(database, pending);
   pending.catch(() => {
     if (schemaReady.get(database) === pending) schemaReady.delete(database);
   });
   return pending;
+}
+
+/** Install the existing memory and deletion schema under the caller's owner. */
+export async function installAgentMemorySchema(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
+  );
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
+  );
+  await ensureTypedDeletionMarkers(tx);
+}
+
+/** Called after committed canonical setup so the first model read can use the
+ * exact shared facade without recreating schema under an evidence receipt. */
+export function markCanonicalAgentMemorySchemaCommitted(owner: SqlDatabase) {
+  const ready = Promise.resolve();
+  schemaReady.set(owner, ready);
+  schemaReady.set(agentMemoryDatabaseFacade(owner), ready);
 }
 
 /** A screen read (#4065) runs on a read-only connection that cannot create
