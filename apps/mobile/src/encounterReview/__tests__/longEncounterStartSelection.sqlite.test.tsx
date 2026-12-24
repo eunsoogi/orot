@@ -157,7 +157,13 @@ test.each(['plan', 'plan-no-bridge', 'unsupported'] as const)(
         release(false);
       }
       // Neither a missing issuer nor an unknown selection is a length limit.
-      expect(await screen.findByText(reviewCopy.unavailable)).toBeTruthy();
+      expect(
+        await screen.findByText(
+          lane === 'unsupported'
+            ? reviewCopy['model-unavailable']
+            : reviewCopy.unavailable,
+        ),
+      ).toBeTruthy();
       expect(screen.queryByText(reviewCopy['transcript-too-long'])).toBeNull();
       if (lane !== 'plan') expect(probe).not.toHaveBeenCalled();
       expect(screen.queryByTestId('encounter-save')).toBeNull();

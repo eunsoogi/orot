@@ -2,6 +2,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { DayClassificationSheet } from './DayClassificationSheet';
+import { DietNotice } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey } from './dietSession';
 import { useDayClassification } from './useDayClassification';
@@ -88,6 +89,9 @@ export function DayClassification({ day, actions, disabled }: Props) {
           flow.run(!extend && rescan, extend);
         }}
       />
+      {flow.imports.unopened ? (
+        <DietNotice notice={flow.imports.unopened} />
+      ) : null}
       {showSheet ? (
         <DayClassificationSheet
           day={day}

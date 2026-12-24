@@ -29,10 +29,34 @@ export async function admitRemoteLongEncounter(input: {
   // selected-model page execution: one bounded request per page with its own
   // consent check.
   const perPage = sendsEncounterPagesThroughSelectedModel(choice.providerId);
+  const plan = !perPage && selectedChatGPTAccountId(choice);
+  if (!perPage && !plan) return 'model-unavailable' as const;
+  const { settingsConsentCredential } =
+    require('../agent/execution/settingsConsentCredential') as typeof import('../agent/execution/settingsConsentCredential');
+  const { resolveSettingsConsentTarget } =
+    require('../agent/execution/settingsConsentOwner') as typeof import('../agent/execution/settingsConsentOwner');
+  const { isSettingsOnlyExecutionConsent } =
+    require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
+  const { canReuseConsent, consentRevision } =
+    require('../agent/execution/consentRevision') as typeof import('../agent/execution/consentRevision');
+  const revision = consentRevision();
+  const credential = await settingsConsentCredential(choice.providerId).catch(
+    () => null,
+  );
+  const active = () =>
+    !lifetime.aborted &&
+    input.selectionCurrent() &&
+    credential?.isCurrent() === true &&
+    canReuseConsent() &&
+    consentRevision() === revision;
+  if (signal.aborted || lifetime.aborted || !input.selectionCurrent())
+    return null;
+  // Ask for the model before the bridge and consent checks. A missing account or
+  // key leaves no credential either, and must be reported as the model.
+  const selected = await resolve();
+  if (selected.status === 'unavailable') return 'model-unavailable' as const;
   // Resolve at Start so the bridge may be installed after the service loads.
   // An installed bridge can lack its canonical store or protection at this Start.
-  const plan = !perPage && selectedChatGPTAccountId(choice);
-  if (!perPage && !plan) return 'unsupported' as const;
   const bridge =
     plan && !input.nativePlan ? selectedPlanPageNativeOwner() : undefined;
   const nativePlan = plan
@@ -41,25 +65,7 @@ export async function admitRemoteLongEncounter(input: {
   // A selected Plan model still needs native admission even if its bridge
   // is absent. The transcript length cannot explain that failure.
   if (plan && !nativePlan) return null;
-  const { isSettingsOnlyExecutionConsent } =
-    require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
   if (!isSettingsOnlyExecutionConsent(consent)) return null;
-  const { settingsConsentCredential } =
-    require('../agent/execution/settingsConsentCredential') as typeof import('../agent/execution/settingsConsentCredential');
-  const { resolveSettingsConsentTarget } =
-    require('../agent/execution/settingsConsentOwner') as typeof import('../agent/execution/settingsConsentOwner');
-  const { canReuseConsent, consentRevision } =
-    require('../agent/execution/consentRevision') as typeof import('../agent/execution/consentRevision');
-  const revision = consentRevision();
-  const credential = await settingsConsentCredential(choice.providerId);
-  const active = () =>
-    !lifetime.aborted &&
-    input.selectionCurrent() &&
-    credential?.isCurrent() === true &&
-    canReuseConsent() &&
-    consentRevision() === revision;
-  if (!active() || signal.aborted) return null;
-  const selected = await resolve();
   if (
     !active() ||
     signal.aborted ||
