@@ -133,6 +133,12 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
     assert.ok(actionHost.includes(`scripts/tests/${suite}.swift`), `Host must compile ${suite}`);
     assert.ok(actionHost.includes(`\n"$orot_test_root/${product}"\n`), `Host must run ${product}`);
   }
+  // Frames of the top buttons that UIKit screens draw themselves are read back on this Mac job.
+  assert.match(runner, /scripts\/tests\/top-action-native-host\.sh/);
+  assert.match(
+    readFileSync('scripts/tests/top-action-native-host.sh', 'utf8'),
+    /\n"\$orot_test_root\/top-action-native"\n/,
+  );
   // Recording export copies run here; protected-file cases skip only through the shared guard.
   assert.match(runner, /scripts\/tests\/recording-export-files-host\.sh/);
   assert.match(

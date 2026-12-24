@@ -13,8 +13,9 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 # in this process and in a second one, once the recording store returns. Same skip guard.
 "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
 
-# Shipping navigation action tone, page-icon shape and disabled appearance through Mac Catalyst.
+# Shipping navigation action tone, page-icon shape and disabled appearance, and native top button frames.
 "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
+"$repository_root/scripts/tests/top-action-native-host.sh"
 
 # Ownership of a background answer across short leases, and the end of saved recording playback.
 "$repository_root/scripts/tests/conversation-native-lease-ownership-host.sh"

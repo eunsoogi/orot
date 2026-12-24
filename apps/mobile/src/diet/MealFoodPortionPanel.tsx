@@ -1,5 +1,5 @@
 import type { MealMenuItem } from '@orot/domain';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -51,8 +51,11 @@ export function MealFoodPortionPanel({
   saving,
   allowModalSave = false,
   returnFocusKey,
+  failure,
 }: {
   item: MealMenuItem;
+  /** Scrolls with the form, below the top buttons. */
+  failure?: ReactNode;
   partySize: number | null;
   onSave(item: MealMenuItem): void | Promise<void>;
   onEditNutrition?(): void;
@@ -163,6 +166,7 @@ export function MealFoodPortionPanel({
         style={portionStyles.scroll}
         contentContainerStyle={portionStyles.content}
       >
+        {failure}
         <View style={portionStyles.group}>
           <Text accessibilityRole="header" style={appTypography.title3}>
             {item.name}

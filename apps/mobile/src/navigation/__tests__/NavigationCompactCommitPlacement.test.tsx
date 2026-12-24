@@ -90,7 +90,7 @@ async function geometry(payload: NavigationGeometryPayload) {
   await fireEvent(current, 'geometryChange', { nativeEvent: payload });
 }
 
-test('compact moves one protected commit from fallback to top and back when clipped', async () => {
+test('compact moves one protected commit from the bottom to the top line and keeps it there', async () => {
   save.mockClear();
   cancel.mockClear();
   await enter(true);
@@ -113,17 +113,18 @@ test('compact moves one protected commit from fallback to top and back when clip
   await fireEvent.press(within(top).getByTestId('verify-save'));
   expect(save).not.toHaveBeenCalled();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
+  // Save and Cancel stay direct at the narrowest supported width too.
   await geometry({
     ...roomy,
-    viewportBounds: { x: 0, y: 0, width: 59, height: 840 },
+    windowBounds: { x: 0, y: 0, width: 320, height: 693 },
   });
-  expect(
-    within(screen.getByTestId('feature-model-commit')).getByTestId(
-      'verify-save',
-    ),
-  ).toBeDisabled();
+  expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
   expect(screen.getAllByTestId('verify-save')).toHaveLength(1);
-  expect(screen.getAllByTestId('verify-cancel')).toHaveLength(1);
+  expect(
+    within(screen.getByTestId('navigation-floating-actions')).getByTestId(
+      'verify-cancel',
+    ),
+  ).toBeVisible();
   await fireEvent.press(screen.getByTestId('verify-cancel'));
   expect(cancel).toHaveBeenCalledTimes(1);
 });

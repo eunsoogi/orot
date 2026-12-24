@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { PageTitleText } from '../layout/PageTitleText';
 import { VerticalPageSections as AdaptiveColumns } from '../layout/VerticalPageSections';
 import { NavigationPrimaryActionContext } from '../navigation/useNavigationPrimaryAction';
 import { nextVisitQuestionsCopy as copy } from './copy';
@@ -100,13 +101,12 @@ export function NextVisitQuestionsScreenView<
   const contextPanel = (
     <View style={styles.adaptivePanel}>
       {/* Keep the heading inside its measured region so it cannot span a Duo division. */}
-      <Text
-        accessibilityRole="header"
+      <PageTitleText
         style={[styles.title, styles.contextHeading]}
         testID="next-visit-title"
       >
         {isReviewing ? copy.review.heading : copy.title}
-      </Text>
+      </PageTitleText>
       {!isReviewing ? (
         <ProviderSection
           provider={props.provider}
