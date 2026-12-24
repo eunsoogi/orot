@@ -17,15 +17,21 @@ final class ForegroundResponsivenessUITests: OrotFailFastTestCase {
         let receipt: Receipt
     }
 
-    private enum JourneyFailure: Error { case missingReceipt(String), unexpected(String) }
+    private enum JourneyFailure: Error { case missingReceipt(String), unexpected(String), startup(String), outOfTime(String) }
 
-    private static let rounds = 2
+    /// One pass per launch fits the hosted job's 20-minute limit, which also covers Simulator boot and preparation.
+    /// The mirrored launches stay whole, so repeating the run adds balanced samples instead of a one-sided tail.
+    private static let rounds = 1
+    /// Stop early enough to attach what was measured; a cancelled job keeps no finished result bundle.
+    private static let budget: TimeInterval = 12 * 60
+    @MainActor private var deadline = Date.distantFuture
     @MainActor private var samples: [Sample] = []
     @MainActor private var lastSequence = 0
 
     @MainActor
     func testRoutesReachSavedContentWithAndWithoutSyntheticWrites() throws {
         let app = XCUIApplication()
+        deadline = Date(timeIntervalSinceNow: Self.budget)
         defer { UITestConditions.terminateStandaloneApp(app) }
         do {
             // The mirrored order keeps a warm-up trend from favouring either condition.
@@ -66,10 +72,22 @@ final class ForegroundResponsivenessUITests: OrotFailFastTestCase {
         ]
         app.launch()
         let overview = UITestConditions.element(app, "navigation-tab-overview")
+        try waitForSeededApp(app, overview: overview)
         FirstRunOnboardingUITestConditions.skipRecordSync(app, before: overview)
-        XCTAssertTrue(UITestConditions.exists(overview))
+        let end = deadline
+        XCTAssertTrue(UITestConditions.exists(overview, cancelled: { Date() >= end }))
         lastSequence = 0
         try record(app, launch: launch, round: 0, writes: writes, kinds: ["mount"], expected: "overview")
+    }
+
+    /// The entry reports `failed` when the encrypted store or the seed fails. No screen can follow, so end the run there.
+    @MainActor
+    private func waitForSeededApp(_ app: XCUIApplication, overview: XCUIElement) throws {
+        let sync = UITestConditions.element(app, "onboarding-sync-later")
+        let limit = min(deadline, Date(timeIntervalSinceNow: 180))
+        guard FixtureSetupUITestConditions.wait(in: app, cancelled: { Date() >= limit }, until: { overview.exists || sync.exists }) else {
+            throw JourneyFailure.startup("no seeded screen: the seed failed or the limit passed")
+        }
     }
 
     @MainActor
@@ -124,6 +142,7 @@ final class ForegroundResponsivenessUITests: OrotFailFastTestCase {
     /// Accessibility reads run on the app's main thread, so leave the measured interval alone before the first one.
     @MainActor
     private func record(_ app: XCUIApplication, launch: Int, round: Int, writes: Bool, kinds: [String], expected: String) throws {
+        guard Date() < deadline else { throw JourneyFailure.outOfTime("before \(kinds) to \(expected)") }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
         let marker = UITestConditions.element(app, "route-responsiveness-receipt")
         // The observer ends an unfinished action itself after 30 seconds and reports it.
