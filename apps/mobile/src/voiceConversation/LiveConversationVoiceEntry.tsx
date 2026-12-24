@@ -111,7 +111,8 @@ export function LiveConversationVoiceEntry(
           );
       },
       transcript: event => {
-        common.observeTranscript(event);
+        // Late words are no new speech: they must not end a request that is under way.
+        if (!event.whileAway) common.observeTranscript(event);
         if (mounted) setTranscripts(prior => withTranscript(prior, event));
       },
     });

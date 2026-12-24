@@ -10,6 +10,8 @@ export interface RealtimeTranscript {
   itemId: string;
   role: 'user' | 'assistant';
   text: string;
+  /** Spoken while the app was away and delivered late, only to complete the screen. */
+  whileAway?: boolean;
 }
 export interface NativeRealtimeVoice {
   open(

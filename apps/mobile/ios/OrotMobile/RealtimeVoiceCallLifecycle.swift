@@ -8,6 +8,8 @@ extension RealtimeVoiceCall {
         if let termination {
             reportTermination(termination)
         }
+        // The app takes no more lines of a call that it knows has ended.
+        showCaptionsFromAway()
         emit("VoiceRealtimeInterrupted", routeChanged ? ["callId": id, "routeChanged": true] : ["callId": id])
         try? stop(id)
     }
