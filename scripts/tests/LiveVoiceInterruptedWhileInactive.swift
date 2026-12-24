@@ -1,7 +1,7 @@
 import UIKit
 
-/// A muted call while the app is not in front, through the shipping call and synthetic wire. Only
-/// inactive: the call stays, no tool runs and no result starts to leave. The background ends it.
+/// A muted call while the app is not in front, through the shipping call and synthetic wire. While
+/// inactive or in the background the call stays, no tool runs and no result starts to leave.
 @MainActor
 enum LiveVoiceInterruptedWhileInactive {
     static let found = LiveVoiceInterruptedToolsHostRegression.found
@@ -17,9 +17,8 @@ enum LiveVoiceInterruptedWhileInactive {
             ("a result that left in front is finished once", partlyWritten),
             ("a save reported while inactive is answered after the mute", reportedSave),
             ("a mute from the system call screen keeps an inactive call", systemMute),
-            ("the background ends a muted call", background),
             ("a muted inactive call still ends for every other reason", otherEndings),
-        ]
+        ] + mutedInputChecks + backgroundChecks + systemReleaseChecks
         for (name, check) in checks {
             let before = failed
             check()
@@ -28,13 +27,13 @@ enum LiveVoiceInterruptedWhileInactive {
         return failed
     }
 
-    private static func expect(_ condition: Bool, _ message: String, _ voice: HostVoiceCall) {
+    static func expect(_ condition: Bool, _ message: String, _ voice: HostVoiceCall) {
         guard !condition else { return }
         failed += 1
         print("  expected: \(message); app \(voice.requested.map { $0["toolCallId"] ?? "" }) sent \(voice.toolFrames) endings \(voice.endings)")
     }
 
-    private static func asked(_ calls: Int, _ tool: String = HostVoiceCall.read) -> HostVoiceCall {
+    static func asked(_ calls: Int, _ tool: String = HostVoiceCall.read) -> HostVoiceCall {
         let voice = HostVoiceCall()
         guard calls > 0 else { return voice }
         voice.ask("d1", response: "r1")
@@ -44,13 +43,13 @@ enum LiveVoiceInterruptedWhileInactive {
         return voice
     }
 
-    private static func release(_ voice: HostVoiceCall) {
+    static func release(_ voice: HostVoiceCall) {
         voice.wire.releaseWrites()
         HostVoiceWire.drain()
     }
 
     /// Return to the app, lift the mute and ask again. Nothing was written twice on the way.
-    private static func expectKept(_ voice: HostVoiceCall, answers: [String] = [], tools: [String] = [HostVoiceCall.read]) {
+    static func expectKept(_ voice: HostVoiceCall, answers: [String] = [], tools: [String] = [HostVoiceCall.read]) {
         voice.app.state = .active
         HostVoiceWire.drain()
         expect(voice.call.id == "call" && voice.call.paused && !voice.wire.closed && voice.endings.isEmpty, "the call is connected and muted", voice)
@@ -154,9 +153,9 @@ enum LiveVoiceInterruptedWhileInactive {
                 voice.holdWrites()
             }
             let events = voice.emitted.count
-            voice.app.systemMute?()
+            voice.app.pressSystemMute()
             release(voice)
-            // The event that the system call is off would read as a lost owner in JavaScript.
+            // The system call stays, so nothing may say that it is off.
             let sent = voice.emitted.dropFirst(events)
             expect(sent.contains("VoiceRealtimePaused") && !sent.contains("VoiceRealtimeSystemCall"), "only the mute receipt reports it", voice)
             expect(voice.toolFrames.isEmpty, "nothing leaves while inactive", voice)
@@ -164,30 +163,9 @@ enum LiveVoiceInterruptedWhileInactive {
         }
     }
 
-    private static func post(_ name: Notification.Name) {
+    static func post(_ name: Notification.Name) {
         NotificationCenter.default.post(name: name, object: nil)
         HostVoiceWire.drain()
-    }
-
-    private static func background() {
-        for muted in ["in front", "in the background"] {
-            let voice = asked(0)
-            if muted == "in front" {
-                voice.mute()
-                voice.app.state = .inactive
-            }
-            voice.app.state = .background
-            if muted == "in front" {
-                post(UIApplication.didEnterBackgroundNotification)
-            } else {
-                post(UIApplication.didEnterBackgroundNotification)
-                expect(voice.isConnected, "a call that is not muted goes on", voice)
-                voice.app.systemMute?()
-                HostVoiceWire.drain()
-                expect(!voice.emitted.contains("VoiceRealtimePaused"), "no mute receipt", voice)
-            }
-            expect(voice.call.id == nil && voice.wire.closed && voice.emitted.contains("VoiceRealtimeInterrupted"), "a call muted \(muted) ends", voice)
-        }
     }
 
     private static func otherEndings() {

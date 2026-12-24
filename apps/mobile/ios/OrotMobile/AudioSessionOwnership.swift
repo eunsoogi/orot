@@ -61,6 +61,13 @@ final class AudioSessionOwnership {
         active = true
     }
 
+    /// Whether this owner's session was activated and not given up since.
+    func isActive(_ token: Token) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return owner == token && active
+    }
+
     /// A suspended owner keeps its reservation and must explicitly resume.
     func suspend(_ token: Token) throws {
         lock.lock()

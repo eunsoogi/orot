@@ -5,6 +5,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { createDailyReportIdentity } from '@orot/domain';
+import { t } from '../../../i18n';
 import { DailyReportRoute } from '../DailyReportRoute';
 import type { createDailyReportFeature } from '../dailyReportFeature';
 
@@ -196,3 +197,50 @@ test('opens follow-up with the current report identity only after revalidation',
   );
   expect(feature.start).not.toHaveBeenCalled();
 });
+
+test.each([
+  { name: 'a stored report', reminder: undefined, shown: false },
+  { name: 'a reminder', reminder: true as const, shown: true },
+])(
+  'when the day has a later summary, $name shows it: $shown',
+  async ({ reminder, shown }) => {
+    const identity = createDailyReportIdentity('2023-11-15', 'Asia/Seoul');
+    const feature = {
+      lookup: jest.fn(async () => ({
+        status: 'saved' as const,
+        runId: 'later',
+        revision: 2,
+        context: { identity, generationCutoff: '2023-11-15T12:00:00Z' },
+        report: {
+          generatedAt: '2023-11-15T12:01:00Z',
+          observations: [{ text: '합성 기록' }],
+          supportedContext: [],
+          followUpQuestions: [],
+          coverage: [],
+        },
+      })),
+      preview: jest.fn(async () => ({ status: 'not_today' as const })),
+      start: jest.fn(),
+      active: jest.fn(() => null),
+      retain: jest.fn(() => () => {}),
+    } as unknown as ReturnType<typeof createDailyReportFeature>;
+    await render(
+      <DailyReportRoute
+        feature={feature}
+        initialIdentity={identity}
+        expectedReport={{ identity, runId: 'run', revision: 1 }}
+        reminder={reminder}
+        providerSelection={null}
+        onBack={jest.fn()}
+        onChat={jest.fn()}
+      />,
+    );
+    // The lookup has been drawn: its loading text is gone.
+    await waitFor(() => expect(feature.preview).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByText(t('dailyReport.preparing'))).toBeNull(),
+    );
+    expect(screen.queryAllByText('근거 기록 보기')).toHaveLength(shown ? 1 : 0);
+    expect(feature.start).not.toHaveBeenCalled();
+  },
+);

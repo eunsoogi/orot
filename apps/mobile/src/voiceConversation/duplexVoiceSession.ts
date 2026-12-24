@@ -1,6 +1,7 @@
 import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import type { VoiceConversationDependencies } from './createVoicePorts';
 import type { VoiceIdentity } from './voiceIdentity';
+import { systemCallLease } from './voiceSystemCall';
 import {
   initialVoiceState,
   type VoiceState,
@@ -155,14 +156,16 @@ export function createDuplexVoiceSession(
   };
   const subscriptions = [
     trackLocalActivity('voice', () => call !== null),
-    native.onSystemCall?.((id, active) => {
-      // Native activation is an owned lease, not a general background exemption.
-      if (id !== call || cleanup || disposed) return;
-      if (active && ['cleaning', 'stopped', 'error'].includes(state.phase))
-        return;
-      systemCallActive = active;
-      if (!valid()) stop('consent');
-    }) ?? (() => {}),
+    native.onSystemCall?.(
+      systemCallLease({
+        owns: id => id === call && !cleanup && !disposed,
+        phase: () => state.phase,
+        changed: active => {
+          systemCallActive = active;
+          if (!valid()) stop('consent');
+        },
+      }),
+    ) ?? (() => {}),
     native.onSpeechStarted(speechStarted),
     native.onTranscript(transcript),
     native.onInterrupted(id => {
