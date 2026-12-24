@@ -28,6 +28,7 @@ export const maintainedNativeTestOwners = new Map([
   ['apps/mobile/ios/orotintegrationtests/standardadapterintegrationtests.swift', ['provider']],
   ['apps/mobile/ios/orotuitests/recordingexportuitests.swift', ['recording-evidence']],
   ['apps/mobile/ios/orotuitests/transcriptevidenceuitests.swift', ['recording-evidence']],
+  ['apps/mobile/ios/orotuitests/pageactiondeleteplaceuitests.swift', ['recording-evidence']],
   [
     'apps/mobile/ios/orotuitests/orientationpresentationanchoruitests.swift',
     ['navigation-features'],

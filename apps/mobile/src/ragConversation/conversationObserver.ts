@@ -59,6 +59,8 @@ export type RagConversationObserver = Pick<
   >;
   /** Owned pause/continue controls never submit a new question. */
   readonly onWorkflowPauseController?: (requestPause: () => void) => void;
+  /** Resolves to true when the app is back and an open, unsaved decision may go on. */
+  readonly onDecisionKeptOpen?: () => Promise<boolean>;
   readonly onWorkflowPaused?: (
     reason?: ConversationCheckpointPauseReason,
   ) => Promise<boolean>;

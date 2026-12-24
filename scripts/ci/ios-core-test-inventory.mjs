@@ -188,5 +188,8 @@ export const coreTests = [
   'OrotUITests/RootNavigationUITests/testSettingsKeepsAccountsBackupAndPrivacyOnTheirOwnRoutes',
   'OrotUITests/TranscriptEvidenceUITests/testNativeReviewHistoryPlaybackAndDeleteConfirmation',
   'OrotUITests/RecordingExportUITests/testActualAudioShareDismissalCleansTemporaryFilesAndPreservesSource',
+  // Real frames and speech of the page actions, on the production pages with synthetic data.
+  'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnAnOrdinaryIPhone',
+  'OrotUITests/PageActionDeletePlaceUITests/testVoiceOverReadsPageActionsInOrderAndKeepsFocusOnDelete',
   'OrotUITests/FormScrollGeometryUITests/testFormGestureBoundaries',
 ];
