@@ -8,6 +8,7 @@ import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 import { evidenceConsentScope } from './evidenceConsentScope';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
+  healthPatternLocalDays,
   healthPatternTimeRange,
   type HealthPatternToolSource,
 } from './healthPatternSharedTools';
@@ -107,6 +108,7 @@ export function createPatternRecommendations(
               ...(generatedArtifacts ? (['generated_artifact'] as const) : []),
             ],
             timeRange: healthPatternTimeRange(summary.window),
+            localDays: healthPatternLocalDays(summary.window),
           },
           budget: analysisWorkflowBudget(selected.option),
         },

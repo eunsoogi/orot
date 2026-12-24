@@ -147,7 +147,7 @@ test('an account failure keeps its text and action below what was found', async 
   expect(screen.getByTestId('diet-menu-open-accounts')).toBeTruthy();
 });
 
-test('a timeout after photos without food offers the search again', async () => {
+test('a timeout stored by an earlier version offers the search again', async () => {
   const shown = await notice({ added: 0 }, 'timeout');
   expect(shown).toHaveTextContent(/^사진 7장 중 3장으로 찾았어요\./);
   expect(shown).not.toHaveTextContent(/새로 찾은 메뉴가 없어요/);

@@ -1,4 +1,9 @@
-import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
+import {
+  isWithinLocalDays,
+  type EvidenceBatch,
+  type EvidenceLocalDays,
+  type EvidenceSearchTool,
+} from '@orot/agent-runtime';
 import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
@@ -6,11 +11,13 @@ import {
   type ConversationToolOffer,
 } from '../../conversationTools/conversationToolOffer';
 import { conversationReadTargets } from '../../conversationTools/conversationToolRequest';
+import { dateKey } from '../../healthEvidence/healthContext/calendarDate';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import { conversationGeneratedTools } from './conversationGeneratedTools';
 import { inheritConversationReadOperation } from './conversationReadOperation';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { undatedEntriesLeftOut } from './evidenceSnapshot';
 import { toolsFor } from './featureServiceExecution';
 import type { AiFeatureLocalData } from './localData';
 import { privateEvidenceRagForTurn } from './privateEvidenceRag';
@@ -105,9 +112,9 @@ function outsidePeriod(
   };
 }
 
-/** An entry without an exact time, such as a document with no confirmed exam
- * date, cannot be placed in the selected period. Leave it out and say so: one
- * such entry must not end the whole answer at the unchanged period check. */
+/** The shared reads place an entry with a date and no time by that date. Any
+ * other entry without a time is left out here, because one such entry would end
+ * the whole answer at the period check. Only one without a date is called undated. */
 function datedReads(tool: EvidenceSearchTool): EvidenceSearchTool {
   return {
     ...tool,
@@ -115,9 +122,17 @@ function datedReads(tool: EvidenceSearchTool): EvidenceSearchTool {
       if (request.allowedScope.timeRange && savedResultReads.has(tool.id))
         return outsidePeriod(tool, request);
       const batch = await tool.search(request, runtime);
-      if ('status' in batch || !request.allowedScope.timeRange) return batch;
-      const items = batch.items.filter(item => item.effectiveTime !== null);
+      const { timeRange, localDays } = request.allowedScope;
+      if ('status' in batch || !timeRange) return batch;
+      const items = batch.items.filter(
+        item =>
+          item.effectiveTime !== null ||
+          isWithinLocalDays(item.effectiveDate, localDays),
+      );
       if (items.length === batch.items.length) return batch;
+      const undated = batch.items.some(
+        item => item.effectiveTime === null && !item.effectiveDate,
+      );
       return {
         ...batch,
         items,
@@ -130,7 +145,9 @@ function datedReads(tool: EvidenceSearchTool): EvidenceSearchTool {
             searchedSourceIds: [...new Set(kept.map(item => item.sourceId))],
             returnedCount: kept.length,
             truncated: true,
-            gaps: [...coverage.gaps, 'undated_entries_not_in_requested_period'],
+            gaps: undated
+              ? [...new Set([...coverage.gaps, undatedEntriesLeftOut])]
+              : coverage.gaps,
           };
         }),
       };
@@ -144,5 +161,19 @@ export function healthPatternTimeRange(window: HealthContextWindow) {
   return Object.freeze({
     fromInclusive: new Date(from).toISOString(),
     toExclusive: new Date(to).toISOString(),
+  });
+}
+
+/** The calendar days of the selected period in its own time zone. A first or
+ * last day that the period covers only in part is one of them. */
+export function healthPatternLocalDays(
+  window: HealthContextWindow,
+): EvidenceLocalDays {
+  const { from, to, formatter } = validateHealthContextWindow(window);
+  // The end is not part of the period, so a period that ends at midnight does
+  // not take the day that starts there.
+  return Object.freeze({
+    first: dateKey(formatter, from),
+    last: dateKey(formatter, Math.max(from, to - 1)),
   });
 }

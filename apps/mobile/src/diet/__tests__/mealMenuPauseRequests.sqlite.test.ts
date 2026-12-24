@@ -21,9 +21,10 @@ afterEach(() => {
 });
 const run = mealRecognitionRunner(() => f);
 
-/** The second of three requests never answers; the app is in the background meanwhile. */
+/** The connection of the second of three requests breaks after a minute in the background. */
 async function cutOff(resendCutOff?: boolean) {
   jest.useFakeTimers();
+  let breakConnection: () => void = () => undefined;
   const device = { background: false };
   const state = createMealMenuAnalysisAccess({
     away: () => device.background,
@@ -37,7 +38,10 @@ async function cutOff(resendCutOff?: boolean) {
   const { photos } = await f.addMeal('meal', { photos: 7 });
   const photo = fakePhotoInput(() =>
     photo.send.mock.calls.length === 2
-      ? new Promise<ConversationPhotoReply>(() => {})
+      ? new Promise<ConversationPhotoReply>(resolve => {
+          breakConnection = () =>
+            resolve({ status: 'failed', reason: 'unavailable' });
+        })
       : text('김밥'),
   );
   await f.consent.grant(recognitionTarget(photo.input));
@@ -45,6 +49,8 @@ async function cutOff(resendCutOff?: boolean) {
   await jest.advanceTimersByTimeAsync(1000);
   move(true);
   await jest.advanceTimersByTimeAsync(60_000);
+  breakConnection();
+  await jest.advanceTimersByTimeAsync(1);
   expect(photo.send).toHaveBeenCalledTimes(2);
   move(false);
   const result = await running;
@@ -55,7 +61,7 @@ async function cutOff(resendCutOff?: boolean) {
   return { asked, outcome: result.outcomes[0] };
 }
 
-test('time spent away is not a timeout, and the cut-off photos are sent again', async () => {
+test('a connection lost while away is not a failure, and its photos are sent again', async () => {
   const { asked, outcome } = await cutOff();
   expect(asked).toEqual([[0, 1, 2], [3, 4, 5], [3, 4, 5], [6]]);
   expect(outcome).toMatchObject({ status: 'found', usedCount: 7 });
