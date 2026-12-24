@@ -1,5 +1,6 @@
 import type { ConversationCheckpointPauseReason } from './conversationCheckpointInterruption';
-import { getRagConversationFailureCopy } from './copy';
+import { completionNotice, getRagConversationFailureCopy } from './copy';
+import { possibilityConversationOnlyField } from './conversationReportPresentation';
 import type { DisplayMessage } from './ConversationMessage';
 import type { ConversationSession } from './conversationSessionTypes';
 import {
@@ -20,6 +21,7 @@ export function replaceColdConversationAnswer(input: {
   owner: ColdConversationSourceOwner;
   outcome: Extract<RagConversationOutcome, { status: 'answer' }>;
   committed: boolean;
+  requestCreatedAt: string;
 }) {
   const { session, outcome, owner } = input;
   const matches = session.messages.filter(
@@ -43,8 +45,11 @@ export function replaceColdConversationAnswer(input: {
       ))
   )
     return undefined;
+  // A resumed report or reply is announced like one that was never interrupted.
+  const createdAt = input.committed ? input.requestCreatedAt : undefined;
   return {
     pendingMessage: null,
+    ...completionNotice(outcome),
     messages: session.messages.map(message =>
       message === original
         ? {
@@ -59,6 +64,17 @@ export function replaceColdConversationAnswer(input: {
             visitQuestions: outcome.visitQuestions,
             sourceOwner: Object.freeze({ ...owner }),
             retainedTurnId: input.committed ? input.requestId : undefined,
+            ...possibilityConversationOnlyField(
+              outcome.possibilityConversationOnly,
+            ),
+            ...(createdAt && outcome.committedPossibilityOriginal
+              ? {
+                  committedPossibilityOriginal: true as const,
+                  committedPossibilityCreatedAt: createdAt,
+                }
+              : createdAt && outcome.committedOverviewPossibilityOriginal
+                ? { committedOverviewPossibilityCreatedAt: createdAt }
+                : {}),
             coldResume: undefined,
             incomplete: undefined,
             interruptionReason: undefined,

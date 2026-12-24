@@ -47,6 +47,7 @@ export interface GroundedRagAnswer extends LocalClaimAnswer {
   /** Omitted legacy values remain grounded; only explicit social/clarifying replies need no sources. */
   readonly answerKind?: 'grounded' | 'conversation' | 'prior_output';
   readonly literatureReferences?: readonly LiteratureIdentity[];
+  readonly possibilityPartial?: true;
 }
 /** Distinguishes dialogue from claims needing current sources; history is context only.
  * Publish prose only after complete-response validation. Tool progress has its own observer.

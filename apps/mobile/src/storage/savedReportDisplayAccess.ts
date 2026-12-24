@@ -3,11 +3,11 @@ import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAn
 import { reportSourceEdited } from './savedReportSourceEdits';
 
 /** Access, not validation. A saved report stays on display after a result it
- * was built on is hidden or deleted. Only research that was rewritten under the
- * same ID, or a removal by an earlier build, keeps it out of view. Only durable
- * removal metadata is read: no source body, revision, snapshot or period
- * aggregate is checked on display. `forNewUse` is the stricter rule for a saved
- * report that a new question would use: a hidden or removed parent closes it
+ * was built on is hidden or deleted. Only its own research that was rewritten
+ * under the same ID, or a removal of its own source or direct parent by an
+ * earlier build, keeps it out of view. Only durable removal metadata is read:
+ * no source body, revision, snapshot or period aggregate is checked on display. `forNewUse` is the stricter rule for a saved
+ * report that a new question would use: a hidden or removed ancestor closes it
  * until a Hide is undone. */
 export async function savedReportAccessWithdrawn(
   tx: SqlExecutor,
@@ -18,12 +18,14 @@ export async function savedReportAccessWithdrawn(
     (await suppressExplicitlyRemovedHistory(tx, [artifactId], forNewUse)).length
   )
     return true;
-  const ancestry = `WITH RECURSIVE ownership(artifact_id) AS (
+  const ancestry = forNewUse
+    ? `WITH RECURSIVE ownership(artifact_id) AS (
       SELECT ?
       UNION
       SELECT e.record_id FROM ownership p JOIN conversation_artifact_sources e
         ON e.artifact_id = p.artifact_id AND e.record_kind = 'generated_conversation'
-    )`;
+    )`
+    : 'WITH ownership(artifact_id) AS (SELECT ?)';
   const research = (
     await tx.execute(
       // A leading SELECT keeps this a read for the protected read epoch.

@@ -21,6 +21,29 @@ export function isPossibilityConversationOnly(value: Record<string, unknown>) {
   );
 }
 
+/** A complete answer that At a Glance shows as a report, with or without a
+ * receipt of its evidence. The live conversation and the saved row use this
+ * same rule, so the screen shows the same report before and after a restart. */
+export function isPossibilityReport(value: {
+  readonly entryIntent?: string;
+  readonly status?: string;
+  readonly possibilityConversationOnly?: true;
+  readonly submittedInput?: unknown;
+  readonly dailyReport?: unknown;
+  readonly healthSummary?: unknown;
+  readonly visitQuestions?: unknown;
+}) {
+  return (
+    value.entryIntent === 'possibilities' &&
+    (value.status ?? 'complete') === 'complete' &&
+    !value.possibilityConversationOnly &&
+    !value.submittedInput &&
+    !value.dailyReport &&
+    !value.healthSummary &&
+    !value.visitQuestions
+  );
+}
+
 /** Preserve pre-receipt legacy prose without promoting a current typed reply. */
 export function possibilityArchivePresentation(
   value: Record<string, unknown>,

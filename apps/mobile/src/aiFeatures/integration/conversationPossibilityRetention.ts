@@ -7,6 +7,8 @@ import {
 import { storePossibilityOriginal } from '../../conversationTools/possibilityOriginalReceipt';
 import { retainPossibilityConsultedSourceProof } from '../../conversationTools/possibilityConsultedSources';
 import { storeOverviewPossibilityOriginal } from '../../conversationTools/overviewPossibilityOriginal';
+import { parsePossibilityConversationReport } from '../../ragConversation/conversationReportTemplate';
+import { isPossibilityReport } from '../../ragConversation/conversationReportPresentation';
 import type { ConversationRetentionCandidate } from '../../ragConversation/conversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 
@@ -29,12 +31,19 @@ export function conversationPossibilityRetention(
   | 'possibilityPhotoSources'
   | 'possibilityConversationOnly'
 > {
-  // A current typed request that saved only a reply is not a pre-receipt report.
+  // Only a complete answer in the report template is shown as a report. For a
+  // typed request it also needs a receipt. Everything else is a reply, so that
+  // it never takes the place of a saved report.
   const reply =
-    requested && typed ? { possibilityConversationOnly: true as const } : {};
+    requested &&
+    (typed ||
+      outcome.possibilityPartial ||
+      !parsePossibilityConversationReport(outcome.answer))
+      ? { possibilityConversationOnly: true as const }
+      : {};
   if (
     !requested ||
-    outcome.completion ||
+    outcome.possibilityPartial ||
     !sources.length ||
     !citations.length ||
     citations.some(reference => reference.sourceKind !== 'personal_record')
@@ -79,7 +88,8 @@ export function possibilityCommit(
 > {
   if (candidate.possibilityOriginal)
     return { committedPossibilityOriginal: true };
-  if (candidate.possibilityOverviewOriginal)
+  // The screen reads a complete report without a receipt as well, for display.
+  if (candidate.possibilityOverviewOriginal || isPossibilityReport(candidate))
     return { committedOverviewPossibilityOriginal: true };
   return candidate.possibilityConversationOnly
     ? { possibilityConversationOnly: true }
