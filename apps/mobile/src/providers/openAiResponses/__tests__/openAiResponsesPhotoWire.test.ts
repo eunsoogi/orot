@@ -107,7 +107,6 @@ test('only the completed terminal message becomes menu text; incomplete, refusal
     completed([message, message]),
     { type: 'end' } as const,
     { type: 'failure' } as const,
-    { type: 'stalled' } as const,
   ])
     await expect(read([open, rejected])).resolves.toBeNull();
   const created = event({

@@ -7,7 +7,7 @@ import { PUBLIC_WEB_SOURCE_ID } from '../../externalMedicalEvidence/publicWebSou
  * lookup or a fabricated citation. The normal journal must persist this batch
  * before local fallback; an uncertain journal/write failure remains terminal. */
 export function publicWebUnavailableEvidence(
-  reason: 'timeout' | 'offline' | 'unavailable',
+  reason: 'offline' | 'unavailable',
 ): EvidenceBatch {
   reportPublicSearchFailure(reason);
   return {

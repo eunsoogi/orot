@@ -116,26 +116,6 @@ export function createAnthropicStreamDecoder(
           return [];
       }
     },
-    progress(event) {
-      if (!isRecord(event)) return undefined;
-      if (
-        event.type === 'content_block_start' &&
-        isRecord(event.content_block)
-      ) {
-        const type = event.content_block.type;
-        if (type === 'thinking' || type === 'redacted_thinking')
-          return 'reasoning';
-        return type === 'tool_use' ? 'tool_arguments' : undefined;
-      }
-      if (event.type !== 'content_block_delta' || !isRecord(event.delta))
-        return undefined;
-      const { delta } = event;
-      if (delta.type === 'input_json_delta')
-        return delta.partial_json ? 'tool_arguments' : undefined;
-      if (delta.type === 'thinking_delta')
-        return delta.thinking ? 'reasoning' : undefined;
-      return delta.type === 'signature_delta' ? 'reasoning' : undefined;
-    },
     finish(request) {
       if (!stopped) return undefined;
       const content = Array.from(blocks.values(), block => {

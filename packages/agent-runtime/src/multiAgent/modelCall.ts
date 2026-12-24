@@ -51,9 +51,10 @@ type LanguageModelTextEvent = Extract<
   { readonly type: 'text_delta' | 'text_snapshot' }
 >;
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
-  readonly watchLookupAnswer?: true;
-  /** A report reply under the same progress limits. */
-  readonly watchReport?: true;
+  /** The answer after a completed record lookup, see `LanguageModelExecutionOptions`. */
+  readonly lookupAnswer?: true;
+  /** A report reply, see `reportObserver`. */
+  readonly report?: true;
   readonly requiresEvidenceFromStream?: (raw: string, wire: LanguageModelRequest) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
@@ -85,11 +86,7 @@ async function collectStream(
     },
     onTextEvent?.projectOwnedTransport,
     analysisContextWindow,
-    onTextEvent?.watchLookupAnswer
-      ? 'lookup_answer'
-      : onTextEvent?.watchReport
-        ? 'report'
-        : undefined,
+    onTextEvent?.lookupAnswer,
     () => {
       textObserved = true;
     },
