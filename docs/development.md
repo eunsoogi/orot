@@ -290,6 +290,15 @@ CI의 CocoaPods 의존성 준비, `OrotTests` 제품, Production 앱, OAuth 패�
 
 GitHub가 제공하는 임시 macOS 러너에서는 checkout 직후, 도구 설치·의존성 복원·빌드·Simulator 준비 전에 독립 단계 `Disable and verify Spotlight`의 공통 bootstrap이 한 번 실행되어 Data 볼륨의 Spotlight 색인을 해제하고 실제 상태를 확인합니다. 명령은 실제 종료와 별도 상태 확인을 기다리고 결과를 `spotlight.log`에 남깁니다. 취소는 권한 경계 안의 supervisor가 소유한 하위 프로세스 그룹만 종료하고 회수합니다. 해제를 확인하지 못하면 해당 작업은 실패합니다. 모든 workflow·재사용 workflow·로컬 composite·matrix 경로는 정책 검사로 확인합니다. 개발용 Mac과 자체 호스팅 러너에서는 이 명령을 실행하지 않으며, Simulator 내부 서비스나 색인 파일을 삭제하지 않습니다.
 
+같은 bootstrap이 작업 시작 시각을 기록하고, iOS 테스트 제품 빌드 작업의 컴파일과 패키징은 `scripts/ci/run-ios-stage.mjs`로 실행합니다. 작업의 20분 제한은 그대로이며 각 단계의 마감은 `scripts/ci/ios-job-stages.mjs`에 정의합니다.
+
+- 끝나지 않는 컴파일은 checkout 시작 후 1,160초, 패키징은 1,185초에 멈춥니다. 멈춘 단계는 종료 코드와 관계없이 124로 실패합니다.
+- 시간 초과와 취소는 통과로 처리하지 않습니다. 취소 신호가 명령까지 전달되도록 workflow에서는 `exec`로 실행합니다.
+- 도구 설정과 플랫폼 의존성 준비는 시간만 기록하며 자체 마감은 없습니다.
+- 단계별 시작·종료와 중단을 시작한 시각은 `stages.jsonl`에 바로 기록합니다. `stage-times.json`과 실행 요약은 checkout, 설정, 플랫폼 의존성, 컴파일, 패키징, 제품 업로드 시간을 보여 줍니다.
+- 빌드가 실패해도 로그, 단계별 시간, 자원 기록을 artifact로 올립니다. Xcode가 빌드 기록(`*.xcactivitylog`)을 남겼으면 함께 보존합니다.
+- 시험 작업의 명령과 제한은 바꾸지 않습니다. 시험 단계의 마감과 기록은 [#4579](https://github.com/eunsoogi/orot/issues/4579)에서 다룹니다.
+
 로컬 Core 검증은 저장소 루트에서 다음 순서로 실행합니다. 기존 제품이나 소유권 파일과 겹치지 않는 경로를 사용하세요.
 
 ```sh
