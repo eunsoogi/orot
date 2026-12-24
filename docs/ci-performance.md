@@ -51,6 +51,33 @@ Among 50 consecutive `main` commits up to `8cd541b8b`, 4 of the 49 adjacent pair
 
 The dropped compile jobs had used 81 Mac minutes across the 12 that were assigned a runner, with a queue median of 19.7 minutes and p90 of 33.5. The times after the change are not measured yet. A commit that no longer selects a compile should finish close to the 14.4 minute median above. That is an estimate, because those commits also differ in other ways, and it does not cover the shorter queue that the remaining jobs may see. Compare at least 40 later pull request commits before claiming a speedup.
 
+### Same-pull-request reuse of identical compile inputs (#4469)
+
+The selector compares a whole pull request with its base, so a pull request that once touched a native file selected a compile on every later push. The rules for accepting or waiting for an earlier compile are in [code-quality.md](code-quality.md).
+
+Before, measured on merged trees for the 88 pull request commits of the sample above, with the input definition of #4467:
+
+| Commits that need a compile | Commits |
+| --- | ---: |
+| Could accept an earlier finished compile of the same pull request | 3 |
+| Had an earlier commit with identical inputs whose compile was cancelled by the push or had not finished | 10 |
+| Must compile: first commit, changed native input, change through `main`, or no usable earlier compile | 32 |
+| Total | 45 |
+
+Each of the 45 requested its own Mac. At most 13 of them would not need one, 3 by accepting a finished compile and up to 10 by taking over an unfinished one. That is an upper bound, because a compile that fails or gets no Mac is not accepted. The required-check time before is the 36.1 minute median and 119.8 minute p90 for commits that selected a compile, in the table above.
+
+After, hosted runs of pull request #4493 on 2026-12-23. Time to the check runs from the creation of the run to the end of `iOS app compile`.
+
+| Push | Hosted run | Compile inputs | Mac requests | Time to the check | Result |
+| --- | --- | --- | ---: | ---: | --- |
+| `2a71a5a0a` | [51331581834](https://github.com/eunsoogi/orot/actions/runs/51331581834) | First compile | 1 | 30m30s | Passed after 16m37s of waiting for a Mac |
+| `eaa4b221a` | [51332000835](https://github.com/eunsoogi/orot/actions/runs/51332000835) | Identical to a waiting compile | 0 | 28m39s | Took over the compile above and passed 27s after it finished |
+| `5f06906f3` | [51337613291](https://github.com/eunsoogi/orot/actions/runs/51337613291) | Changed | 1 | n/a | Cancelled 23s after the next push; its check failed |
+| `021f33998` | [51337711606](https://github.com/eunsoogi/orot/actions/runs/51337711606) | Changed | 1 | 14m33s | Compiled, waiting 7m30s for a Mac |
+| `cc21edc3f` | [51340712347](https://github.com/eunsoogi/orot/actions/runs/51340712347) | Identical to the finished compile above | 0 | 23s | Accepted commit `021f33998`, run 51337711606, attempt 1 |
+
+A takeover saves the second Mac request and the compile that the push would have cancelled, but its check still takes as long as the compile it waits for. It occupies one Linux runner meanwhile. These runs prove the behaviour, not a typical saving. Compare at least 40 later pull request commits before claiming a speedup.
+
 ### Dependency compilation cache comparison (#4277)
 
 Repeated hosted runs on pinned `xcode-27` (`Xcode 27.2`, build `27B52`, `iphoneos` SDK `24B8118`, `arm64`) compared clean builds, Xcode compilation caching (`COMPILATION_CACHE_ENABLE_CACHING=YES` with isolated `COMPILATION_CACHE_CAS_PATH`), and narrowly pruned dependency build products (`dep-products`, excluding `OrotMobile.build`, `Orot.app`, `Index.noindex`, `Logs`, and `ModuleCache.noindex`) on the same representative app-only Swift edit (`apps/mobile/ios/OrotMobile/MealPhotoDayPreview.swift`) with unchanged dependencies.
