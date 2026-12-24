@@ -1,4 +1,5 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
+import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
 import type { EvidenceChunk } from '@orot/rag';
 import type { RagConversationRunOptions } from '../service';
 import { t } from '../../i18n';
@@ -11,6 +12,23 @@ export const answer = {
   unknowns: 'Synthetic missing information.',
   nextSteps: 'Synthetic question for a clinician.',
 };
+type ReportRequest = Pick<LanguageModelRequest, 'messages' | 'responseFormat'>;
+/** The current report wire names its own source field in the request. */
+export const asksForReportSources = (request: ReportRequest) =>
+  JSON.stringify([request.messages, request.responseFormat]).includes(
+    'supportingEvidenceIds',
+  );
+/** Put the selected source where the exact request asks for it: inside the
+ * value on the current wire, in the envelope on a recorded older one. */
+export function sourcedReportResponse(
+  request: ReportRequest,
+  value: JsonObject,
+  source: string,
+): JsonObject {
+  return asksForReportSources(request)
+    ? { type: 'result', value: { ...value, supportingEvidenceIds: [source] } }
+    : { type: 'result', value, citations: [source] };
+}
 /** Typed limited report from the synthetic mounted measurement. It reports
  * a known observation and does not name a disease without evidence. */
 export const limitedConsultedAnswer = {

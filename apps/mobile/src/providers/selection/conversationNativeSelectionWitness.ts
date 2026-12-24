@@ -10,9 +10,6 @@ import { apiOptionOwner } from '../apiKey/apiKeySelectionOptions';
 import { isConversationResponsesOptionCurrent } from '../openAiResponses/openAiResponsesCatalogPolicy';
 import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 
-/** `template` also admits the routing call; `save` admits only save tools. */
-export type SelectionWitnessPurpose = 'template' | 'save';
-
 const usesApiKey = (id: string) =>
   id === OPENAI_RESPONSES_PROVIDER_ID ||
   apiKeyProviderDescriptor(id) !== undefined;
@@ -27,8 +24,10 @@ export function selectedApiKeyCurrent(option: ProviderSelectionOption) {
 }
 
 /** Only the native resolution paths with observed credentials can hold a page
- * across tab return. PCC gets only the foreground template witness; its
- * availability is still resolved afresh, and it cannot adopt a warm retry. */
+ * across tab return. Every other selectable model gets only the foreground
+ * template witness: it is still resolved afresh and cannot adopt a warm retry.
+ * This witness follows the saved choice, not an API key; its holder must also
+ * check `selectedApiKeyCurrent` for the option it resolved. */
 export function captureNativeConversationSelectionWitness(
   options?: SelectedAiResolverOptions,
 ) {
@@ -37,14 +36,14 @@ export function captureNativeConversationSelectionWitness(
     { capture: () => providerSelectionStore.liveWitness() },
     chatGPTCredentialMutation,
   );
-  return (id: string, purpose?: SelectionWitnessPurpose) => {
+  return (id: string, purpose?: 'template') => {
     if (
       (id === APPLE_PROVIDER_ID && !options?.loadAppleOption) ||
       (purpose === 'template' &&
         id === APPLE_PCC_PROVIDER_ID &&
         !options?.loadPccOption) ||
       (requiresPlanAccount(id) && !options?.chatGPTServices) ||
-      (purpose === 'save' && usesApiKey(id) && !options?.loadApiKeyOptions)
+      (purpose === 'template' && usesApiKey(id) && !options?.loadApiKeyOptions)
     )
       return selection(id);
     return null;

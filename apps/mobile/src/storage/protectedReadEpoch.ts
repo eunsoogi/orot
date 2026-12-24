@@ -45,6 +45,7 @@ export {
   hasPendingWorkoutMetadata,
   independentReadMutation,
   protectedDatabaseOwnerIdentity,
+  settledRecordMutation,
 } from './protectedReadLease';
 function settleTrace<T>(span: DatabaseTraceSpan, work: Promise<T>) {
   return work.then(
@@ -70,6 +71,7 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     ownerIdentity: {},
     active: 0,
     mutation: 0,
+    recordMutation: 0,
     workoutMutation: 0,
     pendingWorkoutMetadata: 0,
     pending: 0,
@@ -92,7 +94,12 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
     metadataOnly = false,
     owner?: GuardedTransactionScope,
     possibleAggregateReceipt = false,
+    searchIndexOnly = false,
   ): R => {
+    const advance = () => {
+      epoch.mutation++;
+      if (!searchIndexOnly) epoch.recordMutation++;
+    };
     // Direct execute shares the native connection with tx.execute. Either can
     // make an admitted callback dirty, and op-sqlite commits after it returns.
     if (metadataOnly) epoch.pendingWorkoutMetadata++;
@@ -105,13 +112,13 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
       }
       epoch.workoutMutation++;
     }
-    epoch.mutation++;
+    advance();
     epoch.pending++;
     const finish = () => {
       if (metadataOnly) epoch.pendingWorkoutMetadata--;
       else epoch.workoutMutation++;
       epoch.pending--;
-      epoch.mutation++;
+      advance();
       notifySettlement();
     };
     try {

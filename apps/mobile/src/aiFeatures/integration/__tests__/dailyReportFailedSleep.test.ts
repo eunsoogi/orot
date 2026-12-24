@@ -1,3 +1,4 @@
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { createRecordRepository } from '@orot/storage';
@@ -68,7 +69,7 @@ describe.each(['generated', 'stored'] as const)('%s sleep failure', surface => {
           return {
             ok: true,
             value: {
-              text: JSON.stringify({
+              text: encodeDailyGraphResult({
                 indexes: [index],
                 analysis:
                   surface === 'generated'

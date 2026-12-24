@@ -74,35 +74,17 @@ test('preserves an unexpected row that already uses a reserved fixture ID', asyn
   }
 });
 
-test('keeps the new source fixture opt-in and preserves the disease probe', () => {
-  const diseaseDependencies = {} as AiFeatureServiceDependencies;
+test('keeps the source fixture opt-in and passes its synthetic selection on', () => {
+  const selectedAi = {} as NonNullable<
+    AiFeatureServiceDependencies['selectedAi']
+  >;
+  expect(selectAiFeatureProbeDependencies({}, selectedAi)).toBeUndefined();
   expect(
     selectAiFeatureProbeDependencies(
-      { OROT_DISEASE_HYPOTHESES_VISUAL_STATE: 'synthetic' },
-      diseaseDependencies,
-    ),
-  ).toBe(diseaseDependencies);
-  expect(
-    selectAiFeatureProbeDependencies({}, diseaseDependencies),
-  ).toBeUndefined();
-
-  const sourceDependencies = selectAiFeatureProbeDependencies(
-    { OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE: 'synthetic' },
-    diseaseDependencies,
-  );
-  expect(sourceDependencies).toBeDefined();
-  expect(sourceDependencies).not.toBe(diseaseDependencies);
-  const sourceProviderDependencies = {
-    selectedAi: {} as NonNullable<AiFeatureServiceDependencies['selectedAi']>,
-  };
-  const sourceOnlyDependencies = selectAiFeatureProbeDependencies(
-    { OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE: 'synthetic' },
-    undefined,
-    sourceProviderDependencies,
-  );
-  expect(sourceOnlyDependencies?.selectedAi).toBe(
-    sourceProviderDependencies.selectedAi,
-  );
+      { OROT_EVIDENCE_SOURCE_DUO_VISUAL_STATE: 'synthetic' },
+      selectedAi,
+    )?.selectedAi,
+  ).toBe(selectedAi);
 });
 
 test('source runner preserves the real local evidence registry alias', async () => {
@@ -150,25 +132,19 @@ test('source runner preserves the real local evidence registry alias', async () 
     },
   });
   const runner =
-    createEvidenceSourceDuoServiceDependencies(undefined).diseaseRunner;
+    createEvidenceSourceDuoServiceDependencies(undefined).ragRunner;
   expect(runner).toBeDefined();
-
-  const outcome = await runner!(
-    {
-      execution: { operationRunId: 'evidence-source-duo-test-run' },
+  const admitted = jest.fn();
+  const outcome = await runner!({
+    workflow: {
+      execution: { operationRunId: 'conversation-source-test' },
       tools: [tool],
-    } as never,
-    undefined as never,
-    undefined,
-    undefined as never,
-    undefined,
-  );
-
-  expect(outcome.status).toBe('workflow');
-  if (outcome.status !== 'workflow' || outcome.result.status !== 'result') {
-    throw new Error('The synthetic source runner did not return a citation.');
-  }
-  const citation = outcome.result.citations[0];
+    },
+    onValidatedEvidence: admitted,
+  } as never);
+  if (outcome.status !== 'answer')
+    throw new Error('The synthetic source runner did not return an answer.');
+  const citation = outcome.citations[0];
   if (!citation)
     throw new Error('The synthetic source runner returned no citation.');
   expect(citation).toMatchObject({
@@ -199,20 +175,5 @@ test('source runner preserves the real local evidence registry alias', async () 
   expect(source.document.records.map(record => record.record.id)).toContain(
     evidenceSourceDuoFixtureRecords.excerpt.id,
   );
-  const conversationRunner =
-    createEvidenceSourceDuoServiceDependencies(undefined).ragRunner;
-  expect(conversationRunner).toBeDefined();
-  const admitted = jest.fn();
-  const conversation = await conversationRunner!({
-    workflow: {
-      execution: { operationRunId: 'conversation-source-test' },
-      tools: [tool],
-    },
-    onValidatedEvidence: admitted,
-  } as never);
-  expect(conversation).toMatchObject({
-    status: 'answer',
-    citations: [citation],
-  });
   expect(admitted).toHaveBeenCalledWith([citation]);
 });

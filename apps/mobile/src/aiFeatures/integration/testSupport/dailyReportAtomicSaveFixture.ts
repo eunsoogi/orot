@@ -7,6 +7,7 @@ import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthC
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import * as recovery from '../dailyReportRecoveryBridge';
+import * as diagnostics from '../dailyReportDataDiagnostics';
 import {
   atomicReportService,
   edited,
@@ -21,38 +22,15 @@ import {
   reportProvider,
   reportRequest,
 } from './dailyReportFailureStageFixtures';
+import type { DailyReportAtomicSaveScenario } from './dailyReportAtomicSaveScenarios';
+
 export const previous = 'previous-run';
 export const candidate = 'synthetic-run';
 export const competing = 'competing-run';
-type Scenario =
-  | 'equivalent'
-  | 'unavailable first proof'
-  | 'unavailable proof with deletion'
-  | 'included edit'
-  | 'unrelated deletion'
-  | 'repeated drift'
-  | 'repeated drift calendar'
-  | 'new included during reproof'
-  | 'competing head'
-  | 'stop'
-  | 'read error'
-  | 'remote equivalent'
-  | `remote revoke during ${'local proof' | 'atomic save'}`
-  | 'remote'
-  | 'refused'
-  | 'unchanged calendar'
-  | 'calendar drift'
-  | 'head during reproof'
-  | 'edit during reproof'
-  | 'delete during reproof'
-  | 'second save error'
-  | 'selection during reproof'
-  | 'selection during save'
-  | 'no selection witness'
-  | 'selection after commit'
-  | 'stop after commit';
 /** Inject only between genuine SQLite checkpoints; no personal/provider data or writes outside memory. */
-export async function runAtomicSaveRace(scenario: Scenario) {
+export async function runAtomicSaveRace(
+  scenario: DailyReportAtomicSaveScenario,
+) {
   const connection = openSqliteTestDatabase(':memory:');
   const controller = new AbortController();
   const native = scenario.includes('calendar') ? calendarFixture() : undefined;
@@ -79,6 +57,7 @@ export async function runAtomicSaveRace(scenario: Scenario) {
         return actual(...stageArgs);
       };
     });
+  let restorePublication = () => {};
   try {
     await prepareReportDatabase(connection.database);
     const repository = createRecordRepository(connection.database);
@@ -99,7 +78,7 @@ export async function runAtomicSaveRace(scenario: Scenario) {
     if (hasPrior) {
       const seed = await atomicReportService(
         connection.database,
-        reportProvider(),
+        reportProvider('{"type":"result","value":{"indexes":[0]}}'),
         previous,
         false,
         async () => 'authorized',
@@ -202,15 +181,16 @@ export async function runAtomicSaveRace(scenario: Scenario) {
         if (scenario === 'stop after commit') controller.abort();
       },
     });
-    const model = reportProvider();
-    const generate = model.generate.bind(model);
-    const dispatched = jest
-      .spyOn(model, 'generate')
-      .mockImplementation(async (...args) => {
-        const response = await generate(...args);
+    const model = reportProvider('{"type":"result","value":{"indexes":[0]}}');
+    const dispatched = jest.spyOn(model, 'generate');
+    const post = diagnostics.postProviderProof;
+    const markPublicationProof = jest
+      .spyOn(diagnostics, 'postProviderProof')
+      .mockImplementation((signal, work) => {
         interleaving.returned();
-        return response;
+        return post(signal, work);
       });
+    restorePublication = () => markPublicationProof.mockRestore();
     const outcome = await atomicReportService(
       interleaving.database,
       model,
@@ -243,6 +223,7 @@ export async function runAtomicSaveRace(scenario: Scenario) {
       pendingStages,
     };
   } finally {
+    restorePublication();
     restore.mockRestore();
     connection.close();
   }

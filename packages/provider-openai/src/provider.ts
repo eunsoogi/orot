@@ -113,6 +113,7 @@ export function createChatGPTPlanProvider(
           execution?.midTurnSteering,
           execution?.onResponseStarted,
           execution?.onProgress,
+          execution?.onTransportDispatch,
         ),
         linked.signal,
         linked.release,

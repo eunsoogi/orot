@@ -120,6 +120,7 @@ export type RagConversationObserver = Pick<
   /** Runtime-only admission captured from the current Pattern Finder route, never restored from chat history. */
   readonly healthPatternComposerTurn?: import('./healthPatternComposerTurn').HealthPatternComposerTurn;
   readonly templateProposalOwner?: import('./conversationTemplateOwner').ConversationTemplateOwner;
+  readonly preparedTemplateOpening?: import('./conversationTemplateOwner').PreparedTemplateOpening;
   /** A model-only routing stage already used this send's optional opening budget. */
   readonly suppressContextualOpening?: true;
   /** Local-only storage permission; available only to the live request owner. */
