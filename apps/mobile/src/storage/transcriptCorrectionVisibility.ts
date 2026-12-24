@@ -1,6 +1,7 @@
 import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
+import { notifyRecentSourceSaved } from './recentSourceEvents';
 
 type Listener = () => void;
 const corrections = new WeakMap<object, Map<string, Set<Listener>>>();
@@ -73,6 +74,12 @@ export function bindTranscriptCorrectionVisibility(
     ...records,
     transcripts: {
       ...transcripts,
+      async append(segments) {
+        const appended = await transcripts.append(segments);
+        // A finished transcript is new readable content of its recording.
+        notifyRecentSourceSaved();
+        return appended;
+      },
       async correct(segmentId, text, correctedAt) {
         const corrected = await transcripts.correct(
           segmentId,

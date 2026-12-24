@@ -13,18 +13,12 @@ import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
+  shownToday,
   startOverviewDailyPresentation,
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
 
 type Regeneration = Parameters<typeof startConversationReportTurn>[6];
-function shownToday(shown: State, key: string) {
-  return (
-    shown.status === 'saved' &&
-    shown.value.context.identity.key === key &&
-    shown.presentationOwner?.() !== false
-  );
-}
 export function useOverviewDailyReportArtifact(
   input: OverviewDailyReportOwner,
 ) {
@@ -174,6 +168,9 @@ export function useOverviewDailyReportArtifact(
     );
   const start = (regenerate?: Regeneration) => {
     if (!canCreate || creating.current || !canAct()) return;
+    // Past midnight the card can still show the day before, and the records of
+    // the new day are unchecked. The press moves the card on instead.
+    if (todayIdentity()?.key !== todayKey) return refresh();
     const operation = startConversationReportTurn(
       store,
       canAct,
@@ -232,7 +229,7 @@ export function useOverviewDailyReportArtifact(
       onCreate={start}
       openDetail={input.openDetail}
       dailyReportSources={dailyReportSources}
-      hasEligibleLocalRecords={localRecords}
+      localRecords={localRecords}
       onOpenSource={onOpenSource}
       canAct={canAct}
       invalidate={invalidate}

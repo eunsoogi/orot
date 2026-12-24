@@ -1,67 +1,75 @@
 import { useEffect, useReducer, useState } from 'react';
+import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
 import { todayIdentity } from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { subscribeExplicitHealthDataRefresh } from '../../healthkit/explicitHealthDataRefresh';
-import { subscribeRecentSourceSaved } from '../../storage/recentSourceEvents';
+import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
 import type { OverviewDailyReportState } from './readOverviewDailyReport';
+import { subscribeDailyRecordChanges } from './subscribeDailyRecordChanges';
 
 type Check = AiFeatureServices['overviewDailyEligibility'];
 
 /** Check only an exact empty saved-head with a live protected owner. Ordinary
- * app/tab activation does not request a check for an already checked day. */
+ * app/tab activation does not request a check for an already checked day; it
+ * only resumes one that leaving the app or a lock interrupted. */
 export function useOverviewDailyEligibility(
   read: OverviewDailyReportState,
   check?: Check,
 ) {
-  const [revision, invalidate] = useReducer((value: number) => value + 1, 0);
+  const [, showNewDay] = useReducer((value: number) => value + 1, 0);
   const [result, setResult] = useState<{
     day: string;
     owner: () => boolean;
-    revision: number;
-    hasRecords: boolean | undefined;
+    records: DailyRecordPresence | undefined;
   }>();
   const owner = read.status === 'empty' ? read.presentationOwner : undefined;
   const day = owner ? todayIdentity()?.key : undefined;
   useEffect(() => {
-    if (!check || !day || !owner) return;
-    const sourceSaved = subscribeRecentSourceSaved(invalidate);
-    const healthChanged = subscribeExplicitHealthDataRefresh(invalidate);
-    return () => {
-      sourceSaved();
-      healthChanged();
-    };
-  }, [day, owner, check]);
-
-  useEffect(() => {
     const identity = day ? todayIdentity() : null;
     if (!check || !day || !owner?.() || !identity || identity.key !== day)
       return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    Promise.resolve()
-      .then(() =>
-        !signal.aborted && owner() ? check(identity, signal) : undefined,
-      )
-      .then(
-        value => {
-          if (!signal.aborted && owner()) {
-            setResult({
-              day,
-              owner,
-              revision,
-              hasRecords: value,
-            });
-          }
+    let stop: (() => void) | undefined;
+    let running = false;
+    let stale = false;
+    let known: DailyRecordPresence | undefined;
+    const look = () => {
+      running = true;
+      stale = false;
+      stop = pendingPresentationRead(
+        async signal => {
+          const records = await check(identity, signal);
+          if (!signal.aborted) settle(records);
         },
-        () => undefined,
+        () => settle(undefined),
       );
-    return () => controller.abort();
-  }, [day, owner, check, revision]);
+    };
+    const settle = (records: DailyRecordPresence | undefined) => {
+      running = false;
+      if (!owner()) return;
+      // A write during the check can only have added to a day with records.
+      // Any other answer is asked again, and the shown one stays until then.
+      if (stale && records !== 'today') return look();
+      known = records;
+      setResult({ day, owner, records });
+    };
+    const changed = () => {
+      // The new day is another card state, which starts its own check.
+      if (todayIdentity()?.key !== day) showNewDay();
+      else if (running) stale = true;
+      else look();
+    };
+    const added = () => {
+      // An import commits many pages; none of them can undo a day with records.
+      if (known !== 'today' || todayIdentity()?.key !== day) changed();
+    };
+    const unsubscribe = subscribeDailyRecordChanges(added, changed);
+    look();
+    return () => {
+      unsubscribe();
+      stop?.();
+    };
+  }, [day, owner, check]);
 
-  return owner?.() &&
-    result?.owner === owner &&
-    result.day === day &&
-    result.revision === revision
-    ? result.hasRecords
+  return owner?.() && result?.owner === owner && result.day === day
+    ? result.records
     : undefined;
 }

@@ -13,6 +13,15 @@ export type OverviewDailyReportState = (
     }
 ) & { readonly presentationOwner?: () => boolean };
 
+/** Whether the card already shows the saved report of the day `key`. */
+export function shownToday(shown: OverviewDailyReportState, key: string) {
+  return (
+    shown.status === 'saved' &&
+    shown.value.context.identity.key === key &&
+    shown.presentationOwner?.() !== false
+  );
+}
+
 /** The saved report as committed. With `resolve`, a caller that hands the
  * report to the model also confirms its source graph and current revision;
  * At a Glance passes none and runs no check. */

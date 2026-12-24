@@ -1,5 +1,4 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { useContext } from 'react';
 import { View } from 'react-native';
 import {
   dailyReportOverviewTakeaway,
@@ -16,9 +15,12 @@ import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import { ConversationReportText } from '../../ragConversation/ConversationReportText';
 import { ReportActionButton } from '../../layout/ReportActionButton';
-import { DailySummaryEligibilityContext } from './DailySummaryEligibilityContext';
-import { dailyOverviewStatusMessage } from './overviewDailyStatusMessage';
-import { OverviewHealthConnectionAction } from './OverviewHealthConnectionAction';
+import { useDailyHealthConnection } from './DailySummaryEligibilityContext';
+import type { DailyRecordPresence } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
+import {
+  dailyMissingRecordsMessage,
+  dailyOverviewStatusMessage,
+} from './overviewDailyStatusMessage';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
@@ -46,7 +48,7 @@ export function OverviewRetainedDailyWidget({
   onCreate,
   openDetail,
   dailyReportSources,
-  hasEligibleLocalRecords,
+  localRecords,
   onOpenSource,
   canAct,
   invalidate,
@@ -59,15 +61,13 @@ export function OverviewRetainedDailyWidget({
   onCreate: (regenerate?: DailyReportRegeneration) => void;
   openDetail?: OpenDailyReportDetail;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
-  hasEligibleLocalRecords?: boolean;
+  localRecords?: DailyRecordPresence;
   onOpenSource?: (source: EvidenceReference) => void;
   canAct: RetainedRouteActionAuthority;
   invalidate: () => void;
   onRetry?: () => void;
 }) {
   const cardStyle = useOverviewDailyCardStyle();
-  const eligibility = useContext(DailySummaryEligibilityContext);
-  const headingHealthSettings = useContext(OverviewHealthConnectionAction);
   const saved = read.status === 'saved' ? read.value : undefined;
   const revision = saved
     ? JSON.stringify([saved.context.identity.key, saved.runId, saved.revision])
@@ -90,14 +90,10 @@ export function OverviewRetainedDailyWidget({
   const report = saved ? dailyReportPresentation(saved) : undefined;
   const takeaway =
     saved && report && dailyReportOverviewTakeaway(saved, report);
-  const noRecords =
-    read.status === 'empty' &&
-    (hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords) === false;
-  // Keep a local recovery route unless the health heading offers this exact action.
-  const openHealthSettings =
-    noRecords && headingHealthSettings !== eligibility.onOpenHealthData
-      ? eligibility.onOpenHealthData
-      : undefined;
+  const missing = dailyMissingRecordsMessage(read, localRecords);
+  const openHealthSettings = useDailyHealthConnection(
+    missing === 'dailyReport.overview.noRecords',
+  );
   useOverviewArtifactReceipt(
     intent,
     read.status === 'saved' ? 'settled' : read.status,
@@ -155,8 +151,8 @@ export function OverviewRetainedDailyWidget({
                 : 'dailyReport.overview.analyze',
             )}
             busy={busy}
-            disabled={disabled || noRecords || read.status === 'loading'}
-            blocked={noRecords ? undefined : blocked}
+            disabled={disabled || !!missing || read.status === 'loading'}
+            blocked={missing ? undefined : blocked}
             onPress={() => onCreate()}
           />
         )}
@@ -186,12 +182,12 @@ export function OverviewRetainedDailyWidget({
               appearance="dailyOverview"
             />
           ) : null
-        ) : noRecords ? (
+        ) : missing ? (
           <AppText
             style={overviewArtifactStyles.caption}
             testID={`${testID}-status`}
           >
-            {t('dailyReport.overview.noRecords')}
+            {t(missing)}
           </AppText>
         ) : (
           <OverviewArtifactStatus

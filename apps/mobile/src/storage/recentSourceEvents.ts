@@ -7,7 +7,7 @@ export function subscribeRecentSourceSaved(listener: () => void) {
   };
 }
 
-/** Signal only successful persisted imports/audio links, without exposing source identities. */
+/** Signal only successful persisted imports/audio links/transcripts, without exposing source identities. */
 export function notifyRecentSourceSaved() {
   for (const listener of listeners) {
     try {
