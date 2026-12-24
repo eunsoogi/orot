@@ -146,6 +146,7 @@ import Foundation
             }
             try Task.checkCancellation()
             var finalText: String?
+            let countBefore = AppleFoundationModelsCodec.outputTokens(session)
             do {
                 if let snapshot {
                     if let schema {
@@ -178,10 +179,9 @@ import Foundation
             }
             guard let finalText else { throw AppleNativeToolGeneration.failure("Native generation ended without a response.") }
             AppleNativeToolTrace.record("sdk_generation_completed", generation: generation, bytes: finalText.utf8.count)
-            if schema != nil {
-                return try AppleFoundationModelsCodec.normalize(finalText, ["mode": "structured"], requestId: generation.requestId)
-            }
-            return ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+            let reply = try schema == nil ? ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+                : AppleFoundationModelsCodec.normalize(finalText, ["mode": "structured"], requestId: generation.requestId)
+            return AppleFoundationModelsCodec.counted(reply, from: countBefore, to: AppleFoundationModelsCodec.outputTokens(session))
         }
     }
 #endif

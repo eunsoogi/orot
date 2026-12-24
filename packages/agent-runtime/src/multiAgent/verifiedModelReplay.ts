@@ -1,5 +1,6 @@
 import type { LanguageModelResponse } from '@orot/model-runtime';
 import type { ModelCallOutcome } from './modelCall';
+import { restoreCutReply } from './replyOutputLimit';
 import { decodeTaskResponse } from './taskResponseDecoding';
 
 type VerifiedModelDecision =
@@ -23,7 +24,8 @@ export function requiredEvidenceDecision() {
  * A terminal response is retained separately after validation, never replayed here. */
 export function restoreVerifiedModelDecision(raw: string): ModelCallOutcome | undefined {
   try {
-    const { verifiedModelDecision } = JSON.parse(raw);
+    const { verifiedModelDecision, cutReply } = JSON.parse(raw);
+    if (cutReply) return restoreCutReply(cutReply);
     if (verifiedModelDecision === 'require_evidence') return requiredEvidenceDecision();
     // An unreadable prefix completed normally. Reconstruct that same retry
     // without persisting a discarded response or re-running its generation.
@@ -57,6 +59,7 @@ export async function isRepairableCitationEnvelope(response: LanguageModelRespon
 export function restoreJournaledModelOutcome(raw: string): ModelCallOutcome | undefined {
   try {
     const value = JSON.parse(raw);
+    if (value?.cutReply) return restoreCutReply(value.cutReply);
     if (
       value?.status === 'response' &&
       typeof value.response?.text === 'string' &&

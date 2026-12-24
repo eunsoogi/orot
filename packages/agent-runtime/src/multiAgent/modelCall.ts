@@ -55,6 +55,10 @@ export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
   readonly lookupAnswer?: true;
   /** A report reply, see `reportObserver`. */
   readonly report?: true;
+  /** A reply with an output limit, see `reportObserver`. */
+  readonly limited?: true;
+  /** The same request is sent again, so its text starts over. */
+  restart?: () => void;
   readonly requiresEvidenceFromStream?: (raw: string, wire: LanguageModelRequest) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };

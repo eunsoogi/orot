@@ -6,7 +6,10 @@ import {
 import { runRagConversationTurn } from '../service';
 import type { RagConversationRunOptions } from '../service';
 
-jest.mock('@orot/agent-runtime', () => ({ runMultiAgentWorkflow: jest.fn() }));
+jest.mock('@orot/agent-runtime', () => ({
+  ...jest.requireActual('@orot/agent-runtime'),
+  runMultiAgentWorkflow: jest.fn(),
+}));
 jest.mock('../../providers/diagnostics', () => ({
   ...jest.requireActual('../../providers/diagnostics'),
   providerDiagnostic: jest.fn(),

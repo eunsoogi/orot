@@ -130,8 +130,9 @@ import Foundation
             }
             // Construct the real SDK schema even in tests; malformed guided requests must not bypass codec validation.
             let schema = try raw.map { try GenerationSchema(root: AppleFoundationModelsCodec.schema($0), dependencies: []) }
-            let text: String
+            let text: String, count: Int?
             #if OROT_TESTS && targetEnvironment(simulator)
+                count = nil
                 if let admission {
                     text = try await respondProtected(admission) {
                         try await AppleFoundationModelsMock.shared.respond(request)
@@ -152,11 +153,11 @@ import Foundation
                 } else {
                     text = try await session.respond(to: prompt, options: options).content
                 }
+                count = AppleFoundationModelsCodec.outputTokens(session)
             #endif
-            if schema != nil {
-                return try AppleFoundationModelsCodec.normalize(text, request, requestId: requestId)
-            }
-            return ["text": text, "toolCalls": [], "finishReason": "complete"]
+            let reply = try schema == nil ? ["text": text, "toolCalls": [], "finishReason": "complete"]
+                : AppleFoundationModelsCodec.normalize(text, request, requestId: requestId)
+            return AppleFoundationModelsCodec.counted(reply, from: 0, to: count)
         }
 
         /// Prepare the session first, then consume the one-shot native permit
@@ -200,9 +201,9 @@ import Foundation
                 throw appleFoundationModelsFailure("INVALID_REQUEST", "Guided streaming needs a schema.", nil)
             }
             let schema = try raw.map { try GenerationSchema(root: AppleFoundationModelsCodec.schema($0), dependencies: []) }
-            let finalText: String?
+            let finalText: String?, count: Int?
             #if OROT_TESTS && targetEnvironment(simulator)
-                finalText = try await AppleFoundationModelsMock.shared.stream(request, snapshot: snapshot)
+                (finalText, count) = try await (AppleFoundationModelsMock.shared.stream(request, snapshot: snapshot), nil)
             #else
                 try await AppleNativeToolTrace.requireAnalysisFit(request, prompt: prompt, instructions: instructions, schema: schema)
                 let session = try session(request, instructions: instructions)
@@ -225,15 +226,14 @@ import Foundation
                         }
                     }
                 }
-                finalText = latest
+                (finalText, count) = (latest, AppleFoundationModelsCodec.outputTokens(session))
             #endif
             guard let finalText else {
                 throw appleFoundationModelsFailure("GENERATION_FAILED", "Apple Foundation Models ended its stream without a final response.", nil)
             }
-            if schema != nil {
-                return try AppleFoundationModelsCodec.normalize(finalText, request, requestId: requestId)
-            }
-            return ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+            let reply = try schema == nil ? ["text": finalText, "toolCalls": [], "finishReason": "complete"]
+                : AppleFoundationModelsCodec.normalize(finalText, request, requestId: requestId)
+            return AppleFoundationModelsCodec.counted(reply, from: 0, to: count)
         }
 
         private static func usesNativeTools(_ request: [String: Any]) -> Bool {

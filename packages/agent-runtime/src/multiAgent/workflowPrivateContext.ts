@@ -102,6 +102,7 @@ export async function preparePrivateOperationContext<TResult>(
       messages: toNativeMessages(context.nativeToolMessages ?? []),
       pendingCallId: context.pendingNativeToolCallId,
       ...(context.nativeArgumentCorrectionUsed && { nativeArgumentCorrectionUsed: true }),
+      ...(context.extraReplyRequestUsed && { extraReplyRequestUsed: true }),
       researchInput: context.researchInput,
       lastCheckedNativeObservation: context.lastCheckedNativeObservation,
       ...(context.checkedNativeObservations?.size && {
@@ -132,6 +133,7 @@ export async function preparePrivateOperationContext<TResult>(
     if (
       (decoded.nativeArgumentCorrectionUsed !== undefined &&
         decoded.nativeArgumentCorrectionUsed !== true) ||
+      (decoded.extraReplyRequestUsed !== undefined && decoded.extraReplyRequestUsed !== true) ||
       canonicalJson(decoded.binding) !== canonicalJson(binding) ||
       canonicalJson(saved.evidenceReferences) !== canonicalJson(state.evidenceReferences)
     )
@@ -184,6 +186,7 @@ export async function preparePrivateOperationContext<TResult>(
       context.researchInput = input;
     }
     if (decoded.nativeArgumentCorrectionUsed) context.nativeArgumentCorrectionUsed = true;
+    if (decoded.extraReplyRequestUsed) context.extraReplyRequestUsed = true;
     // Restore only the validated private evidence observation. Public checkpoints
     // must not contain the provider's pending or settled callback result.
     context.checkedNativeObservations = progress.seen;

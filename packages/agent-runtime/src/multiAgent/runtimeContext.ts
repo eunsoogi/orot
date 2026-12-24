@@ -79,6 +79,10 @@ export interface RuntimeContext<TResult> {
   nativeArgumentCorrectionReads?: number;
   /** A scope-locked lookup cannot consume a queued change to the user's task. */
   readonly correctingNativeRead?: true;
+  /** One answer gets at most one extra request, for a cut reply or a correction. */
+  extraReplyRequestUsed?: boolean;
+  /** Set only while the request of a cut reply is sent again. */
+  repeatingReply?: true;
   outcome?: PrivateOutcome<TResult>;
   terminalPublicationGrant?: import('./modelAuthorization').ModelAuthorizationGrant;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */

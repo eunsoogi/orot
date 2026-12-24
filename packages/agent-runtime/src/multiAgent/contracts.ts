@@ -151,6 +151,9 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
   /** Marks the answer after a completed local lookup for the adapter. */
   readonly lookupAnswer?: true;
+  /** The most output tokens one reply may produce, see `replyOutputLimit`. With it, an
+   * answer that was cut is asked once more. Omitted means no limit and no extra request. */
+  readonly replyOutputLimit?: number;
   readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;
   readonly onModelStage?: import('./modelStageDiagnostics').ModelStageObserver;
   /** Optional own-field presence only; never exposes decoded text or values. */

@@ -9,6 +9,7 @@ import {
   type ExternalProvider,
   type ExternalReply,
 } from './externalProviderAdapters';
+import { hiddenBlankReply } from './hiddenBlankReply';
 import { pendingAppleCalls } from './pendingAppleCalls';
 import { staySilent, type SilentPoint } from './silentReply';
 
@@ -26,13 +27,15 @@ export async function createReportModel(
   route: ReportRoute,
   reply: ExternalReply,
   silent?: SilentPoint,
+  /** The Apple SDK counts output tokens from version 27.0 only. */
+  countsTokens = true,
 ) {
   const remote = route !== 'on-device';
   return {
     /** Native tool calls that nothing has answered or ended. */
     pendingCalls: () => 0,
     ...(isAppleRoute(route)
-      ? appleModel(route, reply, silent)
+      ? appleModel(route, reply, silent, countsTokens)
       : await createExternalProvider(route, reply, silent)),
     remote,
     /** Approvals asked for `requests` requests: the device model needs none. */
@@ -44,14 +47,20 @@ export type ReportModel = Awaited<ReturnType<typeof createReportModel>>;
 function appleModel(
   route: AppleReportRoute,
   reply: ExternalReply,
-  silent?: SilentPoint,
+  silent: SilentPoint | undefined,
+  countsTokens: boolean,
 ) {
   const bodies: string[] = [];
   const answer = (request: LanguageModelRequest) => {
     const body = JSON.stringify(request);
     const next = reply(body, bodies.push(body) - 1);
     return typeof next === 'string'
-      ? { text: next, toolCalls: [], finishReason: 'complete' as const }
+      ? {
+          text: next,
+          toolCalls: [],
+          finishReason: 'complete' as const,
+          ...hiddenBlankReply(next, request.maxOutputTokens, countsTokens),
+        }
       : { text: '', toolCalls: [next], finishReason: 'tool_calls' as const };
   };
   const calls = pendingAppleCalls(route === 'private-cloud-compute');
@@ -59,9 +68,10 @@ function appleModel(
   const provider = new AppleFoundationModelsProvider(
     {
       getAvailability: async () => ({ status: 'available' }),
-      async generate(request, requestId) {
-        const call = calls.begin(request, requestId);
+      async generate(request, requestId, _window, session) {
+        const call = calls.begin(request, requestId, session === 'repeat');
         const response = answer(request);
+        if (response.error) throw response.error;
         if (silent) await call.wait(staySilent(silent, silent));
         call.end(response);
         return response;
@@ -69,9 +79,16 @@ function appleModel(
       async *stream(
         request,
         requestId,
+        _window,
+        session,
       ): AsyncGenerator<AppleNativeStreamPacket> {
-        const call = calls.begin(request, requestId);
+        const call = calls.begin(request, requestId, session === 'repeat');
         const response = answer(request);
+        if (response.error) {
+          yield { type: 'snapshot', text: response.text };
+          yield { type: 'error', ...response.error };
+          return;
+        }
         await call.wait(staySilent(silent, 'first'));
         if (silent === 'middle' && response.text) {
           const middle = Math.ceil(response.text.length / 2);
