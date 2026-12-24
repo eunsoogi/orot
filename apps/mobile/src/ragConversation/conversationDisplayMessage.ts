@@ -5,7 +5,12 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 export interface DisplayMessage extends RagConversationMessage {
   /** Display-only origin marker; never a provider-history or persistence permission. */
   readonly savedHistoryDisplayOnly?: true;
-  readonly previousDisplayOnly?: true;
+  /** Read from an earlier stored conversation. It can only be read. */
+  readonly earlierConversation?: import('./joinedHistoryDisplay').StoredConversationLease;
+  /** Interrupted in that conversation at a point where it can continue. */
+  readonly earlierRequest?: import('./earlierContinuation').EarlierRequest;
+  /** A place in the timeline that holds no message. */
+  readonly timelineMark?: import('./joinedHistoryDisplay').TimelineMark;
   /** Live plain final reply eligible for the Overview overlay. Never persisted. */
   readonly overviewPlainFinal?: true;
   /** Cold affordance only. No candidates, citations or save authority cross this path. */
