@@ -111,7 +111,8 @@ export const reviewedScreenObservers = {
   'src/diet/DietMenuAnalysisRoute.tsx': 'lock phase',
   'src/diet/dietSelectedMealDeletion.ts': 'lock',
   'src/diet/dietUndoStorage.ts': 'lock',
-  'src/diet/useDayLifecycle.ts': 'phase',
+  // Hold started photo work while unreadable or away; never touch what is displayed.
+  'src/diet/useDietJobAccess.ts': 'lock phase',
   'src/diet/useDietSelectedMealDeletion.ts': 'phase',
   'src/diet/useMealPhotoExport.ts': 'phase',
   // Gate new file reads and day handoffs. Keep committed meals, photos and tab state.
@@ -120,6 +121,8 @@ export const reviewedScreenObservers = {
   'src/diet/useDietDay.ts': 'pending',
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.
   'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
+  // Repeats a photo store that a lock broke, after the unlock; it has no display.
+  'ios/OrotMobile/MealPhotoLockWait.swift': 'lock lock scene',
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
   'src/diet/useRecentDietDays.ts': 'memory',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',

@@ -135,11 +135,13 @@ test('the page dispatch rechecks the original selection after a successful async
 });
 
 test.each([
-  ['unsupported', 'unavailable'],
-  ['plan-no-owner', 'unavailable'],
+  // An unknown saved pair cannot be used; the resolver is not needed for that.
+  ['unsupported', 'model-unavailable', 0],
+  // A usable model without its native page owner is not a model problem.
+  ['plan-no-owner', 'unavailable', 1],
 ] as const)(
   'long review rejects %s before remote execution',
-  async (lane, expectedStatus) => {
+  async (lane, expectedStatus, resolved) => {
     const { controller, calls } = await harness(9, lane);
     const authorize = jest.fn(async () => 'authorized' as const);
     const resolve = jest.mocked(resolveSelectedAiProvider);
@@ -147,7 +149,7 @@ test.each([
     try {
       await controller.start({ authorize });
       expect(controller.state.status).toBe(expectedStatus);
-      expect(resolve).not.toHaveBeenCalled();
+      expect(resolve).toHaveBeenCalledTimes(resolved);
       expect(authorize).not.toHaveBeenCalled();
       expect(calls()).toBe(0);
     } finally {

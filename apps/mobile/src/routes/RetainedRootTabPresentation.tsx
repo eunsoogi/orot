@@ -1,12 +1,26 @@
 import type { AppRootTab } from '../navigation/rootTabs';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { NavigationRouteActions } from '../navigation/navigationRouteContracts';
+import type {
+  NavigationRouteActions,
+  RetainedRouteActionAuthority,
+} from '../navigation/navigationRouteContracts';
 import { AppState, StyleSheet, View } from 'react-native';
 
 /** Root intent can retire actions before React commits the replacement tab. */
-export const RootTabPresentationAction = createContext<(() => boolean) | null>(
-  null,
-);
+export const RootTabPresentationAction =
+  createContext<RetainedRouteActionAuthority | null>(null);
+
+/** Work that one press started may outlast the render that admitted it. An
+ * inactive or locked phase retires that render's handlers, not the visit, so
+ * the work continues on the latest authority while its own visit still lasts.
+ * A root that cannot name the visit keeps the captured authority. */
+export function rootVisitActionCurrent(
+  started: RetainedRouteActionAuthority,
+  latest: RetainedRouteActionAuthority | null,
+) {
+  if (!started.presentationCurrent) return started();
+  return started.presentationCurrent() && latest?.() === true;
+}
 
 const RootTabPresentationVisible = createContext(true);
 
@@ -69,7 +83,7 @@ export function RetainedRootTabPresentation({
   children,
 }: {
   readonly visible: boolean;
-  readonly isActionCurrent?: () => boolean;
+  readonly isActionCurrent?: RetainedRouteActionAuthority;
   readonly children: ReactNode;
 }) {
   return (
