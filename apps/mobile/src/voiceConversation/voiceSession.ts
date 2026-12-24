@@ -124,7 +124,8 @@ export function createVoiceSession(
   };
 }
 
-/** Continuation grants never authorize a new capture or resume from the background. */
+/** Continuation grants never authorize a new capture or a resume by the app from the background.
+ * There, only the person's press on the system call screen lifts a mute, and native handles it. */
 export function resumeVoice(session: { resume(): void } | null) {
   if (AppState.currentState === 'active') session?.resume();
 }

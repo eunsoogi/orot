@@ -7,6 +7,10 @@ protocol VoiceSystemCallPort: AnyObject {
     func start(owner: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
                ended: @escaping () -> Void, muted: @escaping () -> Void) throws
     func end(owner: UUID)
+    /// Show the app's own mute on the system call screen.
+    func setMuted(_ muted: Bool, owner: UUID)
+    /// Ask the call when the person lifts its mute on the system call screen. False refuses it.
+    func onRelease(owner: UUID, _ release: @escaping () -> Bool)
 }
 
 /// Ownership is independent of OS callback timing and survives delayed caller cleanup.
@@ -92,14 +96,16 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
         return audioStarting ? .backgroundAudioStartingStopped : .backgroundContinued
     }
 
-    private var provider: CXProvider
-    private let controller = CXCallController()
-    private var uuid: UUID?
-    private var lease = VoiceSystemCallLease()
+    // Module-internal state is shared only with the mute extension.
+    private(set) var provider: CXProvider
+    let controller = CXCallController()
+    private(set) var uuid: UUID?
+    private(set) var mute = VoiceSystemCallMute()
+    private(set) var lease = VoiceSystemCallLease()
     private var prepare: (() throws -> Void)?
     private var activated: (() -> Void)?
     private var ended: (() -> Void)?
-    private var muted: (() -> Void)?
+    private(set) var muted: (() -> Void)?
     private var timeout: Timer?
 
     private static func makeProvider() -> CXProvider {
@@ -128,7 +134,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
         provider.setDelegate(self, queue: .main)
         let id = UUID()
         uuid = id; self.prepare = prepare; self.activated = activated
-        self.ended = ended; self.muted = muted
+        self.ended = ended; self.muted = muted; mute = VoiceSystemCallMute()
         Self.report(.pending)
         let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: "Orot"))
         action.isVideo = false
@@ -214,14 +220,6 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
         finish(notify: true); action.fulfill()
     }
 
-    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-        guard provider === self.provider, action.callUUID == uuid, action.isMuted else { action.fail(); return }
-        // Resuming requires foreground consent/selection revalidation, never an OS unmute shortcut.
-        let callback = muted
-        Self.report(.muted)
-        finish(notify: false); callback?(); action.fulfill()
-    }
-
     func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
         guard provider === self.provider else { return }
         action.fail(); finish(notify: true)
@@ -238,7 +236,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
         if let owner = lease.owner {
             _ = lease.release(owner)
         }
-        uuid = nil; prepare = nil; activated = nil; ended = nil; muted = nil
+        uuid = nil; prepare = nil; activated = nil; ended = nil; muted = nil; mute.end()
         timeout?.invalidate(); timeout = nil
         provider.reportCall(with: id, endedAt: Date(), reason: .remoteEnded)
         provider.invalidate()
