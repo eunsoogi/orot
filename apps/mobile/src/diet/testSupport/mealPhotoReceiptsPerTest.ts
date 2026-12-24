@@ -1,3 +1,4 @@
+import { fireEvent, screen } from '@testing-library/react-native';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { inferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
 import { memoryReceipts } from './mealMenuRecognitionTestSupport';
@@ -20,3 +21,10 @@ beforeEach(() => {
 afterEach(() => {
   for (const undo of restore) undo();
 });
+
+/** Presses the button that agrees to the meal photo consent on screen. */
+export async function allowMealPhotos() {
+  await fireEvent.press(
+    await screen.findByTestId('inference-disclosure-allow'),
+  );
+}
