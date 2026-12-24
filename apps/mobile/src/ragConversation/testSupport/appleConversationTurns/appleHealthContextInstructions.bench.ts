@@ -14,6 +14,7 @@ import {
   healthContextOnlyBenchmarkRunner,
   type HealthInstructionWitness,
 } from './appleTurnHealthInstructions';
+import { healthInstructionDiagnostics } from './appleTurnHealthInstructionDiagnostics';
 import { createAppleTurnNativeModule } from './appleTurnNativeModule';
 import { spawnAppleTurnHost } from './appleTurnTransport';
 import { machineLoad, shiftedClock } from './appleTurnBenchSupport';
@@ -102,6 +103,7 @@ test('counts the first actual health-context-only answer through the real SDK', 
   const samples: {
     round: number;
     witness: HealthInstructionWitness;
+    diagnostic: ReturnType<typeof healthInstructionDiagnostics>;
     loadBefore: ReturnType<typeof machineLoad>;
     loadAfter: ReturnType<typeof machineLoad>;
   }[] = [];
@@ -135,11 +137,13 @@ test('counts the first actual health-context-only answer through the real SDK', 
           generations,
         });
         let verified: import('./appleTurnTransport').HostGeneration | undefined;
+        let countAttempted = false;
         if (
           selected.status === 'selected' &&
           outcome.status === 'answer' &&
           outcome.validatedAnswerKind
         ) {
+          countAttempted = true;
           try {
             const counts = await checkAppleTurnCounts(
               native,
@@ -160,6 +164,12 @@ test('counts the first actual health-context-only answer through the real SDK', 
             { bridge, generations },
             verified,
             outcome,
+          ),
+          diagnostic: healthInstructionDiagnostics(
+            { bridge, generations },
+            selected,
+            countAttempted,
+            verified,
           ),
           loadBefore,
           loadAfter: machineLoad(),

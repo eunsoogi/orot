@@ -5,6 +5,7 @@ import {
   firstHealthAnswerInstructions,
   healthContextOnlyBenchmarkRunner,
 } from '../testSupport/appleConversationTurns/appleTurnHealthInstructions';
+import { healthInstructionDiagnostics } from '../testSupport/appleConversationTurns/appleTurnHealthInstructionDiagnostics';
 import { APPLE_TURN_SCENARIOS } from '../testSupport/appleConversationTurns/appleTurnScenarios';
 import {
   createAppleTurnNativeModule,
@@ -157,6 +158,65 @@ test('the stock accepted health lookup graph measures its first actual serialize
         status: 'measured',
         stage: 'answer',
         answerKind: 'grounded',
+      });
+      // Synthetic transport proves mapping only, never an actual SDK count.
+      const terminal = bridge.find(r => r.stage === 'answer_after_lookup')!;
+      const final = generations.find(
+        g => g.bridgeRequestId === terminal.requestId,
+      )!;
+      const diagnostic = healthInstructionDiagnostics(
+        { bridge, generations },
+        selected,
+        true,
+        selected.generation,
+      );
+      expect(diagnostic).toMatchObject({
+        selection: {
+          status: 'selected',
+          firstRequestOrdinal: bridge.indexOf(first) + 1,
+          firstGenerationIndex: selected.generation.index,
+          terminalRequestOrdinal: bridge.indexOf(terminal) + 1,
+          terminalGenerationIndex: final.index,
+        },
+        nativeCountVerification: 'verified_first_generation',
+        generations: expect.arrayContaining([
+          expect.objectContaining({
+            index: final.index,
+            requestOrdinals: [bridge.indexOf(terminal) + 1],
+            sdkInstructions: final.nativeTokens.instructions,
+          }),
+        ]),
+      });
+      expect(
+        healthInstructionDiagnostics(
+          { bridge, generations },
+          selected,
+          false,
+          undefined,
+        ).nativeCountVerification,
+      ).toBe('not_attempted');
+      const ambiguous = {
+        bridge,
+        generations: [
+          ...generations,
+          { ...final, index: final.index + 1, bridgeRequestId: 'foreign' },
+        ],
+      };
+      const rejected = findFirstHealthAnswerGeneration(ambiguous);
+      expect(
+        healthInstructionDiagnostics(ambiguous, rejected, false, undefined),
+      ).toMatchObject({
+        selection: {
+          status: 'unmeasured',
+          reason: 'ambiguous_generation',
+        },
+        nativeCountVerification: 'not_attempted',
+        generations: expect.arrayContaining([
+          expect.objectContaining({
+            index: final.index + 1,
+            requestOrdinals: [],
+          }),
+        ]),
       });
       expect(native.rejected()).toEqual([]);
     });
