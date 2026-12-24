@@ -13,10 +13,6 @@ import {
 import { ragConversationTask } from '../task';
 import type { RagConversationRunOptions } from '../service';
 
-const { appendFileSync } = require('node:fs');
-const sizeLog: string | undefined =
-  require('node:process').env.REQUEST_SIZE_LOG;
-
 const onDeviceWindow = 8192;
 const systemText = (request: LanguageModelRequest) =>
   request.messages
@@ -45,23 +41,19 @@ const withoutGuidance = (request: LanguageModelRequest) =>
     ),
   }) as LanguageModelRequest;
 
-describe.each(Object.entries(textRequests))('%s', (name, offered) => {
+describe.each(Object.entries(textRequests))('%s', (_name, offered) => {
   test.each([
     ['on the device', { ...offered, remote: false }],
     ['behind a remote route', { ...offered, remote: true }],
-  ])('carries the guidance once %s and still fits', async (route, request) => {
+  ])('carries the guidance once %s', async (_route, request) => {
     if (request.remote && request.observer.photoInput) return;
     const { firstRequest } = await prepareTextOffer(request);
     expect(systemText(firstRequest).split(savingGuidance)).toHaveLength(2);
     const before = await size(withoutGuidance(firstRequest));
     const after = await size(firstRequest);
-    if (sizeLog)
-      appendFileSync(
-        sizeLog,
-        JSON.stringify({ name, route, before, after }) + '\n',
-      );
     expect(before).toBeLessThan(after);
-    if (before <= onDeviceWindow)
+    // Only the on-device model has this window.
+    if (!request.remote && before <= onDeviceWindow)
       expect(after).toBeLessThanOrEqual(onDeviceWindow);
   });
 });

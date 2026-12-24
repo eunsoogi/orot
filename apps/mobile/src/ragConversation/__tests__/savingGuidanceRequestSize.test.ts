@@ -1,6 +1,5 @@
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import type { AppleNativeRequest } from '../../providers/apple/schema';
-import { nativeLikeTokens } from '../../providers/apple/testSupport/nativeLikeTokenCounter';
 import { savingGuidance } from '../savingGuidanceTask';
 import { createAppleTurnNativeModule } from '../testSupport/appleConversationTurns/appleTurnNativeModule';
 import { APPLE_TURN_SCENARIOS } from '../testSupport/appleConversationTurns/appleTurnScenarios';
@@ -16,11 +15,6 @@ jest.mock('../../providers/apple/serializeRequest', () => {
 });
 jest.setTimeout(120_000);
 
-const { appendFileSync } = require('node:fs');
-const sizeLog: string | undefined =
-  require('node:process').env.REQUEST_SIZE_LOG;
-const onDeviceWindow = 8192;
-
 /** Synthetic tokens of the parts that the on-device session receives. */
 function size({
   instructions,
@@ -29,6 +23,9 @@ function size({
   nativeTools,
   nativeResponseSchema,
 }: AppleNativeRequest) {
+  // It imports the app bridge, so load it after the native module is installed.
+  const { nativeLikeTokens } =
+    require('../../providers/apple/testSupport/nativeLikeTokenCounter') as typeof import('../../providers/apple/testSupport/nativeLikeTokenCounter');
   return [
     // The session sends a tool inventory once, as its tools.
     nativeToolInstructions ?? instructions,
@@ -44,7 +41,7 @@ const withoutGuidance = (request: AppleNativeRequest): AppleNativeRequest =>
       .join(''),
   );
 
-test('every on-device request that fitted the window still fits it with the guidance', async () => {
+test('the guidance costs every on-device request no more than one short sentence pair', async () => {
   const { transport, payloads } = scriptedTransport();
   const native = createAppleTurnNativeModule(transport);
   const restore = installNativeModule(
@@ -61,7 +58,8 @@ test('every on-device request that fitted the window still fits it with the guid
       const services = await appleTurnServices(database);
       for (const scenario of APPLE_TURN_SCENARIOS) {
         payloads.splice(0);
-        await runAppleTurn(services, scenario, 1);
+        const { status } = await runAppleTurn(services, scenario, 1);
+        expect(status).toBe('answer');
         const guided = payloads.filter(payload =>
           payload.instructions.includes(savingGuidance),
         );
@@ -69,14 +67,9 @@ test('every on-device request that fitted the window still fits it with the guid
         for (const payload of guided) {
           const before = size(withoutGuidance(payload));
           const after = size(payload);
-          if (sizeLog)
-            appendFileSync(
-              sizeLog,
-              JSON.stringify({ scenario: scenario.id, before, after }) + '\n',
-            );
           expect(after).toBeGreaterThan(before);
-          if (before <= onDeviceWindow)
-            expect(after).toBeLessThanOrEqual(onDeviceWindow);
+          // About one percent of the 8,192-token window.
+          expect(after - before).toBeLessThanOrEqual(85);
         }
       }
     });

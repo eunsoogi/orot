@@ -3,9 +3,11 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 
-/** The notes saved from conversation, by primary key order. ';' follows ':'. */
+/** The notes saved from conversation, by primary key order. The upper bound
+ * ends in the character after ':', as char(59), because the protected read
+ * epoch takes a statement with a literal ';' for a write. */
 export const localNoteRange = (row: string) =>
-  `${row}.id >= '${localConversationMemoryIdPrefix}' AND ${row}.id < '${localConversationMemoryIdPrefix.slice(0, -1)};'`;
+  `${row}.id >= '${localConversationMemoryIdPrefix}' AND ${row}.id < '${localConversationMemoryIdPrefix.slice(0, -1)}' || char(59)`;
 
 const required = [
   'conversation_artifact_sessions',
@@ -29,7 +31,8 @@ export async function listNotesWithoutConversation(
   // Without this schema no conversation was ever stored or deleted here.
   if (tables.rows[0]?.present !== required.length) return [];
   const { rows } = await sql.execute(
-    `WITH RECURSIVE open_session(id) AS (
+    // A leading SELECT keeps this a read for the protected read epoch.
+    `SELECT id FROM (WITH RECURSIVE open_session(id) AS (
        SELECT s.id FROM conversation_artifact_sessions s
        JOIN conversation_artifact_generation g
          ON g.singleton = 1 AND g.generation = s.generation
@@ -46,7 +49,7 @@ export async function listNotesWithoutConversation(
      )
      SELECT e.id FROM manual_history_entries e
      WHERE ${localNoteRange('e')} AND e.id NOT IN (SELECT id FROM sourced)
-     ORDER BY e.id`,
+     ORDER BY e.id)`,
   );
   return rows.map(row => String(row.id));
 }

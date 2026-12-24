@@ -1,5 +1,7 @@
 import '../../../test-support/mocks/memoryDatabase';
+import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { createHealthPatternToolSource } from '../../aiFeatures/integration/healthPatternSharedTools';
 import { createRagConversationService } from '../../aiFeatures/integration/ragConversationService';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import * as secureDatabase from '../../storage/secureDatabase';
@@ -9,8 +11,8 @@ import {
   type ReportRoute,
 } from '../../aiFeatures/integration/testSupport/reportRoutes';
 import { appDataReads } from '../../conversationTools/appDataReads';
-import { connectResponsesAccount } from '../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
+import { savingGuidance } from '../savingGuidanceTask';
 import { runRagConversationTurn } from '../service';
 import {
   savedConversationNotes,
@@ -97,6 +99,7 @@ describe.each(reportRoutes)('%s', route => {
       const { bodies, result } = await turn(route);
       expect(result.status).toBe('answer');
       expect(bodies).toHaveLength(2);
+      expect(bodies.map(body => inBody(body, savingGuidance))).toEqual([1, 1]);
       // Nothing about a note is sent before the model asks for it.
       expect(notes.map(note => inBody(bodies[0]!, note))).toEqual([0, 0, 0, 0]);
       expect(notes.map(note => bodies[1]!.includes(note))).toEqual([
@@ -155,4 +158,29 @@ describe.each(reportRoutes)('%s', route => {
       [confirmed, '수국 프로젝트는 다음 달에 시작해요.'].sort(),
     );
   });
+});
+
+test('Health Pattern Finder finds the same notes with its memory tool', async () => {
+  await store.index();
+  const { data } = localData([]);
+  const { tools } = await createHealthPatternToolSource(
+    async () => ({ ...data, ...store.memoryPorts() }) as never,
+  )({
+    selected: {
+      provider: { id: 'synthetic', capabilities: { toolCalling: true } },
+      remoteProcessing: true,
+    },
+    registry: new LocalEvidenceReferenceRegistry(),
+  });
+  const read = tools.find(tool => tool.id === appDataReads.memory)!;
+  const found = await read.search(
+    {
+      query: '내 습관과 계획',
+      allowedScope: { sourceKinds: [read.sourceKind] },
+      resultLimit: 6,
+    } as never,
+    { signal: new AbortController().signal } as never,
+  );
+  const text = JSON.stringify(found);
+  for (const note of notes) expect(text.split(note)).toHaveLength(2);
 });

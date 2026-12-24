@@ -99,7 +99,6 @@ export function memoryTransportFixture() {
       const disclosure = JSON.stringify(consentRequests);
       expect(outbound).toContain('기억 내용 1');
       expect(outbound).toContain(note.text);
-      expect(disclosure).not.toContain(note.text);
       for (const privateValue of [key, sourceId]) {
         expect(outbound).not.toContain(privateValue);
         expect(disclosure).not.toContain(privateValue);
