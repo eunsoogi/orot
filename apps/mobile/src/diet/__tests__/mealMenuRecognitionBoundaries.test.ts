@@ -5,6 +5,7 @@ const { readdirSync, readFileSync } = require('node:fs') as {
 const path = require('node:path') as {
   resolve(...parts: string[]): string;
   join(...parts: string[]): string;
+  basename(file: string): string;
 };
 declare const __dirname: string;
 
@@ -53,6 +54,31 @@ test('meal lookup code never branches on a provider name', () => {
       provider: false,
     });
   }
+});
+
+test('nothing between the search button and the model ends a request by the clock', () => {
+  const timers = [
+    ...readdirSync(dietDirectory)
+      .filter(name =>
+        /^(mealMenu|dietMenu|DietMenu|useDietMenu).*\.tsx?$/.test(name),
+      )
+      .map(name => path.join(dietDirectory, name)),
+    ...[
+      'aiFeatures/integration/conversationModelPhotoInput.ts',
+      'aiFeatures/integration/photoModelSend.ts',
+      'providers/apiKey/apiKeyHttp.ts',
+      'providers/apiKey/nativeApiHttpStream.ts',
+      'providers/apple/imageInput.ts',
+    ].map(name => path.join(dietDirectory, '..', name)),
+  ].flatMap(file =>
+    [
+      ...code(readFileSync(file, 'utf8')).matchAll(
+        /\bset(?:Timeout|Interval)\(|AbortSignal\.(?:timeout|any)\(/g,
+      ),
+    ].map(() => path.basename(file)),
+  );
+  // The one timer left bounds the lookup of earlier meals on the device, after the answer.
+  expect(timers).toEqual(['mealMenuRecognitionResult.ts']);
 });
 
 export {};
