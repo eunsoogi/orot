@@ -92,7 +92,9 @@ export async function invokePreparedEvidenceSearch<TResult>(
     description: tool.description,
     sourceKind: tool.sourceKind,
     execution: tool.execution,
-    inputSchema: tool.inputSchema,
+    // The selection/restore path already applied parseInput to this exact owner.
+    // Validate its normalized shape at the private invocation boundary as well.
+    inputSchema: tool.normalizedInputSchema ?? tool.inputSchema,
     additionalModelCalls: tool.additionalModelCalls,
     // Preserve the domain receiver even when a service implements methods on its prototype.
     parseInput: (value) => tool.parseInput(value),

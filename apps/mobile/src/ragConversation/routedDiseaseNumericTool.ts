@@ -3,7 +3,7 @@ import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { appDataReads } from '../conversationTools/appDataReads';
 import {
   healthNumericObjectToolSchema,
-  healthNumericToolSchema,
+  isCompactHealthNumericSchema,
 } from '../healthEvidence/healthContext/numericRequest';
 import {
   usesFixedOverviewRead,
@@ -34,19 +34,7 @@ export function routedDiseaseNumericTools(
       !('numeric' in properties)
     )
       return tool;
-    const numeric = properties.numeric;
-    const compact = healthNumericToolSchema();
-    if (
-      !numeric ||
-      typeof numeric !== 'object' ||
-      Array.isArray(numeric) ||
-      !('type' in numeric) ||
-      !('description' in numeric) ||
-      numeric.type !== compact.type ||
-      numeric.description !== compact.description ||
-      Object.keys(numeric).length !== 2
-    )
-      return tool;
+    if (!isCompactHealthNumericSchema(properties.numeric)) return tool;
     if (usesFixedOverviewRead(version)) {
       const excluded = usesRelativeOverview(version)
         ? ['numeric', 'window']

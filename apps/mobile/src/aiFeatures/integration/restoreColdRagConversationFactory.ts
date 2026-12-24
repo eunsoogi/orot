@@ -3,7 +3,7 @@ import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
 import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
-import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
+import { bindScopedConversationTask } from '../../ragConversation/scopedConversationTask';
 import {
   coldSelectedModelIdentity as modelIdentity,
   createColdPromptDialogueGuard,
@@ -163,7 +163,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
       ? { initialSearch: original.initialSearch }
       : {}),
     task: requestsRoutedPossibilityReport({ context: original.context })
-      ? bindPossibilityClinicalRelevance(task, reference =>
+      ? bindScopedConversationTask(task, reference =>
           registry.resolve(reference),
         )
       : task,

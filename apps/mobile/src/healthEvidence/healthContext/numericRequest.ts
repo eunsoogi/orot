@@ -111,6 +111,18 @@ export const healthNumericToolSchema = () => ({
     'Use computed facts. diff:beforeStart,beforeEnd,afterStart,afterEnd (YYYY-MM-DD, ends exclusive); count:concept,unit,gt|gte|lt|lte,value (sleep_asleep,min). Join with ;. Single-day value: request that day.',
 });
 
+/** Recognize the canonical compact declaration, not a similarly named field. */
+export function isCompactHealthNumericSchema(value: unknown) {
+  const schema = object(value);
+  const compact = healthNumericToolSchema();
+  return (
+    !!schema &&
+    schema.type === compact.type &&
+    schema.description === compact.description &&
+    Object.keys(schema).length === 2
+  );
+}
+
 /** The existing strict object grammar for local Apple Visit. This is not a new computed read. */
 export function healthNumericObjectToolSchema() {
   const dateRange = {

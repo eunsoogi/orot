@@ -64,9 +64,8 @@ export interface RagConversationRunOptions {
   readonly selectedFileEvidence?: readonly EvidenceItem[];
   readonly targetVisitEvidence?: EvidenceItem;
   readonly dailyReportEvidence?: readonly EvidenceItem[];
-  /** Photo evidence and its explicit payload consent must arrive together. */
+  /** Photo evidence needs its own payload consent; dated earlier-photo observations support only routed reports and are never citable. */
   readonly photoEvidence?: readonly EvidenceItem[];
-  /** Dated observations of earlier Conversation photos for a routed report; never citable. */
   readonly conversationPhotoContext?: readonly string[];
   readonly previousMessages: readonly RagConversationMessage[];
   /** Locally revalidated prior turns; assistant text is dialogue context, not medical evidence. */
@@ -76,9 +75,7 @@ export interface RagConversationRunOptions {
   }[];
   readonly priorDialogueSummary?: string;
   readonly priorDialogueOmitted?: boolean;
-  /** The prior dialogue was admitted by the route's own history budget (the
-   * conversation context workflow). Serializers must not trim it again, so
-   * the model receives what the omission notice describes. */
+  /** Never re-trim route-budgeted dialogue; the omission notice must describe what the model receives. */
   readonly priorDialogueBudgeted?: boolean;
   readonly loadCurrentEvidence: (
     question: string,
@@ -161,7 +158,10 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = bindCurrentConversationTask(options);
+    const conversationTask = bindCurrentConversationTask(
+      options,
+      initialEvidence,
+    );
     const recovery =
       stagedVersion === routedStagedNarrowVersion
         ? options.documentRangeRecovery

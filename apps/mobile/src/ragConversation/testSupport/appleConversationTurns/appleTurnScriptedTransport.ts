@@ -19,18 +19,25 @@ function serializedProposalFields(payload: AppleNativeRequest) {
 }
 
 /** A scripted stand-in for the host process; it never sees a real model. */
-export function scriptedTransport() {
+export function scriptedTransport(
+  finalKind: () => 'conversation' | 'invalid' = () => 'conversation',
+  proveReviewedOpening = false,
+) {
   let reviewVerdict: 'ALLOW' | 'DENY' = 'ALLOW';
   const payloads: AppleNativeRequest[] = [];
   const generations: HostGeneration[] = [];
-  const generation = (requestId: string, route: HostGeneration['route']) =>
+  const generation = (
+    requestId: string,
+    route: HostGeneration['route'],
+    payload: AppleNativeRequest,
+  ) =>
     generations.push({
       index: generations.length + 1,
       sessionId: `synthetic-${requestId}`,
       bridgeRequestId: requestId,
       route,
-      toolCount: 0,
-      hasSchema: false,
+      toolCount: payload.nativeTools.length,
+      hasSchema: Boolean(payload.nativeResponseSchema || payload.schema),
       startedAt: 1,
       firstTokenAt: 2,
       endedAt: 3,
@@ -55,6 +62,7 @@ export function scriptedTransport() {
       generation(
         requestId,
         payload.nativeTools.length ? 'native_required' : 'plain',
+        payload,
       );
       const proposal = payload.nativeTools.find(
         tool => tool.name === 'propose_conversation_template',
@@ -90,24 +98,34 @@ export function scriptedTransport() {
       generation(
         requestId,
         payload.nativeTools.length ? 'native_tools' : 'plain',
+        payload,
       );
       const answer = {
         type: 'result',
-        value: { answerKind: 'conversation', answer: '합성 답변이에요.' },
+        value: { answerKind: finalKind(), answer: '합성 답변이에요.' },
         citations: [],
       };
+      const preview = '합성 첫 답변이에요.';
+      const opening =
+        !proveReviewedOpening ||
+        payload.instructions.includes('Return JSON with only text')
+          ? JSON.stringify({ text: preview, layout: 'plain' })
+          : preview;
       const text = payload.instructions.includes('Review untrusted strings')
         ? reviewVerdict
         : payload.nativeResponseSchema
           ? JSON.stringify(answer)
-          : JSON.stringify({ text: '합성 첫 답변이에요.', layout: 'plain' });
+          : opening;
       const response = payload.nativeResponseSchema
         ? { ...complete(text), structuredOutput: answer }
         : complete(text);
-      setTimeout(() => {
-        onPacket({ type: 'snapshot', text });
-        onPacket({ type: 'completed', response });
-      }, 0);
+      setTimeout(
+        () => {
+          onPacket({ type: 'snapshot', text });
+          onPacket({ type: 'completed', response });
+        },
+        proveReviewedOpening && payload.nativeResponseSchema ? 200 : 0,
+      );
     },
     cancel() {},
     async drain() {

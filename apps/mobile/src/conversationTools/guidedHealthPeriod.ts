@@ -3,6 +3,14 @@ import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { healthContextToolDescription } from './healthContextToolDefinition';
 import { healthArgumentCorrection } from './healthArgumentCorrection';
 import { appDataReads } from './appDataReads';
+import {
+  healthNumericObjectToolSchema,
+  isCompactHealthNumericSchema,
+} from '../healthEvidence/healthContext/numericRequest';
+import {
+  healthNumericOperationSchema,
+  normalizeHealthNumericOperation,
+} from '../healthEvidence/healthContext/numericOperation';
 
 export function periodChoice(
   mode: string,
@@ -68,11 +76,16 @@ function periodFields(tool: EvidenceSearchTool) {
     window.type !== 'object'
   )
     return;
-  return { window, other };
+  return { window, other, properties };
 }
 
 export function supportsGuidedPeriod(tool: EvidenceSearchTool) {
   return periodFields(tool) !== undefined;
+}
+
+/** The numeric operation is offered only on an admitted canonical reader. */
+export function supportsGuidedNumericOperation(tool: EvidenceSearchTool) {
+  return isCompactHealthNumericSchema(periodFields(tool)?.other.numeric);
 }
 
 /** All text adapters see the same choices. Only their wire conversion
@@ -80,12 +93,33 @@ export function supportsGuidedPeriod(tool: EvidenceSearchTool) {
 export function guidedConversationPeriod(
   tool: EvidenceSearchTool,
   legacy = false,
+  numericOperation = false,
 ): EvidenceSearchTool {
   const fields = periodFields(tool);
   if (!fields) return tool;
   const { window, other } = fields;
+  const typedNumeric =
+    numericOperation && isCompactHealthNumericSchema(other.numeric);
+  const unpackInput = (value: unknown) => {
+    const flat = unpack(value);
+    if (!typedNumeric || !record(flat) || !Object.hasOwn(flat, 'numeric'))
+      return flat;
+    return { ...flat, numeric: normalizeHealthNumericOperation(flat.numeric) };
+  };
   return {
     ...tool,
+    // Guided proposals are normalized before the shared LangChain dispatch.
+    // Validate the canonical numeric object there, not its original wire form.
+    // The tagged guidance below and historical tool schemas remain unchanged.
+    ...(typedNumeric && {
+      normalizedInputSchema: {
+        ...tool.inputSchema,
+        properties: {
+          ...fields.properties,
+          numeric: healthNumericObjectToolSchema(),
+        },
+      },
+    }),
     nativeToolIntegerMinimum: true,
     description: healthContextToolDescription(
       'rag',
@@ -94,7 +128,7 @@ export function guidedConversationPeriod(
         Object.hasOwn(window.properties, 'heartRate'),
     ),
     nativeArgumentCorrection: rejected =>
-      healthArgumentCorrection(rejected, unpack(rejected), tool),
+      healthArgumentCorrection(rejected, unpackInput(rejected), tool),
     nativeToolInputSchema: {
       ...tool.inputSchema,
       properties: {
@@ -119,6 +153,7 @@ export function guidedConversationPeriod(
           ],
         },
         ...other,
+        ...(typedNumeric && { numeric: healthNumericOperationSchema() }),
         // A misspelled presentation choice must reach the common parser even
         // on transports that reject an enum mismatch before tool admission.
         // The domain enum is unchanged. Invalid detail can never reach search.
@@ -130,6 +165,6 @@ export function guidedConversationPeriod(
         }),
       },
     },
-    parseInput: value => tool.parseInput(unpack(value)),
+    parseInput: value => tool.parseInput(unpackInput(value)),
   };
 }
