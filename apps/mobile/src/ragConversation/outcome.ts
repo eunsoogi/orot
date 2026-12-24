@@ -58,6 +58,11 @@ export type RagConversationOutcome =
       readonly committedPossibilityOriginal?: true;
       /** The transaction accepted a reply, not a requested report. */
       readonly possibilityConversationOnly?: true;
+      /** The answer is a reply as well, but its save failed. */
+      readonly possibilityUnsavedReply?: true;
+      /** The model answered a report request but called its answer partial. */
+      readonly possibilityPartial?: true;
+      /** The transaction accepted a complete report that only display may use. */
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;

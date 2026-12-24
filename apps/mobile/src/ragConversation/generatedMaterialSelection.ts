@@ -8,7 +8,7 @@ import {
   readSavedBookmarkStamps,
   type SavedBookmarkStamp,
 } from '../storage/savedBookmarkIncarnations';
-import { bookmarksKeptForDisplayOnly } from '../storage/savedReportSourceEdits';
+import { readBookmarksClosedToQuestions } from '../storage/bookmarksClosedToQuestions';
 import { currentRecordingProtection } from './conversationRecordingPickerPage';
 import { selectedReferenceRecheck } from './selectedReferenceRecheck';
 import { listSavedPatternAttachments } from '../storage/savedPatternAttachment';
@@ -38,7 +38,7 @@ export async function generatedMaterialSelection(
   const visible = await storage.listSavedGeneratedReportReferences();
   if (!catalog.current() || !(await available())) return;
   const stamps = await readSavedBookmarkStamps(database);
-  const shownOnly = await bookmarksKeptForDisplayOnly(database, stamps);
+  const shownOnly = await readBookmarksClosedToQuestions(database, stamps);
   if (!(await available()) || !catalog.current()) return;
   const choices = new Map<Preview, SavedBookmarkStamp>();
   for (const row of visible) {
@@ -75,7 +75,7 @@ export async function generatedMaterialSelection(
     );
     if (!exact || !live()) return null;
     // A source can also go after the pick; the saved text is then not sent.
-    if ((await bookmarksKeptForDisplayOnly(database, [exact])).size)
+    if ((await readBookmarksClosedToQuestions(database, [exact])).size)
       return null;
     let original: unknown;
     let content: string | undefined;

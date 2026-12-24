@@ -1,7 +1,11 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { RetainedConversationTask } from '../../ragConversation/conversationTaskState';
 import type { AiFeatureServices } from './featureServices';
-import { ConversationSavedReportMessage } from './ConversationSavedReportMessage';
+import {
+  ConversationReminderDayReport,
+  ConversationSavedReportMessage,
+} from './ConversationSavedReportMessage';
+import { isDailyReminderCardId } from '../../appointmentReminders/dailyReminderCard';
 import type { ComponentProps } from 'react';
 import { DailyReportRoute } from './DailyReportRoute';
 
@@ -42,6 +46,15 @@ export function ConversationReportTask({
         onBack={onBack}
         ownsOperation={ownsOperation}
         resolveSources={services.dailyReportSources}
+        onOpenSource={onOpenSource}
+      />
+    );
+  // A reminder card that already holds a result reads its day in the same way.
+  if (isDailyReminderCardId(card.id))
+    return (
+      <ConversationReminderDayReport
+        identity={card.task.identity}
+        services={services}
         onOpenSource={onOpenSource}
       />
     );

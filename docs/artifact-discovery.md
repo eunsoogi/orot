@@ -61,7 +61,8 @@ propagates through retained descendants. Saved visit-question history restores
 generated parents as earlier AI context with revision checks. Saved questions
 do not distinguish directly cited generated parents from uncited generated
 context, so generated-only saved questions cannot be edited as cited drafts
-without regeneration. Saved summaries and conversation turns can be found using
+without regeneration. Saving a kept or edited question again leaves its stored
+sources as they are. Saved summaries and conversation turns can be found using
 retained public research titles and
 expose validated public source links as historical metadata. Standalone research
 snapshots are stored in the same encrypted database and exposed through a local

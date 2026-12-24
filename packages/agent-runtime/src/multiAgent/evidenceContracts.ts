@@ -1,20 +1,19 @@
 import type { JsonObject, JsonValue, LanguageModelRequest } from '@orot/model-runtime';
 import type { BaseStore } from '@langchain/langgraph/web';
+import type { EvidenceLocalDays, EvidenceTimeRange } from './evidencePeriod';
+
+export type { EvidenceLocalDays, EvidenceTimeRange } from './evidencePeriod';
 
 export type EvidenceSourceKind =
   'personal_record' | 'reviewed_memory' | 'generated_artifact' | 'external_medical';
 export type EvidenceNeed = 'missing_coverage' | 'verify_conflict' | 'confirm_value' | 'other';
 
-// Half-open bounds match LocalRecordQueryService so adapters pass time filters without widening.
-export interface EvidenceTimeRange {
-  readonly fromInclusive: string;
-  readonly toExclusive: string;
-}
-
 export interface AllowedEvidenceScope {
   readonly sourceKinds: readonly EvidenceSourceKind[];
   readonly sourceIds?: readonly string[];
   readonly timeRange?: EvidenceTimeRange;
+  /** Lets a record with a date and no time stand in `timeRange` by its date. */
+  readonly localDays?: EvidenceLocalDays;
 }
 
 export interface EvidenceReference {
@@ -25,6 +24,8 @@ export interface EvidenceReference {
   readonly evidenceRevision: string;
   readonly locator: JsonValue;
   readonly effectiveTime: string | null;
+  /** `YYYY-MM-DD` of a record whose time is unknown. Its time stays null. */
+  readonly effectiveDate?: string;
   readonly unit?: string;
   readonly reviewState: 'reviewed' | 'unreviewed' | 'unknown';
 }

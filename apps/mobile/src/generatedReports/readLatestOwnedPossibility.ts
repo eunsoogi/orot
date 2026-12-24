@@ -1,8 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import {
   presentPossibility,
-  firstDisplayablePossibility,
-  overviewPossibilityCandidateLimit,
+  newestDisplayablePossibility,
 } from './firstDisplayablePossibility';
 import { selectPossibilityCandidates } from './selectPossibilityCandidates';
 import { earlierSavedPossibilityDisplay } from './earlierSavedPossibilityDisplay';
@@ -32,21 +31,14 @@ export async function locateLatestOverviewPossibilitySession(
 ): Promise<Lease | null> {
   let owner: Lease | null = null;
   await database.transaction(async tx => {
-    const candidates = await selectPossibilityCandidates(
-      tx,
-      undefined,
-      'overview',
-      overviewPossibilityCandidateLimit,
-    );
-    const found = await firstDisplayablePossibility(
+    const { found, exists } = await newestDisplayablePossibility(
       tx,
       database,
-      candidates,
+      undefined,
       () => true,
     );
     // Saved reports none of which can be shown are a failure, not none.
-    if (!found && candidates.length)
-      throw new Error('No saved report can be shown.');
+    if (!found && exists) throw new Error('No saved report can be shown.');
     owner = found?.lease ?? null;
   });
   return owner;
@@ -91,22 +83,18 @@ export async function readLatestOwnedPossibility(
     } = { value: null, located: false, owner: lease };
     await database.transaction(async tx => {
       if (!proof.current()) return;
+      // The newest readable report of this conversation other than `live`.
+      let fallback: typeof result.value = null;
       if (presentation === 'overview' && (!live || shouldFindNewest)) {
         // The newest report the display read accepts, else none.
-        const candidates = await selectPossibilityCandidates(
-          tx,
-          shouldFindNewest ? undefined : lease,
-          presentation,
-          overviewPossibilityCandidateLimit,
-        );
-        const found = await firstDisplayablePossibility(
+        const { found, exists } = await newestDisplayablePossibility(
           tx,
           database,
-          candidates,
+          shouldFindNewest ? undefined : lease,
           proof.current,
         );
         if (!proof.current()) return;
-        if (found || candidates.length) {
+        if (exists) {
           // Saved reports none of which can be shown are a failure, not none.
           result.located = true;
           if (
@@ -115,7 +103,8 @@ export async function readLatestOwnedPossibility(
           )
             throw new Error('Report session version changed.');
           // A predecessor may win globally. For the active conversation,
-          // never replace a stamped original with a different same-session row.
+          // never replace a readable stamped original with a different
+          // same-session row.
           if (
             !found ||
             !live ||
@@ -127,6 +116,7 @@ export async function readLatestOwnedPossibility(
             result.value = found?.value ?? null;
             return;
           }
+          fallback = found.value;
         }
       }
       const row = live
@@ -158,6 +148,7 @@ export async function readLatestOwnedPossibility(
         createReadOnlyPeriodValidation(tx),
         presentation,
       );
+      result.value ??= fallback;
     });
     return result;
   };

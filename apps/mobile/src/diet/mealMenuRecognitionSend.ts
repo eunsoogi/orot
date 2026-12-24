@@ -5,24 +5,32 @@ import type { MealMenuRecognitionInput } from './mealMenuRecognition';
 import { recognitionTarget } from './mealMenuRecognitionGate';
 import { MEAL_MENU_RECOGNITION_PROMPT } from './mealMenuRecognitionResponse';
 
-/** Resolves when the photo send ends or the attempt is aborted, whichever comes first. */
-export function sendUntilAborted(
-  send: () => Promise<ConversationPhotoReply>,
+/** Resolves when the work ends or, with `aborted`, as soon as the signal aborts. */
+export function untilAborted<T>(
+  work: () => Promise<T>,
   signal: AbortSignal,
-): Promise<ConversationPhotoReply> {
-  return new Promise(resolve => {
-    const abort = () => resolve({ status: 'cancelled' });
+  aborted: T,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => resolve(aborted);
     if (signal.aborted) return abort();
     signal.addEventListener('abort', abort, { once: true });
-    send()
-      .catch((): ConversationPhotoReply => ({
-        status: 'failed',
-        reason: 'unavailable',
-      }))
-      .then(resolve, abort)
+    work()
+      .then(resolve, reject)
       .finally(() => signal.removeEventListener('abort', abort));
   });
 }
+
+/** One photo send that a skip ends even when the provider never settles. */
+export const sendUntilAborted = (
+  send: () => Promise<ConversationPhotoReply>,
+  signal: AbortSignal,
+) =>
+  untilAborted<ConversationPhotoReply>(
+    () => send().catch(() => ({ status: 'failed', reason: 'unavailable' })),
+    signal,
+    { status: 'cancelled' },
+  );
 
 /**
  * One meal's analysis as LangGraph steps: prepare clean photos, admit (cancellation,

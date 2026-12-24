@@ -13,6 +13,8 @@ export interface MealMenuAnalysisAccess {
  * service replied with is an answer. `true` sends its
  * photos (at most three) again after the return; `false` leaves them out and goes on
  * with the next photos. Photos that never left the device are sent either way.
+ * A request that is merely silent after the return is not cut off: it may only be slow, so
+ * it waits for its answer, an error or `건너뛰기` and is never sent twice.
  */
 export const RESEND_CUT_OFF_REQUEST = true;
 

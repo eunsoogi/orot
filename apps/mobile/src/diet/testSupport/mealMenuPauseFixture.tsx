@@ -4,7 +4,10 @@ import { captureDisplayTransitions } from '../../../test-support/displayTransiti
 import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { installOverviewNativeSceneFixture } from '../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { DietMenuAnalysisRoute } from '../DietMenuAnalysisRoute';
-import type { DietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
+import {
+  createDietMenuAnalysisPorts,
+  type DietMenuAnalysisPorts,
+} from '../dietMenuAnalysisPorts';
 import { createDietRepository } from '../dietRepository';
 import {
   createDietSession,
@@ -18,6 +21,7 @@ import {
 import { fakeDietMenuAnalysis } from './dietMenuAnalysisSupport';
 import { DietProviders } from './dietScreenSupport';
 import { fakeNative } from './dietTestSupport';
+import type { MealPhotoAdapter } from './mealPhotoAdapters';
 import {
   cleanJpeg,
   fakePhotoInput,
@@ -77,6 +81,31 @@ export async function mealMenuPauseFixture() {
     );
   }
 
+  /** The app's own ports over one photo model, with the person's agreement recorded. */
+  async function agreedModel(
+    adapter: MealPhotoAdapter,
+    isCurrent: () => boolean = () => true,
+  ) {
+    const ports = createDietMenuAnalysisPorts({
+      resolveSelected: async () => adapter.selected,
+      setting: f.setting,
+      consent: f.consent,
+      store: f.store,
+      photos: f.photoSource,
+      fence: () => isCurrent,
+      subscribeModel: () => () => undefined,
+    });
+    const gate = await ports.check('manual');
+    if (!('input' in gate)) throw new Error(gate.status);
+    await ports.agree(gate.input);
+    return {
+      ports,
+      input: gate.input,
+      /** Photo numbers of every request that reached the model's transport. */
+      sent: () => adapter.submitted().map(request => numbers(request.photos)),
+    };
+  }
+
   /** One synthetic model whose answers the test releases one by one. */
   async function openHeld(change?: Partial<DietMenuAnalysisRequest>) {
     const answers: ((reply: ConversationPhotoReply) => void)[] = [];
@@ -122,6 +151,7 @@ export async function mealMenuPauseFixture() {
     session,
     open,
     openHeld,
+    agreedModel,
     leaveNow,
     leave: (how: Leave) => act(async () => leaveNow(how)),
     comeBack: () =>

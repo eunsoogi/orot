@@ -63,10 +63,10 @@ test.each(['source deletion', 'revision changes'] as const)(
         storage: new SqlCipherAgentMemoryStorage(f.database),
       });
       const save = async (step: number) => {
-        const previous = await f.repository.get(
-          'visit_question',
-          candidate.identity!.id,
-        );
+        const [previous] = await f.repository.list('visit_question');
+        // An edit keeps its stored sources, so the cited question is a new one
+        // that takes the place of the first.
+        const kept = step === 1 ? undefined : previous;
         const current = Date.parse(now) + step * 60_000;
         clock.mockReturnValue(current);
         return saveReviewedVisitQuestions({
@@ -85,12 +85,12 @@ test.each(['source deletion', 'revision changes'] as const)(
           questions: [
             {
               ...candidate,
-              identity: previous
+              identity: kept
                 ? {
-                    id: previous.id,
-                    expectedRevision: localEvidenceFingerprint(previous),
+                    id: kept.id,
+                    expectedRevision: localEvidenceFingerprint(kept),
                   }
-                : candidate.identity,
+                : { id: `reviewed-question-${step}` },
               ...(step === 0 ? { kind: 'clarification' as const } : {}),
               questionText:
                 step === 0
@@ -133,7 +133,6 @@ test.each(['source deletion', 'revision changes'] as const)(
       expect(rows).toHaveLength(1);
       const saved = decodeAgentMemoryRecord(rows[0]!.record_json);
       expect(saved.id).not.toBe(old.id);
-      expect(saved.createdAt).toBe(old.createdAt);
       const witnessTable = 'memory_non_period_visit_attestation';
       const receipts = (
         await f.database.execute(`SELECT * FROM ${witnessTable}`)
@@ -172,6 +171,8 @@ test.each(['source deletion', 'revision changes'] as const)(
         await listSavedMemories(new SqlCipherAgentMemoryStorage(f.database))
       )[0]!;
       expect(next.id).not.toBe(saved.id);
+      // A re-review of the same question keeps when it was first remembered.
+      expect(next.createdAt).toBe(saved.createdAt);
       await memory.close();
       await f.database.execute(
         "UPDATE summary_period_policy SET status='quarantined' WHERE summary_id=?",

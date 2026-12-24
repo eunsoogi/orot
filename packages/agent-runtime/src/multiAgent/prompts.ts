@@ -9,6 +9,7 @@ import type {
   TaskResponderContract,
 } from './contracts';
 import { mayDeriveResultCitations } from './citationSchema';
+import { modelFacingScope } from './evidencePeriod';
 
 const requestPromptTemplate = ChatPromptTemplate.fromMessages([
   ['system', '{systemPrompt}'],
@@ -70,7 +71,7 @@ export async function formatResearcherPrompt(
   const [message] = await researcherPromptTemplate.formatMessages({
     need,
     request,
-    allowedScope: JSON.stringify(allowedScope),
+    allowedScope: JSON.stringify(modelFacingScope(allowedScope)),
     tools: JSON.stringify(tools),
     maximumResults: budget.maxEvidenceItems,
   });
