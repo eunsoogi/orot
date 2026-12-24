@@ -19,7 +19,7 @@ test('stores the resolved generated parent identity from a review alias', async 
     locator: { kind: 'generated_artifact', type: 'conversation_turn' },
   });
   const alias = sourceAlias(original);
-  const context = preparedContext([]);
+  const context = preparedContext();
   const result = await saveVisitQuestionRoute(
     {
       appointment,
@@ -58,7 +58,7 @@ test('revalidates a durable generated citation through the captured review alias
     locator: { kind: 'generated_artifact', type: 'conversation_turn' },
   });
   const alias = sourceAlias(original);
-  const context = preparedContext([]);
+  const context = preparedContext();
   const validate = jest.fn(
     async (item: VisitQuestionEvidenceItem) => item.sourceId === alias.sourceId,
   );
@@ -95,7 +95,7 @@ test('revalidates a durable generated citation through the captured review alias
 
 test('saves a restored citation only while its source and evidence revisions still match', async () => {
   const reviewedCitation = citation();
-  const context = preparedContext([reviewedCitation]);
+  const context = preparedContext(reviewedCitation);
 
   const result = await saveVisitQuestionRoute(
     {
@@ -120,8 +120,7 @@ test('saves a restored citation only while its source and evidence revisions sti
 
 test('reloads an exact cited identity without ranking the record library again', async () => {
   const reviewedCitation = citation();
-  const context = preparedContext([]);
-  context.reloadPersonalEvidence.mockResolvedValue(reviewedCitation);
+  const context = preparedContext(reviewedCitation);
   await saveVisitQuestionRoute(
     {
       appointment,
@@ -132,53 +131,33 @@ test('reloads an exact cited identity without ranking the record library again',
     },
     () => syntheticContextModule(context),
   );
-  expect(context.reloadPersonalEvidence).toHaveBeenCalledWith(reviewedCitation);
+  expect(context.loadCitedSource).toHaveBeenCalledWith(reviewedCitation);
   expect(context.searchEvidence).not.toHaveBeenCalled();
   expect(context.saveReviewedQuestions).toHaveBeenCalledTimes(1);
 });
 
-test('rejects a revised source instead of silently replacing the reviewed citation', async () => {
-  const reviewedCitation = citation();
-  const currentCitation = citation({
-    sourceRevision: 'record-revision-2',
-    evidenceRevision: 'span-revision-2',
-    content: '수정된 건강 기록',
-  });
-  const context = preparedContext([currentCitation]);
-
-  await expect(
-    saveVisitQuestionRoute(
+test.each(['evidence_changed', 'source_deleted'] as const)(
+  'refuses a question for %s without saving it',
+  async reason => {
+    const context = preparedContext({ refused: reason });
+    const question = savedQuestion(sourceAlias(citation()));
+    const result = await saveVisitQuestionRoute(
       {
         appointment,
-        questions: [savedQuestion(sourceAlias(reviewedCitation))],
+        questions: [question],
         caveats: [],
         expectedSavedQuestions: [],
-        resolveSource: () => reviewedCitation as EvidenceReference,
+        resolveSource: () => citation() as EvidenceReference,
       },
       () => syntheticContextModule(context),
-    ),
-  ).rejects.toThrow('A cited source changed or is no longer available.');
-  expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
-});
-
-test('rejects a deleted restored source before persisting the reviewed question', async () => {
-  const reviewedCitation = citation();
-  const context = preparedContext([]);
-
-  await expect(
-    saveVisitQuestionRoute(
-      {
-        appointment,
-        questions: [savedQuestion(sourceAlias(reviewedCitation))],
-        caveats: [],
-        expectedSavedQuestions: [],
-        resolveSource: () => reviewedCitation as EvidenceReference,
-      },
-      () => syntheticContextModule(context),
-    ),
-  ).rejects.toThrow('A cited source changed or is no longer available.');
-  expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
-});
+    );
+    expect(result).toMatchObject({
+      questions: [],
+      refused: [{ id: question.identity.id, reason }],
+    });
+    expect(context.saveReviewedQuestions).not.toHaveBeenCalled();
+  },
+);
 
 function syntheticContextModule(context: ReturnType<typeof preparedContext>) {
   return Promise.resolve({

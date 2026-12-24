@@ -25,6 +25,10 @@ import {
   savedRows,
   saveRefused,
 } from '../testSupport/savedQuestionSaveFixture';
+import {
+  deletedLine,
+  problemLines,
+} from '../testSupport/visitQuestionSaveAssertions';
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
 const memoryPending = '질문은 저장됐지만 검색 반영은 다시 시도해야 해요.';
@@ -148,13 +152,14 @@ test('moves a saved question whose source was deleted', async () => {
   });
 });
 
-test('refuses an edited saved question that is not a question', async () => {
+test('does not offer to save an edited saved question that is not a question', async () => {
   await conversation(
     f => f.save(),
     async ({ f, before }) => {
       await editQuestion(0, '고친 질문을 진료에서 물어보기');
+      expect(problemLines(0)).toEqual(['질문 끝에 물음표(?)를 넣어 주세요.']);
+      expect(screen.getByTestId('inline-visit-save')).toBeDisabled();
       await pressSave();
-      expect(screen.getByText(saveRefused)).toBeVisible();
       expect(await savedRows(f)).toEqual(before);
     },
   );
@@ -165,28 +170,14 @@ describe.each([
   ['alone', false],
 ])('a new question %s', (_place, kept) => {
   const arrange = async (f: Fixture) => (kept ? f.save() : undefined);
-  const index = kept ? 1 : 0;
 
-  test('is refused when its own records changed', async () => {
+  test('is refused when its own records are gone', async () => {
     await conversation(
       arrange,
       async ({ f, before }) => {
-        await addNight(f);
+        await f.records.delete('health_observation', f.observation.id);
         await pressSave();
-        expect(screen.getByText(saveRefused)).toBeVisible();
-        expect(await savedRows(f)).toEqual(before);
-      },
-      { cited: true },
-    );
-  });
-
-  test('is refused when the person edits in a value that its records lack', async () => {
-    await conversation(
-      arrange,
-      async ({ f, before }) => {
-        await editQuestion(index, '체온 39도를 진료에서 어떻게 물어볼까요?');
-        await pressSave();
-        expect(screen.getByText(saveRefused)).toBeVisible();
+        expect(problemLines(kept ? 1 : 0)).toEqual([deletedLine]);
         expect(await savedRows(f)).toEqual(before);
       },
       { cited: true },
@@ -222,28 +213,33 @@ test.each([
 );
 
 test.each([
-  ['the saved list', (f: Fixture) => putExcerptQuestion(f, 2)],
+  ['the saved list', (f: Fixture) => putExcerptQuestion(f, 2), saveRefused],
   [
     'the saved question',
     async (f: Fixture) => {
       const [row] = await savedRows(f);
       await f.records.put('visit_question', { ...row!, questionText: newText });
     },
+    saveRefused,
   ],
   [
     'the appointment',
     (f: Fixture) =>
       f.records.put('appointment', { ...appointment, status: 'cancelled' }),
+    '진료 일정이 바뀌었어요. 일정을 확인하고 질문을 다시 준비해 주세요.',
   ],
-])('refuses the save when %s changed elsewhere', async (_what, change) => {
-  await conversation(
-    f => f.save(),
-    async ({ f }) => {
-      await change(f);
-      const current = await savedRows(f);
-      await pressSave();
-      expect(screen.getByText(saveRefused)).toBeVisible();
-      expect(await savedRows(f)).toEqual(current);
-    },
-  );
-});
+])(
+  'refuses the save when %s changed elsewhere',
+  async (_what, change, line) => {
+    await conversation(
+      f => f.save(),
+      async ({ f }) => {
+        await change(f);
+        const current = await savedRows(f);
+        await pressSave();
+        expect(screen.getByText(line)).toBeVisible();
+        expect(await savedRows(f)).toEqual(current);
+      },
+    );
+  },
+);

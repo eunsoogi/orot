@@ -149,6 +149,20 @@ export async function readConversationEvidenceSource(
 
 /** Production checks for a cited Conversation photo or recorded meal. */
 export const visitConversationSources: VisitConversationSourcePort = {
+  async exists(source) {
+    // A sent photo cannot be edited; it can only be deleted or hidden.
+    if (source.kind === 'conversation_photo')
+      return Boolean(await reviewPhoto(source, () => true));
+    const { openLocalAgentMemoryDatabase } =
+      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+    const { rows } = await (
+      await openLocalAgentMemoryDatabase()
+    ).execute(
+      'SELECT id FROM meal_entries WHERE id = ? AND deleted_at IS NULL',
+      [source.id],
+    );
+    return rows.length > 0;
+  },
   async validate(source) {
     return (await current(source)) !== undefined;
   },

@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../../agent/visitQuestions/visitAppointmentRevision';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
@@ -12,7 +13,6 @@ import { captureEvidenceSources } from '../captureEvidenceSources';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import {
-  localEvidenceFingerprint,
   visitQuestionCitationKey,
 } from '../../../agent/visitQuestions/evidence';
 import {
@@ -157,7 +157,7 @@ test('a separate research snapshot is discoverable, readable and invalidates dep
     await saveReviewedVisitQuestions({
       appointmentId: appointment.id,
       expectedSavedQuestions: [],
-      expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+      expectedAppointmentRevision: visitAppointmentRevision(appointment),
       questions: [{ ...candidate, citations: [evidence] }],
       evidence: {
         batch: { items: [evidence], coverage: [], conflicts: [] },

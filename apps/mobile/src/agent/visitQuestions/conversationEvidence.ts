@@ -33,6 +33,8 @@ export type MealFact = MealEvidence['modelFacts'][number];
 export type VisitConversationSourcePort = {
   validate(source: Source): Promise<boolean>;
   reload(source: Source): Promise<VisitQuestionEvidenceItem | undefined>;
+  /** Whether a source that does not reload is still stored, so it changed. */
+  exists(source: Source): Promise<boolean>;
 };
 
 const LOCATOR = 'visit_conversation_source';

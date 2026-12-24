@@ -1,7 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
 import type { VisitQuestionHealthContextSource } from '@orot/domain';
-import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
-import { healthContextRevision } from '../healthEvidence/healthContext/scope';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
@@ -24,21 +22,6 @@ export async function listInvalidatedHealthPeriods(
   return result.rows.flatMap(row =>
     typeof row.source_id === 'string' ? [row.source_id] : [],
   );
-}
-
-/** Re-read inside the caller's write transaction so deletion cannot race a derived insert. */
-export async function assertHealthPeriodCurrent(
-  tx: SqlExecutor,
-  source: VisitQuestionHealthContextSource,
-) {
-  const report = await readHealthContextReport(tx, source.scope.window, [
-    source.scope.topic,
-  ]);
-  if (
-    report.deletionGeneration !== source.deletionGeneration ||
-    healthContextRevision(source.scope, report) !== source.revision
-  )
-    throw new Error('The cited health period changed before saving.');
 }
 
 /** Check the actual definition inside every caller-owned setup transaction.

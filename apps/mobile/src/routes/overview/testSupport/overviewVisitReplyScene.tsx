@@ -1,4 +1,4 @@
-import { AppState, NativeModules } from 'react-native';
+import { NativeModules } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
@@ -15,12 +15,12 @@ import { localData } from '../../../aiFeatures/integration/testSupport/featureSe
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import type { ConversationScreenProps } from '../../../ragConversation/ConversationScreenProps';
 import type { ConversationExecutionEvent } from '../../../ragConversation/conversationExecutionLease';
-import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import type { RagConversationOutcome } from '../../../ragConversation/outcome';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { visitReplyCard } from './overviewVisitReplyCard';
+import { installExecutionPhases } from './syntheticExecutionPhases';
 import {
   syntheticVisitProvider,
   visitModelId,
@@ -194,25 +194,7 @@ export async function pressCreateVisitQuestions(input: {
     resolveSource: registry.resolve.bind(registry),
     registerVisitQuestionSource,
   };
-  let unlocked = true;
-  const observers = new Set<(event: ConversationExecutionEvent) => void>();
-  const emit = (event: ConversationExecutionEvent) => {
-    if (event.kind === 'protectedData') unlocked = event.available;
-    for (const observer of [...observers]) observer(event);
-  };
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () =>
-      AppState.currentState === 'active' ? 'active' : 'background',
-    protectedDataAvailable: async () => unlocked,
-    begin: async () => true,
-    isActive: async () => true,
-    end: () => {},
-    subscribe: observer => {
-      observers.add(observer);
-      return () => observers.delete(observer);
-    },
-  });
+  const emit = installExecutionPhases();
   const mount = visitReplyCard(f, { prepare, services, loadSaved });
   const view = await mount(store);
   let mounted = true;

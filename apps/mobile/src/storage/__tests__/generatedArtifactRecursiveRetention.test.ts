@@ -1,9 +1,9 @@
+import { visitAppointmentRevision } from '../../agent/visitQuestions/visitAppointmentRevision';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecursiveArtifactChain } from '../testSupport/generatedArtifactChain';
 import { createRecordRepository } from '@orot/storage';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import {
-  localEvidenceFingerprint,
   visitQuestionCitationKey,
 } from '../../agent/visitQuestions/evidence';
 import {
@@ -39,7 +39,7 @@ test.each([
       await saveReviewedVisitQuestions({
         appointmentId: appointment.id,
         expectedSavedQuestions: [],
-        expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+        expectedAppointmentRevision: visitAppointmentRevision(appointment),
         questions: [{ ...candidate, citations: [childCitation] }],
         evidence: {
           batch: { items: [childCitation], coverage: [], conflicts: [] },

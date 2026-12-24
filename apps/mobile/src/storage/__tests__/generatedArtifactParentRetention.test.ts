@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../agent/visitQuestions/visitAppointmentRevision';
 import { visitPeriodEvidenceAvailable } from '../visitPeriodEvidencePolicy';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
@@ -9,7 +10,6 @@ import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { reference as historyReference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import {
-  localEvidenceFingerprint,
   visitQuestionCitationKey,
 } from '../../agent/visitQuestions/evidence';
 import {
@@ -92,7 +92,7 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
       await saveReviewedVisitQuestions({
         appointmentId: appointment.id,
         expectedSavedQuestions: [],
-        expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+        expectedAppointmentRevision: visitAppointmentRevision(appointment),
         questions: [
           { ...candidate, citations: [citation] },
           {

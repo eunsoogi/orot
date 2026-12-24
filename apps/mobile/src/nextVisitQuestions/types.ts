@@ -2,6 +2,7 @@ import type { Appointment } from '@orot/domain';
 import type { TextStyle } from 'react-native';
 import type { ProviderSelection } from '../providers/selection/types';
 import type { AiWorkflowObserver } from '../agent/workflowActivity';
+import type { RefusedVisitQuestion } from '../agent/visitQuestions/saveRefusal';
 import type { SavedQuestionReadFailureReason } from './savedQuestionRecovery';
 
 /** A UI projection of an evidence link; the opaque citation remains intact for save and open callbacks. */
@@ -160,6 +161,8 @@ export interface VisitQuestionGenerationMetadata {
   readonly caveats: readonly EvidenceCaveat[];
   /** App-written Conversation photo and meal lines of this generation. */
   readonly localNotices?: readonly string[];
+  /** Candidates that the person reworded before this save. */
+  readonly editedIds?: readonly string[];
 }
 
 export type QuestionGenerationPhase =
@@ -197,6 +200,8 @@ export interface SaveReviewedQuestionsResult<
   readonly questions: readonly NextVisitQuestion<TReference>[];
   readonly caveats: readonly EvidenceCaveat[];
   readonly localNotices?: readonly string[];
+  /** New questions that were not saved; the others in this result were. */
+  readonly refused?: readonly RefusedVisitQuestion[];
   readonly memoryStatus: 'saved' | 'retry_required';
 }
 
