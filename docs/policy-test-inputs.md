@@ -151,6 +151,7 @@
 | `scripts/ci/tests/ios-speech-assets-workflow.test.mjs` | `apps/mobile/ios/OrotIntegrationTests/SpeechAssetPreparationTests.swift` |
 | `scripts/ci/tests/ios-speech-diagnostics.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-speech-fresh-samples.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-stage-process-cleanup.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-superseded-runs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-system-appearance-driver.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-archive.test.mjs` | `always` |
@@ -164,6 +165,7 @@
 | `scripts/ci/tests/ios-test-cohort-plan-cli.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-cohort-results.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-cohorts.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-test-compile-cache.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-daily-reminder-diagnostic.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-execution-completeness.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-execution-plan.test.mjs` | `tools` |
