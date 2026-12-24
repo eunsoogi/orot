@@ -3,6 +3,7 @@ import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import { createRealtimeToolRequests } from './realtimeToolRequests';
 import type { RealtimeVoiceSessionInput } from './nativeRealtimeVoiceTypes';
 import { initialVoiceState, type VoiceState } from './voiceTurn';
+import { systemCallLease } from './voiceSystemCall';
 
 let nextCall = 0;
 
@@ -69,14 +70,16 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       : undefined;
   const subscriptions = [
     trackLocalActivity('voice', () => call !== null),
-    input.native.onSystemCall?.((id, active) => {
-      // Native activation is an owned lease, not a general background exemption.
-      if (id !== call || cleanup || disposed) return;
-      if (active && ['cleaning', 'stopped', 'error'].includes(state.phase))
-        return;
-      systemCallActive = active;
-      if (!valid()) stop('consent');
-    }) ?? (() => {}),
+    input.native.onSystemCall?.(
+      systemCallLease({
+        owns: id => id === call && !cleanup && !disposed,
+        phase: () => state.phase,
+        changed: active => {
+          systemCallActive = active;
+          if (!valid()) stop('consent');
+        },
+      }),
+    ) ?? (() => {}),
     input.native.onState((id, phase) => {
       if (!receives(id)) return;
       if (!valid()) return stop('consent');
