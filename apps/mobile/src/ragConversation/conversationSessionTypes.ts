@@ -16,7 +16,19 @@ export type ConversationSessions = ReturnType<
 >;
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 type Retention = ReturnType<typeof createConversationSessionRetention>;
-type EarlierRead = import('./conversationRetentionReadActions').EarlierRead;
+type OptionalRetention =
+  | 'reserveWarmTurn'
+  | 'beginSession'
+  | 'saveTaskCard'
+  | 'discardUnpublished'
+  | 'readExplicitPriorVoiceContext'
+  | import('./conversationRetentionReadActions').EarlierRead
+  | 'readCommittedCompletion'
+  | 'adoptTurn'
+  | 'releaseAdoptedTurn'
+  | 'prepareInitialPossibilityHide'
+  | 'readmitExactPossibilityRollback'
+  | 'attachListed';
 export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
@@ -89,38 +101,8 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     readonly import('./conversationTaskState').RetainedConversationTask[]
   >;
   readonly resolveTreatmentSource?: import('../treatmentContext/treatmentSourceLinks').ResolveTreatmentSource;
-  readonly retention?: Omit<
-    Retention,
-    | 'reserveWarmTurn'
-    | 'beginSession'
-    | 'saveTaskCard'
-    | 'discardUnpublished'
-    | 'readExplicitPriorVoiceContext'
-    | EarlierRead
-    | 'readCommittedCompletion'
-    | 'adoptTurn'
-    | 'releaseAdoptedTurn'
-    | 'prepareInitialPossibilityHide'
-    | 'readmitExactPossibilityRollback'
-    | 'attachListed'
-  > &
-    Partial<
-      Pick<
-        Retention,
-        | 'reserveWarmTurn'
-        | 'beginSession'
-        | 'saveTaskCard'
-        | 'discardUnpublished'
-        | 'readExplicitPriorVoiceContext'
-        | EarlierRead
-        | 'readCommittedCompletion'
-        | 'adoptTurn'
-        | 'releaseAdoptedTurn'
-        | 'prepareInitialPossibilityHide'
-        | 'readmitExactPossibilityRollback'
-        | 'attachListed'
-      >
-    >;
+  readonly retention?: Omit<Retention, OptionalRetention> &
+    Partial<Pick<Retention, OptionalRetention>>;
   readonly restoreSession?: (
     id: string,
     signal: AbortSignal,
