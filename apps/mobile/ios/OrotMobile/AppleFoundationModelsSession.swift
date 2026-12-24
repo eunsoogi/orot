@@ -146,10 +146,10 @@ import Foundation
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
                 if let admission, let schema {
                     text = try await respondProtected(admission) {
-                        try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                        try await AppleFoundationModelsCodec.completeText(session.respond(to: prompt, schema: schema, options: options).content)
                     }
                 } else if let schema {
-                    text = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                    text = try await AppleFoundationModelsCodec.completeText(session.respond(to: prompt, schema: schema, options: options).content)
                 } else {
                     text = try await session.respond(to: prompt, options: options).content
                 }
@@ -210,13 +210,14 @@ import Foundation
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
                 var latest: String?
                 if let schema {
+                    var last: GeneratedContent?
                     for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
-                        let current = value.rawContent.jsonString
-                        latest = current
-                        if Task.isCancelled || !snapshot(current) {
+                        last = value.rawContent
+                        if Task.isCancelled || !snapshot(value.rawContent.jsonString) {
                             return nil
                         }
                     }
+                    latest = try last.map(AppleFoundationModelsCodec.completeText)
                 } else {
                     for try await value in session.streamResponse(to: prompt, options: options) {
                         let current = value.content

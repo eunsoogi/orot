@@ -90,7 +90,6 @@ export async function dailyReportTaskToolsFixture(database: SqlDatabase) {
       },
       current: () => true,
       evidence: graph.evidence,
-      allowAnalysis: () => true,
       tools: offered,
       consent,
     });

@@ -15,7 +15,8 @@ import { conversationToolDefinitionsForProvider } from '../multiAgent/guidedSche
 import { recapToolTurn, type RecapToolTurn } from './toolTurn';
 import { recapChunkRequest } from './chunkRequest';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
-import { callModel, observeUntilAbort } from '../multiAgent/modelCall';
+import { callModel, observeUntilAbort, type ModelCallOutcome } from '../multiAgent/modelCall';
+import { isCutReply, limitReplyOutput } from '../multiAgent/replyOutputLimit';
 import { createWorkflowRunControl } from '../multiAgent/workflowRunControl';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
 import { mergeRecapQuestions, validateRecapChunk } from './validation';
@@ -119,6 +120,7 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       ? conversationToolDefinitionsForProvider(offered, provider.capabilities)
       : [];
   let modelCalls = 0;
+  let repeated: true | undefined;
   // A short, per-extraction nonce binds each response to the snapshot held locally.
   const requestRunId = options.evidenceMode === 'references' ? createUuid() : '';
   const chunkCount = options.evidenceMode === 'references' ? unitChunks.length : chunks.length;
@@ -153,10 +155,11 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       requestRef,
       questions,
     });
-    const dispatch = (wire: LanguageModelRequest) => {
+    const dispatch = async (wire: LanguageModelRequest): Promise<ModelCallOutcome> => {
       modelCalls += 1;
-      return callModel(
-        provider,
+      const outcome = await callModel(
+        // A recap is a report: its one second request follows the rule of every report.
+        limitReplyOutput(provider, { repeated }),
         wire,
         execution,
         {
@@ -174,6 +177,11 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
         },
         signal,
       );
+      const { executionLimits, maxModelCalls } = execution.budget;
+      const fits = executionLimits === 'unbounded' || modelCalls + remainingChunks < maxModelCalls;
+      if (!isCutReply(outcome) || repeated || !fits || signal.aborted) return outcome;
+      repeated = true;
+      return dispatch(wire);
     };
     let response = await dispatch(turn.offer(request));
     // Run each tool call and continue with its result. A declined read ends

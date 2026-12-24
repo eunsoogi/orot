@@ -86,6 +86,11 @@ export async function runExternalPossibility(
     },
     { intent: 'possibilities', entryKey: 'synthetic' },
   );
-  if (result.status !== 'answer') throw new Error(JSON.stringify(result));
+  if (result.status !== 'answer') {
+    const kept = await artifacts.read(turn.id);
+    expect(kept?.status).not.toBe('complete');
+    expect(kept?.citations ?? []).toEqual([]);
+    throw new Error(JSON.stringify(result));
+  }
   return turn.id;
 }

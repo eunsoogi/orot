@@ -89,7 +89,7 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
         )
           throw bridgeUnavailable();
         return nativeModule.generateEncounterPage(
-          serializeApplePage(request),
+          serializeApplePage(request, session),
           requestId,
           page.receipt,
           page.index,

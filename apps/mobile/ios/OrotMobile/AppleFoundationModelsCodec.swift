@@ -52,6 +52,16 @@ func appleInstructionsForRegisteredTools(
             return reply.merging(["outputTokenCount": after - before]) { $1 }
         }
 
+        /// The SDK closes the JSON of a reply that it ended early, so the text alone looks finished
+        /// and can hold fewer entries, a shorter number or half a sentence. Such a reply fails here,
+        /// for every kind of request, and its text goes no further. Plain text has no such sign.
+        static func completeText(_ content: GeneratedContent) throws -> String {
+            guard content.isComplete else {
+                throw appleFoundationModelsFailure("INCOMPLETE_REPLY", "The Apple model reply is not complete.", nil)
+            }
+            return content.jsonString
+        }
+
         static func schema(_ value: [String: Any]) throws -> DynamicGenerationSchema {
             let name = value["name"] as? String ?? "AppleSchema"
             let description = value["description"] as? String

@@ -35,7 +35,8 @@ export async function prepareDailyReportGraphExecution(
   currentOwner: () => boolean,
 ) {
   const { revalidate } = proof;
-  const allowAnalysis = !hasSevereReportBloodPressure(snapshot.values);
+  // Urgent guidance needs no further read before it is shown.
+  const allowReads = !hasSevereReportBloodPressure(snapshot.values);
   const owns = () =>
     currentOwner() && input.conversationSupplement?.current() !== false;
   const readProven = async (signal: AbortSignal) =>
@@ -64,7 +65,7 @@ export async function prepareDailyReportGraphExecution(
     return { status: 'failed' as const, code: 'source_unavailable' as const };
 
   const native =
-    allowAnalysis &&
+    allowReads &&
     proof.refresh &&
     input.openNativeDailyDocumentOwner &&
     isAllowlistedDailyOnDeviceSelection(
@@ -116,7 +117,7 @@ export async function prepareDailyReportGraphExecution(
           docDefinition,
         )
       : undefined;
-  const tools = allowAnalysis
+  const tools = allowReads
     ? bindDailyReportTaskTools({
         selected,
         snapshot,
@@ -140,6 +141,5 @@ export async function prepareDailyReportGraphExecution(
     documents,
     tools,
     owns,
-    allowAnalysis,
   };
 }

@@ -212,8 +212,11 @@ function codedError(code: string, message: string): Error {
 }
 
 /** Keep the verified page projection separate from the SDK callback. */
-export function serializeApplePage(request: LanguageModelRequest) {
-  const wire = serializeAppleRequest(request);
+export function serializeApplePage(
+  request: LanguageModelRequest,
+  session?: AppleRequestSession,
+) {
+  const wire = serializeAppleRequest(request, undefined, session);
   if (!wire.nativeToolResults?.length) return wire;
   const messages = request.messages.filter(
     m => m.role === 'system' || m.role === 'user',

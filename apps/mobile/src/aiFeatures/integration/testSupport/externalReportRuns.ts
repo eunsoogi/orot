@@ -1,4 +1,3 @@
-import { createDailyReportIdentity } from '@orot/domain';
 import type { PublicWebSearch } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
@@ -7,15 +6,9 @@ import { parsePossibilityConversationReport } from '../../../ragConversation/con
 import { answer as possibilityAnswer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
-import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
-import { createDailyReportService } from '../dailyReportService';
 import { publicSearchNotice } from '../defaultPublicSearch';
-import {
-  prepareReportDatabase,
-  reportRequest,
-  selectedReportProvider,
-} from './dailyReportFailureStageFixtures';
-import { dailyTestConsent } from './dailyTestConsent';
+import { prepareReportDatabase } from './dailyReportFailureStageFixtures';
+import { runDailySummary } from './dailySummaryRun';
 import {
   committedPatternReader,
   patternQuestion,
@@ -30,7 +23,7 @@ import {
 } from './externalVisitRun';
 import { runExternalPossibility } from './externalPossibilityRun';
 import { createReportModel, type ReportRoute } from './reportRoutes';
-import { stopControl, type SilentPoint } from './silentReply';
+import type { SilentPoint } from './silentReply';
 
 /** Creates, saves and reopens one Daily Summary. Returns the request count. */
 export async function daily(
@@ -38,39 +31,17 @@ export async function daily(
   size: Size,
   silent?: SilentPoint,
 ) {
-  const model = await createReportModel(
-    route,
-    () => JSON.stringify({ type: 'result', value: { indexes: [0] } }),
-    silent,
-  );
-  await withReopenableDatabase(async connection => {
-    await prepareReportDatabase(connection.database);
-    await seedHeartRates(
-      createRecordRepository(connection.database),
-      '2035-01-01T02:00:00Z',
-      size,
-    );
-    const consent = dailyTestConsent();
-    const result = await createDailyReportService({
-      database: connection.database,
-      resolveSelected: async () =>
-        selectedReportProvider(model.provider, model.remote, model.modelId),
-      consent,
-      now: () => '2035-01-01T12:00:00Z',
-      createRunId: () => 'external-daily',
-    })(reportRequest(stopControl().signal));
-    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    expect(consent.authorize).toHaveBeenCalledTimes(
-      model.approvals(model.bodies.length),
-    );
-    connection.reopen();
-    expect(
-      await createDailyReportStorage(connection.database).lookup(
-        createDailyReportIdentity('2035-01-01', 'UTC'),
+  const { bodies, report, reopened } = await runDailySummary(route, {
+    seed: database =>
+      seedHeartRates(
+        createRecordRepository(database),
+        '2035-01-01T02:00:00Z',
+        size,
       ),
-    ).toMatchObject({ status: 'saved', report: result.report });
+    silent,
   });
-  return model.bodies.length;
+  expect(reopened).toEqual(report);
+  return bodies.length;
 }
 
 export async function pattern(
@@ -92,7 +63,14 @@ export async function pattern(
     await prepareReportDatabase(f.database);
     await seedPatternDays(f.database, size === 'dense' ? 28 : 10);
     const { result, authorize } = await runExternalPattern(f.database, model);
-    if (result.status !== 'ready') throw new Error(JSON.stringify(result));
+    if (result.status !== 'ready') {
+      const kept = await createConversationArtifactStorage(
+        committedPatternReader(f.sibling),
+      ).read(patternTurnId);
+      expect(kept?.status).not.toBe('complete');
+      expect(kept?.citations ?? []).toEqual([]);
+      throw new Error(JSON.stringify(result));
+    }
     expect(authorize).toHaveBeenCalledTimes(
       model.approvals(model.bodies.length),
     );
@@ -120,6 +98,8 @@ export async function possibility(
   size: Size,
   silent?: SilentPoint,
   search?: PublicWebSearch,
+  /** The sections of the reply. */
+  sections = possibilityAnswer,
 ) {
   const model = await createReportModel(
     route,
@@ -134,7 +114,7 @@ export async function possibility(
         type: 'result',
         value: {
           answerKind: 'grounded',
-          answer: possibilityAnswer,
+          answer: sections,
           supportingEvidenceIds: [
             returnedEvidence(body),
             ...(search ? ['web-result-1'] : []),
@@ -158,6 +138,8 @@ export async function possibility(
     expect(
       parsePossibilityConversationReport(reopened?.answer ?? '')?.sections,
     ).toHaveLength(5);
+    for (const section of Object.values(sections))
+      expect(reopened?.answer).toContain(section);
     expect(reopened).toMatchObject({
       modelId: model.modelId,
       citations: [

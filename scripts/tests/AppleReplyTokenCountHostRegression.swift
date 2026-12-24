@@ -36,7 +36,7 @@ final class LanguageModelSession: @unchecked Sendable {
         let rawContent: GeneratedContent
     }
 
-    static let text = #"{"answer":"Synthetic."}"#
+    nonisolated(unsafe) static var text = #"{"answer":"Synthetic."}"#
     static let replyTokens = 1028
     static let reasoningTokens = 300
     /// Output of an earlier reply in a session that the bridge keeps after a lookup.
@@ -110,7 +110,8 @@ enum AppleReplyTokenCountHostRegression {
             "mode": "structured", "nativeResponseSchema": schema, "nativeToolChoice": "auto",
             "nativeTools": [["name": "read_records", "description": "Synthetic.", "parameters": schema]],
         ]) { $1 }
-        for (name, request) in [("plain", plain), ("guided", guided), ("tools", tools)] {
+        let requests = [("plain", plain), ("guided", guided), ("tools", tools)]
+        for (name, request) in requests {
             let generated = try await AppleFoundationModelsSession.generate(request as NSDictionary, requestId: "generate-\(name)")
             try check(generated, "\(name) generate")
             let streamed = try await AppleFoundationModelsSession.stream(request as NSDictionary, requestId: "stream-\(name)") { _ in true }
@@ -121,6 +122,42 @@ enum AppleReplyTokenCountHostRegression {
             throw Failure(message: "limits: \(LanguageModelSession.limits)")
         }
         print("Apple reply token count: 6 paths passed")
+        for (reply, text) in cutReplies {
+            LanguageModelSession.text = text
+            for (name, request) in requests.dropFirst() {
+                try await refuses("\(reply), \(name) generate") {
+                    _ = try await AppleFoundationModelsSession.generate(request as NSDictionary, requestId: UUID().uuidString)
+                }
+                try await refuses("\(reply), \(name) stream") {
+                    _ = try await AppleFoundationModelsSession.stream(request as NSDictionary, requestId: UUID().uuidString) { _ in true }
+                }
+            }
+        }
+        print("Apple reply completeness: \(cutReplies.count) cut replies refused on 4 paths")
+    }
+
+    /// Report replies that ended early. The SDK closes each one into JSON that fits its format:
+    /// with fewer entries, with source 1 instead of 12, with half a sentence, with fewer questions.
+    static let cutReplies = [
+        ("Daily Summary between two entries",
+         #"{"type":"result","value":{"indexes":[0,12],"analysis":[{"kind":"interpretation","text":"Synthetic.","evidenceIndexes":[0,12]}"#),
+        ("Daily Summary inside a number", #"{"type":"result","value":{"indexes":[0,1"#),
+        ("Disease Possibility inside its last section",
+         #"{"type":"result","value":{"answerKind":"grounded","observations":"Synthetic.","nextSteps":"Synthetic next st"#),
+        ("Visit Questions between two questions",
+         #"{"type":"result","value":{"status":"suggestions","questions":[{"kind":"confirmed_fact","questionText":"Synthetic?","evidenceIds":["e1"]}"#),
+    ]
+
+    @available(macOS 26.0, *)
+    static func refuses(_ path: String, _ work: () async throws -> Void) async throws {
+        do {
+            try await work()
+        } catch {
+            let code = appleFoundationModelsNativeFailure(error).userInfo["code"] as? String
+            guard code == "INCOMPLETE_REPLY" else { throw Failure(message: "\(path): \(code ?? "none")") }
+            return
+        }
+        throw Failure(message: "\(path): a cut reply was taken for complete")
     }
 
     /// The count of this reply alone: neither an earlier reply nor reasoning belongs to it.

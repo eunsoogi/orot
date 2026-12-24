@@ -146,17 +146,22 @@ import Foundation
             }
             try Task.checkCancellation()
             var finalText: String?
+            // The acknowledgement of a required call is no reply. Every other guided text must be complete.
+            let guidedText = { (content: GeneratedContent) in
+                try required ? content.jsonString : AppleFoundationModelsCodec.completeText(content)
+            }
             let countBefore = AppleFoundationModelsCodec.outputTokens(session)
             do {
                 if let snapshot {
                     if let schema {
+                        var last: GeneratedContent?
                         for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
-                            let text = value.rawContent.jsonString
-                            finalText = text
-                            if !required, generation.permitsSnapshot(), !snapshot(text) {
+                            last = value.rawContent
+                            if !required, generation.permitsSnapshot(), !snapshot(value.rawContent.jsonString) {
                                 throw CancellationError()
                             }
                         }
+                        finalText = try last.map(guidedText)
                     } else {
                         for try await value in session.streamResponse(to: prompt, options: options) {
                             finalText = value.content
@@ -166,7 +171,7 @@ import Foundation
                         }
                     }
                 } else if let schema {
-                    finalText = try await session.respond(to: prompt, schema: schema, options: options).content.jsonString
+                    finalText = try await guidedText(session.respond(to: prompt, schema: schema, options: options).content)
                 } else {
                     finalText = try await session.respond(to: prompt, options: options).content
                 }
