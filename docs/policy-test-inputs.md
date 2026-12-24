@@ -70,6 +70,10 @@
 | `scripts/ci/tests/ios-compile-fail-safe.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-inputs.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-proof.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request-await.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request-cli.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request-workflow.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-selection-cli.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-shared-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile.test.mjs` | `always` |
