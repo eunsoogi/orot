@@ -94,10 +94,6 @@ test.each([
     'provider_response_malformed',
   ],
   [{ status: 'failed', kind: 'stale_evidence' }, 'stale_evidence'],
-  [
-    { status: 'failed', kind: 'provider_answer_stalled' },
-    'provider_answer_stalled',
-  ],
   [{ status: 'failed' }, 'validation_failed'],
   [{ status: 'model-unavailable' }, 'provider_unavailable'],
   [{ status: 'denied' }, 'consent_required'],

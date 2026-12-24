@@ -1,3 +1,4 @@
+import type { PublicWebSearch } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { runRagConversationTurn } from '../../../ragConversation/service';
@@ -6,16 +7,23 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createRagConversationService } from '../ragConversationService';
-import type { createExternalProvider } from './externalProviderAdapters';
+import type { ReportModel } from './reportRoutes';
+import { stopControl } from './silentReply';
 import { localData, memoryRecord } from './featureServiceFixtures';
 
-/** Runs the production Disease Possibility route with one outside provider over
+/** Runs the production Disease Possibility route with one selected model over
  * synthetic notes, and keeps its turn as the conversation does. */
 export async function runExternalPossibility(
   database: SqlDatabase,
-  { provider, modelId }: Awaited<ReturnType<typeof createExternalProvider>>,
+  { provider: model, modelId, remote }: ReportModel,
   notes: number,
+  /** Allows public search. Without it only the selected model gets a request. */
+  search?: PublicWebSearch,
 ) {
+  // A copy would lose the methods of a provider class.
+  const provider = search
+    ? Object.assign(model, { searchPublicWeb: search })
+    : model;
   const artifacts = createConversationArtifactStorage(database);
   const turn = { id: 'external-possibility', sessionId: 'external-session' };
   const createdAt = '2026-11-17T00:00:00.000Z';
@@ -40,11 +48,10 @@ export async function runExternalPossibility(
   const { data } = localData(records);
   data.openConversationArtifactStorage = async () => artifacts;
   const send = createRagConversationService({
-    selectedAi: async () => selectedTextProvider(provider, true, modelId),
-    // Only the selected model may receive the request, no public search.
+    selectedAi: async () => selectedTextProvider(provider, remote, modelId),
     consent: {
       authorize: async request =>
-        request.consentScope?.purpose === 'public_web_search'
+        !search && request.consentScope?.purpose === 'public_web_search'
           ? 'renewal_required'
           : 'authorized',
     },
@@ -57,7 +64,7 @@ export async function runExternalPossibility(
   const result = await send(
     question,
     [],
-    new AbortController().signal,
+    stopControl().signal,
     {
       inputOrigin: 'shortcut',
       retentionRequestId: turn.id,

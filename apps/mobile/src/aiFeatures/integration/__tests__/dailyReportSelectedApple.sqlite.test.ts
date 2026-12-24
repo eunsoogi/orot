@@ -106,7 +106,7 @@ test.each(['on-device', 'approved-pcc', 'missing-pcc'] as const)(
         expect(stream).not.toHaveBeenCalled();
       } else {
         expect(result.status).toBe('completed');
-        // Both routes send the one report over the watched stream.
+        // Both routes send the one report over the private stream.
         expect(stream).toHaveBeenCalledTimes(1);
         expect(generate).not.toHaveBeenCalled();
       }

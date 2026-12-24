@@ -1,9 +1,23 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import {
+  providerSuccess,
+  type LanguageModelRequest,
+} from '@orot/model-runtime';
+import { analysisWorkflowBudget } from '../../../agent/evidenceWorkflowBudget';
+import {
   periodWindow,
   visitHealthFixture,
 } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
+import { runRagConversationTurn } from '../../../ragConversation/service';
+import {
+  fixture as conversationFixture,
+  response,
+} from '../../../ragConversation/testSupport/conversationEnvelopeFixtures';
+import {
+  answer,
+  input as possibilityInput,
+} from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 
 const window = (from: number) => ({
@@ -15,16 +29,15 @@ const emptyDay = (read: number) =>
   window(Date.UTC(2025, 0, 1) + read * 86_400_000);
 
 async function withPeriodTool(
-  check: (tool: EvidenceSearchTool) => Promise<void>,
+  check: (
+    tool: EvidenceSearchTool,
+    registry: LocalEvidenceReferenceRegistry,
+  ) => Promise<void>,
 ) {
   const fixture = await visitHealthFixture();
+  const registry = new LocalEvidenceReferenceRegistry();
   try {
-    await check(
-      createHealthContextTool(
-        fixture.read,
-        new LocalEvidenceReferenceRegistry(),
-      ),
-    );
+    await check(createHealthContextTool(fixture.read, registry), registry);
   } finally {
     fixture.close();
   }
@@ -56,3 +69,88 @@ test('the period reader states when another period adds nothing', () =>
     // Another run starts without the findings of this one.
     expect(await search(periodWindow, 'another-run')).toEqual([undefined]);
   }));
+
+test.each([false, true])(
+  'Disease Possibility stops when another period adds nothing (remote=%s)',
+  remoteProcessing =>
+    withPeriodTool(async (reader, registry) => {
+      const findings: unknown[] = [];
+      const tool: EvidenceSearchTool = {
+        ...reader,
+        search: async (request, execution) => {
+          const batch = await reader.search(request, execution);
+          findings.push(
+            'status' in batch
+              ? batch.status
+              : batch.coverage.map(row => row.noNewFindings),
+          );
+          return batch;
+        },
+      };
+      // The model asks for another empty day as long as a read is offered.
+      const limit = 12;
+      const { options, generate } = conversationFixture();
+      generate
+        .mockReset()
+        .mockImplementation(async (request: LanguageModelRequest) => {
+          const wanted = findings.length < limit;
+          if (
+            JSON.stringify(request.messages[0]).includes(
+              'Pick one available read',
+            )
+          )
+            return response(
+              wanted ? { tool: tool.id } : { decision: 'ready_to_finalize' },
+            );
+          if (wanted && request.tools?.length)
+            return providerSuccess({
+              text: '',
+              finishReason: 'tool_calls',
+              toolCalls: [
+                {
+                  id: `period-${findings.length}`,
+                  name: tool.id,
+                  arguments: {
+                    window: emptyDay(findings.length + 1),
+                    topics: ['measurements'],
+                  },
+                },
+              ],
+            });
+          return response({
+            type: 'result',
+            value: { answerKind: 'grounded', answer },
+            citations: ['synthetic-evidence'],
+          });
+        });
+      const { workflow } = options;
+      const result = await runRagConversationTurn({
+        ...options,
+        question: possibilityInput.request,
+        entryIntent: 'possibilities',
+        explicitPossibilityChoice: true,
+        resolveLocalEvidenceIdentity: reference => registry.resolve(reference),
+        workflow: {
+          ...workflow,
+          tools: [tool],
+          provider: {
+            ...workflow.provider,
+            capabilities: {
+              ...workflow.provider.capabilities,
+              toolCalling: true,
+            },
+          },
+          execution: {
+            ...workflow.execution,
+            remoteProcessing,
+            allowedScope: {
+              sourceKinds: ['external_medical', 'personal_record'],
+            },
+            budget: analysisWorkflowBudget({}),
+          },
+        },
+      });
+      expect(findings).toEqual([[undefined], [true]]);
+      expect(result).toMatchObject({ status: 'answer' });
+    }),
+);

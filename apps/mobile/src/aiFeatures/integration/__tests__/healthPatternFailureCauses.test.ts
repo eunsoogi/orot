@@ -1,5 +1,4 @@
 import {
-  providerFailure,
   providerSuccess,
   type LanguageModelResponse,
 } from '@orot/model-runtime';
@@ -146,19 +145,6 @@ describe.each([false, true])('remote model: %s', remote => {
     );
     expect(f.generate).toHaveBeenCalledTimes(1);
     expectText(outcome, t('ragConversation.failureStaleEvidence'));
-  });
-
-  test('an answer that stopped', async () => {
-    const { outcome } = await run(remote, f =>
-      f.generate.mockResolvedValue(
-        providerFailure({
-          code: 'response_stalled',
-          message: 'synthetic',
-          retryable: true,
-        }),
-      ),
-    );
-    expectText(outcome, t('ragConversation.failureAnswerStalled'));
   });
 
   test('a cause the app cannot tell', async () => {

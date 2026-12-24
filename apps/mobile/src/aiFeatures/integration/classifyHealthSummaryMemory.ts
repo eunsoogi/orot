@@ -29,7 +29,8 @@ export const savedSummaryConsent = {
 
 /** This tool only classifies the current authored instruction, with the same
  * request for every selected model. It does not receive or look up the earlier
- * summary, stored identifiers, or health data. */
+ * summary, stored identifiers, or health data. Only Stop or a real error ends
+ * it early: without the choice, the part would not be remembered. */
 export async function classifyHealthSummaryMemory(input: {
   question: string;
   selected: ReturnType<typeof requireSelectedAi>;
@@ -42,10 +43,6 @@ export async function classifyHealthSummaryMemory(input: {
   if (!question.trim() || question.length > 1000 || !current()) return;
   const linked = createLinkedAbortController(signal);
   const child = linked.controller.signal;
-  const deadline = setTimeout(
-    () => linked.controller.abort(),
-    DEFAULT_MULTI_AGENT_BUDGET.timeoutMs,
-  );
   const stillCurrent = () => !child.aborted && current();
   let detach: (() => void) | undefined;
   const retired = new Promise<undefined>(resolve => {
@@ -128,7 +125,6 @@ export async function classifyHealthSummaryMemory(input: {
     return undefined;
   } finally {
     detach?.();
-    clearTimeout(deadline);
     linked.controller.abort();
     linked.dispose();
   }

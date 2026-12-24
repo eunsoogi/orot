@@ -5,16 +5,16 @@ import {
   publicResponse,
 } from '../testSupport/publicWebEvidenceTestSupport';
 
-// Fake elapsed time proves cancellation and publication boundaries, not live network speed.
+// Fake elapsed time only. No timer ends a search; Stop does.
 afterEach(() => jest.useRealTimers());
 
-test('keeps the selected provider alive after thirty seconds and accepts its cited result', async () => {
+test('accepts the cited result of a provider that is silent for ten minutes', async () => {
   jest.useFakeTimers();
   const run = publicEvidenceFixture();
   run.search.mockImplementation(
     () =>
       new Promise(resolve => {
-        setTimeout(() => resolve(providerSuccess(publicResponse)), 45_000);
+        setTimeout(() => resolve(providerSuccess(publicResponse)), 600_000);
       }),
   );
   const pending = createPublicWebEvidence(run)!.tool.search(run.request);
@@ -22,9 +22,9 @@ test('keeps the selected provider alive after thirty seconds and accepts its cit
     value => value,
     () => 'rejected',
   );
-  await jest.advanceTimersByTimeAsync(30_001);
+  await jest.advanceTimersByTimeAsync(599_999);
   expect(run.search.mock.calls[0]![1]!.signal!.aborted).toBe(false);
-  await jest.advanceTimersByTimeAsync(14_999);
+  await jest.advanceTimersByTimeAsync(1);
   expect(await outcome).toMatchObject({
     items: [expect.objectContaining({ sourceKind: 'external_medical' })],
   });
@@ -33,7 +33,7 @@ test('keeps the selected provider alive after thirty seconds and accepts its cit
   expect(jest.getTimerCount()).toBe(0);
 });
 
-test('Stop during the extended window wins over a late provider result without retrying', async () => {
+test('Stop during the silence wins over a late provider result without retrying', async () => {
   jest.useFakeTimers();
   const run = publicEvidenceFixture();
   let finish!: (value: Awaited<ReturnType<typeof run.search>>) => void;
@@ -51,49 +51,13 @@ test('Stop during the extended window wins over a late provider result without r
     () => 'published',
     () => 'cancelled',
   );
-  await jest.advanceTimersByTimeAsync(45_000);
+  await jest.advanceTimersByTimeAsync(600_000);
   run.controller.abort();
   expect(await outcome).toBe('cancelled');
   expect(run.search.mock.calls[0]![1]!.signal!.aborted).toBe(true);
   finish(providerSuccess(publicResponse));
   await Promise.resolve();
   expect(await outcome).toBe('cancelled');
-  expect(run.search).toHaveBeenCalledTimes(1);
-  expect(jest.getTimerCount()).toBe(0);
-});
-
-test('a genuine watchdog expiry remains a timeout and cannot be replaced by late success', async () => {
-  jest.useFakeTimers();
-  const run = publicEvidenceFixture();
-  let finish!: (value: Awaited<ReturnType<typeof run.search>>) => void;
-  run.search.mockImplementation(
-    () =>
-      new Promise(resolve => {
-        finish = resolve;
-      }),
-  );
-  const outcome = createPublicWebEvidence({
-    ...run,
-    recoverUnavailable: true,
-  })!.tool.search(run.request);
-  await jest.advanceTimersByTimeAsync(179_999);
-  expect(run.search.mock.calls[0]![1]!.signal!.aborted).toBe(false);
-  await jest.advanceTimersByTimeAsync(1);
-  const timedOut = await outcome;
-  expect(timedOut).toMatchObject({
-    items: [],
-    coverage: [
-      {
-        gaps: [
-          'Public web search timed out; no external evidence was retrieved.',
-        ],
-      },
-    ],
-  });
-  expect(run.search.mock.calls[0]![1]!.signal!.aborted).toBe(true);
-  finish(providerSuccess(publicResponse));
-  await Promise.resolve();
-  expect(await outcome).toBe(timedOut);
   expect(run.search).toHaveBeenCalledTimes(1);
   expect(jest.getTimerCount()).toBe(0);
 });
