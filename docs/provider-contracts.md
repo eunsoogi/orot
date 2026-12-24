@@ -74,6 +74,11 @@ unchanged:
 | Generating a recording title on the device                                             | Apple on-device                                      |
 | Local Daily document                                                                   | Apple on-device, exact app instance for the document |
 
+The Daily row covers the imported-document owner only. The ordinary health and
+personal-record reads in Daily come from the report's own prepared snapshot, and
+every selected tool-calling model is offered them, as in a conversation. A remote
+model still needs a live transfer consent for each request.
+
 A test-only adapter that declares `processing: 'on-device'` and every text
 capability is refused on the on-device paths with no model dispatch, no
 confirmation and no storage write (`appDataModelAllowlistPaths.test.ts`, the
@@ -149,8 +154,8 @@ retain their own authorization and lifecycle.
 | Selected files                              | `dispatchConversationFileSend.ts` checks the live model and its Settings consent, and `runConversationFileTurn.ts` sends the question through the shared Conversation sender for every model. The file is one evidence item. `providers/directFilePort.ts` decides whether the request carries the original or the text extracted on the device. | `selectedFileModelParity.test.ts` sends the same files to an on-device model, a cloud model that takes documents and one that does not. `selectedFileConsentTurns.test.ts` checks consent before, during and after a turn. |
 | Manual and opted-in automatic meal analysis | `diet/mealMenuRecognitionSend.ts` shares `runImageAnalysisWorkflow` and `ImageInputChatModel` with the bound meal route.                                                                                                                                                                                                                         | `providerImageCapability.sqlite.test.ts` and `mealPhotoAdapterSubmission.sqlite.test.ts` check the new adapter, unsupported and unbound choices, meal consent and storage.                                                 |
 | Visit Questions                             | `agent/visitQuestions/workflow.ts` uses the selected graph responder and evidence tools. The adapter controls wire guidance. The app requests one local read per turn; the Anthropic adapter also sends `disable_parallel_tool_use`. Every model gets the same bounded corrections, denial tokens and failure messages.                          | `workflow.test.ts` observes two calls, renewed consent and restored citations. `workflowNativeTokenCount.test.ts` checks admission before dispatch.                                                                        |
-| Daily Summary                               | `dailyReportGenerationRun.ts` runs the three Daily nodes below. The selected chat model owns the wire and the local document requires the exact app instance.                                                                                                                                                                                    | `dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts` count reads, calls and saves.                                                                                                                 |
-| Disease Possibility                         | `diseaseHypotheses/task.ts` runs `runMultiAgentWorkflow`. The feature validates evidence and owns the saved lineage.                                                                                                                                                                                                                             | `generatedDiseaseWorkflow.test.ts` observes three calls, history lookup, source deletion and unavailable model assets.                                                                                                     |
+| Daily Summary                               | `dailyReportTaskRun.ts` runs the shared evidence graph. The selected chat model owns the wire and the local document requires the exact app instance.                                                                                                                                                                                            | `dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts` count reads, calls and saves.                                                                                                                 |
+| Disease Possibility                         | Conversation and At a Glance both run the report as a `ragConversation/service.ts` turn on the multi-agent graph. `structuredPossibilityReport.ts` selects the report shape. A summary saved by an earlier version opens read-only.                                                                                                              | `possibilityTransportJourney.integration.test.ts` checks the calls, `generatedPossibilityParent.test.ts` checks the saved lineage and `earlierSavedSummary.sqlite.test.ts` checks that earlier results still open.         |
 | Calendar classification and Decisions       | `medicalAppointments/classificationWorkflow.ts` uses the graph responder. `providers/calendarDecisions` resolves the saved pair and maps the structured request to the OpenAI API transport.                                                                                                                                                     | `calendarClassificationProviderPort.test.ts` and `calendarDecisionsAdapter.test.ts` cover a test provider, the existing adapter and renewal before dispatch.                                                               |
 | Recording, titles, recap and section memory | `selectedRecordingProvider.ts` requests a native fence. `recapCompletion.ts` uses `transcriptRecapPort`. Titles and section memory retain their separate write policies.                                                                                                                                                                         | `nativeHandoffFence.test.ts`, `recordingTitleGeneration.sqlite.test.ts`, `recapProviderRoute.test.ts` and `SemanticHealthSummarySection.sqlite.test.tsx` check handoff, stale owners and saves.                            |
 | Encounter review                            | `longEncounterReview.ts` resolves the local receipt, the protected Plan page wire or a selected PCC or API-key model per page through `providers/encounterPages`.                                                                                                                                                                                | `encounterPageRoutes.test.ts`, `chatGPTPlanPageDispatch.test.ts` and `longEncounterReview.sqlite.test.ts` cover route selection and transcript validation.                                                                 |
@@ -175,6 +180,19 @@ return reuses a settled answer once protection is confirmed. Losing an owner
 retires the answer immediately, including while a return check is pending.
 Acquisition failure and teardown release the listeners. The ownership tests
 also cover a replacement with the same public model ID.
+
+Every selectable model can propose a template and its opening in one request.
+`captureNativeConversationSelectionWitness` proves the saved choice, and an
+API-key model also needs the key that resolved it (`selectedApiKeyCurrent`).
+Replacing or removing that key ends the proof, so the turn shows no opening
+and the next send resolves a new one. The opening shows only after its review,
+and a review that takes longer than four seconds ends without it.
+`conversationEntryScope` is the scope that the template request, the opening and
+the review declare to the consent check. A saved permission names source kinds,
+so a request that names none is refused for every remote model.
+`ComposerOpeningAllProviders.test.tsx` and `ComposerOpeningKeyChange.test.tsx`
+cover each adapter through the app's own selection, session options and saved
+permission. `ComposerOpeningPermission.test.tsx` covers a missing permission.
 
 `providers/recording/nativeHandoffFence.ts` retains the native adapter class
 check for both Apple IDs. An independently constructed
@@ -279,7 +297,24 @@ what is sent. Where the model runs is not consulted.
 - The consent is checked before the file is read and again before every request.
   Withdrawing it stops the next request of a running turn. A model on the device
   needs no transfer consent.
-- The turn is shown but not stored, whichever model answers it.
+- An answered turn is saved like a typed one, whichever model answers it. The
+  saved turn holds the question as shown, the answer, the model that answered,
+  the file's name and kind, and whether the answer cited the file. The original,
+  its extracted text, its content hash and its receipt are never stored, and the
+  name is never sent to a model.
+- A question that fails, is stopped or is refused leaves no request, answer or
+  retry entry. Its request row is written together with the answer.
+- A later question sends the saved question and answer as history through the
+  same consent check as any other saved turn. It never sends the file again.
+- While the person stays in the conversation, the source opens on the extracted
+  text, also when the saved rows are read again after a deletion, a failed
+  deletion or Undo. `conversationLoadedFiles.ts` holds that link in memory only.
+- After the person leaves the conversation and it is loaded again, or the app
+  starts again, the file stays listed as the source under its name, and opening
+  it says that its text cannot be shown.
+- `savedFileConversation.sqlite.test.ts` and `savedFileHistory.sqlite.test.ts` check
+  what is saved, reopened, sent as history and deleted with each kind of model.
+  `savedFileScreen.sqlite.test.tsx` checks the source on the mounted screen.
 
 ### Tools in photo turns
 
@@ -320,17 +355,15 @@ vendor upload, separate cache or server-side storage.
 
 ## Daily Summary, recap and section memory
 
-The Daily service uses `runDailyReportWorkflow` from `@orot/agent-runtime`.
-The graph carries only a phase. Each invocation keeps its selected model,
-snapshots, consent, witnesses and result in its own closures. The existing
-service starts Calendar preparation and any overlapping work before the graph.
-There is no checkpoint, second history, retry or provider search.
-
-| LangGraph node  | Existing feature work                                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `prepare_daily` | Consume the selected model and initial snapshot once, project the facts, then honor the existing warm pause and resumption.       |
-| `analyze_daily` | Open the selected request, check consent, reprove the evidence and run the model. Reject ungrounded indexes and malformed output. |
-| `publish_daily` | Recheck the exact dispatched snapshot, owner and revision, validate the candidate, save it once and check publication ownership.  |
+The Daily service uses `runMultiAgentWorkflow` from `@orot/agent-runtime`,
+the same execution graph as the other analysis features. The service selects
+and prepares the admitted snapshot before entering the graph. The existing
+reader re-proves the exact records, Calendar and supplements for each required
+boundary. The runtime settles native calls against checked evidence and links
+the final selected indexes to the app-owned original sources. The single
+atomic publication runs under the live terminal authority after the existing
+opening settles and the latest source reproof succeeds. There is no separate
+Daily graph, checkpoint, second conversation history or provider search.
 
 A failed preparation or analysis ends the graph. The selected provider must
 still be available, match the selection and accept text. A mismatch confined

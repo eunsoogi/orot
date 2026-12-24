@@ -14,6 +14,8 @@ export interface DietReview {
   /** Photos left out because they were already registered. */
   readonly registered: number;
   readonly failures: readonly MealPhotoImportFailure[];
+  /** Places of the failed photos in the album selection, when several were chosen. */
+  readonly failedPositions?: readonly number[];
 }
 
 /** What the menu analysis screen works on; the opener stores it before pushing the route. */
@@ -41,7 +43,8 @@ export interface DietMenuResult {
   readonly added: number;
   readonly overflow: number;
   readonly photoCount: number;
-  readonly sentCount: number;
+  /** Photos the names come from; fewer than all after a stop on the way. */
+  readonly usedCount: number;
 }
 
 export interface DietSessionState {
@@ -64,10 +67,19 @@ export interface DietSessionState {
   readonly analysis: DietMenuAnalysisRequest | null;
   /** Menus found for one meal, shown once on its detail. */
   readonly menuResult: DietMenuResult | null;
+  /** Meals saved together whose photos were only partly used; each detail shows it once. */
+  readonly savedMenuResults: readonly DietMenuResult[];
   /** Increases after every write so visible screens reload. */
   readonly revision: number;
   /** An explicit Overview CTA, consumed before opening the existing photo source picker. */
   readonly pendingOverviewAdd: boolean;
+}
+
+/** The one-time result the detail of `mealId` shows. */
+export function menuResultFor(state: DietSessionState, mealId: string | null) {
+  return state.menuResult?.mealId === mealId
+    ? state.menuResult
+    : (state.savedMenuResults.find(result => result.mealId === mealId) ?? null);
 }
 
 export interface DietSession {
@@ -91,6 +103,7 @@ export function createDietSession(today: string = localDateKey()): DietSession {
     homeNotice: null,
     analysis: null,
     menuResult: null,
+    savedMenuResults: [],
     revision: 0,
     pendingOverviewAdd: false,
   };

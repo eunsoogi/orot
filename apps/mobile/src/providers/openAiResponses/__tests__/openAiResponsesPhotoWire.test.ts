@@ -60,6 +60,27 @@ test('an opaque provider photo model sends one ordered Responses request without
   ).toBeNull();
 });
 
+test('an error reply is reported, and a connection that ended without one is not', async () => {
+  const replied = async (...packets: ApiHttpStreamPacket[]) => {
+    const onErrorReply = jest.fn();
+    await readResponsesPhoto(
+      () => wire(packets),
+      request,
+      signal,
+      () => true,
+      onErrorReply,
+    ).catch(() => null);
+    return onErrorReply.mock.calls.length;
+  };
+  const open = { type: 'open' } as const;
+  expect(await replied({ type: 'httpError', status: 401, body: '' })).toBe(1);
+  expect(await replied({ type: 'httpError', status: 503, body: '' })).toBe(1);
+  expect(await replied(open, event({ type: 'response.failed' }))).toBe(1);
+  expect(await replied({ type: 'failure' })).toBe(0);
+  expect(await replied(open, { type: 'failure' })).toBe(0);
+  expect(await replied(open, { type: 'end' })).toBe(0);
+});
+
 test('only the completed terminal message becomes menu text; incomplete, refusal, stale and tool output do not', async () => {
   const completed = (output: readonly unknown[], id = 'resp_synthetic') =>
     event({
@@ -86,7 +107,6 @@ test('only the completed terminal message becomes menu text; incomplete, refusal
     completed([message, message]),
     { type: 'end' } as const,
     { type: 'failure' } as const,
-    { type: 'stalled' } as const,
   ])
     await expect(read([open, rejected])).resolves.toBeNull();
   const created = event({

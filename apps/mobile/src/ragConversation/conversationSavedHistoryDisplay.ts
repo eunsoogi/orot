@@ -14,6 +14,7 @@ import { restoredConversationInterruptionCopy } from './restoredConversationInte
 import type { ConversationRecoveryReason } from './conversationExecutionLease';
 import type { RetainedConversationTask } from './conversationTaskState';
 import type { SavedArchivedCitation } from './savedArchivedCitations';
+import { savedHistoryRowOrigin } from './savedHistoryRowOrigin';
 import { savedAnswerText } from '../routes/overview/healthPatternWeekpartRule';
 /** Persisted history is display-only, including explicitly incomplete state. */
 export type SavedHistoryDisplayRow = {
@@ -112,11 +113,7 @@ export function savedHistoryTranscript(
       shown.text === row.initialResponse.text
     )
       continue;
-    const origin = {
-      restoredHistory: true as const,
-      savedHistoryDisplayOnly: true as const,
-      voiceTimelineOrder: { createdAt: row.createdAt, id: row.id },
-    };
+    const origin = savedHistoryRowOrigin(row);
     const incomplete =
       row.kind === 'interrupted' || (row.kind === 'answer' && row.partial);
     const activity = incomplete

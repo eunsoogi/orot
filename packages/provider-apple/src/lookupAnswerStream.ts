@@ -1,55 +1,35 @@
-import type { AppleGenerationOptions, AppleNativeStreamPacket } from './types';
+import type { AppleCancellationSignal, AppleNativeStreamPacket } from './types';
 import { abortError } from './helpers';
 
-/** Only for replies with already checked evidence. The terminal response is
- * authoritative. Speculative snapshots report progress, never presentation.
- * The shared runtime owns the time limits and aborts the call signal. A run
- * signal abort is Stop, which the provider's own listener already cancels. */
+/** The answer after a record lookup. The terminal response is authoritative, so
+ * speculative snapshots stay private. Nothing here measures time: only the model,
+ * a native error or Stop ends the answer. The provider's own listener already
+ * cancels the native request on Stop. */
 export async function* lookupAnswerStream(
   source: AsyncIterable<AppleNativeStreamPacket>,
-  cancel: () => void,
-  { signal, callSignal, onProgress }: AppleGenerationOptions,
+  signal?: AppleCancellationSignal,
 ): AsyncIterable<AppleNativeStreamPacket> {
   const iterator = source[Symbol.asyncIterator]();
-  let previous = '';
   let stop!: () => void;
   const stopped = new Promise<'stopped'>((resolve) => {
     stop = () => resolve('stopped');
   });
-  // The limit ends only this request: cancel it natively, then stop waiting.
-  const expire = () => {
-    cancel();
-    stop();
-  };
-  const ended = () => signal?.aborted || callSignal?.aborted;
   signal?.addEventListener('abort', stop);
-  callSignal?.addEventListener('abort', expire);
   try {
-    while (!ended()) {
+    while (!signal?.aborted) {
       const result = await Promise.race([iterator.next(), stopped]);
-      if (ended() || result === 'stopped') throw abortError();
+      if (signal?.aborted || result === 'stopped') throw abortError();
       if (result.done) return;
-      const packet = result.value;
-      if (packet.type !== 'snapshot') {
-        yield packet;
+      if (result.value.type !== 'snapshot') {
+        yield result.value;
         return;
-      }
-      // The SDK can repeat a snapshot. Only new nonempty text is progress.
-      if (packet.text.length && packet.text !== previous) {
-        previous = packet.text;
-        try {
-          onProgress?.('text');
-        } catch {
-          // Progress observation cannot fail the reply.
-        }
       }
     }
     throw abortError();
   } finally {
     signal?.removeEventListener('abort', stop);
-    callSignal?.removeEventListener('abort', expire);
     // An unresponsive producer may never settle its outstanding next().
-    // Its request has a unique id. Never let a late reply enter the next attempt.
+    // Never let its late reply enter another request.
     try {
       iterator.return?.().catch(() => undefined);
     } catch {

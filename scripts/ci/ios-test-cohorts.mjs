@@ -81,6 +81,7 @@ const cohorts = {
       'OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
       'OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
       'OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
+      'OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
       'PagedHealthRecordsUITests/testSecondPageValueAndShortThenCompleteBackSwipe',
       'RootNavigationUITests/testAiFeatureSafeAreaActionsAndCancelledThenCompletedEdgeBack',
     ],
@@ -91,6 +92,13 @@ const cohorts = {
     suites: ['navigation'],
     minutes: 20,
     cases: ['RootNavigationUITests/testLargeTextKeepsRootTabsAndRecordingActionsReachable'],
+  },
+  // Timing samples need a VM that no other journey has already loaded.
+  'navigation-responsiveness': {
+    profiles: ['fixtures'],
+    suites: ['navigation'],
+    minutes: 20,
+    classes: ['ForegroundResponsivenessUITests'],
   },
   'navigation-imports': {
     profiles: ['fixtures'],

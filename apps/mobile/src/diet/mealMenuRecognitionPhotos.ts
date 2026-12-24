@@ -26,9 +26,9 @@ export interface MealMenuRecognitionPhotoSource {
 }
 
 export interface MealMenuRecognitionPhotoPlan {
-  /** Photo ids to send, in display order. */
+  /** Every photo id of the meal, in display order. One request takes a bounded group. */
   readonly photoIds: readonly string[];
-  /** All photos of the meal, for "사진 5장 중 앞의 3장으로 찾았어요." */
+  /** All photos of the meal, for "사진 30장 중 3장으로 찾았어요." */
   readonly photoCount: number;
 }
 
@@ -37,9 +37,7 @@ export function planMealMenuRecognitionPhotos(
 ): MealMenuRecognitionPhotoPlan {
   const ordered = [...photos].sort((a, b) => a.order - b.order);
   return {
-    photoIds: ordered
-      .slice(0, MEAL_MENU_RECOGNITION_PHOTO_LIMIT)
-      .map(photo => photo.id),
+    photoIds: ordered.map(photo => photo.id),
     photoCount: ordered.length,
   };
 }

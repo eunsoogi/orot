@@ -2,6 +2,7 @@ import { beginWarmDispatchTurn as beginTurn } from './conversationWarmDispatchRe
 import { hasShownUnsavedAnswer } from './conversationShownAnswerExpiry';
 import { finishConversationLiveRequest } from './finishConversationLiveRequest';
 import { liveConversationObservers } from './conversationLiveObservers';
+import { createConversationFileTurnRetention as createFileTurn } from './conversationFileTurnRetention';
 import { createConversationOrdinaryMemoryOwner } from './conversationOrdinaryMemoryOwner';
 import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
@@ -21,7 +22,6 @@ import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
 import { startConversationRetainedRequest as startRetainedRequest } from './conversationPhotoRequestStart';
-import type { ConversationExecutionAdapter } from './conversationExecutionLease';
 import type { createConversationRequestPreview as requestPreview } from './conversationRequestPreview';
 import { bindConversationPreview as bindPreview } from './conversationPreviewSetup';
 import {
@@ -40,7 +40,7 @@ export function createConversationSessionRequests(
   update: (id: number, change: Partial<ConversationSession>) => void,
   conversationScope: (id: number) => string,
   retention?: ConversationSessionOptions['retention'],
-  execution?: ConversationExecutionAdapter,
+  execution?: ConversationSessionOptions['execution'],
   photo?: Parameters<typeof startRetainedRequest>[0]['photo'],
   cold?: ConversationSessionOptions['coldResume'],
   memoryPort?: ConversationSessionOptions['ordinaryMemory'],
@@ -96,6 +96,7 @@ export function createConversationSessionRequests(
     clearSteering: steering.clear,
     reserveUserMessageId: () => ++messageId,
     discardOpenings: saveRecovery.discardOpenings,
+    awaitsSave: saveRecovery.awaitsSave,
     ...createConversationRequestDisposal(ownership),
     async send(
       id: number,
@@ -169,11 +170,9 @@ export function createConversationSessionRequests(
           activityChanged: activityNotifier(current, update, id, snapshot),
         });
         activities.set(id, activity);
-        const outcome = await onSend(
-          question,
-          history,
-          controller.signal,
-          liveConversationObservers(ownership, {
+        const fileTurn = createFileTurn(ownership, id, request, current);
+        const outcome = await onSend(question, history, controller.signal, {
+          ...liveConversationObservers(ownership, {
             id,
             session,
             request,
@@ -185,7 +184,8 @@ export function createConversationSessionRequests(
             photoInput,
             memory,
           }),
-        );
+          ...fileTurn?.observer,
+        });
         if (
           !ownsOutcome(current(), controllers.get(id) === controller, request)
         )
@@ -212,7 +212,7 @@ export function createConversationSessionRequests(
             request.committed && retained ? retained.toolMessageId : undefined,
           retentionUnavailable: Boolean(retained && !request.committed),
           retainedRequest: retained,
-          currentFile,
+          currentFile: fileTurn,
           restorePromptToComposer: request.restorePromptToComposer,
           find,
           update,

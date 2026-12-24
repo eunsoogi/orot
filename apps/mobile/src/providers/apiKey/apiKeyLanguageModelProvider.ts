@@ -84,10 +84,12 @@ export function createApiKeyLanguageModelProvider(
       if (execution?.signal?.aborted) return fail('cancelled');
       let response;
       try {
-        response = await transport(
+        const pending = transport(
           descriptor.wire.generateRequest(apiKey, modelId, request, document),
           execution?.signal,
         );
+        execution?.onTransportDispatch?.();
+        response = await pending;
       } catch (error) {
         return fail(connectionErrorKind(error));
       }

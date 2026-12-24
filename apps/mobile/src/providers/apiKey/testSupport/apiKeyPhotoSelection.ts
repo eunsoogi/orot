@@ -17,6 +17,8 @@ export function photoSelection(
   supported = true,
   options: {
     readonly structured?: boolean;
+    /** Answers of the requests after the first one. */
+    readonly later?: readonly ApiHttpResponse[];
     readonly requestKey?: () => Promise<string>;
     readonly credentialCurrent?: () => boolean;
   } = {},
@@ -41,7 +43,7 @@ export function photoSelection(
     id === 'gemini-api' && !supported
       ? syntheticGeminiWithoutPhoto(listed)
       : listed;
-  const http = syntheticApiHttp(reply);
+  const http = syntheticApiHttp(reply, ...(options.later ?? []));
   const provider = createApiKeyLanguageModelProvider({
     descriptor,
     catalogModel: model,

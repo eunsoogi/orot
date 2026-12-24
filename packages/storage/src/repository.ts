@@ -1,8 +1,5 @@
 import { ownRecordRepository } from './recordRepositoryOwner';
-import {
-  clearLocalFeatureTables,
-  clearOptionalCheckpointTables,
-} from './localFeatureTableDeletion';
+import { sweepLocalData } from './localDataSweep';
 import { readHealthObservationMonthChart } from './healthObservationMonthChart';
 import type { HealthObservationMonthChartLoader } from './healthObservationMonthChart';
 import { readHealthObservationPage } from './healthObservationPages';
@@ -11,7 +8,6 @@ import type { HealthMedicationPage, HealthMedicationPageRequest } from './health
 import type { HealthObservationCursor, HealthObservationPage } from './healthObservationPages';
 import type { HealthObservationPageFilter } from './healthObservationPageFilter';
 import { RecordIdSchema } from '@orot/domain';
-import { STORAGE_TABLES } from './contracts';
 import type { RecordKind, RecordMap, SyncCheckpoint } from './contracts';
 import {
   deleteStoredRecord,
@@ -28,14 +24,12 @@ import { createTranscriptEvidenceRepository } from './transcriptEvidence';
 import type { TranscriptEvidenceRepository } from './transcriptEvidence';
 import {
   hasStoredRecordId as readStoredRecordIdPresence,
-  listAllLocalDeletionReferences as readAllLocalDeletionReferences,
   readSourceDeletionSnapshot,
   SOURCE_DELETION_TOMBSTONES_TABLE,
 } from './sourceDeletionReferences';
 import type { TypedSourceDeletionReader } from './sourceDeletionReferences';
 import type { SqlDatabase, SqlExecutor } from './sql';
 import { hasExactSourceDeletionReferences } from './sourceDeletionMembership';
-import { clearResearchArtifacts } from './researchDeletion';
 import { readSyncCheckpoint } from './syncCheckpointRead';
 import {
   createPersistedEvidenceSnapshotReader,
@@ -71,14 +65,14 @@ export interface RecordRepository extends RecordWriter, TypedSourceDeletionReade
   getSyncCheckpoint(key: string): Promise<SyncCheckpoint | null>;
   /** SQL preconditions share the typed writer's transaction; callers must not open a nested transaction. */
   transaction<T>(operation: (writer: RecordWriter, sql?: SqlExecutor) => Promise<T>): Promise<T>;
+  /** Empties every table except settings and consent. The callback runs first in the
+   * same transaction, while the rows still exist. */
   deleteAllLocalData(
     withinDeletionTransaction?: (
       transaction: SqlExecutor,
       sourceRecordIds: readonly string[],
-      localRecordIds: readonly string[],
     ) => Promise<void>,
   ): Promise<DeletedLocalDataReferences>;
-  listAllLocalDeletionReferences(): Promise<readonly string[]>;
   hasStoredRecordId(recordId: string): Promise<boolean>;
   listSourceDeletionReferences(sourceRecordId: string): Promise<readonly string[]>;
   /** Exact read-only membership under the same cascade predicate; no descendant enumeration. */
@@ -160,56 +154,14 @@ export function createRecordRepository(database: SqlDatabase): RecordRepository 
     async deleteAllLocalData(withinDeletionTransaction) {
       let deleted: DeletedLocalDataReferences = { sourceRecordIds: [] };
       await database.transaction(async (transaction) => {
-        await clearResearchArtifacts(transaction);
-        await clearLocalFeatureTables(transaction);
-        // Fence conversations begun before this wipe, even when no source records exist.
-        const conversationStore = await transaction.execute(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-          ['conversation_artifact_generation'],
-        );
-        if (conversationStore.rows.length) {
-          await transaction.execute(
-            'UPDATE conversation_artifact_generation SET generation = generation + 1 WHERE singleton = 1',
-          );
-          await transaction.execute('DELETE FROM conversation_artifact_sessions');
-          await transaction.execute('DELETE FROM conversation_artifacts');
-        }
-        const sources = await listStoredRecords(transaction, 'source_record');
-        const sourceRecordIds = sources.map((source) => source.id);
-        const localRecordIds = await readAllLocalDeletionReferences(transaction);
-        // RAG receives every local identity so even unlinked structured rows stay fenced.
-        await withinDeletionTransaction?.(transaction, sourceRecordIds, localRecordIds);
-        if (localRecordIds.length > 0) {
-          await transaction.execute(
-            `INSERT OR IGNORE INTO ${SOURCE_DELETION_TOMBSTONES_TABLE} (source_id) SELECT value FROM json_each(?)`,
-            [JSON.stringify(localRecordIds)],
-          );
-        }
-        // Source cascades remove append-only transcripts only after their recording row is gone.
-        await transaction.execute('DELETE FROM source_records');
-        for (const kind of Object.keys(STORAGE_TABLES) as RecordKind[]) {
-          if (kind !== 'source_record') {
-            await transaction.execute('DELETE FROM ' + STORAGE_TABLES[kind].table);
-          }
-        }
-        await transaction.execute('DELETE FROM visit_preparations');
-        await transaction.execute('DELETE FROM healthkit_sync_checkpoints');
-        // The all-local wipe also removes retained question revision identities.
-        await transaction.execute('DELETE FROM visit_question_revisions');
-        await transaction.execute('DELETE FROM transcript_artifact_staleness');
-        await clearOptionalCheckpointTables(transaction);
+        const sources = await transaction.execute('SELECT id FROM source_records ORDER BY id');
+        const sourceRecordIds = sources.rows.map((row) => String(row.id));
+        await withinDeletionTransaction?.(transaction, sourceRecordIds);
+        await sweepLocalData(transaction);
         deleted = { sourceRecordIds };
       });
       noteDatabaseEvidenceMutation(database);
       return deleted;
-    },
-    async listAllLocalDeletionReferences() {
-      // Snapshot IDs in one transaction; deletion callers fence memory before clearing this store.
-      let references: readonly string[] = [];
-      await database.transaction(async (transaction) => {
-        references = await readAllLocalDeletionReferences(transaction);
-      });
-      return references;
     },
     hasStoredRecordId(recordId) {
       return readStoredRecordIdPresence(database, recordId);

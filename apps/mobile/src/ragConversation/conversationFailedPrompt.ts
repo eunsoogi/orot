@@ -18,7 +18,6 @@ export function conversationFailureReporter(
   retain: (id: number, activity: string) => void,
   id: number,
 ) {
-  const draftRevision = find(id).draftEditRevision ?? 0;
   return (
     failure:
       | RagConversationFailureKind
@@ -34,21 +33,6 @@ export function conversationFailureReporter(
         ...retiredFileConversationTurn(find(id), request),
         error: failureCopy,
       });
-    if (kind === 'provider_answer_stalled') {
-      // Discard the whole pending row, including its tools and any reviewed opening.
-      return restoreFailedPrompt(
-        find,
-        update,
-        id,
-        request.question,
-        request.userMessageId,
-        failureCopy,
-        false,
-        request.restorePromptToComposer &&
-          (find(id).draftEditRevision ?? 0) === draftRevision,
-        request.inputOrigin,
-      );
-    }
     if (interruptedVisit) {
       const { messages } = find(id);
       const response = interruptedVisit.at(-1);
@@ -91,6 +75,7 @@ export function conversationFailureReporter(
       if (
         kind !== 'answer_memory_not_saved' &&
         kind !== 'protected_memory_not_saved' &&
+        kind !== 'generated_report_unavailable' &&
         pending &&
         !pending.withholdHealthBody &&
         opening &&
@@ -179,21 +164,10 @@ export function restoreFailedPrompt(
   error?: string,
   idle = false,
   restorePromptToComposer = true,
-  retryOrigin?: 'composer' | 'shortcut',
 ) {
   const session = find(id);
-  const hasDifferentDraft = retryOrigin
-    ? session.draft.length > 0
-    : session.draft.trim().length > 0 && session.draft.trim() !== question;
-  const lookupRetry = retryOrigin
-    ? {
-        origin: retryOrigin,
-        restoredDraftRevision:
-          restorePromptToComposer && !hasDifferentDraft
-            ? (session.draftEditRevision ?? 0)
-            : undefined,
-      }
-    : undefined;
+  const hasDifferentDraft =
+    session.draft.trim().length > 0 && session.draft.trim() !== question;
   update(id, {
     pendingMessage: null,
     ...(restorePromptToComposer
@@ -205,12 +179,10 @@ export function restoreFailedPrompt(
             ...message,
             failed: true,
             deliveryPending: false,
-            ...(lookupRetry && { lookupRetry }),
           }
         : message,
     ),
     ...(error === undefined ? {} : { error }),
-    ...(retryOrigin ? { errorSurface: 'lookupRetry' } : {}),
     ...(idle ? { busy: false } : {}),
   });
 }

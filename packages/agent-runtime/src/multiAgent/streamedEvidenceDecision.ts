@@ -4,6 +4,7 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import type { ModelTextObserver } from './modelCall';
+import type { RuntimeContext } from './runtimeContext';
 import { requiredEvidenceDecision } from './verifiedModelReplay';
 
 /** Only a task with an admitted follow-up may interrupt the initial guided
@@ -52,12 +53,24 @@ export function observeEvidenceDecision(
   return { provider: observed, decision };
 }
 
+/** Mark every reply of a report task, on any selected model. */
+export function reportObserver<T>(
+  { task, photoInput }: Pick<RuntimeContext<T>['options'], 'task' | 'photoInput'>,
+  onTextEvent?: ModelTextObserver,
+): ModelTextObserver | undefined {
+  if (task?.nativeEvidenceProgress !== 'until_unchanged' || photoInput) return onTextEvent;
+  return Object.assign((event: Parameters<ModelTextObserver>[0]) => onTextEvent?.(event), {
+    ...onTextEvent,
+    report: true as const,
+  });
+}
+
 /** Choose how a guided request (schema or tools) may stream. An adapter that
- * declares `structuredOutputStreaming: false` keeps every guided request on
- * its complete path, except the Conversation early-stop decision when it also
- * declares an ordered stream. That private stream feeds only the decision:
- * the display observer sees nothing until the validated result. Undefined
- * means the request uses the complete path. */
+ * declares `structuredOutputStreaming: false` keeps guided requests on its
+ * complete path, except when it also declares an ordered stream and the reply is
+ * a report, the answer after a lookup, or the Conversation early-stop decision.
+ * That stream is private: the display observer sees nothing until the validated
+ * result. Undefined means the request uses the complete path. */
 export function guidedStreamObserver(
   provider: LanguageModelProvider,
   onTextEvent?: ModelTextObserver,
@@ -65,9 +78,8 @@ export function guidedStreamObserver(
   const display = provider.capabilities.structuredOutputStreaming;
   if (display !== false && (display !== true || onTextEvent !== undefined))
     return { observer: onTextEvent };
-  // A watched lookup answer is private and needs the stream for its limits.
-  if (onTextEvent?.watchLookupAnswer && provider.capabilities.lookupAnswerWatchdog)
-    return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
-  if (!onTextEvent?.requiresEvidenceFromStream || !canStreamOrderedResult(provider)) return;
+  const streams =
+    onTextEvent?.report || onTextEvent?.lookupAnswer || onTextEvent?.requiresEvidenceFromStream;
+  if (!streams || !canStreamOrderedResult(provider)) return;
   return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
 }

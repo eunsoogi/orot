@@ -47,6 +47,9 @@ export function RetainedDietRoot({
     mode: 'protected' | 'visibleOnly';
   }>();
   const nextEpoch = useRef(0);
+  const clearedEpoch = useRef<number | undefined>(undefined);
+  const latestFactory = useRef(repositoryFactory);
+  latestFactory.current = repositoryFactory;
   const admittedEpoch = useRef<number | undefined>(undefined);
   const liveAuthority = useRef(isCurrent);
   liveAuthority.current = isCurrent;
@@ -140,6 +143,7 @@ export function RetainedDietRoot({
       else pause();
     });
     const clear = subscribeLocalDataClear(() => {
+      clearedEpoch.current = admittedEpoch.current;
       retire();
       prove();
     });
@@ -182,12 +186,23 @@ export function RetainedDietRoot({
     return null;
   const epoch = admission.epoch;
   const exactTab = captureTab?.();
-  const canAct = () =>
-    admittedEpoch.current === epoch &&
-    !locked.current &&
-    revision.current === actionRevision &&
-    exactTab?.() !== false &&
-    isCurrent();
+  // One stay on this tab with this repository and data. A phase change or a
+  // lock does not end it, unlike the action authority of a single render.
+  const presentationCurrent = () =>
+    admittedEpoch.current === epoch && exactTab?.() !== false;
+  const canAct = Object.assign(
+    () =>
+      presentationCurrent() &&
+      !locked.current &&
+      revision.current === actionRevision &&
+      isCurrent(),
+    {
+      presentationCurrent,
+      dataRevoked: () =>
+        clearedEpoch.current === epoch ||
+        latestFactory.current !== admission.factory,
+    },
+  );
   return (
     <RetainedRootTabPresentation visible={visible} isActionCurrent={canAct}>
       <NavigationLeaveStateRegistrationProvider

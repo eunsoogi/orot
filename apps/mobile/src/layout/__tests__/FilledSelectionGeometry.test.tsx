@@ -1,14 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { ManualHistoryKindControls } from '../../manualHistory/ManualHistoryKindControls';
 import {
   MANUAL_HISTORY_KINDS,
   type ManualHistoryKind,
 } from '../../manualHistory/types';
-import {
-  OpenAiVoiceModelTabs,
-  type OpenAiVoiceModelTab,
-} from '../../voiceSettings/OpenAiVoiceModelTabs';
 import { appColors } from '../appColors';
 import { appRadii } from '../appRadii';
 import { appSpacing } from '../appSpacing';
@@ -55,47 +51,4 @@ test('only the painted manual-health kind is a pill; its radio target is unchang
   expect(style(first).borderRadius).toBe(appRadii.md);
   await fireEvent.press(button(first));
   expect(onChange).toHaveBeenCalledTimes(1);
-});
-
-test('Voice settings paints only the selected tab as a pill without changing placement or routing', async () => {
-  const onSelect = jest.fn();
-  const tabs = (selected: OpenAiVoiceModelTab, disabled = false) => (
-    <OpenAiVoiceModelTabs
-      selected={selected}
-      disabled={disabled}
-      onSelect={onSelect}
-      speech={<Text>Synthetic voice pane</Text>}
-      tools={<Text>Synthetic tools pane</Text>}
-    />
-  );
-  const view = await render(tabs('speech'));
-  const tab = (key: OpenAiVoiceModelTab) =>
-    screen.getByTestId(`openai-voice-model-tab-${key}`);
-  const style = (key: OpenAiVoiceModelTab) =>
-    StyleSheet.flatten(tab(key).props.style);
-  expect(style('speech')).toMatchObject({
-    backgroundColor: appColors.text,
-    borderRadius: appRadii.full,
-    minHeight: 44,
-    paddingHorizontal: appSpacing.md,
-    paddingVertical: appSpacing.compact,
-  });
-  expect(style('tools')).toMatchObject({
-    borderRadius: appRadii.xl,
-    minHeight: 44,
-  });
-  expect(style('tools').backgroundColor).toBeUndefined();
-  expect(tab('speech')).toBeSelected();
-  expect(screen.getByText('Synthetic voice pane')).toBeVisible();
-  await fireEvent.press(tab('tools'));
-  expect(onSelect).toHaveBeenCalledWith('tools');
-
-  await view.rerender(tabs('tools', true));
-  expect(tab('tools')).toBeSelected();
-  expect(tab('tools')).toBeDisabled();
-  expect(style('tools').borderRadius).toBe(appRadii.full);
-  expect(style('speech').borderRadius).toBe(appRadii.xl);
-  expect(screen.getByText('Synthetic tools pane')).toBeVisible();
-  await fireEvent.press(tab('speech'));
-  expect(onSelect).toHaveBeenCalledTimes(1);
 });

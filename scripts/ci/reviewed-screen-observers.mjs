@@ -48,6 +48,8 @@ export const reviewedScreenObservers = {
   // Meter permission, playback stop and pending capture only. Never stop ongoing capture.
   'ios/OrotMobile/RecordingMeteringPermission.swift': 'scene scene',
   'ios/OrotMobile/RecordingModule.swift': 'scene scene',
+  // Test products only. Read displayed content before and after a return; change no view or data.
+  'ios/OrotMobile/RouteResponsivenessObserver.swift': 'scene scene',
   // Transport OS phase and lock events separately. Wait only for missing startup state.
   'src/appEntry/appForeground.ts': 'app app phase phase',
   'src/ragConversation/conversationExecutionNative.ts': 'bridge phase phase',
@@ -105,11 +107,13 @@ export const reviewedScreenObservers = {
   'src/dailyReminders/useDailyReminderSettings.ts': 'phase',
   'src/routes/SettingsHealthConnectionSection.tsx': 'pending',
   'src/routes/SettingsReplyNotificationSection.tsx': 'phase',
+  // Pause a running menu analysis and resume it on return. Cancel only a pending consent tap.
+  'src/diet/useDietMenuAnalysisAccess.ts': 'lock phase',
   // Cancel pending analysis, deletion, undo or export. Retain staged selections and consent.
-  'src/diet/DietMenuAnalysisRoute.tsx': 'lock phase',
   'src/diet/dietSelectedMealDeletion.ts': 'lock',
   'src/diet/dietUndoStorage.ts': 'lock',
-  'src/diet/useDayLifecycle.ts': 'phase',
+  // Hold started photo work while unreadable or away; never touch what is displayed.
+  'src/diet/useDietJobAccess.ts': 'lock phase',
   'src/diet/useDietSelectedMealDeletion.ts': 'phase',
   'src/diet/useMealPhotoExport.ts': 'phase',
   // Gate new file reads and day handoffs. Keep committed meals, photos and tab state.
@@ -118,6 +122,8 @@ export const reviewedScreenObservers = {
   'src/diet/useDietDay.ts': 'pending',
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.
   'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
+  // Repeats a photo store that a lock broke, after the unlock; it has no display.
+  'ios/OrotMobile/MealPhotoLockWait.swift': 'lock lock scene',
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
   'src/diet/useRecentDietDays.ts': 'memory',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
@@ -139,6 +145,9 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
+  // Resume only a mounted detail read whose current admission failed, once the live owner returns.
+  // Keep a settled body or still-pending read unchanged; do not renew retired actions.
+  'src/memory/useRetryUnsettledMemoryRead.ts': 'phase',
   // Retire only a queued scroll frame. On return, check the retained page and focus again.
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
@@ -150,6 +159,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
+  'src/ragConversation/conversationOpenDecision.ts': 'execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',

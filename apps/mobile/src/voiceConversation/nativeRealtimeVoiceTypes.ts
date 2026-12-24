@@ -1,5 +1,8 @@
-import type { RealtimeToolNative } from './realtimeToolRequests';
-import type { VoicePhase } from './voiceTurn';
+import type {
+  createRealtimeToolRequests,
+  RealtimeToolNative,
+} from './realtimeToolRequests';
+import type { VoicePhase, VoiceState } from './voiceTurn';
 import type { Preferences } from '../voiceSettings/liveVoicePreferences';
 
 export interface RealtimeTranscript {
@@ -30,4 +33,22 @@ export interface NativeRealtimeVoice {
   ): () => void;
   onPaused?(listener: (id: string) => void): () => void;
   onInterrupted(listener: (id: string) => void): () => void;
+}
+
+/** What one visible call needs from its owner; `isCurrent` is read on every event. */
+export interface RealtimeVoiceSessionInput {
+  native: NativeRealtimeVoice;
+  toolsCurrent?: () => boolean;
+  executeTool?: Parameters<typeof createRealtimeToolRequests>[0]['execute'];
+  model: string;
+  liveAudioOnly?: boolean;
+  sessionId: number;
+  credentials: (id: string) => Promise<{
+    model: string;
+    apiKey: string;
+    preferences?: Preferences;
+  }>;
+  isCurrent: () => boolean;
+  changed: (state: VoiceState, paused?: boolean) => void;
+  transcript: (event: RealtimeTranscript) => void;
 }

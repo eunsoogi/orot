@@ -1,6 +1,6 @@
 import {
-  annotatePublicSearchLimit,
   budgetAfterPublicSearch,
+  publicSearchNotice,
   runDefaultPublicSearch,
 } from '../defaultPublicSearch';
 import { DEFAULT_MULTI_AGENT_BUDGET } from '@orot/agent-runtime';
@@ -88,36 +88,8 @@ test.each([
   ['consent_required', '동의를 확인하지 못해'],
   ['unavailable', '사용할 수 없어'],
   ['empty', '결과를 찾지 못했어요'],
-] as const)('keeps local results and explains %s', (status, notice) => {
-  const local = {
-    status: 'workflow' as const,
-    result: {
-      status: 'result' as const,
-      value: {
-        hypotheses: [
-          {
-            title: '기록',
-            summary: '로컬 근거',
-            supportingEvidence: [],
-            contraryEvidence: [],
-            uncertainty: '확인 필요',
-            missingData: [],
-          },
-        ],
-      },
-      citations: [],
-      coverage: [],
-      checkpoint: {} as never,
-    },
-  };
-  const result = annotatePublicSearchLimit(local, { status });
-  expect(result.status).toBe('workflow');
-  if (result.status !== 'workflow' || result.result.status !== 'result')
-    throw new Error('Expected local result');
-  expect(result.result.value.hypotheses[0]?.summary).toBe('로컬 근거');
-  expect(result.result.value.hypotheses[0]?.missingData.join(' ')).toContain(
-    notice,
-  );
+] as const)('explains %s in app-written words', (status, notice) => {
+  expect(publicSearchNotice(status)).toContain(notice);
 });
 
 test('reserves an attempted public provider call, including an empty result', () => {

@@ -10,11 +10,14 @@ import {
 
 export const selectedPatternView = 'selected_health_pattern';
 
+// Records also lists a closed comparison, only to let the person delete it. It
+// must not reach a new question or a model, so this reader refuses the mark.
 const exactPatternFrom = `
   FROM conversation_artifacts a
   JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
   JOIN conversation_artifact_generation g ON g.singleton=1 AND g.generation=s.generation
-  WHERE (${conversationMaterialKind()})='health_pattern'`;
+  WHERE (${conversationMaterialKind()})='health_pattern'
+    AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id=a.id)`;
 
 export function isSelectedPatternLocator(locator: unknown) {
   return (
@@ -25,7 +28,7 @@ export function isSelectedPatternLocator(locator: unknown) {
   );
 }
 
-/** Discover only the metadata of the same committed items available in Records. */
+/** Discover only the metadata of the committed items that can be read in Records. */
 export async function listSavedPatternAttachments(
   tx: SqlExecutor,
   current: () => boolean,

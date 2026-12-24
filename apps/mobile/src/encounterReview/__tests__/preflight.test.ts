@@ -15,12 +15,15 @@ beforeEach(() => {
 const consent = { authorize: jest.fn(async () => 'authorized' as const) };
 
 test('missing selected model fails without substituting a provider or writing records', async () => {
-  for (const status of ['selection-required', 'unavailable'] as const) {
+  for (const [status, expected] of [
+    ['selection-required', 'selection-required'],
+    ['unavailable', 'model-unavailable'],
+  ] as const) {
     const resolve = jest.fn(async () => ({ status }));
     const service = createEncounterReviewService(resolve);
     expect(
       await service.start(sourceId, consent, new AbortController().signal),
-    ).toEqual({ status });
+    ).toEqual({ status: expected });
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(await fixture.repository().list('health_observation')).toHaveLength(
       0,

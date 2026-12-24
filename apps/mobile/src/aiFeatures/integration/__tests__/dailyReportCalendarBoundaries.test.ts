@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import {
   prepareBorrowedDatabase,
   withMigratedDatabase,
@@ -110,7 +111,7 @@ test('a Stop prevents retired reads; an independent fresh lookup still invalidat
             return saved;
           },
         },
-        consent: { authorize: async () => 'authorized' },
+        consent: dailyTestConsent(),
         now,
         createRunId: () => 'post-save-stop',
         resolveSelected: async () => selectedReportProvider(model),

@@ -16,6 +16,7 @@ import { recapToolTurn, type RecapToolTurn } from './toolTurn';
 import { recapChunkRequest } from './chunkRequest';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
 import { callModel, observeUntilAbort } from '../multiAgent/modelCall';
+import { createWorkflowRunControl } from '../multiAgent/workflowRunControl';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
 import { mergeRecapQuestions, validateRecapChunk } from './validation';
 import { recapUnits, recapUnitChunks, type RecapUnit } from './units';
@@ -53,6 +54,17 @@ export interface RecapExtractionOptions {
 export async function extractTranscriptRecap(
   options: RecapExtractionOptions,
 ): Promise<RecapExtractionOutcome> {
+  // A recap can end before it answers a tool call, and its caller keeps the signal. The end
+  // of this run releases that native call, as at the end of a workflow.
+  const run = createWorkflowRunControl(options.signal, null);
+  try {
+    return await extract({ ...options, signal: run.signal });
+  } finally {
+    run.dispose();
+  }
+}
+
+async function extract(options: RecapExtractionOptions): Promise<RecapExtractionOutcome> {
   const { signal, provider, execution } = options;
   if (signal.aborted) return { status: 'cancelled' };
   let input: RecapInput;

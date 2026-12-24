@@ -23,6 +23,7 @@ import { resumeColdRagConversation } from './resumeColdRagConversation';
 import { captureConversationToolSources } from './captureConversationToolSources';
 import { bindLiveConversationToolSources } from './bindLiveConversationToolSources';
 import { COLD_RAG_FACTORY_VERSION } from './coldRagConversationState';
+import { coldContinuationReady } from './coldContinuationOffer';
 
 /** Protected local readers are selected by exact retained request/run, never by reusable aliases. */
 export function createColdConversationServices(
@@ -81,29 +82,47 @@ export function createColdConversationServices(
       throw new Error('Cold tool source owner unavailable.');
     return value;
   }
+  async function restorable(
+    identity: ConversationContinuationIdentity,
+    signal: AbortSignal,
+  ) {
+    if (signal.aborted) return undefined;
+    const saved = (
+      await openConversationRecovery(await openDatabase(), identity, signal)
+    )?.descriptor;
+    if (
+      signal.aborted ||
+      saved?.reconstruction.factoryVersion !== COLD_RAG_FACTORY_VERSION ||
+      !saved.reconstruction.completion ||
+      !saved.reconstruction.invocation
+    )
+      return undefined;
+    try {
+      readColdConversationSearch(saved.reconstruction);
+    } catch {
+      return undefined;
+    }
+    return saved;
+  }
   return {
     readColdConversationSource: readers.readSource,
     resolveColdConversationToolSource: readers.resolveToolSource,
+    /** A saved request whose own model can receive it now. */
+    async readyToContinue(
+      identity: ConversationContinuationIdentity,
+      signal: AbortSignal,
+    ) {
+      const saved = await restorable(identity, signal);
+      return saved && (await coldContinuationReady(saved, dependencies, signal))
+        ? { attempt: saved.attempt }
+        : undefined;
+    },
     async inspect(
       identity: ConversationContinuationIdentity,
       signal: AbortSignal,
     ) {
-      if (signal.aborted) return undefined;
-      const saved = (
-        await openConversationRecovery(await openDatabase(), identity, signal)
-      )?.descriptor;
-      if (
-        signal.aborted ||
-        saved?.reconstruction.factoryVersion !== COLD_RAG_FACTORY_VERSION ||
-        !saved.reconstruction.completion ||
-        !saved.reconstruction.invocation
-      )
-        return undefined;
-      try {
-        readColdConversationSearch(saved.reconstruction);
-      } catch {
-        return undefined;
-      }
+      const saved = await restorable(identity, signal);
+      if (!saved) return undefined;
       return {
         attempt: saved.attempt,
         operationRunId: saved.manifest.operationRunId,

@@ -1,4 +1,8 @@
 export const dietPhotoKo = {
+  'diet.import.progress':
+    '선택한 사진을 준비하고 있어요. ({total}장 중 {done}장)',
+  'diet.review.failedPositions':
+    '고른 순서로 {positions}번째 사진은 등록하지 못했어요.',
   'diet.day.accessChanged':
     '사진 접근 범위가 달라졌어요. 다시 눌러 확인해 주세요.',
   'diet.day.all': '모두 보기',
@@ -50,7 +54,10 @@ export const dietPhotoKo = {
   'diet.day.saveError': '사진을 받지 못했어요. 다시 시도해 주세요.',
   'diet.day.saving': '선택한 사진을 준비하고 있어요.',
   'diet.day.scanError': '사진을 확인하지 못했어요.',
-  'diet.day.selectAgain': '다시 사진을 선택해 주세요.',
+  'diet.day.photosUnusable':
+    '준비한 사진을 더 쓸 수 없어요. 다시 사진을 선택해 주세요.',
+  'diet.day.reviewNotOpened':
+    '사진 {count}장을 준비했어요. 검토 화면을 열지 못했어요.',
   'diet.day.send': '전송 선택',
   'diet.day.startHint': '선택한 날짜의 사진에서 음식 사진을 바로 분류합니다',
   'diet.day.summary': '응답 {count}장 선택 {selected}장 음식 아님 {other}장',

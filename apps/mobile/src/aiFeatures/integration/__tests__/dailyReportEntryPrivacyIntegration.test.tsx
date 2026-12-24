@@ -1,3 +1,4 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createDailyReportRecoveryActions } from '../dailyReportRecoveryActions';
 import {
@@ -48,7 +49,7 @@ test('viewing app and reminder routes does not dispatch; explicit generation cro
     const provider = new InMemoryFakeLanguageModelProvider({
       capabilities: { streaming: false },
       response: {
-        text: '{"indexes":[0]}',
+        text: '{"type":"result","value":{"indexes":[0]}}',
         toolCalls: [],
         finishReason: 'complete',
       },
@@ -85,7 +86,7 @@ test('viewing app and reminder routes does not dispatch; explicit generation cro
     const identity = createDailyReportIdentity(localDay, zone);
     const service = createDailyReportService({
       database: connection.database,
-      consent: { authorize },
+      consent: dailyTestConsent(authorize),
       now: () => new Date().toISOString(),
       createRunId: () => 'synthetic-run',
       resolveSelected: async () => selection,

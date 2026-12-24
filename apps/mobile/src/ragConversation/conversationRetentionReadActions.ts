@@ -4,6 +4,10 @@ import type { ConversationRetentionSlot } from './conversationSessionTurns';
 
 type Storage = ReturnType<typeof createConversationArtifactStorage>;
 
+/** Reads of a stored conversation that is not the shown one. */
+export type EarlierRead =
+  'readEarlierVoiceQuote' | 'isEarlierConversation' | 'hasStoredTaskCard';
+
 /** Resolve only a restored local marker explicitly selected by the app-owned UI.
  * This is a local quote, not provider dispatch permission or a finalized turn. */
 export function createConversationRetentionReadActions(
@@ -13,6 +17,36 @@ export function createConversationRetentionReadActions(
   return {
     async readCommittedCompletion(identity: ConversationCompletionIdentity) {
       return (await openStorage()).readCommittedCompletion(identity);
+    },
+    /** A stored conversation that can only be read, because new turns belong to
+     * another one. */
+    async isEarlierConversation(sessionId: string) {
+      return (await openStorage()).isEarlierConversation(sessionId);
+    },
+    async hasStoredTaskCard(
+      conversation: { readonly id: string; readonly version: number },
+      cardId: string,
+    ) {
+      const { id, version } = conversation;
+      const cards = await (
+        await openStorage()
+      ).readTaskCards(id, version, [cardId]);
+      return cards.length > 0;
+    },
+    /** The captions of one call stored in an earlier conversation. */
+    async readEarlierVoiceQuote(input: {
+      readonly conversation: { readonly id: string; readonly version: number };
+      readonly marker: string;
+      readonly signal: AbortSignal;
+    }) {
+      const { conversation, marker, signal } = input;
+      return (await openStorage()).readExplicitObservedVoiceQuote(
+        conversation.id,
+        conversation.version,
+        marker,
+        signal,
+        () => !signal.aborted,
+      );
     },
     async readExplicitPriorVoiceContext(input: {
       readonly session: number;

@@ -16,12 +16,26 @@ export type ConversationSessions = ReturnType<
 >;
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 type Retention = ReturnType<typeof createConversationSessionRetention>;
+type OptionalRetention =
+  | 'reserveWarmTurn'
+  | 'beginSession'
+  | 'saveTaskCard'
+  | 'discardUnpublished'
+  | 'readExplicitPriorVoiceContext'
+  | import('./conversationRetentionReadActions').EarlierRead
+  | 'readCommittedCompletion'
+  | 'adoptTurn'
+  | 'releaseAdoptedTurn'
+  | 'prepareInitialPossibilityHide'
+  | 'readmitExactPossibilityRollback'
+  | 'attachListed';
 export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
-  readonly readPreviousDisplay?: import('./usePreviousConversationDisplay').ReadPreviousConversationDisplay;
+  /** Every stored turn of every conversation, for the current one's transcript. */
+  readonly readJoinedHistory?: import('./joinedHistoryDisplay').ReadJoinedHistory;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
   readonly readPlainContextPage?: ReturnType<
     typeof import('../storage/plainConversationContext').createPlainConversationContextReader
@@ -87,36 +101,8 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     readonly import('./conversationTaskState').RetainedConversationTask[]
   >;
   readonly resolveTreatmentSource?: import('../treatmentContext/treatmentSourceLinks').ResolveTreatmentSource;
-  readonly retention?: Omit<
-    Retention,
-    | 'reserveWarmTurn'
-    | 'beginSession'
-    | 'saveTaskCard'
-    | 'discardUnpublished'
-    | 'readExplicitPriorVoiceContext'
-    | 'readCommittedCompletion'
-    | 'adoptTurn'
-    | 'releaseAdoptedTurn'
-    | 'prepareInitialPossibilityHide'
-    | 'readmitExactPossibilityRollback'
-    | 'attachListed'
-  > &
-    Partial<
-      Pick<
-        Retention,
-        | 'reserveWarmTurn'
-        | 'beginSession'
-        | 'saveTaskCard'
-        | 'discardUnpublished'
-        | 'readExplicitPriorVoiceContext'
-        | 'readCommittedCompletion'
-        | 'adoptTurn'
-        | 'releaseAdoptedTurn'
-        | 'prepareInitialPossibilityHide'
-        | 'readmitExactPossibilityRollback'
-        | 'attachListed'
-      >
-    >;
+  readonly retention?: Omit<Retention, OptionalRetention> &
+    Partial<Pick<Retention, OptionalRetention>>;
   readonly restoreSession?: (
     id: string,
     signal: AbortSignal,
@@ -158,7 +144,11 @@ export interface ConversationSnapshot {
 
 /** An in-flight write must settle before cancellation determines the visible result. */
 export type PendingTurn = {
-  readonly localFileDraft?: Readonly<{ text: string; editRevision: number }>;
+  readonly localFileDraft?: Readonly<{
+    text: string;
+    editRevision: number;
+    attachedFile?: import('./conversationAttachedFile').ConversationAttachedFile;
+  }>;
   readonly question: string;
   readonly userMessageId: number;
   readonly inputOrigin?: RagConversationObserver['inputOrigin'];
@@ -209,7 +199,7 @@ export interface ConversationSession {
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
-  readonly errorSurface?: 'composerPreflight' | 'lookupRetry';
+  readonly errorSurface?: 'composerPreflight';
   readonly unsavedCount?: number;
   readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;
@@ -219,6 +209,8 @@ export interface ConversationSession {
   /** A saved conversation listed in History; it restores only once active. */
   readonly listed?: { readonly id: string; readonly version: number };
   readonly savedHistoryDisplay?: readonly import('./conversationSavedHistoryDisplay').SavedHistoryDisplayItem[];
+  /** Stored order of the loaded history, with the rows of earlier conversations. */
+  readonly joinedHistory?: readonly import('./joinedHistoryDisplay').JoinedHistoryItem[];
   readonly historyHasMore?: boolean;
   readonly historyLoading?: boolean;
   readonly historyLoadFailed?: boolean;

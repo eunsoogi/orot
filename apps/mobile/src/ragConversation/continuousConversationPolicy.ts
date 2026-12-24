@@ -205,7 +205,6 @@ export function continuousConversationPolicy<
     ...store,
     ...earlier.actions,
     continuous: enabled,
-    readPreviousDisplay: options.readPreviousDisplay,
     synchronizeModel,
     recoverReportSelection,
     supportsOwnedReportLease: Boolean(reportLane),

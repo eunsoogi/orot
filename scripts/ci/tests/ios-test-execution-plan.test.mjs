@@ -40,7 +40,7 @@ test('core UI navigation and recording evidence have separate jobs without split
 
 test('independent feature suites have distinct jobs and preserve all registered observations', () => {
   const plan = iosTestExecutionPlan();
-  assert.equal(plan.length, 28);
+  assert.equal(plan.length, 29);
   assert.equal(new Set(plan.map((job) => job.name)).size, plan.length);
   assert.equal(plan.filter((job) => job.configuration === 'Debug').length, 5);
   const actual = plan.flatMap((job) =>
@@ -51,8 +51,8 @@ test('independent feature suites have distinct jobs and preserve all registered 
   );
   // Debug shares eight import journeys with Release, while the full graph schedules each case once.
   const uniqueOriginal = [...new Set(original)];
-  assert.equal(original.length, 344);
-  assert.equal(uniqueOriginal.length, 336);
+  assert.equal(original.length, 346);
+  assert.equal(uniqueOriginal.length, 338);
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());

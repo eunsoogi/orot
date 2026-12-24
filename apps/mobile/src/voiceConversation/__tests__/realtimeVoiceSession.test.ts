@@ -1,65 +1,10 @@
-import { createRealtimeVoiceSession } from '../realtimeVoiceSession';
-import type { NativeRealtimeVoice } from '../nativeRealtimeVoice';
-import type { VoicePhase } from '../voiceTurn';
+import { realtimeVoiceSessionFixture } from '../testSupport/realtimeVoiceSessionFixture';
 
 const flush = async () => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
-function fixture() {
-  let stateEvent: (id: string, phase: VoicePhase) => void = () => {};
-  let interrupted: (id: string) => void = () => {};
-  let systemCall = (_id: string, _active: boolean) => {};
-  const native: NativeRealtimeVoice = {
-    open: jest.fn(async () => {}),
-    stop: jest.fn(async () => {}),
-    pause: jest.fn(async () => {}),
-    resume: jest.fn(async () => {}),
-    interrupt: jest.fn(async () => {}),
-    onState: listener => {
-      stateEvent = listener;
-      return jest.fn();
-    },
-    onTranscript: jest.fn(() => jest.fn()),
-    onSystemCall: listener => {
-      systemCall = listener;
-      return jest.fn();
-    },
-    onInterrupted: listener => {
-      interrupted = listener;
-      return jest.fn();
-    },
-  };
-  const credentials = jest.fn(async () => ({
-    model: 'gpt-realtime-2.1',
-    apiKey: 'synthetic-test-key',
-  }));
-  let current = true;
-  const changed = jest.fn();
-  const session = createRealtimeVoiceSession({
-    native,
-    model: 'gpt-realtime-2.1',
-    sessionId: 7,
-    credentials,
-    isCurrent: () => current,
-    changed,
-    transcript: jest.fn(),
-  });
-  return {
-    session,
-    systemCall: (id: string, active: boolean) => systemCall(id, active),
-    native,
-    credentials,
-    changed,
-    state: (id: string, phase: VoicePhase) => stateEvent(id, phase),
-    interrupt: (id: string) => interrupted(id),
-    invalidate: () => {
-      current = false;
-    },
-  };
-}
-
 it('opens only after explicit start and never invokes a text provider', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   expect(f.native.open).not.toHaveBeenCalled();
   f.session.start();
   await flush();
@@ -81,7 +26,7 @@ it('opens only after explicit start and never invokes a text provider', async ()
   expect(f.session.getState().phase).toBe('stopped');
 });
 it('does not open a changed model or silently fall back', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   f.credentials.mockResolvedValue({ model: 'other', apiKey: 'synthetic' });
   f.session.start();
   await flush();
@@ -89,7 +34,7 @@ it('does not open a changed model or silently fall back', async () => {
   expect(f.session.getState().error).toBe('consent');
 });
 it('stops when route validity changes while credentials are loading', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   let resolve!: (value: { model: string; apiKey: string }) => void;
   f.credentials.mockImplementation(
     () =>
@@ -106,7 +51,7 @@ it('stops when route validity changes while credentials are loading', async () =
   expect(f.session.getState().error).toBe('consent');
 });
 it('closes a late open after end without resurrecting the call', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   let opened!: () => void;
   (f.native.open as jest.Mock).mockImplementation(
     () =>
@@ -124,7 +69,7 @@ it('closes a late open after end without resurrecting the call', async () => {
   expect(f.session.getState().phase).toBe('stopped');
 });
 it('retains failed cleanup ownership and retries rather than reopening', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   (f.native.stop as jest.Mock).mockRejectedValueOnce(
     new Error('synthetic release failure'),
   );
@@ -140,7 +85,7 @@ it('retains failed cleanup ownership and retries rather than reopening', async (
   expect(f.session.getState().phase).toBe('stopped');
 });
 it('disposal invalidates credential acquisition and subscriptions', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   f.session.start();
   f.session.dispose();
   await flush();
@@ -150,7 +95,7 @@ it('disposal invalidates credential acquisition and subscriptions', async () => 
 });
 
 it('mutes capture and resumes the same remote session without reopening or credentials', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   f.session.start();
   await flush();
   const id = (f.native.open as jest.Mock).mock.calls[0][0];
@@ -175,7 +120,7 @@ it('mutes capture and resumes the same remote session without reopening or crede
 });
 
 test('only the current activated call permits continuation and stop revokes late grants', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   f.session.start();
   await flush();
   const id = (f.native.open as jest.Mock).mock.calls[0][0];
@@ -193,7 +138,7 @@ test('only the current activated call permits continuation and stop revokes late
 });
 
 it('revokes the system-call lease on mute and rejects stale activation after pause', async () => {
-  const f = fixture();
+  const f = realtimeVoiceSessionFixture();
   f.session.start();
   await flush();
   const id = (f.native.open as jest.Mock).mock.calls[0][0];

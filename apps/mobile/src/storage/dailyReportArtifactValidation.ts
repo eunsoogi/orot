@@ -76,6 +76,16 @@ export async function readSavedDailyReportArtifact(
   return run ? exact(id, run) : null;
 }
 
+/** Strict saved metadata only, for offering a lazy source gesture. This does
+ * not read the original evidence or grant permission to open it. */
+export async function readDailyReportSourceCandidate(
+  tx: SqlExecutor,
+  id: string,
+) {
+  const run = await readActiveDailyReportRun(tx, id);
+  return run ? exact(id, run) : null;
+}
+
 type CalendarGuard = Extract<
   Awaited<ReturnType<typeof openReportCalendarGuard>>,
   { status: 'ready' }

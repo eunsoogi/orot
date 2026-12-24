@@ -50,9 +50,6 @@ export function registerCapabilityTestEntry(
     case 'calendar':
       require('./calendarProbeEntry');
       break;
-    case 'apple-foundation-models':
-      require('./appleFoundationModelsProbeEntry');
-      break;
     case 'automatic-transcription':
       require('./automaticTranscriptionProbeEntry');
       break;
@@ -133,6 +130,12 @@ export function registerCapabilityTestEntry(
       break;
     case 'provider-selection':
       require('./providerSelectionProbeEntry');
+      break;
+    case 'route-responsiveness':
+      // Real App routes over synthetic rows; observation still needs its own opt-in.
+      require('./routeResponsivenessEntry').registerRouteResponsiveness(
+        settings,
+      );
       break;
     case 'settings-scroll-indicator':
       require('./settingsScrollIndicatorProbeEntry');

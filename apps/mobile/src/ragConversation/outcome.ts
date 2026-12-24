@@ -18,7 +18,6 @@ export type RagConversationFailureKind =
   | 'provider_unavailable'
   | 'apple_model_not_ready'
   | 'provider_internal'
-  | 'provider_answer_stalled'
   | 'provider_context_limit'
   | 'provider_response_malformed'
   | 'provider_output_length'
@@ -35,6 +34,7 @@ export type RagConversationFailureKind =
   | 'authored_memory_not_saved'
   | 'answer_memory_not_saved'
   | 'protected_memory_not_saved'
+  | 'generated_report_unavailable'
   | 'health_summary_section_unverified'
   | 'budget_exceeded'
   | 'unavailable';
@@ -135,8 +135,6 @@ export function providerFailureKind(
       return code;
     case 'safety_refusal':
       return 'provider_refused';
-    case 'response_stalled':
-      return 'provider_answer_stalled';
     case 'required_tool_missing':
       return 'required_evidence_tool_missing';
     case 'output_length_limit':

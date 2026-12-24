@@ -98,7 +98,7 @@ export function taskResultInstruction<TResult>(
   if (contract.appOwnedConsultedCitationIds && !contract.requireAllEvidenceCitations)
     return 'Return type=result and a schema-valid value. The app retains the exact consulted source when it owns one; for multiple sources, cite the evidence actually used.';
   if (mayDeriveResultCitations(contract))
-    return 'Return type=result and a schema-valid value. The app collects source IDs from the value; do not repeat them.';
+    return 'Return type=result and a schema-valid value. The app attaches checked sources; do not include an outer citations field.';
   return compact
     ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
     : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.';

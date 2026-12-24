@@ -4,8 +4,8 @@ import {
   freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
-  withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
+import { withRoutedPossibilityReportTask } from './routedPossibilityReportTask';
 import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
@@ -134,7 +134,7 @@ export async function runRagConversationTurn(
     providerDiagnostic('rag', 'data', 'completed');
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
-    const { context, watchLookupAnswer, scope } = liveTurnContext(options);
+    const { context, lookupAnswer, scope } = liveTurnContext(options);
     const possibilityAttempt =
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
@@ -167,11 +167,11 @@ export async function runRagConversationTurn(
         ? options.documentRangeRecovery
         : undefined;
     const reportTask = analysisBudget
-      ? withRoutedPossibilityAnalysisTask(
+      ? withRoutedPossibilityReportTask(
           conversationTask,
           { context },
           analysisBudget,
-          freshRoutedPossibilityVersion(stagedVersion, options),
+          freshRoutedPossibilityVersion(stagedVersion, options, true),
           stagedVersion
             ? options.proveCanonicalHealthPromptEvidence
             : undefined,
@@ -184,7 +184,7 @@ export async function runRagConversationTurn(
       {
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportRemote, scope),
-        watchLookupAnswer,
+        lookupAnswer,
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(

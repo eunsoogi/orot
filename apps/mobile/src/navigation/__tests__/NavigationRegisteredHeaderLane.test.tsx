@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/safeArea';
 import {
   act,
@@ -14,13 +15,15 @@ import { RouteLoadError } from '../../routes/RouteLoadError';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationRouteScrollView } from '../NavigationRouteScrollView';
-import { useNavigationRegisteredRouteHeading } from '../NavigationRegisteredRouteHeading';
 import { createNavigationController } from '../navigationController';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 
 const frame = { x: 0, y: 0, width: 390, height: 768 };
 const safe = { top: 59, right: 0, bottom: 34, left: 0 };
-const band = { x: 0, y: 0, width: 390, height: 90 };
-const restoreTitle = { x: 20, y: 24, width: 140, height: 42 };
+const restingTitle = { x: 20, y: 83, width: 140, height: 42 };
 type Measure = (
   ancestor: HostInstance,
   callback: (x: number, y: number, width: number, height: number) => void,
@@ -47,10 +50,9 @@ function SavedMealActions({
   const title = (
     <PageHeading testID="existing-detail-heading">합성 식사 상세</PageHeading>
   );
-  const hosted = useNavigationRegisteredRouteHeading(title, { gap: 24 });
   return (
     <View testID="existing-detail-body">
-      {hosted ? null : title}
+      {title}
       <Pressable
         accessibilityRole="button"
         onPress={onBody}
@@ -82,30 +84,22 @@ async function layout(hasHinge: boolean, height = frame.height) {
     nativeEvent: { layout: windowBounds },
   });
 }
-async function admitTitle(title = restoreTitle) {
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-band'),
-    'layout',
-    { nativeEvent: { layout: band } },
-  );
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-title'),
-    'layout',
-    { nativeEvent: { layout: title } },
-  );
-}
-
 const region = () => screen.getByTestId('navigation-content-region');
 const bodyFrame = () => StyleSheet.flatten(region().props.style);
 
 test.each([false, true])(
-  'Share/Delete float in the existing heading while the body uses its original viewport: Duo=%s',
+  'Share/Delete float over the body, which keeps its viewport: Duo=%s',
   async hasHinge => {
     const native = View as unknown as { prototype: { measureLayout: Measure } };
     const measure = jest
       .spyOn(native.prototype, 'measureLayout')
       .mockImplementation((_host, receive) =>
-        receive(band.x, band.y, band.width, band.height),
+        receive(
+          restingTitle.x,
+          restingTitle.y,
+          restingTitle.width,
+          restingTitle.height,
+        ),
       );
     const controller = createNavigationController<'meal' | 'other'>('meal');
     const share = jest.fn();
@@ -138,15 +132,12 @@ test.each([false, true])(
     const view = await render(routed(false));
     try {
       await layout(hasHinge);
-      await admitTitle();
-      expect(measure).toHaveBeenCalled();
       const before = bodyFrame();
       await view.rerender(routed(true));
-      const hosted = screen.getByTestId('navigation-hosted-route-actions');
-      expect(hosted).toHaveStyle({
-        position: 'absolute',
-        width: 96,
-        height: 44,
+      const hosted = screen.getByTestId('navigation-floating-actions');
+      expect(shellTopFrames(390)).toEqual({
+        'diet-meal-export': [274, 82, 44, 44],
+        'diet-meal-delete': [326, 82, 44, 44],
       });
       expect(bodyFrame()).toEqual(before);
       expect(screen.getAllByTestId('existing-detail-heading')).toHaveLength(1);
@@ -164,9 +155,7 @@ test.each([false, true])(
         nativeEvent: { contentOffset: { x: 0, y: 220 } },
       });
       expect(bodyFrame()).toEqual(before);
-      expect(
-        screen.getByTestId('navigation-hosted-route-actions'),
-      ).toBeVisible();
+      expect(screen.getByTestId('navigation-floating-actions')).toBeVisible();
       await fireEvent.press(
         within(region()).getByTestId('existing-detail-body-button'),
       );
@@ -174,9 +163,7 @@ test.each([false, true])(
       await act(() => {
         controller.push('other');
       });
-      expect(
-        screen.queryByTestId('navigation-hosted-route-actions'),
-      ).toBeNull();
+      expect(screen.queryByTestId('navigation-floating-actions')).toBeNull();
       expect(screen.queryByTestId('diet-meal-export')).toBeNull();
       expect(screen.getByTestId('unrelated-route')).toBeVisible();
     } finally {
@@ -186,12 +173,17 @@ test.each([false, true])(
   },
 );
 
-test('a real Retry keeps the accessible compact fallback when its heading has no safe width', async () => {
+test('Retry of a route that failed to load is on the same line', async () => {
   const native = View as unknown as { prototype: { measureLayout: Measure } };
   const measure = jest
     .spyOn(native.prototype, 'measureLayout')
     .mockImplementation((_host, receive) =>
-      receive(band.x, band.y, band.width, band.height),
+      receive(
+        restingTitle.x,
+        restingTitle.y,
+        restingTitle.width,
+        restingTitle.height,
+      ),
     );
   const retry = jest.fn();
   const controller = createNavigationController('feature');
@@ -214,12 +206,10 @@ test('a real Retry keeps the accessible compact fallback when its heading has no
   );
   try {
     await layout(false);
-    await admitTitle();
-    expect(screen.getByTestId('navigation-hosted-route-actions')).toBeVisible();
-    expect(bodyFrame().overflow).toBeUndefined();
-    await admitTitle({ ...restoreTitle, width: 350 });
-    expect(screen.queryByTestId('navigation-hosted-route-actions')).toBeNull();
-    expect(bodyFrame().overflow).toBe('hidden');
+    expectNoBand(59);
+    expect(shellTopFrames(390)).toEqual({
+      'route-load-retry': [326, 82, 44, 44],
+    });
     expect(screen.getAllByTestId('route-load-retry')).toHaveLength(1);
     await fireEvent.press(screen.getByTestId('route-load-retry'));
     expect(retry).toHaveBeenCalledTimes(1);

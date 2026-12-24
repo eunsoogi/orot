@@ -22,7 +22,7 @@ export const dietKo = {
   'diet.openSettings': '설정 열기',
   'diet.camera.takenTitle': '사진을 찍었어요',
   'diet.camera.takenMessage':
-    '같은 식사에 사진을 더 찍을 수 있어요. ({count}/5장)',
+    '같은 식사에 사진을 더 찍을 수 있어요. (지금 {count}장)',
   'diet.camera.more': '한 장 더 찍기',
   'diet.camera.done': '완료',
   'diet.empty.first': '먹은 것을 사진으로 남겨 보세요.',
@@ -72,7 +72,6 @@ export const dietKo = {
   'diet.error.unsupported':
     '이 파일은 등록할 수 없어요. 사진(JPEG, HEIC, PNG)만 올릴 수 있어요.',
   'diet.error.tooLarge': '20MB가 넘는 사진은 등록할 수 없어요.',
-  'diet.error.photoLimit': '한 식사에 사진 5장까지 넣을 수 있어요.',
   'diet.error.unavailable':
     '지금은 사진을 고를 수 없어요. 잠시 뒤 다시 시도해 주세요.',
   'diet.alreadyRegistered': '이미 등록한 사진이에요',
@@ -88,15 +87,15 @@ export const dietKo = {
   'diet.analysis.recipientLabel': '받는 곳',
   'diet.analysis.sending': '{provider}로 사진을 보내 메뉴를 찾고 있어요',
   'diet.analysis.counter': '식사 {total}개 중 {current}개',
-  'diet.analysis.photosSending': '사진 {count}장 보내는 중',
-  'diet.analysis.photosFirstThree': '사진 {count}장 중 앞의 3장 보내는 중',
   'diet.analysis.progressLabel': '메뉴 찾는 중',
   'diet.analysis.skip': '건너뛰기',
   'diet.consent.title': '식단 사진 외부 전송 동의',
   'diet.consent.recipient': '받는 곳',
   'diet.consent.model': '선택한 모델',
   'diet.consent.sent': '보내는 것',
-  'diet.consent.sentValue': '등록하는 식사의 사진(식사당 최대 3장)',
+  'diet.consent.sentValue': '등록하는 식사의 사진 전부',
+  'diet.consent.sentSplit':
+    '사진이 많으면 여러 번 나눠 분석하며, 선택한 모델에 따라 이용료가 늘 수 있어요.',
   'diet.consent.notSent': '보내지 않는 것',
   'diet.consent.notSentValue': '시각, 인원, 건강 기록, 다른 대화',
   'diet.consent.caution':
@@ -109,7 +108,7 @@ export const dietKo = {
     'AI가 사진에서 메뉴 {count}개를 찾아 넣었어요. 맞는지 확인해 주세요.',
   'diet.menuResult.manualFound': '새로 찾은 메뉴 {count}개를 넣었어요.',
   'diet.menuResult.manualNone': '새로 찾은 메뉴가 없어요.',
-  'diet.menuResult.firstThree': '사진 {count}장 중 앞의 3장으로 찾았어요.',
+  'diet.menuResult.usedPhotos': '사진 {count}장 중 {used}장으로 찾았어요.',
   'diet.menuResult.notFound': '메뉴를 찾지 못했어요. 직접 입력해 주세요.',
   'diet.menuResult.offline':
     '인터넷에 연결되어 있지 않아 메뉴를 찾지 못했어요. 직접 입력할 수 있어요.',
@@ -144,7 +143,7 @@ export const dietKo = {
     '식단 기록 공유 설정을 저장하지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',
   'settings.dietMenuAuto.info':
-    '식사를 등록하면 AI가 저장한 사진을 식사당 최대 3장까지 분석해 메뉴 이름을 채워요.',
+    '식사를 등록하면 AI가 저장한 사진을 분석해 메뉴 이름을 채워요.',
   'settings.dietMenuAuto.checking': '메뉴 자동 분석 설정을 확인하는 중…',
   'settings.dietMenuAuto.pending': '다음 등록 때 전송 동의를 확인해요.',
   'settings.dietMenuAuto.disable': '자동 분석 끄기',
@@ -184,7 +183,6 @@ export const dietKo = {
   'diet.export.selectionEnded': '선택을 마쳤어요',
   'diet.export.selected': '선택됨',
   'diet.export.unselectable': '사진을 찾을 수 없어 내보낼 수 없어요',
-  'diet.export.limit': '한 번에 사진 {limit}장까지 내보낼 수 있어요.',
   'diet.export.mealLabel': '이 식사 내보내기, 사진 {count}장',
   'diet.export.mealLabelEmpty': '이 식사 내보내기',
   'diet.export.firstNotice':
