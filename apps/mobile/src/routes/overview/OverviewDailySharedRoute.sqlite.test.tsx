@@ -19,10 +19,7 @@ import { protectedConversationCatalogRemoval } from '../../generatedReports/prot
 import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import {
-  dailyArtifactFixture,
-  identity,
-} from './testSupport/overviewDailyArtifactTestFixture';
+import { identity } from './testSupport/overviewDailyArtifactTestFixture';
 import {
   exerciseDailyHistorySource,
   installDailyHistorySource,
@@ -30,8 +27,8 @@ import {
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
+  checkedDailyFixture,
   expectOverviewDailyRegeneration,
-  withDailyRecordCheck,
 } from './testSupport/expectOverviewDailyRegeneration';
 const scene = registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
@@ -83,7 +80,7 @@ test.each([
       end: jest.fn(),
       subscribe: () => () => {},
     });
-    const fixture = withDailyRecordCheck(await dailyArtifactFixture());
+    const fixture = await checkedDailyFixture();
     const appointments = createAppointmentStore();
     const restoreHistory = installDailyHistorySource(fixture.retention.options);
     let mounted: Awaited<ReturnType<typeof render>> | undefined;
@@ -204,7 +201,7 @@ test.each([
         expect(reportReads()).toBe(reads);
         return;
       } else if (retirement === 'owner') {
-        const replacement = await dailyArtifactFixture();
+        const replacement = await checkedDailyFixture();
         try {
           await exerciseDailyHistorySource(goBack, () =>
             act(async () => {

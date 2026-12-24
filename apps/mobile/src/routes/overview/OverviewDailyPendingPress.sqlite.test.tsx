@@ -63,9 +63,9 @@ test.each([
       const changes = await f.changes();
       const shown = JSON.stringify(screen.toJSON());
       await f.pressTwice();
+      expect(f.services.sendRagMessage).not.toHaveBeenCalled();
       // Waiting looks exactly like the card before the press.
       expect(JSON.stringify(screen.toJSON())).toBe(shown);
-      expect(f.services.sendRagMessage).not.toHaveBeenCalled();
       await f.release();
       expect(await screen.findByText(text)).toBeVisible();
       expect(screen.getByTestId(dailyCreate)).toBeDisabled();
