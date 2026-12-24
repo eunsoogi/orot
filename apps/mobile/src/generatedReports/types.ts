@@ -29,6 +29,8 @@ export interface GeneratedReportDetail {
   readonly savedReportCreatedAt?: string;
   readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
   readonly visitQuestions?: readonly GeneratedVisitQuestion[];
+  /** Caveats and notices stored with the saved questions; display text only. */
+  readonly visitQuestionNotes?: import('../nextVisitQuestions/storedQuestionNotes').StoredQuestionNotes;
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */
   readonly dailyReport?: import('../ragConversation/conversationReportTemplate').ConversationReport;
