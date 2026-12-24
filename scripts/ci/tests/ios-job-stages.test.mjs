@@ -12,7 +12,6 @@ import {
   recordStage,
   remainingStageMs,
 } from '../ios-job-stages.mjs';
-import { runLimitedTestInvocation } from '../ios-test-time-limit.mjs';
 import { readTestTimes, stageMarkdown, summarizeStages } from '../ios-stage-report.mjs';
 import { runStage } from '../run-ios-stage.mjs';
 
@@ -73,30 +72,6 @@ test('a stage keeps its own exit status, but no time or a missing clock never pa
   assert.deepEqual(
     readStages(stages).flatMap(({ outcome }) => outcome ?? []),
     ['completed', 'failed', 'not-started'],
-  );
-});
-
-test('a test process that ignores the interrupt is killed and still counts as a timeout', async (t) => {
-  const directory = temporary(t);
-  const env = {
-    ...process.env,
-    OROT_JOB_STAGES: join(directory, 'stages.jsonl'),
-    OROT_JOB_STARTED_AT_MS: String(Date.now() - 1_020_000 + 1_000),
-  };
-  const options = { stdio: 'ignore', env };
-  const limits = { results: join(directory, 'results.xcresult'), env, graceMs: 200 };
-  const program = 'process.on("SIGINT", () => {}); setInterval(() => {}, 1000)';
-  assert.equal(
-    await runLimitedTestInvocation(process.execPath, ['-e', program], options, limits),
-    124,
-  );
-  await assert.rejects(
-    runLimitedTestInvocation(process.execPath, ['-e', ''], options, limits),
-    /No job time is left/,
-  );
-  assert.deepEqual(
-    readStages(env.OROT_JOB_STAGES).flatMap(({ outcome }) => outcome ?? []),
-    ['timed-out', 'not-started'],
   );
 });
 

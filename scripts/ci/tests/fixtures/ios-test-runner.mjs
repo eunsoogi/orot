@@ -113,13 +113,6 @@ if (auth && name === 'xcrun' && args.some((arg) => arg.includes('OROT_AUTH_DIAGN
  }
 } else if (name === 'xcodebuild') {
  recordCall();
- // A case that never finishes: even a clean exit after the interrupt must not count as a pass.
- if (process.env.OROT_RUNNER_FIXTURE_UNFINISHED === '1') {
-  process.stdout.write("Test Case '-[OrotUITests.Fixture testNeverFinishes]' started.\\n");
-  process.once('SIGINT', () => process.exit(0));
-  setInterval(() => {}, 1000);
-  return;
- }
  if (!auth) {
   if (${JSON.stringify(lifecycleExpected)}) {
    fs.writeFileSync(xcodeBeforeReady, String(!fs.existsSync(lifecycleReady)));

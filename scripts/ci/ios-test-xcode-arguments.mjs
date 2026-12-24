@@ -15,7 +15,7 @@ export function iosTestXcodeArguments({ runFile, results, udid, tests }) {
     '-maximum-concurrent-test-simulator-destinations',
     '1',
     '-disableAutomaticPackageResolution',
-    // Case duration is not an assertion; ios-test-time-limit.mjs ends the invocation before the job limit.
+    // Case duration is not an assertion; the owning job retains cancellation authority.
     '-test-timeouts-enabled',
     'NO',
     // Preserve the first xcresult/screenshots without Xcode's stalled 600-second simctl collection.

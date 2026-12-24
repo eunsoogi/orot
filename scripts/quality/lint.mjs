@@ -1,34 +1,16 @@
 import { resolve } from 'node:path';
 import { createQualityTools, filesFor } from './process.mjs';
 
-// Each entry names one workflow and the exact diagnostics for documented syntax that the pinned parser lacks.
-// `steps[*].background` and `steps[*].cancel` are official syntax:
-// https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
-// Remove an entry as soon as the pinned actionlint supports its keys. Until then
-// `ios-focused-step-forms.test.mjs` finds the malformed steps that the second step diagnostic would hide.
-const actionlintCompatibility = [
-  {
-    path: '.github/workflows/e2e-test.yml',
-    diagnostics: ['unexpected key "queue" for "concurrency" section'],
-  },
-  {
-    path: '.github/workflows/ios-focused.yml',
-    diagnostics: [
-      'unexpected key "background" for step to execute action',
-      'step must run script with "run" section or run action with "uses" section',
-    ],
-  },
-];
+const actionlintQueueWorkflows = new Set(['.github/workflows/e2e-test.yml']);
+const actionlintQueueDiagnostic = 'unexpected key "queue" for "concurrency" section';
 
-/** Keep all workflows linted while isolating keys that the pinned parser does not support yet. */
+/** Keep all workflows linted while isolating the pinned parser's unsupported queue-key warning. */
 export function actionlintInvocationArgs(workflows) {
-  const listed = new Set(actionlintCompatibility.map(({ path }) => path));
-  const standard = workflows.filter((path) => !listed.has(path));
+  const standard = workflows.filter((path) => !actionlintQueueWorkflows.has(path));
+  const queued = workflows.filter((path) => actionlintQueueWorkflows.has(path));
   return [
     ...(standard.length ? [standard] : []),
-    ...actionlintCompatibility
-      .filter(({ path }) => workflows.includes(path))
-      .map(({ path, diagnostics }) => [...diagnostics.flatMap((text) => ['-ignore', text]), path]),
+    ...(queued.length ? [['-ignore', actionlintQueueDiagnostic, ...queued]] : []),
   ];
 }
 

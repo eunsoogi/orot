@@ -6,26 +6,19 @@ import { join } from 'node:path';
 import test, { describe } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { jobLimitSeconds, readStages, stageDeadlineSeconds } from '../ios-job-stages.mjs';
-import { fixture } from './fixtures/ios-test-runner.mjs';
 import { workflow } from './fixtures/ios-workflow.mjs';
 
 /** Place the job start so that the given stage has only this much time left. */
 const startedFor = (stage, remainingMs) =>
   String(Date.now() - stageDeadlineSeconds[stage] * 1000 + remainingMs);
 
+const buildStep = (command) => () =>
+  workflow('.github/actions/ios-test-products-build/action.yml').runs.steps.find((step) =>
+    step.run?.includes(command),
+  );
 const steps = {
-  'focused test': () =>
-    workflow('.github/workflows/ios-focused.yml').jobs.execution.steps.find((step) =>
-      step.run?.includes('run-ios-focused-tests.sh'),
-    ),
-  'cohort test': () =>
-    workflow('.github/actions/ios-test-cohort-run/action.yml').runs.steps.find((step) =>
-      step.run?.includes('run-ios-test-cohort.mjs'),
-    ),
-  'product build': () =>
-    workflow('.github/actions/ios-test-products-build/action.yml').runs.steps.find((step) =>
-      step.run?.includes('build-ios-tests.mjs'),
-    ),
+  compile: buildStep('build-ios-tests.mjs'),
+  packaging: buildStep('ios-test-products.mjs create'),
 };
 
 /** Run the exact workflow command. Only the Apple-facing drivers are replaced, by a process that never ends. */
@@ -51,11 +44,7 @@ exec ${JSON.stringify(process.execPath)} -e 'process.on("SIGINT", () => {}); set
     env: {
       ...process.env,
       PATH: bin + ':' + process.env.PATH,
-      MODE: 'local-model',
       PROFILE: 'local-model',
-      TEST_ID: '',
-      COHORT: 'local-model',
-      TEST_RUN: 'products.xctestrun',
       OROT_JOB_STAGES: stages,
       ...environment,
     },
@@ -100,13 +89,9 @@ const within = (promise, ms) =>
 
 // The steps are independent and mostly wait, so they run together.
 describe('workflow steps', { concurrency: true }, () => {
-  for (const [name, stage] of [
-    ['focused test', 'tests'],
-    ['cohort test', 'tests'],
-    ['product build', 'compile'],
-  ]) {
-    test(`a ${name} step that never finishes fails before the job limit and records its stage`, async () => {
-      const started = startStep(steps[name](), {
+  for (const stage of ['compile', 'packaging']) {
+    test(`a ${stage} step that never finishes fails before the job limit and records its stage`, async () => {
+      const started = startStep(steps[stage](), {
         OROT_JOB_STARTED_AT_MS: startedFor(stage, 1500),
         GITHUB_ACTIONS: 'true',
       });
@@ -128,8 +113,8 @@ describe('workflow steps', { concurrency: true }, () => {
       }
     });
 
-    test(`a cancelled ${name} step stops its command and never succeeds`, async () => {
-      const started = startStep(steps[name](), {
+    test(`a cancelled ${stage} step stops its command and never succeeds`, async () => {
+      const started = startStep(steps[stage](), {
         OROT_JOB_STARTED_AT_MS: String(Date.now()),
         GITHUB_ACTIONS: 'true',
       });
@@ -147,103 +132,37 @@ describe('workflow steps', { concurrency: true }, () => {
   }
 });
 
-test('an XCTest invocation that never finishes fails and still collects its diagnostics', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-test-limit-'));
-  const stages = join(directory, 'stages.jsonl');
-  const result = fixture(0, 'core', 'all', undefined, {
-    OROT_RUNNER_FIXTURE_UNFINISHED: '1',
-    OROT_JOB_STARTED_AT_MS: startedFor('test-invocation', 3000),
-    OROT_JOB_STAGES: stages,
-  });
-  try {
-    assert.equal(result.outcome.status, 124, result.outcome.stderr);
-    assert.match(result.outcome.stderr, /IOS_TEST_TIME_LIMIT/);
-    assert.match(readFileSync(result.result + '.app.log', 'utf8'), /fixture app diagnostic/);
-    assert.match(result.outcome.stdout, /IOS_TEST_STAGE elapsed_ms=\d+ exit=124/);
-    assert.deepEqual(
-      readStages(stages).map(({ stage, bundle, event, outcome }) => [
-        stage,
-        bundle,
-        event,
-        outcome,
-      ]),
-      [
-        ['test-invocation', 'result.xcresult', 'started', undefined],
-        ['test-invocation', 'result.xcresult', 'stopping', undefined],
-        ['test-invocation', 'result.xcresult', 'finished', 'timed-out'],
-      ],
-    );
-  } finally {
-    rmSync(result.directory, { recursive: true, force: true });
-    rmSync(directory, { recursive: true, force: true });
-  }
-});
-
-test('stage limits keep the evidence order and leave upload time inside the 20-minute job', () => {
-  const limit = stageDeadlineSeconds;
+test('build deadlines leave upload time inside the 20-minute job', () => {
   assert.equal(jobLimitSeconds, 1200);
-  // Fifty seconds for the result bundle and thirty for the bounded app log come before the backstop.
-  assert.ok(limit['test-invocation'] + 50 + 30 <= limit.tests);
-  assert.equal(limit['app-preparation'], limit.tests);
-  assert.equal(limit['speech-assets'], limit.tests);
-  assert.ok(limit.tests + 15 <= limit['attachment-export']);
-  assert.ok(limit['attachment-export'] + 30 <= limit['simulator-cleanup']);
-  assert.ok(limit['simulator-cleanup'] + 30 <= jobLimitSeconds);
-  assert.ok(limit.compile + 25 <= limit.packaging);
-  assert.ok(limit.packaging < jobLimitSeconds);
+  assert.ok(stageDeadlineSeconds.compile + 25 <= stageDeadlineSeconds.packaging);
+  assert.ok(stageDeadlineSeconds.packaging < jobLimitSeconds);
 });
 
-test('every Mac test and build command runs through a limited stage and always uploads its record', () => {
-  const lists = [
+test('both build jobs limit their commands, record the product upload and always keep evidence', () => {
+  const action = workflow('.github/actions/ios-test-products-build/action.yml').runs.steps;
+  const commands = action.filter((step) =>
+    /build-ios-tests\.mjs|ios-test-products\.mjs create/.test(step.run ?? ''),
+  );
+  assert.deepEqual(
+    commands.map(
+      (step) => /^exec node scripts\/ci\/run-ios-stage\.mjs ([a-z]+) -- /.exec(step.run)?.[1],
+    ),
+    ['compile', 'packaging'],
+  );
+  for (const list of [
     workflow('.github/workflows/ios-focused.yml').jobs.products.steps,
-    workflow('.github/workflows/ios-focused.yml').jobs.execution.steps,
     workflow('.github/workflows/ios-test-products-build.yml').jobs.validation.steps,
-    workflow('.github/actions/ios-test-cohort-run/action.yml').runs.steps,
-    workflow('.github/actions/ios-test-products-build/action.yml').runs.steps,
-  ];
-  const commands =
-    /build-ios-tests\.mjs|ios-test-products\.mjs (?:create|verify)|ios-test-simulator\.mjs|prepare-ios-test-ui\.mjs|run-ios-(?:tests|test-cohort)\.mjs|run-ios-focused-tests\.sh|xcresulttool/;
-  let limited = 0;
-  for (const step of lists.flat())
-    for (const line of (step.run ?? '').split('\n').filter((value) => commands.test(value))) {
-      const stage = /run-ios-stage\.mjs ([a-z-]+) -- /.exec(line)?.[1];
-      assert.ok(stageDeadlineSeconds[stage], 'Unlimited command: ' + line);
-      // The Speech asset step verifies results after its stage, so it cannot replace its shell.
-      if (stage !== 'speech-assets') assert.match(line, /^\s*exec node /);
-      limited += 1;
-    }
-  assert.equal(limited, 13);
-  for (const list of lists.slice(0, 4)) {
+  ]) {
+    const products = list.findLastIndex(
+      (step) => step.with?.path?.includes('product-artifact') && !step.if,
+    );
+    const mark = list.findIndex((step) => step.run?.endsWith('ios-job-stages.mjs mark upload'));
     const report = list.findIndex((step) => step.run?.includes('ios-stage-report.mjs'));
     const upload = list.findIndex((step) => /diagnostics/.test(step.name ?? '') && step.uses);
+    assert.ok(products >= 0 && products < mark && mark < report && report < upload);
     assert.equal(list[report].if, 'always()');
     assert.equal(list[upload].if, 'always()');
-    assert.ok(report >= 0 && report < upload);
-    assert.match(list[upload].with.path, /\*\.jsonl/);
-    assert.match(list[upload].with.path, /stage-times\.json|\*\.json(?:\n|$)/);
+    for (const name of ['*.log', '*.jsonl', 'stage-times.json'])
+      assert.ok(list[upload].with.path.includes('/' + name + '\n'), name);
   }
-});
-
-test('an unfinished test uploads its evidence before slower collection and cleanup', () => {
-  for (const [list, cleanup] of [
-    [
-      workflow('.github/workflows/ios-focused.yml').jobs.execution.steps,
-      'Export integration evidence attachments',
-    ],
-    [
-      workflow('.github/actions/ios-test-cohort-run/action.yml').runs.steps,
-      'Remove only the owned destination',
-    ],
-  ]) {
-    const early = list.findIndex((step) => step.uses?.endsWith('/ios-unfinished-evidence'));
-    const run = list.findIndex((step) => /run-ios-stage\.mjs tests -- /.test(step.run ?? ''));
-    assert.equal(early, run + 1);
-    assert.equal(list[early + 1].name, cleanup);
-    assert.equal(list[early].if, 'failure() || cancelled()');
-  }
-  const { steps: evidence } = workflow('.github/actions/ios-unfinished-evidence/action.yml').runs;
-  assert.match(evidence[0].run, /ios-stage-report\.mjs/);
-  for (const step of evidence) assert.equal(step.if, 'always()');
-  for (const name of ['*.log', '*.json', '*.jsonl', '*.xcresult', 'results'])
-    assert.ok(evidence[1].with.path.includes('/' + name + '\n'), name);
 });

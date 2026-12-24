@@ -11,18 +11,12 @@ runs:
   steps:
     - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
       with: { node-version-file: .nvmrc }
-    - name: Record the setup time
-      shell: bash
-      run: node scripts/ci/ios-job-stages.mjs mark setup
     # Compilation dependencies belong to the producer; consumers use Node built-ins and checked-in helpers.
     - name: Download the exact compatible products
       uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
         name: ${{ inputs.artifact_name }}-${{ github.run_id }}-${{ github.run_attempt }}
         path: artifacts/ios-cohort/product-artifact
-    - name: Record the download time
-      shell: bash
-      run: node scripts/ci/ios-job-stages.mjs mark download
     - name: Verify and execute the exact downloaded cohort
       uses: ./.github/actions/ios-test-cohort-run
       with:

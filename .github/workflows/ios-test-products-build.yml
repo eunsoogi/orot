@@ -47,6 +47,7 @@ jobs:
           path: artifacts/ios-focus/product-artifact
           if-no-files-found: error
           retention-days: 7
+      - run: node scripts/ci/ios-job-stages.mjs mark upload
       - name: Report stage and test times
         if: always()
         run: node scripts/ci/ios-stage-report.mjs artifacts/ios-focus
