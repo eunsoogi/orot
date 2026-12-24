@@ -15,12 +15,13 @@ extension RealtimeVoiceCall {
         outputRenderStartedAt = nil
         continuationAudioAttribution.retire()
         (audio as? RealtimeVoiceDisplayMeterPort)?.displayLevel = { [weak self] direction, level in
-            guard let self, id == callID, captureEpoch == epoch, ready, !paused, liveIsCurrent(),
+            guard let self, id == callID, captureEpoch == epoch, ready, liveIsCurrent(),
                   level.isFinite, (0 ... 1).contains(level)
             else { return }
             if direction == .output, level > 0 {
                 observeRenderedOutput()
             }
+            guard !paused else { return }
             emit("VoiceRealtimeAudioLevel", [
                 "callId": callID,
                 "direction": direction == .input ? "input" : "output",
@@ -65,13 +66,9 @@ extension RealtimeVoiceCall {
         case "session.closed":
             fail(.liveServerClosed)
         case "session.input_audio.unmuted":
-            guard paused, let unmuteID = liveUnmuteID, liveIsCurrent(),
-                  event["client_event_id"] as? String == unmuteID else { return }
-            liveUnmuteID = nil
-            paused = false
-            beginAudio()
+            receiveUnmuted(event)
         case "session.output_audio.delta":
-            guard ready, !paused, liveIsCurrent(), let encoded = event["delta"] as? String,
+            guard ready, liveIsCurrent(), let encoded = event["delta"] as? String,
                   let data = Data(base64Encoded: encoded), !data.isEmpty, data.count.isMultiple(of: 2)
             else { return }
             let start = audio.isDrained ? outputRenderClock() : nil
@@ -81,7 +78,10 @@ extension RealtimeVoiceCall {
                     outputRenderStartedAt = start
                 }
                 continuationAudioAttribution.observeAudioDelta(event, captureEpoch: captureEpoch)
-                state("speaking")
+                // A muted call still speaks, but it stays muted on the screen.
+                if !paused {
+                    state("speaking")
+                }
             } catch { fail(.liveOutputFailed) }
         default:
             // Caption collection remains independent of the managed response lease.
@@ -127,27 +127,6 @@ extension RealtimeVoiceCall {
                 ticket?.retire()
             }
         }
-    }
-}
-
-extension RealtimeVoiceCall {
-    /// Inactive is not left: a muted call keeps its socket and controls until the background.
-    /// This never lets a tool run or a result start to leave.
-    func keepsMutedConnection() -> Bool {
-        paused && !background() && liveIsCurrent()
-    }
-
-    func mayKeepConnection() -> Bool {
-        managedExecutionAllowed() || keepsMutedConnection()
-    }
-
-    /// Results need live audio. The one exception is the rest of a result that had begun to leave
-    /// when the call was muted; stopping there would make its delivery unknown.
-    func mayWriteManagedResult() -> Bool {
-        if ready, !paused, token != nil, managedExecutionAllowed() {
-            return true
-        }
-        return managedResponses?.finishesMutedWrite == true && (foreground() || keepsMutedConnection())
     }
 }
 

@@ -31,7 +31,6 @@ final class RealtimeVoiceCall {
     var routeSignature = ""
     var ready = false
     var audioStarting = false
-    var firstAudioStart = true
     var paused = false
     var liveSocketEpoch: UUID?
     var liveStartID: String?
@@ -43,6 +42,7 @@ final class RealtimeVoiceCall {
     var managedResponsesTransport = false
     var managedBackgroundOwner: (owner: LiveResponsesAdmission.Owner, audio: AudioSessionOwnership.Token, capture: UUID)?
     var captureEpoch = UUID()
+    var inputBudget = RealtimeInputBudget()
     let continuationAudioAttribution = LiveContinuationAudioAttribution()
     var outputRenderStartedAt: DispatchTime?; var outputRenderClock = LiveManagedToolLatency.start
     var reportOutputRender: (Int) -> Void = { NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=live_health stage=pcm_append_to_rendered_output elapsed_ms=%d", $0) }
@@ -129,11 +129,11 @@ final class RealtimeVoiceCall {
                     fail()
                 }, muted: { [weak self] in
                     guard let self, id == current, lifecycleEpoch == lifecycle else { return }
-                    // Only a successfully released, previously active call is resumable from JS.
+                    // Only a call whose audio had started is resumable from JS.
                     guard ready, liveIsCurrent() else { fail(); return }
                     do {
                         try pause(current)
-                        if id == current, paused, self.token == nil {
+                        if id == current, paused {
                             emit("VoiceRealtimePaused", ["callId": current])
                         }
                     } catch { fail() }
@@ -145,6 +145,7 @@ final class RealtimeVoiceCall {
         captureEpoch = epoch
         bindDisplayMeter(callID: current, captureEpoch: epoch)
         let inputBudget = RealtimeInputBudget()
+        self.inputBudget = inputBudget
         do {
             if systemCallActive {
                 try ownership.systemCallActivated(token)
@@ -153,7 +154,6 @@ final class RealtimeVoiceCall {
             }
             routeSignature = ""
             audioStarting = true
-            let firstStart = firstAudioStart; firstAudioStart = false
             try finishAudioStart(input: { [weak self] data in
                 guard let self else { return }
                 switch inputBudget.reserve(data.count) {
@@ -169,7 +169,7 @@ final class RealtimeVoiceCall {
                 }
                 DispatchQueue.main.async {
                     defer { inputBudget.release(data.count) }
-                    guard self.id == current, self.captureEpoch == epoch, self.ready, self.liveIsCurrent() else { return }
+                    guard self.id == current, self.captureEpoch == epoch, self.ready, !self.paused, self.liveIsCurrent() else { return }
                     self.socket.send(["type": "session.input_audio.append", "audio": data.base64EncodedString()])
                 }
             }, failure: { [weak self] in
@@ -178,7 +178,7 @@ final class RealtimeVoiceCall {
                         self?.fail(.liveCaptureFailed)
                     }
                 }
-            }, firstStart: firstStart, ready: { [weak self] in
+            }, ready: { [weak self] in
                 guard let self, id == current, captureEpoch == epoch, audioStarting, !paused, liveIsCurrent() else { return }
                 guard routeSignature.isEmpty || routeSignature == currentRoute() else { fail(); return }
                 routeSignature = currentRoute()

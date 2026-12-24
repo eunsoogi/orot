@@ -22,11 +22,12 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
   };
   const stop = (error?: VoiceState['error'], graceful = false) => {
     if (!call || cleanup) return;
+    // Judge the ending while the call still owns its system call.
+    const requestGraceful = graceful && input.liveAudioOnly && valid();
     systemCallActive = false;
     toolRequests?.cancel();
     ++epoch;
     const id = call;
-    const requestGraceful = graceful && input.liveAudioOnly && valid();
     paused = false;
     publish('cleaning');
     cleanup = input.native
@@ -70,7 +71,7 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
     trackLocalActivity('voice', () => call !== null),
     input.native.onSystemCall?.((id, active) => {
       // Native activation is an owned lease, not a general background exemption.
-      if (id !== call || cleanup || disposed || paused) return;
+      if (id !== call || cleanup || disposed) return;
       if (active && ['cleaning', 'stopped', 'error'].includes(state.phase))
         return;
       systemCallActive = active;
@@ -91,7 +92,6 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
         return;
       // Unlike generic state events, this is native's successful system mute receipt.
       ++epoch;
-      systemCallActive = false;
       paused = true;
       publish('stopped');
     }) ?? (() => {}),
@@ -174,7 +174,7 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       }
       const id = call;
       const current = ++epoch;
-      systemCallActive = false;
+      // Only the microphone closes. The system call stays, so the call may go on while away.
       toolRequests?.cancel();
       paused = true;
       publish('cleaning');
@@ -222,7 +222,6 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
     },
     isSystemCallActive: () =>
       systemCallActive && !!call && !cleanup && !disposed,
-    isMuted: () => paused && !!call && !cleanup && !disposed,
     cancelTools: () => {
       toolRequests?.cancel();
       if (toolsEnabled && call)

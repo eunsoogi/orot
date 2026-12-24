@@ -173,10 +173,10 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 live_call_sources=()
 for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonToolCatalog LiveCommonV3SourcePins LiveContinuationAudioAttribution \
   LiveConversationToolsSettingsWitness LiveInterruptedAnswers LiveInterruptedRounds LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
-  RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallStop \
+  RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallMute RealtimeVoiceCallStop \
   RealtimeVoiceCallTools RealtimeVoiceCanonicalHealthAdmission RealtimeVoiceCanonicalHealthMailbox RealtimeVoiceConnectingCue \
   RealtimeVoiceNativeResultBatch RealtimeVoiceResultDispatchAuthority RealtimeVoiceSocket RealtimeVoiceToolLease VoiceSystemCallLifecycle \
-  AudioSessionOwnership; do
+  VoiceSystemCallMute AudioSessionOwnership; do
   live_call_sources+=("$live_native_sources/$source.swift")
 done
 for calls in ParallelCalls Interrupt; do
