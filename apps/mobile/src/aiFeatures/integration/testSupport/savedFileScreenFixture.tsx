@@ -23,12 +23,16 @@ export const unavailableText = '이 파일의 본문은 여기에 표시할 수 
 export async function mountFileConversation(
   kind: FileTurnModel,
   database: SqlDatabase,
-  /** Runs before the question is asked, for a turn whose save must fail. */
-  prepare?: (app: FileConversation) => void,
+  /** Runs before the screen and the question, for a turn whose save must fail or
+   * a device that is locked later. `movePhase` changes the state of the app. */
+  prepare?: (
+    app: FileConversation,
+    movePhase: ReturnType<typeof mockDirectPhotoAppState>['phase'],
+  ) => void,
 ) {
   const state = mockDirectPhotoAppState();
   const app = await launchFileConversation(kind, database);
-  prepare?.(app);
+  prepare?.(app, state.phase);
   app.store.dispose();
   const owner = Object.assign(() => true, {
     route: { isCurrent: () => true, subscribe: () => () => {} },
