@@ -48,9 +48,12 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
   };
   const valid = () => !disposed && input.isCurrent();
   // Failed cleanup retains the ID only for Stop retry, not for new provider events.
-  const connected = (id: string) =>
-    id === call && !cleanup && !disposed && state.phase !== 'error';
-  const receives = (id: string) => connected(id) && !paused;
+  const receives = (id: string, whileMuted = false) =>
+    id === call &&
+    !cleanup &&
+    (whileMuted || !paused) &&
+    !disposed &&
+    state.phase !== 'error';
   // A new action epoch fences callbacks, but a valid Live pause/resume still owns the same call.
   const keepCompleted = (id: string, current: number) =>
     call === id &&
@@ -113,10 +116,8 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       publish('listening');
     }) ?? (() => {}),
     input.native.onTranscript(event => {
-      // Mute silences only the person on a Live call. The assistant is still
-      // heard, so its words stay complete on the screen.
-      const shows = input.liveAudioOnly ? connected : receives;
-      if (shows(event.callId) && valid()) {
+      // A muted Live call is still heard, so its words stay complete on screen.
+      if (receives(event.callId, input.liveAudioOnly) && valid()) {
         toolRequests?.observe(event);
         input.transcript(event);
       }
@@ -146,14 +147,9 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       try {
         const credential = await input.credentials(id);
         if (call !== id || current !== epoch) return;
-        if (!valid()) {
-          stop('consent');
-          return;
-        }
-        if (credential.model !== input.model || !credential.apiKey) {
-          stop('consent');
-          return;
-        }
+        if (!valid()) return stop('consent');
+        if (credential.model !== input.model || !credential.apiKey)
+          return stop('consent');
         if (input.liveAudioOnly) {
           if (!credential.preferences) {
             stop('consent');
