@@ -172,9 +172,9 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         initial.lifetime = .keepAlways
         add(initial)
         guard ready("Synthetic listening", in: app) else { return }
-        guard tap("마이크 끄기", in: app, scroll: surface) else { return }
-        guard ready("마이크가 꺼져 있어요.", in: app) else { return }
-        guard tap("다시 듣기", in: app, scroll: surface) else { return }
+        guard tap("음소거", in: app, scroll: surface) else { return }
+        guard ready("음소거 중이에요. 내 목소리는 전달되지 않아요.", in: app) else { return }
+        guard tap("음소거 해제", in: app, scroll: surface) else { return }
         guard ready("Synthetic listening", in: app) else { return }
         guard tap("말하기 완료", in: app, scroll: surface) else { return }
         guard ready("Synthetic speaking", in: app) else { return }

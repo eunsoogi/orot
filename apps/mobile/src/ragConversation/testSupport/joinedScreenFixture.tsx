@@ -2,6 +2,7 @@
  * Models are synthetic and nothing leaves the test. */
 import { render } from '@testing-library/react-native';
 import type { SqlDatabase } from '@orot/storage';
+import { useOverviewDailyReportArtifact } from '../../routes/overview/useOverviewDailyReportArtifact';
 import { ConversationReportTask } from '../../aiFeatures/integration/ConversationReportTask';
 import { ConversationSourcePresentationScopes } from '../../aiFeatures/integration/ConversationSourcePresentationScopes';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -83,10 +84,22 @@ export function joinedScreen(
   const route = Object.assign(() => current, {
     route: { isCurrent: () => current, subscribe: () => () => {} },
   });
+  let glance = false;
+  function DailySummaryOfToday({ services }: { services: AiFeatureServices }) {
+    return (
+      useOverviewDailyReportArtifact({ active: true, store, services }) ?? null
+    );
+  }
   function Probe() {
     store = useConversationSessions();
     return (
       <ConversationScreen
+        key={glance ? 'overview' : 'conversation'}
+        overviewContent={
+          glance && reports ? (
+            <DailySummaryOfToday services={reports} />
+          ) : undefined
+        }
         isEntryCurrent={route}
         onBack={jest.fn()}
         onOpenSource={jest.fn()}
@@ -129,6 +142,10 @@ export function joinedScreen(
     store: () => store,
     leave: (value: boolean) => {
       current = !value;
+    },
+    /** Shows the At a Glance tab, or the Conversation screen again. */
+    atAGlance(value: boolean) {
+      glance = value;
     },
     use(next: Option) {
       option = next;

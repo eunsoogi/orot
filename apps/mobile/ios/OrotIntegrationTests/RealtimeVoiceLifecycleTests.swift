@@ -112,7 +112,7 @@ final class RealtimeVoiceLifecycleTests: OrotFailFastTestCase {
         try call.stop("new-call")
     }
 
-    func testMuteReleasesAudioAndResumesSameServerConversation() async throws {
+    func testMuteClosesOnlyTheMicrophoneAndResumesSameServerConversation() async throws {
         let audio = Audio(), socket = Socket()
         let call = fixture(audio, socket)
         await opening(call, socket: socket)
@@ -127,19 +127,19 @@ final class RealtimeVoiceLifecycleTests: OrotFailFastTestCase {
                        ["in-flight", "session.start", "session.input_audio.mute", "session.input_audio.unmute"])
         XCTAssertEqual(RealtimeVoiceSocket.retainingControl(writes, sending: false).map(\.text),
                        ["session.start", "session.input_audio.mute", "session.input_audio.unmute"])
-        let oldInput = audio.input, oldFailure = audio.failure
         try call.pause("call")
         XCTAssertEqual(socket.inputDiscards, 1)
-        XCTAssertEqual(audio.stops, 1)
+        XCTAssertEqual(audio.inputMutes, [true])
+        XCTAssertEqual(audio.stops, 0)
         XCTAssertEqual(socket.closes, 0)
         let before = socket.sent.count
-        oldInput?(Data([0, 0]))
+        audio.input?(Data([0, 0]))
         socket.received?(["type": "session.output_audio.delta", "delta": "AAA="])
         let paused = expectation(description: "queued input drained while muted")
         DispatchQueue.main.async { paused.fulfill() }
         await fulfillment(of: [paused], timeout: 1)
         XCTAssertEqual(socket.sent.count, before)
-        XCTAssertEqual(audio.appends, 0)
+        XCTAssertEqual(audio.appends, 1)
         let resumed = expectation(description: "same call resumed")
         let requested = expectation(description: "explicit unmute sent")
         socket.sentEvent = { event in
@@ -154,21 +154,17 @@ final class RealtimeVoiceLifecycleTests: OrotFailFastTestCase {
             resumed.fulfill()
         }
         await fulfillment(of: [requested], timeout: 1)
-        XCTAssertEqual(audio.starts, 1)
         socket.received?(["type": "session.input_audio.unmuted", "client_event_id": "stale"])
-        XCTAssertEqual(audio.starts, 1)
+        XCTAssertEqual(audio.inputMutes, [true])
         let command = try XCTUnwrap(socket.sent.last?["event_id"] as? String)
         socket.received?(["type": "session.input_audio.unmuted", "client_event_id": command])
         await fulfillment(of: [resumed], timeout: 1)
         XCTAssertEqual(socket.opens, 1)
-        XCTAssertEqual(audio.starts, 2)
-        oldFailure?()
-        let stale = expectation(description: "old same-ID tap failure drained")
-        DispatchQueue.main.async { stale.fulfill() }
-        await fulfillment(of: [stale], timeout: 1)
+        XCTAssertEqual(audio.starts, 1)
+        XCTAssertEqual(audio.inputMutes, [true, false])
         XCTAssertEqual(socket.closes, 0)
         socket.received?(["type": "session.output_audio.delta", "delta": "AAA="])
-        XCTAssertEqual(audio.appends, 1)
+        XCTAssertEqual(audio.appends, 2)
         try call.stop("call")
         XCTAssertEqual(socket.closes, 1)
     }
@@ -185,12 +181,17 @@ final class RealtimeVoiceLifecycleTests: OrotFailFastTestCase {
         var failure: (() -> Void)?
         var input: ((Data) -> Void)?
         var starts = 0, stops = 0, appends = 0, played = 0
+        var inputMutes: [Bool] = []
         func start(input: @escaping (Data) -> Void, failure: @escaping () -> Void) throws {
             starts += 1; self.failure = failure; self.input = input
         }
 
         func append(_: Data) throws {
             appends += 1
+        }
+
+        func setInputMuted(_ muted: Bool) {
+            inputMutes.append(muted)
         }
 
         func cancel() -> Int {
