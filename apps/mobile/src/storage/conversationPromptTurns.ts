@@ -12,6 +12,7 @@ import {
 import {
   PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
+  closedPromptTurns,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
   PROTECTED_PROMPT_OWNER_SQL as owner,
 } from './protectedPromptHistory';
@@ -177,8 +178,9 @@ export async function readEligiblePromptTurns(
   sessionId: string,
   version: number,
 ): Promise<EligiblePromptTurn[] | null> {
+  const closed = await closedPromptTurns(executor);
   const { rows } = await executor.execute(
-    `SELECT * FROM (WITH owner AS (${owner})
+    `SELECT * FROM (WITH RECURSIVE owner AS (${owner}), ${closed}
       SELECT o.id AS owner_id, a.id, a.created_at,
         json_extract(${document}, '$.question') AS question,
         json_extract(${document}, '$.answer') AS answer,
