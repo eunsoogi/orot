@@ -195,6 +195,7 @@ test('closing the question without an answer uses it up too', async () => {
   await agreedEarlier(adapter);
   expect(await register(adapter, 'close')).toBe(true);
   expect(await register(adapter, 'close')).toBe(false);
+  expect(await register(adapter, 'close')).toBe(false);
   expect((await launch(adapter).check('manual')).status).toBe(
     'consent_required',
   );
