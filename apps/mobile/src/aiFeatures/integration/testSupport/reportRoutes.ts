@@ -9,6 +9,7 @@ import {
   type ExternalProvider,
   type ExternalReply,
 } from './externalProviderAdapters';
+import { pendingAppleCalls } from './pendingAppleCalls';
 import { staySilent, type SilentPoint } from './silentReply';
 
 const appleRoutes = ['on-device', 'private-cloud-compute'] as const;
@@ -51,23 +52,31 @@ function appleModel(
       ? { text: next, toolCalls: [], finishReason: 'complete' as const }
       : { text: '', toolCalls: [next], finishReason: 'tool_calls' as const };
   };
-  const cancel = jest.fn();
+  const calls = pendingAppleCalls(route === 'private-cloud-compute');
+  const cancel = jest.fn(calls.cancel);
   const provider = new AppleFoundationModelsProvider(
     {
       getAvailability: async () => ({ status: 'available' }),
-      async generate(request) {
+      async generate(request, requestId) {
+        const call = calls.begin(request, requestId);
         const response = answer(request);
-        if (silent) await staySilent(silent, silent);
+        if (silent) await call.wait(staySilent(silent, silent));
+        call.end(response);
         return response;
       },
-      async *stream(request): AsyncGenerator<AppleNativeStreamPacket> {
+      async *stream(
+        request,
+        requestId,
+      ): AsyncGenerator<AppleNativeStreamPacket> {
+        const call = calls.begin(request, requestId);
         const response = answer(request);
-        await staySilent(silent, 'first');
+        await call.wait(staySilent(silent, 'first'));
         if (silent === 'middle' && response.text) {
           const middle = Math.ceil(response.text.length / 2);
           yield { type: 'snapshot', text: response.text.slice(0, middle) };
-          await staySilent(silent, 'middle');
+          await call.wait(staySilent(silent, 'middle'));
         }
+        call.end(response);
         yield { type: 'completed', response };
       },
       cancel,

@@ -8,7 +8,9 @@ import { publicResponse } from '../testSupport/publicWebEvidenceTestSupport';
 import { recapReport } from '../testSupport/reportRecapRun';
 import { reportRoutes, type ReportRoute } from '../testSupport/reportRoutes';
 import {
+  answerBeforeSilence,
   staySilent,
+  stopControl,
   throughSilence,
   useVirtualTime,
   type SilentPoint,
@@ -52,7 +54,44 @@ async function completesThroughSilence(run: Run, route: ReportRoute) {
   }
 }
 
-describe.each(reports)('%s', (_kind, run) => {
+/** Lets `replies` replies arrive, then the model never answers again. */
+async function waitsForStop(run: Run, route: ReportRoute, replies: number) {
+  answerBeforeSilence(replies);
+  let settled = false;
+  const outcome = run(route, 'never')
+    .then(
+      () => 'saved',
+      (error: Error) => error.message,
+    )
+    .finally(() => {
+      settled = true;
+    });
+  // Real local reads first. Then a day passes.
+  for (const [steps, ms] of [
+    [600, 1],
+    [100, 864_000],
+  ] as const)
+    for (let step = 0; step < steps && !settled; step += 1) {
+      await new Promise<void>(resolve => {
+        setImmediate(resolve);
+      });
+      await jest.advanceTimersByTimeAsync(ms);
+    }
+  expect(settled).toBe(false);
+  stopControl().abort();
+  expect(await outcome).toMatch(/cancelled/);
+}
+
+describe.each(reports)('%s', (kind, run) => {
+  const looksUp = kind === 'Visit Questions' || kind === 'Disease Possibility';
+  test.each(
+    reportRoutes.flatMap(route =>
+      (looksUp ? [0, 1] : [0]).map(replies => ({ route, replies })),
+    ),
+  )(
+    'with $route stays in progress for a day after $replies replies, and Stop ends it',
+    ({ route, replies }) => waitsForStop(run, route, replies),
+  );
   test.each(reportRoutes)(
     'with %s completes when each reply is silent for ten minutes',
     route => completesThroughSilence(run, route),

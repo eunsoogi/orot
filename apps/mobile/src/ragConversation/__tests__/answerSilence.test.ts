@@ -48,12 +48,15 @@ async function ask(
     silent,
     text,
     failure,
+    slowLookup,
   }: {
     silent?: SilentPoint;
     /** Reply with this text instead of a valid answer. */
     text?: string;
     /** End the last request with this failure after the silence. */
     failure?: ProviderErrorCode;
+    /** The record lookup itself takes ten minutes. */
+    slowLookup?: true;
   } = {},
 ) {
   const looksUp = answer === 'after a lookup';
@@ -93,6 +96,13 @@ async function ask(
     looksUp ? 'direct' : 'conversation',
     model.remote,
   );
+  if (slowLookup) {
+    const read = search.getMockImplementation()!;
+    search.mockImplementation(async (...args) => {
+      await staySilent('first', 'first');
+      return read(...args);
+    });
+  }
   const control = new AbortController();
   const shown = jest.fn();
   const work = runMultiAgentWorkflow(
@@ -181,6 +191,20 @@ test.each(silentCases)(
   },
 );
 
+test.each(reportRoutes)(
+  '%s uses a record lookup that takes ten minutes',
+  async route => {
+    const { work, model, last } = await ask(route, 'after a lookup', {
+      slowLookup: true,
+    });
+    expect(await throughSilence(work)).toMatchObject({
+      status: 'result',
+      value: { answer: '합성 답변이에요.' },
+    });
+    expect(model.bodies).toHaveLength(last);
+  },
+);
+
 /** Every real cause keeps its own text, also after a long silence. */
 const causes = [
   ['provider_unavailable', 'provider_unavailable'],
@@ -212,24 +236,3 @@ test.each(cases)(
     expect(failureFromWorkflow(result)).toMatchObject({ status: 'failure' });
   },
 );
-
-/** Names of declared values that would end a reply by time. */
-function timeLimits(declared: object): string[] {
-  return Object.entries(declared).flatMap(([name, value]) => [
-    ...(/ms$|seconds$|timeout|watchdog|deadline|stall|silence/i.test(name)
-      ? [name]
-      : []),
-    ...(value && typeof value === 'object' ? timeLimits(value) : []),
-  ]);
-}
-
-test.each(reportRoutes)('%s declares no time limit', async route => {
-  const { provider } = await createReportModel(route, () => '');
-  expect(timeLimits(provider.capabilities)).toEqual([]);
-  expect(
-    timeLimits({
-      ...provider.capabilities,
-      reply: { firstProgressMs: 120_000 },
-    }),
-  ).toEqual(['firstProgressMs']);
-});

@@ -11,7 +11,7 @@ import { selectedTextProvider } from '../../../providers/testSupport/selectedTex
 import { createRecapCompletion } from '../../../transcription/recapCompletion';
 import { readySelection } from '../selectedAiProviderResolution';
 import { createReportModel, type ReportRoute } from './reportRoutes';
-import { staySilent, type SilentPoint } from './silentReply';
+import { staySilent, stopControl, type SilentPoint } from './silentReply';
 
 /** The device model reads opaque references through its own recap bridge. */
 function deviceRecap(silent?: SilentPoint) {
@@ -72,7 +72,7 @@ export async function recapReport(route: ReportRoute, silent?: SilentPoint) {
     resolveSelected: async () => selected,
     consent: { authorize: async () => 'authorized' },
     onOutcome: async () => {},
-  })(input.recordingSourceId, input.segments, new AbortController().signal);
+  })(input.recordingSourceId, input.segments, stopControl().signal);
   if (outcome.status !== 'result') throw new Error(JSON.stringify(outcome));
   return requests();
 }

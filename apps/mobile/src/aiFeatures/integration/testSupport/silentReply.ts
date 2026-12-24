@@ -5,6 +5,10 @@ export type SilentPoint = 'first' | 'middle' | 'never';
 
 let waiting = 0;
 let answered = 0;
+let stop = new AbortController();
+
+/** The person's Stop for the runs of this test. */
+export const stopControl = () => stop;
 
 /** Let this many replies arrive before a model that is silent for ever. */
 export function answerBeforeSilence(replies: number) {
@@ -35,6 +39,7 @@ export async function staySilent(
 export function useVirtualTime() {
   waiting = 0;
   answered = 0;
+  stop = new AbortController();
   jest.useFakeTimers({
     doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
   });

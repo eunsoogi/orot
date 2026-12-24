@@ -14,6 +14,7 @@ import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempSt
 import { unlockedForegroundApp } from './unlockedForegroundApp';
 import { createAiFeatureServices } from '../featureServices';
 import type { ReportModel } from './reportRoutes';
+import { stopControl } from './silentReply';
 import { dailyTestConsent } from './dailyTestConsent';
 import { localData } from './featureServiceFixtures';
 
@@ -80,6 +81,7 @@ export async function runExternalPattern(
   jest.spyOn(resolver, 'resolveSelectedAiProvider').mockResolvedValue(selected);
   const restore = unlockedForegroundApp();
   const controller = new AbortController();
+  stopControl().signal.addEventListener('abort', () => controller.abort());
   let sessions: ReturnType<typeof createConversationSessions> | undefined;
   try {
     bindCanonicalEvidenceOwner(() => database);

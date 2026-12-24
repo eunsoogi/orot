@@ -14,7 +14,7 @@ import {
   isAppleRoute,
   type ReportRoute,
 } from './reportRoutes';
-import type { SilentPoint } from './silentReply';
+import { stopControl, type SilentPoint } from './silentReply';
 
 const { mkdtempSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
@@ -108,6 +108,7 @@ export async function runExternalVisit(
         providerOptions: [{ ...option, modelId: model.modelId }],
         recipient: 'Synthetic account',
         confirmConsent,
+        signal: stopControl().signal,
       });
       if (result.status !== 'ready') throw new Error(JSON.stringify(result));
       expect(confirmConsent).toHaveBeenCalledTimes(

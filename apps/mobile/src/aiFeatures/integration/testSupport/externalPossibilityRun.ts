@@ -8,6 +8,7 @@ import { openLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createRagConversationService } from '../ragConversationService';
 import type { ReportModel } from './reportRoutes';
+import { stopControl } from './silentReply';
 import { localData, memoryRecord } from './featureServiceFixtures';
 
 /** Runs the production Disease Possibility route with one selected model over
@@ -63,7 +64,7 @@ export async function runExternalPossibility(
   const result = await send(
     question,
     [],
-    new AbortController().signal,
+    stopControl().signal,
     {
       inputOrigin: 'shortcut',
       retentionRequestId: turn.id,

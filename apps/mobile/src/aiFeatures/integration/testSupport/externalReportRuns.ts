@@ -30,7 +30,7 @@ import {
 } from './externalVisitRun';
 import { runExternalPossibility } from './externalPossibilityRun';
 import { createReportModel, type ReportRoute } from './reportRoutes';
-import type { SilentPoint } from './silentReply';
+import { stopControl, type SilentPoint } from './silentReply';
 
 /** Creates, saves and reopens one Daily Summary. Returns the request count. */
 export async function daily(
@@ -58,7 +58,7 @@ export async function daily(
       consent,
       now: () => '2035-01-01T12:00:00Z',
       createRunId: () => 'external-daily',
-    })(reportRequest());
+    })(reportRequest(stopControl().signal));
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
     expect(consent.authorize).toHaveBeenCalledTimes(
       model.approvals(model.bodies.length),
