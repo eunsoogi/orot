@@ -1,8 +1,11 @@
 import {
+  glassAreas,
   nativeButtons,
   nativeViews,
   otherGlassButtons,
   otherOverlays,
+  otherPinned,
+  pinnedHeaderException,
 } from '../testSupport/reviewedTopActionFiles';
 import {
   buttonsOverContent,
@@ -80,6 +83,15 @@ function owners({ source, swift }: Files) {
         .map(({ path, buttons }) => [path, buttons]),
     ),
     overlays: buttonsOverContent(files),
+    pinned: Object.fromEntries(
+      files
+        .filter(({ pinned }) => pinned.length)
+        .map(({ path, pinned }) => [path, [...pinned].sort()]),
+    ),
+    pinnedHeader: loaders(files, pinnedHeaderException.component),
+    glassAreas: Object.fromEntries(
+      Object.keys(glassAreas).map(module => [module, loaders(files, module)]),
+    ),
     nativeViews: Object.fromEntries(
       files
         .filter(({ natives }) => natives.length)
@@ -119,6 +131,9 @@ const expected = {
     ...reviewed(otherGlassButtons),
   },
   overlays: reviewed(otherOverlays),
+  pinned: { ...pinnedHeaderException.styles, ...reviewed(otherPinned) },
+  pinnedHeader: pinnedHeaderException.usedBy,
+  glassAreas,
   nativeViews,
   nativeButtons,
 };
@@ -177,6 +192,24 @@ export const NewScreen = () => <GlassIconButton symbolName="plus" />;`,
       'voiceSettings/LiveVoiceCatalogSelect.tsx',
       "<Pressable onPress={add} style={{ position: 'absolute', top: 60 }} />",
     ),
+  },
+  'a pinned header on a screen that is not the Schedule': {
+    source: {
+      [screen]: `export const NewScreen = () => <View style={styles.header}><Title /></View>;
+const styles = StyleSheet.create({ header: { position: 'absolute', top: 0, left: 0, right: 0 } });`,
+    },
+  },
+  'a glass band on a screen that is not the Schedule': {
+    source: {
+      [screen]: `import { NativeGlassBackdrop } from '../layout/NativeGlassBackdrop';
+export const NewScreen = () => <View><NativeGlassBackdrop rectangularMaterial /></View>;`,
+    },
+  },
+  'the pinned header of the Schedule on another screen': {
+    source: {
+      [screen]: `import { SchedulePinnedMaterial } from '../calendar/SchedulePinnedMaterial';
+export const NewScreen = () => <SchedulePinnedMaterial visible={month} onLayout={measure} />;`,
+    },
   },
   'a native screen with its own bar button': {
     swift: {

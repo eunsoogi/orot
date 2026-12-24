@@ -111,6 +111,72 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
   ],
 };
 
+/** The one screen that keeps a header over its content at the height of the top
+ * buttons. The owner decided on 2026-12-24 that the Schedule keeps its pinned title,
+ * month and weekdays on glass. The buttons there still come from the shared rule.
+ * Another screen needs a decision of the owner, not an entry. */
+export const pinnedHeaderException = {
+  component: 'SchedulePinnedMaterial',
+  styles: { 'calendar/SchedulePinnedMaterial.tsx': ['header'] },
+  usedBy: [
+    'calendar/ScheduleContinuousCalendar.tsx',
+    'calendar/ScheduleNativeTimelineCalendar.tsx',
+    'calendar/useScheduleContinuousPosition.ts',
+  ],
+};
+
+/** Other styles at the top over the whole width; none is a band for buttons. */
+export const otherPinned: Record<string, readonly [string[], string]> = {
+  'assistantAppearance/FloatingAssistantSurface.tsx': [
+    ['overlay'],
+    'the profile of Overview, which has no top button but Settings',
+  ],
+  'layout/TitleBlurSurface.tsx': [
+    ['material'],
+    'the blur behind that profile and the title of the document list',
+  ],
+  'medicalAppointments/ClassificationPagedStage.styles.ts': [
+    ['measurement'],
+    'a hidden copy that is measured',
+  ],
+  'medicalDocuments/MedicalDocumentLibraryHeader.tsx': [
+    ['header', 'scrollingMaterial'],
+    'the title of the document list, which has no top button but Settings',
+  ],
+  'navigation/NavigationSheetGrabber.tsx': [
+    ['anchoredSlot'],
+    'the handle of a sheet',
+  ],
+  'navigation/navigationActionBarStyles.ts': [
+    ['measurementHost'],
+    'a hidden copy that is measured',
+  ],
+  'navigation/useCompactChromeGeometry.ts': [
+    ['frame'],
+    'the area of the shared row, which draws nothing itself',
+  ],
+  'ragConversation/ConversationScreen.styles.ts': [
+    ['placeholderMeasurement'],
+    'a hidden copy that is measured',
+  ],
+};
+
+/** What draws the glass or the blur of an area instead of a button. */
+export const glassAreas: Record<string, readonly string[]> = {
+  NativeGlassBackdrop: [
+    'calendar/ScheduleAgendaSelectAction.tsx',
+    'calendar/SchedulePinnedMaterial.tsx',
+    'layout/TitleBlurSurface.tsx',
+    'ragConversation/ComposerGlassBackground.tsx',
+    'ragConversation/ConversationAttachmentChooserModal.tsx',
+    'routes/overview/OverviewWidgetInsertionMarker.tsx',
+  ],
+  TitleBlurSurface: [
+    'assistantAppearance/FloatingAssistantSurface.tsx',
+    'medicalDocuments/MedicalDocumentLibraryHeader.tsx',
+  ],
+};
+
 /** Native views that React mounts. None of them has a button at the top; the date
  * sheet takes its buttons from the native form of the shared rule. */
 export const nativeViews: Record<string, readonly string[]> = {

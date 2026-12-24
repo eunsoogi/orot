@@ -10,6 +10,8 @@ export type TopActionScan = {
   /** Styles placed over the content from the top: absolute, and not from the
    * bottom alone. */
   readonly overlays: readonly string[];
+  /** Styles that keep something at the top over the whole width. */
+  readonly pinned: readonly string[];
   /** Names it reads from another object, such as the styles of a module. */
   readonly uses: ReadonlySet<string>;
   /** Native views it registers. */
@@ -33,6 +35,7 @@ export function scanTopActions(path: string, text: string): TopActionScan {
   );
   const loads = new Set<string>();
   const overlays: string[] = [];
+  const pinned: string[] = [];
   const natives: string[] = [];
   const uses = new Set<string>();
   let buttons = 0;
@@ -87,12 +90,21 @@ export function scanTopActions(path: string, text: string): TopActionScan {
         (values.has('top') || values.has('inset') || !values.has('bottom'))
       )
         overlays.push(nameOf(node));
+      const has = (...names: string[]) => names.some(name => values.has(name));
+      if (
+        values.get('position')?.includes('absolute') &&
+        has('top') &&
+        has('left', 'start') &&
+        has('right', 'end') &&
+        !has('bottom')
+      )
+        pinned.push(nameOf(node));
     }
     if (ts.isPropertyAccessExpression(node)) uses.add(node.name.text);
     ts.forEachChild(node, visit);
   };
   visit(source);
-  return { path, loads: [...loads], buttons, overlays, uses, natives };
+  return { path, loads: [...loads], buttons, overlays, pinned, uses, natives };
 }
 
 /** Styles over the content of every file that has a button, its own and those it
