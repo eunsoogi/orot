@@ -92,13 +92,7 @@ async function stopRealChain(mode, how) {
       waitedMs: finishedAt - records.find((record) => record.event === 'stopping').at,
     };
   } finally {
-    for (const pid of [child.pid, ...pids]) {
-      try {
-        process.kill(pid, 'SIGKILL');
-      } catch (error) {
-        if (error.code !== 'ESRCH') throw error;
-      }
-    }
+    [child.pid, ...pids].filter(alive).forEach((pid) => process.kill(pid, 'SIGKILL'));
     rmSync(directory, { recursive: true, force: true });
   }
 }

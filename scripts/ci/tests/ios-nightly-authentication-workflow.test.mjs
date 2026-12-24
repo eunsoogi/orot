@@ -32,7 +32,6 @@ test('nightly and manual main Full runs execute the serialized Keychain suite', 
     profile: 'ios/core',
     scenario_file: 'apps/mobile/ios/OrotIntegrationTests/KeychainAuthenticationIntegrationTests.m',
     scenario_name: 'group/authentication',
-    compile_cache: "${{ inputs.compile_cache || 'on' }}",
   });
   assert.equal(nightly.jobs.authentication.uses, focusedPath);
   assert.equal(
@@ -74,7 +73,6 @@ test('reusable focused execution has no pull request input or API permission', (
     'scenario_file',
     'scenario_name',
     'candidate',
-    'compile_cache',
   ]);
   assert.deepEqual(focused.permissions, { contents: 'read' });
   assert.equal(focused.jobs.selection.uses, './.github/workflows/ios-focused-selection.yml');

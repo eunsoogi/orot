@@ -124,9 +124,15 @@ test('only this build and iOS Compile read a compilation cache', () => {
     'ios-test-products-build/action.yml',
   ]);
   const action = workflow('.github/actions/ios-test-products-build/action.yml').runs.steps;
+  assert.equal(
+    action.find((step) => step.id === 'cache').env.COMPILE_CACHE,
+    '${{ github.event.inputs.compile_cache }}',
+  );
   const at = (text) => action.findIndex((step) => (step.run ?? step.uses).includes(text));
   assert.ok(at('actions/cache/restore') < at('cache-cli.mjs prepare'));
   assert.ok(at('cache-cli.mjs prepare') < at('build-ios-tests.mjs'));
+  const dispatch = workflow('.github/workflows/e2e-test.yml').on.workflow_dispatch.inputs;
+  assert.deepEqual(dispatch.compile_cache.options, ['on', 'off']);
   for (const [file, job] of [
     ['ios-focused.yml', 'products'],
     ['ios-test-products-build.yml', 'validation'],

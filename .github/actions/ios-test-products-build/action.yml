@@ -4,9 +4,6 @@ inputs:
   profile:
     description: Validated integration execution profile selecting its compatible build specification.
     required: true
-  compile_cache:
-    description: Use `off` to build the Release product without the compilation cache.
-    default: 'on'
 outputs:
   archive_digest:
     description: SHA-256 of the portable integration product archive.
@@ -41,7 +38,8 @@ runs:
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
-        COMPILE_CACHE: ${{ inputs.compile_cache }}
+        # A manual E2E Test run can choose `off`. Every Release build of that run then compiles everything.
+        COMPILE_CACHE: ${{ github.event.inputs.compile_cache }}
       run: node scripts/ci/ios-test-compile-cache-cli.mjs key
     - name: Restore the compile cache
       id: restore
