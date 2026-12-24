@@ -34,10 +34,16 @@ enum RealtimeVoiceConnectingCue {
     }
 }
 
-/// Check the capture timestamp, not delivery time: a pre-cue buffer can reach the tap late.
+/// Check the capture timestamp, not delivery time: a buffer from before the cue ended or the mute
+/// was lifted can reach the tap late.
 final class RealtimeVoiceCueCaptureFence: @unchecked Sendable {
     private let lock = NSLock()
     private var playedThrough: UInt64?
+
+    func close() {
+        lock.lock(); defer { lock.unlock() }
+        playedThrough = nil
+    }
 
     func open(after hostTime: UInt64) {
         lock.lock(); defer { lock.unlock() }
@@ -51,17 +57,55 @@ final class RealtimeVoiceCueCaptureFence: @unchecked Sendable {
     }
 }
 
+/// A dedicated echo-processed graph. Only explicitly consented Realtime calls use this sink.
+protocol RealtimeAudioPort: AnyObject {
+    var isDrained: Bool { get }
+    var drained: (() -> Void)? { get set }
+    func start(input: @escaping (Data) -> Void, failure: @escaping () -> Void) throws
+    func append(_ data: Data) throws
+    func cancel() -> Int
+    func stop()
+    /// Silence the microphone only. Output and the running engine stay as they are.
+    func setInputMuted(_ muted: Bool)
+    /// Whether the engine still runs, so that lifting a mute has nothing to start.
+    var isRunning: Bool { get }
+}
+
+extension RealtimeAudioPort {
+    var isRunning: Bool {
+        true
+    }
+}
+
 /// Production graph accepts the owned readiness transition; test and legacy ports retain immediate start.
 protocol RealtimeVoiceReadyCueAudioPort: RealtimeAudioPort {
     func start(input: @escaping (Data) -> Void, failure: @escaping () -> Void,
                playReadyCue: Bool, ready: @escaping () -> Void) throws
 }
 
+extension RealtimeVoiceAudio {
+    var isRunning: Bool {
+        engine.isRunning
+    }
+
+    /// Mute the voice processing input, which keeps the engine and its output running. The fence also
+    /// drops what the tap already holds, on both sides of the mute.
+    func setInputMuted(_ muted: Bool) {
+        if muted {
+            captureFence.close()
+        }
+        engine.inputNode.isVoiceProcessingInputMuted = muted
+        if !muted {
+            captureFence.open(after: mach_absolute_time())
+        }
+    }
+}
+
 extension RealtimeVoiceCall {
     func finishAudioStart(input: @escaping (Data) -> Void, failure: @escaping () -> Void,
-                          firstStart: Bool, ready: @escaping () -> Void) throws
+                          ready: @escaping () -> Void) throws
     {
-        if firstStart, let audio = audio as? RealtimeVoiceReadyCueAudioPort {
+        if let audio = audio as? RealtimeVoiceReadyCueAudioPort {
             try audio.start(input: input, failure: failure, playReadyCue: foreground(), ready: ready)
         } else {
             try audio.start(input: input, failure: failure)
