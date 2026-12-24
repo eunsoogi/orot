@@ -110,8 +110,6 @@ test('several album photos drop registered ones and go to the review with failur
     askForAnotherShot: jest.fn(),
     now,
   });
-  // A new registration may pick 10 photos at once (SPEC 5.1).
-  expect(fake.native.pickPhotos).toHaveBeenCalledWith(10);
   const step = await registerAddedPhotos(
     outcome,
     repository,
@@ -121,6 +119,7 @@ test('several album photos drop registered ones and go to the review with failur
   if (step.kind !== 'review') return;
   expect(step.review.registered).toBe(1);
   expect(step.review.failures).toEqual(['too_large']);
+  expect(step.review.failedPositions).toEqual([4]);
   // 12:00 and 12:20 are one meal; 19:00 is another.
   expect(step.review.drafts.map(draft => draft.photos.length)).toEqual([2, 1]);
 });

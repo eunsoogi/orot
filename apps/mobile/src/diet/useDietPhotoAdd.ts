@@ -22,7 +22,8 @@ export function useDietPhotoAdd(repository: DietRepository) {
   const running = useRef(false);
   const run = useCallback(
     async (
-      remaining?: number,
+      // Unused, but the Diet home passes it by position.
+      _remaining?: undefined,
       ready?: () => Promise<boolean>,
     ): Promise<AddPhotoOutcome> => {
       if (running.current) return { kind: 'cancelled' };
@@ -39,11 +40,11 @@ export function useDietPhotoAdd(repository: DietRepository) {
         const source = await chooseAddPhotoSource(status);
         if (!source) return { kind: 'cancelled' };
         const ports = { native, repository, askForAnotherShot, ready };
-        const outcome = await addMealPhotos(source, ports, remaining);
+        const outcome = await addMealPhotos(source, ports);
         if (outcome.kind !== 'camera_denied') return outcome;
         if (ready && !(await ready())) return { kind: 'cancelled' };
         return (await explainCameraDenied())
-          ? addMealPhotos('album', ports, remaining)
+          ? addMealPhotos('album', ports)
           : { kind: 'cancelled' };
       } catch (error) {
         return { kind: 'error', message: dietErrorMessage(error) };

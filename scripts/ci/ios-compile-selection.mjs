@@ -78,6 +78,15 @@ async function main() {
       console.log('iOS compile decision=build reason=unavailable-compile-proof');
     }
   }
+  let outputs = {};
+  if (eventName === 'pull_request') {
+    try {
+      const { reusePullRequestCompile } = await import('./ios-compile-pull-request-cli.mjs');
+      outputs = await reusePullRequestCompile(process.env, payload, selection);
+    } catch {
+      console.log('iOS compile decision=build reason=unavailable-compile-proof');
+    }
+  }
   process.stdout.write(
     'iOS compile selection: event=' +
       (eventName || 'unknown') +
@@ -91,7 +100,11 @@ async function main() {
   );
   const output = process.env.GITHUB_OUTPUT;
   if (!output) throw new Error('GITHUB_OUTPUT is required');
-  appendFileSync(output, 'compile=' + selection.compile + '\nselection_complete=true\n');
+  const extra = Object.entries(outputs).map(([name, value]) => name + '=' + value + '\n');
+  appendFileSync(
+    output,
+    'compile=' + selection.compile + '\nselection_complete=true\n' + extra.join(''),
+  );
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

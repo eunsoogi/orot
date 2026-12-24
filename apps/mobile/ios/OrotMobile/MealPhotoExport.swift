@@ -44,24 +44,7 @@ extension MealPhotoModule {
     ) {
         work.async {
             do {
-                try MealPhotoExportFiles.throwIfCancelled(request)
-                var sources: [(source: URL, name: String)] = []
-                var missing = 0
-                for item in items {
-                    guard let id = item["id"] as? String, let text = item["text"] as? String,
-                          let key = item["key"] as? String, let name = item["name"] as? String
-                    else { throw MealPhotoExportFailure.invalidName }
-                    switch self.store.ensureStamped(id, text: text, key: key) {
-                    case let .ready(url):
-                        sources.append((url, name))
-                    case .missing: missing += 1
-                    case let .failed(reason):
-                        let code = reason == .storageFull ? "MEAL_PHOTO_STORAGE_FULL" : "MEAL_PHOTO_EXPORT_STAMP_FAILED"
-                        reject(code, "A meal photo could not be stamped for export.", nil)
-                        return
-                    }
-                    try MealPhotoExportFiles.throwIfCancelled(request)
-                }
+                let (sources, missing) = try MealPhotoExportFiles.stampedSources(items, store: self.store, request: request)
                 guard !sources.isEmpty else {
                     reject("MEAL_PHOTO_MISSING", "No meal photo file is available to export.", nil)
                     return
@@ -109,6 +92,7 @@ extension MealPhotoModule {
         case .busy: "MEAL_PHOTO_EXPORT_BUSY"
         case .cancelled: "MEAL_PHOTO_EXPORT_CANCELLED"
         case .cleanupFailed: "MEAL_PHOTO_EXPORT_CLEANUP_FAILED"
+        case let .stampFailed(reason): reason == .storageFull ? "MEAL_PHOTO_STORAGE_FULL" : "MEAL_PHOTO_EXPORT_STAMP_FAILED"
         case .backupExclusionNotApplied, .invalidName: "MEAL_PHOTO_FAILED"
         }
     }

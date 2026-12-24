@@ -81,6 +81,7 @@ const cohorts = {
       'OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
       'OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
       'OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
+      'OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
       'PagedHealthRecordsUITests/testSecondPageValueAndShortThenCompleteBackSwipe',
       'RootNavigationUITests/testAiFeatureSafeAreaActionsAndCancelledThenCompletedEdgeBack',
     ],
