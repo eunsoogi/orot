@@ -22,7 +22,7 @@ const waits = [
     calls: [{ name: ids.ordinaryMemory, arguments: { statement: preference } }],
     leaveAt: 'model',
     saves: 0,
-    result: { notes: [], answers: 0 },
+    result: { notes: [preference], answers: 0 },
   },
   {
     name: 'a second health history save after the first one was stored',
@@ -123,6 +123,19 @@ describe.each([
       }).toEqual({ ...wait.result, notes: [...wait.result.notes].sort() });
     }),
   );
+
+  test('an unknown lock state does not keep the confirmation waiting', () =>
+    leaving(waits[2], async f => {
+      expect(f.app.heldLeases()).toBe(0);
+      f.app.answerProtection('unknown');
+      f.app.open();
+      await f.progress();
+      expect(f.app.heldLeases()).toBe(1);
+      f.app.answerProtection();
+      f.decide();
+      await f.pending;
+      expect(await f.savedNotes()).toEqual([project]);
+    }));
 
   test.each(waits)('$name is an interrupted request after a restart', wait =>
     leaving(wait, async f => {
