@@ -198,7 +198,7 @@ test.each([
         );
       expect(save).toHaveBeenCalledTimes(completed ? 1 : 0);
       expect(authorize).not.toHaveBeenCalled();
-      // Every native send is the watched stream with the same Daily owner.
+      // Every native send is the private stream with the same Daily owner.
       expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
       for (const [index, [wire, , capacity]] of generate.mock.calls.entries()) {
         expectDailySdkDefault(wire, capacity);

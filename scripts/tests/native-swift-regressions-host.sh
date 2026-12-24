@@ -184,7 +184,7 @@ for calls in ParallelCalls Interrupt; do
     -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
     "${live_call_sources[@]}" "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
-    "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,"$calls"*}.swift -o "$orot_host_root/live-voice-calls"
+    "$repository_root"/scripts/tests/LiveVoice{CallHost,"$calls"}*.swift -o "$orot_host_root/live-voice-calls"
   "$orot_host_root/live-voice-calls"
 done
 
@@ -223,8 +223,8 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/conversation-file-picker"
 
 # Shipping Claude and Gemini native stream transport against a loopback server with
-# synthetic bytes: a reply guarded by the lookup-answer watchdog is not cut by the transport
-# idle or total limit, and its transport timeout is reported as a stall.
+# synthetic bytes: silence and a long total time never end a reply, and a lost
+# connection still does.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/HttpEventStream.swift" \
   "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \

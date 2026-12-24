@@ -1,12 +1,5 @@
 export * from './contracts';
-export type { LanguageModelProgressKind } from './execution-options';
-export {
-  canStreamOrderedResult,
-  eitherAbortSignal,
-  REMOTE_LOOKUP_ANSWER_WATCHDOG,
-  type LookupAnswerWatchdog,
-} from './languageModelGuidance';
-export { replyTextProgress } from './replyTextProgress';
+export { canStreamOrderedResult } from './languageModelGuidance';
 export { reportedCacheTokens, tokenCount, type TokenUsage } from './tokenUsage';
 export {
   supportsProviderDefaultReportOutput,
@@ -48,6 +41,7 @@ export type {
 } from './mediaToolTurn';
 export type {
   ImageInputDestination,
+  ImageInputFailure,
   ImageInputPort,
   ImageInputRequest,
   ImageInputSupport,

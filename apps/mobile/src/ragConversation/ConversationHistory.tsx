@@ -88,7 +88,7 @@ export function ConversationHistory(
   const { visibleMessages, showActivityBubble } =
     useConversationHistoryPresentation({
       saved: savedHistoryDisplay,
-      previousDisplayOwner: props.previousDisplayOwner,
+      joined: props.joinedHistory,
       messages,
       pendingMessage,
       requestSessionId: props.requestSessionId,
@@ -120,7 +120,7 @@ export function ConversationHistory(
     failed: historyLoadFailed,
     loadOlder: props.onLoadOlderHistory,
     messages: transcript,
-    sessionId,
+    ...{ sessionId, footerCardIds: props.footerCardIds },
     focusId: replyFocus?.canReveal() ? replyFocus.messageId : undefined,
     readingTargetId: reading.targetId,
     focusGeneration: replyFocus?.generation,
@@ -231,7 +231,7 @@ export function ConversationHistory(
           })}
           testID="rag-conversation-message-end"
         />
-        {props.footer}
+        {replyScroll.footer(props.footer)}
       </ScrollView>
       <HostedConversationJumpToLatest
         key={sessionId}

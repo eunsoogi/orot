@@ -77,9 +77,8 @@ let store: Awaited<ReturnType<typeof everySavedMemoryKind>>;
 let restoreFingerprint: () => void;
 let withoutLinks: Lookups;
 let rows: SavedMemory[];
-const early: Partial<Record<Model, Lookups>> = {};
 const all: Partial<Record<Model, Lookups>> = {};
-const found = (model: Model) => [...early[model]!.found, ...all[model]!.found];
+const found = (model: Model) => all[model]!.found;
 
 /** What a model received, without the aliases that each turn makes anew. */
 const received = (items: readonly ModelLookup[]) =>
@@ -125,9 +124,6 @@ beforeAll(async () => {
     owner => (owner as unknown) === records,
   );
   const look = (model: Model) => modelLookups(lookupModels[model], everyWord);
-  // A saved past history makes the record search fail as a whole, so the
-  // other records are asked for before there is one.
-  for (const model of models) early[model] = await look(model);
   await store.saveHistory();
   withoutLinks = await look('on the device');
   const visitLinks = await visitQuestionsLinkMemoryDeviceOwner.openOwner();
@@ -168,8 +164,7 @@ test.each(models)(
   'a model %s reads exactly the classified items, and the Memory text names each',
   model => {
     // An unnoticed failure would make a readable kind look private.
-    expect(early[model]!.failed).toEqual([]);
-    expect([[], [appDataReads.personal]]).toContainEqual(all[model]!.failed);
+    expect(all[model]!.failed).toEqual([]);
     const observed = classified.map(({ kind, word }) => ({
       kind,
       word,

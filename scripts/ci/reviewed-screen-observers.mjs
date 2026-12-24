@@ -109,8 +109,9 @@ export const reviewedScreenObservers = {
   'src/dailyReminders/useDailyReminderSettings.ts': 'phase',
   'src/routes/SettingsHealthConnectionSection.tsx': 'pending',
   'src/routes/SettingsReplyNotificationSection.tsx': 'phase',
+  // Pause a running menu analysis and resume it on return. Cancel only a pending consent tap.
+  'src/diet/useDietMenuAnalysisAccess.ts': 'lock phase',
   // Cancel pending analysis, deletion, undo or export. Retain staged selections and consent.
-  'src/diet/DietMenuAnalysisRoute.tsx': 'lock phase',
   'src/diet/dietSelectedMealDeletion.ts': 'lock',
   'src/diet/dietUndoStorage.ts': 'lock',
   // Hold started photo work while unreadable or away; never touch what is displayed.

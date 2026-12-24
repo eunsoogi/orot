@@ -6,7 +6,7 @@ import { ownedConsultedResearchReferences } from './ownedInitialConsultedRead';
 import { observeUntilAbort } from './modelCall';
 import { journaledModelCall } from './journaledModelCall';
 import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
-import { watchedReport } from './reportReplyWatch';
+import { reportObserver } from './streamedEvidenceDecision';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
 import { canceled, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -198,7 +198,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
     context,
     initialRequest,
     consent,
-    watchedReport(options, onTextEvent),
+    reportObserver(options, onTextEvent),
     prepare,
     () => ensureCurrent('underlying_call_unconfirmed'),
     decideVerifiedReplay,

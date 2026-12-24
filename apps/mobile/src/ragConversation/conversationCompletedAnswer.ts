@@ -1,4 +1,4 @@
-import { possibilityConversationOnlyField } from './conversationReportPresentation';
+import { possibilityReplyField } from './conversationReportPresentation';
 import { currentFileConversationAnswer } from './currentFileConversationTurn';
 import type { SavedFileTurn } from './conversationFileTurnRetention';
 import type { RagConversationOutcome } from './outcome';
@@ -166,9 +166,7 @@ export function conversationCompletedAnswer(input: {
         ...(outcome.status === 'answer'
           ? {
               ...dailyReportFields(outcome),
-              ...possibilityConversationOnlyField(
-                outcome.possibilityConversationOnly,
-              ),
+              ...possibilityReplyField(outcome),
               ...(outcome.savedCitationSourceCount
                 ? { savedCitationSourceCount: outcome.savedCitationSourceCount }
                 : {}),

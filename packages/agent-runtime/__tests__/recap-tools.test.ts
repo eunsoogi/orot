@@ -148,3 +148,33 @@ it('rejects a call to a tool that was not offered', async () => {
   });
   expect(generate).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['result', undefined, true],
+  ['consent_required', undefined, false],
+  ['invalid_output', { nope: 1 }, true],
+  ['stale_source', undefined, true],
+] as const)(
+  'a recap that ends with %s ends its own signal, not the one of its caller',
+  async (status, args, answered) => {
+    const { options, generate, tools } = setup(async () => {
+      if (answered) throw new Error('Synthetic read failure.');
+      return { status: 'consent_required' };
+    });
+    if (args)
+      generate.mockImplementation(async () =>
+        providerSuccess({
+          ...toolCall,
+          toolCalls: [{ ...toolCall.toolCalls[0]!, arguments: args }],
+        }),
+      );
+    const isCurrent = async () => status !== 'stale_source' || !generate.mock.calls.length;
+    const caller = new AbortController();
+    await expect(
+      extractTranscriptRecap({ ...options, tools, isCurrent, signal: caller.signal }),
+    ).resolves.toMatchObject({ status });
+    const [, { signal }] = generate.mock.calls[0] as never as [unknown, { signal: AbortSignal }];
+    expect(signal.aborted).toBe(true);
+    expect(caller.signal.aborted).toBe(false);
+  },
+);

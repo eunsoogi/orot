@@ -154,7 +154,7 @@ test('menu analysis info describes AI without a provider or transfer claim', asy
     expect(alert.mock.calls).toEqual(
       Array.from({ length: 2 }, () => [
         t('settings.dietMenuAuto.title'),
-        '식사를 등록하면 AI가 저장한 사진을 식사당 최대 3장까지 분석해 메뉴 이름을 채워요.',
+        '식사를 등록하면 AI가 저장한 사진을 분석해 메뉴 이름을 채워요.',
       ]),
     );
   } finally {
