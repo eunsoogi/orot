@@ -29,17 +29,14 @@ export function reportConversationNavigation(
       if (!current()) throw Error('Report conversation selection retired.');
       target = id;
     },
-    finish(
-      stillLatest: boolean,
-      update: (id: number, change: { modelSelectionPending: false }) => void,
-    ) {
+    finish(stillLatest: boolean, clearPending: (id: number) => void) {
       close?.();
       if (
         stillLatest &&
         !current() &&
         store.getSnapshot().sessions.some(item => item.id === firstId)
       )
-        update(firstId, { modelSelectionPending: false });
+        clearPending(firstId);
     },
   };
 }

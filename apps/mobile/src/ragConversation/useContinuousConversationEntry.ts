@@ -34,11 +34,12 @@ export function useContinuousConversationEntry(
     const active = snapshot.sessions.find(
       item => item.id === snapshot.activeId,
     );
-    // The route kept its ownership, so only the app itself came back.
-    const returned =
+    if (
       synchronized.current?.store === store &&
-      synchronized.current.revision === revision;
-    if (returned && active && visibleSavedHistoryDisplay(active) !== undefined)
+      synchronized.current.revision === revision &&
+      active &&
+      visibleSavedHistoryDisplay(active) !== undefined
+    )
       return;
     // Backgrounding a still-owned scene is not route reentry. Do not replace
     // the current model lookup or transiently drop validated transcript rows.
@@ -48,9 +49,7 @@ export function useContinuousConversationEntry(
       ? undefined
       : 'restart-interrupted-initial-page';
     selection.current.changed = false;
-    store
-      .synchronizeModel(true, routeReturn, returned ? 'return' : undefined)
-      .catch(() => {});
+    store.synchronizeModel(true, routeReturn).catch(() => {});
   }, [
     store,
     revision,

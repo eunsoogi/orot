@@ -14,7 +14,11 @@ import { appendPlainHistoryToSender } from './plainConversationSendContext';
 import type { ConversationDispatchPreflight } from './conversationSendPreflight';
 import { markConversationInput } from '../providers/conversationInputDiagnostic';
 import { reserveQuickChoice } from './conversationQuickChoicePreview';
-import { t } from '../i18n';
+import {
+  createConversationSendPreparations,
+  photoSendConfirmation,
+} from './conversationSendPreparations';
+import { messageNotSent } from './unsentComposer';
 import { startOwnedConversationRequest } from './conversationOwnedRequest';
 import type { createConversationSessionRequests } from './conversationSessionRequests';
 import type { createConversationPhotoImport } from './conversationPhotoImport';
@@ -46,20 +50,7 @@ export function conversationDispatch(input: {
   beforeSend?: ConversationDispatchPreflight;
 }) {
   const execution = input.options?.execution;
-  const preparing = new Map<number, AbortController>();
-  const idle = { preparingSend: false, preparingQuickChoice: undefined };
-  const clearPreparation = (id: number, controller: AbortController) => {
-    if (preparing.get(id) !== controller) return;
-    preparing.delete(id);
-    input.update(id, idle);
-  };
-  const cancelPreparation = (id: number) => {
-    const controller = preparing.get(id);
-    if (!controller) return;
-    preparing.delete(id);
-    controller.abort();
-    if (!preparing.has(id)) input.update(id, idle);
-  };
+  const preparing = createConversationSendPreparations(input.update);
   const send = async (
     id: number,
     sender: ConversationSender,
@@ -89,17 +80,16 @@ export function conversationDispatch(input: {
       );
       return;
     }
-    const controller = new AbortController();
-    preparing.set(id, controller);
+    const controller = preparing.begin(id);
     const current = () =>
       !input.disposed() &&
       input.current(id) &&
       Boolean(input.find(id)) &&
-      preparing.get(id) === controller &&
+      preparing.owns(id, controller) &&
       !controller.signal.aborted;
     registerOwner?.(() => {
-      if (preparing.get(id) !== controller) return false;
-      cancelPreparation(id);
+      if (!preparing.owns(id, controller)) return false;
+      preparing.cancel(id);
       return true;
     });
     let release!: () => void;
@@ -151,7 +141,9 @@ export function conversationDispatch(input: {
       let early = planned?.early;
       if (planned?.stopWatching) stopWatchingSelection = planned.stopWatching;
       let ready = await prepare(allowWarm);
-      if (!ready || !current()) return;
+      if (!current()) return;
+      // Another check of the model replaced the one of this Send.
+      if (!ready) throw new Error(messageNotSent().error);
       if (early && (await early.started) !== 'short-lease-admitted') {
         if (execution?.currentPhase?.() !== 'active' || !current()) return;
         early = undefined;
@@ -193,7 +185,7 @@ export function conversationDispatch(input: {
         visitRetryOf,
         currentFileConversationDraft(sender),
       );
-      clearPreparation(id, controller);
+      preparing.clear(id, controller);
       await sending;
     } catch (error) {
       if (dispatched) throw error;
@@ -201,23 +193,19 @@ export function conversationDispatch(input: {
         current() &&
         (prompt !== undefined || input.find(id)?.draft === session.draft)
       )
-        input.update(id, {
-          error: t('ragConversation.preflight.failed'),
-          errorSurface: 'composerPreflight',
-        });
+        input.update(id, messageNotSent());
     } finally {
       stopWatchingSelection();
       closeReservation();
       controller.signal.removeEventListener('abort', closeReservation);
       controller.signal.removeEventListener('abort', release);
-      clearPreparation(id, controller);
+      preparing.clear(id, controller);
     }
   };
   return {
-    cancelBeforeSend: cancelPreparation,
-    disposeBeforeSend() {
-      for (const id of preparing.keys()) cancelPreparation(id);
-    },
+    cancelBeforeSend: preparing.cancel,
+    disposeBeforeSend: preparing.dispose,
+    ...photoSendConfirmation({ ...input, preparations: preparing }),
     send: (id: number, sender: ConversationSender) => send(id, sender),
     sendPrompt: (
       id: number,

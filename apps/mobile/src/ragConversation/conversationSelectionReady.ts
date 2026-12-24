@@ -4,19 +4,14 @@ import type {
   ConversationSender,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
+import { messageNotSent } from './unsentComposer';
 import type { ConversationInitialPageAdmission } from './conversationHistoryPage';
-import type { ConversationBeforeActivation } from './conversationSessionAttachment';
-import type { createDirectPhotoDraftOwner } from './directPhotoDraftOwner';
 import type { SourceDeletionEvent } from '../storage/localDataClearEvents';
-
-/** Who asked to confirm the current conversation. */
-export type SelectionOrigin = 'send' | 'report' | 'return';
 
 export type ContinuousConversationStore = {
   getSnapshot(): ConversationSnapshot;
   selectionEpoch?(id: number): number | undefined;
-  subscribe(listener: () => void): () => void;
-  directPhotoDrafts: ReturnType<typeof createDirectPhotoDraftOwner>;
+  subscribe?(listener: () => void): () => void;
   toolSourceSessionId(id: number): string | null;
   attachExisting(
     id: string,
@@ -26,7 +21,7 @@ export type ContinuousConversationStore = {
     current?: () => boolean,
     signal?: AbortSignal,
     initialAdmission?: ConversationInitialPageAdmission,
-    beforeActivation?: ConversationBeforeActivation,
+    beforeActivation?: (id: number) => void,
   ): Promise<number>;
   refreshLease(
     id: number,
@@ -86,6 +81,31 @@ export function activeRestoringConversation(
   return undefined;
 }
 
+/** Moving on to another conversation stops what the previous one was doing. A
+ * Send that was still being checked there must not take the selection down with
+ * it; the person is told that it was not sent. */
+export function conversationHandover(
+  store: Pick<ContinuousConversationStore, 'getSnapshot' | 'cancel'>,
+  update: (id: number, change: Partial<ConversationSession>) => void,
+) {
+  let leaving = false;
+  return {
+    leaving: () => leaving,
+    leave(id: number, origin?: 'send' | 'report') {
+      const session = store.getSnapshot().sessions.find(item => item.id === id);
+      leaving = true;
+      try {
+        store.cancel(id);
+      } finally {
+        leaving = false;
+      }
+      // A report starts again in the conversation that it asked for.
+      if (session?.preparingSend && origin !== 'report')
+        update(id, messageNotSent());
+    },
+  };
+}
+
 /** Join the current selection without dispatching into a stale or quarantined session. */
 export function conversationSelectionReady(input: {
   enabled: boolean;
@@ -93,6 +113,8 @@ export function conversationSelectionReady(input: {
   synchronize(): Promise<void>;
   controller(): AbortController | undefined;
   disposed(): boolean;
+  /** The selection itself is moving on to another conversation. */
+  leaving(): boolean;
   cancel(): void;
 }) {
   return async (id: number, signal?: AbortSignal) => {
@@ -101,7 +123,7 @@ export function conversationSelectionReady(input: {
     const work = input.synchronize();
     const expected = input.controller();
     const cancel = () => {
-      if (input.controller() === expected) input.cancel();
+      if (input.controller() === expected && !input.leaving()) input.cancel();
     };
     signal?.addEventListener('abort', cancel, { once: true });
     if (signal?.aborted) cancel();

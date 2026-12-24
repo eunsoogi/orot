@@ -193,8 +193,6 @@ export interface ConversationSession {
   readonly pendingMessage: ConversationPendingMessage | null;
   readonly busy: boolean;
   readonly preparingSend?: boolean;
-  /** A Send that moved here with its text and photos; this composer finishes it once. */
-  readonly carriedSend?: true;
   /** Display only until the exact choice becomes an owned outgoing request. */
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;
   readonly leaseRefreshRequired?: boolean;

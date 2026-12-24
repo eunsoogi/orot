@@ -99,7 +99,7 @@ export function createConversationSessionRestoreState(input: {
               ? t('dailyReport.title')
               : '') ||
           getRagConversationCopy().newConversation,
-        error: '',
+        ...(input.find?.(id)?.errorSurface ? {} : { error: '' }),
         restoreFailed: false,
         restoring: false,
       });

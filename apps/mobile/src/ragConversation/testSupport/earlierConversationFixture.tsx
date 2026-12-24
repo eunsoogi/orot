@@ -189,11 +189,12 @@ export async function earlierConversationFixture(
       (await rowsOf('conversation_requests', id))
         .map(row => row.question)
         .sort(),
-    /** Every stored row of one conversation, whichever table owns it. */
+    /** Every stored row of one conversation, whichever table owns it. Which
+     * conversation is selected for a model is not part of any of them. */
     async stored(id: number) {
       const tables = (
         await f.database.execute(
-          "SELECT m.name AS name, p.name AS key FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table' AND p.name = 'session_id'",
+          "SELECT m.name AS name, p.name AS key FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type = 'table' AND p.name = 'session_id' AND m.name != 'conversation_active_model'",
         )
       ).rows as { name: string }[];
       return {

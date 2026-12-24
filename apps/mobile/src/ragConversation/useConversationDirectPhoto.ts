@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { conversationDirectPhotoPorts as native } from './conversationDirectPhotoPorts';
 import { useDirectPhotoDraftLifecycle } from './useDirectPhotoDraftLifecycle';
 import { useDirectPhotoPublisher } from './DirectPhotoPresentationScope';
+import { returnStoppedPhoto } from './unsentComposer';
 import type {
   ConversationSession,
   ConversationSessions,
@@ -115,19 +116,32 @@ export function useConversationDirectPhoto(
     }
   };
   const send = async () => {
-    if (!state.images || active.current || accepted.getSnapshot()) return;
+    if (!state.images || active.current) return;
+    if (owner.current && !owner.current()) return;
+    // A failed check of the model or the history is tried again by this Send.
     if (
-      visible.current &&
       !paused.current &&
-      owner.current?.() !== false &&
-      store.sendInCurrentConversation(sessionId, owner.current)
+      !current() &&
+      !(await store.confirmPhotoSend(sessionId))
     )
       return;
+    const images = store.directPhotoDrafts.read(sessionId);
+    if (!images) return;
     const action = begin();
-    if (!action) return;
+    if (!action) return store.refuseSend(sessionId);
+    action.controller.signal.addEventListener(
+      'abort',
+      () => {
+        if (!returnStoppedPhoto(store, sessionId, images)) return;
+        // The composer owns the photos again; the ended Send must not clear them.
+        active.current = null;
+        setState({ images });
+      },
+      { once: true },
+    );
     await performDirectPhotoSend({
       action,
-      images: state.images,
+      images,
       publish,
       sessionId,
       ports,

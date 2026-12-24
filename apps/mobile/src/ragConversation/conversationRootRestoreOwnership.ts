@@ -3,7 +3,6 @@ import {
   type ContinuousConversationStore,
 } from './conversationSelectionReady';
 import { createConversationInitialPageAdmission } from './conversationInitialPageAdmission';
-import type { ConversationBeforeActivation } from './conversationSessionAttachment';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
 
 type Resolve = NonNullable<ConversationSessionOptions['continuousSession']>;
@@ -179,7 +178,7 @@ export function ownedArchiveRestore(input: {
   signal: AbortSignal;
   current: () => boolean;
   retention: ConversationSessionOptions['retention'];
-  beforeActivation?: ConversationBeforeActivation;
+  beforeActivation?: (id: number) => void;
 }) {
   const { root, store, holdArchive, target, signal, current, retention } =
     input;

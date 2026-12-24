@@ -1,11 +1,10 @@
 import { admittedDisplayLease } from './conversationSavedHistoryDisplay';
-import { showAttachedConversation } from './conversationRestoreSelectionPlan';
+import { planConversationSelectionRefresh } from './conversationRestoreSelectionPlan';
 import {
   createCanonicalHistoryRetry,
   type CanonicalRetryStore,
 } from './canonicalHistoryRetry';
 import { createConversationWarmAdmission } from './conversationWarmAdmission';
-import { createEarlierConversationSend } from './earlierConversationSend';
 import { reportConversationNavigation } from './reportConversationNavigation';
 import {
   createConversationRootRestoreOwnership,
@@ -14,9 +13,9 @@ import {
 } from './conversationRootRestoreOwnership';
 import {
   activeRestoringConversation,
+  conversationHandover,
   conversationSelectionReady,
   type InterruptedConversation,
-  type SelectionOrigin,
   type ContinuousConversationStore,
 } from './conversationSelectionReady';
 import type { SourceDeletionEvent } from '../storage/localDataClearEvents';
@@ -24,7 +23,6 @@ import type {
   ConversationSession,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
-const settled = { modelSelectionPending: false, modelSelectionFailed: false };
 export function continuousConversationPolicy<
   T extends ContinuousConversationStore & CanonicalRetryStore,
 >(
@@ -39,6 +37,8 @@ export function continuousConversationPolicy<
   let disposed = false;
   let interrupted: InterruptedConversation | undefined;
   const enabled = Boolean(options.continuousSession);
+  const settled = { modelSelectionPending: false, modelSelectionFailed: false };
+  const { leave, leaving } = conversationHandover(store, update);
   const rootRestore = createConversationRootRestoreOwnership();
   const holdArchive = Boolean(options.readSavedHistoryDisplay);
   const activeRestoration = () =>
@@ -48,24 +48,21 @@ export function continuousConversationPolicy<
     controller?.abort();
     pending = undefined;
   };
-  const cancelConfirming = () => {
-    rootRestore.clear();
-    cancelSelection();
-    update(store.getSnapshot().activeId, { modelSelectionPending: false });
-  };
   const abandonInitial = (recover = false) => {
     const target = rootRestore.target;
     if (!target) return undefined;
     const id = store.getSnapshot().activeId;
     const active = recover ? activeRestoration() : undefined;
     interrupted = active && model ? { ...active, model } : undefined;
-    cancelConfirming();
+    rootRestore.clear();
+    cancelSelection();
+    update(id, { modelSelectionPending: false });
     return store.toolSourceSessionId(id) === target.id ? id : undefined;
   };
   const synchronizeModel = (
     refresh = false,
     recovery?: 'restart-interrupted-initial-page',
-    origin?: SelectionOrigin,
+    origin?: 'send' | 'report',
   ): Promise<void> => {
     if (!enabled || disposed) return Promise.resolve();
     if (pending && !refresh && origin !== 'report') return pending;
@@ -105,9 +102,6 @@ export function continuousConversationPolicy<
         });
         if (!current()) return;
         model = target.model;
-        if (earlier.keepsShown(activeId, target.id, origin))
-          return update(activeId, settled);
-        const leaveShown = earlier.leaving(activeId, origin, nav);
         const archive = ownedArchiveRestore({
           root: rootRestore,
           store,
@@ -116,7 +110,7 @@ export function continuousConversationPolicy<
           signal,
           current,
           retention: options.retention,
-          beforeActivation: leaveShown,
+          beforeActivation: nav?.adopt,
         });
         const existing = store
           .getSnapshot()
@@ -124,30 +118,36 @@ export function continuousConversationPolicy<
             session => store.toolSourceSessionId(session.id) === target.id,
           );
         if (existing) {
-          const changed = await showAttachedConversation(
+          const plan = planConversationSelectionRefresh(
             { store, target, current, signal, restart: archive.restart },
             existing,
             options.retention?.activeLease(existing.id),
             recovery ? interrupted : undefined,
             activeId,
-            leaveShown,
           );
-          if (changed === undefined) return;
+          if (plan.work) await plan.work;
+          if (!current()) return;
           interrupted = undefined;
-          return update(activeId, {
+          if (existing.id !== activeId) leave(activeId, origin);
+          nav?.adopt(existing.id);
+          store.select(existing.id);
+          update(activeId, {
             ...(existing.id === activeId &&
-              changed && { modelSelectionAdmissionRevision: version }),
+              plan.changed && {
+                modelSelectionAdmissionRevision: version,
+              }),
             ...settled,
           });
+          return;
         }
         interrupted = undefined;
-        store.cancel(activeId);
+        leave(activeId, origin);
         await archive.attach();
         if (current()) update(activeId, settled);
       } catch {
         if (current())
           update(store.getSnapshot().activeId, {
-            ...settled,
+            modelSelectionPending: false,
             modelSelectionFailed: true,
           });
       }
@@ -156,16 +156,13 @@ export function continuousConversationPolicy<
     work
       .finally(() => {
         if (pending === work) pending = undefined;
-        nav?.finish(version === epoch, update);
+        nav?.finish(version === epoch, id =>
+          update(id, { modelSelectionPending: false }),
+        );
       })
       .catch(() => {});
     return work;
   };
-  const earlier = createEarlierConversationSend(
-    { store, options, update },
-    () => synchronizeModel(true, undefined, 'send'),
-    cancelConfirming,
-  );
   const redo = () => synchronizeModel(true, 'restart-interrupted-initial-page');
   const { resume: resumeRootRestore, setVisible: setRootConversationVisible } =
     createRootRestoreVisibility(
@@ -176,7 +173,6 @@ export function continuousConversationPolicy<
       () => Boolean(interrupted && !pending),
     );
   const retireSelection = () => {
-    earlier.reset();
     rootRestore.clear();
     interrupted = undefined;
     cancelSelection();
@@ -188,7 +184,12 @@ export function continuousConversationPolicy<
       synchronize: () => synchronizeModel(false, undefined, lane),
       controller: () => controller,
       disposed: () => disposed,
-      cancel: cancelConfirming,
+      leaving,
+      cancel() {
+        rootRestore.clear();
+        cancelSelection();
+        update(store.getSnapshot().activeId, { modelSelectionPending: false });
+      },
     });
   const reportLane = options.continuousReportSession && 'report';
   const recoverReportSelection = readiness(reportLane || 'send');
@@ -203,7 +204,6 @@ export function continuousConversationPolicy<
   );
   return {
     ...store,
-    ...earlier.actions,
     continuous: enabled,
     synchronizeModel,
     recoverReportSelection,
@@ -217,7 +217,6 @@ export function continuousConversationPolicy<
     ),
     setRootConversationVisible,
     cancel(id: number) {
-      earlier.stop(id);
       if (store.getSnapshot().activeId === id) abandonInitial();
       store.cancel(id);
     },
