@@ -10,7 +10,8 @@ export type MultiAgentResponderStreamEvent =
   | { readonly type: 'steering_availability'; readonly mode: 'live' | 'boundary' | 'limit_reached' }
   | { readonly type: 'initial_response'; readonly callId: string; readonly text: string }
   | { readonly type: 'layout_skeleton'; readonly layout?: ConversationLayoutSkeleton }
-  | { readonly type: 'started' }
+  /** `keepsDraft`: a second reply replaces the shown text with its first text, not before. */
+  | { readonly type: 'started'; readonly keepsDraft?: true }
   | { readonly type: 'text_delta'; readonly text: string }
   | { readonly type: 'text_snapshot'; readonly text: string };
 

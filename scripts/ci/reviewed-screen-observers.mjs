@@ -160,7 +160,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
   // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
-  'src/ragConversation/conversationOpenDecision.ts': 'execution',
+  // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
+  'src/ragConversation/conversationAppReturn.ts': 'execution execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
@@ -188,6 +189,8 @@ export const reviewedScreenObservers = {
   'src/routes/overview/dailyShellRegistration.ts': 'phase',
   'src/routes/overview/overviewDailyPublication.ts': 'scene',
   'src/routes/overview/readOverviewDailyReport.ts': 'pending',
+  // Resume only an interrupted record check; a settled answer is kept as shown.
+  'src/routes/overview/useOverviewDailyEligibility.ts': 'pending',
   // Admit only pending History and Recent Changes opens. Settled routes own their contents.
   'src/routes/overview/overviewAllHistoryPresence.ts': 'lock',
   'src/routes/overview/overviewRecentChangesRegistration.ts': 'lock phase',
