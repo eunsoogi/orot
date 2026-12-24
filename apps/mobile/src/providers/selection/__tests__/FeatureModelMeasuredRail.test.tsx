@@ -23,7 +23,7 @@ test('feature Settings retains its checkmark with a measured roomy route host', 
     register,
     registerBackAction: () => () => {},
   };
-  const option = createAppleSelectionOption('available');
+  const option = createAppleSelectionOption('available', 4096);
   const view = (featureSections: boolean) => (
     <NavigationPrimaryActionContext.Provider value={host}>
       <ProviderSelectionViewport

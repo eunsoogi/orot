@@ -25,7 +25,6 @@ const {
   stageLabel,
 } = sleepQueryColumns;
 const maximumIntervals = 30_000;
-export const maximumSelectedSleepMembers = 2048;
 export type { PatternSleepEpisode };
 
 /** Reuse the Overview episode separator and native HealthKit asleep namespace.

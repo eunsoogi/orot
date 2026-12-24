@@ -29,7 +29,6 @@ const device =
 const elapsed = `round((julianday(${ended}) - julianday(r.effective_at)) * 86400000) / 60000.0`;
 const cap = 10_000;
 const maximumDaySessions = 128;
-export const maximumSelectedWorkoutMembers = 2048;
 
 export type PatternWorkoutDay = Readonly<{
   activeMinutes: number;

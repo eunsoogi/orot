@@ -6,6 +6,7 @@ import {
   recentSummaryTable,
   installRecentSummaryIndex,
 } from '../../storage/recentSummaryCatalogIndex';
+import { visibleSummary } from '../../storage/symptomSummaryQuarantine';
 import { readCatalog, readProtectedOrdinaryCatalog } from '../catalog';
 
 import {
@@ -14,7 +15,7 @@ import {
 } from '../../storage/recentCatalogMutationReceipt';
 
 const clock = '2031-01-02T16:00:00.000141Z';
-test('period-only symptom exclusion keeps the ordered prefix sparse without replacing the live guard', async () => {
+test('a symptom deletion in progress stops new use of a period without touching the listed prefix', async () => {
   const fixture = openSqliteTestDatabase(':memory:');
   const { database } = fixture;
   const symptomClock = '2031-01-01T00:00:00Z';
@@ -28,6 +29,13 @@ test('period-only symptom exclusion keeps the ordered prefix sparse without repl
   const indexedIds = async () =>
     (
       await database.execute(`SELECT id FROM ${recentSummaryTable} ORDER BY id`)
+    ).rows.map(r => r.id);
+  // The rule for tools, history and reuse, which the list never applies.
+  const usableIds = async (sql: Pick<typeof database, 'execute'>) =>
+    (
+      await sql.execute(
+        `SELECT r.id FROM symptom_summary_runs r WHERE ${visibleSummary} ORDER BY r.id`,
+      )
     ).rows.map(r => r.id);
   try {
     await runMigrations(database);
@@ -102,7 +110,8 @@ test('period-only symptom exclusion keeps the ordered prefix sparse without repl
           (
             await readProtectedOrdinaryCatalog(tx, undefined, undefined, 21)
           ).map(row => row.id),
-        ).toEqual(['ends']);
+        ).toEqual(stock.map(row => row.id));
+        expect(await usableIds(tx)).toEqual(['ends']);
         throw new Error('roll back source and projection');
       }),
     ).rejects.toThrow('roll back source and projection');
@@ -110,7 +119,8 @@ test('period-only symptom exclusion keeps the ordered prefix sparse without repl
     await database.execute(
       "INSERT INTO legacy_symptom_deleted VALUES ('period-origin')",
     );
-    expect(await indexedIds()).toEqual(['ends']);
+    expect(await usableIds(database)).toEqual(['ends']);
+    expect(await indexedIds()).toHaveLength(names.length);
     let indexed: Awaited<ReturnType<typeof readCatalog>> = [];
     await database.transaction(async tx => {
       indexed = await readProtectedOrdinaryCatalog(
@@ -136,15 +146,17 @@ test('period-only symptom exclusion keeps the ordered prefix sparse without repl
           .length,
       ).toBe(21);
     });
-    expect(await indexedIds()).toHaveLength(names.length);
+    expect(await usableIds(database)).toHaveLength(names.length);
     await database.execute(
       "UPDATE symptom_entries SET payload_json=? WHERE id='period-origin'",
       [JSON.stringify({ startedAt: symptomClock })],
     );
-    expect(await indexedIds()).toEqual(['ends']);
+    expect(await usableIds(database)).toEqual(['ends']);
+    expect(await indexedIds()).toHaveLength(names.length);
     await database.execute(
       "DELETE FROM symptom_entries WHERE id='period-origin'",
     );
+    expect(await usableIds(database)).toHaveLength(names.length);
     expect(await indexedIds()).toHaveLength(names.length);
     await database.transaction(async tx => {
       const unrelated = '2030-11-01T00:00:00Z';

@@ -11,12 +11,8 @@ export type ConversationDisplayLease = Readonly<{
   generation: number;
 }>;
 
-/** Only a model rollover may call this inside the active-pointer transaction.
- * The replaced pointer identifies the old owner; activity order is not lineage. */
-export async function recordConversationDisplayPredecessor(
-  tx: SqlExecutor,
-  active: ConversationDisplayLease,
-) {
+/** One display link and the triggers that retire it. */
+export async function setupConversationDisplayPredecessor(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_display_predecessor (
     singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
     active_id TEXT NOT NULL, active_version INTEGER NOT NULL,
@@ -52,6 +48,15 @@ export async function recordConversationDisplayPredecessor(
     AFTER INSERT ON conversation_artifacts BEGIN
       DELETE FROM conversation_display_predecessor WHERE predecessor_id = NEW.session_id;
     END`);
+}
+
+/** Only a model rollover may call this inside the active-pointer transaction.
+ * The replaced pointer identifies the old owner; activity order is not lineage. */
+export async function recordConversationDisplayPredecessor(
+  tx: SqlExecutor,
+  active: ConversationDisplayLease,
+) {
+  await setupConversationDisplayPredecessor(tx);
   await tx.execute('DELETE FROM conversation_display_predecessor');
   await tx.execute(
     `INSERT INTO conversation_display_predecessor

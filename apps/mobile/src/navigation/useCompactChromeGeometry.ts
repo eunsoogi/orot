@@ -20,6 +20,7 @@ import type {
   NavigationGeometrySnapshot,
 } from './navigationGeometry';
 import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
+import { destructiveActionLast } from './navigationPinnedAction';
 import { navigationRailPresentation } from './navigationRailPresentation';
 import type { NavigationRootLayout } from './navigationRootLayout';
 import {
@@ -58,7 +59,9 @@ export function useCompactChromeGeometry(
   const pages = compact?.pages ?? [];
   // A side rail owns registered controls only when admitted. Settings and
   // Back retain their independent behavior.
-  const inline = compactPageOwner ? pages.slice(directCount) : [];
+  const inline = compactPageOwner
+    ? destructiveActionLast(pages.slice(directCount))
+    : [];
   const width =
     physical?.width ??
     fallbackWidth ??

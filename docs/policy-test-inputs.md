@@ -66,11 +66,17 @@
 | `scripts/ci/tests/ios-codegen-empty-states.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-cohort-destination-checks.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-cache.test.mjs` | `always` |
-| `scripts/ci/tests/ios-compile-config-inputs.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/src/calendar/**`, `apps/mobile/src/nutritionReference/foodSearchName.ts` |
-| `scripts/ci/tests/ios-compile-inputs.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/src/calendar/**`, `apps/mobile/src/nutritionReference/foodSearchName.ts` |
+| `scripts/ci/tests/ios-compile-config-inputs.test.mjs` | `always` |
+| `scripts/ci/tests/ios-compile-fail-safe.test.mjs` | `always` |
+| `scripts/ci/tests/ios-compile-inputs.test.mjs` | `always` |
 | `scripts/ci/tests/ios-compile-proof.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request-await.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request-cli.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request-workflow.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile-pull-request.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile-selection-cli.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-compile.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/src/calendar/**`, `apps/mobile/src/nutritionReference/foodSearchName.ts` |
+| `scripts/ci/tests/ios-compile-shared-inputs.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-compile.test.mjs` | `always` |
 | `scripts/ci/tests/ios-core-viewport-profiles.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
 | `scripts/ci/tests/ios-dependency-patch-inputs.test.mjs` | `tools` |
@@ -85,6 +91,7 @@
 | `scripts/ci/tests/ios-encounter-input-replace-parity.test.mjs` | `apps/mobile/ios/OrotUITests/EncounterInputObservation.swift`, `apps/mobile/ios/OrotUITests/FormUITestConditions.swift` |
 | `scripts/ci/tests/ios-executor-dependencies.test.mjs` | `apps/mobile/e2e/backupContainerSnapshot.js` |
 | `scripts/ci/tests/ios-fabric-registrations.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-fixture-setup-failure.test.mjs` | `apps/mobile/e2e/**`, `apps/mobile/ios/OrotUITests/**` |
 | `scripts/ci/tests/ios-final-wiring.test.mjs` | `docs/ios-validation.md` |
 | `scripts/ci/tests/ios-fixture-command-completion.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-fixture-command-timing.test.mjs` | `tools` |
@@ -222,6 +229,8 @@
 | `scripts/ci/tests/live-stock-health-attestation.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/**`, `apps/mobile/ios/OrotMobile/**`, `apps/mobile/src/agent/**`, `apps/mobile/src/aiFeatures/**`, `apps/mobile/src/conversationTools/**`, `apps/mobile/src/healthEvidence/**`, `apps/mobile/src/voiceConversation/**`, `packages/agent-runtime/src/multiAgent/**` |
 | `scripts/ci/tests/local-model-artifact-policy.test.mjs` | `tools` |
 | `scripts/ci/tests/local-model-test-phases.test.mjs` | `tools` |
+| `scripts/ci/tests/mac-check-exclusions.test.mjs` | `always` |
+| `scripts/ci/tests/mac-check-rule-comparison.test.mjs` | `always` |
 | `scripts/ci/tests/main-check-health.test.mjs` | `tools` |
 | `scripts/ci/tests/material-swipe-delete-copy.test.mjs` | `apps/mobile/ios/Navigation/ConversationHistoryView.swift`, `apps/mobile/ios/Navigation/MaterialSwipeActionArtwork.h`, `apps/mobile/ios/Navigation/NavigationGlassViewManager.m`, `apps/mobile/ios/OrotMobile/NativeInterfaceCopy.strings`, `apps/mobile/src/layout/SwipeActionIconTiles.tsx` |
 | `scripts/ci/tests/medical-appointment-probe-entry.test.mjs` | `apps/mobile/e2e/e2eRouterEntry.tsx`, `apps/mobile/e2e/medicalAppointmentClassificationProbeEntry.tsx`, `apps/mobile/e2e/medicalAppointmentNavigationProbeEntry.tsx`, `apps/mobile/e2e/selectEntryRoute.js` |
@@ -244,6 +253,7 @@
 | `scripts/ci/tests/mobile-shadow-compare.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-shadow-selector.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-test-map-collector.test.mjs` | `apps/browserslist`, `apps/mobile/browserslist` |
+| `scripts/ci/tests/mobile-transform-cache.test.mjs` | `always` |
 | `scripts/ci/tests/model-location-checks.test.mjs` | `always` |
 | `scripts/ci/tests/native-cache-header-isolation.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/NativeCacheFixtureSetup.mm`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestModule.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestTrace.h` |
 | `scripts/ci/tests/native-cache-host-contract.test.mjs` | `tools` |
@@ -311,14 +321,17 @@
 | `scripts/ci/tests/staged-e2e-validation.test.mjs` | `tools` |
 | `scripts/ci/tests/standard-adapter-registration.test.mjs` | `tools` |
 | `scripts/ci/tests/state-persistence-test-phases.test.mjs` | `tools` |
+| `scripts/ci/tests/swift-host-exclusions.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-main-history.test.mjs` | `tools` |
 | `scripts/ci/tests/swift-host-recovery.test.mjs` | `always` |
 | `scripts/ci/tests/swift-host-selection.test.mjs` | `always` |
 | `scripts/ci/tests/transcription-profile-routing.test.mjs` | `tools` |
+| `scripts/ci/tests/ui-test-recorded-screens.test.mjs` | `apps/mobile/ios/OrotUITests/AccessibilityReadingOrder.swift`, `apps/mobile/ios/OrotUITests/CompactBackSwipe.swift`, `apps/mobile/ios/OrotUITests/ConversationVisitPreparationUITests.swift`, `apps/mobile/ios/OrotUITests/FormDragStart.swift`, `apps/mobile/ios/OrotUITests/FormScrollGeometry.swift`, `apps/mobile/ios/OrotUITests/FormScrollTopOcclusion.swift`, `apps/mobile/ios/OrotUITests/FormUITestConditions.swift`, `apps/mobile/ios/OrotUITests/HealthRecordsBoundaryUITestConditions.swift`, `apps/mobile/ios/OrotUITests/OverviewCardTouchPoint.swift`, `apps/mobile/ios/OrotUITests/OverviewMetricScrollUITestConditions.swift` |
 | `scripts/ci/tests/verify-cocoapods-toolchain.test.mjs` | `tools` |
 | `scripts/ci/tests/verify-toolchain.test.mjs` | `tools` |
 | `scripts/ci/tests/workflow-progress-registration.test.mjs` | `apps/mobile/e2e/workflowProgressFixture.ts`, `apps/mobile/e2e/workflowProgressProbe.ts` |
 | `scripts/ci/tests/workspace-typecheck-incremental.test.mjs` | `packages/**` |
+| `scripts/ci/tests/xcode-test-target-sources.test.mjs` | `always` |
 | `scripts/quality/tests/actionlint-queue-compatibility.test.mjs` | `tools` |
 | `scripts/quality/tests/affected.test.mjs` | `apps/eslint.config.cjs`, `apps/eslint.config.js`, `apps/eslint.config.mjs`, `apps/mobile/**`, `packages/**` |
 | `scripts/quality/tests/archive.test.mjs` | `tools` |

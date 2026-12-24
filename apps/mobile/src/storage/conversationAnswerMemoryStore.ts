@@ -4,6 +4,7 @@ import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
+import { UnwrittenSaveError } from './unwrittenSave';
 import {
   type AnswerMemoryBookmarkDisposition,
   type AnswerMemoryTerminalOperation,
@@ -168,7 +169,9 @@ export function createConversationAnswerMemory(
             : await writeLegacyAnswerBookmark(tx, input.id);
           if (!disposition) return;
           if (!(await admit(tx, expected)) || !input.current())
-            throw new Error('The original answer or request changed.');
+            throw new UnwrittenSaveError(
+              'The original answer or request changed.',
+            );
           tx.commit();
           committed = disposition;
         })

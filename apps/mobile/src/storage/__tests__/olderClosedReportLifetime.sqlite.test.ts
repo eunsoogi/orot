@@ -116,12 +116,11 @@ test('another account, withdrawn consent and erased data act as for any saved re
     expect(await listRecentMaterial(opened.database)).toEqual([]);
   }));
 
-test('only the first opening writes, so a later closure keeps its rule', () =>
+test('only the first opening writes, so a later rewrite stays closed', () =>
   withSavedReports(closeInOlderBuild, async opened => {
     await expectOpen(opened);
-    // The current build retires a result by rewriting its marker.
     await opened.database.execute(
-      "UPDATE conversation_invalid_summaries SET id = id WHERE id = 'health-summary'",
+      "UPDATE symptom_summary_runs SET result_json = json_set(result_json, '$.modelName', 'Rewritten') WHERE id = 'health-summary'",
     );
     await opened.database.transaction(setupSavedReportSourceEdits);
     expect(await receipts(opened.database)).toEqual(['standalone-possibility']);
@@ -159,7 +158,7 @@ test('a database without saved summaries waits until they can exist', async () =
   const opened = async () =>
     (
       await database.execute(
-        "SELECT 1 FROM sqlite_master WHERE name = 'older_saved_report_closures_opened'",
+        "SELECT 1 FROM sqlite_master WHERE name = 'older_saved_report_closures_opened_v2'",
       )
     ).rows.length;
   try {
@@ -187,18 +186,18 @@ test("an earlier build's recent list is rebuilt with the results it left out", (
       await f.db.transaction(installRecentSummaryIndex);
       // The same objects under the number that the earlier build used.
       const { rows } = await f.db.execute(
-        "SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'recent_summary_catalog%_v6%' AND sql IS NOT NULL ORDER BY type = 'trigger', type = 'index'",
+        "SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'recent_summary_catalog%_v7%' AND sql IS NOT NULL ORDER BY type = 'trigger', type = 'index'",
       );
       for (const { type, name } of [...rows].reverse())
         await f.db.execute(`DROP ${String(type)} ${String(name)}`);
       for (const { sql } of rows)
-        await f.db.execute(String(sql).replaceAll('_v6', '_v5'));
+        await f.db.execute(String(sql).replaceAll('_v7', '_v6'));
     },
     async ({ database, summaries }) => {
       await summaries.prepareRetentionGuards();
       await database.transaction(installRecentSummaryIndex);
       const { rows } = await database.execute(
-        "SELECT name FROM sqlite_master WHERE name LIKE 'recent_summary_catalog%_v5%'",
+        "SELECT name FROM sqlite_master WHERE name LIKE 'recent_summary_catalog%_v6%'",
       );
       expect(rows).toEqual([]);
       while (

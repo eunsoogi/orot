@@ -19,7 +19,7 @@ async function readActiveDailyReportRun(
 ) {
   const row = (
     await tx.execute(
-      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ? AND ${visibleSummary}${display ? '' : ' AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)'}`,
+      `SELECT r.result_json, h.revision, h.identity_key FROM symptom_summary_runs r JOIN daily_report_heads h ON h.active_run_id = r.id AND h.deleted = 0 JOIN daily_report_revisions d ON d.run_id = r.id AND d.identity_key = h.identity_key AND d.revision = h.revision WHERE r.id = ?${display ? '' : ` AND ${visibleSummary} AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)`}`,
       [id],
     )
   ).rows[0];
@@ -73,6 +73,16 @@ export async function readSavedDailyReportArtifact(
   id: string,
 ) {
   const run = await readActiveDailyReportRun(tx, id, true);
+  return run ? exact(id, run) : null;
+}
+
+/** Strict saved metadata only, for offering a lazy source gesture. This does
+ * not read the original evidence or grant permission to open it. */
+export async function readDailyReportSourceCandidate(
+  tx: SqlExecutor,
+  id: string,
+) {
+  const run = await readActiveDailyReportRun(tx, id);
   return run ? exact(id, run) : null;
 }
 

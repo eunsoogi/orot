@@ -28,6 +28,7 @@ export function useCompactRouteChrome<Name extends string>({
   primary,
   primaryAction,
   leaveDisabled,
+  leavePaused,
   readLeaveDisabled,
 }: {
   controller: NavigationController<Name>;
@@ -39,6 +40,7 @@ export function useCompactRouteChrome<Name extends string>({
   };
   primaryAction?: NavigationPrimaryAction;
   leaveDisabled: boolean;
+  leavePaused: boolean;
   readLeaveDisabled: () => boolean;
 }) {
   const { width } = useWindowDimensions();
@@ -104,6 +106,7 @@ export function useCompactRouteChrome<Name extends string>({
           snapshot,
           rootTabs,
           backDisabled: snapshot.isTransitioning || leaveDisabled,
+          backPaused: leavePaused,
         });
         const settings = bindings.actions.find(
           action => action.id === 'tab-settings',
@@ -150,6 +153,7 @@ export function useCompactRouteChrome<Name extends string>({
     controller,
     enabled,
     leaveDisabled,
+    leavePaused,
     primaryAction,
     readLeaveDisabled,
     routeBackAction,
@@ -167,5 +171,22 @@ export function readNavigationLeaveDisabled(
     return source.readState().canLeave === false;
   } catch {
     return true;
+  }
+}
+
+/**
+ * Tells a momentary block from a screen that refuses to be left. Transitions and
+ * a screen without a known state only pause Back and the tabs; they keep their look.
+ */
+export function readNavigationLeavePaused(source?: {
+  readState(): { canLeave?: boolean; leavePending?: boolean };
+}) {
+  if (!source) return true;
+  try {
+    const { canLeave, leavePending } = source.readState();
+    return canLeave !== false || leavePending === true;
+  } catch {
+    // An unreadable owner keeps blocking, so the buttons must show it.
+    return false;
   }
 }

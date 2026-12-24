@@ -9,8 +9,9 @@ export const sha = (number) => number.toString(16).padStart(40, '0');
 export const testPath = (name) => `apps/mobile/src/__tests__/${name}.test.ts`;
 export const sourcePath = (name) => `apps/mobile/src/${name}.ts`;
 
-/** Ten tests, each executing its own source, so a one-file edit selects a tenth of the suite. */
-export const NAMES = ['alpha', 'beta', 'gamma', 'delta', 'eta', 'iota', 'kappa', 'mu', 'nu', 'pi'];
+/** Twenty tests, each executing its own source, so one shard's share holds four of them. */
+const LETTERS = ['alpha', 'beta', 'gamma', 'delta', 'eta', 'iota', 'kappa', 'mu', 'nu', 'pi'];
+export const NAMES = [...LETTERS, ...LETTERS.map((name) => `${name}Panel`)];
 export const TESTS = NAMES.map(testPath).sort();
 
 export function mapFixture(overrides = {}) {
@@ -40,7 +41,9 @@ export function inputsFixture(overrides = {}) {
     tests: TESTS,
     fileReaders: [],
     alwaysRun: {},
-    digests: Object.fromEntries(TESTS.map((test, index) => [test, `${index}`.repeat(64)])),
+    digests: Object.fromEntries(
+      TESTS.map((test, index) => [test, (index + 1).toString(16).padStart(64, '0')]),
+    ),
     ...overrides,
   };
 }

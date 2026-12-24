@@ -71,10 +71,8 @@ unchanged:
 | Saving memory from a conversation, including the local note and archived answer memory | Apple on-device                                      |
 | Remote answer memory proven by the native plan owner                                   | ChatGPT plan                                         |
 | Bookmarking Visit Questions                                                            | Apple on-device                                      |
-| Remembering a Health Summary section and classifying that request                      | Apple on-device                                      |
 | Generating a recording title on the device                                             | Apple on-device                                      |
-| Local Daily document and its report bookmark                                           | Apple on-device, exact app instance for the document |
-| Protected local input when a conversation resolves its voice selection                 | Apple on-device                                      |
+| Local Daily document                                                                   | Apple on-device, exact app instance for the document |
 
 A test-only adapter that declares `processing: 'on-device'` and every text
 capability is refused on the on-device paths with no model dispatch, no
@@ -144,19 +142,19 @@ wraps the actual compiled graph, its bound nodes and the LangChain chat model,
 then calls the original implementations. Dedicated document and audio ports
 retain their own authorization and lifecycle.
 
-| Entry                                       | Runtime and adapter boundary                                                                                                                                                                                                                        | Synthetic evidence                                                                                                                                                                                                    |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Conversation text and reviewed OCR          | `ragConversation/service.ts` and `conversationWorkflowContinuation.ts` run the multi-agent graph with the selected chat model.                                                                                                                      | `conversationProviderRoute.sqlite.test.ts` and `conversationPhotoWorkflow.test.ts` check dispatch, citations and retained output.                                                                                     |
-| Conversation photo attachments              | `sendConversationPhotoImage.ts` uses the image graph and the selected image port. The caption and approved bytes travel together. A port with `toolTurns` gets the typed turn's tools from `conversationMediaToolTurn.ts`.                          | `conversationPhotoRoute.sqlite.test.ts` and `sendConversationPhotoApprovalOwnership.test.ts` cover consent, cancellation, ownership changes and persistence. `conversationMediaToolSends.test.ts` covers a tool turn. |
-| Selected files                              | `sendConversationSelectedFile.ts` uses `providers/directFilePort.ts` for a supported API-key instance. The file has its own grant and current-owner check. A port with `toolTurns` gets the typed turn's tools from `conversationMediaToolTurn.ts`. | `sendConversationSelectedFileApprovalOwnership.test.ts` rechecks changes during approval and the original read. `conversationMediaToolSends.test.ts` covers a tool turn.                                              |
-| Manual and opted-in automatic meal analysis | `diet/mealMenuRecognitionSend.ts` shares `runImageAnalysisWorkflow` and `ImageInputChatModel` with the bound meal route.                                                                                                                            | `providerImageCapability.sqlite.test.ts` and `mealPhotoAdapterSubmission.sqlite.test.ts` check the new adapter, unsupported and unbound choices, meal consent and storage.                                            |
-| Visit Questions                             | `agent/visitQuestions/workflow.ts` uses the selected graph responder and evidence tools. The adapter controls wire guidance.                                                                                                                        | `workflow.test.ts` observes two calls, renewed consent and restored citations. `workflowNativeTokenCount.test.ts` checks admission before dispatch.                                                                   |
-| Daily Summary                               | `dailyReportGenerationRun.ts` runs the three Daily nodes below. The selected chat model owns the wire and the local document requires the exact app instance.                                                                                       | `dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts` count reads, calls and saves.                                                                                                            |
-| Disease Possibility                         | `diseaseHypotheses/task.ts` runs `runMultiAgentWorkflow`. The feature validates evidence and owns the saved lineage.                                                                                                                                | `generatedDiseaseWorkflow.test.ts` observes three calls, history lookup, source deletion and unavailable model assets.                                                                                                |
-| Calendar classification and Decisions       | `medicalAppointments/classificationWorkflow.ts` uses the graph responder. `providers/calendarDecisions` resolves the saved pair and maps the structured request to the OpenAI API transport.                                                        | `calendarClassificationProviderPort.test.ts` and `calendarDecisionsAdapter.test.ts` cover a test provider, the existing adapter and renewal before dispatch.                                                          |
-| Recording, titles, recap and section memory | `selectedRecordingProvider.ts` requests a native fence. `recapCompletion.ts` uses `transcriptRecapPort`. Titles and section memory retain their separate write policies.                                                                            | `nativeHandoffFence.test.ts`, `recordingTitleGeneration.sqlite.test.ts`, `recapProviderRoute.test.ts` and `SemanticHealthSummarySection.sqlite.test.tsx` check handoff, stale owners and saves.                       |
-| Encounter review                            | `longEncounterReview.ts` resolves the local receipt, the protected Plan page wire or a selected PCC or API-key model per page through `providers/encounterPages`.                                                                                   | `encounterPageRoutes.test.ts`, `chatGPTPlanPageDispatch.test.ts` and `longEncounterReview.sqlite.test.ts` cover route selection and transcript validation.                                                            |
-| Voice                                       | Local speech uses selected Conversation. `ConversationVoiceEntry.tsx` passes one bound Live transport to `LiveConversationVoiceEntry.tsx`.                                                                                                          | `boundLiveVoiceTransport.test.tsx` verifies one synthetic open and no open for missing binding, unavailable transport, denied consent or a changed selection.                                                         |
+| Entry                                       | Runtime and adapter boundary                                                                                                                                                                                                                                                                                                                     | Synthetic evidence                                                                                                                                                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Conversation text and reviewed OCR          | `ragConversation/service.ts` and `conversationWorkflowContinuation.ts` run the multi-agent graph with the selected chat model.                                                                                                                                                                                                                   | `conversationProviderRoute.sqlite.test.ts` and `conversationPhotoWorkflow.test.ts` check dispatch, citations and retained output.                                                                                          |
+| Conversation photo attachments              | `sendConversationPhotoImage.ts` uses the image graph and the selected image port. The caption and approved bytes travel together. A port with `toolTurns` gets the typed turn's tools from `conversationMediaToolTurn.ts`.                                                                                                                       | `conversationPhotoRoute.sqlite.test.ts` and `sendConversationPhotoApprovalOwnership.test.ts` cover consent, cancellation, ownership changes and persistence. `conversationMediaToolSends.test.ts` covers a tool turn.      |
+| Selected files                              | `dispatchConversationFileSend.ts` checks the live model and its Settings consent, and `runConversationFileTurn.ts` sends the question through the shared Conversation sender for every model. The file is one evidence item. `providers/directFilePort.ts` decides whether the request carries the original or the text extracted on the device. | `selectedFileModelParity.test.ts` sends the same files to an on-device model, a cloud model that takes documents and one that does not. `selectedFileConsentTurns.test.ts` checks consent before, during and after a turn. |
+| Manual and opted-in automatic meal analysis | `diet/mealMenuRecognitionSend.ts` shares `runImageAnalysisWorkflow` and `ImageInputChatModel` with the bound meal route.                                                                                                                                                                                                                         | `providerImageCapability.sqlite.test.ts` and `mealPhotoAdapterSubmission.sqlite.test.ts` check the new adapter, unsupported and unbound choices, meal consent and storage.                                                 |
+| Visit Questions                             | `agent/visitQuestions/workflow.ts` uses the selected graph responder and evidence tools. The adapter controls wire guidance. The app requests one local read per turn; the Anthropic adapter also sends `disable_parallel_tool_use`. Every model gets the same bounded corrections, denial tokens and failure messages.                          | `workflow.test.ts` observes two calls, renewed consent and restored citations. `workflowNativeTokenCount.test.ts` checks admission before dispatch.                                                                        |
+| Daily Summary                               | `dailyReportGenerationRun.ts` runs the three Daily nodes below. The selected chat model owns the wire and the local document requires the exact app instance.                                                                                                                                                                                    | `dailyReportWorkflow.sqlite.test.ts` and `dailyReportHandoff.sqlite.test.ts` count reads, calls and saves.                                                                                                                 |
+| Disease Possibility                         | `diseaseHypotheses/task.ts` runs `runMultiAgentWorkflow`. The feature validates evidence and owns the saved lineage.                                                                                                                                                                                                                             | `generatedDiseaseWorkflow.test.ts` observes three calls, history lookup, source deletion and unavailable model assets.                                                                                                     |
+| Calendar classification and Decisions       | `medicalAppointments/classificationWorkflow.ts` uses the graph responder. `providers/calendarDecisions` resolves the saved pair and maps the structured request to the OpenAI API transport.                                                                                                                                                     | `calendarClassificationProviderPort.test.ts` and `calendarDecisionsAdapter.test.ts` cover a test provider, the existing adapter and renewal before dispatch.                                                               |
+| Recording, titles, recap and section memory | `selectedRecordingProvider.ts` requests a native fence. `recapCompletion.ts` uses `transcriptRecapPort`. Titles and section memory retain their separate write policies.                                                                                                                                                                         | `nativeHandoffFence.test.ts`, `recordingTitleGeneration.sqlite.test.ts`, `recapProviderRoute.test.ts` and `SemanticHealthSummarySection.sqlite.test.tsx` check handoff, stale owners and saves.                            |
+| Encounter review                            | `longEncounterReview.ts` resolves the local receipt, the protected Plan page wire or a selected PCC or API-key model per page through `providers/encounterPages`.                                                                                                                                                                                | `encounterPageRoutes.test.ts`, `chatGPTPlanPageDispatch.test.ts` and `longEncounterReview.sqlite.test.ts` cover route selection and transcript validation.                                                                 |
+| Voice                                       | Local speech uses selected Conversation. `ConversationVoiceEntry.tsx` passes one bound Live transport to `LiveConversationVoiceEntry.tsx`.                                                                                                                                                                                                       | `boundLiveVoiceTransport.test.tsx` verifies one synthetic open and no open for missing binding, unavailable transport, denied consent or a changed selection.                                                              |
 
 ### Selection and account ownership
 
@@ -250,11 +248,44 @@ protected photo files only after the reply write succeeds.
   separate consent and proves that a meal grant gives no Conversation access.
   These checks use synthetic transports and in-memory data only.
 
-### Tools in photo and file turns
+### Selected files
 
-A photo or file turn asks for the same tools as a typed turn with the same
+A PDF or UTF-8 TXT question takes the same path for every model: the shared
+Conversation workflow, one attached-file read tool and one evidence item. The
+answer shows the file as its source only when the model returns that evidence ID
+and the app validates it. Only the capability that the adapter declares changes
+what is sent. Where the model runs is not consulted.
+
+| Adapter                                                                                  | What each request carries                                                                        | Limit                      |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------- |
+| Declares documents (`DirectFilePort`): Claude and Gemini API-key models that take images | The original, inline and once per request. The evidence item only names it.                      | 10 MiB                     |
+| Every other model, on the device or in the cloud                                         | The text extracted on the device, as the evidence content. The original never leaves the device. | 8 pages and 64 KiB of text |
+
+- `DirectFilePort.withDocument` returns a provider bound to one document for one
+  question. The original is never part of a message, checkpoint or stored row,
+  so a later question cannot repeat it. A request with a document sets no vendor
+  cache marker, and there is no vendor upload or file reference.
+- The vendor APIs are stateless, so each request that answers the question
+  repeats the original. The number of requests is limited by the workflow's
+  round limit.
+- Opening the source shows the text extracted on the device for every model. For
+  an original, that text is used for display only and is not sent. If no text can
+  be extracted, the original is still sent and the source says that its text
+  cannot be shown.
+- Settings consent is given once per recipient and model. It has one policy for
+  the original and one for the extracted text, and neither covers the other or a
+  photo. The previous policy described a single transfer. It stays readable in a
+  stored grant but covers no request, so Settings asks again.
+- The consent is checked before the file is read and again before every request.
+  Withdrawing it stops the next request of a running turn. A model on the device
+  needs no transfer consent.
+- The turn is shown but not stored, whichever model answers it.
+
+### Tools in photo turns
+
+A photo turn asks for the same tools as a typed turn with the same
 model and consent. `conversationMediaToolTurn.ts` builds them with
-`createConversationToolBundle` and runs the calls. The photo or file port
+`createConversationToolBundle` and runs the calls. The photo port
 must offer `toolTurns` (`MediaToolTurnPort` in `@orot/model-runtime`). Its
 `start` sends the original once. Its `continue` takes only tool results, so
 the original cannot be sent again during the tool calls.
@@ -262,7 +293,7 @@ the original cannot be sent again during the tool calls.
 - Each tool result is checked with the typed turn's consent port for the
   same recipient and record kind before it is sent. Without that consent the
   tool returns `declined`.
-- Only offered read tools run. A save named by text in the photo or file is
+- Only offered read tools run. A save named by text in the photo is
   declined. Model arguments cannot set the read scope.
 - Cancelling, revoking the Settings grant or changing the model ends the turn
   without an answer. Sources from tool results are shown as in a typed turn.
@@ -275,18 +306,17 @@ the original cannot be sent again during the tool calls.
 
 A port without `toolTurns` counts as unable to call tools for that port only.
 Its request stays the plain request, and the turn is not sent to another
-model or provider. Zero shipped remote photo or file ports have `toolTurns`.
+model or provider. Zero shipped remote photo ports have `toolTurns`.
 Each sends the original inline, and the vendor API keeps no turn that can be
 continued without it. Continuing after a tool call would need the original
-again, which the one-transfer grant does not cover. There is no resending,
-vendor upload, separate cache or server-side storage. Apple Intelligence local
-files are handled separately (#4186).
+again, which the one-transfer photo grant does not cover. There is no resending,
+vendor upload, separate cache or server-side storage.
 
-| Port                            | Wire                                                 | Why it has no tool turns                                                                                                                                                                  |
-| ------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude photo and file (API key) | Anthropic Messages, inline image and document blocks | The API is stateless. A `tool_result` request repeats the earlier messages, including the original. A Files API reference would store the file with the vendor, outside the inline grant. |
-| Gemini photo and file (API key) | Gemini `generateContent`, `inline_data` parts        | The API is stateless. A `functionResponse` request repeats the earlier contents, including the original. The Files API and cached content would store it, outside the inline grant.       |
-| ChatGPT plan photo              | OpenAI Responses with `store: false`                 | Without a stored response there is no `previous_response_id` to continue from, so a continuation repeats the input with the photo. ChatGPT plan has no file port.                         |
+| Port                   | Wire                                          | Why it has no tool turns                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude photo (API key) | Anthropic Messages, inline image blocks       | The API is stateless. A `tool_result` request repeats the earlier messages, including the original. A Files API reference would store the file with the vendor, outside the inline grant. |
+| Gemini photo (API key) | Gemini `generateContent`, `inline_data` parts | The API is stateless. A `functionResponse` request repeats the earlier contents, including the original. The Files API and cached content would store it, outside the inline grant.       |
+| ChatGPT plan photo     | OpenAI Responses with `store: false`          | Without a stored response there is no `previous_response_id` to continue from, so a continuation repeats the input with the photo.                                                        |
 
 ## Daily Summary, recap and section memory
 
@@ -312,12 +342,12 @@ Closed diagnostics keep `unsupported_capability`, `provider_unavailable` and
 `safety_refusal` separate. Cancellation and the context budget keep their own
 outcomes.
 
-| Feature entry                          | Adapter boundary                                                                                                                                                                                                                    | Controls retained by the feature                                                                                                                                       |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createDailyReportService`             | Selected text model through `invokeProductionRequest`, including a synthetic remote provider with no tools.                                                                                                                         | Snapshot, recipient, consent, deadline, output checks and atomic publication.                                                                                          |
-| Local Daily document                   | `providers/dailyDocumentHandoff.ts` binds the original on-device instance before observers wrap it. `providers/apple/dailyHandoff.ts` attaches the one-use run and protection proof to the exact LangChain wire after availability. | Existing allowlist, selected option, foreground and database ownership, source reproof and cancellation. An ID copy cannot open the native owner.                      |
-| `createRecapCompletion`                | `providers/transcriptRecap.ts` binds the selected adapter. The original local instance uses a request-scoped, text-only transformation with opaque references. Other models retain their own selected request and consent.          | The existing `extractTranscriptRecap` calls the LangChain bridge. Visit association, current transcript, chunk validation and the downstream save owner stay in place. |
-| `createConversationSummaryIntegration` | Health Record Summary creation was removed; saved summaries are read only. `rememberHealthSummarySection` sends its authorized tool request through `invokeProductionRequest`.                                                      | The section operation requires the existing on-device permission, current selection and source, one approved section and readback of the saved text.                   |
+| Feature entry                          | Adapter boundary                                                                                                                                                                                                                    | Controls retained by the feature                                                                                                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDailyReportService`             | Selected text model through `invokeProductionRequest`, including a synthetic remote provider with no tools.                                                                                                                         | Snapshot, recipient, consent, deadline, output checks and atomic publication.                                                                                                                   |
+| Local Daily document                   | `providers/dailyDocumentHandoff.ts` binds the original on-device instance before observers wrap it. `providers/apple/dailyHandoff.ts` attaches the one-use run and protection proof to the exact LangChain wire after availability. | Existing allowlist, selected option, foreground and database ownership, source reproof and cancellation. An ID copy cannot open the native owner.                                               |
+| `createRecapCompletion`                | `providers/transcriptRecap.ts` binds the selected adapter. The original local instance uses a request-scoped, text-only transformation with opaque references. Other models retain their own selected request and consent.          | The existing `extractTranscriptRecap` calls the LangChain bridge. Visit association, current transcript, chunk validation and the downstream save owner stay in place.                          |
+| `createConversationSummaryIntegration` | Health Record Summary creation was removed; saved summaries are read only. `rememberHealthSummarySection` sends its authorized tool request through `invokeProductionRequest`.                                                      | With every selected model, the section operation requires the Conversation consent for saved AI results, the current selection and source, one approved section and readback of the saved text. |
 
 ### Context and transport guidance
 

@@ -12,8 +12,11 @@ import { asQuestionObject } from './questionShape';
 import {
   appointmentDateFromContext,
   hasUnsafeClinicalAdvice,
+  UNKNOWN_QUESTION_EVIDENCE_REASON,
   UNSUPPORTED_QUESTION_FACTS_REASON,
+  unknownEvidenceCorrection,
   validateVisitQuestionTaskResult,
+  visitEnvelopeCorrection,
 } from './taskValidation';
 import {
   visitQuestionResultSchema,
@@ -190,22 +193,15 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
         },
       ];
     },
-    correctionInstructionForInvalidEnvelope(
-      reason: string,
-    ): string | undefined {
-      // Regenerate malformed syntax only; the runtime still validates every returned citation.
-      if (
-        reason !== 'The task responder returned an invalid envelope: citations.'
-      )
-        return undefined;
-      return 'Return the complete result envelope with citations as an array of exact current evidenceId strings used by the questions. Include their unique union without unused or invented IDs. Use only supplied evidence and preserve all safety and Korean question constraints.';
-    },
+    correctionInstructionForInvalidEnvelope: visitEnvelopeCorrection,
     correctionInstructionForInvalidResult(reason: string): string | undefined {
       if (reason === QUESTION_DECISION_RELEVANCE_REASON)
         return 'Rewrite only supported, useful clinician decisions about management, symptom impact, evaluation choices or follow-up. Do not turn ordinary variation or missing comparability into a demand to verify the record. Preserve explicitly documented measurement errors or actual conflicts and the user’s explicit reliability question. Omit unrelated generic testing questions. Never invent a concern or pad a count; if no useful topic remains, return needs_clarification with one focused visit-goal question. Preserve all clinical, citation, consent and uncertainty constraints.';
       // All corrections share one retry and the original budget, consent and freshness checks.
       // Keep each measurement and unit from the same cited item; validation never converts units.
-      // Unsafe copy and invalid citation bindings remain terminal.
+      // Unsafe copy remains terminal.
+      if (reason === UNKNOWN_QUESTION_EVIDENCE_REASON)
+        return unknownEvidenceCorrection;
       if (reason === 'An uncited clarification must use app-owned wording.')
         return 'Rewrite the response. For each clarification, copy a distinct questionText and rationale pair exactly from the app-owned list in the user message, with no evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
       if (

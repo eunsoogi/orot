@@ -7,7 +7,7 @@ import {
 } from './mealNutrients';
 
 /**
- * Meal records. A meal is the unit people log: one to five photos, a time,
+ * Meal records. A meal is the unit people log: one or more photos, a time,
  * a meal slot, food items and an optional party size. The meal payload holds
  * only the text summary that later AI features may quote; photo files and
  * their identifiers live in separate photo rows so they never enter that
@@ -27,7 +27,6 @@ export type MealTimeSource = z.infer<typeof MealTimeSourceSchema>;
 export const UtcOffsetMinutesSchema = z.number().int().min(-720).max(840);
 
 export const MEAL_LIMITS = {
-  photosPerMeal: 5,
   menuItemsPerMeal: 12,
   menuNameLength: 60,
   partySizeMaximum: 20,
@@ -142,11 +141,7 @@ export const MealPhotoContentHashSchema = z.string().regex(/^sha256:[0-9a-f]{64}
 export const MealPhotoSchema = z.strictObject({
   id: z.uuid(),
   mealId: RecordIdSchema,
-  order: z
-    .number()
-    .int()
-    .min(0)
-    .max(MEAL_LIMITS.photosPerMeal - 1),
+  order: z.number().int().min(0),
   capturedAt: TimestampSchema,
   utcOffsetMinutes: UtcOffsetMinutesSchema,
   timeSource: MealPhotoTimeSourceSchema,

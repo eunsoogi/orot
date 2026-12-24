@@ -46,7 +46,7 @@ for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirector
   MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoMemorySupport MealPhotoImportMemoryTests MealPhotoExportMemoryTests MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -131,30 +131,8 @@ xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
   -o "$orot_host_root/material-swipe-artwork"
 "$orot_host_root/material-swipe-artwork"
 
-# Shipping navigation action tone with real UIKit through Mac Catalyst: secondary
-# page actions keep neutral Glass on the clear rail, destructive wins over primary,
-# and only root tabs and the shared overflow stay plain.
-xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
-  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
-  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
-  "$repository_root/scripts/tests/NavigationActionToneHostRegression.swift" \
-  -o "$orot_host_root/navigation-action-tone"
-"$orot_host_root/navigation-action-tone"
-
-# Shipping page-icon shape with real UIKit through Mac Catalyst: icon-only page actions
-# stay circular on the right rail as in the bottom dock, on Glass, prominent Glass,
-# filled and destructive surfaces.
-xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
-  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
-  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionDescriptor.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationActionTone.swift" \
-  "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
-  "$repository_root/scripts/tests/NavigationPageIconShapeHostRegression.swift" \
-  -o "$orot_host_root/navigation-page-icon-shape"
-"$orot_host_root/navigation-page-icon-shape"
+# Shipping navigation action tone, page-icon shape and disabled appearance through Mac Catalyst.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
 
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -197,6 +175,29 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root"/scripts/tests/LiveNative*HostRegression.swift \
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
+
+# The shipping voice call, common transport, tool bridge and socket queue over a synthetic
+# wire: two tool calls in one response run neither, and speech, the next question or mute before
+# a tool request is finished settles that request alone. The call and its other tools stay.
+(cd "$repository_root" && node scripts/tests/extract-live-voice-call-host.mjs \
+  "$orot_host_root/LiveVoiceSocketFrameHost.swift" "$orot_host_root/LiveVoiceBridgeHost.swift")
+live_call_sources=()
+for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonToolCatalog LiveCommonV3SourcePins LiveContinuationAudioAttribution \
+  LiveConversationToolsSettingsWitness LiveInterruptedAnswers LiveInterruptedRounds LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
+  RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallStop \
+  RealtimeVoiceCallTools RealtimeVoiceCanonicalHealthAdmission RealtimeVoiceCanonicalHealthMailbox RealtimeVoiceConnectingCue \
+  RealtimeVoiceNativeResultBatch RealtimeVoiceResultDispatchAuthority RealtimeVoiceSocket RealtimeVoiceToolLease VoiceSystemCallLifecycle \
+  AudioSessionOwnership; do
+  live_call_sources+=("$live_native_sources/$source.swift")
+done
+for calls in ParallelCalls Interrupt; do
+  xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+    -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+    -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+    "${live_call_sources[@]}" "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
+    "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,"$calls"*}.swift -o "$orot_host_root/live-voice-calls"
+  "$orot_host_root/live-voice-calls"
+done
 
 # Invoke the shipping UIKit item source on Mac Catalyst without showing a chooser.
 xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -243,7 +244,7 @@ xcrun swiftc -parse-as-library \
 
 # FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \
-  "$repository_root/apps/mobile/ios/OrotUITests/"FormScroll{Geometry,TopOcclusion}.swift \
+  "$repository_root/apps/mobile/ios/OrotUITests/"{FormScroll{Geometry,TopOcclusion},OverviewMetricScrollGeometry}.swift \
   "$repository_root/scripts/tests/FormScrollGeometryHostRegression.swift" \
   -o "$orot_host_root/form-scroll-geometry"
 "$orot_host_root/form-scroll-geometry"

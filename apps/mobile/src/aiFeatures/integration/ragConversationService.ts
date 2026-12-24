@@ -16,6 +16,7 @@ import { ragConversationFailure } from './ragConversationFailure';
 import { createConversationRetentionBridge } from './conversationRetentionBridge';
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
+import { spokenPossibilityFollowup } from './conversationEntryLanes';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
 import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
@@ -103,14 +104,13 @@ export function createRagConversationService(
       );
       const prepared =
         (await preparedHistory.prepareAfterOpening(opening)) ?? preparedHistory;
-      const { researchInputs } = prepared;
       const external = conversationExternalEvidence({
         ...deps,
         selected,
         consent,
         queryConsent,
         observer,
-        researchInputs,
+        researchInputs: prepared.researchInputs,
         ...prepared.externalResearchScope,
       });
       const searchPlan = await planSearch({
@@ -124,7 +124,7 @@ export function createRagConversationService(
           observer,
           selected,
           selectedAi,
-          { registry, tracker: researchInputs, external, signal },
+          { registry, tracker: prepared.researchInputs, external, signal },
           () => ({
             history,
             entryContext: entry,
@@ -140,7 +140,7 @@ export function createRagConversationService(
         data,
         registry,
         observer,
-        researchInputs,
+        researchInputs: prepared.researchInputs,
         externalTools: external.tools,
         selected,
         captureOverviewDailyReportProtection,
@@ -198,6 +198,7 @@ export function createRagConversationService(
           photoEvidence,
           entryContext: entry,
           inputOrigin: observer?.inputOrigin,
+          authoredCurrentRequest: spokenPossibilityFollowup(entry, observer),
           analysisSelection: selected,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,
@@ -231,6 +232,7 @@ export function createRagConversationService(
         generated: bundle.generated,
         localRetrievalFailed: bundle.localRetrievalFailed,
         historyIsCurrent,
+        evidenceRefusal: searchPlan.continuation?.evidenceRefusal,
         publicSearch: searchPlan.currentSearch,
         skipPublicSearchNotice: !request || searchPlan.literatureOnly,
         retention,

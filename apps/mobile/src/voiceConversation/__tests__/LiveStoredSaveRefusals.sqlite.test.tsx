@@ -1,47 +1,17 @@
 import { liveStoredSaveCall } from '../testSupport/liveStoredSaveCall';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { DeviceEventEmitter } from 'react-native';
+import { screen, waitFor } from '@testing-library/react-native';
 import { generatedSaveDeclarations } from '../../conversationTools/generatedSaveDeclarations';
-import { emitFakeLiveSystemCall } from '../testSupport/fakeLiveCommonNative';
+import {
+  approve,
+  liveSaveInterruptions,
+  type LiveSaveInterruptions,
+} from '../testSupport/liveSaveInterruptions';
 
 const tools = generatedSaveDeclarations.map(({ name }) => name);
 type Call = Parameters<Parameters<typeof liveStoredSaveCall>[1]>[0];
-const press = (id: string) => fireEvent.press(screen.getByTestId(id));
-const approve = () => press('voice-action-save');
 
-/** What happens while the confirmation is on screen, and what the call may
- * then say. An ended or superseded save has no result to send. */
-const interruptions: Record<
-  string,
-  readonly [
-    interrupt: (call: Call) => Promise<unknown>,
-    statuses: readonly string[],
-  ]
-> = {
-  declined: [() => press('voice-action-cancel'), ['not_saved']],
-  'left to the background': [
-    async call => {
-      await act(async () => {
-        emitFakeLiveSystemCall(call.callId, true);
-        call.transition('background');
-      });
-      await approve();
-      await act(async () => call.transition('active'));
-      await approve();
-    },
-    ['not_saved'],
-  ],
-  'call ended': [() => press('voice-call-end'), []],
-  superseded: [
-    call =>
-      act(async () => {
-        DeviceEventEmitter.emit('VoiceRealtimeCommonToolCancelled', {
-          callId: call.callId,
-          challengeId: 'first',
-        });
-      }),
-    [],
-  ],
+const interruptions: LiveSaveInterruptions<Call> = {
+  ...liveSaveInterruptions,
   'another session': [
     async call => {
       call.setLease({ id: 'foreign', version: 0 });
@@ -56,13 +26,6 @@ const interruptions: Record<
     },
     ['not_saved'],
   ],
-  'another run': [
-    async call => {
-      call.replaceChallenge('another-run');
-      await approve();
-    },
-    [],
-  ],
   'another displayed result': [
     async call => {
       call.show([...call.original.messages]);
@@ -75,7 +38,7 @@ const interruptions: Record<
       await call.original.change();
       await approve();
     },
-    ['unknown'],
+    ['not_saved'],
   ],
 };
 

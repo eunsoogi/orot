@@ -29,9 +29,22 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly stagedConsultedResult?: StagedConsultedResult;
   /** When a bound local result failed the task presentation contract, rebuild from its evidence instead of echoing the bad example. */
   omitRejectedResponseForInvalidResult?(reason: string): boolean;
+  /** Incomplete coverage normally ends a run that returned no usable result. Opt in to spend the
+   * one shared correction first when `validateResult` refuses that reply and evidence exists.
+   * Coverage rules for the corrected reply are unchanged. */
+  readonly correctsResultOverIncompleteEvidence?: true;
   /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
    * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
-  embeddedResultCitationIds?(value: unknown): readonly string[] | undefined;
+  embeddedResultCitationIds?(
+    value: unknown,
+    input?: TaskResponderInput,
+  ): readonly string[] | undefined;
+  /** The live app owner can attest the exact consulted source of a selected
+   * request. An absent or empty redundant citation list is not new evidence. */
+  appOwnedConsultedCitationIds?(
+    value: unknown,
+    input: TaskResponderInput,
+  ): readonly string[] | undefined;
   /** Decode a missing mirror without changing the established native writer schema or prompt. */
   readonly keepResultCitationWire?: true;
   /** Whether the bound top-level citations include every reference the validated result relies on.

@@ -4,7 +4,7 @@ import Foundation
 
 /// The attested Live common catalog of one consent version. V3 is the stock
 /// health read alone; V4 adds the canonical Conversation reads and then the
-/// saves of a stored original, in policy order. Reads never write; a save is
+/// saves of the user's words and of a stored original, in policy order. Reads never write; a save is
 /// written by the app after its on-screen confirmation, never by this transport.
 struct LiveCommonToolCatalog: Equatable {
     static let resultLimit = 8192
@@ -78,9 +78,9 @@ struct LiveCommonToolCatalog: Equatable {
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return names.contains(name) && RealtimeVoiceCanonicalHealthAdmission.boundedArguments(raw)
         }
-        guard (2 ... 1024).contains(raw.utf8.count),
-              let descriptor = descriptors.first(where: { $0["name"] as? String == name }),
+        guard let descriptor = descriptors.first(where: { $0["name"] as? String == name }),
               let properties = (descriptor["parameters"] as? [String: Any])?["properties"] as? [String: Any],
+              (2 ... Self.argumentLimit(properties)).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]
         else { return false }
         return Set(object.keys).isSubset(of: Set(properties.keys))
@@ -92,7 +92,7 @@ struct LiveCommonToolCatalog: Equatable {
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return RealtimeVoiceCanonicalHealthAdmission.validResult(raw)
         }
-        if saves.contains(where: { $0["name"] as? String == name }) {
+        if isSave(name) {
             return validSaveResult(name, raw)
         }
         guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),

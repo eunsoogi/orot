@@ -1,5 +1,8 @@
 import Foundation
 
+/// Loads one picked original when asked; nil when its bytes cannot be read.
+typealias MealPhotoOriginalLoader = (_ loaded: @escaping (Data?) -> Void) -> Void
+
 /// Turns one picked or captured original into stored meal photo files and a bridge value.
 ///
 /// The value carries only what the record layer needs: the new photo id, the content
@@ -36,6 +39,43 @@ struct MealPhotoImporter {
         } catch {
             return ["status": "failed", "reason": Self.reason(for: error).rawValue]
         }
+    }
+
+    /// Imports originals one at a time, in selection order: the next one is loaded only after the
+    /// previous one is stored and released, so memory does not grow with the number of photos.
+    /// An original that cannot be read or stored becomes a failure in its place and the others
+    /// continue. When the owner is gone nothing more is loaded, the new files are removed, and
+    /// the request ends without photos. `onProgress` gets how many originals are done, from 0.
+    func importEach(
+        _ originals: [MealPhotoOriginalLoader],
+        on queue: DispatchQueue,
+        isCurrent: @escaping () -> Bool,
+        onProgress: @escaping (Int) -> Void = { _ in },
+        completion: @escaping ([[String: Any]]) -> Void,
+    ) {
+        var results: [[String: Any]] = []
+        func next() {
+            guard isCurrent() else {
+                results.compactMap { $0["id"] as? String }.forEach { try? store.discard($0) }
+                completion([])
+                return
+            }
+            onProgress(results.count)
+            guard results.count < originals.count else {
+                completion(results)
+                return
+            }
+            let load = originals[results.count]
+            load { data in
+                queue.async {
+                    // Decoding leaves autoreleased buffers; empty data is reported as unsupported.
+                    autoreleasepool { results.append(importOriginal(data ?? Data())) }
+                    // A new turn lets this block release its original before the next one loads.
+                    queue.async(execute: next)
+                }
+            }
+        }
+        queue.async(execute: next)
     }
 
     static func reason(for error: Error) -> Reason {

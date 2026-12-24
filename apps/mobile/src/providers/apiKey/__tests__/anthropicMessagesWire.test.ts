@@ -106,7 +106,7 @@ describe('Anthropic Messages wire format', () => {
           strict: true,
         },
       ],
-      tool_choice: { type: 'auto' },
+      tool_choice: { type: 'auto', disable_parallel_tool_use: true },
     });
   });
 

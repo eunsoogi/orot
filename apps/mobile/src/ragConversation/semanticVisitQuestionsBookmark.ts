@@ -3,20 +3,29 @@ import { conversationExecutionNative } from './conversationExecutionNative';
 import type { ConversationSessions } from './conversationSessions';
 import { displayedVisitQuestionsBookmarkTarget } from './visitQuestionsBookmarkTarget';
 
+/** Proof that the device stayed unlocked during one step of a save. */
+export type VisitQuestionsProtection = Readonly<{
+  /** False after a lock that came since this step began. */
+  intact: () => boolean;
+  /** Asks the device itself. Only a clear yes counts. */
+  confirm: () => Promise<boolean>;
+}>;
+
 export type BoundVisitQuestionsBookmark = Readonly<{
   artifactId: string;
   displayed: string;
   lease: Readonly<{ id: string; version: number }>;
   current: () => boolean;
-  confirmProtected: () => Promise<boolean>;
+  protection: () => VisitQuestionsProtection;
   captureLinkAdmission: () => Promise<
     | import('../storage/visitQuestionsLinkBookmark').CapturedVisitQuestionsLinkAdmission
     | undefined
   >;
 }>;
 
-/** Capture a pre-send device-only Visit link admission and bind native
- * protected-data retirement so lock or backgrounding cancels pending saves. */
+/** Capture a pre-send device-only Visit link admission. A lock ends only the
+ * step of the save that it interrupts, never a save that waits: each step
+ * proves the protected data and the foreground again. */
 export function prepareSemanticVisitQuestionsBookmark(
   store: ConversationSessions,
   sessionId: number,
@@ -62,51 +71,44 @@ export function prepareSemanticVisitQuestionsBookmark(
       };
       if (!stillVisible()) return;
       const native = conversationExecutionNative();
-      const generationCheck = bindLocalProtectedDataGeneration();
-      let protectionLost = false;
-      let stopNative: (() => void) | undefined;
-      const retire = () => {
-        protectionLost = true;
-        stopNative?.();
-        stopNative = undefined;
-      };
-      stopNative = native?.subscribe(event => {
-        if (
-          (event.kind === 'protectedData' && !event.available) ||
-          event.kind === 'phase'
-        )
-          retire();
+      let disposed = false;
+      let locks = 0;
+      const stopNative = native?.subscribe(event => {
+        if (event.kind === 'protectedData' && !event.available) locks += 1;
       });
+      const current = () => !signal.aborted && !disposed && stillVisible();
       const bookmark: BoundVisitQuestionsBookmark = {
         ...visit,
         lease,
-        current: () => !signal.aborted && !protectionLost && stillVisible(),
+        current,
         captureLinkAdmission: () => admissionPromise,
-        confirmProtected: async () => {
-          if (
-            protectionLost ||
-            signal.aborted ||
-            !stillVisible() ||
-            native?.bridgeAvailable !== true
-          )
-            return false;
-          try {
-            if ((await native.protectedDataAvailable()) !== true) {
-              retire();
-              return false;
-            }
-            if (generationCheck && !(await generationCheck())) {
-              retire();
-              return false;
-            }
-          } catch {
-            retire();
-            return false;
-          }
-          return !protectionLost && !signal.aborted && stillVisible();
+        protection() {
+          const started = locks;
+          const intact = () => current() && locks === started;
+          // The native generation changes with every lock, so it is bound per step.
+          const generationCheck = bindLocalProtectedDataGeneration();
+          return {
+            intact,
+            async confirm() {
+              if (!intact() || native?.bridgeAvailable !== true) return false;
+              try {
+                return (
+                  (await native.protectedDataAvailable()) === true &&
+                  (!generationCheck || (await generationCheck())) &&
+                  intact()
+                );
+              } catch {
+                return false;
+              }
+            },
+          };
         },
       };
-      return { bookmark, dispose: retire };
+      const dispose = () => {
+        disposed = true;
+        stopNative?.();
+      };
+      return { bookmark, dispose };
     },
   };
 }

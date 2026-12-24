@@ -92,7 +92,7 @@ test('adding a declaration adds its row and Live policy entry', () => {
     syntheticWrite: {
       id: 'synthetic-write',
       kind: 'action',
-      requires: ['finalized-user-request'],
+      requires: ['on-device-model'],
       group: 'save',
     },
   });
@@ -153,9 +153,9 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
     ...conversationToolDeclarations,
     recordingTranscript: {
       ...recordingTranscript,
-      requires: ['prior-user-statement'],
+      requires: ['on-device-model'],
     },
-    statedMemory: { ...statedMemory, kind: 'read', requires: [] },
+    statedMemory: { ...statedMemory, kind: 'read' },
   };
   const changed = project(declarations);
   const row = (id: string) => changed.rows.find(item => item.id === id);
@@ -165,17 +165,15 @@ test('changing kind or preconditions changes the row, counts and Live lists', ()
     kind: 'read',
     live: 'available',
   });
-  expect(changed.registered).toContain(statedMemory.id);
-  expect(base.registered).not.toContain(statedMemory.id);
   expect(changed.registered).not.toContain(recordingTranscript.id);
   expect(base.registered).toContain(recordingTranscript.id);
   expect(
     liveToolPolicyFrom(declarations).policy[recordingTranscript.id],
   ).toEqual({
     kind: 'read',
-    live: 'prior-user-statement',
+    live: 'on-device-model',
   });
-  expect(changed.catalog.livePending).toBe(base.catalog.livePending);
+  expect(changed.catalog.livePending).toBe(base.catalog.livePending + 1);
 });
 
 test('a declaration without a Settings group does not compile', () => {

@@ -87,6 +87,8 @@ export function createRepo(t) {
   git('init', '-q');
   git('config', 'user.email', 'ci@example.com');
   git('config', 'user.name', 'CI');
+  // Background maintenance after a commit would race with removing the directory.
+  git('config', 'maintenance.auto', 'false');
   const pbx =
     'isa = XCLocalSwiftPackageReference;\nrelativePath = "../../../packages/provider-openai";\n' +
     'inputPaths = (\n\t"$(SRCROOT)/../../../scripts/phase/run.sh",\n);\n';

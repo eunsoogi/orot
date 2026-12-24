@@ -1,29 +1,12 @@
 import type { RagConversationObserver } from '../../ragConversation/service';
-import { isRemoteAnswerMemoryProvider } from '../../agent/execution/appDataModelAllowlist';
 import type { SelectedAiResolution } from './provider';
 
 type Owner = NonNullable<RagConversationObserver['templateProposalOwner']>;
 
-/** The existing native plan owner proves the exact account, model, foreground,
- * protected store, and retained request without a provider or catalog call. */
-export function conversationAnswerMemoryProviderOwner(
-  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
-  observer?: RagConversationObserver,
-): Owner | undefined {
-  if (
-    !selected.remoteProcessing ||
-    !isRemoteAnswerMemoryProvider(selected.provider.id) ||
-    observer?.protectedLocalInput ||
-    observer?.expectedVoiceSelection
-  )
-    return;
-  return conversationSaveOwner(selected, observer);
-}
-
 /** The app's proof that the selected account, model, foreground, protected
  * store and retained request are still current. Any selected model that can
- * call tools may ask to save a stored answer or result, wherever it runs; the
- * exact original, the confirmation and the storage checks decide. */
+ * call tools may propose a save, wherever it runs; the exact-text,
+ * confirmation and storage checks decide. */
 export function conversationSaveOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
@@ -47,7 +30,11 @@ export function conversationSaveOwner(
   return proof;
 }
 
-/** Once local confirmation starts, a device/owner transition cannot revive it. */
+/** Owners with a question on screen. Leaving or locking the app changes nothing
+ * about that question, and `recheck` proves the owner again after the answer. */
+const asking = new WeakSet<Owner>();
+
+/** Once a save starts, a device/owner transition cannot revive it. */
 export function observeAnswerMemoryProviderOwner(
   owner: Owner,
   signal: AbortSignal,
@@ -60,7 +47,9 @@ export function observeAnswerMemoryProviderOwner(
     unwatch = undefined;
     signal.removeEventListener('abort', dispose);
   };
-  unwatch = owner.watch(dispose);
+  unwatch = owner.watch(reason => {
+    if (reason !== 'app-left' || !asking.has(owner)) dispose();
+  });
   if (current && !signal.aborted)
     signal.addEventListener('abort', dispose, { once: true });
   else dispose();
@@ -73,5 +62,13 @@ export function observeAnswerMemoryProviderOwner(
       return false;
     }
   }
-  return { isCurrent, recheck, dispose };
+  async function ask(question: () => Promise<boolean>) {
+    asking.add(owner);
+    try {
+      return await question();
+    } finally {
+      asking.delete(owner);
+    }
+  }
+  return { isCurrent, recheck, ask, dispose };
 }

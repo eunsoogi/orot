@@ -188,7 +188,6 @@ export function MealCard({
         styles.card,
         pressed && styles.pressed,
         selection && !selection.selectable && styles.unselectable,
-        selection?.limited && styles.limited,
       ]}
       testID={`diet-meal-card-${meal.id}`}
     >
@@ -215,7 +214,7 @@ export function MealCard({
               <CheckboxIndicator
                 checked={selection.selected}
                 compact
-                disabled={!selection.selectable || selection.limited}
+                disabled={!selection.selectable}
                 testID="diet-meal-card-check"
               />
             </View>

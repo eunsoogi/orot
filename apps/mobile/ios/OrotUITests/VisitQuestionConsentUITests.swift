@@ -8,24 +8,38 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         continueAfterFailure = false
     }
 
-    /// This checks the native disclosure with a synthetic search response, not a real provider account.
+    /// Public search follows only the grant saved in model settings. Without it nothing is sent and no chat sheet asks again.
+    /// The settings owner, grant and search response are synthetic; no real provider account takes part.
     @MainActor
-    func testPublicSearchShowsConsentBeforeSyntheticSearch() {
+    func testPublicSearchSendsOnlyAfterTheSettingsGrant() {
         let app = XCUIApplication()
         defer { app.terminate() }
         app.launchArguments = ["-OROT_TEST_SCENARIO", "ai-feature-visit-questions", "-OROT_PUBLIC_SEARCH_CONSENT_PROBE", "synthetic"]
         app.launch()
-        let start = UITestConditions.element(app, "public-search-probe-start")
-        XCTAssertTrue(start.waitForAppearance(), app.debugDescription)
-        XCTAssertTrue(start.isHittable)
-        start.tap()
-        let sheet = UITestConditions.element(app, "inference-disclosure-sheet")
-        XCTAssertTrue(sheet.waitForAppearance(), app.debugDescription)
-        let allow = UITestConditions.element(app, "inference-disclosure-allow")
-        XCTAssertTrue(allow.exists)
-        XCTAssertTrue(allow.isHittable)
-        allow.tap()
-        UITestConditions.value(UITestConditions.element(app, "public-search-probe-status"), equals: "success")
+        let status = node(app, "public-search-probe-status")
+        let sheet = node(app, "inference-disclosure-sheet")
+        XCTAssertTrue(node(app, "public-search-probe-start").waitForAppearance(), app.debugDescription)
+        UITestConditions.value(status, equals: "idle · provider sends: 0")
+        tapProbe(app, "public-search-probe-start", expecting: "consent_required · provider sends: 0")
+        XCTAssertFalse(sheet.exists, app.debugDescription)
+        tapProbe(app, "public-search-probe-grant", expecting: "granted · provider sends: 0")
+        tapProbe(app, "public-search-probe-start", expecting: "success · provider sends: 1")
+        XCTAssertFalse(sheet.exists, app.debugDescription)
+    }
+
+    /// Every changed status is final for its action, so an unexpected result ends the wait too.
+    @MainActor
+    private func tapProbe(_ app: XCUIApplication, _ id: String, expecting expected: String) {
+        let button = node(app, id)
+        let status = node(app, "public-search-probe-status")
+        let previous = status.label
+        XCTAssertTrue(button.exists && button.isHittable, app.debugDescription)
+        button.tap()
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            status.exists && status.label != previous
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed)
+        XCTAssertEqual(status.label, expected)
     }
 
     @MainActor
@@ -83,8 +97,8 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
             app.launchArguments += ["-OROT_TEST_VISIT_QUESTION_INPUT_OBSERVATION", observation.run.uuidString]
         }
         app.launch()
-        XCTAssertTrue(UITestConditions.exists(node(app, "visit-persistence-ready")), app.debugDescription)
-        XCTAssertTrue(UITestConditions.exists(node(app, "next-visit-saved-empty")), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "visit-persistence-ready"), in: app), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "next-visit-saved-empty"), in: app), app.debugDescription)
         let generate = node(app, "next-visit-generate")
         _ = try XCTUnwrap(FormUITestConditions.reveal(generate, in: app, scrollID: "next-visit-questions-scroll"))
         XCTAssertTrue(generate.isHittable)
@@ -97,7 +111,7 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         _ = try XCTUnwrap(FormUITestConditions.reveal(save, in: app, scrollID: "next-visit-questions-scroll", avoiding: input))
         XCTAssertTrue(save.isHittable)
         save.tap()
-        XCTAssertTrue(UITestConditions.exists(node(app, "next-visit-saved-list")), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "next-visit-saved-list"), in: app), app.debugDescription)
         let snapshot = node(app, "visit-persistence-snapshot")
         let savedIDs = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let value = UITestConditions.text(snapshot)
@@ -109,10 +123,10 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         XCTAssertFalse(originalProcess.isEmpty)
         app.terminate()
         app.launch()
-        XCTAssertTrue(UITestConditions.exists(node(app, "visit-persistence-ready")), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "visit-persistence-ready"), in: app), app.debugDescription)
         XCTAssertNotEqual(UITestConditions.text(node(app, "visit-persistence-process")), originalProcess)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "next-visit-saved-list"), in: app), app.debugDescription)
         UITestConditions.value(node(app, "visit-persistence-snapshot"), equals: originalIDs)
-        XCTAssertTrue(UITestConditions.exists(node(app, "next-visit-saved-list")), app.debugDescription)
         // Fabric exposes the same rendered text as nested accessibility elements.
         let saved = app.staticTexts.matching(identifier: "합성 질문을 진료에서 확인할까요?").firstMatch
         _ = FormUITestConditions.reveal(saved, in: app, scrollID: "next-visit-questions-scroll", requireHittable: false)
@@ -127,12 +141,13 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         _ = try XCTUnwrap(FormUITestConditions.reveal(resave, in: app, scrollID: "next-visit-questions-scroll", avoiding: restoredInput))
         XCTAssertTrue(resave.isHittable)
         resave.tap()
-        XCTAssertTrue(UITestConditions.exists(node(app, "next-visit-saved-list")), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "next-visit-saved-list"), in: app), app.debugDescription)
         let editedProcess = UITestConditions.text(node(app, "visit-persistence-process"))
         app.terminate()
         app.launch()
-        XCTAssertTrue(UITestConditions.exists(node(app, "visit-persistence-ready")), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "visit-persistence-ready"), in: app), app.debugDescription)
         XCTAssertNotEqual(UITestConditions.text(node(app, "visit-persistence-process")), editedProcess)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "next-visit-saved-list"), in: app), app.debugDescription)
         UITestConditions.value(node(app, "visit-persistence-snapshot"), equals: originalIDs)
         let edited = app.staticTexts.matching(identifier: "수정한 합성 질문을 확인할까요?").firstMatch
         _ = FormUITestConditions.reveal(edited, in: app, scrollID: "next-visit-questions-scroll", requireHittable: false)
@@ -140,11 +155,11 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         let changeVisit = node(app, "visit-persistence-switch")
         XCTAssertTrue(changeVisit.isHittable)
         changeVisit.tap()
-        XCTAssertTrue(UITestConditions.exists(node(app, "next-visit-saved-empty")), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "next-visit-saved-empty"), in: app), app.debugDescription)
         XCTAssertFalse(edited.exists)
         XCTAssertTrue(changeVisit.isHittable)
         changeVisit.tap()
-        XCTAssertTrue(UITestConditions.exists(node(app, "next-visit-saved-list")), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "next-visit-saved-list"), in: app), app.debugDescription)
         _ = FormUITestConditions.reveal(edited, in: app, scrollID: "next-visit-questions-scroll", requireHittable: false)
         XCTAssertTrue(edited.exists, app.debugDescription)
     }
@@ -213,7 +228,7 @@ final class VisitQuestionConsentUITests: OrotFailFastTestCase {
         request.recognitionLanguages = ["ko-KR"]
         try VNImageRequestHandler(cgImage: crop).perform([request])
         let rendered = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-        // Vision reads the small centered separator as a bullet; retain every Korean word and normalize only that observed glyph.
-        XCTAssertEqual(rendered.replacingOccurrences(of: " • ", with: " · "), "중요 질문 · 우선순위 변경")
+        // The card paints the priority and its action as one phrase, so nothing is normalized before comparing.
+        XCTAssertEqual(rendered, "중요 질문 우선순위 변경")
     }
 }

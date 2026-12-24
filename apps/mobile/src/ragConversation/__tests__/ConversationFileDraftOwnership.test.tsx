@@ -1,10 +1,7 @@
-import '../testSupport/mockSelectedFileAuthorization';
-import '../testSupport/mockConversationFilePicker';
+import '../testSupport/mockLocalConversationFileAttachment';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import {
-  syntheticFileSelection,
-  syntheticFileTransport,
-} from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
+import { syntheticFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
+import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import {
   notifyLocalDataCleared,
   subscribeLocalDataClear,
@@ -12,6 +9,10 @@ import {
 import * as fileNative from '../conversationFileNativeModule';
 import { conversationSelectedFilePorts as ports } from '../conversationSelectedFileAuthorization';
 import * as dispatch from '../dispatchConversationFileSend';
+import {
+  syntheticFileGrant,
+  syntheticFileRead,
+} from '../testSupport/approveSyntheticFile';
 import { renderOwnedFileComposer } from '../testSupport/ownedFileComposer';
 
 // Synthetic draft only: surrounding and inner whitespace, tabs, line breaks.
@@ -74,27 +75,29 @@ test.each(MODES)(
   async mode => {
     jest.clearAllMocks();
     const late = mode.startsWith('late');
-    const transport = syntheticFileTransport();
-    const selected = syntheticFileSelection(transport);
+    jest
+      .mocked(bindLocalProtectedDataGeneration)
+      .mockReturnValue(async current => current?.() ?? true);
+    const answered = {
+      status: 'answer',
+      answer: 'Synthetic file reply.',
+      citations: [],
+    } as const;
+    ordinarySend.mockReset().mockResolvedValue(answered);
     jest.mocked(ports.authorization).mockResolvedValue({
-      selected,
-      current: () => true,
-      subscribe: () => () => {},
-    } as never);
-    jest.mocked(ports.grant).mockResolvedValue({
+      selected: syntheticFileSelection(),
       current: () => true,
       subscribe: () => () => {},
     });
-    jest.mocked(ports.confirm).mockResolvedValue(true);
+    jest.mocked(ports.grant).mockResolvedValue(syntheticFileGrant);
     let release = () => {};
     const gate = new Promise<void>(resolve => (release = resolve));
     if (late) {
-      const normal = transport.getMockImplementation()!;
-      transport.mockImplementationOnce(async request => {
+      ordinarySend.mockImplementationOnce(async () => {
         await gate;
         if (mode === 'lateEraseFailure')
           throw Error('Synthetic response failure');
-        return normal(request);
+        return answered;
       });
     }
     jest
@@ -102,12 +105,7 @@ test.each(MODES)(
       .mockImplementation(async () => {
         if (!late) await gate;
         if (mode === 'readEraseFailure') throw Error('Synthetic read failure');
-        return {
-          mediaType: 'text/plain',
-          byteCount: 11,
-          utf8Text: 'hello world',
-          base64: 'aGVsbG8gd29ybGQ=',
-        };
+        return syntheticFileRead;
       });
     const { store, id, view, draftOf } = await renderOwnedFileComposer(
       RAW,
@@ -149,7 +147,7 @@ test.each(MODES)(
         await removeFile();
       } else if (mode.includes('Erase') && mode !== 'readEraseAfterStop') {
         // Both states look empty, but only the first clear belongs to send.
-        expect(transport).toHaveBeenCalledTimes(late ? 1 : 0);
+        expect(ordinarySend).toHaveBeenCalledTimes(late ? 1 : 0);
         await type('방금 쓴 새 글');
         expect(draftOf()).toBe('방금 쓴 새 글');
         await type('');
@@ -210,11 +208,18 @@ test.each(MODES)(
         await spy.mock.results[0].value;
       });
       const success = mode === 'readEraseSuccess';
-      expect(transport).toHaveBeenCalledTimes(late || success ? 1 : 0);
+      const plainRetry = mode.startsWith('readRetry');
+      expect(ordinarySend).toHaveBeenCalledTimes(
+        late || success || plainRetry ? 1 : 0,
+      );
       if (mode.includes('Erase')) {
-        const { status } = await spy.mock.results[0].value;
-        if (mode.endsWith('Failure')) expect(status).toBe('unavailable');
-        else expect(status).toBe(success ? 'answer' : 'cancelled');
+        const result = await spy.mock.results[0].value;
+        // A downstream response failure follows a successful verified read.
+        if (mode === 'lateEraseFailure')
+          expect(result).toEqual({ status: 'failure', kind: 'unavailable' });
+        else if (mode === 'readEraseFailure')
+          expect(result).toEqual({ status: 'unavailable' });
+        else expect(result.status).toBe(success ? 'answer' : 'cancelled');
       }
       if (other !== undefined) expect(draftOf(other)).toBe(Q);
       if (mode === 'readClear')

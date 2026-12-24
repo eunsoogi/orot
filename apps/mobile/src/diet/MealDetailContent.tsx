@@ -73,6 +73,7 @@ export function MealDetailContent({
   return (
     <>
       <MealDetailNoticeSlot
+        adding={add.busy}
         detailNotice={detail.error}
         exportNotice={exporter.notice}
         onOpenMeal={onOpenOtherMeal}
@@ -100,9 +101,7 @@ export function MealDetailContent({
               disabled={busy}
               files={files}
               currentOwner={() => actions.ownership?.isCurrent() !== false}
-              onAdd={remaining =>
-                add.addPhotos(remaining).catch(() => undefined)
-              }
+              onAdd={() => add.addPhotos().catch(() => undefined)}
               onRemove={(id, current) =>
                 onRemovePhoto(id, current).catch(() => undefined)
               }

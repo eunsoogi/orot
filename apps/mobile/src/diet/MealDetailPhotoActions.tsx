@@ -8,14 +8,12 @@ import { appSpacing } from '../layout/appSpacing';
 export function MealDetailPhotoActions({
   adding,
   disabled,
-  canAdd,
   canRemove,
   onAdd,
   onRemove,
 }: {
   adding: boolean;
   disabled: boolean;
-  canAdd: boolean;
   canRemove: boolean;
   onAdd(): void;
   onRemove(): void;
@@ -25,7 +23,7 @@ export function MealDetailPhotoActions({
       <PhotoAction
         label={t('diet.detail.addPhoto')}
         busy={adding}
-        disabled={adding || disabled || !canAdd}
+        disabled={adding || disabled}
         onPress={onAdd}
         testID="diet-meal-add-photo"
         symbol="plus"

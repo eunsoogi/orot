@@ -6,15 +6,25 @@ import { photoSelection } from '../../providers/apiKey/testSupport/apiKeyPhotoSe
 import { openSavedWebSettingsFixture } from '../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import { verifiedAnthropicSettingsCatalog } from '../../providers/selection/testSupport/verifiedAnthropicSettingsCatalog';
 import { isExactSelectedFilePermission } from '../../agent/execution/selectedFileConsentScope';
+import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
 import { AttachmentChooserEnabled } from '../ConversationAttachmentChooser';
 import { ConversationRecordingComposer } from '../ConversationRecordingComposer';
 import * as fileNative from '../conversationFileNativeModule';
 import { conversationSelectedFilePorts } from '../conversationSelectedFileAuthorization';
+import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { createConversationSessions } from '../conversationSessions';
+import { syntheticFileRead } from '../testSupport/approveSyntheticFile';
+
+jest.mock('../../encounterReview/localEncounterProtection', () => ({
+  bindLocalProtectedDataGeneration: jest.fn(),
+}));
 
 function renderComposer(
   store: ReturnType<typeof createConversationSessions>,
   modelRevision = 1,
+  send: ConversationScreenProps['onSend'] = async () => ({
+    status: 'unavailable',
+  }),
 ) {
   const id = store.getSnapshot().activeId;
   const session = store.getSnapshot().sessions.find(item => item.id === id)!;
@@ -27,7 +37,7 @@ function renderComposer(
         routeKey="overview"
         session={session}
         store={store}
-        send={jest.fn(async () => ({ status: 'unavailable' as const }))}
+        send={send}
         onChangeText={value => store.setDraft(id, value)}
         compact={false}
         preflightError=""
@@ -82,124 +92,117 @@ async function provisionFileGrant(
   }
 }
 
-test('requires Settings selected-file consent, confirms per send, consumes utf8Text once, and commits answer', async () => {
+test('one Settings consent lets later files go without another question', async () => {
   jest.clearAllMocks();
-  const { selected, descriptor, http } = photoSelection('anthropic-api', {
-    status: 200,
-    json: {
-      type: 'message',
-      role: 'assistant',
-      content: [{ type: 'text', text: 'Verified TXT answer.' }],
-      stop_reason: 'end_turn',
-    },
-  });
-  const fixture = openSavedWebSettingsFixture(selected);
-  const authorization = jest.spyOn(
-    conversationSelectedFilePorts,
-    'authorization',
+  jest
+    .mocked(bindLocalProtectedDataGeneration)
+    .mockReturnValue(async current => current?.() ?? true);
+  const { selected, descriptor, http } = photoSelection(
+    'anthropic-api',
+    'offline',
   );
-  const confirm = jest.spyOn(conversationSelectedFilePorts, 'confirm');
-  jest.mocked(fileNative.pickConversationFile).mockResolvedValueOnce({
+  const fixture = openSavedWebSettingsFixture(selected);
+  const authorization = jest
+    .spyOn(conversationSelectedFilePorts, 'authorization')
+    .mockResolvedValue({
+      selected,
+      current: () => true,
+      subscribe: () => () => {},
+    });
+  jest.mocked(fileNative.pickConversationFile).mockResolvedValue({
     id: 'receipt-txt',
     mediaType: 'text/plain',
     byteCount: 11,
   });
-  authorization.mockResolvedValue({
-    selected,
-    current: () => true,
-    subscribe: () => () => {},
-  });
+  const consume = jest
+    .mocked(fileNative.consumeVerifiedConversationFile)
+    .mockResolvedValue(syntheticFileRead);
+  const send = jest.fn<
+    ReturnType<ConversationScreenProps['onSend']>,
+    Parameters<ConversationScreenProps['onSend']>
+  >(async () => ({
+    status: 'answer',
+    answer: 'Verified TXT answer.',
+    citations: [],
+  }));
 
   const store = createConversationSessions();
   const id = store.getSnapshot().activeId;
+  const draft = () =>
+    store.getSnapshot().sessions.find(item => item.id === id)?.draft;
   store.setDraft(id, 'Summarize this note.');
   const composer = (settings?: ReactElement) => (
     <>
-      {renderComposer(store, 1)}
+      {renderComposer(store, 1, send)}
       {settings}
     </>
   );
   const view = await render(composer());
+  const pressSend = async () => {
+    await fireEvent.press(view.getByTestId('rag-conversation-send'));
+    await act(async () => {});
+  };
 
   try {
     await stageFile(view);
 
-    // 1. Missing durable Settings consent blocks send without consuming native file.
-    await fireEvent.press(view.getByTestId('rag-conversation-send'));
+    // Without the durable Settings consent nothing is read or sent.
+    await pressSend();
     expect(
       await view.findByText(
         '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 통합 동의하세요. 또는 첨부 파일을 제거해 주세요.',
       ),
     ).toBeTruthy();
-    expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();
-    expect(confirm).not.toHaveBeenCalled();
-    expect(http.requests).toHaveLength(0);
+    expect(consume).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(draft()).toBe('Summarize this note.');
 
     await provisionFileGrant(fixture, descriptor, view, composer);
-    // Settings consent does not authorize an individual send.
-    confirm.mockResolvedValueOnce(false);
-    await fireEvent.press(view.getByTestId('rag-conversation-send'));
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(http.requests).toHaveLength(0);
-    expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();
-    expect(view.getByTestId('conversation-file-selection')).toBeTruthy();
-    expect(
-      store.getSnapshot().sessions.find(item => item.id === id)?.draft,
-    ).toBe('Summarize this note.');
 
-    // A refusal must not overwrite a newer question owned by the same editor.
-    confirm.mockImplementationOnce(async () => {
-      store.setDraft(id, 'Newer question');
-      return false;
-    });
-    await fireEvent.press(view.getByTestId('rag-conversation-send'));
-    expect(
-      store.getSnapshot().sessions.find(item => item.id === id)?.draft,
-    ).toBe('Newer question');
-    expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();
-
-    expect(http.requests).toHaveLength(0);
-
-    // 3. User approves -> consumes verified UTF-8 text and sends non-empty Anthropic document.
-    confirm.mockResolvedValueOnce(true);
-    jest
-      .mocked(fileNative.consumeVerifiedConversationFile)
-      .mockResolvedValueOnce({
-        mediaType: 'text/plain',
-        base64: 'SGVsbG8gd29ybGQ=',
-        byteCount: 11,
-        utf8Text: 'Hello world',
-      });
-    await fireEvent.press(view.getByTestId('rag-conversation-send'));
-    await act(async () => {});
-
-    expect(fileNative.consumeVerifiedConversationFile).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledTimes(3);
-    expect(http.requests).toHaveLength(1);
-    const content = JSON.parse(http.requests[0]!.body!).messages[0].content;
-    expect(content[1].text).toBe('Newer question');
-    expect(content[0]).toEqual({
-      type: 'document',
-      source: {
-        type: 'text',
-        media_type: 'text/plain',
-        data: 'Hello world',
-      },
+    // The same send button now delivers it, with no question in between.
+    await pressSend();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(consume).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(1);
+    const [question, previous, , observer] = send.mock.calls[0]!;
+    expect(question).toBe('Summarize this note.');
+    expect(previous).toEqual([]);
+    expect(observer?.selectedLocalFile).toMatchObject({
+      sourceId: 'receipt-txt',
+      original: syntheticFileRead.original,
     });
     expect(view.queryByTestId('conversation-file-selection')).toBeNull();
-    await waitFor(() => {
-      const messages =
-        store.getSnapshot().sessions.find(item => item.id === id)?.messages ??
-        [];
-      expect(messages.some(m => m.content === 'Verified TXT answer.')).toBe(
-        true,
-      );
+
+    await view.rerender(composer());
+    await stageFile(view);
+    await act(async () => store.setDraft(id, 'And this one?'));
+    await view.rerender(composer());
+    send.mockResolvedValueOnce({
+      status: 'failure',
+      kind: 'validation_failed',
     });
+    await pressSend();
+    // The read succeeded; the user needs the ordinary answer recovery, not
+    // a misleading message claiming that the selected file was inaccessible.
+    expect(
+      await view.findByText(
+        '답변을 확인하지 못해 표시하지 않았어요. 질문을 바꾸거나 다시 시도해 주세요.',
+      ),
+    ).toBeTruthy();
+    expect(
+      view.queryByText(
+        '선택한 파일에 접근할 수 없어요. 이 기기에 저장된 파일을 다시 선택해 주세요.',
+      ),
+    ).toBeNull();
+    expect(consume).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
+    // Neither the first file's question nor its answer became history.
+    expect(send.mock.calls[1]!.slice(0, 2)).toEqual(['And this one?', []]);
+    expect(http.requests).toHaveLength(0);
   } finally {
     await view.unmount();
     store.dispose();
     authorization.mockRestore();
-    confirm.mockRestore();
     fixture.sql.close();
   }
 });

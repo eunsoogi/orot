@@ -139,7 +139,8 @@ export function sourceDeletionDependencyPredicate(
   return `(${dependencies.join(' OR ')})`;
 }
 
-/** Returns every identity the SQL source cascade removes so memory can fence the same references. */
+/** Returns every identity the SQL source cascade fences so memory can fence the same references.
+ * A kept Visit Questions list and its answers are among them, although their rows stay. */
 export async function listSourceDeletionReferences(
   executor: SqlExecutor,
   sourceRecordId: string,
@@ -148,7 +149,7 @@ export async function listSourceDeletionReferences(
   return [...new Set(references.map((reference) => reference.id))].sort();
 }
 
-/** Capture kind with each identity before the source cascade removes its rows. */
+/** Capture kind with each identity before the source cascade runs. */
 export async function listTypedSourceDeletionReferences(
   executor: SqlExecutor,
   sourceRecordId: string,

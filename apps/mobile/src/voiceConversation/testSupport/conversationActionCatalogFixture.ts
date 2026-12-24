@@ -42,6 +42,7 @@ function conversationActions() {
     saveConversationHistory: noIO,
     recoverConversationHistoryResult: noIO,
     openConversationArtifactStorage: noIO,
+    confirmAuthoredMemoryTerminal: noIO,
   } as never;
   const bookmark = (extra: Partial<RagConversationObserver>) =>
     conversationHealthSummaryBookmarkAction({ ...observer, ...extra }, 'run')
@@ -73,8 +74,12 @@ function conversationActions() {
       } as never,
       runId: 'run',
     })?.action,
-    ...conversationAuthoredMemoryAction({ data, observer, question: prior })
-      .actions,
+    ...conversationAuthoredMemoryAction({
+      data,
+      observer,
+      question: prior,
+      terminal: { owner: observer.templateProposalOwner!, runId: 'run' },
+    }).actions,
     ...conversationAnswerMemoryAction({
       data,
       observer,

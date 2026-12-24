@@ -1,3 +1,4 @@
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import { conversationVisitQuestionsBookmarkAction } from './conversationVisitQuestionsBookmarkAction';
 import { conversationPriorAuthoredMemoryAction } from './conversationPriorAuthoredMemoryAction';
@@ -69,8 +70,8 @@ export function conversationMutationExecution(input: {
     );
   let offer = decide();
   const ordinaryMemorySidecar =
-    offer.offers(ids.ordinaryMemory) && runId && lanes.ordinaryModelOwner
-      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.ordinaryModelOwner)
+    offer.offers(ids.ordinaryMemory) && runId && lanes.owner
+      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.owner)
       : undefined;
   // Installing the owner watch can fail after the readiness check. Do
   // not retry the binding or drop the action outside the common decision.
@@ -165,13 +166,14 @@ export function conversationMutationExecution(input: {
   // Say so before the model can claim a save that has no stored original.
   const missingTarget =
     !photo &&
-    observer?.inputOrigin === 'composer' &&
-    !observer.selectedRecordingTranscript &&
+    isUsersOwnRequest(observer) &&
+    !observer?.selectedRecordingTranscript &&
     missingGeneratedSave(question, execution.actions)
       ? {
           status: 'answer' as const,
           citations: [],
           answer: t('savedMemory.missingGeneratedTarget'),
+          missingSaveTarget: true as const,
         }
       : undefined;
   if (missingTarget) disposeAnswerMemory();
@@ -204,10 +206,9 @@ export function conversationMutationExecution(input: {
         reportCommitted: Boolean(
           reportBookmark?.committed() || visitBookmark?.committed(),
         ),
+        reportRefused: visitBookmark?.refused(),
       });
       if (receipt !== 'not_attempted') return receipt;
-      // The reserved no-transfer route never proves a local mutation.
-      if (observer?.protectedLocalInput) return 'authored-not-saved';
       return observer?.memoryCommand ? 'command-not-saved' : receipt;
     },
   };

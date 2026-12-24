@@ -17,6 +17,7 @@ import {
   type BoundVisitQuestionsBookmark,
 } from './semanticVisitQuestionsBookmark';
 export type { BoundVisitQuestionsBookmark };
+import { isUsersOwnRequest } from '../conversationTools/conversationToolContext';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSessions } from './conversationSessions';
 import {
@@ -36,7 +37,6 @@ export interface BoundReportBookmark {
   readonly current: () => boolean;
   readonly displayedReport?: import('../storage/dailyReportMemoryBookmark').DailyReportBookmarkTarget;
   readonly section?: ArchivedHealthSummarySection;
-  readonly confirmProtection?: () => Promise<boolean>;
 }
 export type BoundPossibilityBookmark = Readonly<{
   artifactId: string;
@@ -47,7 +47,7 @@ export type BoundPossibilityBookmark = Readonly<{
   requiresOriginalProof?: true;
 }>;
 /** Bind a single already-displayed, completed artifact before ordinary dispatch.
- * Protected summary sections receive a separate lease; the on-device model
+ * Protected summary sections receive a separate lease; the selected model
  * must resolve the current request before accessing that leased summary. */
 type Observer = NonNullable<Parameters<ConversationScreenProps['onSend']>[3]>;
 
@@ -88,6 +88,9 @@ export function captureGeneratedBookmarks(
     sessionId,
     current,
     allowOwnSend: true,
+    // Every save proves the foreground again before it writes, so an app switch
+    // alone does not retire the target. Everything else still does.
+    parkDisplay: () => true,
     onLost: () => stopProtection?.(),
   });
   const preparedVisit = visit
@@ -189,7 +192,7 @@ export function captureGeneratedBookmarks(
   };
 }
 
-/** The composer and finalized Live turns share the displayed original's lease. */
+/** The composer, spoken and finalized Live turns share the displayed original's lease. */
 export function semanticReportBookmarkSender(
   store: ConversationSessions,
   sessionId: number,
@@ -209,7 +212,7 @@ export function semanticReportBookmarkSender(
       question,
       history,
       signal,
-      observer?.inputOrigin === 'composer'
+      observer && isUsersOwnRequest(observer)
         ? captured.bind(observer, signal)
         : observer,
       context,

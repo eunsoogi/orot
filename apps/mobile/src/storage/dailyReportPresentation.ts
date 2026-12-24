@@ -19,14 +19,16 @@ export async function readDailyReportPresentation(
   try {
     let result: DailyReportLookup | undefined;
     await database.transaction(async tx => {
-      const chosen = await selectActiveReport(tx, key, true).catch(error => {
-        // A legacy store without the catalog can display but never delete.
-        if (
-          !String(error).includes(`no such table: ${summaryCatalogRevisions}`)
-        )
-          throw error;
-        return selectActiveReport(tx, key);
-      });
+      const chosen = await selectActiveReport(tx, key, true, true).catch(
+        error => {
+          // A legacy store without the catalog can display but never delete.
+          if (
+            !String(error).includes(`no such table: ${summaryCatalogRevisions}`)
+          )
+            throw error;
+          return selectActiveReport(tx, key, true);
+        },
+      );
       if (chosen.status !== 'candidate') {
         result = chosen;
         return;
