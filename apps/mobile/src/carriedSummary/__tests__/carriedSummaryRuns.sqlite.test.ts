@@ -55,6 +55,8 @@ describe.each(routeNames)('%s', route => {
   test('a Daily Summary made in chat counts as one report', () =>
     run(async f => {
       const { result } = await f.daily();
+      await settle();
+      expect(f.requests).toHaveLength(1);
       await f.turn('daily-turn', later(5), {
         question: '오늘 하루를 요약해 주세요',
         answer: '화면용 하루 요약 본문',
