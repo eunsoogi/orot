@@ -27,18 +27,23 @@ struct URLSessionResponsesWebSocket: ResponsesWebSocketConnection {
 
     init(accessToken: String) throws {
         guard !accessToken.isEmpty else { throw ChatGPTOAuthError.reauthorizationRequired }
-        var request = URLRequest(url: URL(string: "wss://api.openai.com/v1/responses")!)
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        request.timeoutInterval = 180
         let configuration = URLSessionConfiguration.ephemeral
+        AnswerTransportLimits.apply(to: configuration)
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
         configuration.httpShouldSetCookies = false
         upgrade = ResponsesWebSocketUpgradeDelegate()
         session = URLSession(configuration: configuration, delegate: upgrade, delegateQueue: nil)
-        task = session.webSocketTask(with: request)
+        task = session.webSocketTask(with: Self.request(accessToken: accessToken))
         task.maximumMessageSize = 1_048_576
         task.resume()
+    }
+
+    static func request(accessToken: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: "wss://api.openai.com/v1/responses")!)
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = AnswerTransportLimits.idle
+        return request
     }
 
     var observedClosed: Bool {

@@ -84,7 +84,6 @@ const outcomes = new Set<RagConversationFailureKind>([
   'provider_unavailable',
   'apple_model_not_ready',
   'provider_internal',
-  'provider_answer_stalled',
   'provider_context_limit',
   'provider_response_malformed',
   'required_evidence_tool_missing',
