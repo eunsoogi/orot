@@ -22,7 +22,6 @@ import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
 import { startConversationRetainedRequest as startRetainedRequest } from './conversationPhotoRequestStart';
-import type { ConversationExecutionAdapter } from './conversationExecutionLease';
 import type { createConversationRequestPreview as requestPreview } from './conversationRequestPreview';
 import { bindConversationPreview as bindPreview } from './conversationPreviewSetup';
 import {
@@ -41,7 +40,7 @@ export function createConversationSessionRequests(
   update: (id: number, change: Partial<ConversationSession>) => void,
   conversationScope: (id: number) => string,
   retention?: ConversationSessionOptions['retention'],
-  execution?: ConversationExecutionAdapter,
+  execution?: ConversationSessionOptions['execution'],
   photo?: Parameters<typeof startRetainedRequest>[0]['photo'],
   cold?: ConversationSessionOptions['coldResume'],
   memoryPort?: ConversationSessionOptions['ordinaryMemory'],
@@ -97,6 +96,7 @@ export function createConversationSessionRequests(
     clearSteering: steering.clear,
     reserveUserMessageId: () => ++messageId,
     discardOpenings: saveRecovery.discardOpenings,
+    awaitsSave: saveRecovery.awaitsSave,
     ...createConversationRequestDisposal(ownership),
     async send(
       id: number,

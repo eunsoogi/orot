@@ -1,7 +1,7 @@
 import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   notifyLocalSourceDeleted,
@@ -78,6 +78,54 @@ test.each(
       await app.close();
     }
   }),
+);
+
+test.each(
+  (['one failed write', 'writes that fail until the retry'] as const).flatMap(
+    failure => fileTurnModels.map(model => [failure, model] as const),
+  ),
+)(
+  'an unsaved answer keeps its file source when deleting the conversation fails too and the answer is then saved: %s, %s',
+  (failure, model) =>
+    withMigratedDatabase(async ({ database }) => {
+      const writes: jest.SpyInstance[] = [];
+      const fail = (spy: jest.SpyInstance) => {
+        const refuse = async () => {
+          throw new Error('Synthetic storage failure.');
+        };
+        if (failure === 'one failed write') spy.mockImplementationOnce(refuse);
+        else spy.mockImplementation(refuse);
+        writes.push(spy);
+      };
+      const app = await mountFileConversation(
+        model,
+        database,
+        ({ storage, options }) => {
+          fail(jest.spyOn(storage, 'append'));
+          fail(jest.spyOn(options.retention!, 'hide'));
+        },
+      );
+      try {
+        const retryTitle = '답변 저장 다시 시도';
+        expect(screen.getByText(retryTitle)).toBeTruthy();
+        await expect(app.openSource()).resolves.toEqual([fileTurnText]);
+        const { id } = app.session();
+        await act(async () => app.store.remove(id));
+        await app.settle();
+        expect(app.session().deletionError).not.toBe('');
+        expect(screen.queryByText(new RegExp(fileClaim))).toBeNull();
+        writes.forEach(spy => spy.mockRestore());
+
+        await fireEvent.press(screen.getByText(retryTitle));
+        await app.settle();
+        expect(app.session()).toMatchObject({ id, unsavedCount: 0 });
+        expect(screen.queryByText(retryTitle)).toBeNull();
+        expect(screen.getByText(new RegExp(fileClaim))).toBeTruthy();
+        await expect(app.openSource()).resolves.toEqual([fileTurnText]);
+      } finally {
+        await app.close();
+      }
+    }),
 );
 
 test('a conversation that is left and loaded again shows no file text', () =>

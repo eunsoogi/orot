@@ -11,6 +11,7 @@ import { DailyReportSourceSheetScopeProvider } from '../DailyReportSourceSheetSc
 import {
   fileQuestion,
   launchFileConversation,
+  type FileConversation,
 } from './savedFileConversationFixture';
 import { fileTurnText } from './selectedFileTurnFixture';
 import type { FileTurnModel } from './selectedFileTurnModels';
@@ -22,9 +23,12 @@ export const unavailableText = '이 파일의 본문은 여기에 표시할 수 
 export async function mountFileConversation(
   kind: FileTurnModel,
   database: SqlDatabase,
+  /** Runs before the question is asked, for a turn whose save must fail. */
+  prepare?: (app: FileConversation) => void,
 ) {
   const state = mockDirectPhotoAppState();
   const app = await launchFileConversation(kind, database);
+  prepare?.(app);
   app.store.dispose();
   const owner = Object.assign(() => true, {
     route: { isCurrent: () => true, subscribe: () => () => {} },
@@ -57,8 +61,11 @@ export async function mountFileConversation(
       await act(async () => {
         await new Promise(resolve => setTimeout(resolve, 5));
       });
-      const { busy, restoring, modelSelectionPending } = session();
-      if (turn > 2 && !busy && !restoring && !modelSelectionPending) return;
+      const { busy, restoring, retryingSave, modelSelectionPending } =
+        session();
+      const pending =
+        busy || restoring || retryingSave || modelSelectionPending;
+      if (turn > 2 && !pending) return;
     }
     throw new Error('The conversation did not settle.');
   };

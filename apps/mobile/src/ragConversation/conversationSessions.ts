@@ -61,7 +61,7 @@ export function createConversationSessions(
     stream = false,
   ) => {
     if (disposed) return;
-    snapshot = files.update(snapshot, id, change);
+    snapshot = files.update(snapshot, id, change, requests.awaitsSave);
     if (stream) listeners.emitStream();
     else listeners.emit();
   };

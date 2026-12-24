@@ -2,6 +2,7 @@ import {
   withMigratedDatabase,
   withReopenableDatabase,
 } from '../../../../test-support/withMigratedDatabase';
+import * as protection from '../../../encounterReview/localEncounterProtection';
 import { localFileCitationFor } from '../../../ragConversation/ephemeralLocalFileCitations';
 import {
   fileAnswer as answer,
@@ -160,6 +161,30 @@ test('Stop after the answer was saved keeps the saved turn on screen', () =>
       { role: 'assistant', content: answer },
     ]);
     expect(app.session()).toMatchObject({ busy: false, draft: '' });
+    app.store.dispose();
+  }));
+
+test('a saved answer stays on screen when protected data closes right after the save', () =>
+  withMigratedDatabase(async ({ database }) => {
+    const app = await launch('on-device', database);
+    let readable = true;
+    jest
+      .mocked(protection.bindLocalProtectedDataGeneration)
+      .mockReturnValue(async (current = () => true) => readable && current());
+    const append = app.storage.append;
+    jest
+      .spyOn(app.storage, 'append')
+      .mockImplementationOnce(async (...args) => {
+        await append(...args);
+        readable = false;
+      });
+    await app.ask('txt');
+    expect(readable).toBe(false);
+    expect(await storedRows(database)).toContain(claim);
+    expect(visible(app)).toEqual([
+      { role: 'user', content: question },
+      { role: 'assistant', content: answer },
+    ]);
     app.store.dispose();
   }));
 

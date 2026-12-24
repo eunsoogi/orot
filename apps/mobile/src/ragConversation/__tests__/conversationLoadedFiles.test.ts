@@ -51,19 +51,22 @@ function liveFile() {
   moveLocalFileCitation(outcome, { role: 'assistant', attachedFile });
   return attachedFile;
 }
-const answer = (attachedFile: ConversationAttachedFile) => ({
+const answer = (
+  attachedFile: ConversationAttachedFile,
+  toolMessageId = 'saved-turn',
+) => ({
   id: 2,
   role: 'assistant' as const,
   content: 'Synthetic answer.',
-  toolMessageId: 'saved-turn',
+  toolMessageId,
   attachedFile,
 });
-const savedRow = () => ({
+const savedRow = (id = 'saved-turn') => ({
   questionId: -1,
   answerId: -2,
   row: {
     kind: 'answer' as const,
-    id: 'saved-turn',
+    id,
     createdAt: '2035-01-01T00:00:00.000Z',
     question: 'Synthetic question?',
     answer: 'Synthetic answer.',
@@ -80,9 +83,22 @@ const read = {
   historyHasMore: false,
 } as const;
 
-/** One conversation with a live file answer, then its rows are cleared. */
-function cleared() {
+/** The files of one store, with the answers whose save can be retried. */
+function loadedFiles(unsaved: ReadonlySet<string> = new Set()) {
   const files = createConversationLoadedFiles();
+  return {
+    keep: files.keep,
+    update: (
+      snapshot: ConversationSnapshot,
+      id: number,
+      change: Partial<ConversationSession>,
+    ) => files.update(snapshot, id, change, (_id, turn) => unsaved.has(turn)),
+  };
+}
+
+/** One conversation with a live file answer, then its rows are cleared. */
+function cleared(unsaved?: ReadonlySet<string>) {
+  const files = loadedFiles(unsaved);
   const shown = {
     ...createEmptyConversation(1),
     messages: [answer(liveFile())],
@@ -163,4 +179,44 @@ test('a first page that is not the whole conversation keeps the text', () => {
     savedHistoryDisplay: [savedRow()],
   });
   expect(opensLocalFileText(fileOf(next))).toBe(true);
+});
+
+test('an answer whose save can still be retried keeps its text until then', () => {
+  const unsaved = new Set(['saved-turn']);
+  const { files, empty } = cleared(unsaved);
+  const missing = files.update(empty, 1, { ...read, savedHistoryDisplay: [] });
+  const saved = files.update(missing, 1, {
+    ...read,
+    savedHistoryDisplay: [savedRow()],
+  });
+  expect(opensLocalFileText(fileOf(saved))).toBe(true);
+
+  // Without a retry the next complete read drops it, as for a deleted row.
+  unsaved.clear();
+  const gone = files.update(empty, 1, { ...read, savedHistoryDisplay: [] });
+  const next = files.update(gone, 1, {
+    ...read,
+    savedHistoryDisplay: [savedRow()],
+  });
+  expect(opensLocalFileText(fileOf(next))).toBe(false);
+});
+
+test('every row that is read again gets back only its own file', () => {
+  const files = loadedFiles();
+  const [first, second] = [liveFile(), liveFile()];
+  const shown = withSessions(1, {
+    ...createEmptyConversation(1),
+    messages: [answer(first, 'first'), answer(second, 'second')],
+  });
+  files.keep(shown);
+  const next = files.update(files.update(shown, 1, { messages: [] }), 1, {
+    ...read,
+    savedHistoryDisplay: ['earlier', 'second', 'first'].map(id => savedRow(id)),
+  });
+  const restored = next.sessions[0]!.savedHistoryDisplay!.map(({ row }) =>
+    row.kind === 'answer' ? row.attachedFile! : undefined,
+  );
+  expect(opensLocalFileText(restored[0]!)).toBe(false);
+  expect(restored[1]).toBe(second);
+  expect(restored[2]).toBe(first);
 });

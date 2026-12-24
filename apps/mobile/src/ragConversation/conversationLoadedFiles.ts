@@ -7,19 +7,22 @@ import type {
 import { opensLocalFileText } from './ephemeralLocalFileCitations';
 
 type Files = Map<string, ConversationAttachedFile>;
+type AwaitsSave = (id: number, turnId: string) => boolean;
 
 /**
  * Keeps the source of a file answer open while the person stays in its
  * conversation, however often its rows are read again from storage. A row read
  * again is given back the metadata object that the file's text is bound to.
  * Only memory holds the text. It goes when the person leaves the conversation,
- * when its deletion can no longer be undone, or when its saved row is gone.
+ * when its deletion can no longer be undone, or when its saved row is gone. An
+ * answer whose save can still be retried has no row yet, so its text stays.
  */
 export function createConversationLoadedFiles() {
   const loaded = new Map<number, Files>();
   const bind = (
     session: ConversationSession,
     change?: Partial<ConversationSession>,
+    awaitsSave?: AwaitsSave,
   ) => {
     const files: Files = loaded.get(session.id) ?? new Map();
     const present = new Set<string>();
@@ -47,7 +50,8 @@ export function createConversationLoadedFiles() {
     });
     // A finished read of the whole conversation proves which rows are gone.
     if (change?.restoring === false && change.historyHasMore === false)
-      for (const id of files.keys()) if (!present.has(id)) files.delete(id);
+      for (const id of files.keys())
+        if (!present.has(id) && !awaitsSave?.(session.id, id)) files.delete(id);
     if (files.size) loaded.set(session.id, files);
     else loaded.delete(session.id);
     return replaced ? { ...session, messages, savedHistoryDisplay } : session;
@@ -55,13 +59,14 @@ export function createConversationLoadedFiles() {
   const keep = (
     snapshot: ConversationSnapshot,
     change?: Partial<ConversationSession>,
+    awaitsSave?: AwaitsSave,
   ): ConversationSnapshot => {
     const kept = new Set([snapshot.activeId]);
     for (let item = snapshot.deleted; item; item = item.previous ?? null)
       kept.add(item.session.id);
     for (const id of loaded.keys()) if (!kept.has(id)) loaded.delete(id);
     const active = snapshot.sessions.find(({ id }) => id === snapshot.activeId);
-    const bound = active && bind(active, change);
+    const bound = active && bind(active, change, awaitsSave);
     return bound === active
       ? snapshot
       : {
@@ -77,12 +82,13 @@ export function createConversationLoadedFiles() {
       snapshot: ConversationSnapshot,
       id: number,
       change: Partial<ConversationSession>,
+      awaitsSave: AwaitsSave,
     ) {
       const next = conversationSessionErrorState.update(snapshot, id, change);
       // A streamed reply changes no saved row.
       return id === snapshot.activeId &&
         (change.messages || change.savedHistoryDisplay)
-        ? keep(next, change)
+        ? keep(next, change, awaitsSave)
         : next;
     },
   };
