@@ -1,3 +1,4 @@
+import type { PublicWebSearch } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { runRagConversationTurn } from '../../../ragConversation/service';
@@ -13,9 +14,15 @@ import { localData, memoryRecord } from './featureServiceFixtures';
  * synthetic notes, and keeps its turn as the conversation does. */
 export async function runExternalPossibility(
   database: SqlDatabase,
-  { provider, modelId, remote }: ReportModel,
+  { provider: model, modelId, remote }: ReportModel,
   notes: number,
+  /** Allows public search. Without it only the selected model gets a request. */
+  search?: PublicWebSearch,
 ) {
+  // A copy would lose the methods of a provider class.
+  const provider = search
+    ? Object.assign(model, { searchPublicWeb: search })
+    : model;
   const artifacts = createConversationArtifactStorage(database);
   const turn = { id: 'external-possibility', sessionId: 'external-session' };
   const createdAt = '2026-11-17T00:00:00.000Z';
@@ -41,10 +48,9 @@ export async function runExternalPossibility(
   data.openConversationArtifactStorage = async () => artifacts;
   const send = createRagConversationService({
     selectedAi: async () => selectedTextProvider(provider, remote, modelId),
-    // Only the selected model may receive the request, no public search.
     consent: {
       authorize: async request =>
-        request.consentScope?.purpose === 'public_web_search'
+        !search && request.consentScope?.purpose === 'public_web_search'
           ? 'renewal_required'
           : 'authorized',
     },

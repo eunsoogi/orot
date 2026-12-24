@@ -14,7 +14,7 @@ final class SuspendedEncounterHTTP: @unchecked Sendable {
               request.httpMethod == "POST", request.httpBody != nil, request.httpBodyStream == nil
         else { throw ChatGPTResponsesError.invalidHTTPResponse }
         let config = URLSessionConfiguration.ephemeral
-        AnswerTimeLimit.remove(from: config)
+        AnswerTransportLimits.apply(to: config)
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.httpShouldSetCookies = false

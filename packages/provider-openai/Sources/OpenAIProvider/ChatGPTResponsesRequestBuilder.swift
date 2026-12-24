@@ -141,7 +141,7 @@ enum ChatGPTResponsesRequestBuilder {
 
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
-        request.timeoutInterval = AnswerTimeLimit.none
+        request.timeoutInterval = AnswerTransportLimits.idle
         request.httpBody = encoded
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

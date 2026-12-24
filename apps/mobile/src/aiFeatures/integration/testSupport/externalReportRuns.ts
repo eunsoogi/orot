@@ -1,4 +1,5 @@
 import { createDailyReportIdentity } from '@orot/domain';
+import type { PublicWebSearch } from '@orot/model-runtime';
 import { createRecordRepository } from '@orot/storage';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
@@ -8,6 +9,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportService } from '../dailyReportService';
+import { publicSearchNotice } from '../defaultPublicSearch';
 import {
   prepareReportDatabase,
   reportRequest,
@@ -117,6 +119,7 @@ export async function possibility(
   route: ReportRoute,
   size: Size,
   silent?: SilentPoint,
+  search?: PublicWebSearch,
 ) {
   const model = await createReportModel(
     route,
@@ -132,7 +135,10 @@ export async function possibility(
         value: {
           answerKind: 'grounded',
           answer: possibilityAnswer,
-          supportingEvidenceIds: [returnedEvidence(body)],
+          supportingEvidenceIds: [
+            returnedEvidence(body),
+            ...(search ? ['web-result-1'] : []),
+          ],
         },
       });
     },
@@ -143,6 +149,7 @@ export async function possibility(
       connection.database,
       model,
       size === 'dense' ? 40 : 1,
+      search,
     );
     connection.reopen();
     const reopened = await createConversationArtifactStorage(
@@ -153,8 +160,15 @@ export async function possibility(
     ).toHaveLength(5);
     expect(reopened).toMatchObject({
       modelId: model.modelId,
-      citations: [expect.objectContaining({ sourceKind: 'reviewed_memory' })],
+      citations: [
+        expect.objectContaining({ sourceKind: 'reviewed_memory' }),
+        ...(search
+          ? [expect.objectContaining({ sourceKind: 'external_medical' })]
+          : []),
+      ],
     });
+    if (search)
+      expect(reopened?.answer).not.toContain(publicSearchNotice('unavailable'));
   });
   return model.bodies.length;
 }

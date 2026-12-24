@@ -39,6 +39,7 @@ private final class LoopbackServer: @unchecked Sendable {
             connection.start(queue: queue)
             connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { _, _, _, _ in
                 Self.respond(connection, behavior, self.queue)
+                Self.drain(connection)
             }
         }
         listener.start(queue: queue)
@@ -46,6 +47,15 @@ private final class LoopbackServer: @unchecked Sendable {
             fatalError("Loopback listener did not start")
         }
         self.port = port
+    }
+
+    /// Reads the rest of a request that carries photos.
+    private static func drain(_ connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 20) { _, _, done, error in
+            if !done, error == nil {
+                drain(connection)
+            }
+        }
     }
 
     private static func respond(_ connection: NWConnection, _ behavior: Behavior, _ queue: DispatchQueue) {
@@ -120,12 +130,12 @@ private func label(_ packet: HttpEventStreamPacket) -> String {
 }
 
 /// Runs one request and returns the packet labels with consecutive `lines` merged.
-private func run(_ behavior: Behavior, atMost: TimeInterval = 20) throws -> (packets: [String], seconds: TimeInterval) {
+private func run(_ behavior: Behavior, body: Data = Data("{}".utf8), atMost: TimeInterval = 20) throws -> (packets: [String], seconds: TimeInterval) {
     let server = try LoopbackServer(behavior)
     defer { server.stop() }
     var request = URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/stream")!)
     request.httpMethod = "POST"
-    request.httpBody = Data("{}".utf8)
+    request.httpBody = body
     let received = Received()
     let done = DispatchSemaphore(value: 0)
     let started = Date()
@@ -155,12 +165,10 @@ enum HttpEventStreamHostRegression {
     static func main() throws {
         setvbuf(stdout, nil, _IOLBF, 0)
         let session = HttpEventStream.start(URLRequest(url: URL(string: "http://127.0.0.1:9/")!)) { _ in }
-        let century: TimeInterval = 100 * 365 * 86400
-        expect(session.configuration.timeoutIntervalForRequest > century, "a reply has no limit without data")
-        expect(session.configuration.timeoutIntervalForResource > century, "a reply has no total limit")
+        expect(session.configuration.timeoutIntervalForRequest == 86400, "24 hours without data")
+        expect(session.configuration.timeoutIntervalForResource == 604_800, "7 days in total")
         session.invalidateAndCancel()
 
-        // An interval that URLSession read as already over would end these at once.
         expect(try run(.silentStart(silence: 1)).packets == ["open", "lines", "end"],
                "a reply that is silent before its first byte completes")
         expect(try run(.silentMiddle(silence: 1)).packets == ["open", "lines", "end"],
@@ -168,15 +176,18 @@ enum HttpEventStreamHostRegression {
         expect(try run(.lost).packets.last == "failure", "a lost connection still ends the reply")
 
         guard CommandLine.arguments.contains("--full") else { return }
+        let photos = Data(repeating: UInt8(ascii: "p"), count: 4 * 1024 * 1024)
         let cases: [(String, Behavior, TimeInterval)] = [
             ("no byte for 65 s", .silentStart(silence: 65), 65),
             ("65 s without data in the middle", .silentMiddle(silence: 65), 65),
             ("310 s in total", .steady(count: 62, interval: 5), 310),
         ]
-        DispatchQueue.concurrentPerform(iterations: cases.count) { index in
-            let (name, behavior, seconds) = cases[index]
-            let result = try? run(behavior, atMost: seconds + 20)
-            expect(result?.packets == ["open", "lines", "end"] && result!.seconds >= seconds, "completes after \(name)")
+        let runs: [((String, Behavior, TimeInterval), Data?)] = cases.flatMap { [($0, nil), ($0, photos)] }
+        DispatchQueue.concurrentPerform(iterations: runs.count) { index in
+            let ((name, behavior, seconds), photos) = runs[index]
+            let result = try? run(behavior, body: photos ?? Data("{}".utf8), atMost: seconds + 20)
+            expect(result?.packets == ["open", "lines", "end"] && result!.seconds >= seconds,
+                   "completes after \(name)\(photos == nil ? "" : ", with photos")")
         }
     }
 }

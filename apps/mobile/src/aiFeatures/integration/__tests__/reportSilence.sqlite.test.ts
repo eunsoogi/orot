@@ -1,11 +1,14 @@
 import '../../../../test-support/mocks/memoryDatabase';
+import { providerSuccess } from '@orot/model-runtime';
 import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { daily, pattern, possibility } from '../testSupport/externalReportRuns';
 import { steerablePlan } from '../testSupport/externalProviderAdapters';
 import { runExternalVisit } from '../testSupport/externalVisitRun';
+import { publicResponse } from '../testSupport/publicWebEvidenceTestSupport';
 import { recapReport } from '../testSupport/reportRecapRun';
 import { reportRoutes, type ReportRoute } from '../testSupport/reportRoutes';
 import {
+  staySilent,
   throughSilence,
   useVirtualTime,
   type SilentPoint,
@@ -61,3 +64,12 @@ test('Disease Possibility with a model that accepts added instructions completes
     (route, silent) => possibility(route, 'short', silent),
     steerablePlan,
   ));
+
+test('Disease Possibility uses and cites a public search that returns after ten minutes', async () => {
+  const search = jest.fn(async () => {
+    await staySilent('first', 'first');
+    return providerSuccess(publicResponse);
+  });
+  await throughSilence(possibility('chatgpt-plan', 'short', undefined, search));
+  expect(search).toHaveBeenCalledTimes(1);
+});

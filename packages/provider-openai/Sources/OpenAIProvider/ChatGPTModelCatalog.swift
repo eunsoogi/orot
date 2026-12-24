@@ -25,7 +25,7 @@ public extension ChatGPTOAuthClient {
 
     private func listModels(accessToken: String) async throws -> [ListedChatGPTModel] {
         var request = URLRequest(url: URL(string: "\(ChatGPTOAuthConstants.resource)/models")!)
-        request.timeoutInterval = 60 // The shared session has no limit of its own.
+        request.timeoutInterval = 60 // The shared session also carries answers.
         request.httpMethod = "GET"
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")

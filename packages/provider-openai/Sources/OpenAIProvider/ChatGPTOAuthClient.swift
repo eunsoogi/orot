@@ -46,7 +46,7 @@ public final class ChatGPTOAuthClient: Sendable {
     static func makeEphemeralSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         // This session also carries answers. Account and catalog requests set their own.
-        AnswerTimeLimit.remove(from: configuration)
+        AnswerTransportLimits.apply(to: configuration)
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false

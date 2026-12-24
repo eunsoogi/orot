@@ -25,9 +25,11 @@ final class HttpEventStream: NSObject, URLSessionDataDelegate, @unchecked Sendab
         self.emit = emit
     }
 
-    /// No timer ends an answer or a report. URLSession has no value for "off", so its
-    /// idle and total limits get the largest interval; its defaults are 60 s and 7 days.
-    static let noTimeLimit = TimeInterval.greatestFiniteMagnitude
+    /// URLSession needs a number; its default would end a reply after 60 s without data.
+    /// These values are not a rule about waiting. A reply that reaches one failed like a
+    /// lost connection. The ChatGPT requests use the same pair (`AnswerTransportLimits`).
+    static let idleLimit: TimeInterval = 86400
+    static let totalLimit: TimeInterval = 604_800
 
     static func start(_ request: URLRequest,
                       emit: @escaping @Sendable (HttpEventStreamPacket) -> Void) -> URLSession
@@ -37,8 +39,8 @@ final class HttpEventStream: NSObject, URLSessionDataDelegate, @unchecked Sendab
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
         configuration.httpShouldSetCookies = false
-        configuration.timeoutIntervalForRequest = noTimeLimit
-        configuration.timeoutIntervalForResource = noTimeLimit
+        configuration.timeoutIntervalForRequest = idleLimit
+        configuration.timeoutIntervalForResource = totalLimit
         let delegate = HttpEventStream(emit: emit)
         let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
         session.dataTask(with: request).resume()

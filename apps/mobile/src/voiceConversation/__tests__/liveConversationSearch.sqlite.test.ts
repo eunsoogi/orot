@@ -1,6 +1,11 @@
 import { providerSuccess } from '@orot/model-runtime';
 import { runOwnedLiveGraphTool } from '@orot/agent-runtime';
 import { publicResponse } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
+import {
+  staySilent,
+  throughSilence,
+  useVirtualTime,
+} from '../../aiFeatures/integration/testSupport/silentReply';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { loadLiveResponsesSettings } from '../../voiceSettings/liveResponsesSettings';
@@ -78,6 +83,7 @@ const owner = {
 test.each([
   [web, 'authorized', 1, 1],
   [medical, 'authorized', 1, 1],
+  [web, 'silent-for-ten-minutes', 1, 1],
   [web, 'unset', 0, 0],
   [medical, 'unset', 0, 0],
   [web, 'service-revoked', 0, 0],
@@ -107,6 +113,13 @@ test.each([
           ? '{"topics":["synthetic patient record"],"transcript":"synthetic private text"}'
           : '{"topics":["sleep"]}',
     };
+    if (scenario === 'silent-for-ten-minutes') {
+      useVirtualTime();
+      f.search.mockImplementationOnce(async () => {
+        await staySilent('first', 'first');
+        return providerSuccess(publicResponse);
+      });
+    }
     type Input = Parameters<typeof createLiveCommonHealthPort>[0];
     let enabled = true;
     const current = () => enabled;
@@ -204,11 +217,10 @@ test.each([
       if (registered && valid) {
         observe({ owner, calls: [call] });
         const turn = await accepted;
-        const result = await runOwnedLiveGraphTool({
-          ...turn,
-          signal,
-          current,
-        });
+        const run = runOwnedLiveGraphTool({ ...turn, signal, current });
+        const result = await (scenario === 'silent-for-ten-minutes'
+          ? throughSilence(run)
+          : run);
         const approval =
           result && (await port.prepareSettlement(result, signal));
         if (scenario === 'live-revoked-before-settlement') {
@@ -243,6 +255,7 @@ test.each([
       if (scenario === 'service-revoked' || scenario === 'recipient-changed')
         expect(f.resolveOwner).toHaveBeenCalled();
     } finally {
+      jest.useRealTimers();
       detach();
       data.close();
     }
