@@ -22,6 +22,7 @@ import {
 import { OverviewReportDetail } from './OverviewReportNavigation';
 import { readCompletedDailyUpdate } from './readCompletedDailyUpdate';
 import { useDailyAnalysisPress } from './useDailyAnalysisPress';
+import { savedSummaryKey } from './readOverviewDailyReport';
 import type { OverviewDailyPublication } from './overviewDailyPublication';
 
 export function OverviewDailyReportNativeBody({
@@ -116,14 +117,13 @@ export function OverviewDailyReportNativeBody({
     canAct() &&
     (await confirmProtection(actionStamp.signal, canAct).catch(() => false)) &&
     canAct();
-  // The summary can outlive the records of its day.
-  const press = useDailyAnalysisPress(() =>
-    saved && actionStamp
-      ? services.overviewDailyEligibility?.(
-          saved.context.identity,
-          actionStamp.signal,
-        )
-      : undefined,
+  const { overviewDailyEligibility: check } = services;
+  const { press, refused } = useDailyAnalysisPress(
+    () =>
+      saved && actionStamp
+        ? check?.(saved.context.identity, actionStamp.signal)
+        : undefined,
+    savedSummaryKey(saved && publication),
   );
   const regenerate = async () => {
     if (
@@ -221,6 +221,7 @@ export function OverviewDailyReportNativeBody({
                 overview
               />
             }
+            refused={refused}
             onRegenerate={busy ? undefined : () => press(canAct, regenerate)}
           />
         </>

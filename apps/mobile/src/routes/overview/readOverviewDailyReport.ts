@@ -22,6 +22,13 @@ export function shownToday(shown: OverviewDailyReportState, key: string) {
   );
 }
 
+/** One saved report as it stands: a new analysis or revision is another one. */
+export function savedSummaryKey(shown: OverviewDailyReportState | undefined) {
+  return shown?.status === 'saved'
+    ? JSON.stringify([shown.value.runId, shown.value.revision])
+    : undefined;
+}
+
 /** The saved report as committed. With `resolve`, a caller that hands the
  * report to the model also confirms its source graph and current revision;
  * At a Glance passes none and runs no check. */

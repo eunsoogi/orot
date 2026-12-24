@@ -21,6 +21,7 @@ import {
   dailyMissingRecordsMessage,
   dailyOverviewStatusMessage,
 } from './overviewDailyStatusMessage';
+import { DailyNoRecordsNotice } from './DailyNoRecordsNotice';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
@@ -46,6 +47,7 @@ export function OverviewRetainedDailyWidget({
   disabled,
   blocked,
   onCreate,
+  refused = 0,
   openDetail,
   dailyReportSources,
   localRecords,
@@ -59,6 +61,7 @@ export function OverviewRetainedDailyWidget({
   disabled: boolean;
   blocked?: OverviewWidgetBlockedState;
   onCreate: (regenerate?: DailyReportRegeneration) => void;
+  refused?: number;
   openDetail?: OpenDailyReportDetail;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
   localRecords?: DailyRecordPresence;
@@ -200,6 +203,7 @@ export function OverviewRetainedDailyWidget({
             message={dailyOverviewStatusMessage(read)}
           />
         )}
+        <DailyNoRecordsNotice refused={refused} />
       </View>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
       {openHealthSettings ? (

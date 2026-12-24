@@ -13,6 +13,7 @@ import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useOverviewDailyAnalysis } from './useOverviewDailyAnalysis';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
+  savedSummaryKey,
   shownToday,
   startOverviewDailyPresentation,
   type OverviewDailyReportState as State,
@@ -163,7 +164,7 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
-  const { busy, create } = useOverviewDailyAnalysis({
+  const { busy, create, refused } = useOverviewDailyAnalysis({
     store,
     session,
     send: services.sendRagMessage,
@@ -171,8 +172,9 @@ export function useOverviewDailyReportArtifact(
     canCreate,
     canAct,
     ask,
-    // A card without a summary already shows why nothing starts.
-    explained: read.status === 'empty',
+    saved: savedSummaryKey(read),
+    // Every card but a failed one shows why nothing starts.
+    explained: read.status === 'empty' || read.status === 'saved',
     failedDate,
     refresh,
     settled: () => {
@@ -199,6 +201,7 @@ export function useOverviewDailyReportArtifact(
         canCreate ? undefined : overviewWidgetBlocked(store, session, canAct)
       }
       onCreate={create}
+      refused={refused}
       openDetail={input.openDetail}
       dailyReportSources={dailyReportSources}
       localRecords={localRecords}

@@ -20,6 +20,8 @@ export function useOverviewDailyAnalysis(input: {
   canCreate: boolean;
   canAct: RetainedRouteActionAuthority;
   ask: Parameters<typeof useDailyAnalysisPress>[0];
+  /** The saved summary the card shows, by run and revision. */
+  saved: string | undefined;
   /** The card itself tells why a day without records cannot be analyzed. */
   explained: boolean;
   failedDate: RefObject<string | undefined>;
@@ -27,7 +29,7 @@ export function useOverviewDailyAnalysis(input: {
   settled: () => void;
 }) {
   const { store, session, todayKey, canAct, failedDate, refresh } = input;
-  const press = useDailyAnalysisPress(input.ask);
+  const { press, refused } = useDailyAnalysisPress(input.ask, input.saved);
   const creating = useRef<Promise<unknown> | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   // Past midnight the card can still show the day before, and the records of
@@ -83,5 +85,5 @@ export function useOverviewDailyAnalysis(input: {
     },
     [],
   );
-  return { busy, create };
+  return { busy, create, refused };
 }
