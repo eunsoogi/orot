@@ -22,6 +22,10 @@ export type ImageInputDestination = 'on-device' | 'remote';
  */
 export type ImageInputSupport = 'supported' | 'model-unsupported' | 'unavailable';
 
+/** A failed photo request. `answered` is set only when the service itself replied with the
+ * error; without it no reply arrived, so a cut-off request can be told from an answered one. */
+export type ImageInputFailure = ProviderError & { readonly answered?: true };
+
 export interface ImageInputRequest {
   /** An instruction or caption of at most 4000 characters, without history. */
   readonly text: string;
@@ -36,7 +40,7 @@ export interface ImageInputRequest {
    * transport. A false result refuses the handoff without sending any bytes. */
   readonly beforeNativeStart?: () => boolean;
   /** Optional observer for closed failure codes; the send still resolves `null`. */
-  readonly onFailure?: (error: ProviderError) => void;
+  readonly onFailure?: (error: ImageInputFailure) => void;
 }
 
 export interface ImageInputPort {

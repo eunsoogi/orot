@@ -19,9 +19,13 @@ export async function prepareDietMenuAnalysis(
     .check(request.trigger)
     .catch(() => ({ status: 'unavailable' }) as const);
   // Registration saves without analysis unless the current transfer is already authorized.
+  // The one exception asks a person who agreed under the earlier text about the change.
   if (
     gate.status !== 'ready' &&
-    !(request.trigger === 'manual' && gate.status === 'consent_required')
+    !(
+      gate.status === 'consent_required' &&
+      (request.trigger === 'manual' || gate.askAtRegistration)
+    )
   )
     return false;
   if (!(await current())) return false;

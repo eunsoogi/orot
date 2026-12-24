@@ -45,6 +45,8 @@ async function run(text: string) {
       has: async () => true,
       hasDigest: async () => true,
       grant: async () => null,
+      earlierQuestionOpen: async () => false,
+      closeEarlierQuestion: async () => undefined,
     },
   );
   expect(send).toHaveBeenCalledTimes(1);
