@@ -1,7 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import {
   presentPossibility,
-  firstDisplayablePossibility,
+  newestDisplayablePossibility,
 } from './firstDisplayablePossibility';
 import { selectPossibilityCandidates } from './selectPossibilityCandidates';
 import { earlierSavedPossibilityDisplay } from './earlierSavedPossibilityDisplay';
@@ -31,20 +31,14 @@ export async function locateLatestOverviewPossibilitySession(
 ): Promise<Lease | null> {
   let owner: Lease | null = null;
   await database.transaction(async tx => {
-    const candidates = await selectPossibilityCandidates(
-      tx,
-      undefined,
-      'overview',
-    );
-    const found = await firstDisplayablePossibility(
+    const { found, exists } = await newestDisplayablePossibility(
       tx,
       database,
-      candidates,
+      undefined,
       () => true,
     );
     // Saved reports none of which can be shown are a failure, not none.
-    if (!found && candidates.length)
-      throw new Error('No saved report can be shown.');
+    if (!found && exists) throw new Error('No saved report can be shown.');
     owner = found?.lease ?? null;
   });
   return owner;
@@ -93,19 +87,14 @@ export async function readLatestOwnedPossibility(
       let fallback: typeof result.value = null;
       if (presentation === 'overview' && (!live || shouldFindNewest)) {
         // The newest report the display read accepts, else none.
-        const candidates = await selectPossibilityCandidates(
-          tx,
-          shouldFindNewest ? undefined : lease,
-          presentation,
-        );
-        const found = await firstDisplayablePossibility(
+        const { found, exists } = await newestDisplayablePossibility(
           tx,
           database,
-          candidates,
+          shouldFindNewest ? undefined : lease,
           proof.current,
         );
         if (!proof.current()) return;
-        if (found || candidates.length) {
+        if (exists) {
           // Saved reports none of which can be shown are a failure, not none.
           result.located = true;
           if (

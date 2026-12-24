@@ -1,5 +1,5 @@
 import { conversationMaterialKind } from './conversationMaterialKind';
-import type { SqlExecutor } from '@orot/storage';
+import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { conversationCatalogExclusions } from './conversationCatalogExclusions';
 type Lease = Readonly<{ id: string; version: number }>;
 
@@ -19,14 +19,19 @@ const typedCandidates = (
         OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL))
       ELSE 0 END`;
 
-/** Strict callers take the newest candidate only. At a Glance gets all of them,
- * newest first and by identity alone, because any number may be unreadable.
+/** How many candidates At a Glance reads at a time. Not a limit: it asks for the
+ * next page until a report can be shown or none is left. */
+export const possibilityCandidatePage = 16;
+
+/** Strict callers take the newest candidate only. At a Glance gets one page,
+ * newest first, of those older than `after`.
  * Order both formats in SQLite so IDs use the same collation on a timestamp
  * tie. Only the selected identity passes to the existing protected proof. */
 export async function selectPossibilityCandidates(
   tx: SqlExecutor,
   lease: Lease | undefined,
   presentation: 'strict' | 'overview',
+  after?: Readonly<Record<string, SqlValue>>,
 ) {
   const typedArgs = lease
     ? [lease.version, lease.id, presentation]
@@ -65,8 +70,13 @@ export async function selectPossibilityCandidates(
          AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NULL
        ELSE 0 END ${visible}
      )
-     ORDER BY created_at DESC, id DESC`,
-    [...typedArgs, ...(lease ? [lease.id, lease.version] : [])],
+     ${after ? 'WHERE (created_at, id) < (?, ?)' : ''}
+     ORDER BY created_at DESC, id DESC LIMIT ${possibilityCandidatePage}`,
+    [
+      ...typedArgs,
+      ...(lease ? [lease.id, lease.version] : []),
+      ...(after ? [after.created_at!, after.id!] : []),
+    ],
   );
   return rows;
 }

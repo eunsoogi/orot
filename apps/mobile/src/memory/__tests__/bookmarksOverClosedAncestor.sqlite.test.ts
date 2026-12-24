@@ -82,61 +82,69 @@ const kinds = {
   ],
 } as const;
 
-describe.each(Object.keys(kinds) as (keyof typeof kinds)[])('%s', kind => {
-  const [id, read] = kinds[kind];
+describe.each(Object.keys(kinds) as (keyof typeof kinds)[])(
+  '%s after an earlier build closed a result',
+  kind => {
+    const [id, read] = kinds[kind];
 
-  // An earlier build left the closed row and the links behind like this.
-  test.each([
-    ['a closed answer two steps back', 'shown', ['far'], [link('near', 'far')]],
-    [
-      'a closed source of its direct parent',
-      'shown',
-      [],
-      [['near', 'generated_summary', 'closed-summary']],
-    ],
-    ['a closed direct parent', 'refused', ['near'], []],
-    [
-      'a closed source of its own',
-      'refused',
-      [],
-      [[id, 'generated_summary', 'closed-summary']],
-    ],
-  ] as const)('over %s is %s', async (_name, result, closed, links) => {
-    const f = await savedVisitQuestionFixture();
-    try {
-      const database = guardedNativeDatabase(f.db);
-      const storage = createConversationArtifactStorage(
-        database,
-        owner => owner === database,
-      );
-      await database.transaction(setupHeardCallAnswers);
-      const saveLinks = await seedSavedReports({ ...f, storage }, database);
-      await saveLinks();
-      expect(await read(storage)).toBeTruthy();
-      await database.execute(
-        "INSERT INTO conversation_invalid_summaries (id) VALUES ('closed-summary')",
-      );
-      for (const parent of closed)
-        await database.execute(
-          'INSERT INTO conversation_invalid_parents (id) VALUES (?)',
-          [parent],
+    // An earlier build left the closed row and the links behind like this.
+    test.each([
+      [
+        'a closed answer two steps back',
+        'shown',
+        ['far'],
+        [link('near', 'far')],
+      ],
+      [
+        'a closed source of its direct parent',
+        'shown',
+        [],
+        [['near', 'generated_summary', 'closed-summary']],
+      ],
+      ['a closed direct parent', 'refused', ['near'], []],
+      [
+        'a closed source of its own',
+        'refused',
+        [],
+        [[id, 'generated_summary', 'closed-summary']],
+      ],
+    ] as const)('over %s is %s', async (_name, result, closed, links) => {
+      const f = await savedVisitQuestionFixture();
+      try {
+        const database = guardedNativeDatabase(f.db);
+        const storage = createConversationArtifactStorage(
+          database,
+          owner => owner === database,
         );
-      for (const row of [link(id, 'near'), ...links])
+        await database.transaction(setupHeardCallAnswers);
+        const saveLinks = await seedSavedReports({ ...f, storage }, database);
+        await saveLinks();
+        expect(await read(storage)).toBeTruthy();
         await database.execute(
-          'INSERT INTO conversation_artifact_sources (artifact_id, record_kind, record_id) VALUES (?, ?, ?)',
-          [...row],
+          "INSERT INTO conversation_invalid_summaries (id) VALUES ('closed-summary')",
         );
-      if (result === 'shown') expect(await read(storage)).toBeTruthy();
-      else expect(await read(storage)).toBeNull();
-      // A model may use none of them: every ancestor still counts for that.
-      await database.transaction(async tx => {
-        expect(await savedReportAccessWithdrawn(tx, id, true)).toBe(true);
-        expect([...(await savedReportAccessWithdrawnBatch(tx, [id]))]).toEqual([
-          id,
-        ]);
-      });
-    } finally {
-      f.close();
-    }
-  });
-});
+        for (const parent of closed)
+          await database.execute(
+            'INSERT INTO conversation_invalid_parents (id) VALUES (?)',
+            [parent],
+          );
+        for (const row of [link(id, 'near'), ...links])
+          await database.execute(
+            'INSERT INTO conversation_artifact_sources (artifact_id, record_kind, record_id) VALUES (?, ?, ?)',
+            [...row],
+          );
+        if (result === 'shown') expect(await read(storage)).toBeTruthy();
+        else expect(await read(storage)).toBeNull();
+        // A model may use none of them: every ancestor still counts for that.
+        await database.transaction(async tx => {
+          expect(await savedReportAccessWithdrawn(tx, id, true)).toBe(true);
+          expect([
+            ...(await savedReportAccessWithdrawnBatch(tx, [id])),
+          ]).toEqual([id]);
+        });
+      } finally {
+        f.close();
+      }
+    });
+  },
+);

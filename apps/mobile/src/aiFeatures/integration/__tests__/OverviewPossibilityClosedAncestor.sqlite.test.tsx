@@ -3,6 +3,7 @@ import '../../../../test-support/mocks/ownedMemoryDatabase';
 import '../../../../test-support/mocks/safeArea';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
+import { selectPossibilityCandidates } from '../../../generatedReports/selectPossibilityCandidates';
 import {
   loadError,
   mountPossibilityReportScreen,
@@ -111,7 +112,8 @@ test.each([16, 40])(
       for (let n = 1; n <= unreadable; n += 1) {
         const id = `closed-${n}`;
         const createdAt = new Date(
-          Date.parse(saved.createdAt) + n * 1000,
+          // Rows that share a time also cross the pages the screen reads.
+          Date.parse(saved.createdAt) + Math.ceil(n / 3) * 1000,
         ).toISOString();
         const { question, sessionId } = saved;
         await feature.storage().startRequest({
@@ -142,6 +144,13 @@ test.each([16, 40])(
       await feature.reopen();
       await feature.expectShown(readable);
       expect(await feature.storedRows()).toEqual(before);
+      expect(
+        await selectPossibilityCandidates(
+          feature.database(),
+          undefined,
+          'overview',
+        ),
+      ).toHaveLength(16);
     } finally {
       await feature.close();
     }

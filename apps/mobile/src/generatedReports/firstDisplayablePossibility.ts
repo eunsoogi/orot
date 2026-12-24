@@ -8,6 +8,10 @@ import {
   projectSavedPossibilitySources,
   projectConversationPossibility,
 } from './conversationReportEvidence';
+import {
+  possibilityCandidatePage,
+  selectPossibilityCandidates,
+} from './selectPossibilityCandidates';
 
 type Candidate = Readonly<Record<string, SqlValue>>;
 type Lease = Readonly<{ id: string; version: number }>;
@@ -50,6 +54,35 @@ export async function firstDisplayablePossibility(
     if (value) return { lease, value };
   }
   return undefined;
+}
+
+/** Read page by page, newest first, until a report can be shown or no candidate
+ * is left. `exists` tells saved reports that cannot be shown from none. */
+export async function newestDisplayablePossibility(
+  tx: SqlExecutor,
+  database: SqlDatabase,
+  lease: Lease | undefined,
+  current: () => boolean,
+) {
+  let after: Candidate | undefined;
+  for (;;) {
+    const page = await selectPossibilityCandidates(
+      tx,
+      lease,
+      'overview',
+      after,
+    );
+    const found = await firstDisplayablePossibility(
+      tx,
+      database,
+      page,
+      current,
+    );
+    const exists = after !== undefined || page.length > 0;
+    if (found || !current() || page.length < possibilityCandidatePage)
+      return { found, exists };
+    after = page.at(-1);
+  }
 }
 
 /** An older build's saved possibility answer outside the report template,

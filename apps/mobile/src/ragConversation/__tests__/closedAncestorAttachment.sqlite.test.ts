@@ -200,7 +200,7 @@ describe.each(Object.keys(reports))('a bookmarked %s report', kind => {
     ['its direct parent', 'near'],
     ['a distant answer', 'far'],
   ] as const)(
-    'still opens over a closed source of %s, but cannot be attached',
+    'still opens, but cannot be attached, when an earlier build closed a source of %s',
     async (_name, closed) => {
       const { database, id, close } = await reports[kind]!(closed);
       try {
