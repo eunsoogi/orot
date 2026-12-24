@@ -32,13 +32,13 @@ mkdir -p "$orot_host_root/Sources/NativeSwiftRegressions" "$orot_host_root/Tests
 for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPeriodDiagnostics AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness LiveContinuationAudioAttribution \
   BackupEnvelopeFormat BackupEnvelope BackupKeyRing BackupKeychainStorage ICloudBackupFailure ICloudBackupRecords ICloudBackupOperationResults ICloudBackupStore ICloudBackupAvailability \
   ICloudBackupFileSets ICloudBackupManifest ICloudBackupLedger ICloudBackupRetention ICloudBackupRemote ICloudBackupStaging \
-  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
+  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer LocalDataFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
 for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeDailyStreamTests AppleNativeContextBudgetTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests MealPhotoLockWaitTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
-  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests; do
+  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests LocalDataFilesTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
@@ -131,8 +131,9 @@ xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
   -o "$orot_host_root/material-swipe-artwork"
 "$orot_host_root/material-swipe-artwork"
 
-# Shipping navigation action tone, page-icon shape and disabled appearance through Mac Catalyst.
+# Shipping navigation action tone, page-icon shape and disabled appearance, and native top button frames.
 TMPDIR="$orot_host_root" "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/top-action-native-host.sh"
 
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -234,14 +235,13 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/conversation-file-picker"
 
 # Shipping Claude and Gemini native stream transport against a loopback server with
-# synthetic bytes: a reply guarded by the lookup-answer watchdog is not cut by the
-# transport idle or total limit, and its transport timeout is reported as a stall.
+# synthetic bytes: a reply guarded by the lookup-answer watchdog is not cut by the transport
+# idle or total limit, and its transport timeout is reported as a stall.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/HttpEventStream.swift" \
   "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \
   -o "$orot_host_root/http-event-stream"
 "$orot_host_root/http-event-stream"
-
 # FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotUITests/"{FormScroll{Geometry,TopOcclusion},OverviewMetricScrollGeometry}.swift \

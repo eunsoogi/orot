@@ -63,6 +63,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-privacy-policy' ||
     route.name === 'settings-data-sources' ||
     route.name === 'settings-ai-tools' ||
+    route.name === 'settings-delete-data' ||
     route.name === 'settings-display-mode' ||
     route.name === 'settings-notifications' ||
     route.name === 'settings-memory' ||

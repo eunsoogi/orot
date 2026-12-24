@@ -1,5 +1,5 @@
 import { AppState, Text, type AppStateStatus } from 'react-native';
-import { DietHomeRoute } from '../../diet/DietHomeRoute';
+import { DietHomeScreen } from '../../diet/testSupport/dietHomeScreen';
 import { mealIdsFor } from '../../diet/dietRegistration';
 import {
   DietRepositoryContext,
@@ -92,7 +92,7 @@ export async function createHarness(stampedPhotos = false) {
   const otherRepository = () => renderedRepository;
   function Diet() {
     const scene = useRootTabPresentation(actions);
-    return <DietHomeRoute actions={scene.actions} active={scene.visible} />;
+    return <DietHomeScreen actions={scene.actions} active={scene.visible} />;
   }
   const root = (tab: AppRootTab, changedRepository = false) => {
     selected.current = tab;

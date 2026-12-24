@@ -13,10 +13,6 @@ export const aiFeaturesKo = {
   'aiFeatures.visitQuestions.description': '궁금한 점을 미리 정리해요.',
   'aiFeatures.visitQuestions.action': '진료 질문 준비하기',
   'aiFeatures.visitQuestions.unavailable': '현재 진료 질문을 준비할 수 없어요.',
-  'aiFeatures.visitQuestions.saveInProgressTitle': '질문을 저장하고 있어요',
-  'aiFeatures.visitQuestions.saveInProgressMessage':
-    '저장이 끝날 때까지 기다려 주세요. 저장 결과를 확인한 뒤 나갈 수 있어요.',
-  'aiFeatures.visitQuestions.saveInProgressConfirm': '확인',
   'aiFeatures.diseaseHypotheses.title': '증상 정리',
   'aiFeatures.diseaseHypotheses.description': '증상과 경과를 차분히 정리해요.',
   'aiFeatures.diseaseHypotheses.action': '증상 정리하기',

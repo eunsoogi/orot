@@ -11,6 +11,7 @@
 		EFB3AF2C70804B95BC41DAC7 /* MedicalDocumentViewerLifetime.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC8 /* MedicalDocumentViewerLifetime.swift */; };
 		EFB3AF2C70804B95BC41DAC5 /* MedicalDocumentLocalFileController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC6 /* MedicalDocumentLocalFileController.swift */; };
 		89C30CB4DEC24D3A9122F703 /* MedicalDocumentViewerActionLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C30CB4DEC24D3A9122F704 /* MedicalDocumentViewerActionLayout.swift */; };
+		A7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift */; };
 		89C30CB4DEC24D3A9122F701 /* MedicalDocumentViewerActionChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C30CB4DEC24D3A9122F702 /* MedicalDocumentViewerActionChrome.swift */; };
 		EFB3AF2C70804B95BC41DAC3 /* MedicalDocumentRetainedViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */; };
 		EFB3AF2C70804B95BC41DAC1 /* MedicalDocumentFileRaster.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */; };
@@ -108,6 +109,9 @@
 		A19500000000000000000003 /* NavigationContextualActionContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000003 /* NavigationContextualActionContent.swift */; };
 		A19500000000000000000004 /* NavigationActionTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000004 /* NavigationActionTone.swift */; };
 		A19500000000000000000005 /* NavigationRailActionPlacement.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000005 /* NavigationRailActionPlacement.swift */; };
+		A7C3E910A5C24D7EB1A9F003 /* FloatingTopActionSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C3E910A5C24D7EB1A9F003 /* FloatingTopActionSurface.swift */; };
+		A7C3E910A5C24D7EB1A9F002 /* FloatingTopActionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C3E910A5C24D7EB1A9F002 /* FloatingTopActionRow.swift */; };
+		A7C3E910A5C24D7EB1A9F001 /* FloatingTopActionGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C3E910A5C24D7EB1A9F001 /* FloatingTopActionGeometry.swift */; };
 		A19500000000000000000006 /* NavigationActionDescriptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B19500000000000000000006 /* NavigationActionDescriptor.swift */; };
 		A84C19E6D37B4A5098E3F201 /* AppSymbolSizingIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84C19E6D37B4A5098E3F202 /* AppSymbolSizingIntegrationTests.swift */; };
 		3764758C59E941778E562901 /* AppSymbolSizingTestAssertions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D87333E1E424782A10615CC /* AppSymbolSizingTestAssertions.swift */; };
@@ -349,6 +353,8 @@
 		3271A0000000000000000004 /* MedicalDocumentFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */; };
 		5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001002 /* MealPhotoStampStore.swift */; };
 		5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E010000000000001002 /* ProtectedExportFolder.swift */; };
+		5A7E5E0200000000004474A2 /* RecordingModule+LocalDataFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E0300000000004474A2 /* RecordingModule+LocalDataFiles.swift */; };
+		5A7E5E0200000000004474A1 /* LocalDataFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E0300000000004474A1 /* LocalDataFiles.swift */; };
 		5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E5E020000000000001002 /* ProtectedExportShare.swift */; };
 		7D9C3958957B49AF9B690150 /* ConversationMaterialGrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9C3958957B49AF9B690250 /* ConversationMaterialGrant.swift */; };
 		7D9C3958957B49AF9B690151 /* ConversationMaterialShareModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9C3958957B49AF9B690251 /* ConversationMaterialShareModule.swift */; };
@@ -680,6 +686,7 @@
 		EFB3AF2C70804B95BC41DAC8 /* MedicalDocumentViewerLifetime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerLifetime.swift; path = OrotMobile/MedicalDocumentViewerLifetime.swift; sourceTree = "<group>"; };
 		EFB3AF2C70804B95BC41DAC6 /* MedicalDocumentLocalFileController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentLocalFileController.swift; path = OrotMobile/MedicalDocumentLocalFileController.swift; sourceTree = "<group>"; };
 		89C30CB4DEC24D3A9122F704 /* MedicalDocumentViewerActionLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerActionLayout.swift; path = OrotMobile/MedicalDocumentViewerActionLayout.swift; sourceTree = "<group>"; };
+		B7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerPlacement.swift; path = OrotMobile/MedicalDocumentViewerPlacement.swift; sourceTree = "<group>"; };
 		89C30CB4DEC24D3A9122F702 /* MedicalDocumentViewerActionChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentViewerActionChrome.swift; path = OrotMobile/MedicalDocumentViewerActionChrome.swift; sourceTree = "<group>"; };
 		EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentRetainedViewer.swift; path = OrotMobile/MedicalDocumentRetainedViewer.swift; sourceTree = "<group>"; };
 		EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MedicalDocumentFileRaster.swift; path = OrotMobile/MedicalDocumentFileRaster.swift; sourceTree = "<group>"; };
@@ -1053,6 +1060,8 @@
 		3271A0000000000000001004 /* MedicalDocumentFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MedicalDocumentFileStoreTests.swift; sourceTree = "<group>"; };
 		5A7E57A00000000000001002 /* MealPhotoStampStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStampStore.swift; path = OrotMobile/MealPhotoStampStore.swift; sourceTree = "<group>"; };
 		5A7E5E010000000000001002 /* ProtectedExportFolder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportFolder.swift; path = OrotMobile/ProtectedExportFolder.swift; sourceTree = "<group>"; };
+		5A7E5E0300000000004474A2 /* RecordingModule+LocalDataFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "RecordingModule+LocalDataFiles.swift"; path = "OrotMobile/RecordingModule+LocalDataFiles.swift"; sourceTree = "<group>"; };
+		5A7E5E0300000000004474A1 /* LocalDataFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LocalDataFiles.swift; path = OrotMobile/LocalDataFiles.swift; sourceTree = "<group>"; };
 		5A7E5E020000000000001002 /* ProtectedExportShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedExportShare.swift; path = OrotMobile/ProtectedExportShare.swift; sourceTree = "<group>"; };
 		7D9C3958957B49AF9B690250 /* ConversationMaterialGrant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationMaterialGrant.swift; path = OrotMobile/ConversationMaterialGrant.swift; sourceTree = "<group>"; };
 		7D9C3958957B49AF9B690251 /* ConversationMaterialShareModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConversationMaterialShareModule.swift; path = OrotMobile/ConversationMaterialShareModule.swift; sourceTree = "<group>"; };
@@ -1109,6 +1118,9 @@
 		B19500000000000000000003 /* NavigationContextualActionContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationContextualActionContent.swift; sourceTree = "<group>"; };
 		B19500000000000000000004 /* NavigationActionTone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationActionTone.swift; sourceTree = "<group>"; };
 		B19500000000000000000005 /* NavigationRailActionPlacement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationRailActionPlacement.swift; sourceTree = "<group>"; };
+		B7C3E910A5C24D7EB1A9F003 /* FloatingTopActionSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingTopActionSurface.swift; sourceTree = "<group>"; };
+		B7C3E910A5C24D7EB1A9F002 /* FloatingTopActionRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingTopActionRow.swift; sourceTree = "<group>"; };
+		B7C3E910A5C24D7EB1A9F001 /* FloatingTopActionGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingTopActionGeometry.swift; sourceTree = "<group>"; };
 		B19500000000000000000006 /* NavigationActionDescriptor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationActionDescriptor.swift; sourceTree = "<group>"; };
 		B20400000000000000000001 /* AppProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppProgressView.swift; sourceTree = "<group>"; };
 		B20400000000000000000002 /* ProgressIndicatorIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressIndicatorIntegrationTests.swift; sourceTree = "<group>"; };
@@ -1581,6 +1593,8 @@
 				3271A0000000000000001002 /* StagedProtectedFiles.swift */,
 				5A7E57A00000000000001002 /* MealPhotoStampStore.swift */,
 				5A7E5E010000000000001002 /* ProtectedExportFolder.swift */,
+				5A7E5E0300000000004474A2 /* RecordingModule+LocalDataFiles.swift */,
+				5A7E5E0300000000004474A1 /* LocalDataFiles.swift */,
 				5A7E5E020000000000001002 /* ProtectedExportShare.swift */,
 				7D9C3958957B49AF9B690250 /* ConversationMaterialGrant.swift */,
 				7D9C3958957B49AF9B690251 /* ConversationMaterialShareModule.swift */,
@@ -1616,6 +1630,7 @@
 				EFB3AF2C70804B95BC41DAC8 /* MedicalDocumentViewerLifetime.swift */,
 				EFB3AF2C70804B95BC41DAC6 /* MedicalDocumentLocalFileController.swift */,
 				89C30CB4DEC24D3A9122F704 /* MedicalDocumentViewerActionLayout.swift */,
+				B7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift */,
 				89C30CB4DEC24D3A9122F702 /* MedicalDocumentViewerActionChrome.swift */,
 				EFB3AF2C70804B95BC41DAC4 /* MedicalDocumentRetainedViewer.swift */,
 				EFB3AF2C70804B95BC41DAC2 /* MedicalDocumentFileRaster.swift */,
@@ -1897,6 +1912,9 @@
 				B19500000000000000000003 /* NavigationContextualActionContent.swift */,
 				B19500000000000000000004 /* NavigationActionTone.swift */,
 				B19500000000000000000005 /* NavigationRailActionPlacement.swift */,
+				B7C3E910A5C24D7EB1A9F003 /* FloatingTopActionSurface.swift */,
+				B7C3E910A5C24D7EB1A9F002 /* FloatingTopActionRow.swift */,
+				B7C3E910A5C24D7EB1A9F001 /* FloatingTopActionGeometry.swift */,
 				B19500000000000000000006 /* NavigationActionDescriptor.swift */,
 				5314A0EDC2A24E8488D3D89E /* ComposerGlassView.swift */,
 				48AF1B9230264BEAB4F2F7C4 /* OverviewReplyGlassViewManager.m */,
@@ -2491,6 +2509,9 @@
 				A19500000000000000000003 /* NavigationContextualActionContent.swift in Sources */,
 				A19500000000000000000004 /* NavigationActionTone.swift in Sources */,
 				A19500000000000000000005 /* NavigationRailActionPlacement.swift in Sources */,
+				A7C3E910A5C24D7EB1A9F003 /* FloatingTopActionSurface.swift in Sources */,
+				A7C3E910A5C24D7EB1A9F002 /* FloatingTopActionRow.swift in Sources */,
+				A7C3E910A5C24D7EB1A9F001 /* FloatingTopActionGeometry.swift in Sources */,
 				A19500000000000000000006 /* NavigationActionDescriptor.swift in Sources */,
 				2D2444A0FF364D46BDF72F7C /* ComposerGlassView.swift in Sources */,
 				48AF1B9230264BEAB4F2F7C3 /* OverviewReplyGlassViewManager.m in Sources */,
@@ -2675,6 +2696,8 @@
 				3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */,
 				5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */,
 				5A7E5E010000000000000002 /* ProtectedExportFolder.swift in Sources */,
+				5A7E5E0200000000004474A2 /* RecordingModule+LocalDataFiles.swift in Sources */,
+				5A7E5E0200000000004474A1 /* LocalDataFiles.swift in Sources */,
 				5A7E5E020000000000000002 /* ProtectedExportShare.swift in Sources */,
 				7D9C3958957B49AF9B690150 /* ConversationMaterialGrant.swift in Sources */,
 				7D9C3958957B49AF9B690151 /* ConversationMaterialShareModule.swift in Sources */,
@@ -2710,6 +2733,7 @@
 				EFB3AF2C70804B95BC41DAC7 /* MedicalDocumentViewerLifetime.swift in Sources */,
 				EFB3AF2C70804B95BC41DAC5 /* MedicalDocumentLocalFileController.swift in Sources */,
 				89C30CB4DEC24D3A9122F703 /* MedicalDocumentViewerActionLayout.swift in Sources */,
+				A7C3E910A5C24D7EB1A9F004 /* MedicalDocumentViewerPlacement.swift in Sources */,
 				89C30CB4DEC24D3A9122F701 /* MedicalDocumentViewerActionChrome.swift in Sources */,
 				EFB3AF2C70804B95BC41DAC3 /* MedicalDocumentRetainedViewer.swift in Sources */,
 				EFB3AF2C70804B95BC41DAC1 /* MedicalDocumentFileRaster.swift in Sources */,

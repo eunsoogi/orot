@@ -10,6 +10,10 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { ConversationHistoryContent } from '../../ragConversation/ConversationHistoryScreen';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import { RouteLoadError } from '../../routes/RouteLoadError';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
@@ -29,7 +33,7 @@ const region = () => screen.getByTestId('navigation-content-region');
 const top = () => screen.getByTestId('navigation-top-chrome');
 const upper = () => StyleSheet.flatten(region().props.style);
 
-test('registered History + stays outside its own actual scroll clip while creating a conversation', async () => {
+test('registered History + floats over its own scroll view while creating a conversation', async () => {
   const store = createConversationSessions();
   const controller = createNavigationController('conversation-history');
   try {
@@ -57,10 +61,7 @@ test('registered History + stays outside its own actual scroll clip while creati
       'geometryChange',
       { nativeEvent: ordinaryGeometry },
     );
-    expect(upper()).toMatchObject({
-      overflow: 'hidden',
-      top: expect.any(Number),
-    });
+    expectNoBand(59);
     expect(
       within(region()).queryByTestId('conversation-history-new'),
     ).toBeNull();
@@ -106,7 +107,7 @@ test.each([
   ['left', leftSplitGeometry],
   ['right', openGeometry],
 ] as const)(
-  'actual feature recovery only clips content for a migrated top action: %s',
+  'a feature that failed to load keeps its height beside a top action: %s',
   async (mode, geometry) => {
     const retry = jest.fn();
     const controller = createNavigationController<'feature' | 'other'>(
@@ -155,7 +156,15 @@ test.each([
     await screen.findByTestId('route-load-error-content');
     if (mode !== 'left' && mode !== 'right') {
       // An explicit native top system bar on wide Duo also confirms no sidebar.
-      expect(upper()).toMatchObject({ overflow: 'hidden' });
+      // The system's own bar, 42 pt high here, is above the page.
+      expectNoBand(
+        mode === 'duo wide without a sidebar'
+          ? 42
+          : geometry.safeAreaInsets.top,
+      );
+      expect(
+        Object.values(shellTopFrames(geometry.windowBounds.width)),
+      ).toHaveLength(1);
       expect(within(region()).queryByTestId('route-load-retry')).toBeNull();
       expect(within(top()).getByTestId('route-load-retry')).toBeVisible();
     } else {

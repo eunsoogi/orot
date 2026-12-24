@@ -162,6 +162,7 @@ export function rememberingModel(input: {
   };
   return {
     sendRagMessage,
+    generate,
     steps,
     offered,
     search,
