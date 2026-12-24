@@ -63,7 +63,7 @@ test('reopened reader rejects delayed measurements from the previous owner', asy
   const oldText = node('classification-text-measurement').props.onTextLayout;
   expect(screen.getByTestId('classification-page-text')).toHaveTextContent(
     document,
-    { normalizeWhitespace: false },
+    { normalizer: value => value },
   );
 
   const emitRetiredMeasurements = () =>
@@ -105,7 +105,7 @@ test('reopened reader rejects delayed measurements from the previous owner', asy
   ).toBe(272);
   expect(screen.getByTestId('classification-page-text')).toHaveTextContent(
     document,
-    { normalizeWhitespace: false },
+    { normalizer: value => value },
   );
   await emitRetiredMeasurements();
   expect(
@@ -115,7 +115,7 @@ test('reopened reader rejects delayed measurements from the previous owner', asy
   ).toBe(272);
   expect(screen.getByTestId('classification-page-text')).toHaveTextContent(
     document,
-    { normalizeWhitespace: false },
+    { normalizer: value => value },
   );
   expect(screen.queryByText('Stale modal line')).toBeNull();
   expect(screen.getByTestId('medical-appointment-import')).toBeEnabled();
@@ -130,7 +130,7 @@ test('reopened reader rejects delayed measurements from the previous owner', asy
   expect(screen.queryByTestId('medical-appointment-import')).toBeNull();
   expect(screen.getByTestId('classification-page-text')).toHaveTextContent(
     document,
-    { normalizeWhitespace: false },
+    { normalizer: value => value },
   );
   expect(action).not.toHaveBeenCalled();
 });

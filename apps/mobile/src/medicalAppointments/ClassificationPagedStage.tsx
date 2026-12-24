@@ -2,7 +2,7 @@ import {
   ClassificationConfirmationCaption,
   type ClassificationCaptionCopy,
 } from './ClassificationConfirmationCaption';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
@@ -45,7 +45,7 @@ export function ClassificationPagedStage(props: Props) {
   const frame = useClassificationReaderFrame(props.onAction, props.documents);
   const [documentIndex, setDocumentIndex] = useState(0);
   const [pageIndex, setPageIndex] = useState(0);
-  const readerScroll = useRef<ScrollView>(null);
+  const readerScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const lastDocument = Math.max(0, props.documents.length - 1);
   const index = Math.min(documentIndex, lastDocument);
   const text = props.documents[index] ?? '';
