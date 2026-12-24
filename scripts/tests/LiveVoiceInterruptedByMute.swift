@@ -10,6 +10,7 @@ extension LiveVoiceInterruptedWhileInactive {
             ("the microphone stays shut until the service confirms the release", unconfirmedRelease),
             ("the system call and its audio stay open during a mute", openCall),
             ("the answer goes on and a new one is played during a mute", audibleAnswer),
+            ("words spoken during a mute are on the screen in their order", shownAnswer),
             ("the system call screen shows what the app does", systemScreen),
         ]
     }
@@ -114,6 +115,45 @@ extension LiveVoiceInterruptedWhileInactive {
         // Exactly the service's own speech: no silence is added to keep the app running.
         expect(voice.audio.played.map(\.first) == [1, 2, 3, 4], "every answer is played once and nothing else", voice)
         voice.stop()
+    }
+
+    private static func shownAnswer() {
+        for ownScreen in [true, false] {
+            let voice = HostVoiceCall()
+            var parts = 0
+            func say(_ text: String, _ speaker: String = "output") {
+                parts += 1
+                voice.wire.deliver(["type": "session.\(speaker)_transcript.delta", "event_id": "caption-\(parts)", "delta": text])
+            }
+            // The screen keeps the newest text of each line.
+            func shown() -> [String] {
+                var ids: [String] = [], lines: [String: String] = [:]
+                for (name, caption) in voice.bodies where name == "VoiceRealtimeTranscript" {
+                    guard let id = caption["itemId"] as? String, let text = caption["text"] as? String else { continue }
+                    if lines.updateValue(text, forKey: id) == nil {
+                        ids.append(id)
+                    }
+                }
+                return ids.compactMap { lines[$0] }
+            }
+            say("약을 먹어도 될까요?", "input")
+            say("먼저 ")
+            if ownScreen {
+                voice.mute()
+            } else {
+                voice.app.pressSystemMute()
+                HostVoiceWire.drain()
+            }
+            expect(voice.call.paused, "the call is muted", voice)
+            say("드시지 마세요. ")
+            expect(shown().last == "먼저 드시지 마세요. ", "the words show while the call is muted, not \(shown())", voice)
+            voice.unmute()
+            say("확인하세요.")
+            let stored = (voice.call.observedCaptions.observed("call")?["lines"] as? [[String: Any]])?.compactMap { $0["text"] as? String }
+            expect(shown() == ["약을 먹어도 될까요?", "먼저 드시지 마세요. 확인하세요."], "every part shows once and in order, not \(shown())", voice)
+            expect(stored == shown(), "the screen equals the stored text", voice)
+            voice.stop()
+        }
     }
 
     private static func systemScreen() {

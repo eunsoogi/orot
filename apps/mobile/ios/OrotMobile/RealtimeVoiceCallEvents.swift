@@ -35,10 +35,11 @@ extension RealtimeVoiceCall {
         if type == "session.input_transcript.delta" || type == "session.output_transcript.delta",
            let call = id, let session = liveSessionID, let epoch = liveSocketEpoch
         {
-            // Saving follows only the exact call. Mute and app switches limit the live display alone.
+            // Saving follows only the exact call. Only leaving the app limits the live display: a mute
+            // silences the person, and words of the assistant that are heard also show, in their order.
             let owner = LiveObservedCaptionBuffer.Owner(call: call, session: session, epoch: epoch)
             observedCaptions.append(event, owner: owner)
-            if ready, !paused, token != nil, foreground(), liveIsCurrent(), let line = observedCaptions.displayEvent(event, owner: owner) {
+            if ready, token != nil, foreground(), liveIsCurrent(), let line = observedCaptions.displayEvent(event, owner: owner) {
                 emit("VoiceRealtimeTranscript", line)
             }
         }

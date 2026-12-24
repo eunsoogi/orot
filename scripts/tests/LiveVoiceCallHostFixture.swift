@@ -84,6 +84,7 @@ final class HostVoiceCall {
     private(set) var transport: LiveCanonicalContextV3Transport!
     private(set) var requested: [[String: String]] = []
     private(set) var emitted: [String] = []
+    private(set) var bodies: [(name: String, body: [String: Any])] = []
     private(set) var endings: [String] = []
     private var sequence = 0
     private var offset = 0
@@ -98,7 +99,7 @@ final class HostVoiceCall {
             audio: audio, socket: socket,
             ownership: audio.ownership, systemCall: app,
             permission: { $0(true) }, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
-            emit: { [weak self] name, body in MainActor.assumeIsolated { self?.emitted.append(name + (body["routeChanged"] == nil ? "" : " route")) } },
+            emit: { [weak self] name, body in MainActor.assumeIsolated { self?.bodies.append((name, body)); self?.emitted.append(name + (body["routeChanged"] == nil ? "" : " route")) } },
         )
         call.reportTermination = { [weak self] stage in MainActor.assumeIsolated { self?.endings.append(stage.rawValue) } }
         transport = LiveCanonicalContextV3Transport(

@@ -48,8 +48,9 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
   };
   const valid = () => !disposed && input.isCurrent();
   // Failed cleanup retains the ID only for Stop retry, not for new provider events.
-  const receives = (id: string) =>
-    id === call && !cleanup && !paused && !disposed && state.phase !== 'error';
+  const connected = (id: string) =>
+    id === call && !cleanup && !disposed && state.phase !== 'error';
+  const receives = (id: string) => connected(id) && !paused;
   // A new action epoch fences callbacks, but a valid Live pause/resume still owns the same call.
   const keepCompleted = (id: string, current: number) =>
     call === id &&
@@ -112,7 +113,10 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       publish('listening');
     }) ?? (() => {}),
     input.native.onTranscript(event => {
-      if (receives(event.callId) && valid()) {
+      // Mute silences only the person on a Live call. The assistant is still
+      // heard, so its words stay complete on the screen.
+      const shows = input.liveAudioOnly ? connected : receives;
+      if (shows(event.callId) && valid()) {
         toolRequests?.observe(event);
         input.transcript(event);
       }

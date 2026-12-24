@@ -98,6 +98,27 @@ test.each(away)('a muted call stays while the app is %s', phase =>
   }),
 );
 
+test('words of the assistant during a mute are on the screen in their order', () =>
+  answered(async call => {
+    const say = (text: string) =>
+      act(async () => emitFakeLiveCaption(call.callId, 'assistant', text));
+    await say('먼저 ');
+    await mute(call);
+    await say('먼저 드시지 마세요. ');
+    expect(
+      screen.getByText('먼저 드시지 마세요.', { exact: false }),
+    ).toBeVisible();
+    // The call itself still shows as muted.
+    expect(screen.getByText(muted)).toBeVisible();
+    await press('voice-call-resume');
+    await emitListening(call);
+    await say('먼저 드시지 마세요. 확인하세요.');
+    expect(
+      screen.getByText('먼저 드시지 마세요. 확인하세요.', { exact: false }),
+    ).toBeVisible();
+    expect(screen.getAllByText(/먼저/)).toHaveLength(1);
+  }));
+
 test.each(away)('a mute from the system call screen keeps a call: %s', phase =>
   answered(async (call, line) => {
     await leave(call, phase);
