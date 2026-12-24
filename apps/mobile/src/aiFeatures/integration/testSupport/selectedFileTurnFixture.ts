@@ -190,8 +190,8 @@ export function selectedFileTurn(
     consent: { authorize: hooks.authorize ?? (async () => 'authorized') },
     queryConsent: { authorize: async () => 'authorized' },
     externalEvidence: { search: jest.fn() },
-    registry: new LocalEvidenceReferenceRegistry(),
-    ragRunner: runRagConversationTurn,
+    registry: hooks.registry ?? new LocalEvidenceReferenceRegistry(),
+    ragRunner: hooks.ragRunner ?? runRagConversationTurn,
     loadLocalData: async () => data,
     selectedAi: async () => selected,
   });

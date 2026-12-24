@@ -127,11 +127,13 @@ export function withOverviewStepView(
         request.input.view !== view
       )
         return base.search(request);
-      const current = () =>
-        !request.signal.aborted &&
+      // Sources bind to the turn, not to the model run: saving the answer reads
+      // them again after the graph has finished and aborted the run's signal.
+      const ownerCurrent = () =>
         !owner.signal.aborted &&
         owner.operationRunId === request.operationRunId &&
         modelCurrent();
+      const current = () => ownerCurrent() && !request.signal.aborted;
       const batch = (items: EvidenceBatch['items']): EvidenceBatch =>
         artifactViewCoverage(
           items,
@@ -162,7 +164,7 @@ export function withOverviewStepView(
       )
         return batch([]);
       if (readingDuration) {
-        const result = await duration?.(request.signal, current);
+        const result = await duration?.(owner.signal, ownerCurrent);
         return result &&
           current() &&
           jsonByteLength(overviewWorkoutDurationContent(result)) <=
@@ -171,7 +173,7 @@ export function withOverviewStepView(
           : batch([]);
       }
       if (readingSleep) {
-        const result = await sleep?.(request.signal, current);
+        const result = await sleep?.(owner.signal, ownerCurrent);
         return result &&
           current() &&
           jsonByteLength(overviewSleepEpisodeContent(result)) <=
@@ -180,7 +182,7 @@ export function withOverviewStepView(
           : batch([]);
       }
       if (readingBodyMass) {
-        const result = await bodyMass?.(request.signal, current);
+        const result = await bodyMass?.(owner.signal, ownerCurrent);
         return result &&
           current() &&
           jsonByteLength(overviewBodyMassContent(result)) <=
@@ -190,8 +192,8 @@ export function withOverviewStepView(
       }
       if (comparing) {
         const result = await comparison?.(
-          request.signal,
-          current,
+          owner.signal,
+          ownerCurrent,
           selectedView,
         );
         return result &&
@@ -201,7 +203,7 @@ export function withOverviewStepView(
           ? batch([registerOverviewStepChangeEvidence(registry, result)])
           : batch([]);
       }
-      const result = await source(request.signal, current);
+      const result = await source(owner.signal, ownerCurrent);
       if (
         !result ||
         !current() ||
