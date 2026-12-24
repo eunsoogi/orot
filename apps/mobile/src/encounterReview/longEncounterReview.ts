@@ -3,10 +3,8 @@ import * as remoteReview from './remoteLongEncounterAdmission';
 import {
   encounterCanonical,
   validateEncounterApproval,
-} from '@orot/agent-runtime';
-import type {
-  EncounterApproval,
-  ExecutionConsentPort,
+  type EncounterApproval,
+  type ExecutionConsentPort,
 } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
 import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
@@ -19,6 +17,7 @@ import { readLongTranscriptReview } from '../agent/encounter/longTranscriptRevie
 import type { ReviewResult } from './controller';
 import { prepareLocalEncounterExtraction } from './localEncounterPageExtraction';
 import { watchEncounterOperation } from './encounterOperation';
+import { unresolvedModelResult } from './startAdmission';
 import { prepareLongEncounterPending } from './prepareLongEncounterPending';
 import { beginAppleTranscriptRevision } from './appleTranscriptNative';
 import {
@@ -45,9 +44,11 @@ export function createLongEncounterReview(
       const { lifetime, selectionCurrent, progress } = start;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent?.()) return { status: 'unavailable' };
-      const choice = await providerSelectionStore.load();
+      // As in a short review, an unreadable saved choice is an unusable model.
+      const choice = await providerSelectionStore.load().catch(() => undefined);
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
+      if (choice === undefined) return { status: 'model-unavailable' };
       if (!choice) return { status: 'selection-required' };
       const local = isOnDeviceAppDataProvider(choice.providerId);
       const remote = local
@@ -66,11 +67,10 @@ export function createLongEncounterReview(
       const selected = local ? await resolve() : null;
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
-      // Every selectable conversation route pages the transcript. An unknown
-      // selection is not a length problem and must not report one.
-      if (remote === 'unsupported') return { status: 'unavailable' };
+      // An unknown selection is not a length problem and must not report one.
+      if (remote === 'model-unavailable') return { status: remote };
       if (selected && selected.status !== 'ready')
-        return { status: selected.status };
+        return unresolvedModelResult(selected);
       const witness = remote ?? selected?.onDeviceSelectionWitness;
       const current = () => selectionCurrent() && witness?.isCurrent() === true;
       if (
