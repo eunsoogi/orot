@@ -13,6 +13,7 @@ import {
 } from '../../aiFeatures/integration/testSupport/reportRoutes';
 import {
   SILENCE_MS,
+  answerBeforeSilence,
   staySilent,
   throughSilence,
   useVirtualTime,
@@ -137,20 +138,24 @@ test.each(silentCases)(
 test.each(cases)(
   '$route keeps an answer $answer in progress for a day without a reply, and Stop ends it at once',
   async ({ route, answer }) => {
-    const { work, state, control, shown, model } = await ask(route, answer, {
-      silent: 'never',
-    });
+    // The lookup arrives. Only the answer never does.
+    answerBeforeSilence(answer === 'after a lookup' ? 1 : 0);
+    const { work, state, control, shown, model, last } = await ask(
+      route,
+      answer,
+      { silent: 'never' },
+    );
     await pass(86_400_000);
     expect(state.settled).toBe(false);
     const requests = model.bodies.length;
-    expect(requests).toBe(1);
-    expect(model.cancelled()).toBe(0);
+    expect(requests).toBe(last);
+    const cancelled = model.cancelled();
     const events = shown.mock.calls.length;
     control.abort();
     // No time passes between Stop and the end.
     const result = await work;
     expect(result).toMatchObject({ status: 'cancelled' });
-    expect(model.cancelled()).toBeGreaterThan(0);
+    expect(model.cancelled()).toBeGreaterThan(cancelled);
     expect(model.bodies).toHaveLength(requests);
     expect(shown).toHaveBeenCalledTimes(events);
   },

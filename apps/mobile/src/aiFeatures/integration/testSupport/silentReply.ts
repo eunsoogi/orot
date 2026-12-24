@@ -4,13 +4,22 @@ export const SILENCE_MS = 600_000;
 export type SilentPoint = 'first' | 'middle' | 'never';
 
 let waiting = 0;
+let answered = 0;
+
+/** Let this many replies arrive before a model that is silent for ever. */
+export function answerBeforeSilence(replies: number) {
+  answered = replies;
+}
 
 /** Send nothing for ten minutes of virtual time when `chosen` is this point. */
 export async function staySilent(
   chosen: SilentPoint | undefined,
   here: SilentPoint,
 ) {
-  if (chosen === 'never') await new Promise<void>(() => {});
+  if (chosen === 'never' && here !== 'middle') {
+    if (answered > 0) answered -= 1;
+    else await new Promise<void>(() => {});
+  }
   if (chosen !== here) return;
   waiting += 1;
   try {
@@ -25,6 +34,7 @@ export async function staySilent(
 /** Virtual timers and clocks only. The scheduling of real work stays. */
 export function useVirtualTime() {
   waiting = 0;
+  answered = 0;
   jest.useFakeTimers({
     doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate'],
   });
