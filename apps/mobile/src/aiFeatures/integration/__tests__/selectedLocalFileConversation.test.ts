@@ -114,7 +114,6 @@ test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
             },
           },
         );
-        expect(retain).not.toHaveBeenCalled();
         expect(records).not.toHaveBeenCalled();
         expect(search).not.toHaveBeenCalled();
         const captured = [...stream.mock.calls, ...generate.mock.calls].map(
@@ -122,6 +121,18 @@ test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
         );
         if (mode === 'on-device') {
           expect(result).toMatchObject({ status: 'answer' });
+          // Exactly what may be stored: no receipt, content hash or text.
+          expect(retain.mock.calls.map(([candidate]) => candidate)).toEqual([
+            {
+              question: 'How many items are in the attached file?',
+              answer: result.status === 'answer' && result.answer,
+              providerId: provider.id,
+              modelId,
+              attachedFile: { mediaType: 'application/pdf', cited: true },
+              sources: [],
+              citations: [],
+            },
+          ]);
           const row = {};
           moveLocalFileCitation(result, row);
           expect(
@@ -149,6 +160,7 @@ test.each(['on-device', 'PCC', 'unavailable', 'revoked'] as const)(
           });
         } else {
           expect(result.status).toBe('failure');
+          expect(retain).not.toHaveBeenCalled();
           if (mode !== 'revoked') expect(captured).toHaveLength(0);
         }
       } finally {

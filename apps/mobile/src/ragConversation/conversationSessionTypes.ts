@@ -158,7 +158,11 @@ export interface ConversationSnapshot {
 
 /** An in-flight write must settle before cancellation determines the visible result. */
 export type PendingTurn = {
-  readonly localFileDraft?: Readonly<{ text: string; editRevision: number }>;
+  readonly localFileDraft?: Readonly<{
+    text: string;
+    editRevision: number;
+    attachedFile?: import('./conversationAttachedFile').ConversationAttachedFile;
+  }>;
   readonly question: string;
   readonly userMessageId: number;
   readonly inputOrigin?: RagConversationObserver['inputOrigin'];
