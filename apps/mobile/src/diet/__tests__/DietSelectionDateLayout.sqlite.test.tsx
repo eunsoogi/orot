@@ -12,7 +12,7 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { useNavigationActionPlacement } from '../../navigation/useNavigationActionPlacement';
 import { formatDayHeading } from '../dietFormat';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
   duo,
@@ -61,7 +61,7 @@ test.each([
       .mockReturnValue(side === 'phone' ? 'header' : 'contextual');
     jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
     const saved = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 2);
-    const route = <DietHomeRoute actions={fixture.actions} />;
+    const route = <DietHomeScreen actions={fixture.actions} />;
     const view = await render(
       <View style={{ direction: rtl ? 'rtl' : 'ltr' }}>
         {side === 'phone' ? (

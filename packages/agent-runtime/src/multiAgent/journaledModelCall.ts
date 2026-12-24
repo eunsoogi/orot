@@ -91,8 +91,9 @@ export async function journaledModelCall<TResult>(
     );
   }
   const operationId = `${operation.operationKey}:call-${++operation.callIndex}`;
+  const evidenceReferences = referencesFromBatch(context.currentEvidence);
   if (steering) {
-    const bound = await steering.bind(operationId, request);
+    const bound = await steering.bind(operationId, request, evidenceReferences);
     if (!bound || signal.aborted) return { status: 'unavailable', errorCode: 'invalid_request' };
     request = bound;
   }
@@ -100,7 +101,7 @@ export async function journaledModelCall<TResult>(
     ...(context.modelCallPurpose ? { purpose: context.modelCallPurpose } : {}),
     operationId,
     input: canonicalJson({ request, execution: options.execution }),
-    evidenceReferences: referencesFromBatch(context.currentEvidence),
+    evidenceReferences,
   };
   const record = await journal.loadOrCreate(identity);
   if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };

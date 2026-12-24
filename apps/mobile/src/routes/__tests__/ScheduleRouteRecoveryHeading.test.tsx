@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, View, type HostInstance } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { CalendarBridge } from '../../calendar/types';
@@ -43,16 +43,7 @@ test.each(['loading', 'failed'] as const)(
   },
 );
 
-type Measure = (
-  ancestor: HostInstance,
-  receive: (x: number, y: number, width: number, height: number) => void,
-) => void;
-
 test('Schedule recovery adds Retry to its existing title without moving the opening or failed body', async () => {
-  const native = View as unknown as { prototype: { measureLayout: Measure } };
-  const measure = jest
-    .spyOn(native.prototype, 'measureLayout')
-    .mockImplementation((_host, receive) => receive(20, 24, 350, 42));
   const controller = createNavigationController('schedule');
   const retry = jest.fn();
   const route = (state: 'loading' | 'failed') => (
@@ -98,20 +89,6 @@ test('Schedule recovery adds Retry to its existing title without moving the open
         nativeEvent: { layout: ordinary.windowBounds },
       },
     );
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-band'),
-      'layout',
-      {
-        nativeEvent: { layout: { x: 0, y: 0, width: 350, height: 42 } },
-      },
-    );
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-title'),
-      'layout',
-      {
-        nativeEvent: { layout: { x: 0, y: 0, width: 122, height: 42 } },
-      },
-    );
     const initial = region();
     expect(initial).toMatchObject({ top: ordinary.safeAreaInsets.top });
     expect(screen.getByText(t('appointments.opening'))).toBeVisible();
@@ -121,7 +98,7 @@ test('Schedule recovery adds Retry to its existing title without moving the open
     expect(screen.getAllByTestId('schedule-fallback-title')).toHaveLength(1);
     expect(screen.getByText(t('appointments.openError'))).toBeVisible();
     const retryButton = within(
-      screen.getByTestId('navigation-hosted-route-actions'),
+      screen.getByTestId('navigation-floating-actions'),
     ).getByTestId('schedule-retry');
     expect(retryButton).toHaveStyle({ width: 44, height: 44 });
     expect(screen.getAllByTestId('schedule-retry')).toHaveLength(1);
@@ -129,6 +106,5 @@ test('Schedule recovery adds Retry to its existing title without moving the open
     expect(retry).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
-    measure.mockRestore();
   }
 });
