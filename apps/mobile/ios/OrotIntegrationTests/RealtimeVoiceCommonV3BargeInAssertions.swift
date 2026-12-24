@@ -106,6 +106,13 @@ import XCTest
             XCTAssertEqual(phase, "listening")
             XCTAssertEqual(audio.starts, previousStarts + 1)
             XCTAssertTrue(call.ownsManagedV3(owner))
+            // The cancelled read and the calls that arrived while muted each get one short answer.
+            for answered in ["function-first", "function-muted", "function-early"] {
+                XCTAssertEqual(task.frames.last, answered)
+                try task.receiveMicReceipt()
+                await task.drainMain()
+            }
+            XCTAssertEqual(requested, [old])
             XCTAssertFalse(call.ownsManagedV3(.init(callID: id, sessionID: "replacement", epoch: owner.epoch)))
             await deliver(original)
             transport.settleBridge(callId: id, challenge: old, exact: output) { XCTAssertFalse($0) }
@@ -122,7 +129,7 @@ import XCTest
             try task.receiveMicReceipt()
             await fulfillment(of: [settled], timeout: 1)
             XCTAssertEqual(task.frames, ["session.start", "session.input_audio.mute", "session.input_audio.unmute",
-                                         "function-next", "response.create"])
+                                         "function-first", "function-muted", "function-early", "function-next", "response.create"])
             try call.pause(id)
             XCTAssertTrue(call.ownsManagedV3(owner))
             var observedPausedClose = false
@@ -149,7 +156,11 @@ import XCTest
                 let first = try XCTUnwrap(f.challenge)
                 f.submit(["type": "session.input_transcript.delta", "event_id": "speech", "start_ms": 10])
                 XCTAssertFalse(f.pins.claim(f.owner.callID, first, f.output))
-                XCTAssertTrue(f.task.frames.isEmpty)
+                // Only the short status of the cancelled read leaves, without a continuation.
+                await f.task.drainMain()
+                XCTAssertEqual(f.task.frames, ["function-first"])
+                f.task.completions.removeFirst()(nil)
+                await f.task.drainMain()
 
                 var replay = initial[2]
                 var event = try XCTUnwrap(replay["event"] as? [String: Any])
@@ -172,7 +183,7 @@ import XCTest
                     f.onRequest = { XCTFail("Conflicting response frame must retire the bridge: \(mode)") }
                     f.delegate("second", offset: 10)
                     XCTAssertEqual(f.challenge, first)
-                    XCTAssertTrue(f.task.frames.isEmpty)
+                    XCTAssertEqual(f.task.frames, ["function-first"])
                     continue
                 }
                 let secondRequested = expectation(description: "second native delegation, \(mode)")
@@ -184,10 +195,10 @@ import XCTest
                 let settled = expectation(description: "successor exact wire receipt, \(mode)")
                 f.settle(second) { XCTAssertTrue($0); settled.fulfill() }
                 await f.task.drainMain()
-                XCTAssertEqual(f.task.frames, ["function-second"])
+                XCTAssertEqual(f.task.frames, ["function-first", "function-second"])
                 f.task.completions.removeFirst()(nil)
                 await f.task.drainMain()
-                XCTAssertEqual(f.task.frames, ["function-second", "response.create"])
+                XCTAssertEqual(f.task.frames, ["function-first", "function-second", "response.create"])
                 f.task.completions.removeFirst()(nil)
                 await fulfillment(of: [settled], timeout: 1)
                 XCTAssertTrue(f.task.canReceive)

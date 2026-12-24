@@ -1,20 +1,21 @@
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
-import '../testSupport/mockSelectedFileAuthorization';
 import '../testSupport/mockLocalConversationFileAttachment';
 import type { ConversationFileReceipt } from '../conversationFileNativeModule';
-import { dispatchLocalConversationFileSend } from '../dispatchLocalConversationFileSend';
+import { runConversationFileTurn } from '../runConversationFileTurn';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { currentConversationMessages } from '../currentConversationMessages';
 import { createConversationSessions } from '../conversationSessions';
 import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEncounterProtection';
+import { onDeviceFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
 import { consumeVerifiedLocalFileText } from '../conversationFileNativeModule';
 const receipt = {
   id: 'receipt',
   mediaType: 'application/pdf',
   byteCount: 100,
 } as const satisfies ConversationFileReceipt;
+const route = { selected: onDeviceFileSelection, subscribe: () => () => {} };
 const contents = {
   status: 'available' as const,
   contentHash: 'sha256:' + 'a'.repeat(64),
@@ -60,7 +61,7 @@ function fixture(
     run: () => {
       const { draft: text, draftEditRevision: editRevision = 0 } =
         store.getSnapshot().sessions[0]!;
-      return dispatchLocalConversationFileSend({
+      return runConversationFileTurn({
         store,
         id,
         receipt,
@@ -71,8 +72,7 @@ function fixture(
         isCurrent: () => true,
         onConsumed,
         send,
-        currentRoute: () => routeCurrent,
-        subscribeRoute: () => () => {},
+        route: { ...route, current: () => routeCurrent },
       });
     },
   };
@@ -108,25 +108,27 @@ test('one explicit send gives only owned text to the shared Conversation sender'
   }
 });
 
-test.each(['locked', 'changed', 'unreadable'] as const)(
-  'does not dispatch a %s file',
-  async condition => {
-    const f = fixture();
-    try {
-      f.native.mockImplementationOnce(async () => {
-        if (condition === 'locked') f.lock();
-        if (condition === 'changed') f.changeModel();
-        return condition === 'unreadable' ? { status: 'unreadable' } : contents;
-      });
-      await expect(f.run()).resolves.toEqual({
-        status: condition === 'unreadable' ? 'unreadable' : 'cancelled',
-      });
-      expect(f.send).not.toHaveBeenCalled();
-    } finally {
-      f.store.dispose();
-    }
-  },
-);
+// The read used the file up, so a changed model asks to choose it again.
+test.each([
+  ['locked', 'cancelled'],
+  ['changed', 'unavailable'],
+  ['unreadable', 'unreadable'],
+] as const)('does not dispatch a %s file', async (condition, status) => {
+  const f = fixture();
+  try {
+    f.native.mockImplementationOnce(async () => {
+      if (condition === 'locked') f.lock();
+      if (condition === 'changed') f.changeModel();
+      return condition === 'unreadable' ? { status: 'unreadable' } : contents;
+    });
+    await expect(f.run()).resolves.toEqual({
+      status,
+    });
+    expect(f.send).not.toHaveBeenCalled();
+  } finally {
+    f.store.dispose();
+  }
+});
 
 test.each(['cancel', 'blank-veto'])(
   'preflight %s never reads a staged file or rewrites the draft',

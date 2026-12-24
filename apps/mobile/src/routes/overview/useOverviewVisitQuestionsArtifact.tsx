@@ -67,15 +67,18 @@ export function useOverviewVisitQuestionsArtifact(
   }, [retire]);
   // Turns whose cited sources a committed deletion actually removed.
   const [withdrawn, setWithdrawn] = useState<string>();
-  // Check the cited sources of one generated turn. This runs only at the end
-  // of an explicit generation, never because the card is shown again.
+  // Check the sources that the new questions of one generated turn cite, only at
+  // the end of an explicit generation. Saved questions are shown as saved, so
+  // changed records of theirs never withdraw the new ones.
   const checkCitations = useCallback(async (shown?: DisplayMessage) => {
     const visit = shown?.visitQuestions;
     const turn = shown?.retainedTurnId;
     if (!visit || !turn) return true;
     const signal = actions.current.signal;
     const references = new Set(
-      visit.review.items.flatMap(item => item.question.citations),
+      visit.review.items.flatMap(({ origin, question }) =>
+        origin === 'candidate' ? question.citations : [],
+      ),
     );
     let valid = true;
     try {
@@ -141,7 +144,7 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
     matches(expected);
-  const { pending, start, noEvidence, noSupportedTopic } =
+  const { pending, start, failure, noEvidence, noSupportedTopic } =
     useOverviewVisitAction({
       appointment,
       prepare,
@@ -227,6 +230,7 @@ export function useOverviewVisitQuestionsArtifact(
       }
       actionBusy={pending}
       generationFailed={failed}
+      generationFailure={failure}
       generationNoEvidence={noEvidence}
       generationNoSupportedTopic={noSupportedTopic}
       onCreate={() => {

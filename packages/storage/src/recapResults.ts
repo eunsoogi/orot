@@ -54,7 +54,11 @@ export async function readCurrentRecapResult(
     );
     if (!rows.rows.length) return;
     const candidate = RecapResultSchema.parse(JSON.parse(String(rows.rows[0].payload_json)));
-    const input = await loadCurrentRecapInput(sql, recordingId);
+    const input = await loadCurrentRecapInput(
+      sql,
+      recordingId,
+      candidate.preparedQuestions.map((question) => question.id),
+    );
     if (!input) return;
     await requireCurrentRecap(sql, candidate, input);
     result = candidate;

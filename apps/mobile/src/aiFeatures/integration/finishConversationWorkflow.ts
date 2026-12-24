@@ -35,12 +35,23 @@ export async function finishConversationWorkflow(
     // verdict when its original also fails the final transcript check.
     return input.outcome;
   }
-  if (history === 'rejected')
-    return {
-      status: 'failure',
-      kind: 'retrieval_failed',
-      discardUnverifiedDraft: true,
-    };
+  const outdated =
+    input.outcome.status === 'failure' &&
+    input.outcome.kind === 'stale_evidence';
+  if (history === 'rejected' || outdated) {
+    const cause = await input.evidenceRefusal?.cause();
+    if (history === 'rejected' || cause === 'unreadable')
+      return {
+        status: 'failure',
+        kind:
+          cause === 'changed'
+            ? 'stale_evidence'
+            : history === 'rejected' || input.reportIsCurrent
+              ? 'retrieval_failed'
+              : 'unavailable',
+        discardUnverifiedDraft: true,
+      };
+  }
   const continuation = input.generated.choose(input.outcome);
   input.observer?.onArtifactContinuation?.(continuation);
   const fallback = conversationFallbackOutcome(
@@ -76,7 +87,9 @@ export function answerMemoryOutcome(
       ? answerMemoryOutcome(outcome, 'authored-not-saved')
       : outcome;
   if (
-    (receipt === 'not_saved' || receipt === 'authored-not-saved') &&
+    (receipt === 'not_saved' ||
+      receipt === 'authored-not-saved' ||
+      receipt === 'report-not-saved') &&
     outcome.status === 'failure' &&
     outcome.kind === 'cancelled'
   )
@@ -88,6 +101,12 @@ export function answerMemoryOutcome(
         receipt === 'authored-not-saved'
           ? 'authored_memory_not_saved'
           : 'answer_memory_not_saved',
+      discardUnverifiedDraft: true,
+    };
+  if (receipt === 'report-not-saved')
+    return {
+      status: 'failure',
+      kind: 'generated_report_unavailable',
       discardUnverifiedDraft: true,
     };
   if (receipt === 'already_saved')

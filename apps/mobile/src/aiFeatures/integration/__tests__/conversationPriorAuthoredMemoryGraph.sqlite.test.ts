@@ -27,7 +27,6 @@ import { healthContextFixture } from '../testSupport/healthContextPersistenceFix
 const question = '그래 그럼 기억해줘';
 const statement = '라일락 프로젝트의 데모는 금요일인 것 같아요.';
 const assistant = '합성 답변입니다.';
-const model = { providerId: APPLE_PROVIDER_ID, modelId: apple.modelId };
 const old = {
   id: 'prior-user-source',
   sessionId: 'private-fixture',
@@ -43,6 +42,7 @@ const request = {
 };
 test.each([
   'saved',
+  'saved with another model',
   'saved after consumed Daily Report',
   'saved after Possibilities shortcut',
   'declined',
@@ -52,8 +52,11 @@ test.each([
   'assistant',
   'no call',
 ] as const)(
-  'the local model resolves a prior user statement without a filler fallback: %s',
+  'the selected model resolves a prior user statement without a filler fallback: %s',
   async outcome => {
+    const other = outcome === 'saved with another model';
+    const providerId = other ? 'synthetic-tools' : APPLE_PROVIDER_ID;
+    const model = { providerId, modelId: apple.modelId };
     const f = await healthContextFixture();
     const sessions = createConversationSessions();
     try {
@@ -65,8 +68,7 @@ test.each([
       await storage.startRequest(old);
       await storage.append({
         ...old,
-        providerId: model.providerId,
-        modelId: model.modelId,
+        ...model,
         status: 'complete',
         answer: assistant,
         sources: [],
@@ -76,7 +78,8 @@ test.each([
       const afterPossibilities =
         outcome === 'saved after Possibilities shortcut';
       const authoredQuestion =
-        afterDaily || afterPossibilities
+        // A bare save command never leaves the device for a remote model.
+        other || afterDaily || afterPossibilities
           ? '앞으로도 전에 말한 내용을 기억해줄 수 있나요?'
           : question;
       if (afterPossibilities)
@@ -99,11 +102,9 @@ test.each([
       }
       await storage.startRequest({ ...request, question: authoredQuestion });
       const generate = jest.fn(async (value: LanguageModelRequest) => {
-        expect(
-          value.tools?.some(
-            tool => tool.name === 'remember-prior-user-statement',
-          ),
-        ).toBe(true);
+        expect(value.tools?.map(tool => tool.name)).toContain(
+          'remember-prior-user-statement',
+        );
         expect(JSON.stringify(value)).not.toContain(old.id);
         return providerSuccess<LanguageModelResponse>({
           text: 'Model cannot assert a successful save.',
@@ -133,7 +134,7 @@ test.each([
         option: apple,
         provider: {
           ...apple.provider,
-          id: APPLE_PROVIDER_ID,
+          id: providerId,
           generate,
           capabilities: {
             ...apple.provider.capabilities,
@@ -142,8 +143,8 @@ test.each([
           },
         },
         modelId: model.modelId,
-        recipient: 'Synthetic on-device',
-        remoteProcessing: false,
+        recipient: 'Synthetic recipient',
+        remoteProcessing: other,
       });
       const registry = new LocalEvidenceReferenceRegistry();
       const consent = { authorize: jest.fn(async () => 'authorized' as const) };
@@ -219,7 +220,7 @@ test.each([
       );
       const repository = createManualHistoryRepository(f.database);
       const notes = await repository.list();
-      if (outcome === 'saved' || afterDaily || afterPossibilities) {
+      if (outcome === 'saved' || other || afterDaily || afterPossibilities) {
         expect(response).toMatchObject({
           status: 'answer',
           committedAnswerMemory: true,

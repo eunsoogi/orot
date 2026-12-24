@@ -1,4 +1,5 @@
 import { formatByteSize } from './conversationFileByteSize';
+import { getRagConversationFailureCopy } from './copy';
 import { ownsAttachment } from './conversationAttachmentRoute';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -190,12 +191,8 @@ export function useConversationFileAttachment(input: {
         },
       });
       if (!owns()) return;
-      if (result.status === 'unsupported_model') {
-        setError(t('ragConversation.file.unsupportedModel'));
-      } else if (result.status === 'missing_settings_consent') {
+      if (result.status === 'missing_settings_consent') {
         setError(t('ragConversation.file.settingsConsentRequired'));
-      } else if (result.status === 'unsupported_format') {
-        setError(t('ragConversation.file.unsupportedFormat'));
       } else if (result.status === 'size_exceeded') {
         setError(t('ragConversation.file.invalidSize'));
       } else if (result.status === 'route_changed') {
@@ -204,6 +201,8 @@ export function useConversationFileAttachment(input: {
         setError(t('ragConversation.file.localReaderBusy'));
       } else if (result.status === 'unreadable') {
         setError(t('ragConversation.file.invalidContent'));
+      } else if (result.status === 'failure') {
+        setError(getRagConversationFailureCopy(result.kind));
       } else if (result.status === 'unavailable') {
         setError(t('ragConversation.file.unavailable'));
       }

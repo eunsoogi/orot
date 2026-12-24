@@ -3,10 +3,6 @@ import {
   SAVED_REPORT_SOURCE_EDITS,
 } from '../storage/savedReportSourceEdits';
 import {
-  visibleIndexedSummary,
-  visibleSummary,
-} from '../storage/symptomSummaryQuarantine';
-import {
   dailyReportHistoricalBodies,
   historicalDailyBodyVisible,
 } from '../storage/dailyReportHistoricalBodyQuery';
@@ -21,8 +17,8 @@ export const summaryBody = `(
   AND json_type(r.result_json,'$.modelId')='text'
   AND json_type(r.result_json,'$.providerId')='text'
   AND (json_type(r.result_json,'$.analysis.presentation') IS NULL OR ${summaryPresentation}='symptom_summary'))`;
-export const summaryHistory = `json_extract(r.result_json, '$.inputLineage') = 'complete'
-  AND json_extract(r.result_json, '$.createdAt') = r.created_at`;
+export const summaryHistory =
+  "json_extract(r.result_json, '$.createdAt') = r.created_at";
 
 /** Both metadata projections share the live policy and exact removal stamp. Only the
  * protected feed may use body flags previously recorded by the source write. */
@@ -34,8 +30,7 @@ export function summaryCatalogProjection(
   const presentation = indexed ? 'r.presentation' : summaryPresentation;
   const body = indexed ? 'r.body_ok' : summaryBody;
   const history = indexed ? 'r.history_ok' : summaryHistory;
-  const source = indexed ? 'recent_summary_catalog_v6' : 'symptom_summary_runs';
-  const visible = indexed ? visibleIndexedSummary : visibleSummary;
+  const source = indexed ? 'recent_summary_catalog_v7' : 'symptom_summary_runs';
   const daily = tables.has('daily_report_revisions');
   const versioned = tables.has(summaryCatalogRevisions);
   const removalVersion = versioned
@@ -50,7 +45,9 @@ export function summaryCatalogProjection(
     'symptom_summary_periods',
     'symptom_entries',
   ].every(table => tables.has(table));
-  const summaryVisibility = !feed ? '1' : summaryGuardTables ? visible : '0';
+  // A pending symptom deletion stops new use, not display. A store without
+  // these tables still lists nothing in the feed.
+  const summaryVisibility = !feed || summaryGuardTables ? '1' : '0';
   const currentDaily = currentDailySummary(tables, feed);
   const invalid = tables.has('conversation_invalid_summaries')
     ? 'EXISTS(SELECT 1 FROM conversation_invalid_summaries i WHERE i.id=r.id)'
@@ -68,16 +65,16 @@ export function summaryCatalogProjection(
         })`
       : ''
   }${
-    // The recent feed also needs the receipt that the text is only out of
-    // date: a rewritten row has none and is not offered as a recent result.
-    !feed
-      ? ''
-      : tables.has(SAVED_REPORT_SOURCE_EDITS)
-        ? ` OR NOT ${reportSourceEdited('generated_summary', 'r.id')}`
-        : ' OR 1'
+    // Without the receipt that the text is only out of date, the row was
+    // rewritten. Full Records leaves an active daily report to its own reader.
+    tables.has(SAVED_REPORT_SOURCE_EDITS)
+      ? ` OR ${feed || !daily ? '1' : 'd.run_id IS NULL'} AND NOT ${reportSourceEdited('generated_summary', 'r.id')}`
+      : feed
+        ? ' OR 1'
+        : ''
   })`;
-  // An unverified period stops new use, not display. Without known inputs the
-  // detail has no body to open, so that row stays unavailable.
+  // An unverified period stops new use, not display. A saved body that names
+  // another save time is not the listed one, so that row stays unavailable.
   const quarantine = tables.has('summary_period_policy')
     ? `(EXISTS(SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='quarantined') AND NOT COALESCE((${history}),0))`
     : '1';
@@ -94,8 +91,7 @@ export function summaryCatalogProjection(
         AND ${presentation} = 'symptom_summary'
         AND (${history})
         AND EXISTS (SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id)
-        AND (EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)${tables.has(SAVED_REPORT_SOURCE_EDITS) ? ` OR ${reportSourceEdited('generated_summary', 'r.id')}` : ''})
-        AND (${visible})`
+        AND (EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)${tables.has(SAVED_REPORT_SOURCE_EDITS) ? ` OR ${reportSourceEdited('generated_summary', 'r.id')}` : ''})`
       : '0';
   // Full Records alone can re-open an exact, prospectively retained run.
   // Keep the active-only ordinary and indexed Recent projections unchanged.
@@ -109,7 +105,7 @@ export function summaryCatalogProjection(
     tables.has(dailyReportHistoricalBodies) &&
     tables.has(SAVED_REPORT_SOURCE_EDITS) &&
     tables.has('health_context_generation')
-      ? `(${readableHistory}) OR (d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visible}))`
+      ? `(${readableHistory}) OR (d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}))`
       : readableHistory;
   return `SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
     ${indexed ? 'r.rank AS rank,' : ''}
@@ -120,7 +116,7 @@ export function summaryCatalogProjection(
     ${removalVersion} AS removalVersion
     FROM ${source} r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
     ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}
-    WHERE (${summaryVisibility}) AND (${currentDaily}) AND (${indexed ? 'r.reviewed_ok=1' : 'json_valid(r.result_json)'}) AND (
+    WHERE (${summaryVisibility}) AND (${currentDaily}) AND (${indexed ? '1' : 'json_valid(r.result_json)'}) AND (
       ${daily ? 'd.run_id IS NOT NULL OR' : ''}
     (${body}))`;
 }

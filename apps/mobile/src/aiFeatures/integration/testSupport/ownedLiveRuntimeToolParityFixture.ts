@@ -42,7 +42,7 @@ export function fixture(selector: boolean) {
   };
   const observer: RagConversationObserver = {
     inputOrigin: 'composer',
-    protectedLocalInput: true,
+    memoryCommand: true,
   };
   const registry = new LocalEvidenceReferenceRegistry();
   const researchInputs = createResearchInputTracker(

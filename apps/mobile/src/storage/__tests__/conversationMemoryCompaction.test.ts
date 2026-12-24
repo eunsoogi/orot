@@ -111,7 +111,9 @@ test('compaction preserves unchanged memory dependencies and invalidates changed
     });
     await memory.compact([]);
     expect((await storage.list('session')).items).toEqual([]);
-    expect(await summaries.read('summary')).toBeNull();
+    // The saved summary keeps its text, but no tool can use it.
+    expect(await summaries.read('summary')).not.toBeNull();
+    expect((await catalog.search({ query: '', limit: 20 })).items).toEqual([]);
     await memory.append(record);
     await storage.append({ ...value, id: 'turn-3' });
     await memory.append({ ...record, text: 'Edited memory' });

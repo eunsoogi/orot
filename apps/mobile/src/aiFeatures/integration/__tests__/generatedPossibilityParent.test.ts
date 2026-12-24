@@ -117,6 +117,6 @@ test('Disease Possibility stores a generated conversation parent', async () => {
       }),
     ]);
     await conversations.deleteSession('session');
-    expect(await storage.read(savedId)).toBeNull();
+    expect(await storage.read(savedId)).toEqual(saved);
   });
 });

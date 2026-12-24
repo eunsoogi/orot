@@ -28,7 +28,10 @@ export const apiKeyModels = [
 
 /** Only the key and the model reply are synthetic; the selection, session and
  * mounted send are the app's own. */
-function optionFor(providerId: string, isCurrent: () => boolean) {
+export function selectedModelOption(
+  providerId: string,
+  isCurrent: () => boolean,
+) {
   const descriptor = apiKeyProviderDescriptor(providerId);
   return descriptor
     ? apiKeyOption(
@@ -56,7 +59,7 @@ export async function sendWithApiKeyModel(
   const selection = { providerId, modelId: apple.modelId };
   jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(selection);
   let keyCurrent = true;
-  const option = optionFor(providerId, () => keyCurrent);
+  const option = selectedModelOption(providerId, () => keyCurrent);
   const f = await setup(selection);
   const onSend = jest.fn(async (...sent: readonly unknown[]) => {
     const observer = sent[3] as {

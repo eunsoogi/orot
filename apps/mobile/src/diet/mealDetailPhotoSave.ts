@@ -2,9 +2,8 @@ import type { DietRepository } from './dietRepository';
 import { dietErrorMessage, type AddPhotoSource } from './mealPhotoAdd';
 import type { PreparedMealPhoto } from './mealRegistration';
 
-/** Failures a retry cannot fix: the meal is full or gone, or the photo is already registered. */
+/** Failures a retry cannot fix: the meal is gone, or the photo is already registered. */
 const finalFailures = new Set([
-  'MealPhotoLimitError',
   'MealNotFoundError',
   'MealPhotoAlreadyRegisteredError',
 ]);

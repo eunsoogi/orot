@@ -44,7 +44,7 @@ pnpm test:unit
 
 `pnpm format:write`는 검사 대상 파일을 정리합니다. 코드 표면과 제외 근거는 [코드 품질 검사 안내](code-quality.md)에 있습니다.
 
-macOS에서 배송 Swift 소스의 복약 용량 커서와 주입된 native tool lifecycle 단위 회귀를 실행합니다. CI에서는 별도 최상위 workflow가 아니라 `Unit Test`의 `Swift host regressions` macOS job으로 실행하며, Linux 선별 단계에서 입력 변경이 확인되면 단위·컴포넌트 검사와 병렬 실행합니다. PR은 기준 브랜치와의 공통 조상부터, main 푸시는 푸시 전후를 비교합니다. 야간·수동 Full `E2E Test`와 `Release`는 재사용 워크플로 `.github/workflows/ios-swift-host-regressions.yml`로 같은 전수 검사를 실행합니다. 선별 로그의 `Swift host regressions`에 실행 여부와 이유가 남습니다. 입력 목록이나 비교가 불확실하면 실행하며 수동 실행도 항상 전수 검사합니다. 신뢰된 `main` 실행에서 `Swift host regressions`가 실패하면 이후 `Unit Test` 선별은 `missed-failure-recovery` 이유로 자동으로 전수 검사를 복귀하며, 더 최근 신뢰된 `main` 실행이 해당 커밋 또는 후손 커밋에서 통과할 때까지 유지합니다(기록을 모두 확인하지 못하면 `recovery-check-unavailable`과 원인을 남기고 실행). 추가로 누락이 의심되면 저장소 변수 `OROT_FORCE_SWIFT_HOST`를 `true`로 설정해 이후 실행부터 전수 검사로 복귀합니다. 파일 보호 지원 여부 출력은 환경 진단이며 보호 검증 성공을 뜻하지 않습니다.
+macOS에서 배송 Swift 소스의 복약 용량 커서와 주입된 native tool lifecycle 단위 회귀를 실행합니다. CI에서는 별도 최상위 workflow가 아니라 `Unit Test`의 `Swift host regressions` macOS job으로 실행하며, Linux 선별 단계에서 입력 변경이 확인되면 단위·컴포넌트 검사와 병렬 실행합니다. PR은 기준 브랜치와의 공통 조상부터, main 푸시는 푸시 전후를 비교합니다. 야간·수동 Full `E2E Test`와 `Release`는 재사용 워크플로 `.github/workflows/ios-swift-host-regressions.yml`로 같은 전수 검사를 실행합니다. 선별 로그의 `Swift host regressions`에 실행 여부와 이유가 남습니다. iOS 소스(테스트 타깃 포함), `scripts/tests/`, `scripts/ci/`, `.github/actions/`, workflow 전체가 입력이며, iOS compile과 같은 [mac-check-exclusions.mjs](../scripts/ci/mac-check-exclusions.mjs)의 도구만 제외합니다. 입력 목록이나 비교가 불확실하면 실행하며 수동 실행도 항상 전수 검사합니다. 신뢰된 `main` 실행에서 `Swift host regressions`가 실패하면 이후 `Unit Test` 선별은 `missed-failure-recovery` 이유로 자동으로 전수 검사를 복귀하며, 더 최근 신뢰된 `main` 실행이 해당 커밋 또는 후손 커밋에서 통과할 때까지 유지합니다(기록을 모두 확인하지 못하면 `recovery-check-unavailable`과 원인을 남기고 실행). 추가로 누락이 의심되면 저장소 변수 `OROT_FORCE_SWIFT_HOST`를 `true`로 설정해 이후 실행부터 전수 검사로 복귀합니다. 파일 보호 지원 여부 출력은 환경 진단이며 보호 검증 성공을 뜻하지 않습니다.
 
 ```sh
 scripts/tests/native-swift-regressions-host.sh
@@ -250,6 +250,10 @@ node scripts/ci/ios-test-results.mjs duo build/ios-duo-launch.xcresult build/ios
 node scripts/ci/ios-test-simulator.mjs cleanup duo build/ios-duo-owner.json
 ```
 
+새 Duo Simulator는 접힌 상태로 켜지고, iOS 27.1 런타임은 XCUITest에서 접힘 각도를 읽거나 바꾸는 기능을 지원하지 않습니다. 펼친 화면이 필요한 `OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation`은 기본 Duo 인벤토리에 넣지 않고 단일 수락 진단으로 선택합니다. XCTest의 방향 지정은 무시되고 앱이 요청하는 회전도 UIKit이 거부하므로, 준비한 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 나오면 3분 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례는 녹음 상세와 식단 선택의 삭제가 동작 수·되돌리기·회전에도 같은 자리에 남는지 확인하며, 실제 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
+
+한눈에 요약의 카드 끌기를 두 열에서 확인하는 `OrotUITests/OverviewWidgetDragUITests/testWidgetDragsFollowColumnsOnOpenDuo`도 같은 이유로 단일 수락 진단으로만 선택합니다. 소유 Duo를 Device Hub의 Open으로 펼친 뒤 실행하고, 로그에 `OROT_DUO_ROTATE portrait` 또는 `OROT_DUO_ROTATE landscape`가 한 번 나오면 150초 안에 Rotate Right로 그 방향이 될 때까지 돌리세요. 이 사례도 앱 창의 짧은 변이 650pt보다 작으면 건너뛰지 않고 실패합니다.
+
 문서 사진 가져오기 검증은 기본 Duo 인벤토리와 별도로 단일 수락 진단으로 실행합니다. 새로 소유한 Duo Simulator에서 아래 실행을 선택하면 runner가 합성 사진을 소유 기기의 Photos 보관함에 추가하고, XCTest는 실제 Photos picker에서 사진을 선택합니다. 진단 결과를 확인한 뒤 소유 Simulator를 정리하세요.
 
 ```sh
@@ -312,7 +316,7 @@ node scripts/ci/ios-test-simulator.mjs cleanup core build/ios-core-owner.json
 
 진료 질문의 백그라운드 중단과 재요청은 별도 Core 진단으로 실행합니다. 새로 소유한 Simulator에서 `run-ios-tests.mjs`와 `ios-test-results.mjs`에 `OrotUITests/ConversationVisitRetryUITests/testInterruptedVisitShortcutRetriesSameAppointmentAfterForegroundReturn` 한 건을 명시합니다. 합성 요청을 보류한 뒤 홈으로 이동하고, 같은 앱 프로세스에서 네이티브 실행권 종료와 복귀를 확인합니다. 재요청은 같은 합성 예약의 검토 카드 한 개와 SQLite 완료 한 건을 확인합니다. 기존 Core 빌드, 소유권 파일 및 정리 절차를 따릅니다.
 
-같은 선택자에 `TEST_RUNNER_OROT_VISIT_RETRY_RELEASE=1`을 지정하면, 실제 Home 전환 후 테스트 fixture가 기존 네이티브 API로 원래 요청의 실행권을 반납합니다. 앱의 실제 포그라운드 확인이 실행권 상실을 감지해야 하며, SQLite에는 원래 요청의 중단 사유 `lease-check-failed`와 재요청 완료 한 건이 남아야 합니다. 기본 실행은 OS 자연 만료를 기다리며, 실행권을 반납하는 모드의 결과는 자연 만료의 증거와 구분합니다.
+기본 실행은 실제 Home 전환 후 테스트 fixture가 기존 네이티브 API로 원래 요청의 실행권을 반납합니다. 앱의 실제 포그라운드 확인이 실행권 상실을 감지해야 하며, SQLite에는 원래 요청의 중단 사유 `lease-check-failed`와 재요청 완료 한 건이 남아야 합니다. 이 결과는 OS 자연 만료의 증거가 아닙니다. XCTest는 앱에 자체 백그라운드 실행권을 유지하므로 Simulator에서는 자연 만료가 관찰된 적이 없습니다. 자연 만료를 확인하려면 `TEST_RUNNER_OROT_TEST_VISIT_RETRY_NATURAL_EXPIRY=1`을 지정하고, SQLite의 중단 사유가 `expired`인지 따로 기록합니다.
 
 전사 후보 검토의 영속화는 `encounter-review-persistence` 전용 cohort에서 별도로 실행합니다. 기존 state/shared persistence 묶음이 저장한 건강 관찰도 실제 충돌 검사 대상이므로 같은 데이터베이스의 다음 단계로 덧붙이지 않습니다. 다른 작업과 겹치지 않는 제품 경로와 소유권 파일을 사용하세요.
 
@@ -410,11 +414,20 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 
 `Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 `main`의 매일 03:00 KST schedule과 수동 `workflow_dispatch`만 사용하며 PR이나 push에서는 시작하지 않습니다. PR에서 E2E 필수 상태를 기다리지 않고, release workflow는 exact target SHA의 성공한 nightly E2E receipt를 요구합니다.
 
+### 모바일 테스트 실행 시간
+
+`Unit Test`는 모바일 테스트 전체를 Jest의 `--shard`로 다섯 작업에 나눕니다. Jest는 파일 경로만으로 작업을 정하므로 새 파일이나 이름이 바뀐 파일도 정확히 한 작업에서 실행합니다. 측정값과 채택하지 않은 방법은 [CI 성능 기록](ci-performance.md#mobile-shard-workers-and-transform-cache-4468)에 있습니다.
+
+- **작업자 수**: CI에서는 코어의 75%를 사용합니다. 모든 코어를 쓰면 약 9% 빨라지지만, 저장과 읽기의 시간을 재는 테스트가 실패할 수 있어 코어 하나를 남깁니다.
+- **변환 캐시**: `main`의 매일 실행과 수동 실행이 작업별로 변환한 코드를 저장하고, PR은 같은 번호의 작업 것만 복원합니다. 키에는 Node, 잠금 파일, 패치, Jest와 Babel 설정, 변환기가 들어갑니다. 이 입력이 바뀌면 다음 저장까지 캐시 없이 실행합니다.
+- **오래되거나 손상된 캐시**: Jest가 파일마다 내용 키와 체크섬을 확인하고 맞지 않으면 다시 변환합니다. 복원에 실패해도 시간만 더 걸립니다.
+- **캐시를 쓰지 않는 실행**: `main` push는 테스트 지도를 수집하느라 변환 결과가 다르고, 매일 실행과 `Release`는 처음부터 변환합니다.
+
 ### 선택된 모바일 테스트
 
-`Unit Test`는 모바일 테스트 전체를 세 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.
+`Unit Test`는 모바일 테스트 전체를 다섯 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.
 
-- **자격 기록**: `scripts/ci/mobile-selection-qualification.json`에 완료된 비교 200회 이상, 놓친 실패 0건, 수집 비용 2배 이하와 보고서 링크가 있어야 합니다. 현재 이 파일은 없으므로 항상 전체를 실행합니다. 비교마다 남는 `selectorVersion`이 [현재 선택기](../scripts/ci/mobile-selector-version.mjs)와 같아야 셉니다. 선택기 파일이 바뀌면 0회부터 다시 셉니다.
+- **자격 기록**: `scripts/ci/mobile-selection-qualification.json`에 완료된 비교 200회 이상, 놓친 실패 0건, 수집 비용 2배 이하와 보고서 링크가 있어야 합니다. 수집 비용은 다섯 작업이 모두 성공한 실행으로만 계산합니다. 현재 이 파일은 없으므로 항상 전체를 실행합니다. 비교마다 남는 `selectorVersion`이 [현재 선택기](../scripts/ci/mobile-selector-version.mjs)와 같아야 셉니다. 선택기 파일이 바뀌면 0회부터 다시 셉니다.
 - **재사용**: 같은 PR의 24시간 안에 성공한 실행에서 통과했고 전체 입력이 같은 테스트만 다시 실행하지 않습니다. 선택과 별도로, 같은 `reuseVersion`으로 재사용을 실제로 제안한 비교 200회가 필요합니다.
 - **전체 실행**: fork, 기본 브랜치가 아닌 base, 실행 전체의 재시도, 비교나 지도가 없거나 오래된 경우, 지도가 설명하지 못하는 변경은 전체를 실행합니다. 변경 경로는 다른 workflow와 [공유하는 비교](code-quality.md#비교-결과-공유)로 확인합니다. 설정, 잠금 파일, 공용 준비 코드, fixture, 소스의 추가·삭제·이름 변경이 여기에 속합니다.
 - **항상 실행**: 새 테스트, 바뀐 테스트, 파일을 직접 읽는 테스트와 지도에 실행 기록이 없는 테스트는 재사용하거나 건너뛰지 않습니다.

@@ -41,6 +41,9 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
             self.continuationDelegation = continuationDelegation
         }
 
+        /// True once any frame was given to the socket, even if its receipt never came.
+        private(set) var hasHandedFrame = false
+
         func claim() -> Bool {
             lock.lock()
             defer { lock.unlock() }
@@ -83,6 +86,7 @@ final class LiveNativeResultDispatchAuthority: @unchecked Sendable {
                 retire()
                 return false
             }
+            hasHandedFrame = true
             let last = phase == .output
             phase = last ? (requiresWireReceipt ? .awaitingWire : .finished) : .output
             send()

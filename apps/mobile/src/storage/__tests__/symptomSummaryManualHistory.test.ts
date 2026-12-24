@@ -126,14 +126,14 @@ test('protects a memory created after summary storage is first opened', async ()
       'DELETE FROM agent_memory_records WHERE id = ?',
       ['memory'],
     );
-    expect(await store.read('memory-summary')).toBeNull();
+    const kept = { summary: value, sourceChanged: true };
+    expect(await store.readWithStatus('memory-summary')).toEqual(kept);
     await connection.database.execute(
       'INSERT INTO agent_memory_records (id, record_json) VALUES (?, ?)',
       ['memory', JSON.stringify(memory)],
     );
-    await expect(store.append(value)).rejects.toThrow(
-      'removed or its sources changed',
-    );
+    // The same memory saved again does not reopen the kept summary.
+    expect(await store.readWithStatus('memory-summary')).toEqual(kept);
     await store.append({ ...value, id: 'memory-summary-recreated' });
     await connection.database.execute('DROP TRIGGER summary_memory_deleted');
     await connection.database.execute(
@@ -141,6 +141,10 @@ test('protects a memory created after summary storage is first opened', async ()
       ['memory'],
     );
     const reopened = createSymptomSummaryStorage(connection.database);
-    expect(await reopened.read('memory-summary-recreated')).toBeNull();
+    // A deletion that no trigger saw closes the summary at the next start.
+    expect(await reopened.readWithStatus('memory-summary-recreated')).toEqual({
+      ...kept,
+      summary: { ...value, id: 'memory-summary-recreated' },
+    });
   });
 });

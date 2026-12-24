@@ -11,14 +11,16 @@ export type ConversationToolContext = Pick<
   'onApprovalWait'
 > & {
   readonly inputOrigin?: 'composer' | 'shortcut';
+  /** The request is the app's finished transcript of what the user said. */
+  readonly spokenRequest?: true;
   readonly overviewVisitSelection?:
     | import('../routes/overview/overviewVisitSelection').OverviewVisitSelection
     | null;
   readonly possibilityReceipt?: OverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: PreparedVisitReceipt;
-  readonly protectedLocalInput?: true;
-  /** The user typed a request to remember something. It goes to the selected
-   * model like any other message, but starts no search. */
+  /** The user typed a request to remember something, or to keep the summary on
+   * screen. It goes to the selected model like any other message, but starts
+   * no search. */
   readonly memoryCommand?: true;
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;
@@ -29,6 +31,11 @@ export type ConversationToolContext = Pick<
     readonly isDurablyCurrent?: () => Promise<boolean>;
   };
 };
+
+/** The request is the user's own words, typed or spoken, not a canned prompt. */
+export const isUsersOwnRequest = (
+  observer?: Pick<ConversationToolContext, 'inputOrigin' | 'spokenRequest'>,
+) => observer?.inputOrigin === 'composer' || observer?.spokenRequest === true;
 
 /** The text turn that owns composer-only tool views. Its signal and run ID
  * retire every view read and proof prepared for that turn. */

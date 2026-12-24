@@ -50,12 +50,21 @@ export interface RegistryEntry {
    * model, tool or capture read uses it, and a change never refuses it. */
   readonly openSaved?: SourceReader;
 }
+interface ReferenceRegistration {
+  readonly reference: EvidenceReference;
+  readonly capture?: ConversationCaptureCapability;
+  readonly validate: ReferenceValidator;
+  readonly readSource: SourceReader;
+  readonly openSaved?: SourceReader;
+}
 /** Keeps raw local identifiers behind a turn-local citation that can be revalidated before use. */
 export class LocalEvidenceReferenceRegistry {
   private nextAlias = 0;
   private readonly searchChunks = new WeakMap<EvidenceChunk, EvidenceChunk>();
   private readonly entries = new Map<string, RegistryEntry>();
   readonly toolReferences = new ToolReferenceIndex();
+  /** Checks that could not read their source. They are refused like changed sources. */
+  failedReads = 0;
   private identifiers = new LocalEvidenceIdentifiers();
   /** Protected-storage snapshot only; no closures, provider payloads or network operations. */
   snapshot(): EvidenceRegistrySnapshot {
@@ -87,14 +96,17 @@ export class LocalEvidenceReferenceRegistry {
   registerSensitiveIdentifier(value: string): string {
     return this.identifiers.register(value);
   }
-  add(input: {
-    readonly reference: EvidenceReference;
-    readonly capture?: ConversationCaptureCapability;
-    readonly content: string;
-    readonly validate: ReferenceValidator;
-    readonly readSource: SourceReader;
-    readonly openSaved?: SourceReader;
-  }): EvidenceItem {
+  add(input: ReferenceRegistration & { readonly content: string }) {
+    const reference = this.addReference(input);
+    const item: EvidenceItem = {
+      ...reference,
+      content: this.redactText(input.content),
+    };
+    return item;
+  }
+  /** Issue a citation without any text, for a caller that never passes the
+   * record to a model or a search index. */
+  addReference(input: ReferenceRegistration): EvidenceReference {
     this.registerSensitiveIdentifier(input.reference.sourceId);
     this.registerSensitiveIdentifier(input.reference.evidenceId);
     const alias = ++this.nextAlias;
@@ -121,7 +133,7 @@ export class LocalEvidenceReferenceRegistry {
     });
     this.toolReferences.add(reference);
     registerConversationCapture(this, reference, input.capture);
-    return { ...reference, content: this.redactText(input.content) };
+    return reference;
   }
   redactText(value: string): string {
     return this.identifiers.redact(value);
@@ -211,6 +223,7 @@ export class LocalEvidenceReferenceRegistry {
         if (!(await entry.validate(signal, context)) || signal.aborted)
           return false;
       } catch {
+        this.failedReads++;
         return false;
       }
     }

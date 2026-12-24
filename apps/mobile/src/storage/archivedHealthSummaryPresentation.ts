@@ -20,6 +20,7 @@ import {
 } from '../ragConversation/healthSummary';
 import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedCitations';
 import * as documents from '../generatedReports/medicalDocumentReportDisplay';
+import { completeSummaryDeletion } from './summaryDeletionPolicy';
 import { visibleSummary } from './symptomSummaryQuarantine';
 import { decodeSavedSymptomSummary } from './symptomSummaryStorageCodec';
 
@@ -61,16 +62,16 @@ async function readOwnedArchivedSummaries(
   );
   // Do not start summary migration or a legacy recheck merely to draw chat.
   if (!schema.rows.length) return results;
-  // An unverified period means that records in it changed or went, so the text
-  // stays on display as an out-of-date summary, which starts no new use.
+  // An unverified period, unknown inputs or a pending symptom deletion keep the
+  // text on display as an out-of-date summary, which starts no new use.
   const { rows } = await tx.execute(
     `SELECT r.id, r.result_json,
      ${schema.rows[0]?.versioned === 1 ? `COALESCE((SELECT revision FROM ${summaryCatalogRevisions} WHERE summary_id=r.id),0)` : 'NULL'} AS revision,
-     (p.status <> 'current' OR EXISTS (SELECT 1 FROM conversation_invalid_summaries x WHERE x.id = r.id)) AS source_changed
+     (p.status <> 'current' OR NOT ${completeSummaryDeletion} OR NOT (${visibleSummary})
+       OR EXISTS (SELECT 1 FROM conversation_invalid_summaries x WHERE x.id = r.id)) AS source_changed
      FROM symptom_summary_runs r
      JOIN summary_period_policy p ON p.summary_id = r.id
-     JOIN json_each(?) i ON i.value = r.id
-     WHERE ${visibleSummary}`,
+     JOIN json_each(?) i ON i.value = r.id`,
     [
       JSON.stringify([
         ...new Set(owners.map(owner => owner.reference.summaryId)),
@@ -96,7 +97,6 @@ async function readOwnedArchivedSummaries(
       summary.id !== reference.summaryId ||
       summary.providerId !== owner.providerId ||
       summary.modelId !== owner.modelId ||
-      summary.inputLineage !== 'complete' ||
       summary.analysis.presentation !== 'symptom_summary'
     )
       continue;

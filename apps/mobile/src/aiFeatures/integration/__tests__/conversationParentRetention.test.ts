@@ -15,7 +15,7 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 
-test('a new conversation can retain a prior generated answer and follows its deletion', async () => {
+test('a new conversation can retain a prior generated answer and outlives its deletion', async () => {
   await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession(
@@ -133,16 +133,17 @@ test('a new conversation can retain a prior generated answer and follows its del
     }).read(secondTurnId);
     expect(grandchild?.sourceStatus).toBe('unknown');
     await storage.deleteSession('parent-session');
+    // Both later answers stay saved, and neither can be used again.
     expect(await storage.read(firstTurnId)).toBeNull();
     expect(await storage.read(secondTurnId)).toBeNull();
     expect(
       (
         await connection.database.execute(
-          'SELECT id FROM conversation_artifacts WHERE id = ?',
-          [firstTurnId],
+          'SELECT id FROM conversation_artifacts WHERE id IN (?, ?) ORDER BY id = ?',
+          [firstTurnId, secondTurnId, secondTurnId],
         )
       ).rows,
-    ).toEqual([]);
+    ).toEqual([{ id: firstTurnId }, { id: secondTurnId }]);
     sessions.dispose();
   });
 });

@@ -152,6 +152,19 @@ export async function attestNonPeriodVisitMemory(
     if (stamp.rows.length !== 1)
       throw new Error('The current explicit review is unavailable.');
   }
+  await setupNonPeriodVisitMemoryAttestation(tx);
+  await tx.execute(
+    'INSERT OR IGNORE INTO memory_non_period_visit_attestation VALUES (?,?,?)',
+    [
+      record.id,
+      reviewedMemoryRevision(record),
+      JSON.stringify(witness.parents),
+    ],
+  );
+}
+
+/** An empty table attests no memory. */
+export async function setupNonPeriodVisitMemoryAttestation(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS memory_non_period_visit_attestation(memory_id TEXT NOT NULL,revision TEXT NOT NULL,parents_json TEXT NOT NULL,PRIMARY KEY(memory_id,revision))',
   );
@@ -167,14 +180,6 @@ export async function attestNonPeriodVisitMemory(
         OR json_extract(OLD.record_json, '$.createdAt') IS NOT json_extract(NEW.record_json, '$.createdAt')
         OR ${memoryContentChangedPredicate()}
       BEGIN DELETE FROM memory_non_period_visit_attestation WHERE memory_id=OLD.id; END`,
-  );
-  await tx.execute(
-    'INSERT OR IGNORE INTO memory_non_period_visit_attestation VALUES (?,?,?)',
-    [
-      record.id,
-      reviewedMemoryRevision(record),
-      JSON.stringify(witness.parents),
-    ],
   );
 }
 
