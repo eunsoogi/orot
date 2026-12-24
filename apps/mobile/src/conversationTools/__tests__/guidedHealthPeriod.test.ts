@@ -1,7 +1,7 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { NativeModules } from 'react-native';
 import { guidedConversationPeriod } from '../guidedHealthPeriod';
-import { parseHealthContextToolInput } from '../healthContextTool';
+import { parseHealthContextToolInput } from '../healthContextToolInput';
 import {
   healthContextToolDefinition,
   withNativeHealthDayMinimum,

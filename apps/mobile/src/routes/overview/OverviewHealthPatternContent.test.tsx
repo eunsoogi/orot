@@ -184,3 +184,21 @@ test('period tabs switch the local list independently of the questions and never
   expect(screen.queryByText('직접 물어보기')).toBeNull();
   expect(host.launchSelected).not.toHaveBeenCalled();
 });
+
+test.each([
+  ['retrieval_failed', 'ragConversation.failureRetrieval'],
+  [
+    'provider_response_malformed',
+    'ragConversation.failureProviderResponseMalformed',
+  ],
+  ['validation_failed', 'ragConversation.failureValidation'],
+  ['stale_evidence', 'ragConversation.failureStaleEvidence'],
+  ['provider_answer_stalled', 'ragConversation.failureAnswerStalled'],
+] as const)('a comparison that ended with %s names it', async (kind, key) => {
+  const host = fixture();
+  host.launchSelected.mockResolvedValue({ status: 'failed', kind });
+  await render(<OverviewHealthPatternContent owner={host.owner} />);
+  await fireEvent.press(screen.getByTestId('health-pattern-question-0'));
+  expect(await screen.findByText(t(key))).toBeVisible();
+  expect(screen.queryByText(t('healthPatterns.failed'))).toBeNull();
+});

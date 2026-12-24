@@ -4,8 +4,8 @@ import type {
 } from '@orot/agent-runtime';
 import { analysisWorkflowBudget } from '../../../agent/evidenceWorkflowBudget';
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
-import { createDailyReportDeadlineContext } from '../dailyReportDeadline';
-import { selectDailyReportFacts } from '../dailyReportModel';
+import { runDailyGraphFixture } from '../testSupport/runDailyGraphFixture';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
 import {
   preparedContext,
@@ -57,6 +57,7 @@ async function privateCloudFixture(replies: readonly LanguageModelResponse[]) {
   expect(option.privacyBoundary).toBe('selected-context-remote');
   const approved: OutboundProcessingRequest[] = [];
   const wireMaxima: Array<number | undefined> = [];
+  const wires: ReturnType<typeof serializeAppleRequest>[] = [];
   const receive = (request: LanguageModelRequest) => {
     expect(approved).toHaveLength(wireMaxima.length + 1);
     const wire = serializeAppleRequest(request);
@@ -64,6 +65,7 @@ async function privateCloudFixture(replies: readonly LanguageModelResponse[]) {
     const result = replies[wireMaxima.length];
     if (!result) throw new Error('Unexpected PCC inference dispatch.');
     wireMaxima.push(wire.maxOutputTokens);
+    wires.push(wire);
     return result;
   };
   jest
@@ -72,54 +74,54 @@ async function privateCloudFixture(replies: readonly LanguageModelResponse[]) {
   jest.spyOn(bridge, 'stream').mockImplementation(async function* (request) {
     yield { type: 'completed', response: receive(request) };
   });
-  const consent = {
-    authorize: async (request: OutboundProcessingRequest) => {
+  const consent = dailyTestConsent(
+    async (request: OutboundProcessingRequest) => {
       expect(request.remoteProcessing).toBe(true);
       approved.push(request);
       return 'authorized' as const;
     },
-  };
-  return { option, approved, consent, wireMaxima };
+  );
+  return { option, approved, consent, wireMaxima, wires };
 }
 
 test('the selected real Apple private-cloud Daily authorizes the actual SDK-default writer', async () => {
-  const f = await privateCloudFixture([complete('{"indexes":[0]}')]);
+  const f = await privateCloudFixture([
+    complete('{"type":"result","value":{"indexes":[0]}}'),
+  ]);
   const selection = selectedTextProvider(
     f.option.provider,
     true,
     f.option.modelId,
   );
-  const result = await selectDailyReportFacts({
+  const result = await runDailyGraphFixture({
     selected: { ...selection, option: f.option },
     consent: f.consent,
-    runId: 'synthetic-pcc-daily-writer',
     facts: [{ role: 'evidence', text: 'Synthetic measured observation.' }],
     signal: new AbortController().signal,
-    timeoutMs: null,
-    deadlineContext: createDailyReportDeadlineContext(),
     revalidate: async () => true,
   });
-  expect(result).toMatchObject({ status: 'selected', indexes: [0] });
+  expect(result).toMatchObject({ status: 'result', value: { indexes: [0] } });
   expect(f.approved.map(grant => grant.payload.maxOutputTokens)).toEqual([
     undefined,
   ]);
   expect(f.wireMaxima).toEqual([undefined]);
 });
 
-test('the selected real Apple private-cloud Visit authorizes SDK-default read and writer', async () => {
+test('stock PCC Visit authorizes SDK-default read and binds sources without a repeat', async () => {
   const prepared = preparedContext();
   const final = successfulOutputs(
     prepared.initialEvidence,
     prepared.supplementalEvidence,
     prepared.evidence.batch,
   )[1]!;
+  const { value } = JSON.parse(final) as { value: unknown };
   const f = await privateCloudFixture([
     toolReply({
       id: 'pcc-visit-read',
       name: 'local-personal-records',
       arguments: { query: '최근 검사 결과' },
     }),
-    complete(final),
+    complete(JSON.stringify({ type: 'result', value })),
   ]);
   const selection = {
     providerId: f.option.provider.id,
@@ -133,7 +135,17 @@ test('the selected real Apple private-cloud Visit authorizes SDK-default read an
     consent: f.consent,
     directOverview: true,
   });
-  expect(result.status).toBe('ready');
+  const { instructions, nativeResponseSchema: schema } = f.wires.at(-1)!;
+  expect(
+    schema?.kind === 'object' && schema.properties.map(field => field.name),
+  ).toEqual(['type', 'value']);
+  expect(instructions).not.toMatch(
+    /citations contain|citations=\[\]|value,citations/i,
+  );
+  if (result.status !== 'ready') throw new Error(result.status);
+  expect(
+    result.questions[0]?.citations.map(citation => citation.evidenceId),
+  ).toEqual([prepared.supplementalEvidence.evidenceId]);
   expect(f.approved.map(grant => grant.payload.maxOutputTokens)).toEqual([
     undefined,
     undefined,
@@ -187,8 +199,11 @@ test('an unbound native Disease request retains its previous maximum and cited r
     complete(
       JSON.stringify({
         type: 'result',
-        value: { answerKind: 'grounded', answer: limitedConsultedAnswer },
-        citations: [record.evidenceId],
+        value: {
+          answerKind: 'grounded',
+          answer: limitedConsultedAnswer,
+          supportingEvidenceIds: [record.evidenceId],
+        },
       }),
     ),
   ]);

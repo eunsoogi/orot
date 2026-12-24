@@ -28,6 +28,7 @@ import {
   boundedPublicWebRequest,
   PublicWebSearchTimeoutError,
 } from './boundedPublicWebRequest';
+import { publicWebCoverage } from './publicWebCoverage';
 import { publicWebUnavailableEvidence } from './publicWebUnavailableEvidence';
 import {
   PublicSearchOfflineError,
@@ -62,6 +63,7 @@ export function createPublicWebEvidence(input: {
     'public-web',
     input.restoredReferences,
   );
+  const coverageFor = publicWebCoverage();
   const tool: EvidenceSearchTool = {
     ...publicSearchToolDefinitions[0],
     sourceKind: 'external_medical',
@@ -218,16 +220,7 @@ export function createPublicWebEvidence(input: {
           const batch: EvidenceBatch = {
             items: [item],
             conflicts: [],
-            coverage: [
-              {
-                sourceKind: 'external_medical',
-                searchedSourceIds: [PUBLIC_WEB_SOURCE_ID],
-                gaps: [],
-                truncated: true,
-                resultLimit: 1,
-                returnedCount: 1,
-              },
-            ],
+            coverage: [coverageFor(response.citations)],
           };
           if (
             request.executionLimits !== 'unbounded' &&

@@ -223,7 +223,25 @@ enum GlassIconButtonTestAssertions {
             control.visualScale = 1
             control.layoutIfNeeded()
             XCTAssertEqual(control.configuration?.background.backgroundInsets.top, 0)
+            assertHeaderTones(of: control)
             control.removeFromSuperview()
+        }
+    }
+
+    /// A destructive action has the warning tone; a neutral one ignores its emphasis. Neither resizes.
+    @MainActor
+    private static func assertHeaderTones(of control: GlassIconButton) {
+        let size = control.bounds.size
+        let payload: [String: Any] = ["id": "page:synthetic", "label": "합성", "accessibilityLabel": "합성", "testID": "synthetic"]
+        for (flags, expected) in [
+            (["destructive": true, "neutralSelection": false], NavigationActionTone.destructiveTint),
+            (["primary": true, "neutralSelection": true], UIColor.label),
+        ] {
+            control.navigationAction = payload.merging(flags) { $1 } as NSDictionary
+            control.layoutIfNeeded()
+            XCTAssertEqual(control.configuration?.baseForegroundColor?.resolvedColor(with: control.traitCollection),
+                           expected.resolvedColor(with: control.traitCollection))
+            XCTAssertEqual(control.bounds.size, size)
         }
     }
 }

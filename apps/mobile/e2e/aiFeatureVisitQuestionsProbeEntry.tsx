@@ -8,7 +8,6 @@ import { registerEvidenceAppearanceGate } from './evidenceAppearanceGate';
 import { NextVisitQuestionsRoute } from '../src/aiFeatures/integration/NextVisitQuestionsRoute';
 import { resolveSelectedAiProvider } from '../src/aiFeatures/integration/provider';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
-import type { AiFeatureLocalData } from '../src/aiFeatures/integration/localData';
 import type { VisitQuestionsRenderInput } from '../src/aiFeatures/integration/AiFeatureFlowScreen';
 import type { VisitQuestionRouteOperations } from '../src/aiFeatures/integration/visitQuestionsRouteOperations';
 import type { VisitQuestionEvidenceItem } from '../src/agent/visitQuestions/taskContract';
@@ -19,7 +18,6 @@ import type {
 import type { NextVisitQuestion } from '../src/nextVisitQuestions/types';
 import { createVisitGenerationVisualRun } from './visitGenerationVisualState';
 import { PublicSearchConsentProbe } from './publicSearchConsentProbe';
-import { syntheticDiseaseCitation } from './aiFeatureVisitQuestionsSyntheticEvidence';
 import {
   evidenceSourceDuoVisitQuestionCitation,
   selectAiFeatureProbeDependencies,
@@ -51,60 +49,17 @@ const selectionStore: ProviderSelectionStore = {
   save: async () => undefined,
   clear: async () => undefined,
 };
-// This opt-in runner supplies fixed output without dispatching a model or evidence tool.
-const syntheticDiseaseRunner: NonNullable<
-  AiFeatureServiceDependencies['diseaseRunner']
-> = async (_workflow, _inventory, _invocation, _resolve, task) => ({
-  status: 'workflow',
-  result: {
-    status: 'result',
-    value: {
-      ...(task ? { presentation: 'symptom_summary' as const } : {}),
-      hypotheses: [
-        {
-          title: task ? '합성 증상 요약' : '합성 가능성 평가',
-          summary: '합성 기록을 사용해 화면 동작만 확인했어요.',
-          supportingEvidence: [syntheticDiseaseCitation],
-          contraryEvidence: [],
-          uncertainty: '합성 자료로는 실제 상태를 판단할 수 없어요.',
-          missingData: ['실제 건강 기록'],
-        },
-      ],
-    },
-    citations: [syntheticDiseaseCitation],
-    coverage: [],
-    checkpoint: {} as never,
-  },
-});
-const syntheticAiFeatureDependencies: AiFeatureServiceDependencies = {
-  selectedAi: {
-    selectionStore,
-    loadAppleOption: async () => syntheticOption,
-  },
-  // The opt-in fixture stays in memory and never dispatches an external model or reads encrypted records.
-  loadLocalData: async () =>
-    ({
-      rag: { index: async () => undefined, search: async () => [] },
-    }) as unknown as AiFeatureLocalData,
-  summaryStorage: async () => ({
-    append: async () => undefined,
-    list: async () => [],
-    read: async () => null,
-    readWithStatus: async () => null,
-  }),
-  externalEvidence: { search: async () => ({ status: 'unavailable' }) },
-  diseaseRunner: syntheticDiseaseRunner,
+const syntheticSelectedAi: AiFeatureServiceDependencies['selectedAi'] = {
+  selectionStore,
+  loadAppleOption: async () => syntheticOption,
 };
-const syntheticDiseaseFixtureEnabled =
-  launchSettings.OROT_DISEASE_HYPOTHESES_VISUAL_STATE === 'synthetic';
 const aiFeatureServiceDependencies = selectAiFeatureProbeDependencies(
   launchSettings,
-  syntheticDiseaseFixtureEnabled ? syntheticAiFeatureDependencies : undefined,
-  syntheticAiFeatureDependencies,
+  syntheticSelectedAi,
 );
 // Keep this callback stable so route-state rerenders do not abort generation as a provider change.
 const resolveSyntheticSelectedAi: VisitQuestionsRenderInput['resolveSelectedAi'] =
-  () => resolveSelectedAiProvider(syntheticAiFeatureDependencies.selectedAi);
+  () => resolveSelectedAiProvider(syntheticSelectedAi);
 
 const syntheticAppointment: Appointment = {
   id: 'synthetic-appointment-ai-feature-e2e',

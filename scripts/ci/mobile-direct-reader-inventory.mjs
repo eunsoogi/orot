@@ -13,6 +13,7 @@ export {
  * makes a new or removed reader visible in the pull request that causes it.
  */
 export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
+  { path: 'apps/mobile/__tests__/visitNativeTestContracts.test.tsx', kind: 'fs-read' },
   { path: 'apps/mobile/e2e/__tests__/LeaseProbeOverlay.test.js', kind: 'fs-read' },
   {
     path: 'apps/mobile/src/aiFeatures/integration/__tests__/coldConversationComposition.sqlite.test.js',
@@ -80,7 +81,11 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   { path: 'apps/mobile/src/layout/__tests__/TitleBlurSurfaceNoTint.test.tsx', kind: 'fs-read' },
   {
     path: 'apps/mobile/src/memory/__tests__/HistoryMemoryCorrection.sqlite.test.tsx',
-    kind: 'fs-read',
+    kind: 'helper',
+  },
+  {
+    path: 'apps/mobile/src/memory/__tests__/savedMemoryPrivacyText.sqlite.test.ts',
+    kind: 'helper',
   },
   {
     path: 'apps/mobile/src/memory/__tests__/savedMemoryReadDiagnostics.test.js',

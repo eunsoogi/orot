@@ -68,7 +68,8 @@ function liveCommonNativeModule() {
     typeof module.isLiveCommonConversationToolCurrent !== 'function' ||
     typeof module.claimLiveCommonConversationResult !== 'function' ||
     typeof module.retireLiveCommonConversationResult !== 'function' ||
-    typeof module.settleLiveCommonConversationResult !== 'function'
+    typeof module.settleLiveCommonConversationResult !== 'function' ||
+    typeof module.reportLiveCommonConversationSave !== 'function'
   )
     return;
   return module;

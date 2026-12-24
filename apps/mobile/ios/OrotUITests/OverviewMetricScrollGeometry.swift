@@ -6,7 +6,7 @@ enum OverviewMetricScrollGeometry {
     private static let edgeTolerance: CGFloat = 1
     private static let containmentTolerance: CGFloat = 0.001
 
-    /// Trim an edge-aligned navigation overlay from the actual app, window, route and scroll intersection.
+    /// Trim an edge-aligned or detached floating navigation overlay from the actual app, window, route and scroll intersection.
     static func unobscuredViewport(
         application: CGRect,
         window: CGRect,
@@ -42,10 +42,27 @@ enum OverviewMetricScrollGeometry {
             viewport.size.height = viewport.maxY - occlusion.maxY
             viewport.origin.y = occlusion.maxY
         } else {
-            return nil
+            return detachedNavigationViewport(viewport, occlusion: occlusion)
         }
 
         return FormScrollGeometry.valid(viewport) ? viewport : nil
+    }
+
+    /// The compact tab bar floats inside the safe area without meeting a viewport edge. Give up the whole band between
+    /// that bar and its nearer edge, along the bar's own axis. The gap must not exceed the bar's thickness, so a central
+    /// overlay, which would leave two usable rectangles, is still rejected.
+    private static func detachedNavigationViewport(_ viewport: CGRect, occlusion: CGRect) -> CGRect? {
+        guard occlusion.width != occlusion.height else { return nil }
+        let horizontal = occlusion.width > occlusion.height
+        let leading = horizontal ? occlusion.minY - viewport.minY : occlusion.minX - viewport.minX
+        let trailing = horizontal ? viewport.maxY - occlusion.maxY : viewport.maxX - occlusion.maxX
+        guard min(leading, trailing) <= min(occlusion.width, occlusion.height) else { return nil }
+
+        let edge: CGRectEdge = horizontal ? .minYEdge : .minXEdge
+        let distance = trailing <= leading ? leading : leading + (horizontal ? occlusion.height : occlusion.width)
+        let parts = viewport.divided(atDistance: distance, from: edge)
+        let usable = trailing <= leading ? parts.slice : parts.remainder
+        return FormScrollGeometry.valid(usable) ? usable : nil
     }
 
     /// Require all four card edges inside the visible area; hittability alone can include an obscured edge.

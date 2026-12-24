@@ -7,6 +7,7 @@ import {
   syntheticApiHttp,
 } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { prepareSyntheticReportWire } from './anthropicReportSurfaceWire';
+import { encodeDailyGraphResult } from './encodeDailyGraphResult';
 
 export const vendor = apiKeyProviderDescriptor('anthropic-api')!;
 export const first = {
@@ -32,7 +33,7 @@ export function coldOverviewReportWire() {
   const live = prepareSyntheticReportWire(
     details(next.modelId),
     undefined,
-    '{"indexes":[0]}',
+    encodeDailyGraphResult({ indexes: [0] }),
   );
   const release = Promise.withResolvers<void>();
   const load: typeof loadReportApiKeyOption = (descriptor, choice, options) =>

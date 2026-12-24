@@ -9,8 +9,7 @@ import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { now } from '../testSupport/persistenceFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
-const qualitative =
-  '진료 때 심박수 기록 중 어떤 부분을 보여 드리면 도움이 될까요?';
+const grounded = '심박수 75회/분 기록을 진료 때 어떻게 살펴보면 도움이 될까요?';
 const rejected = '심박수가 분당 999회였는데 진료 때 어떻게 설명할까요?';
 
 function textOf(request: LanguageModelRequest) {
@@ -24,7 +23,7 @@ function textOf(request: LanguageModelRequest) {
 }
 
 test.each(['first', 'correction', 'reject'] as const)(
-  'closed direct Visit uses record topics without leaking or rewriting quantities: %s',
+  'closed direct Visit projects compact exact measurements and rejects invented facts: %s',
   async mode => {
     jest.useFakeTimers({ now: new Date(now) });
     try {
@@ -45,6 +44,15 @@ test.each(['first', 'correction', 'reject'] as const)(
           ingestedAt: effectiveAt,
           value: { kind: 'quantity', amount: 75, unit: 'count/min' },
         });
+        await fixture.records.put('health_observation', {
+          ...pulse,
+          id: 'agenda-weight',
+          concept: 'body_mass',
+          effectiveAt,
+          recordedAt: effectiveAt,
+          ingestedAt: effectiveAt,
+          value: { kind: 'quantity', amount: 72.4567, unit: 'kg' },
+        });
         await fixture.records.put('symptom_entry', {
           id: 'agenda-cough',
           status: 'active',
@@ -56,18 +64,11 @@ test.each(['first', 'correction', 'reject'] as const)(
           description: '기침',
           severity: 2,
         });
-        const transport = scriptedProvider((wire, call) => {
-          const messages = textOf(wire);
-          const rawOperands =
-            /minimumSample|maximumSample|count\/min|2026-11-01T09:00|999회/u.test(
-              messages,
-            );
-          // The synthetic writer has the same failure only when it sees the bad
-          // example or raw measurements; it is never a real Apple model claim.
+        const transport = scriptedProvider((_wire, call) => {
+          // A source-backed numeric question is legitimate, while an invented
+          // amount remains invalid. This is a synthetic wire, not an Apple-model claim.
           const bad =
-            rawOperands ||
-            mode === 'reject' ||
-            (mode === 'correction' && call === 0);
+            mode === 'reject' || (mode === 'correction' && call === 0);
           return complete({
             type: 'result',
             value: {
@@ -75,7 +76,7 @@ test.each(['first', 'correction', 'reject'] as const)(
               questions: [
                 {
                   kind: 'confirmed_fact',
-                  questionText: bad ? rejected : qualitative,
+                  questionText: bad ? rejected : grounded,
                   rationale:
                     '측정 기록을 진료에 어떻게 활용할지 알아볼 수 있어요.',
                   priority: 'routine',
@@ -98,7 +99,14 @@ test.each(['first', 'correction', 'reject'] as const)(
         for (const request of transport.requests) {
           expect(request.tools ?? []).toEqual([]);
           const wire = textOf(request);
-          expect(wire).toContain('heart_rate');
+          expect(wire).toContain('심박수');
+          expect(wire).toContain('75 count/min');
+          expect(wire).toContain('체중');
+          expect(wire).toContain('72.4567 kg');
+          // The validator reads dates on the local calendar, so the model gets
+          // that date and never the stored UTC time.
+          expect(wire).toContain('"date":"2026-10-02"');
+          expect(wire).not.toContain(effectiveAt);
           expect(wire).toContain('기침');
           expect(wire).toContain('Synthetic outpatient visit');
           expect(wire).not.toMatch(
@@ -108,7 +116,7 @@ test.each(['first', 'correction', 'reject'] as const)(
             request.messages.some(message => message.role === 'assistant'),
           ).toBe(false);
           expect(wire).not.toMatch(
-            /minimumSample|maximumSample|count\/min|"latest":|"severity":|recordedDays|searchedSourceIds|2026-11-01T09:00|999회/u,
+            /minimumSample|maximumSample|"severity":|recordedDays|searchedSourceIds|2026-11-01T09:00|999회|heart_rate|body_mass/u,
           );
         }
         expect(await fixture.records.list('visit_question')).toEqual([]);
@@ -118,7 +126,7 @@ test.each(['first', 'correction', 'reject'] as const)(
           return;
         }
         if (result.status !== 'ready') throw new Error(result.status);
-        expect(result.questions[0]?.questionText).toBe(qualitative);
+        expect(result.questions[0]?.questionText).toBe(grounded);
         const citation = result.questions[0]?.citations[0];
         expect(citation?.locator).toMatchObject({
           kind: 'health_context_period',

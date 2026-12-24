@@ -6,6 +6,7 @@ import { immutableReportSnapshot } from './committedReportScope';
 import { registerHealthContextReadOwner } from './healthContextReadOperation';
 import type { HealthContextTopicReader } from './topicReader';
 import { registerMovingWindowReader } from './movingWindowReader';
+import { ensureMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
 import type { SqlDatabase } from '@orot/storage';
 import {
   readHealthContextGeneration,
@@ -45,9 +46,8 @@ export function createHealthContextReader(
   let ready: Promise<void> | undefined;
   const prepare = async (trace?: HealthContextTrace) => {
     trace?.('preparation', 'started');
-    ready ??= database
-      // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
-      .execute('PRAGMA temp_store = MEMORY')
+    // Standalone source restoration must preserve the same privacy boundary as the local evidence adapter.
+    ready ??= ensureMemoryOnlyTempStore(database)
       .then(async () => {
         // A verified catalog avoids a write transaction on every cold turn.
         if (await provePreinstalledHealthGeneration(database)) return;

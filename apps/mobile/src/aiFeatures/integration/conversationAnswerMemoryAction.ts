@@ -172,7 +172,7 @@ export function conversationAnswerMemoryAction(input: {
             !source ||
             !current() ||
             (archived && !archived.matches(source.preview)) ||
-            !(await confirm(source.preview, guard.signal)) ||
+            !(await guard.ask(() => confirm(source.preview, guard.signal))) ||
             !current() ||
             !(await guard.recheck())
           )

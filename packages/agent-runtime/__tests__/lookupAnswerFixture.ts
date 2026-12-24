@@ -23,6 +23,7 @@ export function run({
   recipientChangeAt,
   preview = false,
   partial,
+  report = false,
 }: {
   codes?: ProviderErrorCode[];
   stopAt?: number;
@@ -42,6 +43,8 @@ export function run({
   preview?: boolean;
   /** Text a silent watched reply sends before it goes quiet. */
   partial?: string;
+  /** A report task: its replies are watched by the call signal, without display rules. */
+  report?: boolean;
 } = {}) {
   const flow = boundedSearchFixture(true);
   const { provider: base, task, execution } = flow.options;
@@ -72,11 +75,14 @@ export function run({
         : {}),
     },
     async *stream(request, options) {
-      if (options?.watchLookupAnswer) {
+      const answering = report
+        ? request.messages.some((m) => m.role === 'tool') || watched.length > 0
+        : options?.watchLookupAnswer;
+      if (answering) {
         watched.push(request);
         if (watched.length === stopAt) control.abort();
         if (silent && watched.length <= codes.length) {
-          signals.push(options.callSignal!);
+          signals.push(options!.callSignal!);
           if (partial) yield providerSuccess({ type: 'text_delta', text: partial });
           // Never settles: only the shared limit and the call signal end it.
           await new Promise<void>(() => {});
@@ -103,7 +109,7 @@ export function run({
       }
       const result = await base.generate(request, options);
       if (!result.ok) throw new Error('Broken fixture');
-      if (options?.watchLookupAnswer) answers.push(result.value.text);
+      if (answering) answers.push(result.value.text);
       for (const toolCall of result.value.toolCalls)
         yield providerSuccess({ type: 'tool_call', toolCall });
       yield providerSuccess({ type: 'completed', response: result.value });
@@ -116,9 +122,10 @@ export function run({
       task: {
         ...task,
         nativeToolResultMode: 'evidence_references',
+        ...(report ? { nativeEvidenceProgress: 'until_unchanged' as const } : {}),
         ...(preview ? { projectStreamedText: (raw: string) => raw } : {}),
       },
-      ...(watch ? { watchLookupAnswer: true } : {}),
+      ...(watch && !report ? { watchLookupAnswer: true } : {}),
       execution: {
         ...execution,
         remoteProcessing: remote,

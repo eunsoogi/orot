@@ -1,4 +1,3 @@
-import type { DiseaseHypothesisRunOutcome } from '../../../diseaseHypotheses/types';
 import {
   firstJPEG,
   openPhotoAnalysis,
@@ -6,7 +5,6 @@ import {
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { runDailyReportWithSupplement } from '../dailyReportSupplementRun';
 import type { DailyReportSupplement } from '../dailyReportSupplement';
-import { diseaseRunnerWithConversation } from '../diseaseConversationEvidence';
 import {
   addMeal,
   runVisit as visit,
@@ -14,6 +12,7 @@ import {
   visitSearchRequest as request,
   type PhotoFixture as Fixture,
 } from '../testSupport/visitConversationEvidenceFixture';
+import { runRoutedPossibility } from '../testSupport/routedPossibilityRunFixture';
 import {
   runVisitWithConversationEvidence,
   type VisitConversationEvidence,
@@ -21,9 +20,6 @@ import {
 import { visitRouteGenerationResult } from '../visitQuestionsRouteResult';
 
 // Regression checks moved from the independent QA reproduction of bafc5307.
-type Workflow = Parameters<
-  Parameters<typeof diseaseRunnerWithConversation>[0]
->[0];
 const day = 86_400_000;
 const end = Date.parse(period.toExclusive);
 const at = (ms: number) => new Date(ms).toISOString();
@@ -48,29 +44,6 @@ async function daily(f: Fixture) {
     includesSystemCalendar: false,
     run: async (value?: DailyReportSupplement) => value,
   });
-}
-
-async function disease(f: Fixture) {
-  const runner = jest.fn(
-    async (_workflow: Workflow) =>
-      ({
-        status: 'workflow',
-        result: {
-          status: 'result',
-          value: { hypotheses: [{ missingData: [] }] },
-          citations: [],
-          coverage: [],
-          checkpoint: {},
-        },
-      }) as unknown as DiseaseHypothesisRunOutcome,
-  );
-  await diseaseRunnerWithConversation(
-    runner as never,
-    f.selected,
-    base(f).signal,
-    now,
-  )({ request: '합성' } as unknown as Workflow, undefined);
-  return runner.mock.calls[0]![0].context;
 }
 
 // Each row is one image reply and the descriptions allowed through.
@@ -108,7 +81,7 @@ test.each([
       const paths = [
         (await daily(f))?.facts,
         (await visit(f)).items,
-        await disease(f),
+        (await runRoutedPossibility(f)).photos,
       ].map(path => JSON.stringify(path ?? null));
       expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(3);
       for (const path of paths) {

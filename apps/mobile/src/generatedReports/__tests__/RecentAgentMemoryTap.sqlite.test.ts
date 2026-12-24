@@ -204,7 +204,7 @@ test('canonical setup attests existing eligible v22 rows exactly once without ch
       );
     const version = () => database.execute('PRAGMA user_version');
     const cookie = () => database.execute('PRAGMA schema_version');
-    expect((await version()).rows).toEqual([{ user_version: 22 }]);
+    expect((await version()).rows).toEqual([{ user_version: 23 }]);
     expect(await rows()).toEqual(before);
     const stamp = await receipt();
     expect(stamp.rows).toEqual([{ id: sample('').id, stamp: '1' }]);

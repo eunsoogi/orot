@@ -15,7 +15,7 @@ case "${UNIT_SELECTED:-}" in
     ;;
 esac
 
-# A selected mobile run uses one job, so its other two shards must be skipped, not lost.
+# A selected mobile run uses one job, so its other four shards must be skipped, not lost.
 other_shards="$expected"
 if [[ "$expected" == success ]]; then
   case "${MOBILE_MODE:-}" in
@@ -28,9 +28,9 @@ if [[ "$expected" == success ]]; then
   esac
 fi
 
-for lane in MOBILE_SHARD_1 MOBILE_SHARD_2 MOBILE_SHARD_3 UNIT_PACKAGES; do
+for lane in MOBILE_SHARD_{1..5} UNIT_PACKAGES; do
   required="$expected"
-  case "$lane" in MOBILE_SHARD_2 | MOBILE_SHARD_3) required="$other_shards" ;; esac
+  case "$lane" in MOBILE_SHARD_[2-5]) required="$other_shards" ;; esac
   if [[ "${!lane:-}" != "$required" ]]; then
     printf 'Unit test lane %s did not report the required %s result.\n' "$lane" "$required" >&2
     exit 1

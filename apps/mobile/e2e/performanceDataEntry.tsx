@@ -8,21 +8,21 @@ import { useInferenceConsent } from '../src/agent/execution/useInferenceConsent'
 import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
 import { resolveSelectedAiProvider } from '../src/aiFeatures/integration/provider';
 import { measurePerformanceEvidence } from './performanceEvidenceProbe';
-import { performanceWorkflowDiagnostics } from './performanceWorkflowDiagnostics';
-import type { PerformanceWorkflowDiagnostics } from './performanceWorkflowDiagnostics';
 import { performanceVisitDiagnostics } from './performanceVisitDiagnostics';
 import { probePerformanceVisitEvidence } from './performanceVisitEvidenceProbe';
 import {
   PERFORMANCE_RAG_QUESTION,
+  performanceRagDiagnostics,
   runPerformanceRagQuestion,
 } from './performanceRagDiagnostics';
+import type { PerformanceRagDiagnosticDependencies } from './performanceRagDiagnostics';
 import {
   PERFORMANCE_RECORD_COUNT,
   seedPerformanceData,
 } from './performanceDataSeed';
 
 interface PerformanceAppHarnessProps {
-  readonly diagnostics: PerformanceWorkflowDiagnostics;
+  readonly diagnostics: PerformanceRagDiagnosticDependencies;
   readonly visitDiagnostics: NonNullable<
     React.ComponentProps<typeof App>['renderVisitQuestions']
   >;
@@ -135,10 +135,7 @@ function PerformanceDataEntry() {
   const [failure, setFailure] = useState<string>();
   const [report, setReport] = useState<string>();
   const [workflowReport, setWorkflowReport] = useState('');
-  const diagnostics = useMemo(
-    () => performanceWorkflowDiagnostics(setWorkflowReport),
-    [],
-  );
+  const diagnostics = useMemo(() => performanceRagDiagnostics(), []);
   const visitDiagnostics = useMemo(
     () => performanceVisitDiagnostics(setWorkflowReport),
     [],

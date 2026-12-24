@@ -8,6 +8,10 @@ extension LiveCommonToolCatalog {
         verified(saveBytes, digest: saveDigest, count: 9)
     }
 
+    static func isSave(_ name: String) -> Bool {
+        saves.contains { $0["name"] as? String == name }
+    }
+
     /// Proposed words can be a whole spoken message; every other argument is short.
     static func argumentLimit(_ properties: [String: Any]) -> Int {
         properties["statement"] == nil && properties["userMessage"] == nil ? 1024 : 4096
@@ -159,5 +163,64 @@ extension LiveNativeToolRegistry {
                     "These lookup tools only read; never claim that a record was saved, changed or deleted."
             }
         }
+    }
+}
+
+/// The only thing the model learns about a call that was interrupted: what happened. No record,
+/// read result or text of a save ever fits in here.
+enum LiveInterruptedOutcome: String {
+    case notRun = "not_run", saved, unknown
+
+    /// JavaScript reports one of its closed save outcomes; any other word proves nothing.
+    init(saveStatus: String) {
+        switch saveStatus {
+        case "saved": self = .saved
+        case "not_saved", "nothing_to_save": self = .notRun
+        default: self = .unknown
+        }
+    }
+
+    var answer: String {
+        #"{"reason":"interrupted","status":"\#(rawValue)"}"#
+    }
+}
+
+/// Cancelling a save does not undo it. Only JavaScript holds the storage receipt, so native waits
+/// for its report before it tells the model whether the save was stored.
+final class LiveInterruptedSaves {
+    typealias Request = LiveResponsesAdmission.Request
+
+    var observe: ((Request, LiveInterruptedOutcome) -> Void)?
+    private var cancelled: [String: Request] = [:]
+    /// JavaScript can stop first, for example when mute reaches it before native.
+    private var early: (challenge: String, outcome: LiveInterruptedOutcome)?
+
+    func cancel(_ request: Request, challenge: String) {
+        guard LiveCommonToolCatalog.isSave(request.name) else { return }
+        cancelled[challenge] = request
+        guard let early, early.challenge == challenge else { return }
+        // The bridge records the open answer right after this cancellation returns.
+        DispatchQueue.main.async { [weak self] in self?.settle(challenge, early.outcome) }
+    }
+
+    /// The first report counts. One for a call that was neither cancelled nor pending is ignored.
+    func report(_ status: String, challenge: String, pending: String?) {
+        let outcome = LiveInterruptedOutcome(saveStatus: status)
+        if challenge == pending {
+            early = early?.challenge == challenge ? early : (challenge, outcome)
+        } else {
+            settle(challenge, outcome)
+        }
+    }
+
+    private func settle(_ challenge: String, _ outcome: LiveInterruptedOutcome) {
+        cancelled.removeValue(forKey: challenge).map { observe?($0, outcome) }
+    }
+}
+
+extension LiveCanonicalContextV3Transport {
+    /// What became of a save that sent no result. It grants nothing and only shapes a later answer.
+    func reportSave(challenge: String, status: String) {
+        interruptedSaves.report(status, challenge: challenge, pending: pending?.ticket.challenge)
     }
 }
