@@ -23,7 +23,8 @@ import {
   loadYoga,
 } from 'yoga-layout/load';
 
-const Yoga = await loadYoga();
+let Yoga;
+let config;
 const edges = {
   '': Edge.All,
   Left: Edge.Left,
@@ -169,18 +170,6 @@ function breakLines(text, size, width) {
   }
   return lines.map(line => Math.min(line, Math.max(width, size)));
 }
-
-const input = JSON.parse(
-  await new Promise(resolve => {
-    let text = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', chunk => (text += chunk));
-    process.stdin.on('end', () => resolve(text));
-  }),
-);
-const config = Yoga.Config.create();
-config.setPointScaleFactor(input.scale);
-config.setErrata(Errata.All);
 const measured = new Map();
 const safeViews = [];
 
@@ -229,23 +218,34 @@ function read(source, left, top) {
   source.children.forEach(child => read(child, x, y));
 }
 
-const root = build(input.root);
-root.setWidth(input.width);
-root.setHeight(input.height);
-const layout = () => {
-  root.calculateLayout(input.width, input.height, Direction.LTR);
-  read(input.root, 0, 0);
-};
-layout();
-// A safe area view adds only what its own frame has under the safe edges. The
-// outer one comes last in `build` and moves the ones inside it.
-for (const { key, node, safe } of safeViews.reverse()) {
-  const [, y, , height] = frames[key]?.frame ?? [0, 0, 0, 0];
-  const add = (edge, extra) => {
-    if (extra > 0) node.setPadding(edge, node.getComputedPadding(edge) + extra);
+async function run() {
+  let text = '';
+  for await (const chunk of process.stdin) text += chunk;
+  const input = JSON.parse(text);
+  Yoga = await loadYoga();
+  config = Yoga.Config.create();
+  config.setPointScaleFactor(input.scale);
+  config.setErrata(Errata.All);
+  const root = build(input.root);
+  root.setWidth(input.width);
+  root.setHeight(input.height);
+  const layout = () => {
+    root.calculateLayout(input.width, input.height, Direction.LTR);
+    read(input.root, 0, 0);
   };
-  add(Edge.Top, safe.top - y);
-  add(Edge.Bottom, y + height - (input.height - safe.bottom));
   layout();
+  // A safe area view adds only what its own frame has under the safe edges. The
+  // outer one comes last in `build` and moves the ones inside it.
+  for (const { key, node, safe } of safeViews.reverse()) {
+    const [, y, , height] = frames[key]?.frame ?? [0, 0, 0, 0];
+    const add = (edge, extra) => {
+      if (extra > 0)
+        node.setPadding(edge, node.getComputedPadding(edge) + extra);
+    };
+    add(Edge.Top, safe.top - y);
+    add(Edge.Bottom, y + height - (input.height - safe.bottom));
+    layout();
+  }
+  process.stdout.write(JSON.stringify(frames));
 }
-process.stdout.write(JSON.stringify(frames));
+run();

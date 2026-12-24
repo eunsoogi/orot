@@ -55,7 +55,8 @@ test.each(
   Object.keys(states).flatMap(state =>
     (Object.keys(topActionWindows) as TopActionWindow[]).flatMap(on =>
       ([1, 0.823, 3.571] as const).map(
-        scale => [state, on, scale] as [string, TopActionWindow, TopActionScale],
+        scale =>
+          [state, on, scale] as [string, TopActionWindow, TopActionScale],
       ),
     ),
   ),

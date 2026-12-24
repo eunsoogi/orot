@@ -74,7 +74,7 @@
 | `scripts/ci/tests/ios-compile-shared-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-compile.test.mjs` | `always` |
 | `scripts/ci/tests/ios-core-viewport-profiles.test.mjs` | `tools` |
-| `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
+| `scripts/ci/tests/ios-date-selection-sheet.test.mjs` | `apps/mobile/ios/Navigation/FloatingTopActionGeometry.swift`, `apps/mobile/ios/OrotMobile/DateSelectionMonth.swift`, `apps/mobile/ios/OrotMobile/DateSelectionSheetDate.swift` |
 | `scripts/ci/tests/ios-dependency-patch-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-dependency-warning-repairs.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-duo-rail-geometry.test.mjs` | `apps/mobile/ios/OrotUITests/NavigationGeometryReservedRegionMatcher.swift` |
