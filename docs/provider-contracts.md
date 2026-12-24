@@ -176,6 +176,19 @@ retires the answer immediately, including while a return check is pending.
 Acquisition failure and teardown release the listeners. The ownership tests
 also cover a replacement with the same public model ID.
 
+Every selectable model can propose a template and its opening in one request.
+`captureNativeConversationSelectionWitness` proves the saved choice, and an
+API-key model also needs the key that resolved it (`selectedApiKeyCurrent`).
+Replacing or removing that key ends the proof, so the turn shows no opening
+and the next send resolves a new one. The opening shows only after its review,
+and a review that takes longer than four seconds ends without it.
+`conversationEntryScope` is the scope that the template request, the opening and
+the review declare to the consent check. A saved permission names source kinds,
+so a request that names none is refused for every remote model.
+`ComposerOpeningAllProviders.test.tsx` and `ComposerOpeningKeyChange.test.tsx`
+cover each adapter through the app's own selection, session options and saved
+permission. `ComposerOpeningPermission.test.tsx` covers a missing permission.
+
 `providers/recording/nativeHandoffFence.ts` retains the native adapter class
 check for both Apple IDs. An independently constructed
 `AppleFoundationModelsProvider` or its on-device subclass can supply the fence.

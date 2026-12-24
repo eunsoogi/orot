@@ -10,8 +10,6 @@ import type {
 export interface WarmConversationSelectionProof {
   current(): boolean;
   recheckOwner(signal: AbortSignal): Promise<boolean>;
-  /** Proves a save, but does not admit the separate template routing call. */
-  readonly savesOnly?: true;
 }
 export type WarmConversationPreparation = WarmConversationSelectionProof & {
   readonly kind: 'warm-local';
