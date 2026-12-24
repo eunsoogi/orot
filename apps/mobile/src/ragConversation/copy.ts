@@ -52,7 +52,6 @@ export function getRagConversationFailureCopy(
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
     apple_model_not_ready: 'provider.apple.modelNotReady',
     provider_internal: 'ragConversation.unavailable',
-    provider_answer_stalled: 'ragConversation.failureAnswerStalled',
     provider_context_limit: 'ragConversation.possibilityContextLimit',
     required_evidence_tool_missing:
       'ragConversation.failureRequiredEvidenceTool',

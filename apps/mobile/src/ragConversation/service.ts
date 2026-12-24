@@ -134,7 +134,7 @@ export async function runRagConversationTurn(
     providerDiagnostic('rag', 'data', 'completed');
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
-    const { context, watchLookupAnswer, scope } = liveTurnContext(options);
+    const { context, lookupAnswer, scope } = liveTurnContext(options);
     const possibilityAttempt =
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
@@ -184,7 +184,7 @@ export async function runRagConversationTurn(
       {
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportRemote, scope),
-        watchLookupAnswer,
+        lookupAnswer,
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(
