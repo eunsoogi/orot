@@ -73,10 +73,6 @@ export const otherOverlays: Record<string, readonly [string[], string]> = {
     ['slot'],
     'a circle that moves on the stage',
   ],
-  'medicalAppointments/ClassificationPagedStage.tsx': [
-    ['measurement'],
-    'a hidden copy that is measured',
-  ],
   'medicalAppointments/ClassificationResultDetail.tsx': [
     ['panel'],
     'the text beside a circle',
