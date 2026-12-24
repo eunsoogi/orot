@@ -188,7 +188,6 @@ test.each(examples)(
               photo,
               status: '',
               trailingAction: undefined,
-              restart: undefined,
             }}
             isEntryCurrent={entry}
             referenceRevision={1}

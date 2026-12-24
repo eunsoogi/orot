@@ -211,7 +211,7 @@ export interface ConversationSession {
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
-  readonly errorSurface?: 'composerPreflight' | 'lookupRetry';
+  readonly errorSurface?: 'composerPreflight';
   readonly unsavedCount?: number;
   readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;

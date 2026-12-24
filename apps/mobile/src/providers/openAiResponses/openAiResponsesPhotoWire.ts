@@ -129,9 +129,7 @@ export async function readResponsesPhoto(
               : 'unavailable',
       );
     }
-    // Photo requests never ask for `watchedAnswer`, so a `stalled` packet is
-    // outside this wire's contract; treat it like a transport failure.
-    if (packet.type === 'failure' || packet.type === 'stalled') return null;
+    if (packet.type === 'failure') return null;
     if (packet.type === 'end') return terminal ?? null;
     if (packet.type === 'open') {
       if (opened) return null;
