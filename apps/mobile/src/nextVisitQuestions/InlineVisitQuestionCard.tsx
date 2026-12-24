@@ -3,6 +3,8 @@ import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
+import { EvidenceCaveats } from './EvidenceCaveats';
+import { inlineReviewNotes } from './inlineReviewNotes';
 import {
   inlineReviewMove,
   inlineReviewRemove,
@@ -34,6 +36,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   saveMessage,
   restorationNotice,
   restorationWarning,
+  answerText,
 }: {
   readonly state: InlineVisitReview<T>;
   readonly onChange: (state: InlineVisitReview<T>) => void;
@@ -46,6 +49,9 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   readonly saveMessage?: string | null;
   readonly restorationNotice?: string;
   readonly restorationWarning?: boolean;
+  /** Answer text shown directly above the card. A photo or meal notice that it
+   * already holds is not drawn a second time. */
+  readonly answerText?: string;
   readonly presentation?: 'overview-widget';
 }) {
   const pending = useRef<string | null>(null);
@@ -60,6 +66,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   const documentCaveat = documentCaveatText(
     (candidates.length ? candidates : state.items).map(item => item.question),
   );
+  const notes = inlineReviewNotes(state);
   const submit = async () => {
     if (!selection || disabled || pending.current === state.ownerKey) return;
     const ownerKey = state.ownerKey;
@@ -113,6 +120,11 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           {documentCaveat}
         </AppText>
       ) : null}
+      <EvidenceCaveats
+        caveats={notes.caveats}
+        notices={notes.localNotices.filter(line => !answerText?.includes(line))}
+        theme={theme}
+      />
       {restorationNotice ? (
         <AppText
           testID="inline-visit-restoration-notice"

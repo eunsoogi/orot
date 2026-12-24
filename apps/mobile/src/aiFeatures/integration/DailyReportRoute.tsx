@@ -107,16 +107,16 @@ export function DailyReportRoute({
     )
       state.generate();
   }, [claimRequestedStart, canGenerate, state]);
-  // A restored conversation points to one exact revision; a replacement is not that result.
+  const lookup = state.lookup;
+  // A restored conversation points to one exact revision; a reminder points to its day.
   const revisionChanged = Boolean(
     expectedReport &&
-    state.lookup?.status === 'saved' &&
-    (state.lookup.runId !== expectedReport.runId ||
-      state.lookup.revision !== expectedReport.revision),
+    !reminder &&
+    lookup?.status === 'saved' &&
+    (lookup.runId !== expectedReport.runId ||
+      lookup.revision !== expectedReport.revision),
   );
-  const saved =
-    state.lookup?.status === 'saved' && !revisionChanged ? state.lookup : null;
-  const lookup = state.lookup;
+  const saved = lookup?.status === 'saved' && !revisionChanged ? lookup : null;
   // An invalidated or unreadable report has a known state distinct from a missing day.
   const lookupNotice = dailyReportLookupNotice(
     lookup,

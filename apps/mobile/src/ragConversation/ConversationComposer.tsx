@@ -49,7 +49,6 @@ export function ConversationComposer({
   preflightError = '',
   isNoticeCurrent,
   attachmentOwner,
-  retryAnswer,
   cancelling = false,
   steeringControls,
   onSteer,
@@ -79,7 +78,6 @@ export function ConversationComposer({
   readonly preflightError?: string;
   readonly isNoticeCurrent?: () => boolean;
   readonly attachmentOwner?: unknown;
-  readonly retryAnswer?: () => void;
   readonly photo?: Omit<
     ConversationPhotoAttachmentProps,
     'compact' | 'disabled' | 'children' | 'renderAccessories' | 'previewWindow'
@@ -111,11 +109,8 @@ export function ConversationComposer({
     hasPhoto || documents?.length
       ? conversationAttachmentTrayHeight(compact)
       : 0;
-  const retry =
-    !busy && (!photo || photo.status === 'empty') ? retryAnswer : undefined;
   const accessoryLayout = useConversationComposerAccessoryLayout({
     warning: preflightError,
-    retry: Boolean(retry),
     fieldBudget: maximumInputHeight,
     trayHeight,
     photo,
@@ -127,11 +122,7 @@ export function ConversationComposer({
   });
   const accessories = (attachment: ReactNode, viewer?: ReactNode) =>
     accessoryLayout.render(
-      <ComposerPreflightAccessory
-        message={preflightError}
-        retry={retry}
-        retryDisabled={disabled || stopping}
-      >
+      <ComposerPreflightAccessory message={preflightError}>
         {attachment}
       </ComposerPreflightAccessory>,
       viewer,

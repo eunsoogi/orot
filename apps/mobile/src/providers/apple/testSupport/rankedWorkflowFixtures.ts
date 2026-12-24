@@ -71,7 +71,7 @@ function providerFor(
         finishReason: 'complete',
       };
     };
-    // Reports arrive as a watched stream; it ends with the same scripted reply.
+    // Reports arrive as a private stream; it ends with the same scripted reply.
     streamFromComplete(native);
     return {
       provider: new AppleFoundationModelsProvider(native),

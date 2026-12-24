@@ -1,5 +1,5 @@
 import { currentFileConversationDraft } from './currentFileConversationTurn';
-import type { ExplicitQuestion, TurnPrompt } from './conversationRequestStart';
+import type { TurnPrompt } from './conversationRequestStart';
 import type { WarmConversationPreparation } from './conversationWarmAdmission';
 import {
   bindWarmDispatchReservation,
@@ -221,7 +221,7 @@ export function conversationDispatch(input: {
     send: (id: number, sender: ConversationSender) => send(id, sender),
     sendPrompt: (
       id: number,
-      prompt: ExplicitQuestion,
+      prompt: string,
       sender: ConversationSender,
       visitRetryOf?: number,
     ) => send(id, sender, prompt, undefined, false, visitRetryOf),
