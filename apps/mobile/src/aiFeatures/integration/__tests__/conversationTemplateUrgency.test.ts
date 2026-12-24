@@ -2,6 +2,7 @@ import { proposeConversationTemplate } from '../../../ragConversation/conversati
 import {
   choice,
   fixture,
+  spentProposal,
 } from '../testSupport/conversationTemplateProposalFixture';
 
 test('Layer 1 blocks before router even when stub proposes a non-urgent template', async () => {
@@ -31,10 +32,17 @@ test('Layer 2 is monotone add-only: urgency=urgent overrides any template intent
     '흉통이 뭐야? 진료 질문 만들어 줘',
     '오늘 일일 요약 만들어 줘',
   ]) {
-    const f = fixture(choice({ intent: 'visit-questions', urgency: 'urgent' }));
+    const f = fixture(
+      choice({
+        intent: 'visit-questions',
+        urgency: 'urgent',
+        opening: '함께 살펴볼게요.',
+        openingLayout: 'plain',
+      }),
+    );
     await expect(
       proposeConversationTemplate({ ...f.input, question: request }),
-    ).resolves.toEqual({ intent: 'ordinary', spent: true });
+    ).resolves.toStrictEqual(spentProposal('ordinary'));
     expect(f.generate).toHaveBeenCalledTimes(1);
   }
 });
@@ -54,7 +62,7 @@ test('Layer 2 explicit not-urgent allows deferred contextual questions, past rec
     );
     await expect(
       proposeConversationTemplate({ ...f.input, question: request }),
-    ).resolves.toEqual({ intent: 'possibilities', spent: true });
+    ).resolves.toStrictEqual(spentProposal('possibilities'));
     expect(f.generate).toHaveBeenCalledTimes(1);
   }
 });
@@ -80,6 +88,6 @@ test('Layer 2 omitted, non-string, invalid urgency, or denial fails closed on de
         ...invalidUrgency.input,
         question: '흉통이 뭐야?',
       }),
-    ).resolves.toEqual({ intent: undefined, spent: true });
+    ).resolves.toStrictEqual(spentProposal(undefined));
   }
 });

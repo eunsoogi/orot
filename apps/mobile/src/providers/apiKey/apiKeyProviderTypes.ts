@@ -83,6 +83,7 @@ export interface ApiHttpStreamOptions {
    * idle and total limits so the watchdog decides, and reports its own timeout
    * as `stalled`. Never part of the request or its identity. */
   readonly watchedAnswer?: true;
+  readonly onTransportDispatch?: () => void;
 }
 
 export type ApiHttpStreamTransport = (

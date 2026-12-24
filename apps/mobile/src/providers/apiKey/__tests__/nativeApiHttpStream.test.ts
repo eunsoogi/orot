@@ -66,8 +66,12 @@ it('isolates simultaneous streams and closes both listeners on completion', asyn
 
 it('passes the watched-answer flag and ends at a native stall', async () => {
   const native = observeBridge();
+  const onTransportDispatch = jest.fn(() => {
+    expect(native.start).toHaveBeenCalledTimes(1);
+  });
   const iterator = nativeApiHttpStreamTransport(outbound, undefined, {
     watchedAnswer: true,
+    onTransportDispatch,
   })[Symbol.asyncIterator]();
   const pending = iterator.next();
   const id = native.start.mock.calls[0]![0] as string;
@@ -78,6 +82,7 @@ it('passes the watched-answer flag and ends at a native stall', async () => {
     outbound.body,
     true,
   );
+  expect(onTransportDispatch).toHaveBeenCalledTimes(1);
   deliverPacket(id, { type: 'stalled' });
   await expect(pending).resolves.toEqual({
     done: false,

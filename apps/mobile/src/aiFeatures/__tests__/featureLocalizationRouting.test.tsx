@@ -10,7 +10,7 @@ import { render } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { navigationText } from '../../i18n/navigation';
 import { FeatureEntryScreen } from '../FeatureEntryScreen';
-import { DiseaseHypothesesScreen } from '../../diseaseHypotheses/DiseaseHypothesesScreen';
+import { DiseaseHypothesesScreenOutput } from '../../diseaseHypotheses/DiseaseHypothesesScreenOutput';
 import { getDiseaseHypothesisCopy } from '../../diseaseHypotheses/copy';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import { getRagConversationCopy } from '../../ragConversation/copy';
@@ -53,49 +53,35 @@ const featureScreens = [
     ],
   },
   {
-    name: 'disease hypotheses',
-    expectBackButton: true,
+    name: 'saved hypotheses',
+    expectBackButton: false,
     element: (
-      <DiseaseHypothesesScreen
-        onBack={jest.fn()}
-        onGenerate={async () => ({
-          status: 'incomplete_inventory',
-          reason: 'incomplete',
-        })}
+      <DiseaseHypothesesScreenOutput
+        analysis={{
+          hypotheses: [
+            {
+              title: 'Synthetic',
+              summary: 'Synthetic summary',
+              supportingEvidence: [],
+              contraryEvidence: [],
+              uncertainty: 'Synthetic limit',
+              missingData: [],
+            },
+          ],
+        }}
         onOpenSource={jest.fn()}
       />
     ),
     expectedKeys: [
-      'aiActivity.cancel',
-      'aiActivity.cancelled',
-      'aiActivity.draft.heading',
-      'aiActivity.draft.incompleteHeading',
-      'aiActivity.draft.incompleteNote',
-      'aiActivity.draft.note',
-      'diseaseHypotheses.title',
-      'diseaseHypotheses.summaryTitle',
-      'diseaseHypotheses.summaryGenerate',
-      'diseaseHypotheses.summaryExplanation',
       'diseaseHypotheses.summaryScope',
-      'diseaseHypotheses.summaryRetry',
-      'diseaseHypotheses.summaryError',
-      'diseaseHypotheses.consentRequired',
-      'diseaseHypotheses.summaryInsufficient',
-      'diseaseHypotheses.explanation',
-      'diseaseHypotheses.generate',
-      'diseaseHypotheses.loading',
-      'diseaseHypotheses.insufficient',
-      'diseaseHypotheses.error',
-      'diseaseHypotheses.unsupportedInput',
-      'diseaseHypotheses.safetyRefusal',
-      'diseaseHypotheses.selectProvider',
       'diseaseHypotheses.uncertainty',
       'diseaseHypotheses.missingData',
       'diseaseHypotheses.supporting',
       'diseaseHypotheses.contrary',
       'diseaseHypotheses.noContrary',
-      'diseaseHypotheses.retry',
       'diseaseHypotheses.noAdditionalInfo',
+      'summaryEvidence.scope',
+      'summaryEvidence.notDiagnosis',
     ],
   },
   {

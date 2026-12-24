@@ -26,6 +26,7 @@ export function createChatGPTPlanStream(
   steering?: LanguageModelExecutionOptions['midTurnSteering'],
   onResponseStarted?: () => void,
   onProgress?: LanguageModelExecutionOptions['onProgress'],
+  onTransportDispatch?: () => void,
 ): AsyncIterable<ProviderResult<LanguageModelStreamEvent>> {
   return {
     [Symbol.asyncIterator]() {
@@ -37,6 +38,7 @@ export function createChatGPTPlanStream(
         steering,
         onResponseStarted,
         onProgress,
+        onTransportDispatch,
       );
     },
   };
@@ -66,6 +68,7 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
     steering?: LanguageModelExecutionOptions['midTurnSteering'],
     onResponseStarted?: () => void,
     onProgress?: LanguageModelExecutionOptions['onProgress'],
+    private readonly onTransportDispatch?: () => void,
   ) {
     this.observers = new ChatGPTPlanStreamObservers(onResponseStarted, onProgress);
     this.steering = new MidTurnSteering(options, requestID, steering);
@@ -197,6 +200,7 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
           this.nativeCancellationSent = false;
           if (this.closed && !this.terminal) this.cancelNativeRequest();
         });
+      this.onTransportDispatch?.();
     }
     return this.startTask;
   }

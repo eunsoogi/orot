@@ -17,10 +17,7 @@ export interface ConversationSessionOptionInput {
   ) => Promise<ReturnType<typeof requireSelectedAi>>;
   readonly selectedAi?: () => Promise<ReturnType<typeof requireSelectedAi>>;
   readonly captureSelectionWitness?: () =>
-    | ((
-        providerId: string,
-        purpose?: import('../../providers/selection/conversationNativeSelectionWitness').SelectionWitnessPurpose,
-      ) => (() => boolean) | null)
+    | ((providerId: string, purpose?: 'template') => (() => boolean) | null)
     | undefined;
   readonly restoreHealthSummary?: (
     reference: import('../../ragConversation/healthSummary').HealthSummaryReference,
