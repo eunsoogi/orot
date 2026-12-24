@@ -8,6 +8,7 @@ import {
 import { CompletedContinuationCache } from './completed-continuation';
 import { cancellableStream } from './cancellable-stream';
 import type { ChatGPTPlanProviderOptions } from './provider';
+import { isServiceReply } from './errors';
 import { createChatGPTPlanStream } from './stream';
 
 /** The legacy single-photo API and the normalized group share the same wire. */
@@ -73,8 +74,11 @@ export function registerChatGPTPlanDirectPhoto(
     const photo = Object.freeze(
       photos.length === 1 ? { text, jpegBase64: photos[0]! } : { text, jpegBase64s: photos },
     );
+    let requestID: string | undefined;
+    let replied = false;
     const transport = {
       startResponse(id: string) {
+        requestID = id;
         if (!current() || beforeNativeStart?.() === false || !current())
           return Promise.reject(new Error('Photo owner changed.'));
         return startPhotoResponse.call(bridge, id, account, {
@@ -83,7 +87,12 @@ export function registerChatGPTPlanDirectPhoto(
         });
       },
       listModels: bridge.listModels.bind(bridge),
-      subscribe: bridge.subscribe.bind(bridge),
+      subscribe: (listener: Parameters<typeof bridge.subscribe>[0]) =>
+        bridge.subscribe((event) => {
+          if (event.type === 'failed' && event.requestId === requestID)
+            replied = isServiceReply(event.error);
+          listener(event);
+        }),
       cancelResponse: bridge.cancelResponse.bind(bridge),
     };
     const stream = cancellableStream(
@@ -96,12 +105,27 @@ export function registerChatGPTPlanDirectPhoto(
       signal,
     );
     for await (const result of stream) {
-      if (!result.ok && current()) onFailure?.(result.error);
+      if (!result.ok && current())
+        onFailure?.(
+          replied || result.error.code === 'malformed_response'
+            ? { ...result.error, answered: true }
+            : result.error,
+        );
       if (!current() || !result.ok || result.value.type === 'tool_call') return null;
       if (result.value.type === 'completed') {
         const response = result.value.response;
-        if (response.finishReason !== 'complete' || response.toolCalls.length) return null;
-        return response.text.trim() || null;
+        const text =
+          response.finishReason === 'complete' && !response.toolCalls.length
+            ? response.text.trim()
+            : '';
+        if (!text)
+          onFailure?.({
+            code: 'malformed_response',
+            message: 'ChatGPT answered the photo without text.',
+            retryable: false,
+            answered: true,
+          });
+        return text || null;
       }
     }
     return null;

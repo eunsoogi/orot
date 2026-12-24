@@ -89,6 +89,19 @@ test('a photo over the 4MB bound goes out first in the next request', async () =
   await run(photo, ['meal']);
   expect(groups().map(group => group.length)).toEqual([2, 2]);
   expect(groups().flat()).toEqual([0, 1, 2, 3].map(large));
+
+  // Two large photos fill a request, so even three need a second one and say so.
+  await removeMealPhoto(f.database, 'meal', photos[3]!.id);
+  const seen: MealMenuPhotoProgress[] = [];
+  await run(photo, ['meal'], { onPhotos: progress => seen.push(progress) });
+  expect(
+    seen.map(({ photoCount, reached, split }) => [photoCount, reached, split]),
+  ).toEqual([
+    [3, 2, true],
+    [3, 2, true],
+    [3, 3, true],
+    [3, 3, true],
+  ]);
 });
 
 test('a name only on the last of 30 photos is filled in once beside existing names', async () => {

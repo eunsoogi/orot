@@ -39,11 +39,8 @@ export function DietMenuAnalysisRoute({
   const [agreeing, setAgreeing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [finished, setFinished] = useState(0);
-  const { photoCount, reached, onPhotos, stopped } = useDietMenuAnalysisPhotos(
-    repository,
-    request,
-    finished,
-  );
+  const { photoCount, reached, split, photoTotal, onPhotos, stopped } =
+    useDietMenuAnalysisPhotos(repository, request, finished);
   const mounted = useRef(false);
   const controller = useRef<AbortController | null>(null);
   // A consent tap cut by an app switch or a lock never takes effect later.
@@ -66,6 +63,7 @@ export function DietMenuAnalysisRoute({
       completeDietMenuAnalysis({
         request,
         run,
+        photoTotal: photoTotal.current,
         session,
         // Only the screen that is still on top may go back; `<` may have closed it already.
         leave: () =>
@@ -74,8 +72,15 @@ export function DietMenuAnalysisRoute({
             : Promise.resolve(false),
       }).catch(() => undefined);
     },
-    [request, session],
+    [photoTotal, request, session],
   );
+
+  // Seeing the question uses up its one time, whatever the answer is.
+  const gate = request?.gate;
+  useEffect(() => {
+    if (gate?.status === 'consent_required' && gate.askAtRegistration)
+      ports.earlierTextAsked().catch(() => undefined);
+  }, [gate, ports]);
 
   const start = useCallback(() => {
     if (!request || started.current || session.getState().analysis !== request)
@@ -86,6 +91,7 @@ export function DietMenuAnalysisRoute({
     ports
       .run({
         mealIds: request.mealIds,
+        trigger: request.trigger,
         photoInput: request.gate.input,
         signal,
         access,
@@ -126,7 +132,7 @@ export function DietMenuAnalysisRoute({
     if (leaving.current || ended.current) return;
     controller.current?.abort();
     decision.current?.abort();
-    if (request?.next === 'saved') return finish(null);
+    if (request?.next === 'saved') return finish(stopped());
     leaving.current = true;
     actions.onBack().catch(() => undefined);
   };
@@ -206,6 +212,7 @@ export function DietMenuAnalysisRoute({
         onSkip={skip}
         photoCount={photoCount}
         reached={reached}
+        split={split}
         total={total}
       />
     );

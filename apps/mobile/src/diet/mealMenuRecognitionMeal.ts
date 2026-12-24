@@ -65,6 +65,7 @@ export async function recognizeMeal(
   let named = false;
   let unreadable = false;
   let first = true;
+  let split = photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT;
   const counts = () => ({ photoCount, sentCount, usedCount });
   const found = (): MealMenuFoundOutcome => ({
     mealId,
@@ -78,6 +79,7 @@ export async function recognizeMeal(
       mealId,
       photoCount,
       reached,
+      split,
       soFar: usedCount ? found() : null,
     });
   const interrupted = async (
@@ -110,14 +112,21 @@ export async function recognizeMeal(
     await access.ready(signal);
     const before = access.pauses();
     const group = waiting.slice(0, MEAL_MENU_RECOGNITION_PHOTO_LIMIT);
-    const { reply, count, timedOut, sent } = await requestNames(
+    const { reply, count, timedOut, sent, cut } = await requestNames(
       input,
       run,
       group,
-      prepared => report(sentCount + prepared),
+      prepared => {
+        // Large photos can need a second request even when there are three or fewer.
+        split ||= prepared < waiting.length;
+        report(sentCount + prepared);
+      },
     );
+    // A sent request counts as cut off only when the pause came before it ended. Photos
+    // that never left the device just wait for the return.
     if (
       !isAnswer(reply) &&
+      (cut || !sent) &&
       (await access.ready(signal)) &&
       access.pauses() !== before
     ) {

@@ -47,6 +47,7 @@ export type {
 } from './mediaToolTurn';
 export type {
   ImageInputDestination,
+  ImageInputFailure,
   ImageInputPort,
   ImageInputRequest,
   ImageInputSupport,

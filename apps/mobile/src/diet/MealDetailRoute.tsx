@@ -15,7 +15,12 @@ import { startMealUndo } from './dietUndo';
 import { confirmMealDeletion, confirmMealPhotoRemoval } from './dietPrompts';
 import type { DietRouteActions } from './dietRouteActions';
 import { openLinkedMeal, useOpenMealDetail } from './dietMealNavigation';
-import { localDateKey, useDietRepository, useDietSession } from './dietSession';
+import {
+  localDateKey,
+  menuResultFor,
+  useDietRepository,
+  useDietSession,
+} from './dietSession';
 import { useMealDetailSidebar } from './useDietDuoSidebar';
 import { useMealPhotoFiles } from './MealPhotoView';
 import {
@@ -116,12 +121,11 @@ function MealDetailEditor({ actions }: DetailProps) {
   });
 
   const status = mealId ? detail.state.status : 'missing';
+  const menuResult = menuResultFor(state, mealId);
   const heading = (
     <PageHeading
       accessibilityFocusKey={
-        stored &&
-        (state.menuResult?.mealId === mealId ||
-          stored.menuRecognition?.status === 'failed')
+        stored && (menuResult || stored.menuRecognition?.status === 'failed')
           ? null
           : stored
             ? mealId
@@ -202,7 +206,7 @@ function MealDetailEditor({ actions }: DetailProps) {
         add={add}
         exporter={exporter}
         menuFind={menuFind}
-        menuResult={state.menuResult}
+        menuResult={menuResult}
         session={session}
         actions={actions}
         busy={busy}

@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
-import { waitFor } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import {
   mealMenuPauseFixture,
@@ -45,7 +45,11 @@ async function pausedBeforeSecond(adapter: MealPhotoAdapter, automatic = true) {
     expect(f.photoSource.cleanPhotos).toHaveBeenCalledTimes(2),
   );
   await f.leave('background');
-  release();
+  // Let the prepared photos reach the send step before anything is asserted.
+  await act(async () => {
+    release();
+    await new Promise(resolve => setTimeout(resolve, 20));
+  });
   const sent = () =>
     adapter.submitted().map(request => numbers(request.photos));
   return { ports, model, sent };

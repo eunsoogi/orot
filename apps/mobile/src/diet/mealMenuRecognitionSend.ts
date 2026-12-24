@@ -41,7 +41,8 @@ export function analyzeMealPhotos(
   },
   signal: AbortSignal,
   prepare: () => Promise<readonly string[] | null>,
-  onSend?: () => void,
+  /** Called as the photos go out; the returned callback runs the moment the request ends. */
+  onSend?: () => () => void,
 ): Promise<ConversationPhotoReply | 'not_consented'> {
   return runImageAnalysisWorkflow<ConversationPhotoReply | 'not_consented'>({
     prepare,
@@ -59,9 +60,10 @@ export function analyzeMealPhotos(
         return 'not_consented';
       return live() ? null : { status: 'cancelled' };
     },
-    analyze: photos =>
-      sendUntilAborted(() => {
-        onSend?.();
+    async analyze(photos) {
+      let ended: (() => void) | undefined;
+      const reply = await sendUntilAborted(() => {
+        ended = onSend?.();
         return input.photoInput.send({
           jpegBase64s: photos,
           prompt: MEAL_MENU_RECOGNITION_PROMPT,
@@ -70,6 +72,9 @@ export function analyzeMealPhotos(
           // after the answer. An app switch is left out, or it would drop that answer.
           isCurrent: () => input.isCurrent() && run.consentValid(),
         });
-      }, signal),
+      }, signal);
+      ended?.();
+      return reply;
+    },
   });
 }

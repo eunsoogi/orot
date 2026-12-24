@@ -9,7 +9,8 @@ export interface MealMenuAnalysisAccess {
 }
 
 /**
- * The one switch for a request that a pause cut off without an answer. `true` sends its
+ * The one switch for a request that a pause cut off without an answer. An error that the
+ * service replied with is an answer. `true` sends its
  * photos (at most three) again after the return; `false` leaves them out and goes on
  * with the next photos. Photos that never left the device are sent either way.
  */

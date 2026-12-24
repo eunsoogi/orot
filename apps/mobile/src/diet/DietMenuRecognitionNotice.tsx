@@ -87,8 +87,11 @@ export function DietMenuRecognitionNotice({
   // The found count belongs to this visit only.
   useEffect(
     () => () => {
-      if (session.getState().menuResult?.mealId === mealId)
-        session.update({ menuResult: null });
+      const { menuResult, savedMenuResults } = session.getState();
+      if (menuResult?.mealId === mealId) session.update({ menuResult: null });
+      const others = savedMenuResults.filter(item => item.mealId !== mealId);
+      if (others.length < savedMenuResults.length)
+        session.update({ savedMenuResults: others });
     },
     [mealId, session],
   );

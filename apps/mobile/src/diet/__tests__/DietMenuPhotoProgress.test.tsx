@@ -33,12 +33,13 @@ async function startedMeal(photos: number) {
   const run = pendingRun();
   const view = await renderAnalysis(run.analysis, request());
   const onPhotos = run.analysis.run.mock.calls[0]![0].onPhotos!;
-  const reach = (reached: number, usedCount: number) =>
+  const reach = (reached: number, usedCount: number, split = photos > 3) =>
     act(async () =>
       onPhotos({
         mealId: mealIds[0]!,
         photoCount: photos,
         reached,
+        split,
         soFar: usedCount
           ? {
               mealId: mealIds[0]!,
@@ -59,12 +60,32 @@ test('the progress follows each request without announcing it', async () => {
   const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
   const { reach } = await startedMeal(30);
   const caption = () => screen.getByTestId('diet-analysis-photos');
-  await screen.findByText('사진 30장 분석 중');
+  await screen.findByText('사진 30장 중 3장 분석 중');
   await reach(3, 0);
   expect(caption()).toHaveTextContent('사진 30장 중 3장 분석 중');
   await reach(6, 3);
   expect(caption()).toHaveTextContent('사진 30장 중 6장 분석 중');
   expect(announce.mock.calls).toEqual([[t('diet.analysis.progressLabel')]]);
+});
+
+test.each([1, 2, 3])(
+  'a meal of %i photos in one request shows only their number',
+  async photos => {
+    const { reach } = await startedMeal(photos);
+    const caption = () => screen.getByTestId('diet-analysis-photos');
+    await screen.findByText(`사진 ${photos}장 분석 중`);
+    await reach(photos, 0);
+    expect(caption()).toHaveTextContent(`사진 ${photos}장 분석 중`);
+  },
+);
+
+test('three large photos in two requests show how far they got to the end', async () => {
+  const { reach } = await startedMeal(3);
+  const caption = () => screen.getByTestId('diet-analysis-photos');
+  await reach(2, 0, true);
+  expect(caption()).toHaveTextContent('사진 3장 중 2장 분석 중');
+  await reach(3, 2, true);
+  expect(caption()).toHaveTextContent('사진 3장 중 3장 분석 중');
 });
 
 test('skipping hands the names and photos used so far to the meal detail', async () => {

@@ -28,6 +28,8 @@ import type { captureMealMenuModel } from './mealMenuClassificationModel';
 import type { MealMenuRecognitionStore } from './mealMenuRecognitionStore';
 
 export interface DietMenuAnalysisRunInput {
+  /** A registration never sends while automatic analysis is off. */
+  readonly trigger?: MealMenuRecognitionTrigger;
   readonly mealIds: readonly string[];
   readonly photoInput: SupportedPhotoInput;
   readonly signal: AbortSignal;
@@ -46,6 +48,8 @@ export interface DietMenuAnalysisPorts {
   ): Promise<boolean>;
   /** "건너뛰기" on the consent step, or switching off in Settings. */
   decline(): Promise<void>;
+  /** The consent step opened during registration for the changed text; it never will again. */
+  earlierTextAsked(): Promise<void>;
   run(input: DietMenuAnalysisRunInput): Promise<MealMenuRecognitionRun>;
   /** The stored automatic analysis switch for Settings; `unasked` reads as off. */
   automatic(): Promise<boolean>;
@@ -99,10 +103,17 @@ export function createDietMenuAnalysisPorts(
         current: () => routeCurrent() && fences.get(input)?.() === true,
       }).catch(() => false),
     decline: () => declineMealMenuAutoAnalysis(deps.setting),
-    run: ({ photoInput, ...run }) => {
-      // The detail button also works while the switch is off, so only a switch that
-      // was turned off during this run ends it.
-      let startedOff: boolean | undefined;
+    earlierTextAsked: () => deps.consent.closeEarlierQuestion(),
+    run: ({ photoInput, trigger, ...run }) => {
+      const switchedOff = async () =>
+        (await deps.setting.read()).state === 'off';
+      // The detail button also works while the switch is off, so only a switch that was
+      // turned off during its run ends it. The state is read now, before any photo is
+      // prepared; an unreadable one counts as on, so a switch that is off later stops.
+      const startedOff =
+        trigger === 'registration'
+          ? Promise.resolve(false)
+          : switchedOff().catch(() => false);
       return runMealMenuRecognition({
         ...run,
         photoInput,
@@ -111,11 +122,7 @@ export function createDietMenuAnalysisPorts(
         resolveCatalog: deps.resolveCatalog,
         photos: deps.photos,
         isCurrent: fences.get(photoInput) ?? (() => false),
-        async allowed() {
-          const off = (await deps.setting.read()).state === 'off';
-          startedOff ??= off;
-          return startedOff || !off;
-        },
+        allowed: async () => (await startedOff) || !(await switchedOff()),
       });
     },
     automatic: async () => {

@@ -58,6 +58,8 @@ export type MealMenuPhotoProgress = {
   readonly photoCount: number;
   /** Photos up to and including the request on its way. */
   readonly reached: number;
+  /** Whether this meal needs more than one request. */
+  readonly split: boolean;
   /** What is already saved, for a screen that closes before the run ends. */
   readonly soFar: MealMenuFoundOutcome | null;
 };

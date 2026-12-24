@@ -31,6 +31,7 @@ export async function requestNames(
   }, run.timeoutMs);
   let count = 0;
   let sent = false;
+  let cut = false;
   let reply: ConversationPhotoReply | 'not_consented';
   try {
     reply = await analyzeMealPhotos(
@@ -49,18 +50,25 @@ export async function requestNames(
       },
       () => {
         sent = true;
+        // Judged when the request ends: a pause after that did not cut it off.
+        const before = run.access.pauses();
+        return () => {
+          cut = run.access.pauses() !== before;
+        };
       },
     );
   } finally {
     clearTimeout(timer);
     input.signal.removeEventListener('abort', follow);
   }
-  return { reply, count, timedOut, sent };
+  return { reply, count, timedOut, sent, cut };
 }
 
-/** A usage limit or a declined photo is an answer too; a pause did not cause it. */
+/** An error that the service replied with is an answer too; a pause did not cause it. */
 export const isAnswer = (reply: ConversationPhotoReply | 'not_consented') =>
   reply !== 'not_consented' &&
   (reply.status === 'text' ||
     (reply.status === 'failed' &&
-      (reply.reason === 'quota' || reply.reason === 'refused')));
+      (reply.answered ||
+        reply.reason === 'quota' ||
+        reply.reason === 'refused')));

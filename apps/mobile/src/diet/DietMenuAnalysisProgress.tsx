@@ -7,7 +7,6 @@ import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 import { ClassificationMovingStage } from '../medicalAppointments/ClassificationMovingStage';
-import { MEAL_MENU_RECOGNITION_PHOTO_LIMIT } from './mealMenuRecognitionPhotos';
 
 /** Uses Schedule's measured stage and announces counts without naming a model. */
 export function DietMenuAnalysisProgress({
@@ -15,6 +14,7 @@ export function DietMenuAnalysisProgress({
   total,
   photoCount,
   reached = 0,
+  split = false,
   onSkip,
 }: {
   readonly finished: number;
@@ -23,6 +23,8 @@ export function DietMenuAnalysisProgress({
   readonly photoCount: number | null;
   /** Photos up to the request on its way. It is shown, never announced per request. */
   readonly reached?: number;
+  /** The meal needs more than one request, so the text says how far they got. */
+  readonly split?: boolean;
   readonly onSkip: () => void;
 }) {
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -79,7 +81,7 @@ export function DietMenuAnalysisProgress({
               ) : null}
               {photoCount ? (
                 <Text style={styles.photos} testID="diet-analysis-photos">
-                  {reached > 0 && photoCount > MEAL_MENU_RECOGNITION_PHOTO_LIMIT
+                  {split
                     ? t('diet.analysis.photosReachedOnDevice', {
                         count: photoCount,
                         done: reached,

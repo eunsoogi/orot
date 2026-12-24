@@ -104,14 +104,21 @@ describe.each(['background', 'lock'] as const)('%s', how => {
     await ended(7, 2);
   });
 
-  test('a used-up limit is an answer and is not asked again', async () => {
-    const held = await secondRequest();
-    await f.leave(how);
-    await held.answer({ status: 'failed', reason: 'quota' });
-    await f.comeBack();
-    await ended(3, 1);
-    expect(held.sent()).toHaveLength(2);
-  });
+  test.each<ConversationPhotoReply>([
+    { status: 'failed', reason: 'quota' },
+    { status: 'failed', reason: 'auth', answered: true },
+    { status: 'failed', reason: 'unavailable', answered: true },
+  ])(
+    'an error the service replied with (%j) is an answer and is not asked again',
+    async reply => {
+      const held = await secondRequest();
+      await f.leave(how);
+      await held.answer(reply);
+      await f.comeBack();
+      await ended(3, 1);
+      expect(held.sent()).toHaveLength(2);
+    },
+  );
 
   test('a withdrawn agreement sends nothing after the return', async () => {
     const held = await secondRequest();

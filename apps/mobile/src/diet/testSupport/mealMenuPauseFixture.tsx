@@ -6,7 +6,10 @@ import { installOverviewNativeSceneFixture } from '../../routes/overview/testSup
 import { DietMenuAnalysisRoute } from '../DietMenuAnalysisRoute';
 import type { DietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createDietRepository } from '../dietRepository';
-import { createDietSession } from '../dietSession';
+import {
+  createDietSession,
+  type DietMenuAnalysisRequest,
+} from '../dietSession';
 import { runMealMenuRecognition } from '../mealMenuRecognition';
 import {
   recognitionTarget,
@@ -44,10 +47,15 @@ export async function mealMenuPauseFixture() {
     onHome: jest.fn(async () => true),
   };
   const session = createDietSession('2026-12-07');
+  const repository = createDietRepository(
+    async () => f.database,
+    fakeNative().native,
+  );
 
   async function open(
     analysis: DietMenuAnalysisPorts,
     input: SupportedPhotoInput,
+    change: Partial<DietMenuAnalysisRequest> = {},
   ) {
     session.update({
       analysis: {
@@ -55,14 +63,12 @@ export async function mealMenuPauseFixture() {
         trigger: 'manual',
         next: 'detail',
         gate: { status: 'ready', input },
+        ...change,
       },
     });
     await render(
       <DietProviders
-        repository={createDietRepository(
-          async () => f.database,
-          fakeNative().native,
-        )}
+        repository={repository}
         session={session}
         analysis={analysis}
       >
@@ -72,7 +78,7 @@ export async function mealMenuPauseFixture() {
   }
 
   /** One synthetic model whose answers the test releases one by one. */
-  async function openHeld() {
+  async function openHeld(change?: Partial<DietMenuAnalysisRequest>) {
     const answers: ((reply: ConversationPhotoReply) => void)[] = [];
     const photo = fakePhotoInput(
       () => new Promise(resolve => answers.push(resolve)),
@@ -88,7 +94,7 @@ export async function mealMenuPauseFixture() {
         isCurrent: () => true,
       }),
     );
-    await open(analysis, photo.input);
+    await open(analysis, photo.input, change);
     return {
       /** Photo numbers of every request so far. */
       sent: () =>
@@ -112,6 +118,7 @@ export async function mealMenuPauseFixture() {
   return {
     ...f,
     actions,
+    repository,
     session,
     open,
     openHeld,
