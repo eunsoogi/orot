@@ -23,14 +23,15 @@ async function afterRouteChange(muted: boolean, phases: AppStateStatus[]) {
     );
     await act(async () => call.transition('active'));
     expect(screen.getByTestId('voice-transcript-line')).toHaveTextContent(
-      '질문',
+      '나: 질문',
     );
+    expect(native.stopRealtimeCall).toHaveBeenCalledWith(callId);
     left = {
       error: screen.queryAllByText(t('ragConversation.voice.error')).length > 0,
       controls: ['mute', 'resume'].map(
         name => screen.queryByTestId(`voice-call-${name}`) !== null,
       ),
-      ended: native.stopRealtimeCall.mock.calls.map(([id]) => id === callId),
+      ended: native.stopRealtimeCall.mock.calls.length,
       closed: native.closeLiveCall.mock.calls.length,
       reopened: native.resumeRealtimeCall.mock.calls.length,
       saved: await call.saved(),
@@ -49,7 +50,7 @@ test.each(Object.keys(phases))(
   'a changed audio route ends a muted call as any other: %s',
   async where => {
     const other = await afterRouteChange(false, phases[where]!);
-    expect(other).toMatchObject({ error: true, ended: [true], reopened: 0 });
+    expect(other).toMatchObject({ error: true, ended: 1, reopened: 0 });
     expect(await afterRouteChange(true, phases[where]!)).toEqual(other);
   },
 );
