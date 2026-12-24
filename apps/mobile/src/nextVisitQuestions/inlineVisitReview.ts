@@ -1,5 +1,7 @@
 import { createQuestionIdentity } from './questionIdentity';
 import { copyQuestions, isValidReview } from './questionReview';
+import { committedReviewNotes } from './inlineReviewNotes';
+import type { QuestionListNotes } from './questionListNotes';
 import type {
   EvidenceCaveat,
   NextVisitEvidenceReference,
@@ -21,6 +23,8 @@ export interface InlineVisitReview<T extends NextVisitEvidenceReference> {
   readonly caveats: readonly EvidenceCaveat[];
   /** Only a live generation supplies this provenance; cold candidates must not borrow saved-list caveats. */
   readonly generationMetadata?: import('./types').VisitQuestionGenerationMetadata;
+  /** Caveats and notices stored with the saved rows; never those of new candidates. */
+  readonly savedNotes?: QuestionListNotes;
 }
 
 export interface InlineVisitSelection<T extends NextVisitEvidenceReference> {
@@ -208,6 +212,7 @@ export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
   return {
     ...state,
     items,
+    savedNotes: committedReviewNotes(state),
     expectedSavedQuestions: saved.map(question => ({
       id: question.identity!.id,
       revision: question.identity!.expectedRevision!,

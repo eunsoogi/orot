@@ -24,10 +24,7 @@ import {
   PUBLIC_WEB_SOURCE_ID,
   publicWebSources,
 } from '../../externalMedicalEvidence/publicWebSources';
-import {
-  boundedPublicWebRequest,
-  PublicWebSearchTimeoutError,
-} from './boundedPublicWebRequest';
+import { stoppablePublicWebRequest } from './stoppablePublicWebRequest';
 import { publicWebCoverage } from './publicWebCoverage';
 import { publicWebUnavailableEvidence } from './publicWebUnavailableEvidence';
 import {
@@ -148,21 +145,12 @@ export function createPublicWebEvidence(input: {
             throw new Error('Public search permission changed.');
           // Reserve before external dispatch so an exhausted restored counter cannot repeat an identity.
           const sequence = references.nextSequence();
-          let result;
-          try {
-            result = await withLiveConsentSignal(consent, outbound, signal =>
-              boundedPublicWebRequest(search, query, signal),
-            );
-          } catch (error) {
-            // Never recover cancellation, unexpected adapter errors, or provenance/storage failures.
-            if (
-              !request.signal.aborted &&
-              input.recoverUnavailable &&
-              error instanceof PublicWebSearchTimeoutError
-            )
-              return publicWebUnavailableEvidence('timeout');
-            throw error;
-          }
+          // Never recover cancellation, unexpected adapter errors, or provenance/storage failures.
+          const result = await withLiveConsentSignal(
+            consent,
+            outbound,
+            signal => stoppablePublicWebRequest(search, query, signal),
+          );
           if (request.signal.aborted)
             throw new Error('Public web search was cancelled.');
           if (!result.ok) reportPublicSearchProviderFailure(result.error.code);

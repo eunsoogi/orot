@@ -18,8 +18,6 @@ export function dailyReportFailureMessage(
       return t('dailyReport.failure.dayChanged');
     case 'provider_output_length':
       return t('ragConversation.failureOutputLength');
-    case 'provider_answer_stalled':
-      return t('ragConversation.failureAnswerStalled');
     case 'provider_authentication':
       return t('ragConversation.failureAuthentication');
     case 'provider_rate_limited':

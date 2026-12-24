@@ -19,7 +19,6 @@ export type ProviderErrorCode =
   | 'output_length_limit'
   | 'report_context_limit'
   | 'required_tool_missing'
-  | 'response_stalled'
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'

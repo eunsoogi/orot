@@ -34,6 +34,7 @@ export function quarantineConversation(): Partial<ConversationSession> {
     possibilityRollbackStamp: undefined,
     messages: [],
     savedHistoryDisplay: undefined,
+    joinedHistory: undefined,
     currentDisplayMessages: undefined,
     taskCards: [],
     draft: '',

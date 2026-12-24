@@ -26,8 +26,8 @@ function framesOf(url: string, json: unknown): readonly unknown[] {
   ];
 }
 
-/** Reports stream their reply so that one without progress can end. A scripted
- * complete reply therefore also describes the streamed request. */
+/** Answers and reports stream their reply. A scripted complete reply therefore
+ * also describes the streamed request. */
 export function streamFromReplies(
   transport: ApiHttpTransport,
 ): ApiHttpStreamTransport {

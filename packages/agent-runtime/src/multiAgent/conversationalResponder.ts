@@ -8,7 +8,6 @@ import { isEvidenceIndependentResult } from './evidenceIndependentResult';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { callLookupAnswer, isLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
-import { retryStalledReport } from './reportReplyRetry';
 import { fitOverflowingNativeReads } from './fitOverflowingNativeReads';
 import { reportProgress, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -61,10 +60,7 @@ export async function callConversationalResponder<TResult>(
     ? undefined
     : await buildOverflowPortableResult(context, state, offered, input);
   if (!lookup && !compact && isLookupAnswer(context, offered))
-    return callLookupAnswer(context, state, offered, request, replay, {
-      current: onTaskText,
-      next: () => createTaskTextObserver(context, input),
-    });
+    return callLookupAnswer(context, state, offered, replay, onTaskText);
   const retry =
     !lookup && !compact && !offered.toolChoice && canRequireEvidence(context, state, input)
       ? prepareEvidenceRetry(context, state, request, input)
@@ -85,7 +81,7 @@ export async function callConversationalResponder<TResult>(
         },
       })
     : onTaskText;
-  let outcome = await callModelWithEvidenceFreshness(
+  const outcome = await callModelWithEvidenceFreshness(
     context,
     lookup ?? compact ?? offered,
     lookup ? undefined : observer,
@@ -94,16 +90,6 @@ export async function callConversationalResponder<TResult>(
   if (context.midTurnSteeringBudget?.used) state = { ...state, modelCalls: state.modelCalls + 1 };
   // Mandatory lookup retries are separate calls, not additional live-steering reservations.
   context.midTurnSteeringBudget = undefined;
-  if (!lookup)
-    ({ outcome, state } = await retryStalledReport(
-      context,
-      state,
-      outcome,
-      // The base messages already carry every checked read of this run.
-      context.nativeToolMessages?.length ? request : offered,
-      () => createTaskTextObserver(context, input),
-      replay,
-    ));
   if (outcome?.status !== 'response') {
     const recovered =
       outcome?.status === 'unavailable' && outcome.errorCode === 'internal_error'

@@ -48,13 +48,23 @@ export function createConversationLoadedFiles() {
       const row = own(item.row, item.row.id);
       return row === item.row ? item : { ...item, row };
     });
+    // The transcript draws this session's saved rows from the joined reading.
+    const joinedHistory = session.joinedHistory?.map(item => {
+      const { entry } = item;
+      if (entry.kind !== 'turn' || entry.earlier || entry.row.kind !== 'answer')
+        return item;
+      const row = own(entry.row, entry.row.id);
+      return row === entry.row ? item : { ...item, entry: { ...entry, row } };
+    });
     // A finished read of the whole conversation proves which rows are gone.
     if (change?.restoring === false && change.historyHasMore === false)
       for (const id of files.keys())
         if (!present.has(id) && !awaitsSave?.(session.id, id)) files.delete(id);
     if (files.size) loaded.set(session.id, files);
     else loaded.delete(session.id);
-    return replaced ? { ...session, messages, savedHistoryDisplay } : session;
+    return replaced
+      ? { ...session, messages, savedHistoryDisplay, joinedHistory }
+      : session;
   };
   const keep = (
     snapshot: ConversationSnapshot,

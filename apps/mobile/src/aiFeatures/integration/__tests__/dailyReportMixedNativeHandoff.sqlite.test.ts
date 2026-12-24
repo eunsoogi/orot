@@ -242,7 +242,7 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
     );
     expect(saved?.report).toEqual(outcome.report);
     expect(generate).toHaveBeenCalledTimes(distinct ? 4 : 3);
-    // Every native send is the watched stream with the same Daily owner.
+    // Every native send is the private stream with the same Daily owner.
     expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
     expect(authorize).not.toHaveBeenCalled();
   });

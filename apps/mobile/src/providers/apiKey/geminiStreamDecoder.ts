@@ -45,26 +45,6 @@ export function createGeminiStreamDecoder(
       }
       return text;
     },
-    progress(event) {
-      const candidate =
-        isRecord(event) && Array.isArray(event.candidates)
-          ? event.candidates[0]
-          : undefined;
-      const frameParts =
-        isRecord(candidate) &&
-        isRecord(candidate.content) &&
-        Array.isArray(candidate.content.parts)
-          ? candidate.content.parts
-          : [];
-      let kind: 'reasoning' | 'tool_arguments' | undefined;
-      for (const part of frameParts) {
-        if (!isRecord(part)) continue;
-        if (part.functionCall !== undefined) return 'tool_arguments';
-        if (part.thought === true && (part.text || part.thoughtSignature))
-          kind = 'reasoning';
-      }
-      return kind;
-    },
     finish(request) {
       if (
         !finishReason &&

@@ -36,7 +36,7 @@ function input(): TaskResponderInput {
         {
           sourceKind: 'external_medical',
           searchedSourceIds: ['public-web'],
-          gaps: [publicSearchFailureGaps.timeout],
+          gaps: [publicSearchFailureGaps.offline],
           truncated: true,
           resultLimit: 1,
           returnedCount: 0,

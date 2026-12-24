@@ -82,10 +82,7 @@ final class ResponsesEventNormalizerTests: XCTestCase {
     func testFunctionCallArgumentsBecomeNormalizedCallsAndKeepContinuationItems() throws {
         var normalizer = ResponsesEventNormalizer(requestID: "req_tool")
         XCTAssertNil(try normalizer.consume(frame("response.output_item.added", #"{"type":"response.output_item.added","item":{"type":"function_call","id":"fc_synthetic","call_id":"call_synthetic","name":"lookup_source","arguments":""}}"#)))
-        XCTAssertEqual(
-            try normalizer.consume(frame("response.function_call_arguments.delta", #"{"type":"response.function_call_arguments.delta","item_id":"fc_synthetic","delta":"{\"sourceId\":\"source-42\"}"}"#)),
-            .progress(.toolArguments),
-        )
+        XCTAssertNil(try normalizer.consume(frame("response.function_call_arguments.delta", #"{"type":"response.function_call_arguments.delta","item_id":"fc_synthetic","delta":"{\"sourceId\":\"source-42\"}"}"#)))
 
         let argumentsDone = try XCTUnwrap(try normalizer.consume(frame(
             "response.function_call_arguments.done",

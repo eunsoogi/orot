@@ -166,7 +166,6 @@ export function ConversationRecordingComposer({
           materials.selected ??
           health.selected
         }
-        attachmentBusy={blocked}
         preflightError={fileAttachment.error ?? composer.preflightError}
         photo={
           photo && {
