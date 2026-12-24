@@ -42,6 +42,7 @@ The authoritative sets are [`AppNavigationRoute`](../../../apps/mobile/src/route
 | `recording`, `saved-recordings`, `recording-review` | P06–P08 in `AppRouteContent`; playback, transcript correction and export are sections, not new app routes. |
 | `symptoms` | P33/P34 through [`SymptomsRoute`](../../../apps/mobile/src/symptoms/SymptomsRoute.tsx), pushed by P02 Records in `AppRouteContent`. Create/edit forms are local states of the journal, not additional app routes. |
 | `settings-health-data` | Records → `health-records` → `HealthRecordsRoute` opens the canonical Health Data destination also used by Settings. The separate import checklist has no production route. |
+| `manual-history` | Kept as a route name. `AppRouteContent` opens the saved Memory list for it; there is no separate list of these records. |
 | `saved-memory-detail` | P35/P36 are connected from Records → saved memory → [`SavedMemoryDetail`](../../../apps/mobile/src/memory/SavedMemoryDetail.tsx) → [`HistoryMemoryDetail`](../../../apps/mobile/src/memory/HistoryMemoryDetail.tsx). P36 is local form state, not another route. |
 | `health-records`, `health-records-detail` | P10–P12 through `HealthRecordsRoute`; the detail selection chooses observation or medication content. |
 | `appointments`, `medical`, `medical-manual` | P13–P16; `medical-manual` currently renders `AppointmentsScreen`, not `ManualAppointmentScreen`. |
