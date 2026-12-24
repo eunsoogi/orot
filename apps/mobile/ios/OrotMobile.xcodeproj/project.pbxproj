@@ -136,6 +136,7 @@
 		06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */; };
+		ACA587D7258035F616AD24AA /* ForegroundResponsivenessUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69E9E0AE836BAFF7A33EA6F6 /* ForegroundResponsivenessUITests.swift */; };
 		06960A3893E8BA0656A77B3C /* synthetic-korean.json in Resources */ = {isa = PBXBuildFile; fileRef = 418ED459FC663BD5BF8F8725 /* synthetic-korean.json */; };
 		075691B923F74861CF38AF97 /* RecordingPlaybackUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56193BCDFC252774044F643A /* RecordingPlaybackUITests.swift */; };
 		33A558BEDCD0FEDDD2F84E4E /* RecordingBackgroundRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D0958D88C7DACC50305B2F /* RecordingBackgroundRecoveryUITests.swift */; };
@@ -272,6 +273,10 @@
 		651C62F1164C280C0F818AAD /* NavigationSystemSheetObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 390EE9A24D40095C2AD8107E /* NavigationSystemSheetObservation.swift */; };
 		ECB8520EAC3B4160993B6DE0 /* NavigationDockedKeyboardDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */; };
 		F94600000000000000000001 /* MenuPresentationTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94600000000000000000002 /* MenuPresentationTestObservation.swift */; };
+		BD816A37149154B6AE42522D /* RouteResponsivenessObservation.m in Sources */ = {isa = PBXBuildFile; fileRef = EA872EBEBD803A4EBFF48F37 /* RouteResponsivenessObservation.m */; };
+		7D676310BA59796AF9E53217 /* RouteResponsivenessObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC3A01A309D816BD0D78265 /* RouteResponsivenessObservation.swift */; };
+		CF5D310C14F44FA7B0178243 /* RouteResponsivenessObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEFD36A02D2AE6E02A5E2889 /* RouteResponsivenessObserver.swift */; };
+		5BCE3605B1BB4BA903CC7F79 /* RouteResponsivenessProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3F05826CA199E49AA06AE7 /* RouteResponsivenessProbe.swift */; };
 		F26700000000000000000001 /* NavigationGeometryTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26700000000000000000003 /* NavigationGeometryTestObservation.swift */; };
 		AF723A607CC14B529A68DB43 /* OverviewWidgetDragTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E92126635A340EA8E805C4A /* OverviewWidgetDragTestObservation.swift */; };
 		FC18F5927B564B7F949DE701 /* LiveVoiceGeometryObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */; };
@@ -346,6 +351,7 @@
 		4D3A1F000000000000000004 /* MealPhotoFileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */; };
 		4D3A1F000000000000000005 /* MealPhotoProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */; };
 		4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001006 /* MealPhotoImporter.swift */; };
+		451100000000000000000001 /* MealPhotoLockWait.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451100000000000000001001 /* MealPhotoLockWait.swift */; };
 		3271A0000000000000000001 /* ProtectedFileDirectory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001001 /* ProtectedFileDirectory.swift */; };
 		3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001002 /* StagedProtectedFiles.swift */; };
 		3271A0000000000000000003 /* ProtectedFileLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */; };
@@ -898,6 +904,7 @@
 		06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GeneratedRecordsRoutesUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleContentUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleInterval.swift; sourceTree = "<group>"; };
+		69E9E0AE836BAFF7A33EA6F6 /* ForegroundResponsivenessUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundResponsivenessUITests.swift; sourceTree = "<group>"; };
 		9840C21D343A6892D0D28121 /* BackupPersistenceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupPersistenceUITests.swift; sourceTree = "<group>"; };
 		9D1F2599E8536B0460BD0C9B /* DebugUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DebugUITestConditions.swift; sourceTree = "<group>"; };
 		9EF88F1E409293D4CBB0D0F3 /* NavigationUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationUITestConditions.swift; sourceTree = "<group>"; };
@@ -952,6 +959,10 @@
 		390EE9A24D40095C2AD8107E /* NavigationSystemSheetObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationSystemSheetObservation.swift; sourceTree = "<group>"; };
 		BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationDockedKeyboardDiagnostics.swift; sourceTree = "<group>"; };
 		F94600000000000000000002 /* MenuPresentationTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuPresentationTestObservation.swift; path = OrotMobile/MenuPresentationTestObservation.swift; sourceTree = "<group>"; };
+		EA872EBEBD803A4EBFF48F37 /* RouteResponsivenessObservation.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RouteResponsivenessObservation.m; path = OrotMobile/RouteResponsivenessObservation.m; sourceTree = "<group>"; };
+		7BC3A01A309D816BD0D78265 /* RouteResponsivenessObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteResponsivenessObservation.swift; path = OrotMobile/RouteResponsivenessObservation.swift; sourceTree = "<group>"; };
+		EEFD36A02D2AE6E02A5E2889 /* RouteResponsivenessObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteResponsivenessObserver.swift; path = OrotMobile/RouteResponsivenessObserver.swift; sourceTree = "<group>"; };
+		2E3F05826CA199E49AA06AE7 /* RouteResponsivenessProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteResponsivenessProbe.swift; path = OrotMobile/RouteResponsivenessProbe.swift; sourceTree = "<group>"; };
 		F26700000000000000000003 /* NavigationGeometryTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationGeometryTestObservation.swift; path = OrotMobile/NavigationGeometryTestObservation.swift; sourceTree = "<group>"; };
 		8E92126635A340EA8E805C4A /* OverviewWidgetDragTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OverviewWidgetDragTestObservation.swift; path = OrotMobile/OverviewWidgetDragTestObservation.swift; sourceTree = "<group>"; };
 		FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveVoiceGeometryObservation.swift; path = OrotMobile/LiveVoiceGeometryObservation.swift; sourceTree = "<group>"; };
@@ -1052,6 +1063,7 @@
 		4D3A1F000000000000001004 /* MealPhotoFileStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoFileStoreTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001005 /* MealPhotoProcessorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MealPhotoProcessorTests.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001006 /* MealPhotoImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoImporter.swift; path = OrotMobile/MealPhotoImporter.swift; sourceTree = "<group>"; };
+		451100000000000000001001 /* MealPhotoLockWait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoLockWait.swift; path = OrotMobile/MealPhotoLockWait.swift; sourceTree = "<group>"; };
 		3271A0000000000000001001 /* ProtectedFileDirectory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ProtectedFileDirectory.swift; path = OrotMobile/ProtectedFileDirectory.swift; sourceTree = "<group>"; };
 		3271A0000000000000001002 /* StagedProtectedFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StagedProtectedFiles.swift; path = OrotMobile/StagedProtectedFiles.swift; sourceTree = "<group>"; };
 		3271A0000000000000001003 /* ProtectedFileLifecycleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProtectedFileLifecycleTests.swift; sourceTree = "<group>"; };
@@ -1586,6 +1598,7 @@
 				4D3A1F000000000000001002 /* MealPhotoFileStoreFailure.swift */,
 				4D3A1F000000000000001003 /* MealPhotoProcessor.swift */,
 				4D3A1F000000000000001006 /* MealPhotoImporter.swift */,
+				451100000000000000001001 /* MealPhotoLockWait.swift */,
 				3271A0000000000000001001 /* ProtectedFileDirectory.swift */,
 				3271A0000000000000001002 /* StagedProtectedFiles.swift */,
 				5A7E57A00000000000001002 /* MealPhotoStampStore.swift */,
@@ -1713,6 +1726,10 @@
 				9422961FF39A9392CEC9AE63 /* TestControl.swift */,
 				AABB00000000000000000002 /* HealthScrollCapture.swift */,
 				F94600000000000000000002 /* MenuPresentationTestObservation.swift */,
+				EA872EBEBD803A4EBFF48F37 /* RouteResponsivenessObservation.m */,
+				7BC3A01A309D816BD0D78265 /* RouteResponsivenessObservation.swift */,
+				EEFD36A02D2AE6E02A5E2889 /* RouteResponsivenessObserver.swift */,
+				2E3F05826CA199E49AA06AE7 /* RouteResponsivenessProbe.swift */,
 				F26700000000000000000003 /* NavigationGeometryTestObservation.swift */,
 				8E92126635A340EA8E805C4A /* OverviewWidgetDragTestObservation.swift */,
 				FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */,
@@ -2087,6 +2104,7 @@
 				06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */,
+				69E9E0AE836BAFF7A33EA6F6 /* ForegroundResponsivenessUITests.swift */,
 				FFFC0126BBDBB73F12A72691 /* NextVisitReviewUITests.swift */,
 				0F162445FF500226AAD110A3 /* ProviderSelectionUITests.swift */,
 				AEF784FA4D244CFEB17D4068 /* SettingsConsentUITests.swift */,
@@ -2487,6 +2505,10 @@
 				651C62F1164C280C0F818AAD /* NavigationSystemSheetObservation.swift in Sources */,
 				ECB8520EAC3B4160993B6DE0 /* NavigationDockedKeyboardDiagnostics.swift in Sources */,
 				F94600000000000000000001 /* MenuPresentationTestObservation.swift in Sources */,
+				BD816A37149154B6AE42522D /* RouteResponsivenessObservation.m in Sources */,
+				7D676310BA59796AF9E53217 /* RouteResponsivenessObservation.swift in Sources */,
+				CF5D310C14F44FA7B0178243 /* RouteResponsivenessObserver.swift in Sources */,
+				5BCE3605B1BB4BA903CC7F79 /* RouteResponsivenessProbe.swift in Sources */,
 				F26700000000000000000001 /* NavigationGeometryTestObservation.swift in Sources */,
 				AF723A607CC14B529A68DB43 /* OverviewWidgetDragTestObservation.swift in Sources */,
 				FC18F5927B564B7F949DE701 /* LiveVoiceGeometryObservation.swift in Sources */,
@@ -2688,6 +2710,7 @@
 				4D3A1F000000000000000002 /* MealPhotoFileStoreFailure.swift in Sources */,
 				4D3A1F000000000000000003 /* MealPhotoProcessor.swift in Sources */,
 				4D3A1F000000000000000006 /* MealPhotoImporter.swift in Sources */,
+				451100000000000000000001 /* MealPhotoLockWait.swift in Sources */,
 				3271A0000000000000000001 /* ProtectedFileDirectory.swift in Sources */,
 				3271A0000000000000000002 /* StagedProtectedFiles.swift in Sources */,
 				5A7E57A00000000000000002 /* MealPhotoStampStore.swift in Sources */,
@@ -2949,6 +2972,7 @@
 				06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */,
+				ACA587D7258035F616AD24AA /* ForegroundResponsivenessUITests.swift in Sources */,
 				FFCBD7CE26AD205C3F9D7048 /* NextVisitReviewUITests.swift in Sources */,
 				12D0939BEAED8755996F1E07 /* ProviderSelectionUITests.swift in Sources */,
 				AEF784FA4D244CFEB17D4067 /* SettingsConsentUITests.swift in Sources */,

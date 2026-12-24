@@ -11,7 +11,7 @@ import {
   readSteering,
   type StoredSteeringInstruction,
 } from './conversationSteeringRead';
-import { retiredAgentMemoryIds } from './agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from './agentMemoryDeletionMarkers';
 
 export type { StoredSteeringInstruction };
 /**
@@ -163,10 +163,10 @@ export async function createConversationSteeringStorage(input: {
           result = request;
           return;
         }
-        // A memory that the person deleted must not enter a new row.
-        const deleted = (await retiredAgentMemoryIds(sql)).size;
-        if (evidence.length && deleted !== checkedAt) {
-          checkedAt = deleted;
+        // A memory that was deleted or lost its source must not enter a new row.
+        const unusable = (await unusableAgentMemoryIds(sql)).size;
+        if (evidence.length && unusable !== checkedAt) {
+          checkedAt = unusable;
           unchecked = true;
           return;
         }

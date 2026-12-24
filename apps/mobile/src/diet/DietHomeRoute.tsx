@@ -36,7 +36,7 @@ export function DietHomeRoute({
 }: Readonly<{ actions: DietRouteActions; active?: boolean }>) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
-  const { input, guard, canAct, canComplete, retained } =
+  const { input, guard, canAct, canComplete, ownsVisit, retained } =
     useDietHomeTabAuthority(active, repository, state);
   const loaded = useDietHomeDay(input, retained ? session : undefined, canAct);
   const {
@@ -51,15 +51,15 @@ export function DietHomeRoute({
     repository,
     active,
   );
-  const actionCurrent = retained
-    ? () => admission.current && canAct()
+  const visitCurrent = retained
+    ? () => admission.current && ownsVisit()
     : undefined;
   const { busy, startAdd } = useDietHomeAdd({
     repository,
     session,
     actions,
     setNotice,
-    actionCurrent,
+    visitCurrent,
     repositoryCurrent: () => admission.current,
   });
   const dayCanAct = () => canAct() && dayCurrent();

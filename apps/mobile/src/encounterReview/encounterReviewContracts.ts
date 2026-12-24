@@ -23,6 +23,9 @@ export type ReviewResult =
         | 'idle'
         | 'no-transcript'
         | 'selection-required'
+        /** The selected model cannot be used, so Start sent nothing. A review
+         * that itself cannot be used stays 'unavailable'. */
+        | 'model-unavailable'
         | 'consent-denied'
         | 'transcript-too-long'
         | 'review-capacity'

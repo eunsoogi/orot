@@ -2,6 +2,7 @@ import {
   bindImageInputPort,
   captureDirectPhotoGroup,
   providerFailure,
+  type ImageInputFailure,
   type ImageInputPort,
   type LanguageModelProvider,
   type ProviderError,
@@ -55,7 +56,7 @@ export function bindApiPhoto(
     const photos = captureDirectPhotoGroup(jpegBase64s);
     const current = () =>
       !signal.aborted && isCurrent() && options.credentialCurrent?.() !== false;
-    const report = (error: ProviderError) => {
+    const report = (error: ImageInputFailure) => {
       if (!current()) return;
       try {
         onFailure?.(error);
@@ -88,26 +89,29 @@ export function bindApiPhoto(
         return null;
       const response = await transport(request, signal);
       if (!current()) return null;
-      if (response.status < 200 || response.status >= 300) {
-        report(
+      const reject = (error: ProviderError) => {
+        report({ ...error, answered: true });
+        return null;
+      };
+      if (response.status < 200 || response.status >= 300)
+        return reject(
           providerErrorFor(
             descriptor.wire.classifyFailure(response.status, response.json),
             descriptor.displayName,
           ),
         );
-        return null;
-      }
       const result = descriptor.wire.parseGenerate(response.json, {
         messages: [],
       });
-      if (!result.ok) {
-        report(result.error);
-        return null;
-      }
-      return result.value.finishReason === 'complete' &&
+      if (!result.ok) return reject(result.error);
+      const reply =
+        result.value.finishReason === 'complete' &&
         !result.value.toolCalls.length
-        ? result.value.text.trim() || null
-        : null;
+          ? result.value.text.trim()
+          : '';
+      return (
+        reply || reject(providerErrorFor('malformed', descriptor.displayName))
+      );
     } catch (error) {
       report(
         providerErrorFor(connectionErrorKind(error), descriptor.displayName),

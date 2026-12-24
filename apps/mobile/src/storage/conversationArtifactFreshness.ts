@@ -76,6 +76,19 @@ export async function assertConversationArtifactCurrent(
     ).rows.length
   )
     throw new RetainedSourceInvalidError('The saved report is out of date.');
+  // Records lists a marked comparison only so that the person can delete it.
+  // Other answers keep their own rules: deleting a prepared visit question, for
+  // example, marks an answer that stays readable.
+  if (
+    artifact.healthPattern &&
+    (
+      await tx.execute(
+        'SELECT 1 FROM conversation_invalid_parents WHERE id = ?',
+        [artifact.id],
+      )
+    ).rows.length
+  )
+    throw new RetainedSourceInvalidError('The saved comparison was closed.');
   const ancestry = createConversationAncestryTraversal(
     tx,
     requireGeneration || collectValidated || canBatchOrdinary

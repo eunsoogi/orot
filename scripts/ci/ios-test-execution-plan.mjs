@@ -14,6 +14,7 @@ const names = [
   ['navigation-features', 'Navigation / Features'],
   ['navigation-routes', 'Navigation / Routes'],
   ['navigation-accessibility', 'Navigation / Accessibility'],
+  ['navigation-responsiveness', 'Navigation / Responsiveness'],
   ['navigation-imports', 'Navigation / Imports'],
   ['recordings-controls', 'Recordings / Controls'],
   ['recordings-review', 'Recordings / Review'],

@@ -80,7 +80,7 @@ export function DietMenuAnalysisConsent({
           label={t(
             onDevice ? 'diet.consent.sentOnDevice' : 'diet.consent.sent',
           )}
-          value={t('diet.consent.sentValue')}
+          value={`${t('diet.consent.sentValue')}\n${t('diet.consent.sentSplit')}`}
         />
         <Field
           label={t(

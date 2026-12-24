@@ -1,4 +1,4 @@
-import { retiredAgentMemoryIds } from './agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from './agentMemoryDeletionMarkers';
 import { validAuxiliaryReviewIdentity } from './conversationReviewIdentity';
 import { createConversationSteeringStorage } from './conversationSteeringStorage';
 import type {
@@ -77,18 +77,19 @@ export async function createConversationOperationJournal(
     }
   }
   /** The evidence check runs outside the transaction, because it reads the
-   * database itself. When the person deleted a memory in between, it runs again:
-   * a deleted memory must not enter a new row. */
+   * database itself. When a memory became unusable in between, because the person
+   * deleted it or its source was removed, it runs again: such a memory must not
+   * enter a new row. */
   async function admitted(
     identity: WorkflowOperationIdentity,
     write: (sql: SqlExecutor) => Promise<void>,
   ) {
     for (let settled = false; !settled;) {
-      const deleted = (await retiredAgentMemoryIds(database)).size;
+      const unusable = (await unusableAgentMemoryIds(database)).size;
       const epoch = await valid(identity);
       if (epoch === undefined) return;
       await database.transaction(async sql => {
-        settled = (await retiredAgentMemoryIds(sql)).size === deleted;
+        settled = (await unusableAgentMemoryIds(sql)).size === unusable;
         if (settled && (await live(sql, epoch))) await write(sql);
       });
     }
