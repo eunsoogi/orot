@@ -48,13 +48,15 @@ export function carryUnsentText(
 }
 
 /** A photo message returns to the composer with its text when a new check of the
- * model, another current conversation or a new composer (`composerLeft`) stopped
- * it. Call this while its outgoing row still exists. */
+ * model or another current conversation stopped it, or when its Send knows that
+ * it was not stopped by the person (`returns`): a new composer took over, or the
+ * selection, account or consent of the transfer changed. Call this while its
+ * outgoing row still exists. */
 export function returnStoppedPhoto(
   store: ConversationSessions,
   sessionId: number,
   images: readonly string[],
-  composerLeft: boolean,
+  returns: boolean,
 ) {
   const { activeId, sessions } = store.getSnapshot();
   const from = sessions.find(item => item.id === sessionId);
@@ -64,7 +66,7 @@ export function returnStoppedPhoto(
   );
   if (!store.continuous || !from || !to || !outgoing) return false;
   // Stop by the person, or leaving the app, has its own handling.
-  if (from === to && !from.modelSelectionPending && !composerLeft) return false;
+  if (from === to && !from.modelSelectionPending && !returns) return false;
   store.setDraft(activeId, joined(to.draft, outgoing.content));
   store.directPhotoDrafts.restore(activeId, images);
   // After the transfer began, "not sent" would not be true.

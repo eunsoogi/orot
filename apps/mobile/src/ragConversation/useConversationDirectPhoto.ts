@@ -97,7 +97,16 @@ export function useConversationDirectPhoto(
     active.current = controller;
     const owns = () =>
       active.current === controller && !controller.signal.aborted && current();
-    return { controller, owns };
+    const action = {
+      controller,
+      owns,
+      withdrawn: false,
+      withdraw() {
+        action.withdrawn = true;
+        controller.abort();
+      },
+    };
+    return action;
   };
   const pick = async () => {
     const action = begin();
@@ -135,8 +144,8 @@ export function useConversationDirectPhoto(
     action.controller.signal.addEventListener(
       'abort',
       () => {
-        const left = composerLeft.current;
-        if (!returnStoppedPhoto(store, sessionId, images, left)) return;
+        const returns = composerLeft.current || action.withdrawn;
+        if (!returnStoppedPhoto(store, sessionId, images, returns)) return;
         // The composer owns the photos again; the ended Send must not clear them.
         active.current = null;
         setState({ images });

@@ -31,6 +31,8 @@ export type ContinuousConversationStore = {
   ): Promise<void>;
   select(id: number): void;
   cancel(id: number): void;
+  /** A typed question is stored, but its request was not made yet. */
+  requestNotMade?(id: number): boolean;
   remove(
     ...args: Parameters<
       ReturnType<
@@ -85,7 +87,10 @@ export function activeRestoringConversation(
  * Send that was still being checked there must not take the selection down with
  * it; the person is told that it was not sent. */
 export function conversationHandover(
-  store: Pick<ContinuousConversationStore, 'getSnapshot' | 'cancel'>,
+  store: Pick<
+    ContinuousConversationStore,
+    'getSnapshot' | 'cancel' | 'requestNotMade'
+  >,
   update: (id: number, change: Partial<ConversationSession>) => void,
 ) {
   let leaving = false;
@@ -93,6 +98,7 @@ export function conversationHandover(
     leaving: () => leaving,
     leave(id: number, origin?: 'send' | 'report') {
       const session = store.getSnapshot().sessions.find(item => item.id === id);
+      const unsent = session?.busy && store.requestNotMade?.(id);
       leaving = true;
       try {
         store.cancel(id);
@@ -100,7 +106,7 @@ export function conversationHandover(
         leaving = false;
       }
       // A report starts again in the conversation that it asked for.
-      if (session?.preparingSend && origin !== 'report')
+      if (unsent || (session?.preparingSend && origin !== 'report'))
         update(id, messageNotSent());
     },
   };

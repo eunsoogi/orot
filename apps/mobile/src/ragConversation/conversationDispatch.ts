@@ -17,6 +17,7 @@ import { reserveQuickChoice } from './conversationQuickChoicePreview';
 import {
   createConversationSendPreparations,
   photoSendConfirmation,
+  unsentQuestions,
 } from './conversationSendPreparations';
 import { messageNotSent } from './unsentComposer';
 import { startOwnedConversationRequest } from './conversationOwnedRequest';
@@ -51,6 +52,7 @@ export function conversationDispatch(input: {
 }) {
   const execution = input.options?.execution;
   const preparing = createConversationSendPreparations(input.update);
+  const unsent = unsentQuestions(input);
   const send = async (
     id: number,
     sender: ConversationSender,
@@ -165,7 +167,12 @@ export function conversationDispatch(input: {
               !input.disposed() && input.current(id) && plan.current(),
           })
         : sender;
-      const bound = input.bindSender?.(prepared, warm) ?? prepared;
+      const file = currentFileConversationDraft(sender);
+      const textAlone = prompt === undefined && !hasPhoto() && !file;
+      const handOver = textAlone ? unsent.track(id, prepared) : null;
+      const base = handOver?.sender ?? prepared;
+      const checked = input.bindSender?.(base, warm) ?? base;
+      const bound = handOver?.checked(checked) ?? checked;
       if (!warm) closeReservation();
       const sending = input.requests.send(
         id,
@@ -181,10 +188,14 @@ export function conversationDispatch(input: {
         hasPhoto(),
         registerOwner,
         visitRetryOf,
-        currentFileConversationDraft(sender),
+        file,
       );
       preparing.clear(id, controller);
-      await sending;
+      await sending.finally(() => {
+        // Find the model of the next Send now, so that it is not refused too.
+        if (handOver?.settle())
+          input.beforeSend?.(id, new AbortController().signal).catch(() => {});
+      });
     } catch (error) {
       if (dispatched) throw error;
       if (current()) input.update(id, messageNotSent());
@@ -197,6 +208,7 @@ export function conversationDispatch(input: {
     }
   };
   return {
+    requestNotMade: unsent.has,
     cancelBeforeSend: preparing.cancel,
     disposeBeforeSend: preparing.dispose,
     ...photoSendConfirmation({ ...input, preparations: preparing }),

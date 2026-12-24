@@ -1,5 +1,8 @@
 import type { ConversationDispatchPreflight } from './conversationSendPreflight';
-import type { ConversationSession } from './conversationSessionTypes';
+import type {
+  ConversationSender,
+  ConversationSession,
+} from './conversationSessionTypes';
 import { messageNotSent } from './unsentComposer';
 
 /** At most one Send per conversation is being checked. Stop, a change of the
@@ -77,6 +80,48 @@ export function photoSendConfirmation(input: {
         refuseSend(id);
       preparations.clear(id, controller);
       return Boolean(ready) && !signal.aborted;
+    },
+  };
+}
+
+/** Typed questions that are stored but not handed to the model yet. */
+export function unsentQuestions(input: {
+  current: (id: number) => boolean;
+  find: (id: number) => ConversationSession | undefined;
+  update: (id: number, change: Partial<ConversationSession>) => void;
+}) {
+  const waiting = new Map<number, symbol>();
+  return {
+    has: (id: number) => waiting.has(id),
+    track(id: number, sender: ConversationSender) {
+      const own = Symbol();
+      const owns = () => waiting.get(id) === own;
+      waiting.set(id, own);
+      let refused = false;
+      const tracked: ConversationSender = (...args) => {
+        if (owns()) waiting.delete(id);
+        return sender(...args);
+      };
+      return {
+        sender: tracked,
+        /** Notices when the last check before the request refuses it. */
+        checked:
+          (bound: ConversationSender): ConversationSender =>
+          async (...args) => {
+            const outcome = await bound(...args);
+            refused = owns() && outcome.status === 'failure';
+            return outcome;
+          },
+        settle() {
+          if (!owns()) return false;
+          waiting.delete(id);
+          // A stopped Send has no error, and needs no notice.
+          if (!refused || !input.current(id) || !input.find(id)?.error)
+            return false;
+          input.update(id, messageNotSent());
+          return true;
+        },
+      };
     },
   };
 }
