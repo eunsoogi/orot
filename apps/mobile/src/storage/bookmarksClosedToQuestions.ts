@@ -7,8 +7,8 @@ const answers = new Set(['daily', 'health_summary', 'visit_questions']);
 
 /** The bookmarked originals in `items` that must not be attached to a new
  * question. An attachment sends the saved text to a model, so opening on
- * screen is not enough: a removed ancestor at any distance closes it, also one
- * that an earlier build left without a receipt. */
+ * screen is not enough: an ancestor at any distance that an earlier build closed
+ * without a receipt closes it too. */
 export async function readBookmarksClosedToQuestions(
   sql: SqlExecutor,
   items: readonly Readonly<{ kind: string; id: string }>[],
