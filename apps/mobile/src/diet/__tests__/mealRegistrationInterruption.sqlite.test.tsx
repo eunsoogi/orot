@@ -79,6 +79,7 @@ async function heldRegistration() {
     tab: Object.assign(() => AppState.currentState === 'active', {
       presentationCurrent: () => true,
     }),
+    allowChecks: () => held.resolve(),
     /** Leaves while the check is open, lets it end, and comes back. */
     async interrupt(how: 'background' | 'lock') {
       await waitFor(() => expect(reads).toHaveBeenCalled());
@@ -186,3 +187,33 @@ test.each(['background', 'lock'] as const)(
     }
   },
 );
+
+test('사진 추가 in the detail of a meal stores the photo and analyzes only when asked', async () => {
+  const f = await heldRegistration();
+  f.allowChecks();
+  try {
+    f.session.update({ openMealId: 'meal' });
+    const view = await render(f.wrap(<MealDetailRoute actions={f.actions} />));
+    const stored = async () =>
+      (await f.repository.readMeal('meal'))!.photos.length;
+    const before = await stored();
+    f.camera.enqueue([storedResult('b', '2026-12-07T08:10:00')]);
+    await fireEvent.press(await screen.findByTestId('diet-meal-add-photo'));
+    await waitFor(async () => expect(await stored()).toBe(before + 1));
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    expect(f.actions.push).not.toHaveBeenCalled();
+    expect(f.session.getState().analysis ?? null).toBeNull();
+    expect(f.adapter.submitted()).toEqual([]);
+
+    await fireEvent.press(await screen.findByTestId('diet-meal-ai-menu'));
+    await waitFor(() =>
+      expect(f.actions.push).toHaveBeenLastCalledWith('diet-menu-analysis'),
+    );
+    await view.rerender(f.wrap(<DietMenuAnalysisRoute actions={f.actions} />));
+    await waitFor(() => expect(f.adapter.submitted()).not.toEqual([]));
+  } finally {
+    f.end();
+  }
+});
