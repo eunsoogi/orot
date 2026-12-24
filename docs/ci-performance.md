@@ -151,6 +151,28 @@ The build job now stops an unfinished compile 1,160 seconds after checkout start
 
 Both jobs failed before the 20-minute limit and uploaded the build log, stage times and resource samples. Neither had an Xcode activity log, so the slow targets are unknown. The test jobs were skipped.
 
+### Test job stop (#4579)
+
+An earlier version stopped tests 1,020 seconds after checkout. Two hosted test jobs showed that this alone does not keep evidence:
+
+| Run | Planned stop | What happened |
+| --- | --- | --- |
+| [50998862173](https://github.com/eunsoogi/orot/actions/runs/50998862173) | 1,020 s, or 1,120 s at the latest | The test step ended at 1,250 s. The following attachment export had a 15-second limit and took 196 s. |
+| [51015666720](https://github.com/eunsoogi/orot/actions/runs/51015666720), 4 | 1,020 s, or 1,120 s at the latest | App preparation ended at 1,470 s. |
+
+The stop in those revisions ran no command between its timer and the signal, so either the timer or the end of the killed command was minutes late. Test jobs with surviving samples show both: one [nightly](https://github.com/eunsoogi/orot/actions/runs/51190350353) job recorded a timer 106 seconds late and a `vm_stat` call of 253 seconds. The whole host stalls, and nothing on that host can guarantee a punctual stop. Progress records are therefore uploaded while the job runs, and a stage no longer waits for a process list or for a killed process to disappear.
+
+The time of the stop is a trade-off. Of 1,149 test jobs that passed between 2026-10-22 and 2026-12-24, the logs of all 128 whose test step ended after 930 seconds give the end of their last test:
+
+| Stop after checkout | Passing jobs that ended their tests later |
+| ---: | ---: |
+| 1,020 s | 58 (5.0%) |
+| 1,060 s | 36 (3.1%) |
+| 1,100 s | 13 (1.1%) |
+| 1,120 s | 10 (0.9%) |
+
+The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed later than 1,008 seconds, but only 30 passed in that period. The stop is at 1,100 seconds because the result bundle, its upload and cleanup need most of the remaining 100 seconds. A healthy but very slow job can still reach it.
+
 ## Shared change detection and affected-file checks (#4279)
 
 `Code Quality`, `Unit Test`, `Policy Check` and `iOS Compile` share one change record per event, base and head. On an eligible pull request, formatting, four lint surfaces and policy tests check only affected inputs. The rules and their limits are in [code-quality.md](code-quality.md#변경-범위-선택).

@@ -1,6 +1,6 @@
 import { environmentForRunner } from './ios-test-reminder-diagnostic.mjs';
 import { notificationPermissionProbeLogPredicate } from './ios-test-trigger-class-diagnostic.mjs';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,6 +21,8 @@ import {
   verifyEncounterReviewPhaseSelection,
 } from './encounter-review-persistence-test-phases.mjs';
 import { iosTestXcodeArguments } from './ios-test-xcode-arguments.mjs';
+import { runLimitedTestInvocation } from './ios-test-time-limit.mjs';
+import { timedOutStatus } from './run-ios-stage.mjs';
 import { prepareSelectedMedicalDocumentPhoto } from './medical-document-photo-fixture.mjs';
 import { verifySystemAppearanceSelection } from './run-ios-system-appearance-test.mjs';
 
@@ -192,7 +194,7 @@ const started = Date.now();
 let testStageSucceeded = false;
 let testExitCode = null;
 try {
-  const outcome = spawn(
+  const status = await runLimitedTestInvocation(
     'xcodebuild',
     iosTestXcodeArguments({ runFile, results, udid: owner.udid, tests }),
     {
@@ -200,11 +202,8 @@ try {
       // Xcode forwards this public prefix to the runner, including its automatic restart after a crash.
       env: environmentForRunner(profile, tests, invocationId),
     },
+    { results },
   );
-  const status = await new Promise((resolveStatus, reject) => {
-    outcome.once('error', reject);
-    outcome.once('exit', (code, signal) => resolveStatus(signal ? 1 : (code ?? 1)));
-  });
   testExitCode = status;
   testStageSucceeded = status === 0;
   await stopLifecycleDiagnostics({ testExitCode: status });
@@ -228,7 +227,12 @@ try {
         permissionProbe ??
           'process == "Orot" AND (subsystem == "com.facebook.react.log" OR eventMessage CONTAINS "OROT_SPEECH")',
       ],
-      { encoding: 'utf8', timeout: 30000, maxBuffer: 16 * 1024 * 1024 },
+      {
+        encoding: 'utf8',
+        // After a stop the remaining job time belongs to the upload.
+        timeout: status === timedOutStatus ? 10000 : 30000,
+        maxBuffer: 16 * 1024 * 1024,
+      },
     );
     writeFileSync(
       resolve(results) + '.app.log',
@@ -246,5 +250,8 @@ try {
   await stopDiagnostics();
   await stopAuthDiagnostics();
   // Xcode success needs no extra host process scan; keep the final process snapshot when it fails.
-  await stopSampling({ skipFinalProcessSnapshot: testStageSucceeded });
+  // A stopped test leaves no time for it, and the progress record already lists the processes.
+  await stopSampling({
+    skipFinalProcessSnapshot: testStageSucceeded || testExitCode === timedOutStatus,
+  });
 }

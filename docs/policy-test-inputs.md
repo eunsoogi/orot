@@ -97,6 +97,7 @@
 | `scripts/ci/tests/ios-focused-candidate-impact.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-focused-candidate-results.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-focused-execution.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-focused-exit-status.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-focused-partitions.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-focused-results.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-focused-runtime-evidence.test.mjs` | `tools` |
@@ -132,6 +133,7 @@
 | `scripts/ci/tests/ios-production-retention-workflow.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-production-retention.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-production-signing-inputs.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-progress.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-questions-cohort-budget.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-react-native-bundle-outputs.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/react-native-bundle-Debug-outputs.xcfilelist`, `apps/mobile/ios/react-native-bundle-Release-outputs.xcfilelist` |
 | `scripts/ci/tests/ios-ready-e2e-draft-metadata-policy.test.mjs` | `tools` |

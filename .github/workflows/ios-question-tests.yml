@@ -26,6 +26,11 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - name: Record progress while the job runs
+        uses: ./.github/actions/ios-progress-evidence
+        background: true
+        continue-on-error: true
+        with: { name: ios-cohort-progress-questions-review }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: questions-review
@@ -48,6 +53,11 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - name: Record progress while the job runs
+        uses: ./.github/actions/ios-progress-evidence
+        background: true
+        continue-on-error: true
+        with: { name: ios-cohort-progress-questions-conversation }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: questions-conversation
@@ -71,6 +81,11 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - name: Record progress while the job runs
+        uses: ./.github/actions/ios-progress-evidence
+        background: true
+        continue-on-error: true
+        with: { name: ios-cohort-progress-questions-accessibility }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: questions-accessibility
@@ -93,6 +108,11 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - name: Record progress while the job runs
+        uses: ./.github/actions/ios-progress-evidence
+        background: true
+        continue-on-error: true
+        with: { name: ios-cohort-progress-questions-summary }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: questions-summary
@@ -116,6 +136,11 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - name: Record progress while the job runs
+        uses: ./.github/actions/ios-progress-evidence
+        background: true
+        continue-on-error: true
+        with: { name: ios-cohort-progress-questions-literature }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: questions-literature

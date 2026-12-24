@@ -12,6 +12,7 @@ import {
   executeIosTestCohortTasks,
 } from './ios-test-cohort-execution.mjs';
 import { readIosTestObservations } from './ios-test-results.mjs';
+import { remainingStageMs } from './ios-job-stages.mjs';
 
 const [cohort, runFile, ownerFile, output] = process.argv.slice(2);
 if (!output || !existsSync(runFile) || existsSync(output))
@@ -128,7 +129,9 @@ const report = await executeIosTestCohortTasks(tasks, async (task) => {
     executionError = error;
   }
   // Export first-attempt evidence before proceeding, including when Xcode reports an unsuccessful task.
-  if (existsSync(bundle)) {
+  // A stopped test skips this slow step: its bundle holds the same attachments and is uploaded next.
+  const exportMs = remainingStageMs('attachment-export');
+  if (existsSync(bundle) && (exportMs === null || exportMs > 0)) {
     try {
       execFileSync(
         'xcrun',
