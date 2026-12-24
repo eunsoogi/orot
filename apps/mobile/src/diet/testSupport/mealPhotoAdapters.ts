@@ -12,6 +12,9 @@ export interface MealPhotoAdapter {
   readonly submitted: () => { photos: string[]; text: string }[];
 }
 
+/** Holds the answer of a request that already reached the transport boundary. */
+type AnswerAfter = () => Promise<void>;
+
 const reply = (text: string): Record<string, ApiHttpResponse> => ({
   'anthropic-api': {
     status: 200,
@@ -29,10 +32,18 @@ const reply = (text: string): Record<string, ApiHttpResponse> => ({
   },
 });
 
-function apiAdapter(id: 'anthropic-api' | 'gemini-api'): MealPhotoAdapter {
+function apiAdapter(
+  id: 'anthropic-api' | 'gemini-api',
+  answerAfter?: AnswerAfter,
+): MealPhotoAdapter {
   const ok = reply('김치찌개')[id]!;
   const { http, selected } = photoSelection(id, ok, true, {
     later: [ok, ok],
+    transport: recorded => async (request, signal) => {
+      const answer = await recorded(request, signal);
+      await answerAfter?.();
+      return answer;
+    },
   });
   return {
     selected,
@@ -50,9 +61,36 @@ function apiAdapter(id: 'anthropic-api' | 'gemini-api'): MealPhotoAdapter {
   };
 }
 
-export const mealPhotoAdapters: Record<string, () => MealPhotoAdapter> = {
-  'ChatGPT Plan': () => {
+function appleAdapter(
+  route: 'on-device' | 'private-cloud-compute',
+  answerAfter?: AnswerAfter,
+): MealPhotoAdapter {
+  const apple = appleImageInputFixture({
+    reply: async () => {
+      await answerAfter?.();
+      return { text: '김치찌개\n계란말이' };
+    },
+  });
+  return {
+    selected: route === 'on-device' ? apple.onDevice : apple.privateCloud,
+    submitted: () =>
+      apple.requests
+        .filter(request => request.route === route)
+        .map(r => ({ photos: [...r.jpegBase64s], text: r.prompt })),
+  };
+}
+
+export const mealPhotoAdapters: Record<
+  string,
+  (answerAfter?: AnswerAfter) => MealPhotoAdapter
+> = {
+  'ChatGPT Plan': answerAfter => {
     const plan = setupPhotoSend({ modelId: 'gpt-6.2-sol' });
+    const answer = plan.startPhotoResponse.getMockImplementation()!;
+    plan.startPhotoResponse.mockImplementation(async (...request) => {
+      await answerAfter?.();
+      return answer(...request);
+    });
     return {
       selected: plan.input.selected,
       submitted: () =>
@@ -73,26 +111,9 @@ export const mealPhotoAdapters: Record<string, () => MealPhotoAdapter> = {
         }),
     };
   },
-  'Claude API': () => apiAdapter('anthropic-api'),
-  'Gemini API': () => apiAdapter('gemini-api'),
-  'Apple on-device': () => {
-    const apple = appleImageInputFixture();
-    return {
-      selected: apple.onDevice,
-      submitted: () =>
-        apple.requests
-          .filter(request => request.route === 'on-device')
-          .map(r => ({ photos: [...r.jpegBase64s], text: r.prompt })),
-    };
-  },
-  'Apple Private Cloud Compute': () => {
-    const apple = appleImageInputFixture();
-    return {
-      selected: apple.privateCloud,
-      submitted: () =>
-        apple.requests
-          .filter(request => request.route === 'private-cloud-compute')
-          .map(r => ({ photos: [...r.jpegBase64s], text: r.prompt })),
-    };
-  },
+  'Claude API': answerAfter => apiAdapter('anthropic-api', answerAfter),
+  'Gemini API': answerAfter => apiAdapter('gemini-api', answerAfter),
+  'Apple on-device': answerAfter => appleAdapter('on-device', answerAfter),
+  'Apple Private Cloud Compute': answerAfter =>
+    appleAdapter('private-cloud-compute', answerAfter),
 };

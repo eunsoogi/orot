@@ -1,7 +1,11 @@
 import { setupPhotoSend } from '../../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
-import type { ApiHttpResponse, ApiKeyProviderId } from '../apiKeyProviderTypes';
+import type {
+  ApiHttpResponse,
+  ApiHttpTransport,
+  ApiKeyProviderId,
+} from '../apiKeyProviderTypes';
 import {
   syntheticAnthropicModel,
   syntheticApiHttp,
@@ -21,6 +25,8 @@ export function photoSelection(
     readonly later?: readonly ApiHttpResponse[];
     readonly requestKey?: () => Promise<string>;
     readonly credentialCurrent?: () => boolean;
+    /** Stands between the provider and the recording transport, or replaces it. */
+    readonly transport?: (recorded: ApiHttpTransport) => ApiHttpTransport;
   } = {},
 ) {
   const descriptor = apiKeyProviderDescriptor(id)!;
@@ -53,7 +59,7 @@ export function photoSelection(
     ...(options.credentialCurrent
       ? { credentialCurrent: options.credentialCurrent }
       : {}),
-    transport: http.transport,
+    transport: options.transport?.(http.transport) ?? http.transport,
   });
   const { input } = setupPhotoSend();
   return {
