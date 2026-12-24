@@ -26,10 +26,7 @@ import {
 } from '../testSupport/joinedScreenFixture';
 
 jest.mock('react-native-keychain', () =>
-  require('../../../test-support/keychainMock').writableKeychainMock(
-    'when-unlocked',
-    true,
-  ),
+  require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
 
 const phase = AppState.currentState;
