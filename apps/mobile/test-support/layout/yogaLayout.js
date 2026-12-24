@@ -1,13 +1,12 @@
 /**
  * Lays out a tree of React Native styles with Yoga, the engine of the app, and
- * prints the frame of every node in window points. Jest runs CommonJS and Yoga
- * is an ES module with WebAssembly, so `measuredLayout.ts` runs this as a
- * process: JSON on stdin, JSON on stdout.
+ * prints the frame of every node in window points. Jest cannot load Yoga, an ES
+ * module, so `measuredLayout.ts` runs this file: JSON on stdin, JSON on stdout.
  *
  * Text is the only estimate. Its line height is what the style asks for; its
  * width is a fixed share of the font size, because the host has no iOS fonts.
  */
-import {
+const {
   Align,
   Direction,
   Display,
@@ -21,7 +20,7 @@ import {
   PositionType,
   Wrap,
   loadYoga,
-} from 'yoga-layout/load';
+} = require('yoga-layout/load');
 
 let Yoga;
 let config;

@@ -11,7 +11,7 @@ const { execFileSync } = require('node:child_process') as {
     options: { input: string; encoding: 'utf8'; maxBuffer: number },
   ): string;
 };
-const engine = `${__dirname}/../../../test-support/layout/yogaLayout.mjs`;
+const engine = `${__dirname}/../../../test-support/layout/yogaLayout.js`;
 
 type Json = {
   readonly type: string;
@@ -157,7 +157,7 @@ export function layoutScreen({
     execFileSync(process.execPath, [engine], {
       input: JSON.stringify({ width, height, scale: PixelRatio.get(), root }),
       encoding: 'utf8',
-      maxBuffer: 1 << 26,
+      maxBuffer: 64 * 1024 * 1024,
     }),
   ) as Record<
     string,

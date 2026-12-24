@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/safeArea';
-import { screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { PageHeading } from '../../layout/PageHeading';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
