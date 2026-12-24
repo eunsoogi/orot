@@ -1,4 +1,7 @@
-import CoreGraphics
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
+import Foundation
 
 /// The shared rule for buttons at the top, for the screens that UIKit draws.
 ///
