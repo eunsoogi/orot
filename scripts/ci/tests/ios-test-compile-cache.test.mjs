@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,15 +39,23 @@ test('only the Release test product uses the cache, and one run can turn it off'
     assert.equal(testCompileCachePolicy('core', value).reason, 'turned-off');
 });
 
-test('a fallback prefix never reaches another Xcode, SDK or processor', () => {
-  const { prefix, key } = testCompileCacheKeys(toolchain);
+test('a fallback prefix never reaches another Xcode, SDK or processor', (t) => {
+  // The key hashes files that Git lists, so a small repository stands in for this one.
+  const root = temporary(t);
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  writeFileSync(join(root, 'pnpm-lock.yaml'), 'before');
+  const keys = (change) => testCompileCacheKeys({ ...toolchain, ...change }, root);
+  const { prefix, key } = keys();
   assert.ok(key.startsWith(prefix));
   for (const change of [{ xcodeBuild: '27B99' }, { sdkBuild: '24B9' }, { runnerArch: 'X64' }]) {
-    const other = testCompileCacheKeys({ ...toolchain, ...change });
+    const other = keys(change);
     assert.equal(other.key.startsWith(prefix), false);
     assert.equal(key.startsWith(other.prefix), false);
   }
-  assert.throws(() => testCompileCacheKeys({ ...toolchain, xcodeBuild: undefined }), /toolchain/);
+  assert.throws(() => keys({ xcodeBuild: undefined }), /toolchain/);
+  writeFileSync(join(root, 'pnpm-lock.yaml'), 'after');
+  assert.equal(keys().prefix, prefix);
+  assert.notEqual(keys().key, key);
 });
 
 test('a restored cache is named by its key and is dropped when its toolchain or contents differ', (t) => {
