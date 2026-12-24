@@ -6,8 +6,7 @@ export const deleteAllDataKo = {
     '건강 기록, 직접 입력한 이력, 녹음과 전사, 문서, 식단과 사진, 대화, 기억, AI 결과',
   'deleteAllData.keptTitle': '남는 것',
   'deleteAllData.kept': '설정, 동의, AI 서비스 로그인',
-  'deleteAllData.backupNote':
-    'iCloud 백업의 기록도 다음 백업부터 차례로 지워져요.',
+  'deleteAllData.backupNote': 'iCloud 백업은 바로 지워지지 않아요.',
   'deleteAllData.importNote':
     '건강 앱과 캘린더 가져오기는 꺼져요. 다시 켜면 처음부터 가져와요.',
   'deleteAllData.action': '모두 지우기',

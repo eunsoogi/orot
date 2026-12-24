@@ -92,7 +92,7 @@ The date is for display only. It never decides startup, database creation, key h
 
 ## Deleting all data on this iPhone
 
-**설정 > 모든 데이터 지우기** deletes nothing from iCloud itself. Its screen says that the records leave the backups from the next backup on. It removes the restore and staging folders, `PreservedBeforeRestore`, and the file list in the ledger, and it is refused while a backup or a restore runs. Every later backup, automatic or started by hand, applies the usual retention, so backups from before the deletion expire like any others. With automatic backup off, or when nothing changes and no backup runs, they stay until the next one. A restore always takes the newest backup, so after the first backup that follows a deletion the app can no longer restore the earlier ones (#4475).
+**설정 > 모든 데이터 지우기** deletes nothing from iCloud itself. Its screen says that the iCloud backups are not deleted right away. It removes the restore and staging folders, `PreservedBeforeRestore`, and the file list in the ledger, and it is refused while a backup or a restore runs. Every later backup, automatic or started by hand, applies the usual retention, so backups from before the deletion expire like any others. With automatic backup off, or when nothing changes and no backup runs, they stay until the next one. A restore always takes the newest backup, so after the first backup that follows a deletion the app can no longer restore the earlier ones (#4565).
 
 ## Restore
 
