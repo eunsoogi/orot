@@ -61,6 +61,10 @@ export async function saveGeneratedVisitQuestions(input: {
   )[];
   /** The generated texts, when the usual ones do not fit. */
   readonly texts?: readonly string[];
+  /** The reason of every question, when the usual one does not fit. */
+  readonly rationale?: string;
+  /** How the model asks for the periods. */
+  readonly detail?: 'summary' | 'weekly';
   /** After the question is shown and before the save button is pressed. */
   readonly beforeSave?: (f: Fixture) => Promise<unknown>;
   /** After the first press has settled, while the surface is still shown. */
@@ -141,10 +145,17 @@ export async function saveGeneratedVisitQuestions(input: {
     calls: [{ name: appDataReads.conversation, args: { query: '합성' } }],
   };
   const replies: NonNullable<typeof input.reads>[number][] = [
-    { calls: [health({ topics: ['sleep', 'measurements', 'symptoms'] })] },
+    {
+      calls: [
+        health({
+          topics: ['sleep', 'measurements', 'symptoms'],
+          detail: input.detail ?? 'summary',
+        }),
+      ],
+    },
     ...Array.from({ length: input.searches ?? 1 }, () => search),
     ...(input.reads ?? []),
-    questionsReply(input.cites, input.texts),
+    questionsReply(input.cites, input.texts, input.rationale),
   ];
   const receive = jest.fn((_offersTools: boolean, wire: unknown) => {
     const next = replies.length > 1 ? replies.shift()! : replies[0]!;

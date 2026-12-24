@@ -9,11 +9,9 @@ export type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
 export type Artifacts = ReturnType<typeof createConversationArtifactStorage>;
 
 /** One cited period per topic, so that a question can cite up to three. */
-export async function putThreeTopics({ records }: Fixture) {
-  await records.put('health_observation', {
-    ...healthObservation('heart-rate', 'heart_rate', '2026-10-01T01:00:00Z'),
-    value: { kind: 'quantity', amount: 71, unit: 'count/min' },
-  });
+export async function putThreeTopics(f: Fixture) {
+  const { records } = f;
+  await putHeartRate(f, 'heart-rate', 71, '2026-10-01T01:00:00Z');
   const { provenance, reviewState } = healthObservation('any', 'any', now);
   const at = '2026-10-02T01:00:00Z';
   await records.put('symptom_entry', {
@@ -22,6 +20,19 @@ export async function putThreeTopics({ records }: Fixture) {
     ...{ provenance, reviewState },
   } as never);
 }
+
+/** One more heart rate in the period that a question about it cites. */
+export const putHeartRate = (
+  { records }: Fixture,
+  id: string,
+  amount: number,
+  at: string,
+) =>
+  records.put('health_observation', {
+    ...healthObservation(id, 'heart_rate', at),
+    ingestedAt: now,
+    value: { kind: 'quantity', amount, unit: 'count/min' },
+  });
 
 /** Earlier AI answers, each in a saved conversation of its own. */
 export async function putEarlierAnswers(
@@ -55,6 +66,7 @@ export const questionTexts = [
 export function questionsReply(
   cites: readonly (readonly number[])[],
   texts: readonly string[] = questionTexts,
+  rationale?: string,
 ) {
   const reply = JSON.parse(questions().text);
   const [template] = reply.value.questions;
@@ -62,6 +74,7 @@ export function questionsReply(
   reply.value.questions = ids.map((evidenceIds, index) => ({
     ...template,
     questionText: texts[index],
+    ...(rationale ? { rationale } : {}),
     evidenceIds,
   }));
   reply.citations = [...new Set(ids.flat())];

@@ -100,6 +100,16 @@ async function saveTwoOfThree(
       expect(await f.records.list('visit_question')).toEqual(before);
       expect(problemLines(1)).toEqual([line]);
       expect(announce).toHaveBeenCalledTimes(2);
+
+      // New words do not bring a deleted record back.
+      if (line !== deletedLine) return;
+      const reworded = '심박수 기록을 다음 진료에서 어떻게 이야기할까요?';
+      await typeInto('text', 1, reworded);
+      expect(problemLines(1)).toEqual([line]);
+      await press();
+      expect(problemLines(1)).toEqual([line]);
+      expect(screen.getByDisplayValue(reworded)).toBeVisible();
+      expect(await f.records.list('visit_question')).toEqual(before);
     },
   });
   expect(rows).toHaveLength(2);

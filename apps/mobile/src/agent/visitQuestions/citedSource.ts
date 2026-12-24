@@ -62,11 +62,13 @@ export async function loadCitedSource(
   }
   const conversation = parseConversationLocator(item.locator);
   if (conversation) {
-    const current = await ports.conversation?.reload(conversation);
+    if (!ports.conversation)
+      throw new Error('The cited photo or meal could not be read.');
+    const current = await ports.conversation.reload(conversation);
     if (current)
       return { item: current, metadata: conversationMetadata(conversation) };
     return {
-      refused: (await ports.conversation?.exists(conversation))
+      refused: (await ports.conversation.exists(conversation))
         ? 'evidence_changed'
         : 'source_deleted',
     };

@@ -12,7 +12,6 @@ import { VisitQuestionRefusedError } from './saveRefusal';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import type { RecordWriter, SqlExecutor } from '@orot/storage';
 import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
-import { hasUnsupportedDateOrValue } from './questionFacts';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type {
@@ -94,39 +93,6 @@ export function assertNewVisitQuestionEvidence(
       );
     }
   }
-}
-
-/** The draft may have been edited after model validation, so its dates and
- * values are checked again. `periodContents` holds what each cited period says
- * now. Any other source is unchanged, so its text at generation still counts. */
-export function assertVisitQuestionFacts(
-  question: VisitQuestionCandidate,
-  metadataByCitation: VisitQuestionEvidenceCollection['metadataByCitation'],
-  appointmentDate: string,
-  periodContents: ReadonlyMap<string, string>,
-): void {
-  const text = `${question.questionText.trim()} ${question.rationale.trim()}`;
-  const current = question.citations.map(citation => ({
-    ...citation,
-    content:
-      periodContents.get(visitQuestionCitationKey(citation)) ??
-      citation.content,
-  }));
-  const shown = question.citations.flatMap(citation =>
-    (
-      metadataByCitation.get(visitQuestionCitationKey(citation))
-        ?.shownContents ?? []
-    ).map(content => ({ ...citation, content })),
-  );
-  if (
-    hasUnsupportedDateOrValue(text, current, appointmentDate) &&
-    (!shown.length ||
-      hasUnsupportedDateOrValue(text, [...current, ...shown], appointmentDate))
-  )
-    throw new VisitQuestionRefusedError(
-      'unsupported_value',
-      'A reviewed question contains a date or value that its evidence does not support.',
-    );
 }
 
 export async function assertCurrentVisitQuestionRecord(

@@ -25,10 +25,7 @@ import {
   savedRows,
   saveRefused,
 } from '../testSupport/savedQuestionSaveFixture';
-import {
-  deletedLine,
-  problemLines,
-} from '../testSupport/visitQuestionSaveAssertions';
+import { problemLines } from '../testSupport/visitQuestionSaveAssertions';
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
 const memoryPending = '질문은 저장됐지만 검색 반영은 다시 시도해야 해요.';
@@ -163,26 +160,6 @@ test('does not offer to save an edited saved question that is not a question', a
       expect(await savedRows(f)).toEqual(before);
     },
   );
-});
-
-describe.each([
-  ['beside a kept saved question', true],
-  ['alone', false],
-])('a new question %s', (_place, kept) => {
-  const arrange = async (f: Fixture) => (kept ? f.save() : undefined);
-
-  test('is refused when its own records are gone', async () => {
-    await conversation(
-      arrange,
-      async ({ f, before }) => {
-        await f.records.delete('health_observation', f.observation.id);
-        await pressSave();
-        expect(problemLines(kept ? 1 : 0)).toEqual([deletedLine]);
-        expect(await savedRows(f)).toEqual(before);
-      },
-      { cited: true },
-    );
-  });
 });
 
 test.each([

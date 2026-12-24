@@ -3,12 +3,14 @@ import { fingerprint } from '../../../aiFeatures/integration/evidenceUtils';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createBoundedVisitQuestionChunkBuilder } from '../boundedEvidenceChunks';
 import { loadCitedSource, type CitedSourcePorts } from '../citedSource';
+import { mapMemoryHitToVisitQuestionEvidence } from '../evidence';
 import { localEvidenceFingerprint } from '../localEvidenceFingerprint';
 import type { VisitQuestionEvidenceItem } from '../taskContract';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
 const id = 'period-observation';
+const noRecords = async () => [];
 const row = (f: Fixture) => f.records.get('health_observation', id);
 const remove = (f: Fixture) => f.records.delete('health_observation', id);
 const change = (f: Fixture) =>
@@ -128,6 +130,31 @@ test('an entered history entry is current, corrected or deleted', () =>
     expect(await loadCitedSource(ports, item)).toEqual({
       refused: 'source_deleted',
     });
+  }));
+
+test('a remembered note is current only in the version that was cited', () =>
+  withPorts(async (f, ports) => {
+    const memory = await f.memory();
+    const evidenceId = await memory.remember({
+      ...{ memoryKey: 'note', kind: 'preference', importance: 0.8 },
+      text: '합성 아침 진료를 선호합니다',
+      provenance: {
+        ...{ sourceIds: ['appointment-1'], reviewState: 'user_confirmed' },
+      },
+    });
+    const { item } = mapMemoryHitToVisitQuestionEvidence(
+      (await memory.getById(evidenceId))!,
+    )!;
+    const withMemory = {
+      ...ports,
+      memory: { getById: memory.getById.bind(memory), listRecords: noRecords },
+    };
+    expect(await loadCitedSource(withMemory, item)).toMatchObject({ item });
+    const earlier = { ...item, evidenceRevision: 'earlier version' };
+    expect(await loadCitedSource(withMemory, earlier)).toEqual({
+      refused: 'evidence_changed',
+    });
+    await memory.close();
   }));
 
 test('a store that cannot be read is a failure, not a changed source', () =>
