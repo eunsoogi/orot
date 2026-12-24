@@ -237,12 +237,13 @@ export function datedSleepExtrema(report: HealthContextReport) {
           maximum: day.asleepSeconds / 60,
         })),
     );
+  // Each day is one entry, so that the two dates do not read as a period.
+  const entry = (date: string | null, minutes: number | null) =>
+    date === null || minutes === null
+      ? null
+      : { date, minutes: round(minutes) };
   return {
-    minimumRecordedDailyMinutes:
-      minimumSample === null ? null : round(minimumSample),
-    maximumRecordedDailyMinutes:
-      maximumSample === null ? null : round(maximumSample),
-    minimumRecordedDailyDate: minimumSampleDate,
-    maximumRecordedDailyDate: maximumSampleDate,
+    shortestRecordedDay: entry(minimumSampleDate, minimumSample),
+    longestRecordedDay: entry(maximumSampleDate, maximumSample),
   };
 }
