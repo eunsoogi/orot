@@ -10,7 +10,10 @@ export const pastHistoryQuery = '합성 기록';
 /** The answer of the personal record lookup as the model would receive it. */
 export async function lookUp(
   tools: readonly EvidenceSearchTool[],
-  timeRange?: EvidenceSearchRequest['allowedScope']['timeRange'],
+  period?: Pick<
+    EvidenceSearchRequest['allowedScope'],
+    'timeRange' | 'localDays'
+  >,
 ) {
   const tool = tools.find(({ id }) => id === appDataReads.personal)!;
   const result = await tool.search({
@@ -19,7 +22,7 @@ export async function lookUp(
     input: { query: pastHistoryQuery },
     allowedScope: {
       sourceKinds: ['personal_record'],
-      ...(timeRange && { timeRange }),
+      ...period,
     },
     resultLimit: 8,
     maxPayloadBytes: 64 * 1024,

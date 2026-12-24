@@ -23,10 +23,10 @@ import {
   sameReference,
   validateEvidenceBatch,
 } from './evidence';
+import { isValidPeriod } from './evidencePeriod';
 import { observeUntilAbort } from './modelCall';
 import { requireTaskContract } from './responses';
 import { checkpointMatchesRun, type WorkflowState } from './state';
-import { isOrderedTimestampRange } from './timestamps';
 import { validToolModelCost } from './evidenceToolModelBudget';
 import { validPhotoInput } from './photoInputValidation';
 function validEvidenceTool(tool: EvidenceSearchTool, scope: AllowedEvidenceScope): boolean {
@@ -75,11 +75,7 @@ export function validIdentity<TResult>(
       ...(options.actions ?? []).map((action) => action.id),
     ]).size ===
       options.tools.length + (options.actions?.length ?? 0) &&
-    (!execution.allowedScope.timeRange ||
-      isOrderedTimestampRange(
-        execution.allowedScope.timeRange.fromInclusive,
-        execution.allowedScope.timeRange.toExclusive,
-      ))
+    isValidPeriod(execution.allowedScope)
   );
 }
 function isNonNegativeSafeInteger(value: number): boolean {

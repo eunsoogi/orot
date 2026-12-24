@@ -17,6 +17,7 @@ import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healt
 import type { ComputedHealthPattern } from '../../healthEvidence/healthContext/healthPatternComparison';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
 import {
+  healthPatternLocalDays,
   healthPatternTimeRange,
   type HealthPatternToolSource,
 } from './healthPatternSharedTools';
@@ -180,6 +181,7 @@ export async function runHealthPatternPresentation(input: {
     tools: shared.tools,
     consentPurpose: 'symptom_summary',
     timeRange,
+    localDays: healthPatternLocalDays(window),
   });
   const native = actionCurrent()
     ? selectedAppleReportContext(selected)
