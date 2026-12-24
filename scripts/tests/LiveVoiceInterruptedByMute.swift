@@ -125,7 +125,7 @@ extension LiveVoiceInterruptedWhileInactive {
                 parts += 1
                 voice.wire.deliver(["type": "session.\(speaker)_transcript.delta", "event_id": "caption-\(parts)", "delta": text])
             }
-            // The screen keeps the newest text of each line.
+            /// The screen keeps the newest text of each line.
             func shown() -> [String] {
                 var ids: [String] = [], lines: [String: String] = [:]
                 for (name, caption) in voice.bodies where name == "VoiceRealtimeTranscript" {
