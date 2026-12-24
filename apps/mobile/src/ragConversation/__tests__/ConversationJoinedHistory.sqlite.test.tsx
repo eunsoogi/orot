@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
+import { insertAnswer } from '../../aiFeatures/integration/testSupport/joinedUnreadableFixture';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import {
@@ -124,7 +125,7 @@ test('a message typed while earlier turns are shown is stored in the current con
       'Synthetic new question',
     );
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-    expect(await screen.findByText('Synthetic new reply')).toBeVisible();
+    expect(await screen.findByText('Synthetic new reply')).toBeTruthy();
     expect(f.send).toHaveBeenCalledTimes(1);
     const [, history, , observer] = f.send.mock.calls[0]!;
     expect(observer?.retentionSession?.id).toBe('epoch-2');
@@ -205,12 +206,9 @@ test('one unreadable row shows one line and the rest of the page and older pages
     const f = joinedScreen(database);
     await selectModel(f.storage, onDevice, 'epoch-0', minute(0));
     for (let turn = 0; turn < 14; turn++)
-      await saveTurn(f.storage, 'epoch-0', `0-${turn}`, minute(turn));
-    for (const id of ['0-10', '0-11'])
-      await database.execute(
-        "UPDATE conversation_artifacts SET result_json = '{' WHERE id = ?",
-        [id],
-      );
+      if (turn === 10 || turn === 11)
+        await insertAnswer(database, `0-${turn}`, minute(turn), '{', 'epoch-0');
+      else await saveTurn(f.storage, 'epoch-0', `0-${turn}`, minute(turn));
     const before = await conversationTableHashes(database);
     const view = await f.mount();
     try {

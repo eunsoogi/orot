@@ -10,10 +10,8 @@ import {
   setup,
 } from '../../../storage/testSupport/conversationHistoryDisplayFixture';
 import { savedHealthPattern } from '../../../storage/testSupport/savedHealthPatternFixture';
-import {
-  joinedHistoryTranscript,
-  prependJoinedHistory,
-} from '../../../ragConversation/joinedHistoryDisplay';
+import { prependJoinedHistory } from '../../../ragConversation/joinedHistoryDisplay';
+import { joinedHistoryTranscript } from '../../../ragConversation/joinedHistoryTranscript';
 import { conversationJoinedHistoryOption } from '../conversationJoinedHistoryOption';
 import { readSelectedPatternDocument } from '../readSelectedPatternDocument';
 

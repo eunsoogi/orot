@@ -171,6 +171,7 @@ export function conversationJoinedHistoryOption(
       entries: entries.reverse(),
       nextCursor,
       ...(page.currentId === undefined ? {} : { currentId: page.currentId }),
+      watch: storage.watchStoredConversations,
     };
   };
 }

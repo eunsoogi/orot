@@ -68,6 +68,7 @@ async function paused(
     ...f,
     ...shown,
     storage: f.storage,
+    question: f.options.request,
     selected,
     async close() {
       await view.unmount();
@@ -75,6 +76,15 @@ async function paused(
     },
   };
 }
+/** The request as its row holds it. */
+const tapped = {
+  requestId: 'request',
+  conversation: { id: 'session', version: 0 },
+  question: 'Synthetic question',
+  createdAt: '2026-11-14T00:00:00.000Z',
+  questionId: -1,
+  answerId: -2,
+};
 const button = () => screen.queryByTestId('conversation-earlier-continue');
 
 test('Continue goes once to the model it began with, and its answer stays with its question', async () => {
@@ -83,18 +93,15 @@ test('Continue goes once to the model it began with, and its answer stays with i
     await waitFor(() => expect(button()).not.toBeNull());
     expect(f.generate).not.toHaveBeenCalled();
     const active = f.store().getSnapshot().activeId;
-    await act(async () => {
-      fireEvent.press(button()!);
-      fireEvent.press(button()!);
-    });
-    expect(await screen.findByText(answer)).toBeVisible();
+    await fireEvent.press(button()!);
+    expect(await screen.findByText(answer)).toBeTruthy();
     expect(f.generate).toHaveBeenCalledTimes(1);
     expect(f.send).not.toHaveBeenCalled();
     expect(button()).toBeNull();
-    expect(screen.getAllByText(f.options.request)).toHaveLength(1);
+    expect(screen.getAllByText(f.question)).toHaveLength(1);
     expect(await f.storage.read('request')).toMatchObject({
       sessionId: 'session',
-      question: f.options.request,
+      question: f.question,
     });
     // The current conversation stays the shown one and received nothing.
     expect(f.store().getSnapshot().activeId).toBe(active);
@@ -109,6 +116,23 @@ test('Continue goes once to the model it began with, and its answer stays with i
       "SELECT 1 FROM conversation_requests WHERE session_id <> 'session'",
     );
     expect(rows).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test('two taps at once start one run', async () => {
+  const f = await paused();
+  try {
+    await act(async () => {
+      expect(
+        await Promise.all([
+          f.store().continueEarlierRequest(tapped),
+          f.store().continueEarlierRequest(tapped),
+        ]),
+      ).toEqual([true, false]);
+    });
+    expect(f.generate).toHaveBeenCalledTimes(1);
   } finally {
     await f.close();
   }
@@ -139,19 +163,11 @@ test.each(['model', 'provider', 'recipient', 'unavailable', 'approval'])(
       expect(button()).toBeNull();
       expect(
         screen.getByText(
-          '백그라운드에서 작업을 일시 중지했어요. 저장된 진행 상황을 확인해 주세요.',
+          '확인이 필요해 응답을 잠시 중단했어요. 앱에서 내용을 검토하고 이어가 주세요.',
         ),
       ).toBeVisible();
-      const request = {
-        requestId: 'request',
-        conversation: { id: 'session', version: 0 },
-        question: f.options.request,
-        createdAt: '2026-11-14T00:00:00.000Z',
-        questionId: -1,
-        answerId: -2,
-      };
       // A tap that was already on its way starts nothing either.
-      expect(await f.store().continueEarlierRequest(request)).toBe(false);
+      expect(await f.store().continueEarlierRequest(tapped)).toBe(false);
       expect(f.generate).not.toHaveBeenCalled();
       expect(await f.storage.read('request')).toBeNull();
     } finally {

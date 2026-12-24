@@ -5,7 +5,9 @@ import {
 import {
   currentJoinedCards,
   currentJoinedRows,
+  earlierConversations,
   prependJoinedHistory,
+  withoutConversations,
   type JoinedHistoryPage,
   type ReadJoinedHistory,
 } from './joinedHistoryDisplay';
@@ -110,6 +112,30 @@ async function loadOwnedSavedHistoryDisplay(input: {
         }
       : {}),
   });
+  watchEarlierConversations(input, joined?.watch);
+}
+
+/** A conversation that is hidden or deleted leaves the screen with its rows.
+ * Nothing else that is shown changes. */
+function watchEarlierConversations(
+  input: Pick<
+    Parameters<typeof loadOwnedSavedHistoryDisplay>[0],
+    'id' | 'owner' | 'find' | 'update'
+  >,
+  watch: JoinedHistoryPage['watch'],
+) {
+  const { id, owner, find, update } = input;
+  owner.watch?.abort();
+  const shown = earlierConversations(find(id)?.joinedHistory ?? []);
+  if (!watch || !shown.length) return;
+  const controller = new AbortController();
+  owner.watch = controller;
+  watch(shown, controller.signal, gone => {
+    const joinedHistory = !controller.signal.aborted && find(id)?.joinedHistory;
+    if (!joinedHistory) return;
+    update(id, { joinedHistory: withoutConversations(joinedHistory, gone) });
+    watchEarlierConversations(input, watch);
+  });
 }
 
 /** The current conversation continues into every earlier one. Another attached
@@ -177,6 +203,7 @@ export function createOwnedSavedHistoryDisplay(input: {
     },
     invalidate(owner: ConversationHistoryReaderOwner) {
       owner.controller?.abort();
+      owner.watch?.abort();
       owner.controller = undefined;
       owner.flight = undefined;
       owner.initialized = false;

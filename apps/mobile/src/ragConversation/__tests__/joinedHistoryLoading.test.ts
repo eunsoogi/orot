@@ -2,11 +2,11 @@ import type { DisplayMessage } from '../conversationDisplayMessage';
 import type { ConversationHistoryReaderOwner } from '../conversationHistoryPage';
 import type { ConversationSession } from '../conversationSessionTypes';
 import {
-  joinedHistoryTranscript,
   prependJoinedHistory,
   type JoinedHistoryEntry,
   type JoinedHistoryPage,
 } from '../joinedHistoryDisplay';
+import { joinedHistoryTranscript } from '../joinedHistoryTranscript';
 import { createOwnedSavedHistoryDisplay } from '../loadOwnedSavedHistoryDisplay';
 
 const turn = (
@@ -67,7 +67,9 @@ test('the divider is above the first live turns of a conversation that stored no
     'Live answer',
   ]);
   // The current conversation began with a row that cannot be read.
-  expect(drawn([...earlier, { kind: 'unreadable', ...begins }])).toEqual([
+  expect(
+    drawn([...earlier, { kind: 'unreadable', begins: 'conversation' }]),
+  ).toEqual([
     'Answer a',
     'session-start',
     'Answer b',
@@ -149,6 +151,32 @@ test('a conversation that is not the current one is read on its own', async () =
   expect(f.session().savedHistoryDisplay?.map(item => item.row.id)).toEqual([
     'own',
   ]);
+});
+
+test('a hidden or deleted conversation leaves with its rows and the rest stays', async () => {
+  const watched: Parameters<NonNullable<JoinedHistoryPage['watch']>>[] = [];
+  const f = loader([
+    {
+      entries: [
+        turn('a', 'first'),
+        turn('b', 'second', begins),
+        turn('c', 'current', begins),
+      ],
+      nextCursor: null,
+      currentId: 'current',
+      watch: (...args) => watched.push(args),
+    },
+  ]);
+  await f.load();
+  // The current conversation is not watched here: its own actions remove it.
+  expect(watched[0]![0].map(item => item.id)).toEqual(['first', 'second']);
+  watched[0]![2](new Set(['first']));
+  expect(answers(f.session())).toEqual(['b', 'c']);
+  expect(watched[0]![1].aborted).toBe(true);
+  expect(watched[1]![0].map(item => item.id)).toEqual(['second']);
+  // A late report of the ended watch changes nothing.
+  watched[0]![2](new Set(['second']));
+  expect(answers(f.session())).toEqual(['b', 'c']);
 });
 
 test.each([

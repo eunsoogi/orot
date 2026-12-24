@@ -25,6 +25,13 @@ import {
   selectModel,
 } from '../testSupport/joinedScreenFixture';
 
+jest.mock('react-native-keychain', () =>
+  require('../../../test-support/keychainMock').writableKeychainMock(
+    'when-unlocked',
+    true,
+  ),
+);
+
 const phase = AppState.currentState;
 beforeEach(() => {
   AppState.currentState = 'active';
@@ -178,10 +185,10 @@ test.each(['reply', 'daily reminder'] as const)(
       expect(await screen.findByText('합성 사진 설명')).toBeTruthy();
 
       await act(async () => {
-        await f.store().captureVoiceEnd(active, 'synthetic-call')?.(
-          { callId: 'synthetic-call', durationSeconds: 8 },
+        await f.store().captureVoiceEnd(active, 'live-1-1')?.(
+          { callId: 'live-1-1', durationSeconds: 8 },
           {
-            callId: 'synthetic-call',
+            callId: 'live-1-1',
             status: 'observed_incomplete',
             lines: [{ order: 1, role: 'user', text: 'Synthetic caption line' }],
           },

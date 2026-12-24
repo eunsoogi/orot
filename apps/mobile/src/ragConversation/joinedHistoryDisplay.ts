@@ -3,12 +3,10 @@ import type {
   JoinedTimelineItem,
 } from '../storage/conversationJoinedTimeline';
 import { mayHaveConversationCheckpoint } from './conversationCheckpointInterruption';
-import type { DisplayMessage } from './conversationDisplayMessage';
 import type { EarlierRequest } from './earlierContinuation';
-import {
-  savedHistoryTranscript,
-  type SavedHistoryDisplayItem,
-  type SavedHistoryDisplayRow,
+import type {
+  SavedHistoryDisplayItem,
+  SavedHistoryDisplayRow,
 } from './conversationSavedHistoryDisplay';
 import type { RetainedConversationTask } from './conversationTaskState';
 
@@ -47,6 +45,12 @@ export type JoinedHistoryPage = {
   readonly nextCursor: JoinedTimelineCursor | null;
   /** The conversation that new turns belong to, when a row was read. */
   readonly currentId?: string | null;
+  /** Reports the ids of shown conversations that were hidden or deleted. */
+  readonly watch?: (
+    shown: readonly StoredConversationLease[],
+    signal: AbortSignal,
+    onGone: (ids: ReadonlySet<string>) => void,
+  ) => void;
 };
 /** With `current`, the bodies are read only while that conversation is the one
  * that new turns belong to; otherwise the page is empty and names the other. */
@@ -115,6 +119,26 @@ export function prependJoinedHistory(
   ];
 }
 
+/** The earlier conversations that the loaded entries belong to. */
+export const earlierConversations = (items: readonly JoinedHistoryItem[]) => [
+  ...new Map(
+    items.flatMap(({ entry }) =>
+      entry.kind !== 'unreadable' && entry.earlier
+        ? [[entry.conversation.id, entry.conversation] as const]
+        : [],
+    ),
+  ).values(),
+];
+
+export const withoutConversations = (
+  items: readonly JoinedHistoryItem[],
+  ids: ReadonlySet<string>,
+) =>
+  items.filter(
+    ({ entry }) =>
+      entry.kind === 'unreadable' || !ids.has(entry.conversation.id),
+  );
+
 /** The rows of the current session. Its actions and its request state read only
  * these, never an entry of an earlier conversation. */
 export const currentJoinedRows = (
@@ -133,30 +157,6 @@ export const currentJoinedCards = (
   entries.flatMap(entry =>
     entry.kind === 'card' && !entry.earlier ? [entry.card] : [],
   );
-
-const markMessage = (
-  id: number,
-  timelineMark: TimelineMark,
-): DisplayMessage => ({
-  id,
-  role: 'assistant',
-  content: '',
-  restoredHistory: true,
-  timelineMark,
-});
-
-/** The loader numbers its rows from -1 down and never reaches this id. */
-const LIVE_START_ID = Number.MIN_SAFE_INTEGER;
-
-/** The live turns are the first ones of their conversation: every stored entry
- * above them belongs to an earlier one. */
-function liveTurnsBegin(items: readonly JoinedHistoryItem[]) {
-  for (const { entry } of [...items].reverse()) {
-    if (entry.kind !== 'unreadable') return entry.earlier;
-    if (entry.begins) return false;
-  }
-  return false;
-}
 
 /** Only a request of an earlier conversation that stopped at a checkpoint can
  * continue there. */
@@ -181,55 +181,4 @@ function interruptedRequest(
     questionId,
     answerId,
   };
-}
-
-/** Draw every loaded entry in its stored order, above the live turns. Earlier
- * turns use the drawing of saved turns and name the conversation that owns
- * them; nothing here enters the session's messages or a model request. */
-export function joinedHistoryTranscript(
-  items: readonly JoinedHistoryItem[],
-  live: readonly DisplayMessage[],
-): readonly DisplayMessage[] {
-  const history: DisplayMessage[] = [];
-  for (const { entry, markId, questionId, answerId, request } of items) {
-    // The first loaded entry has nothing above it to be divided from.
-    if (entry.begins && history.length)
-      history.push(markMessage(markId, { kind: 'session-start' }));
-    if (entry.kind === 'unreadable') {
-      history.push(markMessage(answerId, { kind: 'unreadable' }));
-      continue;
-    }
-    const { conversation, earlier } = entry;
-    if (entry.kind === 'card') {
-      // A card of the current session keeps its place beside the live turns.
-      if (earlier)
-        history.push(
-          markMessage(answerId, {
-            kind: 'card',
-            card: entry.card,
-            conversation,
-          }),
-        );
-      continue;
-    }
-    const drawn = savedHistoryTranscript(
-      [{ row: entry.row, questionId, answerId }],
-      live,
-    );
-    for (const message of drawn.slice(0, drawn.length - live.length))
-      history.push(
-        earlier
-          ? {
-              ...message,
-              earlierConversation: conversation,
-              ...(request && message.role === 'assistant'
-                ? { earlierRequest: request }
-                : {}),
-            }
-          : message,
-      );
-  }
-  if (live.length && liveTurnsBegin(items))
-    history.push(markMessage(LIVE_START_ID, { kind: 'session-start' }));
-  return [...history, ...live];
 }

@@ -37,6 +37,8 @@ export type ConversationHistoryReaderOwner = {
   initialAdmission?: ConversationInitialPageAdmission;
   readonly canonicalInitial?: boolean;
   controller?: AbortController;
+  /** Ends the watch over the shown earlier conversations. */
+  watch?: AbortController;
   flight?: Promise<void>;
 };
 

@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
-import {
-  joinedHistoryTranscript,
-  type JoinedHistoryItem,
-} from './joinedHistoryDisplay';
+import { type JoinedHistoryItem } from './joinedHistoryDisplay';
+import { joinedHistoryTranscript } from './joinedHistoryTranscript';
 import { useConversationHistoryUserTurnFollow } from './conversationHistoryUserTurn';
 import {
   savedHistoryTranscript,
