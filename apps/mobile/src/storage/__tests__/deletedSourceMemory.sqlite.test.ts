@@ -120,7 +120,7 @@ test.each([
       await saveReportWithLinks(f, made);
       expect(await made.removeRecording()).toMatchObject({
         sourceDeleted: true,
-        memoriesDeleted: 1,
+        memoriesDeleted: 0,
       });
     },
     async opened => {
@@ -128,7 +128,9 @@ test.each([
       // A later opening audits missing sources again and changes nothing.
       await opened.summaries.list();
       await expectKept(opened);
-      expect(await memories(opened)).toEqual([]);
+      // The memory stays for the person, and no result or tool reads it.
+      expect(await memories(opened)).toHaveLength(1);
+      expect(await opened.data.loadMemoryRecords!()).toEqual([]);
       // Only the links to the memory and the recording say that they are gone.
       expect(await opened.tapFirstSource('links')).toMatchObject({
         status: 'available',
@@ -233,7 +235,9 @@ test.each(['removeRecording', 'removeMemory'] as const)(
           await openMemory(opened.database),
           id,
         )[way]();
-        expect(await memories(opened)).toEqual([]);
+        expect(await memories(opened)).toHaveLength(
+          way === 'removeRecording' ? 1 : 0,
+        );
         await expectKept(opened);
       },
     ),

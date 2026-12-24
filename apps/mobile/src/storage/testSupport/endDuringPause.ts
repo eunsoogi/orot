@@ -2,6 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { aliasProtectedReadEpoch } from '../protectedReadEpoch';
 import { answerFromMemory } from './answerFromMemory';
+import { removeSourceOf } from './lateMemoryWrites';
 import {
   deleteMemory,
   secret,
@@ -28,19 +29,22 @@ export type End = keyof typeof ends;
 
 /** Run a request that reads the memory and pauses. Before its database call
  * `deleteAt` the person deletes the memory, and before `endAt` the request ends
- * as the conversation ends it. A deletion that did not come up runs last. */
+ * as the conversation ends it. Before `sourceGoneAt` the source of the memory
+ * goes, and the memory stays listed. A deletion that did not come up runs last. */
 export async function endDuringPause(
   database: SqlDatabase,
   {
     state,
     snapshot,
     end = 'failed',
+    sourceGoneAt = 0,
     deleteAt = 0,
     endAt = 0,
   }: {
     state: State;
     snapshot: boolean;
     end?: End;
+    sourceGoneAt?: number;
     deleteAt?: number;
     endAt?: number;
   },
@@ -92,6 +96,7 @@ export async function endDuringPause(
         if (rows[0]?.holds === 1) holding.push(calls);
         if (rows[0]?.saved === 1) saving.push(calls);
       }
+      if (calls === sourceGoneAt) await removeSourceOf(database, state);
       if (calls === deleteAt) await remove();
       if (calls === endAt) await stop();
     } finally {

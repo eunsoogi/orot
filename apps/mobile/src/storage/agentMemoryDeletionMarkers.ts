@@ -55,6 +55,10 @@ export async function writeAgentMemoryDeletionMarkers(
 export const exactMemoryMarker =
   "marker_table = 'saved_agent_memory' AND kind = 'reviewed_memory'";
 
+/** The source of this memory was removed. Its row stays for display only. */
+export const withdrawnMemoryMarker =
+  "marker_table = 'withdrawn_agent_memory' AND kind = 'reviewed_memory'";
+
 /** Distinct from a source ID fence: another source with the same identifier is not retired. */
 export async function isExactAgentMemoryRetired(tx: SqlExecutor, id: string) {
   return (
@@ -75,12 +79,31 @@ export async function exactAgentMemoryDeletionRevision(tx: SqlExecutor) {
   ).rows.map(row => row.source_id);
 }
 
-/** The same IDs for a read, which may run before the marker schema exists. */
-export async function retiredAgentMemoryIds(tx: SqlExecutor) {
+export async function withdrawnAgentMemoryIds(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    `SELECT source_id FROM typed_deletion_markers WHERE ${withdrawnMemoryMarker}`,
+  );
+  return new Set(rows.map(row => row.source_id));
+}
+
+/** Memories whose row outlives their use: the person deleted the memory, or its
+ * source was removed. A read may run before the marker schema exists. */
+export async function unusableAgentMemoryIds(tx: SqlExecutor) {
   const { rows } = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'typed_deletion_markers'",
   );
-  return new Set(rows.length ? await exactAgentMemoryDeletionRevision(tx) : []);
+  if (!rows.length) return new Set<unknown>();
+  return new Set<unknown>([
+    ...(await exactAgentMemoryDeletionRevision(tx)),
+    ...(await withdrawnAgentMemoryIds(tx)),
+  ]);
+}
+
+export async function writeAgentMemoryWithdrawal(tx: SqlExecutor, id: string) {
+  await tx.execute(
+    "INSERT INTO typed_deletion_markers (marker_table, source_id, kind) VALUES ('withdrawn_agent_memory', ?, 'reviewed_memory')",
+    [id],
+  );
 }
 
 export async function writeExactAgentMemoryDeletion(
