@@ -143,6 +143,7 @@ test.each(cases)(
         execution: owner.execution,
         captureTemplateSelection: input => ({
           current: () => true,
+          sameChoice: () => true,
           recheckOwner: signal =>
             storage.validateWarmLease(model, lease, signal, input.requestId),
         }),

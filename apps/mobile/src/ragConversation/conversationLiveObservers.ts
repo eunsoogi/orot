@@ -165,16 +165,6 @@ export function liveConversationObservers(
         }
       : {}),
     ...execution,
-    onWorkflowPauseController(requestPause) {
-      return execution.onWorkflowPauseController(() => {
-        if (current()) owner.ordinaryMemory.discard(id);
-        requestPause();
-      });
-    },
-    onWorkflowPaused(reason) {
-      if (current()) owner.ordinaryMemory.discard(id);
-      return execution.onWorkflowPaused(reason);
-    },
     onSteeringReady: store => owner.steering.bind(id, store, current),
     conversationScope: owner.conversationScope(id),
     ...(photoInput ? { photoInput } : {}),

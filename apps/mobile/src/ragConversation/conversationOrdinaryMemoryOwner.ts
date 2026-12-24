@@ -1,4 +1,5 @@
-import { AppState } from 'react-native';
+import type { ConversationExecutionAdapter } from './conversationExecutionLease';
+import type { ConversationSession } from './conversationSessionTypes';
 import type { RagConversationObserver } from './service';
 import {
   beginOrdinaryConversationMemoryTask,
@@ -10,9 +11,20 @@ type Task = NonNullable<ReturnType<typeof beginOrdinaryConversationMemoryTask>>;
 type Turn = ReturnType<typeof createConversationTurnRetention>;
 
 /** Optional detached local writes keep their own session ownership after reply
- * presentation. Removing/replacing that session cannot leave a grant behind. */
+ * presentation. Removing/replacing that session cannot leave a grant behind.
+ * A memory whose app was left stays open here until the person returns. */
 export function createConversationOrdinaryMemoryOwner(
   port: OrdinaryConversationMemoryPort | undefined,
+  app: {
+    readonly execution?: ConversationExecutionAdapter;
+    /** Changes whenever another conversation is chosen, also after going back. */
+    readonly activeSelection?: (id: number) => number | undefined;
+    readonly find?: (id: number) => ConversationSession | undefined;
+    readonly update?: (
+      id: number,
+      change: Pick<ConversationSession, 'memoryHeld'>,
+    ) => void;
+  } = {},
 ) {
   const draft = new Map<number, Task>();
   const awaitingGrant = new Map<number, Task>();
@@ -37,8 +49,32 @@ export function createConversationOrdinaryMemoryOwner(
     retire(id, awaitingGrant);
     for (const task of displayed.get(id) ?? []) retireDisplayed(id, task);
   };
+  /** The screen checks the model after a return only once nothing is held. */
+  const publishHeld = (id: number) => {
+    const memoryHeld = awaitingGrant.has(id) || displayed.has(id);
+    const session = app.find?.(id);
+    if (session && Boolean(session.memoryHeld) !== memoryHeld)
+      app.update?.(id, { memoryHeld });
+  };
+  /** The conversation and its model as they are at the send. */
+  const captureConversation = (id: number) => {
+    const selection = app.activeSelection?.(id);
+    const model = app.find?.(id)?.modelSelectionAdmissionRevision;
+    return () => {
+      const session = app.find?.(id);
+      return (
+        app.activeSelection?.(id) === selection &&
+        session?.modelSelectionAdmissionRevision === model &&
+        !session?.quarantined
+      );
+    };
+  };
   return {
     discard,
+    /** The request that is under way was stopped, steered or ended. Answers that
+     * finished before it keep their memories; a finishing answer that is stopped
+     * drops its own through its signal. */
+    discardRequest: (id: number) => retire(id, draft),
     dispose: () => {
       for (const id of draft.keys()) discard(id);
       for (const id of awaitingGrant.keys()) discard(id);
@@ -66,7 +102,12 @@ export function createConversationOrdinaryMemoryOwner(
       retire(id, draft);
       const task =
         port &&
-        beginOrdinaryConversationMemoryTask(port, question, admissionSignal);
+        beginOrdinaryConversationMemoryTask(
+          port,
+          question,
+          admissionSignal,
+          app.execution,
+        );
       if (!task)
         return {
           discard() {},
@@ -94,6 +135,7 @@ export function createConversationOrdinaryMemoryOwner(
           },
         };
       draft.set(id, task);
+      const sameConversation = captureConversation(id);
       return {
         discard: () => retire(id, draft, task),
         wrap(
@@ -108,6 +150,7 @@ export function createConversationOrdinaryMemoryOwner(
           return {
             ...observer,
             bindOrdinaryMemorySidecar: task.bindSidecar,
+            onOrdinaryMemoryModel: task.ownModel,
             ordinaryMemorySidecarReady: task.sidecarReady,
             hasStandingAuthoredNote: task.hasStandingAuthoredNote,
             authorizeStandingAuthoredMemory:
@@ -136,8 +179,7 @@ export function createConversationOrdinaryMemoryOwner(
           task
             .finish(
               () =>
-                // A voice turn may outlive the foreground; its save may not.
-                (ordinary !== 'spoken' || AppState.currentState === 'active') &&
+                sameConversation() &&
                 (awaitingGrant.get(id) === task ||
                   displayed.get(id)?.has(task) === true),
               () => {
@@ -146,7 +188,8 @@ export function createConversationOrdinaryMemoryOwner(
                 const active = displayed.get(id) ?? new Set<Task>();
                 displayed.set(id, active);
                 active.add(task);
-                // At most two eligible completed settlements, not a durable queue.
+                // At most two eligible completed settlements, not a durable queue. While
+                // the app is away, a third answer drops the oldest held memory.
                 const oldest = active.values().next().value;
                 if (active.size > 2 && oldest) retireDisplayed(id, oldest);
                 return true;
@@ -155,7 +198,9 @@ export function createConversationOrdinaryMemoryOwner(
             .finally(() => {
               retire(id, awaitingGrant, task);
               retireDisplayed(id, task);
+              publishHeld(id);
             });
+          publishHeld(id);
         },
       };
     },
