@@ -1,10 +1,6 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, waitFor } from '@testing-library/react-native';
-import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
-import {
-  mealMenuPauseFixture,
-  numbers,
-} from '../testSupport/mealMenuPauseFixture';
+import { mealMenuPauseFixture } from '../testSupport/mealMenuPauseFixture';
 import {
   mealPhotoAdapters,
   type MealPhotoAdapter,
@@ -20,18 +16,10 @@ afterEach(() => f.end());
 /** Leaves the app while the photos of the second request are being prepared. */
 async function pausedBeforeSecond(adapter: MealPhotoAdapter, automatic = true) {
   const model = { current: true };
-  const ports = createDietMenuAnalysisPorts({
-    resolveSelected: async () => adapter.selected,
-    setting: f.setting,
-    consent: f.consent,
-    store: f.store,
-    photos: f.photoSource,
-    fence: () => () => model.current,
-    subscribeModel: () => () => undefined,
-  });
-  const gate = await ports.check('manual');
-  if (!('input' in gate)) throw new Error(gate.status);
-  await ports.agree(gate.input);
+  const { ports, input, sent } = await f.agreedModel(
+    adapter,
+    () => model.current,
+  );
   if (!automatic) await ports.decline();
   const prepare = f.photoSource.cleanPhotos.getMockImplementation()!;
   let release: () => void = () => undefined;
@@ -40,7 +28,7 @@ async function pausedBeforeSecond(adapter: MealPhotoAdapter, automatic = true) {
       await new Promise<void>(resolve => (release = resolve));
     return prepare(ids);
   });
-  await f.open(ports, gate.input);
+  await f.open(ports, input);
   await waitFor(() =>
     expect(f.photoSource.cleanPhotos).toHaveBeenCalledTimes(2),
   );
@@ -50,8 +38,6 @@ async function pausedBeforeSecond(adapter: MealPhotoAdapter, automatic = true) {
     release();
     await new Promise(resolve => setTimeout(resolve, 20));
   });
-  const sent = () =>
-    adapter.submitted().map(request => numbers(request.photos));
   return { ports, model, sent };
 }
 

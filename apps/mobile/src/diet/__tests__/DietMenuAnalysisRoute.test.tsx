@@ -197,3 +197,40 @@ test('back during batch acknowledgement does not pop another screen', async () =
   expect(announceMealsSaved).toHaveBeenCalledTimes(1);
   expect(fixture.actions.onBack).not.toHaveBeenCalled();
 });
+
+const refusals: [string, () => Promise<boolean>][] = [
+  ['refused', async () => false],
+  ['failed', async () => Promise.reject(new Error('Navigation is busy.'))],
+];
+test.each(refusals)(
+  'skipping goes back again after the first try was %s',
+  async (_name, refuse) => {
+    fixture.actions.onBack.mockImplementationOnce(refuse);
+    const run = pendingRun();
+    await renderAnalysis(run.analysis, request());
+    const skip = screen.getByTestId('diet-analysis-skip');
+    await fireEvent.press(skip);
+    await act(async () => run.end({ status: 'skipped', outcomes: [] }));
+    // The person decides when to try again; the ended run does not.
+    expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+    await fireEvent.press(skip);
+    expect(fixture.actions.onBack).toHaveBeenCalledTimes(2);
+    await fireEvent.press(skip);
+    expect(fixture.actions.onBack).toHaveBeenCalledTimes(2);
+  },
+);
+
+test('a refused return after the saved alert is tried again without a second alert', async () => {
+  fixture.actions.onBack.mockResolvedValueOnce(false);
+  const run = pendingRun();
+  await renderAnalysis(
+    run.analysis,
+    request({ mealIds, trigger: 'registration', next: 'saved' }),
+  );
+  const skip = screen.getByTestId('diet-analysis-skip');
+  await fireEvent.press(skip);
+  await waitFor(() => expect(fixture.actions.onBack).toHaveBeenCalledTimes(1));
+  await fireEvent.press(skip);
+  expect(fixture.actions.onBack).toHaveBeenCalledTimes(2);
+  expect(announceMealsSaved).toHaveBeenCalledTimes(1);
+});

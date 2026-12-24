@@ -31,8 +31,8 @@ export type MealStep = {
 /**
  * Looks at every photo of one meal in consecutive bounded requests, in display order.
  * Names are saved after each answer, so a later skip, failure or closed screen cannot
- * lose them. A request that fails or times out ends the meal; an answer without usable
- * names does not, because a later photo can still show the menu. An app switch or a lock
+ * lose them. A request that fails ends the meal, a long wait does not; an answer without
+ * usable names goes on, because a later photo can still show the menu. An app switch or a lock
  * ends nothing: the meal waits and goes on with the photos that have no answer yet.
  */
 export async function recognizeMeal(
@@ -112,7 +112,7 @@ export async function recognizeMeal(
     await access.ready(signal);
     const before = access.pauses();
     const group = waiting.slice(0, MEAL_MENU_RECOGNITION_PHOTO_LIMIT);
-    const { reply, count, timedOut, sent, cut } = await requestNames(
+    const { reply, count, sent, cut } = await requestNames(
       input,
       run,
       group,
@@ -141,14 +141,13 @@ export async function recognizeMeal(
     }
     if (reply === 'not_consented' || !run.consentValid())
       return interrupted('not_consented');
-    if (!run.live() || (reply.status === 'cancelled' && !timedOut))
+    if (!run.live() || reply.status === 'cancelled')
       return interrupted('skipped');
     // The size bound can admit fewer photos than asked; the rest go in the next request.
     const ids = group.slice(0, count);
     sentCount += ids.length;
     waiting = waiting.slice(ids.length);
-    if (timedOut) failure = 'timeout';
-    else if (reply.status === 'text') {
+    if (reply.status === 'text') {
       // An answer that arrived while locked is saved after the return, not asked again.
       const parsed = await local(
         () =>
