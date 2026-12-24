@@ -12,9 +12,7 @@ import { captureConversationSources } from '../captureConversationSources';
 import { captureEvidenceSources } from '../captureEvidenceSources';
 import { localData } from '../testSupport/featureServiceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
-import {
-  visitQuestionCitationKey,
-} from '../../../agent/visitQuestions/evidence';
+import { visitQuestionCitationKey } from '../../../agent/visitQuestions/evidence';
 import {
   appointment,
   candidate,

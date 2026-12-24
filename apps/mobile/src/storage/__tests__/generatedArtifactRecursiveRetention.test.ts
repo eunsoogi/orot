@@ -3,9 +3,7 @@ import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase
 import { createRecursiveArtifactChain } from '../testSupport/generatedArtifactChain';
 import { createRecordRepository } from '@orot/storage';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
-import {
-  visitQuestionCitationKey,
-} from '../../agent/visitQuestions/evidence';
+import { visitQuestionCitationKey } from '../../agent/visitQuestions/evidence';
 import {
   appointment,
   candidate,
