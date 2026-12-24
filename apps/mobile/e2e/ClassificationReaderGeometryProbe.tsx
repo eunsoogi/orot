@@ -61,6 +61,17 @@ export function ClassificationReaderGeometryProbe() {
           actionLabel="Local action"
           onAction={action}
           testID="classification-geometry-stage"
+          layoutObservation={receipt => (
+            <Text
+              accessible
+              pointerEvents="none"
+              style={styles.receipt}
+              testID="classification-reader-layout-observation"
+              accessibilityLabel={JSON.stringify(receipt)}
+            >
+              {JSON.stringify(receipt)}
+            </Text>
+          )}
         />
       </View>
     </View>
@@ -71,4 +82,12 @@ const styles = StyleSheet.create({
   controls: { height: 45, flexDirection: 'row', alignItems: 'center' },
   button: { minHeight: 45, minWidth: 64, justifyContent: 'center' },
   constrained: { height: 64 },
+  receipt: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    fontSize: 1,
+    bottom: 0,
+    right: 0,
+  },
 });
