@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import {
@@ -36,7 +36,7 @@ afterEach(() => {
 async function renderHome() {
   await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
 }
@@ -58,7 +58,7 @@ const exportedNames = (call = 0) =>
     .mocked(fixture.native.exportStampedPhotos)
     .mock.calls[call]![0].map(item => item.name);
 
-test('the header export is off without meals and sits left of "+"', async () => {
+test('Export is off without meals and follows "+" as on the side rail', async () => {
   await renderHome();
   await screen.findByTestId('diet-empty');
   expect(screen.getByTestId('diet-export-select')).toBeDisabled();
@@ -66,9 +66,7 @@ test('the header export is off without meals and sits left of "+"', async () => 
   const ids = header.children.map(
     child => (child as { props: { testID?: string } }).props.testID,
   );
-  expect(ids.indexOf('diet-export-select')).toBeLessThan(
-    ids.indexOf('diet-add'),
-  );
+  expect(ids).toEqual(['diet-add', 'diet-export-select']);
 });
 
 test('choosing meals exports their photos in time order and a finished share ends the mode', async () => {

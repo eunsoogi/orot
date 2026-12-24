@@ -55,6 +55,7 @@ function discoverHostInventory() {
   const helpers = [
     'scripts/tests/native-swift-regressions-host.sh',
     'scripts/tests/navigation-action-appearance-host.sh',
+    'scripts/tests/top-action-native-host.sh',
     'scripts/tests/extract-navigation-chrome-host.mjs',
     'scripts/tests/recording-export-files-host.sh',
     'scripts/tests/recording-backup-eligibility-host.sh',

@@ -10,10 +10,8 @@ import { AppText } from '../../../layout/AppText';
 import { pageHeadingStyles } from '../../../layout/pageHeadingPresentation';
 import { navigationText } from '../../../i18n/navigation';
 import { NavigationGeometryProvider } from '../../../navigation/NavigationGeometryProvider';
-import {
-  PersonalSourceSheet,
-  PersonalSourceSheetStatus,
-} from '../PersonalSourceSheet';
+import { PersonalSourceSheet } from '../PersonalSourceSheet';
+import { PersonalSourceSheetStatus } from '../PersonalSourceSheetStatus';
 
 const mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
@@ -171,7 +169,7 @@ test('the compact source sheet keeps one close target outside its scrolling cont
     </PersonalSourceSheet>,
   );
   const overlay = screen.getByTestId('floating-modal-action-overlay');
-  expect(overlay).toHaveStyle({ position: 'absolute', end: 0 });
+  expect(overlay).toHaveStyle({ position: 'absolute', right: 20 });
   expect(overlay).toHaveProp('pointerEvents', 'box-none');
   const button = within(overlay).getByRole('button', {
     name: navigationText.close.accessibilityLabel,
