@@ -11,11 +11,10 @@ extension LiveVoiceInterruptedWhileInactive {
             ("the system call and its audio stay open during a mute", openCall),
             ("the answer goes on and a new one is played during a mute", audibleAnswer),
             ("the system call screen shows what the app does", systemScreen),
-            ("a refused release changes neither side", refusedRelease),
         ]
     }
 
-    private static func settle(_ voice: HostVoiceCall, _ mark: UInt8, onAudioThread: Bool = false) {
+    static func settle(_ voice: HostVoiceCall, _ mark: UInt8, onAudioThread: Bool = false) {
         voice.audio.capture(mark, onAudioThread: onAudioThread)
         HostVoiceWire.drain()
     }
@@ -81,7 +80,7 @@ extension LiveVoiceInterruptedWhileInactive {
         let voice = HostVoiceCall()
         func refusal() -> String {
             do {
-                try voice.ownership.release(voice.ownership.reserve())
+                try voice.audio.ownership.release(voice.audio.ownership.reserve())
                 return "free"
             } catch { return "\(error)" }
         }
@@ -125,34 +124,21 @@ extension LiveVoiceInterruptedWhileInactive {
             voice.unmute()
             expect(!voice.app.screenShowsMuted && voice.isConnected, "and so does its release", voice)
         }
-        expect(voice.app.pressSystemMute(), "the system screen can mute", voice)
+        voice.app.pressSystemMute()
         HostVoiceWire.drain()
-        expect(voice.call.paused && voice.app.screenShowsMuted, "the app is muted too", voice)
+        expect(voice.app.answers == [true] && voice.call.paused && voice.app.screenShowsMuted, "the app is muted too", voice)
         voice.unmute()
         expect(!voice.app.screenShowsMuted && voice.isConnected, "the app lifts a mute of the system screen", voice)
         voice.stop()
 
         // A quick change in the app must not come back as a press on the system screen.
-        var screen = VoiceSystemCallMute()
-        let mute = UUID(), release = UUID()
-        screen.willRequest(mute, muted: true)
-        screen.willRequest(release, muted: false)
-        expect(screen.answer(mute, muted: true) == .done && screen.answer(release, muted: false) == .done && !screen.isMuted,
-               "the app's own changes are only confirmed", voice)
-    }
-
-    /// Lifting a mute still needs the app in front, so the system screen cannot do it.
-    private static func refusedRelease() {
-        for state in [UIState.active, .inactive, .background] {
-            let voice = HostVoiceCall()
-            voice.mute()
-            voice.app.state = state
-            let before = (voice.wire.frames.count, voice.emitted.count)
-            expect(!voice.app.pressSystemMute(false), "the release is refused", voice)
-            settle(voice, 1)
-            expect(voice.app.screenShowsMuted && voice.call.paused, "both sides still show the mute", voice)
-            expect((voice.wire.frames.count, voice.emitted.count) == before, "nothing was sent", voice)
-            expectKept(voice)
+        let screen = VoiceSystemCallMute()
+        let mute = screen.change(to: true), release = screen.change(to: false)
+        var pressed = 0, answers: [Bool] = []
+        for (action, muted) in [(mute, true), (release, false)] {
+            screen.perform(action ?? UUID(), muted: muted, mute: { pressed += 1 }, answer: { answers.append($0) })
         }
+        expect(mute != nil && release != nil && pressed == 0 && answers == [true, true] && !screen.isMuted,
+               "the app's own changes are only confirmed", voice)
     }
 }

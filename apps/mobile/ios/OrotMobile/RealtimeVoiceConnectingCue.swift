@@ -67,6 +67,14 @@ protocol RealtimeAudioPort: AnyObject {
     func stop()
     /// Silence the microphone only. Output and the running engine stay as they are.
     func setInputMuted(_ muted: Bool)
+    /// Whether the engine still runs, so that lifting a mute has nothing to start.
+    var isRunning: Bool { get }
+}
+
+extension RealtimeAudioPort {
+    var isRunning: Bool {
+        true
+    }
 }
 
 /// Production graph accepts the owned readiness transition; test and legacy ports retain immediate start.
@@ -76,6 +84,10 @@ protocol RealtimeVoiceReadyCueAudioPort: RealtimeAudioPort {
 }
 
 extension RealtimeVoiceAudio {
+    var isRunning: Bool {
+        engine.isRunning
+    }
+
     /// Mute the voice processing input, which keeps the engine and its output running. The fence also
     /// drops what the tap already holds, on both sides of the mute.
     func setInputMuted(_ muted: Bool) {

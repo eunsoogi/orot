@@ -79,7 +79,6 @@ final class HostVoiceCall {
 
     let wire = HostVoiceWire(), app = HostVoiceApp()
     let audio = HostVoiceAudio()
-    let ownership = AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in })
     private let pins = LiveCommonV3SourcePins()
     private(set) var call: RealtimeVoiceCall!
     private(set) var transport: LiveCanonicalContextV3Transport!
@@ -97,7 +96,7 @@ final class HostVoiceCall {
         let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { [wire] in wire }))
         call = RealtimeVoiceCall(
             audio: audio, socket: socket,
-            ownership: ownership, systemCall: app,
+            ownership: audio.ownership, systemCall: app,
             permission: { $0(true) }, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
             emit: { [weak self] name, _ in MainActor.assumeIsolated { self?.emitted.append(name) } },
         )
@@ -221,6 +220,10 @@ final class HostVoiceCall {
     func unmute() {
         call.resume("call") { _ in }
         HostVoiceWire.drain()
+        confirmRelease()
+    }
+
+    func confirmRelease() {
         let command = wire.frames.last { $0["type"] as? String == "session.input_audio.unmute" }?["event_id"] as? String
         wire.deliver(["type": "session.input_audio.unmuted", "event_id": event(), "client_event_id": command ?? ""])
     }

@@ -16,8 +16,10 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
   let disposed = false;
   let systemCallActive = false;
   let paused = false;
+  let resuming = false;
   let cleanup: Promise<void> | null = null;
   const publish = (phase: VoiceState['phase'], error?: VoiceState['error']) => {
+    resuming = false;
     state = { phase, identity: state.identity, ...(error ? { error } : {}) };
     input.changed(state, paused);
   };
@@ -91,12 +93,23 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
         stop('capture');
         return;
       }
-      if (!['listening', 'processing', 'speaking'].includes(state.phase))
+      if (
+        !resuming &&
+        !['listening', 'processing', 'speaking'].includes(state.phase)
+      )
         return;
       // Unlike generic state events, this is native's successful system mute receipt.
       ++epoch;
       paused = true;
       publish('stopped');
+    }) ?? (() => {}),
+    input.native.onResumed?.(id => {
+      // The person lifted the mute on the system call screen; native already did it.
+      if (id !== call || cleanup || disposed || !paused) return;
+      if (!valid()) return stop('consent');
+      ++epoch;
+      paused = false;
+      publish('listening');
     }) ?? (() => {}),
     input.native.onTranscript(event => {
       if (receives(event.callId) && valid()) {
@@ -201,6 +214,7 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       const current = ++epoch;
       paused = false;
       publish('authorizing');
+      resuming = true;
       input.native
         .resume(id)
         .then(() => {

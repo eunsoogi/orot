@@ -12,6 +12,13 @@ final class HostVoiceAudio: RealtimeAudioPort {
     private(set) var cancels = 0
     private(set) var inputMutes: [Bool] = []
 
+    /// Every time a call configures or activates the audio session.
+    private(set) var sessionStarts = 0
+    private(set) lazy var ownership = AudioSessionOwnership(
+        configure: { [unowned self] _, _, _ in sessionStarts += 1 },
+        setActive: { [unowned self] in sessionStarts += $0 ? 1 : 0 },
+    )
+
     func start(input: @escaping (Data) -> Void, failure _: @escaping () -> Void) throws {
         self.input = input
         isRunning = true

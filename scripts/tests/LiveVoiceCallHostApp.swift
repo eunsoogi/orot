@@ -14,26 +14,32 @@ final class HostVoiceApp: VoiceSystemCallPort {
     private var muted: (() -> Void)?
     private(set) var end: (() -> Void)?
     private(set) var owner: UUID?
+    /// How many system calls were started.
+    private(set) var starts = 0
 
     /// Whether the system's own call screen shows the call as muted.
     var screenShowsMuted: Bool {
         mute.isMuted
     }
 
-    /// Press the mute button of the system's call screen, answered by the shipping rule. Returns
-    /// whether the system got what it asked for.
-    @discardableResult
-    func pressSystemMute(_ isMuted: Bool = true) -> Bool {
-        switch mute.answer(UUID(), muted: isMuted) {
-        case .done: return true
-        case .refuse: return false
-        case .mute: muted?(); return true
+    /// What the system got for each press on the mute button of its call screen, in order.
+    private(set) var answers: [Bool] = []
+
+    /// Press that button, under the shipping rule. A release is answered once the service confirms it.
+    func pressSystemMute(_ isMuted: Bool = true) {
+        mute.perform(UUID(), muted: isMuted, mute: { muted?() }, answer: { self.answers.append($0) })
+    }
+
+    func onRelease(owner: UUID, _ release: @escaping () -> Bool) {
+        if owner == self.owner {
+            mute.release = release
         }
     }
 
     func start(owner: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
                ended: @escaping () -> Void, muted: @escaping () -> Void) throws
     {
+        starts += 1
         self.owner = owner; self.muted = muted; end = ended
         mute = VoiceSystemCallMute()
         try prepare()
@@ -41,15 +47,13 @@ final class HostVoiceApp: VoiceSystemCallPort {
     }
 
     func setMuted(_ isMuted: Bool, owner: UUID) {
-        guard owner == self.owner, mute.isMuted != isMuted else { return }
-        let action = UUID()
-        mute.willRequest(action, muted: isMuted)
-        _ = mute.answer(action, muted: isMuted)
+        guard owner == self.owner, let action = mute.change(to: isMuted) else { return }
+        mute.perform(action, muted: isMuted, mute: {}, answer: { _ in })
     }
 
     func end(owner: UUID) {
         guard owner == self.owner else { return }
-        self.owner = nil; muted = nil; end = nil
+        self.owner = nil; muted = nil; end = nil; mute.end()
     }
 
     /// A host tool has no application object. Shipping code reads only this one property of it.

@@ -203,6 +203,10 @@ function nativeOwnedVoice(
             subscribe('VoiceRealtimePaused', event => {
               if (typeof event.callId === 'string') listener(event.callId);
             }),
+          onResumed: (listener: (id: string) => void) =>
+            subscribe('VoiceRealtimeResumed', event => {
+              if (typeof event.callId === 'string') listener(event.callId);
+            }),
         }
       : {}),
     onInterrupted: listener =>

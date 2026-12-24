@@ -19,7 +19,7 @@ extension RealtimeVoiceCall {
             retireManagedResponses()
         }
         guard id == identifier, liveIsCurrent() else { return }
-        paused = true; liveUnmuteID = nil
+        paused = true; liveUnmuteID = nil; releasedOnSystemScreen = false
         timer?.invalidate(); timer = nil
         let callback = opening; opening = nil
         callback?(.failure(Failure.stopped))
@@ -30,32 +30,86 @@ extension RealtimeVoiceCall {
         state("stopped")
     }
 
-    /// Lift the mute. The microphone opens only when the service confirms this exact command.
-    /// This is the one way out of a mute, and it needs the app in front.
+    /// The app hears of it once, and before its own release that this mute cancels.
+    func muteFromSystemScreen(_ identifier: String) {
+        guard id == identifier, !paused || opening != nil else { return }
+        emit("VoiceRealtimePaused", ["callId": identifier])
+        do { try pause(identifier) } catch { fail() }
+    }
+
+    /// Lift the mute in the app, which needs the app in front.
     func resume(_ identifier: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        guard id == identifier, paused, opening == nil, token != nil, foreground(), liveIsCurrent() else {
+        guard id == identifier, token != nil, foreground(), liveIsCurrent() else {
             completion(.failure(Failure.unavailable)); return
         }
+        // The system screen was faster: join that release, or find it done.
+        if ready, !paused {
+            completion(.success(())); return
+        }
+        if releasedOnSystemScreen, let earlier = opening {
+            opening = { earlier($0); completion($0) }
+            return
+        }
+        guard paused, opening == nil else { completion(.failure(Failure.unavailable)); return }
+        requestRelease(identifier, completion: completion)
+    }
+
+    /// The person's own press on the system call screen, the one way to lift a mute outside the app.
+    /// Everything it needs stayed open during the mute, so nothing is started here.
+    func releaseFromSystemScreen() -> Bool {
+        guard let id, paused, liveIsCurrent(), holdsOpenAudio() else { return false }
+        guard !releasedOnSystemScreen else { return true }
+        releasedOnSystemScreen = true
+        // The press also carries a release that the app had begun before it was left.
+        requestRelease(id, completion: opening ?? { _ in })
+        return true
+    }
+
+    private func holdsOpenAudio() -> Bool {
+        guard systemCallActive, systemCallOwner != nil, ready, let token else { return false }
+        return ownership.isActive(token) && audio.isRunning
+    }
+
+    private func mayRelease() -> Bool {
+        releasedOnSystemScreen ? holdsOpenAudio() : foreground()
+    }
+
+    /// The microphone opens only when the service confirms this exact command.
+    private func requestRelease(_ identifier: String, completion: @escaping (Result<Void, Error>) -> Void) {
         opening = completion
         let command = UUID().uuidString
         liveUnmuteID = command
         permission { [weak self] allowed in
             DispatchQueue.main.async {
                 guard let self, self.id == identifier, self.liveUnmuteID == command else { return }
-                guard allowed, self.foreground() else { self.fail(); return }
+                guard allowed else { self.fail(); return }
+                guard self.mayRelease() else { self.withdrawRelease(identifier); return }
                 self.socket.send(["type": "session.input_audio.unmute", "event_id": command])
             }
         }
+        timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
             guard let self, id == identifier, liveUnmuteID == command else { return }
             fail()
         }
     }
 
+    /// A press on the system screen whose call lost its open audio since leaves the call muted.
+    private func withdrawRelease(_ identifier: String) {
+        guard releasedOnSystemScreen else { fail(); return }
+        do { try pause(identifier) } catch { fail() }
+    }
+
     func receiveUnmuted(_ event: [String: Any]) {
-        // A receipt that arrives while the app is away opens no microphone; the time limit stays.
-        guard paused, let command = liveUnmuteID, event["client_event_id"] as? String == command,
-              liveIsCurrent(), foreground() else { return }
+        guard paused, let id, let command = liveUnmuteID, event["client_event_id"] as? String == command,
+              liveIsCurrent() else { return }
+        guard mayRelease() else {
+            // A release from the app whose receipt arrives while away opens nothing; its time limit stays.
+            if releasedOnSystemScreen {
+                withdrawRelease(id)
+            }
+            return
+        }
         liveUnmuteID = nil
         timer?.invalidate(); timer = nil
         paused = false
@@ -64,10 +118,14 @@ extension RealtimeVoiceCall {
         if let systemCallOwner {
             systemCall?.setMuted(false, owner: systemCallOwner)
         }
+        if releasedOnSystemScreen {
+            releasedOnSystemScreen = false
+            emit("VoiceRealtimeResumed", ["callId": id])
+        }
         managedResponses?.resumeAfterMute()
         let callback = opening; opening = nil
         callback?(.success(()))
-        if id != nil, !paused {
+        if self.id != nil, !paused {
             state(audio.isDrained ? "listening" : "speaking")
         }
     }

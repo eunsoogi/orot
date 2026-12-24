@@ -32,6 +32,8 @@ final class RealtimeVoiceCall {
     var ready = false
     var audioStarting = false
     var paused = false
+    /// The person lifts this mute on the system call screen, which also counts while the app is away.
+    var releasedOnSystemScreen = false
     var liveSocketEpoch: UUID?
     var liveStartID: String?
     var liveUnmuteID: String?
@@ -131,13 +133,12 @@ final class RealtimeVoiceCall {
                     guard let self, id == current, lifecycleEpoch == lifecycle else { return }
                     // Only a call whose audio had started is resumable from JS.
                     guard ready, liveIsCurrent() else { fail(); return }
-                    do {
-                        try pause(current)
-                        if id == current, paused {
-                            emit("VoiceRealtimePaused", ["callId": current])
-                        }
-                    } catch { fail() }
+                    muteFromSystemScreen(current)
                 })
+                systemCall.onRelease(owner: systemOwner) { [weak self] in
+                    guard let self, id == current, lifecycleEpoch == lifecycle else { return false }
+                    return releaseFromSystemScreen()
+                }
             } catch { fail() }
             return
         }

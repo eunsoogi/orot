@@ -32,6 +32,7 @@ export interface NativeRealtimeVoice {
     listener: (callId: string, active: boolean) => void,
   ): () => void;
   onPaused?(listener: (id: string) => void): () => void;
+  onResumed?(listener: (id: string) => void): () => void;
   onInterrupted(listener: (id: string) => void): () => void;
 }
 

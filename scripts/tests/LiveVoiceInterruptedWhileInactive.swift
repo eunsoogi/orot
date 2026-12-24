@@ -18,7 +18,7 @@ enum LiveVoiceInterruptedWhileInactive {
             ("a save reported while inactive is answered after the mute", reportedSave),
             ("a mute from the system call screen keeps an inactive call", systemMute),
             ("a muted inactive call still ends for every other reason", otherEndings),
-        ] + mutedInputChecks + backgroundChecks
+        ] + mutedInputChecks + backgroundChecks + systemReleaseChecks
         for (name, check) in checks {
             let before = failed
             check()

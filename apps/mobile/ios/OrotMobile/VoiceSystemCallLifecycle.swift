@@ -9,11 +9,8 @@ protocol VoiceSystemCallPort: AnyObject {
     func end(owner: UUID)
     /// Show the app's own mute on the system call screen.
     func setMuted(_ muted: Bool, owner: UUID)
-}
-
-extension VoiceSystemCallPort {
-    /// The local voice conversation has no mute to show.
-    func setMuted(_: Bool, owner _: UUID) {}
+    /// Ask the call when the person lifts its mute on the system call screen. False refuses it.
+    func onRelease(owner: UUID, _ release: @escaping () -> Bool)
 }
 
 /// Ownership is independent of OS callback timing and survives delayed caller cleanup.
@@ -103,7 +100,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
     private(set) var provider: CXProvider
     let controller = CXCallController()
     private(set) var uuid: UUID?
-    var mute = VoiceSystemCallMute()
+    private(set) var mute = VoiceSystemCallMute()
     private(set) var lease = VoiceSystemCallLease()
     private var prepare: (() throws -> Void)?
     private var activated: (() -> Void)?
@@ -239,7 +236,7 @@ final class VoiceSystemCallLifecycle: NSObject, VoiceSystemCallPort, CXProviderD
         if let owner = lease.owner {
             _ = lease.release(owner)
         }
-        uuid = nil; prepare = nil; activated = nil; ended = nil; muted = nil
+        uuid = nil; prepare = nil; activated = nil; ended = nil; muted = nil; mute.end()
         timeout?.invalidate(); timeout = nil
         provider.reportCall(with: id, endedAt: Date(), reason: .remoteEnded)
         provider.invalidate()
