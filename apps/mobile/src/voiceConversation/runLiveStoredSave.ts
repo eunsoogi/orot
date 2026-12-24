@@ -120,8 +120,9 @@ export async function runLiveStoredSave(input: {
           current: approval.current,
           recheck: async check => !check.aborted && (await approval.reprove()),
           watch(retire) {
-            signal.addEventListener('abort', retire, { once: true });
-            return () => signal.removeEventListener('abort', retire);
+            const aborted = () => retire();
+            signal.addEventListener('abort', aborted, { once: true });
+            return () => signal.removeEventListener('abort', aborted);
           },
         },
       },

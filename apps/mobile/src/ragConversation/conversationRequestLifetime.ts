@@ -7,6 +7,7 @@ import {
 } from './conversationContinuedWork';
 import { bindContinuedTextOwner } from './continuedTextOwner';
 import { registerConversationPause } from './conversationDeferredPause';
+import { keepConversationDecisionOpen } from './conversationOpenDecision';
 import { adoptConversationLifetimeLease } from './conversationLifetimeLeaseAdoption';
 import { takeWarmExecution } from './conversationWarmExecutionHandoff';
 import {
@@ -153,6 +154,8 @@ export function createConversationRequestLifetime(input: {
             entries,
             requestPause,
           ),
+        onDecisionKeptOpen: () =>
+          keepConversationDecisionOpen(owners.get(controller), entries, input),
         onWorkflowPaused: async (
           reason: ConversationCheckpointPauseReason = 'background-paused',
         ) =>
@@ -225,9 +228,8 @@ export function createConversationRequestLifetime(input: {
     status(id: number, controller: AbortController) {
       return owners.get(controller)?.status;
     },
-    interruptionReason(controller: AbortController) {
-      return owners.get(controller)?.interruptionReason;
-    },
+    interruptionReason: (controller: AbortController) =>
+      owners.get(controller)?.interruptionReason,
     failureStatus(controller: AbortController): StopStatus | 'failed' {
       return controller.signal.aborted
         ? (owners.get(controller)?.status ?? 'cancelled')
