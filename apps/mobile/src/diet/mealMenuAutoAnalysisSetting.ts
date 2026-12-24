@@ -22,21 +22,48 @@ export interface MealMenuAutoAnalysisStore {
   retire(grantedDigest: string): Promise<void>;
 }
 
-/**
- * Whether registration analyzes by itself. A stored `on` whose receipt is gone was
- * withdrawn in "외부 전송 동의 내역", so it becomes `off`. A receipt that could not be
- * read, such as while the device is locked, says nothing and changes nothing.
- */
-export async function isMealMenuAutoAnalysisOn(input: {
+interface MealMenuAutoAnalysisInput {
   readonly store: MealMenuAutoAnalysisStore;
   readonly consent: Pick<MealMenuRecognitionConsent, 'digestState'>;
-}): Promise<boolean> {
+}
+
+/**
+ * The switch as it is now. A stored `on` whose receipt is gone was withdrawn in "외부
+ * 전송 동의 내역", so it becomes `off`. A receipt that could not be read, such as while
+ * the device is locked, says nothing and changes nothing.
+ */
+async function resolve(
+  input: MealMenuAutoAnalysisInput,
+): Promise<'on' | 'off' | 'unreadable'> {
   const stored = await input.store.read();
-  if (stored.state !== 'on') return stored.state !== 'off';
-  if ((await input.consent.digestState(stored.grantedDigest)) !== 'missing')
-    return true;
+  if (stored.state !== 'on') return stored.state === 'off' ? 'off' : 'on';
+  const receipt = await input.consent.digestState(stored.grantedDigest);
+  if (receipt === 'granted') return 'on';
+  if (receipt === 'unreadable') return 'unreadable';
   await input.store.retire(stored.grantedDigest);
-  return false;
+  return 'off';
+}
+
+/** Whether registration analyzes by itself. */
+export async function isMealMenuAutoAnalysisOn(
+  input: MealMenuAutoAnalysisInput,
+): Promise<boolean> {
+  return (await resolve(input)) !== 'off';
+}
+
+/**
+ * Before a menu consent is recorded. The code before the change left the switch `on` at
+ * a withdrawal until its next read, and agreeing again to the same model brings back the
+ * same receipt. The withdrawn `on` must be `off` first, or the new consent would start
+ * the automatic sending by itself. `false` when this could not be decided.
+ */
+export async function retireWithdrawnMealMenuAutoAnalysis(
+  input: MealMenuAutoAnalysisInput,
+): Promise<boolean> {
+  return resolve(input).then(
+    state => state !== 'unreadable',
+    () => false,
+  );
 }
 
 /** Installed at startup; no row still reads as `unset`. */

@@ -22,6 +22,10 @@ import {
   resolveDietClassificationPhoto,
 } from './dietClassificationModel';
 import {
+  mealMenuAutoAnalysisStore,
+  retireWithdrawnMealMenuAutoAnalysis,
+} from './mealMenuAutoAnalysisSetting';
+import {
   captureMealMenuModel,
   mealMenuClassificationModelStore,
   mealMenuClassificationOption,
@@ -103,6 +107,14 @@ function reviewFor(
       // A key saved before keys had an identity gets one only from this decision.
       if (live() && usesPhotoCredentialEpoch(target.providerId))
         await settingsConsentCredential(target.providerId, true);
+      if (
+        served.includes('menu') &&
+        !(await retireWithdrawnMealMenuAutoAnalysis({
+          store: mealMenuAutoAnalysisStore,
+          consent: consentFor('menu'),
+        }))
+      )
+        return false;
       for (const use of served)
         if (!(await consentFor(use).grant(target, live))) return false;
       return true;
