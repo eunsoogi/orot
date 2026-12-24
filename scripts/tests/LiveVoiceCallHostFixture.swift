@@ -98,7 +98,7 @@ final class HostVoiceCall {
             audio: audio, socket: socket,
             ownership: audio.ownership, systemCall: app,
             permission: { $0(true) }, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
-            emit: { [weak self] name, _ in MainActor.assumeIsolated { self?.emitted.append(name) } },
+            emit: { [weak self] name, body in MainActor.assumeIsolated { self?.emitted.append(name + (body["routeChanged"] == nil ? "" : " route")) } },
         )
         call.reportTermination = { [weak self] stage in MainActor.assumeIsolated { self?.endings.append(stage.rawValue) } }
         transport = LiveCanonicalContextV3Transport(

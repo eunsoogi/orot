@@ -211,7 +211,8 @@ function nativeOwnedVoice(
       : {}),
     onInterrupted: listener =>
       subscribe('VoiceRealtimeInterrupted', event => {
-        if (typeof event.callId === 'string') listener(event.callId);
+        if (typeof event.callId === 'string')
+          listener(event.callId, event.routeChanged === true);
       }),
   };
 }

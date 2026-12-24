@@ -117,10 +117,11 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
         input.transcript(event);
       }
     }),
-    input.native.onInterrupted(id => {
-      // A muted call that ends while the app is away has ended, without an error.
-      const away = paused && AppState.currentState !== 'active';
-      if (id === call) stop(away ? undefined : 'provider');
+    input.native.onInterrupted((id, routeChanged) => {
+      // A muted call that ends while away shows no error, but a new audio route ends every call alike.
+      const shown =
+        !paused || routeChanged || AppState.currentState === 'active';
+      if (id === call) stop(shown ? 'provider' : undefined);
     }),
   ];
   const start = (enableTools = false) => {

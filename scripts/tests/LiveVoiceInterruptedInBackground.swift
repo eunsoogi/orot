@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 
 typealias UIState = UIApplication.State
@@ -11,6 +12,7 @@ extension LiveVoiceInterruptedWhileInactive {
             ("a mute from the system call screen in the background keeps the call", systemMuteAway),
             ("a call whose mute was lifted goes on like one that was never muted", liftedMute),
             ("a call without its proof of ownership is not kept", withoutProof),
+            ("a changed audio route ends a muted call as any other", changedRoute),
             ("a muted call in the background still ends for every other reason", backgroundEndings),
         ]
     }
@@ -146,6 +148,35 @@ extension LiveVoiceInterruptedWhileInactive {
                 }
                 expect(muted.call.id == nil && muted.wire.closed, "a mute does not replace \(loss) in the background", muted)
             }
+        }
+    }
+
+    /// What the app hears, what stays open and what can be stored must not depend on the mute.
+    private static func changedRoute() {
+        for away in [UIState.active, .inactive, .background] {
+            let results = [false, true].map { muted -> [String] in
+                let voice = asked(0)
+                voice.speak()
+                if muted {
+                    voice.mute()
+                }
+                if away == .background {
+                    leave(voice)
+                } else {
+                    voice.app.state = away
+                }
+                voice.call.routeSignature = "synthetic earphones"
+                let events = voice.emitted.count, frames = voice.wire.frames.count
+                post(AVAudioSession.routeChangeNotification)
+                voice.audio.capture(1, onAudioThread: true)
+                HostVoiceWire.drain()
+                expect(voice.call.id == nil && voice.wire.closed && !voice.audio.isRunning && voice.app.owner == nil, "the call ends", voice)
+                expect(voice.wire.frames.count == frames, "no frame is sent after it", voice)
+                let captions = voice.call.observedCaptions.take("call")
+                expect(captions != nil && voice.emitted.contains("VoiceRealtimeInterrupted route"), "its captions stay and the app hears why", voice)
+                return voice.emitted.dropFirst(events) + ["\(voice.call.connectedDuration.take("call") != nil)", "\((captions ?? [:]).keys.sorted())"]
+            }
+            expect(results[0] == results[1], "muted or not is the same: \(results)", asked(0))
         }
     }
 

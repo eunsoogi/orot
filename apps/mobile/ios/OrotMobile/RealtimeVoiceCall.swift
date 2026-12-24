@@ -101,7 +101,7 @@ final class RealtimeVoiceCall {
                 } else if id != nil {
                     VoiceSystemCallLifecycle.report(.protectedDataLost)
                 }
-                fail()
+                fail(routeChanged: name == AVAudioSession.routeChangeNotification)
             })
         }
     }
