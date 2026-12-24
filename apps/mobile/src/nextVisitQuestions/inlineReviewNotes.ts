@@ -1,8 +1,5 @@
 import type { InlineVisitReview } from './inlineVisitReview';
-import {
-  questionListNotes,
-  type QuestionListNotes,
-} from './storedQuestionNotes';
+import { questionListNotes, type QuestionListNotes } from './questionListNotes';
 import type { NextVisitEvidenceReference } from './types';
 
 /** The caveats and notices of the questions that the review holds. New

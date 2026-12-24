@@ -1,7 +1,7 @@
 import { createQuestionIdentity } from './questionIdentity';
 import { copyQuestions, isValidReview } from './questionReview';
 import { committedReviewNotes } from './inlineReviewNotes';
-import type { QuestionListNotes } from './storedQuestionNotes';
+import type { QuestionListNotes } from './questionListNotes';
 import type {
   EvidenceCaveat,
   NextVisitEvidenceReference,

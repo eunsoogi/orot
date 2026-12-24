@@ -2,7 +2,7 @@ import type { AiFeatureServices } from './featureServices';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
-import { questionListNotes } from '../../nextVisitQuestions/storedQuestionNotes';
+import { questionListNotes } from '../../nextVisitQuestions/questionListNotes';
 import type { NextVisitQuestion } from '../../nextVisitQuestions/types';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 

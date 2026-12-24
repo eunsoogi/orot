@@ -1,33 +1,13 @@
 import { documentCaveatText } from './documentCaveat';
-import type { EvidenceCaveat } from './types';
-
-/** The caveats and the app-written photo and meal lines of a list, as stored.
- * They belong to the whole list of a visit, not to one of its questions. */
-export interface QuestionListNotes {
-  readonly caveats: readonly EvidenceCaveat[];
-  readonly localNotices: readonly string[];
-}
+import {
+  questionListNotes,
+  type NotesSource,
+  type QuestionListNotes,
+} from './questionListNotes';
 
 export interface StoredQuestionNotes extends QuestionListNotes {
   /** The sentence about cited documents without a confirmed exam date. */
   readonly documentNotice?: string;
-}
-
-type NotesSource = {
-  readonly caveats: readonly EvidenceCaveat[];
-  readonly localNotices?: readonly string[];
-};
-
-/** Copies what a loaded or generated list holds, once each. */
-export function questionListNotes(
-  ...sources: readonly (NotesSource | undefined)[]
-): QuestionListNotes {
-  return {
-    caveats: [...new Set(sources.flatMap(source => source?.caveats ?? []))],
-    localNotices: [
-      ...new Set(sources.flatMap(source => source?.localNotices ?? [])),
-    ],
-  };
 }
 
 /** What every read-only view of a saved list shows below its questions.
