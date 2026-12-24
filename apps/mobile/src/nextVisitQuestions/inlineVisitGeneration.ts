@@ -1,4 +1,5 @@
 import { createInlineVisitReview } from './inlineVisitReview';
+import { questionListNotes } from './storedQuestionNotes';
 import type {
   GenerationOutcome,
   NextVisitEvidenceReference,
@@ -87,7 +88,7 @@ export async function generateInlineVisitReview<
   // Each generation owns a new message; existing reviews remain untouched.
   return {
     status: 'ready' as const,
-    review: fresh,
+    review: { ...fresh, savedNotes: questionListNotes(saved) },
     generation,
     restorationNotice: saved.restorationNotice,
     restorationWarning: saved.restorationWarning,
