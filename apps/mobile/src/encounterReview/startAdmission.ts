@@ -23,12 +23,22 @@ export function unresolvedModelResult(
   };
 }
 
+/** A long review that stopped before all pages were complete. Only a stop under
+ * the same live owner may name the request or its candidates. */
+export function stoppedLongReview(denied = false, stopped?: string | false) {
+  if (denied) return 'consent-denied' as const;
+  return stopped === 'request-failed' || stopped === 'invalid-candidates'
+    ? stopped
+    : ('unavailable' as const);
+}
+
 /** Bind the running review to the model selection that admitted it. Model
  * availability and selection invalidation never imply withdrawal of consent. */
 export function createEncounterStartAdmission(
   selected: ReadyModel,
   original: ExecutionConsentPort,
   requireLocalWitness: boolean,
+  startSelection?: (() => boolean) | null,
 ) {
   const witness = selected.onDeviceSelectionWitness;
   let selectionRetired = false;
@@ -47,6 +57,7 @@ export function createEncounterStartAdmission(
     return false;
   };
   let denied = false;
+  let withdrawn = false;
   const consent: ExecutionConsentPort = {
     isAuthorizationCurrent(request) {
       if (!selectionCurrent()) return false;
@@ -57,7 +68,10 @@ export function createEncounterStartAdmission(
     subscribeAuthorizationInvalidation(request, listener) {
       const stopConsent = original.subscribeAuthorizationInvalidation?.(
         request,
-        listener,
+        () => {
+          withdrawn = true;
+          listener();
+        },
       );
       const stopSelection = witness?.subscribe(() => {
         if (!selectionCurrent()) listener();
@@ -73,5 +87,12 @@ export function createEncounterStartAdmission(
       return result;
     },
   };
-  return { selectionCurrent, denied: () => denied, consent };
+  return {
+    selectionCurrent,
+    denied: () => denied,
+    /** The permission or credential ended under a request of this selection. */
+    withdrawn: () =>
+      withdrawn && selectionCurrent() && startSelection?.() !== false,
+    consent,
+  };
 }
