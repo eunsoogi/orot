@@ -1,5 +1,6 @@
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import { useMemo, type ReactNode } from 'react';
+import { DailyNoRecordsNotice } from './DailyNoRecordsNotice';
 import { ModalShortRailCloseEscape } from '../../layout/ModalShortRailCloseEscape';
 import {
   useMeasuredModalShortCloseContent,
@@ -197,12 +198,14 @@ export function OverviewDailyReportContent({
   savedSources,
   sourceTimeZone,
   sources,
+  refused = 0,
   onRegenerate,
 }: {
   readonly report: ConversationReport;
   readonly savedSources?: SavedDailySources['savedSources'];
   readonly sourceTimeZone?: string;
   readonly sources?: ReactNode;
+  readonly refused?: number;
   readonly onRegenerate?: () => void;
 }) {
   return (
@@ -214,6 +217,7 @@ export function OverviewDailyReportContent({
         showSourceMetadata={!sources}
       />
       {sources}
+      <DailyNoRecordsNotice refused={refused} />
       {onRegenerate ? (
         <ReportActionButton
           label={t('dailyReport.overview.regenerate')}

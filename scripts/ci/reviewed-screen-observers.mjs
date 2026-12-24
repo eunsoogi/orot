@@ -188,6 +188,8 @@ export const reviewedScreenObservers = {
   'src/routes/overview/dailyShellRegistration.ts': 'phase',
   'src/routes/overview/overviewDailyPublication.ts': 'scene',
   'src/routes/overview/readOverviewDailyReport.ts': 'pending',
+  // Resume only an interrupted record check; a settled answer is kept as shown.
+  'src/routes/overview/useOverviewDailyEligibility.ts': 'pending',
   // Admit only pending History and Recent Changes opens. Settled routes own their contents.
   'src/routes/overview/overviewAllHistoryPresence.ts': 'lock',
   'src/routes/overview/overviewRecentChangesRegistration.ts': 'lock phase',
