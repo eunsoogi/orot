@@ -34,7 +34,13 @@ export function syntheticReports(
 ) {
   const reports = {
     /** The production Daily Summary run on the synthetic record. */
-    async daily(runId = 'daily-1', expectedRunId?: string) {
+    async daily(
+      runId = 'daily-1',
+      expectedRunId?: string,
+      scope: Parameters<
+        ReturnType<typeof createDailyReportService>
+      >[0]['scope'] = {},
+    ) {
       const model = reportProvider();
       const generate = jest.spyOn(model, 'generate');
       const result = await createDailyReportService({
@@ -45,7 +51,7 @@ export function syntheticReports(
         consent: f.consent,
       })({
         timeZone: 'UTC',
-        scope: {},
+        scope,
         mode: expectedRunId
           ? { kind: 'revise', expectedRunId }
           : { kind: 'reuse_or_generate' },

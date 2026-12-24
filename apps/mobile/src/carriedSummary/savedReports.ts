@@ -3,10 +3,8 @@ import type { SqlDatabase } from '@orot/storage';
 import { dailyReportModelStatements } from '../aiFeatures/integration/dailyReportMealNutrition';
 import { parseConversationVisitQuestionReference } from '../ragConversation/conversationVisitQuestionReference';
 import { carriedRevision } from '../storage/carriedSummaryRevision';
-import {
-  readCarriedVisit,
-  type CarriedSummarySource,
-} from '../storage/carriedSummaryStore';
+import type { CarriedSummarySource } from '../storage/carriedSummaryStore';
+import { readCarriedVisit } from '../storage/carriedSummarySourceCheck';
 import type { CarriedTurn } from '../storage/carriedSummaryTurns';
 import { createDailyReportStorage } from '../storage/dailyReportStorage';
 import { carriedTurnReportKind } from './carriedTurnReportKind';

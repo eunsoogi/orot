@@ -1,11 +1,18 @@
 import type { SqlExecutor } from '@orot/storage';
+import {
+  builtOnReplacedDaily,
+  CARRIED_SUMMARY_SOURCES_TABLE,
+  replacedDailyVersion,
+  usedSourceCites,
+} from './carriedSummaryCitations';
+import { citedRecordDeletions, citedRecordEdits } from './citedSourceChanges';
+import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
 import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 /** The one summary that the next Conversation session starts from, and what it
  * was written from. It is working data: no screen lists it and no log holds it. */
 export const CARRIED_SUMMARY_TABLE = 'carried_summary';
-export const CARRIED_SUMMARY_SOURCES_TABLE = 'carried_summary_sources';
 
 const summary = CARRIED_SUMMARY_TABLE;
 const sources = CARRIED_SUMMARY_SOURCES_TABLE;
@@ -27,29 +34,12 @@ export const CARRIED_SUMMARY_BODY_BYTES = 16 * 1024;
  * A pending source is a report that still waits for its summary. It holds no
  * text and stays, because the next summary is written from what is left.
  */
+const emptyBody = `printf('%${CARRIED_SUMMARY_BODY_BYTES}s', '')`;
 export const eraseCarriedSummaryStatements = [
-  `UPDATE ${summary} SET body = printf('%${CARRIED_SUMMARY_BODY_BYTES}s', '')`,
+  `UPDATE ${summary} SET body = ${emptyBody}`,
   `DELETE FROM ${sources} WHERE pending = 0`,
 ] as const;
 const erase = `BEGIN ${eraseCarriedSummaryStatements.join('; ')}; END`;
-
-/** SQL condition: the Daily version `id` was replaced by a newer one, and its
- * day was not deleted. Making a day again does not close what was read before. */
-const replacedDailyVersion = (id: string) =>
-  `EXISTS (SELECT 1 FROM daily_report_revisions replaced
-    JOIN daily_report_heads head ON head.identity_key = replaced.identity_key
-    WHERE replaced.run_id = ${id} AND head.deleted = 0 AND head.active_run_id IS NOT replaced.run_id)`;
-
-/** SQL condition: the answer `id` was built, directly or through other answers,
- * on a Daily version that was made again. That alone closes it to new use, but
- * does not remove the summary. An edited record that the answer itself cites is
- * recorded as a withdrawn source as well. */
-export const builtOnReplacedDaily = (id: string) =>
-  `EXISTS (WITH RECURSIVE basis(kind, id) AS (SELECT 'generated_conversation', ${id}
-      UNION SELECT s.record_kind, s.record_id FROM conversation_artifact_sources s
-        JOIN basis ON basis.kind = 'generated_conversation' AND s.artifact_id = basis.id
-        WHERE s.record_kind IN ('generated_conversation', 'generated_summary'))
-    SELECT 1 FROM basis WHERE basis.kind = 'generated_summary' AND ${replacedDailyVersion('basis.id')})`;
 
 const used = (kinds: readonly string[], condition: string) =>
   `EXISTS (SELECT 1 FROM ${sources} c WHERE c.pending = 0
@@ -174,6 +164,18 @@ const triggers = (
   sql: `CREATE TRIGGER carried_summary_${name} AFTER ${event} ON ${table} WHEN ${when} ${erase}`,
 }));
 
+/** A version that was made again is already closed, so a later change of a
+ * record that only it cites closes nothing anew and no trigger above sees it.
+ * The summary can still hold the value from before, so it watches the records
+ * behind every version it was written from, replaced or not. */
+const citationTriggers = [...citedRecordDeletions, ...citedRecordEdits].map(
+  ({ name, event, when, cited }) =>
+    `CREATE TRIGGER carried_${name} AFTER ${event} WHEN ${usedSourceCites(cited)}${when ? ` AND (${when})` : ''} ${erase}`,
+);
+const eraseWhen = (condition: string) =>
+  `UPDATE ${summary} SET body = ${emptyBody} WHERE ${condition};
+    DELETE FROM ${sources} WHERE pending = 0 AND EXISTS (SELECT 1 FROM ${summary} WHERE body = ${emptyBody});`;
+
 const openSession = `EXISTS (SELECT 1 FROM conversation_artifact_sessions s
       JOIN conversation_artifact_generation g ON g.singleton = 1 AND g.generation = s.generation
       WHERE s.id = c.session_id AND s.hidden = 0
@@ -217,4 +219,12 @@ export async function setupCarriedSummary(tx: SqlExecutor) {
       PRIMARY KEY (kind, id, revision)) WITHOUT ROWID`);
   for (const { table, sql } of triggers)
     if (present.has(table)) await replaceTriggerDefinition(tx, sql);
+  // The guards of saved summaries install every table watched here.
+  if (!present.has('symptom_summary_runs')) return;
+  for (const sql of citationTriggers) await replaceTriggerDefinition(tx, sql);
+  await onReviewedMemoryDeletion(tx, 'carried_summary_memory_deleted', id =>
+    eraseWhen(
+      usedSourceCites(`record_kind = 'reviewed_memory' AND record_id = ${id}`),
+    ),
+  );
 }

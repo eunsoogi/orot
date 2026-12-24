@@ -1,14 +1,16 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   builtOnReplacedDaily,
-  CARRIED_SUMMARY_BODY_BYTES,
   CARRIED_SUMMARY_SOURCES_TABLE as sources,
+} from './carriedSummaryCitations';
+import {
+  CARRIED_SUMMARY_BODY_BYTES,
   CARRIED_SUMMARY_TABLE as summary,
   carriedSourcesOpen,
   eraseCarriedSummaryStatements,
   setupCarriedSummary,
 } from './carriedSummarySchema';
-import { carriedRevision } from './carriedSummaryRevision';
+import { carriedSourceUnchanged } from './carriedSummarySourceCheck';
 import type { CarriedTurnPosition } from './carriedSummaryTurns';
 import { createConversationArtifactStorage } from './conversationArtifactStorage';
 import { utf8Length } from './conversationPromptTurns';
@@ -144,41 +146,6 @@ export async function readCarriedSummary(
   return result;
 }
 
-/** Rows whose text can change without a permanent mark are compared again. */
-async function unchanged(tx: SqlExecutor, source: CarriedSummarySource) {
-  if (source.kind === 'recap') {
-    const { rows } = await tx.execute(
-      'SELECT payload_json FROM recap_results WHERE recording_id = ?',
-      [source.id],
-    );
-    return (
-      carriedRevision.recap(String(rows[0]?.payload_json)) === source.revision
-    );
-  }
-  if (source.kind === 'visit')
-    return (
-      (await readCarriedVisit(tx, source.id))?.revision === source.revision
-    );
-  return true;
-}
-
-/** Title and time of one visit. Nothing else of the visit is read. */
-export async function readCarriedVisit(sql: SqlExecutor, id: string) {
-  const row = (
-    await sql.execute(
-      `SELECT effective_at, json_extract(payload_json, '$.calendarEventSnapshot.title') AS title FROM appointments WHERE id = ?`,
-      [id],
-    )
-  ).rows[0];
-  if (typeof row?.effective_at !== 'string') return;
-  const title = typeof row.title === 'string' ? row.title : undefined;
-  return {
-    title,
-    at: row.effective_at,
-    revision: carriedRevision.visit(title, row.effective_at),
-  };
-}
-
 const changed = new Error('A source of the carried summary changed.');
 
 /** Replace the summary in one transaction. Every source, old and new, is
@@ -214,7 +181,7 @@ export async function publishCarriedSummary(
           [source.kind, source.id, source.revision],
         );
       for (const source of input.sources) {
-        if (!(await unchanged(tx, source))) throw changed;
+        if (!(await carriedSourceUnchanged(tx, source))) throw changed;
         await tx.execute(
           `INSERT OR REPLACE INTO ${sources} (kind, id, revision, session_id, pending, noted_at) VALUES (?, ?, ?, ?, 0, ?)`,
           [
