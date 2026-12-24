@@ -16,7 +16,7 @@ const segments = [
   })),
 ];
 
-test('Disease Possibility carries a query-matched stored transcript into the next model request', async () => {
+test('Conversation carries a query-matched stored transcript into the next model request', async () => {
   await withCanonicalTranscriptEvidence(
     segments,
     async ({ createAiFeatureServices }) => {
@@ -44,7 +44,7 @@ test.each([
   ['2026-10-05T00:00:00.000Z', '2026-10-09T00:00:00.000Z', false],
   ['2026-10-09T00:00:00.000Z', '2026-10-05T00:00:00.000Z', true],
 ] as const)(
-  'Disease Possibility revalidates ordered audio ranges %s, %s (stale: %s)',
+  'Conversation revalidates ordered audio ranges %s, %s (stale: %s)',
   async (first, second, stale) => {
     const a = 'Synthetic first transcript';
     const b = 'Synthetic second transcript';
@@ -78,8 +78,8 @@ test.each([
               expect.any(AbortSignal),
             );
             expect(outcome).toMatchObject({
-              status: 'workflow',
-              result: { status: 'stale_evidence' },
+              status: 'failure',
+              kind: 'stale_evidence',
             });
             expect(requests).toHaveLength(transcriptReadAt + 1);
             return;

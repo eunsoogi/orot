@@ -26,7 +26,7 @@ jest.mock('../../../storage/secureDatabase', () =>
   ),
 );
 
-test('Disease invokes the shared document reader and validates a real imported SQLite citation', async () => {
+test('Conversation invokes the shared document reader and validates a real imported SQLite citation', async () => {
   const f = createHealthEvidenceTestDatabase();
   const document = syntheticCheckupDocument();
   mockDatabase = f.database;
@@ -58,16 +58,8 @@ test('Disease invokes the shared document reader and validates a real imported S
       JSON.stringify({
         type: 'result',
         value: {
-          hypotheses: [
-            {
-              title: '검사 결과 검토',
-              summary: '공복혈당 101 mg/dL이 기록되어 있어요.',
-              uncertainty: '이 검사값만으로 현재 경과를 알 수 없어요.',
-              supportingEvidence: ['e1'],
-              contraryEvidence: [],
-              missingData: [],
-            },
-          ],
+          answerKind: 'grounded',
+          answer: '공복혈당 101 mg/dL이 기록되어 있어요.',
         },
         citations: ['e1'],
       }),
@@ -88,12 +80,15 @@ test('Disease invokes the shared document reader and validates a real imported S
       externalQueryConsent: { authorize: async () => 'denied' },
       createOperationRunId: () => 'synthetic-imported-document',
     });
-    const result = await features.generateDiseaseHypotheses(signal);
-    if (result.status !== 'workflow' || result.result.status !== 'result')
-      throw new Error(JSON.stringify(result));
-    expect(result.result.value.hypotheses[0]?.summary).toContain('101 mg/dL');
-    expect(result.result.citations).toHaveLength(1);
-    const citation = result.result.citations[0]!;
+    const result = await features.sendRagMessage(
+      '검사 결과를 알려 주세요',
+      [],
+      signal,
+    );
+    if (result.status !== 'answer') throw new Error(JSON.stringify(result));
+    expect(result.answer).toContain('101 mg/dL');
+    expect(result.citations).toHaveLength(1);
+    const citation = result.citations[0]!;
     expect(features.resolveSource(citation)).toMatchObject({
       sourceId: document.id,
       sourceKind: 'personal_record',
