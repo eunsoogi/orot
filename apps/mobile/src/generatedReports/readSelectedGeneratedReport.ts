@@ -1,3 +1,4 @@
+import { storedQuestionNotes } from '../nextVisitQuestions/storedQuestionNotes';
 import {
   catalogRowOwner,
   isRenewedRecordsRead,
@@ -174,6 +175,7 @@ export async function readSelected(
           ...(sourceLinks.length > 0 && { sourceLinks }),
         };
       }),
+      visitQuestionNotes: storedQuestionNotes(saved),
       warning: saved.restorationNotice,
       savedReportCreatedAt: saved.savedQuestionGroupCreatedAt,
     };
