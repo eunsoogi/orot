@@ -248,3 +248,5 @@ extension AppointmentConsentUITests {
         expanded.element.tap()
     }
 }
+
+// Hosted run for #4578: this line changed after the cache was stored.

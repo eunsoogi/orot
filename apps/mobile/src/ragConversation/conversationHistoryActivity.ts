@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
-import {
-  usePreviousConversationDisplay,
-  type PreviousDisplayOwner,
-} from './usePreviousConversationDisplay';
+import { type JoinedHistoryItem } from './joinedHistoryDisplay';
+import { joinedHistoryTranscript } from './joinedHistoryTranscript';
 import { useConversationHistoryUserTurnFollow } from './conversationHistoryUserTurn';
 import {
   savedHistoryTranscript,
@@ -97,7 +95,8 @@ export function conversationHistoryActivity(
 /** Follow-to-bottom observes live turns only. Old prose joins at render time. */
 export function useConversationHistoryPresentation(input: {
   saved?: readonly SavedHistoryDisplayItem[];
-  previousDisplayOwner?: PreviousDisplayOwner;
+  /** Stored order of the same loaded pages, with earlier conversations. */
+  joined?: readonly JoinedHistoryItem[];
   steeringInstructions?: DisplayMessage['steeringInstructions'];
   messages: readonly DisplayMessage[];
   pendingMessage: ConversationSession['pendingMessage'];
@@ -109,20 +108,19 @@ export function useConversationHistoryPresentation(input: {
   expectedOffset: Parameters<typeof useConversationHistoryUserTurnFollow>[3];
 }) {
   const { saved, messages } = input;
-  const previous = usePreviousConversationDisplay(
-    input.sessionId,
-    input.previousDisplayOwner,
-    saved !== undefined,
-  );
+  // A withheld saved history withholds the earlier conversations with it.
+  const joined = saved && input.joined;
   const directPhoto = useDirectPhotoPresentation();
   const transcript = useMemo(
     () =>
       presentDirectPhotos(
-        [...previous, ...savedHistoryTranscript(saved ?? [], messages)],
+        joined
+          ? joinedHistoryTranscript(joined, messages)
+          : savedHistoryTranscript(saved ?? [], messages),
         directPhoto,
         input.sessionId,
       ),
-    [previous, saved, messages, directPhoto, input.sessionId],
+    [joined, saved, messages, directPhoto, input.sessionId],
   );
   useConversationHistoryUserTurnFollow(
     input.sessionId ?? null,

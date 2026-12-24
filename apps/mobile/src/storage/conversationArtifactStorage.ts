@@ -1,8 +1,6 @@
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
-import {
-  createConversationDisplayPredecessorReader,
-  createConversationDisplayPredecessorWatch,
-} from './conversationDisplayPredecessor';
+import { createConversationDisplayPredecessorReader } from './conversationDisplayPredecessor';
+import { createStoredConversationWatch } from './watchStoredConversations';
 import { createSavedConversationPossibilityReference } from './savedConversationPossibilityReference';
 import { createConversationPossibilityOriginalReader } from './readConversationPossibilityOriginal';
 import { createArchivedPairedDetailsOwner } from './archivedPairedDetailsOwner';
@@ -137,12 +135,10 @@ export function createConversationArtifactStorage(
     ),
     continuousSession: continuousConversationStorage(database, ensure),
     readConversationDisplayPredecessor,
-    watchConversationDisplayPredecessor:
-      createConversationDisplayPredecessorWatch(
-        database,
-        readConversationDisplayPredecessor,
-        isCurrentDatabase,
-      ),
+    watchStoredConversations: createStoredConversationWatch(
+      database,
+      isCurrentDatabase,
+    ),
     validateWarmLease: createConversationWarmLeaseReader(database, ensure),
     readSteeringHistory: conversationSteeringHistory(database, ensure),
     openWorkflowContinuation: conversationWorkflowContinuationOpener(database),

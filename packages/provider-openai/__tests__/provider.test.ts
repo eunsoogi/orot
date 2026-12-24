@@ -67,7 +67,6 @@ describe('ChatGPT plan model adapter', () => {
       streaming: true,
       structuredOutput: false,
       orderedStructuredStream: true,
-      lookupAnswerWatchdog: { firstProgressMs: 120_000, progressGapMs: 30_000 },
       toolCalling: true,
       orderedConversationPrefix: true,
       toolChoiceNone: true,

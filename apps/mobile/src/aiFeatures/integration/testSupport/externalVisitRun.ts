@@ -10,9 +10,11 @@ import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { reportObservation } from './dailyReportFailureStageFixtures';
 import {
-  createExternalProvider,
-  type ExternalProvider,
-} from './externalProviderAdapters';
+  createReportModel,
+  isAppleRoute,
+  type ReportRoute,
+} from './reportRoutes';
+import { stopControl, type SilentPoint } from './silentReply';
 
 const { mkdtempSync, rmSync } = require('node:fs');
 const { join } = require('node:path');
@@ -48,18 +50,28 @@ export function returnedEvidence(body: string) {
 }
 
 /** Reads one health period, then saves and reopens the question it supports. */
-export async function runExternalVisit(vendor: ExternalProvider, size: Size) {
+export async function runExternalVisit(
+  route: ReportRoute,
+  size: Size,
+  silent?: SilentPoint,
+) {
   const read: ToolCall = {
     id: 'visit-read',
     name: appDataReads.health,
     arguments: {
-      window: periodWindow,
+      // Apple models get the same period under a tagged argument.
+      ...(isAppleRoute(route)
+        ? { period: { mode: 'explicit', window: periodWindow } }
+        : { window: periodWindow }),
       topics: ['measurements'],
       detail: 'weekly',
     },
   };
-  const model = await createExternalProvider(vendor, (body, index) => {
+  const answer = (body: string, index: number) => {
     if (!index) return read;
+    // A model with little context first confirms that it has read enough.
+    const ready = 'ready_to_finalize';
+    if (body.includes(ready)) return JSON.stringify({ decision: ready });
     const id = returnedEvidence(body);
     return JSON.stringify({
       type: 'result',
@@ -77,7 +89,8 @@ export async function runExternalVisit(vendor: ExternalProvider, size: Size) {
       },
       citations: [id],
     });
-  });
+  };
+  const model = await createReportModel(route, answer, silent);
   const directory = mkdtempSync(join(tmpdir(), 'orot-external-visit-'));
   const path = join(directory, 'records.sqlite');
   try {
@@ -85,16 +98,22 @@ export async function runExternalVisit(vendor: ExternalProvider, size: Size) {
     const confirmConsent = jest.fn(async () => true);
     try {
       await seedHeartRates(f.records, '2026-10-02T00:00:00Z', size);
-      const { selection, option } = selectedOption(model.provider);
+      const { selection, option } = selectedOption(
+        model.provider,
+        model.remote ? 'selected-context-remote' : 'on-device',
+      );
       const result = await runVisitQuestionWorkflow({
         prepared: f.prepared,
         selection: { ...selection, modelId: model.modelId },
         providerOptions: [{ ...option, modelId: model.modelId }],
         recipient: 'Synthetic account',
         confirmConsent,
+        signal: stopControl().signal,
       });
       if (result.status !== 'ready') throw new Error(JSON.stringify(result));
-      expect(confirmConsent).toHaveBeenCalledTimes(model.bodies.length);
+      expect(confirmConsent).toHaveBeenCalledTimes(
+        model.approvals(model.bodies.length),
+      );
       await f.save({ questions: result.questions });
     } finally {
       f.close();

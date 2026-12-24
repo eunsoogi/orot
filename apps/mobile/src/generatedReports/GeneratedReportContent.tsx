@@ -24,6 +24,7 @@ import { SavedPossibilityNarrative } from '../ragConversation/SavedPossibilityNa
 import { savedPossibilityNarrativeParts } from '../ragConversation/savedPossibilityNarrativeParts';
 import type { SavedArchivedCitation } from '../ragConversation/savedArchivedCitations';
 import { GeneratedVisitQuestions } from './GeneratedVisitQuestions';
+import { SavedVisitQuestionNotes } from './SavedVisitQuestionNotes';
 
 const doNotOpenLiveSource = () => {};
 
@@ -167,6 +168,12 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
+      {detail.visitQuestionNotes ? (
+        <SavedVisitQuestionNotes
+          notes={detail.visitQuestionNotes}
+          testIDPrefix="generated-report"
+        />
+      ) : null}
       {showPossibilityDocumentNotice && detail.conversationPossibility
         ? detail.documentPartialPageNotices?.map((line, index) => (
             <AppText

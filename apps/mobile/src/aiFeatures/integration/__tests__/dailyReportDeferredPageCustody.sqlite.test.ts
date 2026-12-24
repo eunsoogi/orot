@@ -183,7 +183,7 @@ test.each(custodyCases)(
           : ['task_response'],
       );
       expect(generate).toHaveBeenCalledTimes(stageNames.length);
-      // Every native send is the watched stream with the same Daily owner.
+      // Every native send is the private stream with the same Daily owner.
       expect(stream).toHaveBeenCalledTimes(generate.mock.calls.length);
       expect(authorize).not.toHaveBeenCalled();
       connection.reopen();

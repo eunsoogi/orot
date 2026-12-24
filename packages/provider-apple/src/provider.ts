@@ -116,14 +116,11 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     let finishTools: ReturnType<AppleToolLifetime['begin']> | undefined;
     try {
       finishTools = this.toolLifetime.begin(request, options.signal);
-      const limited = this.capabilities.lookupAnswerWatchdog;
-      const watch = options.watchLookupAnswer && limited;
-      // A watched report keeps its session and its snapshots: only the stop is added.
-      const stoppable = watch || (options.callSignal && limited);
-      // Only the local model starts a fresh session for a watched reply.
-      const fresh = watch && this.capabilities.processing === 'on-device';
+      const { lookupAnswer } = options;
+      // Only the local model starts a fresh session for the answer after a lookup.
+      const fresh = lookupAnswer && this.capabilities.processing === 'on-device';
       const args: [number?, 'fresh'?, (() => void)?] =
-        this.capabilities.orderedStructuredStream || watch
+        this.capabilities.orderedStructuredStream || lookupAnswer
           ? [options.analysisContextWindow, fresh ? 'fresh' : undefined, cancel]
           : analysisArguments(options);
       const started = await runAppleNativeHandoff(options, () => {
@@ -134,8 +131,8 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         yield refusedAppleHandoff();
         return;
       }
-      const packets = stoppable
-        ? lookupAnswerStream(started.value, cancel, options, !watch)
+      const packets = lookupAnswer
+        ? lookupAnswerStream(started.value, options.signal)
         : started.value;
       for await (const packet of packets) {
         if (options.signal?.aborted) throw abortError();
@@ -157,7 +154,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         }
         if (result.response) {
           if (options.signal?.aborted) throw abortError();
-          if (!watch && result.response.text !== text) {
+          if (!lookupAnswer && result.response.text !== text) {
             const update = textUpdate(text, result.response.text);
             if (update) yield providerSuccess(update);
           }

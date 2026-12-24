@@ -20,6 +20,8 @@ export const StoredPhotoRouteContext = createContext<
 export function useStoredConversationPhoto(message: DisplayMessage) {
   const owner = useContext(StoredPhotoRouteContext);
   const reply = storedPhotoReplyForMessage(message);
+  // A photo stays with the conversation that stores its message.
+  const earlier = message.earlierConversation;
   const unconfirmed = message.directPhotoStorageUnconfirmed === true;
   const [photo, setPhoto] = useState<{
     owner: StoredPhotoRoute;
@@ -37,7 +39,7 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
         const current = () => !signal.aborted && owns();
         if (!current()) return;
         const images = await readStoredConversationPhoto(
-          owner.lease,
+          earlier ?? owner.lease,
           reply,
           current,
         );
@@ -67,7 +69,7 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
       stopRead();
       stop.forEach(remove => remove());
     };
-  }, [owner, reply, unconfirmed]);
+  }, [earlier, owner, reply, unconfirmed]);
   return photo?.owner === owner && photo?.reply === reply && photo?.current()
     ? photo?.images
     : undefined;

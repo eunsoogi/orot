@@ -223,8 +223,8 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/conversation-file-picker"
 
 # Shipping Claude and Gemini native stream transport against a loopback server with
-# synthetic bytes: a reply guarded by the lookup-answer watchdog is not cut by the transport
-# idle or total limit, and its transport timeout is reported as a stall.
+# synthetic bytes: silence and a long total time never end a reply, and a lost
+# connection still does.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/HttpEventStream.swift" \
   "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \

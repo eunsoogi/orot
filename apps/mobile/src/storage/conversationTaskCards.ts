@@ -193,6 +193,8 @@ export function createConversationTaskCardStorage(
       sessionId: string,
       version: number,
       selectedIds?: readonly string[],
+      /** Leave out a stored card that cannot be decoded instead of failing. */
+      skipUnreadable = false,
     ) {
       const selected = conversationSelectedIds('id', selectedIds);
       await ensure();
@@ -216,7 +218,14 @@ export function createConversationTaskCardStorage(
             ...selected.parameters,
           ],
         );
-        cards = result.rows.map(decodeRetainedConversationTaskRow);
+        cards = result.rows.flatMap(row => {
+          try {
+            return [decodeRetainedConversationTaskRow(row)];
+          } catch (error) {
+            if (skipUnreadable) return [];
+            throw error;
+          }
+        });
       });
       return cards;
     },
