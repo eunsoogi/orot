@@ -2,7 +2,7 @@ import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentit
 import { dailyReminderPromptRendezvous } from './dailyReminderPromptRendezvous';
 import {
   createDailyReminderConversationOwner,
-  EARLIER_REMINDER_CARD,
+  STORED_REMINDER_CARD,
 } from './dailyReminderConversationOwner';
 import { replyFocus } from '../replyNotifications/replyFocus';
 import {
@@ -72,7 +72,7 @@ export function createDailyReminderConversation(input: {
     let owner: number;
     try {
       const resolved = await resolveOwner(entry);
-      if (resolved === EARLIER_REMINDER_CARD) {
+      if (resolved === STORED_REMINDER_CARD) {
         retryHistory.release(entry.entryKey);
         // Reading only: the card, its result and the active conversation stay.
         if (

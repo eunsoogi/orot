@@ -55,6 +55,9 @@ export function conversationHistoryRecoveryProps(
             }),
         };
       }),
+    footerCardIds: session.taskCards
+      ?.filter(card => card.task.kind === 'daily_report')
+      .map(card => card.id),
     // Blocking/quarantine and send/save activity are not history restoration.
     restoringHistory: Boolean(
       active &&

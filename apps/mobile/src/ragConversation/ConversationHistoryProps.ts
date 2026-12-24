@@ -38,6 +38,8 @@ export interface ConversationHistoryProps {
   readonly header?: ReactNode;
   readonly beforeMessages?: ReactNode;
   readonly footer?: ReactNode;
+  /** The stored cards that the footer draws. */
+  readonly footerCardIds?: readonly string[];
   readonly entryChoices?: ReactNode;
   readonly entryChoicesMayEnd?: boolean;
   readonly compact?: boolean;

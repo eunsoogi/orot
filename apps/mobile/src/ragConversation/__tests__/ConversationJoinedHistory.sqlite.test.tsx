@@ -69,7 +69,8 @@ async function withThree(
 }
 
 /** The text of the transcript from the top, with `|` where a session starts. */
-function transcript() {
+/** Session starts as `|`, and with `choices` their own divider as `=`. */
+function transcript(choices = false) {
   const container = screen.getByTestId('conversation-message-container');
   const found: string[] = [];
   const walk = (node: unknown) => {
@@ -84,6 +85,8 @@ function transcript() {
     } | null;
     if (element?.props?.testID === 'conversation-session-start')
       found.push('|');
+    if (choices && element?.props?.testID === 'conversation-choices-divider')
+      found.push('=');
     element?.children?.forEach(walk);
   };
   walk(container);
@@ -181,7 +184,8 @@ test('a change of model keeps every entry and puts one divider above the new tur
     );
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     await screen.findByText('Answer 3-0');
-    expect(transcript()).toMatch(/1-5 \| 2-0 .* 2-5 \| 3-0$/u);
+    // The divider of the choices marks the new start, without a second one.
+    expect(transcript(true)).toMatch(/1-5 \| 2-0 .* 2-5 = 3-0$/u);
     expect(await ownerOf(database, 'conversation_requests')).toBe(current);
   });
 });

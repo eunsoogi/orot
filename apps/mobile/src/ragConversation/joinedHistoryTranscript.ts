@@ -15,6 +15,9 @@ const markMessage = (
 
 /** The loader numbers its rows from -1 down and never reaches this id. */
 const LIVE_START_ID = Number.MIN_SAFE_INTEGER;
+/** The divider directly above the first live turn of a new conversation. */
+export const startsLiveTurns = (message: DisplayMessage) =>
+  message.id === LIVE_START_ID;
 
 /** The live turns are the first ones of their conversation: every stored entry
  * above them belongs to an earlier one. */

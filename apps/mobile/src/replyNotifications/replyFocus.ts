@@ -13,6 +13,9 @@ export type ReplyFocusHandle = {
   readonly generation: number;
   readonly messageId: string;
   canReveal(): boolean;
+  /** False while the shown conversation can still be replaced. Older pages load
+   * meanwhile, but the target is not used up. */
+  settled?(): boolean;
   complete(): boolean;
 };
 let target: Target | null = null;
@@ -42,6 +45,7 @@ export const replyFocus = {
 export function useReplyFocusForSession(
   sessionId: number,
   isEntryCurrent?: () => boolean,
+  settled?: () => boolean,
 ): ReplyFocusHandle | undefined {
   const current = useSyncExternalStore(replyFocus.subscribe, replyFocus.get);
   const live = useRef({ sessionId, isEntryCurrent });
@@ -56,6 +60,7 @@ export function useReplyFocusForSession(
         generation: current.generation,
         messageId: current.messageId,
         canReveal,
+        settled,
         complete: () => {
           if (!canReveal()) return false;
           replyFocus.clear(current);

@@ -164,8 +164,10 @@ export function createReplyOpen(input: {
       if (!currentOwner() || !input.canEnter()) return 'deferred';
       input.sessions.select(sessionId);
       if (!currentOwner() || !input.canEnter()) return 'deferred';
+      // No session is named: entering the screen can start a new conversation
+      // for a changed model, and its joined history reaches the reply as well.
       if (identity.purpose !== 'interruption' || !message)
-        replyFocus.set({ sessionId, messageId: identity.messageId });
+        replyFocus.set({ messageId: identity.messageId });
       if (!currentOwner() || !input.canEnter()) return 'deferred';
       input.onReplyOpened?.();
       return 'opened';
