@@ -105,19 +105,19 @@ export function joinedScreen(
       />
     );
   }
-  const probe = reports ? (
-    <ConversationSourcePresentationScopes
-      services={reports}
-      onOpenSource={jest.fn()}
-    >
-      <Probe />
-    </ConversationSourcePresentationScopes>
-  ) : (
-    <Probe />
-  );
+  // Every call makes new elements, so that a rerender reaches the screen.
   const screen = () => (
     <ConversationSessionsProvider options={options}>
-      {probe}
+      {reports ? (
+        <ConversationSourcePresentationScopes
+          services={reports}
+          onOpenSource={jest.fn()}
+        >
+          <Probe />
+        </ConversationSourcePresentationScopes>
+      ) : (
+        <Probe />
+      )}
     </ConversationSessionsProvider>
   );
   return {
