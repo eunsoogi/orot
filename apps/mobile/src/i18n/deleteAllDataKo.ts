@@ -7,7 +7,7 @@ export const deleteAllDataKo = {
   'deleteAllData.keptTitle': '남는 것',
   'deleteAllData.kept': '설정, 동의, AI 서비스 로그인',
   'deleteAllData.backupNote':
-    'iCloud 백업은 지워지지 않아요. 백업을 복원하면 지운 기록이 돌아와요.',
+    'iCloud 백업의 기록도 다음 백업부터 차례로 지워져요.',
   'deleteAllData.importNote':
     '건강 앱과 캘린더 가져오기는 꺼져요. 다시 켜면 처음부터 가져와요.',
   'deleteAllData.action': '모두 지우기',
