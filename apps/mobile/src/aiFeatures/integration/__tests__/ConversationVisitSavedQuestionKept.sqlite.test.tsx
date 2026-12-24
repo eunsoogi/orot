@@ -114,6 +114,24 @@ test('does not compare the values of an edited saved question with the records',
   );
 });
 
+test('saves only a new priority of a saved question whose records changed', async () => {
+  await conversation(
+    async f => {
+      await f.save();
+      await addNight(f);
+    },
+    async ({ f, before, alert }) => {
+      await press('next-visit-question-details-0');
+      await press('next-visit-question-priority-0');
+      await pressSave();
+      savedWithoutQuestion(alert);
+      expect(await savedRows(f)).toContainEqual(
+        editedRow(before[0]!, { priority: 'important' }),
+      );
+    },
+  );
+});
+
 test('refuses an edited saved question that is not a question', async () => {
   await conversation(
     f => f.save(),
