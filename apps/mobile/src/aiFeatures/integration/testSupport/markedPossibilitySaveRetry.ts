@@ -33,7 +33,8 @@ export async function failFirstMarkedPossibilitySave(feature: Feature) {
     if (!before?.toolMessageId)
       throw new Error('The failed reply did not settle.');
     expect(before.retainedTurnId).toBeUndefined();
-    expect(before.possibilityConversationOnly).toBeUndefined();
+    // The form is known before the save, so a retry never draws it again.
+    expect(before.possibilityConversationOnly).toBe(true);
     expect(await feature.storage().listCompletionIdentities()).toHaveLength(1);
     await db.execute('DROP TRIGGER temp.fail_marked_possibility_save');
     // A cancelled exact report retry or another session cannot consume this reply.
