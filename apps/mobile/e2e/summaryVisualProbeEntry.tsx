@@ -6,23 +6,15 @@ import { name as appName } from '../app.json';
 import { AppButton } from '../src/layout/AppButton';
 import { AppText } from '../src/layout/AppText';
 import { SelectedModelControl } from '../src/layout/SelectedModelControl';
-import { DiseaseHypothesesScreen } from '../src/diseaseHypotheses/DiseaseHypothesesScreen';
-import { SummaryHistoryScreen } from '../src/diseaseHypotheses/SummaryHistoryScreen';
+import { ConversationSummaryHistory } from '../src/diseaseHypotheses/ConversationSummaryHistory';
 import { EvidenceSourceDetailScreen } from '../src/aiFeatures/integration/EvidenceSourceDetailScreen';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import type {
-  DiseaseHypothesisAnalysis,
-  DiseaseHypothesisRunOutcome,
-} from '../src/diseaseHypotheses/types';
 import type { SymptomSummaryHistory } from '../src/diseaseHypotheses/savedSummaries';
 import { ExternalMedicalEvidenceScreen } from '../src/externalMedicalEvidence/ExternalMedicalEvidenceScreen';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { LiteratureSettingsProbe } from './LiteratureSettingsProbe';
 import { createNavigationController } from '../src/navigation/navigationController';
-import {
-  openSyntheticSummaryFixture,
-  retainedDiseaseVisualResult,
-} from './summaryVisualFixtures';
+import { openSyntheticSummaryFixture } from './summaryVisualFixtures';
 import {
   useLiteratureSearchObservation,
   syntheticPublication,
@@ -30,13 +22,7 @@ import {
 
 type Services = Awaited<ReturnType<typeof openSyntheticSummaryFixture>>;
 type Route =
-  | 'picker'
-  | 'summary'
-  | 'history'
-  | 'literature'
-  | 'article'
-  | 'evidence'
-  | 'settings';
+  'picker' | 'history' | 'literature' | 'article' | 'evidence' | 'settings';
 const leaveState = {
   readState: () => ({
     hasUnsavedChanges: false,
@@ -47,13 +33,6 @@ const leaveState = {
   }),
 };
 const styles = StyleSheet.create({ picker: { padding: 24, gap: 12 } });
-const launchSettings =
-  NativeModules.SettingsManager?.settings ??
-  NativeModules.SettingsManager?.getConstants?.().settings ??
-  {};
-const retainedDiseaseEnabled =
-  launchSettings.OROT_DUO_RETAINED_ANALYSIS === 'synthetic';
-
 /** Explicit Simulator-only entry: durable summary storage is real; all result and search content is synthetic. */
 function SummaryVisualProbe() {
   const [services, setServices] = useState<Services>();
@@ -76,12 +55,14 @@ function SummaryVisualProbe() {
       active = false;
     };
   }, []);
-  if (!services)
+  // UI tests stop at this label, because the picker never appears after it.
+  if (failed)
     return (
-      <AppText>
-        {failed ? '합성 저장소를 열지 못했어요.' : '합성 저장소 준비 중'}
+      <AppText testID="summary-visual-fixture-state">
+        Synthetic summary setup failed
       </AppText>
     );
+  if (!services) return <AppText>합성 저장소 준비 중</AppText>;
   return <Routes services={services} />;
 }
 
@@ -89,7 +70,7 @@ function Routes({ services }: { services: Services }) {
   const [controller] = useState(() =>
     createNavigationController<Route>('picker'),
   );
-  const [restored, setRestored] = useState<DiseaseHypothesisAnalysis>();
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'failed'>();
   const [reference, setReference] = useState<EvidenceReference>();
   const { count: searchCount, service: literatureService } =
     useLiteratureSearchObservation();
@@ -105,22 +86,6 @@ function Routes({ services }: { services: Services }) {
       },
       read: id => services.history.read(id),
     }),
-    [services],
-  );
-  const summarize = useMemo(
-    () => async (): Promise<DiseaseHypothesisRunOutcome> => {
-      const value = await services.save();
-      return {
-        status: 'workflow',
-        result: {
-          status: 'result',
-          value,
-          citations: value.hypotheses.flatMap(item => item.supportingEvidence),
-          coverage: [],
-          checkpoint: {} as never,
-        },
-      };
-    },
     [services],
   );
   return (
@@ -142,20 +107,37 @@ function Routes({ services }: { services: Services }) {
           return (
             <View style={styles.picker} testID="summary-visual-picker">
               <AppButton
-                title="합성 요약 화면"
-                testID="summary-visual-open"
+                title="합성 요약 저장"
+                testID="summary-visual-save"
                 onPress={() => {
-                  setRestored(undefined);
-                  navigation.push('summary');
+                  setSaveStatus(undefined);
+                  services.save().then(
+                    () => setSaveStatus('saved'),
+                    () => setSaveStatus('failed'),
+                  );
                 }}
+              />
+              {saveStatus === 'saved' ? (
+                <AppText testID="summary-visual-save-saved">
+                  합성 요약을 저장했어요.
+                </AppText>
+              ) : null}
+              {saveStatus === 'failed' ? (
+                <AppText testID="summary-visual-fixture-state">
+                  Synthetic summary save failed
+                </AppText>
+              ) : null}
+              <AppButton
+                title="저장된 합성 요약"
+                testID="summary-visual-open"
+                onPress={() => navigation.push('history')}
               />
               <AppButton
                 title="합성 요약 조회 오류"
                 testID="summary-visual-read-failure"
                 onPress={() => {
                   failNextList.current = true;
-                  setRestored(undefined);
-                  navigation.push('summary');
+                  navigation.push('history');
                 }}
               />
               <AppButton
@@ -172,16 +154,6 @@ function Routes({ services }: { services: Services }) {
           );
         if (navigation.route.name === 'settings')
           return <LiteratureSettingsProbe onBack={onBack} />;
-        if (navigation.route.name === 'history')
-          return (
-            <SummaryHistoryScreen
-              history={history}
-              onRestore={value => {
-                setRestored(value);
-                onBack();
-              }}
-            />
-          );
         if (navigation.route.name === 'literature')
           return (
             <ExternalMedicalEvidenceScreen
@@ -209,24 +181,9 @@ function Routes({ services }: { services: Services }) {
             </View>
           );
         return (
-          <DiseaseHypothesesScreen
+          <ConversationSummaryHistory
             navigationRouteKey={navigation.route.key}
-            onBack={onBack}
-            providerSelection={
-              <SelectedModelControl name="합성 요약 모델" local />
-            }
-            summaryHistory={history}
-            restoredSummary={restored}
-            onOpenHistory={() => navigation.push('history')}
-            onGenerate={async () =>
-              retainedDiseaseEnabled
-                ? retainedDiseaseVisualResult()
-                : {
-                    status: 'incomplete_inventory',
-                    reason: 'unavailable',
-                  }
-            }
-            onSummarize={summarize}
+            history={history}
             onOpenSource={value => {
               setReference(value);
               navigation.push('evidence');

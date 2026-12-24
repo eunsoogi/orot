@@ -33,6 +33,7 @@ export interface AppleCancellationSignal {
 export type AppleNativeHandoffFence = NativeRequestHandoffFence;
 
 export interface AppleGenerationOptions {
+  readonly onTransportDispatch?: () => void;
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
   readonly signal?: AppleCancellationSignal;
   readonly analysisContextWindow?: number;

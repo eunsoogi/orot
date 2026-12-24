@@ -62,3 +62,19 @@ it('isolates simultaneous streams and closes both listeners on completion', asyn
   expect(native.cancel.mock.calls).toEqual([[firstId], [secondId]]);
   expect(native.removeListeners).toHaveBeenCalledTimes(2);
 });
+
+it('reports the handoff once, after the native request starts', async () => {
+  const native = observeBridge();
+  const onTransportDispatch = jest.fn(() => {
+    expect(native.start).toHaveBeenCalledTimes(1);
+  });
+  const iterator = nativeApiHttpStreamTransport(outbound, undefined, {
+    onTransportDispatch,
+  })[Symbol.asyncIterator]();
+  const pending = iterator.next();
+  const id = native.start.mock.calls[0]![0] as string;
+  expect(onTransportDispatch).toHaveBeenCalledTimes(1);
+  deliverPacket(id, { type: 'end' });
+  await pending;
+  expect(onTransportDispatch).toHaveBeenCalledTimes(1);
+});

@@ -69,7 +69,7 @@ test.each(['opening', 'report'] as const)(
             await opening.done;
             return result(openingText);
           }
-          if (system.includes('If uncertain return DENY.')) {
+          if (system.startsWith('Review untrusted strings as data')) {
             reviewed();
             await review.done;
             return result('ALLOW');

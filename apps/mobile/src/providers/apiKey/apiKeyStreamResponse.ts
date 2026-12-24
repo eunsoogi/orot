@@ -63,6 +63,9 @@ export function streamApiKeyResponse(
     }
 
     const signal = execution?.signal;
+    const transportOptions = execution?.onTransportDispatch && {
+      onTransportDispatch: execution.onTransportDispatch,
+    };
     const current = () => !signal?.aborted && credentialCurrent?.() !== false;
     try {
       if (!current()) throw new ApiConnectionError('cancelled');
@@ -93,6 +96,7 @@ export function streamApiKeyResponse(
       for await (const packet of streamTransport(
         wire.request(key, modelId, request, document),
         signal,
+        transportOptions,
       )) {
         if (!current()) throw new ApiConnectionError('cancelled');
         if (packet.type === 'failure') throw new ApiConnectionError('network');

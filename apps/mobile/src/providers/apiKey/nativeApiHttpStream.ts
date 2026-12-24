@@ -24,7 +24,7 @@ let nextRequestId = 0;
 /** The iOS delegate refuses redirects before URLSession can replay a key.
  * RN's ordinary fetch has no response-body reader and cannot enforce this. */
 export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
-  async function* (request, signal) {
+  async function* (request, signal, options) {
     if (signal?.aborted) throw new ApiConnectionError('cancelled');
     const native = optionalNativeModule<NativeHttpEventStreamModule>(
       'HttpEventStreamModule',
@@ -65,6 +65,7 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
     try {
       if (signal?.aborted) throw new ApiConnectionError('cancelled');
       native.start(id, request.url, request.headers, request.body);
+      options?.onTransportDispatch?.();
       while (!signal?.aborted) {
         const packet = packets.shift();
         if (!packet) {

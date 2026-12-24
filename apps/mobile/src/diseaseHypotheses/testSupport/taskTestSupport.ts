@@ -4,7 +4,7 @@ import type {
 } from '@orot/agent-runtime';
 import { providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import type { DiseaseHypothesisAnalysis } from '../task';
+import type { DiseaseHypothesisAnalysis } from '../types';
 
 export const reference = {
   sourceKind: 'personal_record' as const,
@@ -97,16 +97,6 @@ export function workflowOptionsFor(
     tools: [],
     consent: { authorize: async () => 'authorized' },
     revalidateEvidence: async () => true,
-  };
-}
-
-export function completeInventory() {
-  return {
-    inventoryComplete: true,
-    availableKinds: ['source_record'] as const,
-    queriedKinds: ['source_record'] as const,
-    unsupportedKinds: [],
-    truncatedKinds: [],
   };
 }
 

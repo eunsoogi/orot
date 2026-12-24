@@ -76,9 +76,14 @@ export type ApiHttpStreamPacket =
   | { readonly type: 'end' }
   | { readonly type: 'failure' };
 
+export interface ApiHttpStreamOptions {
+  readonly onTransportDispatch?: () => void;
+}
+
 export type ApiHttpStreamTransport = (
   request: ApiHttpRequest,
   signal?: AbortSignal,
+  options?: ApiHttpStreamOptions,
 ) => AsyncIterable<ApiHttpStreamPacket>;
 
 export interface ApiKeyStreamDecoder {
