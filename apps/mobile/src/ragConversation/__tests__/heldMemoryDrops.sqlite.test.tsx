@@ -102,7 +102,8 @@ describe.each(models)('%s', providerId => {
         async f => {
           const spoken = [
             preference,
-            '앞으로 설명은 자세하게 듣고 싶어요.',
+            // One subject each: a newer memory replaces one on the same subject.
+            '앞으로 답변은 한국어로 받고 싶어요.',
             '앞으로는 한 번에 한 질문씩 듣고 싶어요.',
           ].slice(0, answers);
           for (const words of spoken.slice(1))
