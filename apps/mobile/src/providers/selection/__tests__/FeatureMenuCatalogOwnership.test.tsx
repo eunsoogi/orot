@@ -10,7 +10,7 @@ import {
 import type { ComponentProps } from 'react';
 import type { FeatureLanguageModelPicker } from '../FeatureLanguageModelPicker';
 import { FeatureDietModelPanel } from '../FeatureDietModelPanel';
-import { installMealPhotoReceipts } from '../../../diet/testSupport/installMealPhotoReceipts';
+import '../../../diet/testSupport/mealPhotoReceiptsPerTest';
 import { mealMenuClassificationModelStore } from '../../../diet/mealMenuClassificationModel';
 import { apiKeyCredentialStore } from '../../apiKey/apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../../apiKey/apiKeyProviderRegistry';
@@ -66,12 +66,6 @@ const target = {
 const eligible = syntheticAnthropicModel(target.modelId, {
   capabilities: { image_input: { supported: true } },
 });
-
-let removeReceipts: () => void;
-beforeEach(() => {
-  removeReceipts = installMealPhotoReceipts();
-});
-afterEach(() => removeReceipts());
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

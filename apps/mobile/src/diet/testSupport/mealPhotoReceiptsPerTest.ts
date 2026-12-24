@@ -2,18 +2,21 @@ import { installConsentFingerprint } from '../../../test-support/consentFingerpr
 import { inferenceConsentReceipts } from '../../storage/inferenceConsentStorage';
 import { memoryReceipts } from './mealMenuRecognitionTestSupport';
 
-/** Production meal photo consents over in-memory receipts, for a settings suite that
- * opens no database. The returned function puts the real stores back. */
-export function installMealPhotoReceipts() {
+/** Import for a settings suite that opens no database: production meal photo consents
+ * over receipts that live in memory for one test. */
+let restore: (() => void)[] = [];
+beforeEach(() => {
   const receipts = memoryReceipts();
   const spies = (['has', 'save', 'clear'] as const).map(name =>
     jest
       .spyOn(inferenceConsentReceipts, name)
       .mockImplementation(receipts[name] as never),
   );
-  const removeFingerprint = installConsentFingerprint();
-  return () => {
-    removeFingerprint();
-    for (const spy of spies) spy.mockRestore();
-  };
-}
+  restore = [
+    installConsentFingerprint(),
+    ...spies.map(spy => () => spy.mockRestore()),
+  ];
+});
+afterEach(() => {
+  for (const undo of restore) undo();
+});

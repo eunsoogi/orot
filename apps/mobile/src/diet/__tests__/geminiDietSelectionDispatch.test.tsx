@@ -29,7 +29,7 @@ import {
   createMealMenuRecognitionConsent,
   dayPhotoScope,
 } from '../mealMenuRecognitionConsent';
-import { installMealPhotoReceipts } from '../testSupport/installMealPhotoReceipts';
+import '../testSupport/mealPhotoReceiptsPerTest';
 import {
   memoryReceipts,
   sha256,
@@ -47,12 +47,6 @@ const install = mockNativeModulePerTest('CalendarDecisionsTransport');
 const keychain = 'com.orot.mobile.api-key.gemini.v1';
 const selected = { providerId: 'gemini-api', modelId: 'gemini-decision-2' };
 const synthetic = '/9j/4AA=';
-
-let removeReceipts: () => void;
-beforeEach(() => {
-  removeReceipts = installMealPhotoReceipts();
-});
-afterEach(() => removeReceipts());
 
 function panel(kind: 'diet' | 'menu' = 'diet') {
   return (

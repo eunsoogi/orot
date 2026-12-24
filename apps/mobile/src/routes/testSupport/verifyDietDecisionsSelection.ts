@@ -1,4 +1,4 @@
-import { installMealPhotoReceipts } from '../../diet/testSupport/installMealPhotoReceipts';
+import '../../diet/testSupport/mealPhotoReceiptsPerTest';
 import { sha256 } from '../../diet/testSupport/mealMenuRecognitionTestSupport';
 import {
   fireEvent,
@@ -58,7 +58,6 @@ export async function verifyDietDecisionsSelection(
     postMealPhotos: post,
     cancel: jest.fn(),
   });
-  const removeReceipts = installMealPhotoReceipts();
   let view: Awaited<ReturnType<typeof mount>> | undefined;
   try {
     await voiceSettingsStore.setAccountKey('');
@@ -193,7 +192,6 @@ export async function verifyDietDecisionsSelection(
       await voiceSettingsStore.setAccountKey('');
     } finally {
       restoreBridge();
-      removeReceipts();
       jest.restoreAllMocks();
     }
   }
