@@ -2,7 +2,7 @@ import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockMealPhotoNative';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { navigationText } from '../../i18n/navigation';
 import {
   bodySave,
@@ -12,6 +12,16 @@ import {
   mountMeal,
   openPortion,
 } from '../testSupport/mealDetailFoodRailFixture';
+
+/** Close, then the Save of the rail, and no copy of it in the page. */
+function expectTopSave() {
+  expect(
+    within(screen.getByTestId('floating-modal-action-overlay'))
+      .getAllByRole('button')
+      .map(button => button.props.testID),
+  ).toEqual(['diet-food-editor-back', 'diet-food-portion-rail-save']);
+  expect(bodySave('queryByRole')).toBeNull();
+}
 
 test.each(cases)(
   'existing catalog portion uses one physical rail on %s and keeps the SQLite save',
@@ -98,10 +108,7 @@ test.each(cases)(
         expect(
           screen.queryByTestId('diet-food-editor-back-surface'),
         ).toBeNull();
-        expect(
-          screen.getByTestId('floating-modal-action-overlay'),
-        ).toBeVisible();
-        expect(bodySave('getByRole')).toBeEnabled();
+        expectTopSave();
       } else {
         await measurePortion({
           ...geometry,
@@ -156,14 +163,17 @@ test.each(cases)(
   },
 );
 
-test('compact existing portion keeps the original body Save', async () => {
+test('a portion without a side rail saves from the top line, not from the page', async () => {
   const fixture = await mountMeal();
   try {
     await openPortion();
     expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
-    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
-    expect(screen.queryByTestId('diet-food-portion-rail-save')).toBeNull();
-    expect(bodySave('getByRole')).toBeEnabled();
+    expectTopSave();
+    await fireEvent.changeText(screen.getByLabelText('내가 먹은 양'), '250');
+    await fireEvent.press(screen.getByTestId('diet-food-portion-rail-save'));
+    expect(await fixture.item()).toMatchObject({
+      enteredQuantity: { value: 250, unit: 'ml' },
+    });
   } finally {
     await fixture.close();
   }

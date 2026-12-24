@@ -55,11 +55,11 @@ const mountDiet = (on: TopActionWindow, fontScale: TopActionScale) =>
 test.each([
   ['iPhone 390', 1, [222, 274, 326], 82],
   ['iPhone 390', 0.823, [222, 274, 326], 75],
-  ['iPhone 390', 3.571, [222, 274, 326], 121.75],
+  ['iPhone 390', 3.571, [222, 274, 326], 122],
   ['iPhone 320', 1, [152, 204, 256], 82],
   ['Duo in portrait', 1, [501, 553, 605], 105],
   ['Duo in portrait', 0.823, [501, 553, 605], 98],
-  ['Duo in portrait', 3.571, [501, 553, 605], 144.75],
+  ['Duo in portrait', 3.571, [501, 553, 605], 145],
 ] as const)(
   'Diet home on %s at text size %s keeps Export and Add on the line of Settings over the content',
   async (on, scale, [first, second, last], y) => {

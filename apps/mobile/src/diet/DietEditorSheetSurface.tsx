@@ -133,10 +133,10 @@ function DietEditorSheetStage({
     (modalGeometry
       ? navigationActionPlacement(modalGeometry) === 'header'
       : presenterPhone);
-  // Without a side rail a measured Duo shows Save at the top like a phone.
-  const measuredTop = lane.measured && lane.top && modalDuo;
+  const atTop = confirmedPhone || (lane.measured && lane.top && modalDuo);
+  // The top shows what the rail would; only a nested form waits for its window.
   const compactHost =
-    compactModalCommit && (confirmedPhone || measuredTop) && compact.show;
+    editRail && !rail && compact.show && (!compactModalCommit || atTop);
   const legacyEscape = compactModalCommit && !rail && !compactHost;
   const showHeader =
     !hideHeader && (!glassClose || legacyEscape || title || trailingAction);
@@ -146,7 +146,7 @@ function DietEditorSheetStage({
     back: glassBack,
     disabled: Boolean(cancelDisabled),
     close: topClose,
-    save: compactHost ? visibleActions[0] : undefined,
+    panel: compactHost ? visibleActions : [],
     compact,
   });
   const scrollInsets = edgeScrollIndicators
@@ -163,8 +163,8 @@ function DietEditorSheetStage({
       rail={rail}
     />
   ) : null;
-  const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
-  const stacked = laneWidth < 380 || fontScale >= 1.5;
+  const stacked =
+    fontScale >= 1.5 || Math.min(width, maxWidth, measuredWidth ?? width) < 380;
   return (
     <View
       style={styles.surface}

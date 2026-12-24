@@ -139,11 +139,9 @@ export function useCompactChromeGeometry(
       clearBelow: compact?.settings
         ? top + floatingSettingsTarget + floatingSettingsGap
         : undefined,
+      // The title already ends at the shared gutter, where Settings ends too.
       inset: compact?.settings
-        ? floatingSettingsTarget +
-          floatingSettingsGap +
-          floatingSettingsTrailingGutter +
-          insetOffset
+        ? floatingSettingsTarget + floatingSettingsGap + insetOffset
         : 0,
       title: inline.length
         ? topActionTitle(width, actionsReserve, shown, fontScale)

@@ -18,14 +18,15 @@ export const topActionTitleRoom = 120;
  * The line of Settings: how far the centre of the top buttons is below the safe
  * top, or below the edge of a sheet. It is the centre of a one-line title of a
  * root screen without other top buttons (Records, Settings), which is as high as
- * its font outside the default text size. Overview shows no title and no other
- * top button; its Settings stays higher.
+ * its font outside the default text size, up to the next pixel. Overview shows
+ * no title and no other top button; its Settings stays higher.
  */
 export function topActionLine(fontScale: number) {
+  const pixels = PixelRatio.get();
   const title =
     fontScale === 1
       ? appLineHeights.pageTitle
-      : PixelRatio.roundToNearestPixel(appFontSizes.pageTitle * fontScale);
+      : Math.ceil(appFontSizes.pageTitle * fontScale * pixels) / pixels;
   return pageHeadingStyles.inset.paddingTop + title / 2;
 }
 

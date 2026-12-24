@@ -2,6 +2,7 @@ import '../../../test-support/mocks/safeArea';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import { PageHeading } from '../../layout/PageHeading';
+import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
 import {
   expectNoBand,
   shellTopFrames,
@@ -33,22 +34,22 @@ function Page({ count, title }: { count: number; title?: string }) {
     })),
   );
   return (
-    <View testID="page">
+    <View style={pageHeadingStyles.inset} testID="page">
       {title ? <PageHeading testID="page-title">{title}</PageHeading> : null}
     </View>
   );
 }
 
 const lines: Record<TopActionWindow, Record<TopActionScale, number>> = {
-  'iPhone 390': { 1: 82, 0.823: 75, 3.571: 121.75 },
-  'iPhone 320': { 1: 82, 0.823: 75, 3.571: 121.75 },
-  'Duo in portrait': { 1: 105, 0.823: 98, 3.571: 144.75 },
+  'iPhone 390': { 1: 82, 0.823: 75, 3.571: 122 },
+  'iPhone 320': { 1: 82, 0.823: 75, 3.571: 122 },
+  'Duo in portrait': { 1: 105, 0.823: 98, 3.571: 145 },
 };
 const cases = (Object.keys(lines) as TopActionWindow[]).flatMap(on =>
   ([1, 0.823, 3.571] as const).flatMap(scale =>
     [true, false].flatMap(settings =>
       [1, 2, 3].flatMap(count =>
-        ['Records', undefined].map(title => ({
+        ['기록', undefined].map(title => ({
           on,
           scale,
           settings,
@@ -106,7 +107,7 @@ test('Settings alone and Settings beside buttons have the same frame', async () 
           fontScale: scale,
           settings: true,
           titleID: 'page-title',
-          children: <Page count={count} title="Records" />,
+          children: <Page count={count} title="기록" />,
         });
         frames.push(shellTopFrames(width)[gear]);
         await view.unmount();
@@ -126,7 +127,7 @@ test('a title with less than 120 pt beside the buttons starts below them and scr
     on: 'iPhone 390',
     settings: true,
     titleID: 'page-title',
-    children: <Page count={3} title="Records" />,
+    children: <Page count={3} title="기록" />,
   });
   expect(titleStyle()).toMatchObject({ paddingEnd: 208 });
   await wide.view.unmount();
@@ -136,7 +137,7 @@ test('a title with less than 120 pt beside the buttons starts below them and scr
     on: 'iPhone 320',
     settings: true,
     titleID: 'page-title',
-    children: <Page count={3} title="Records" />,
+    children: <Page count={3} title="기록" />,
   });
   expect(titleStyle().paddingEnd).toBeUndefined();
   expect(titleStyle().paddingTop).toBe(75 - 24);
@@ -148,7 +149,7 @@ test('more buttons than the line holds go to More on the same line, never to a s
     on: 'iPhone 320',
     settings: true,
     titleID: 'page-title',
-    children: <Page count={7} title="Records" />,
+    children: <Page count={7} title="기록" />,
   });
   const frames = Object.values(shellTopFrames(width));
   expect(frames.map(([x]) => x)).toEqual([48, 100, 152, 204, 256]);
@@ -162,7 +163,7 @@ test('rotation, a new text size and the keyboard keep one line and one owner', a
     on: 'iPhone 390',
     settings: true,
     titleID: 'page-title',
-    children: <Page count={2} title="Records" />,
+    children: <Page count={2} title="기록" />,
   });
   const row = screen.getByTestId('navigation-floating-actions');
   const expectLine = (width: number, y: number) => {
@@ -178,7 +179,7 @@ test('rotation, a new text size and the keyboard keep one line and one owner', a
   await change({ width: 844, height: 390 });
   expectLine(844, 82);
   await change({ width: 844, height: 390, fontScale: 3.571 });
-  expectLine(844, 121.75);
+  expectLine(844, 122);
   await change({ width: 390, height: 844 });
   expectLine(390, 82);
   await measure(undefined, {
@@ -194,7 +195,7 @@ test('the camera moves the buttons sideways on their line, not down', async () =
     on: 'Duo in portrait',
     settings: true,
     titleID: 'page-title',
-    children: <Page count={2} title="Records" />,
+    children: <Page count={2} title="기록" />,
   });
   await measure(undefined, {
     camera: { x: 560, y: 90, width: 40, height: 40 },

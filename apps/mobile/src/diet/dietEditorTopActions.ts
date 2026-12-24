@@ -4,13 +4,13 @@ import { pageActionDescriptor } from '../navigation/navigationActionDescriptor';
 import { settleNavigationRequest } from '../navigation/nativeNavigationActions';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 
-/** Close or Back, and the Save of the open panel, at the top of the editor. */
+/** Close or Back, and what the side rail shows for the open panel, in its order. */
 export function dietEditorTopActions({
   id: closeId,
   back,
   disabled,
   close,
-  save,
+  panel,
   compact,
 }: {
   readonly id: string;
@@ -18,7 +18,7 @@ export function dietEditorTopActions({
   readonly disabled: boolean;
   /** False while another place in the editor owns Close. */
   readonly close: boolean;
-  readonly save?: NavigationRouteAction;
+  readonly panel: readonly NavigationRouteAction[];
   readonly compact: {
     readonly activate: () => void;
     readonly canActivate: () => boolean;
@@ -35,26 +35,23 @@ export function dietEditorTopActions({
           disabled,
           testID: closeId,
         },
-        ...(save
-          ? [
-              {
-                ...pageActionDescriptor(save, disabled),
-                neutralSelection: true as const,
-              },
-            ]
-          : []),
+        ...panel.map(action => ({
+          ...pageActionDescriptor(action, disabled),
+          neutralSelection: action.destructive ? undefined : (true as const),
+        })),
       ]
     : [];
   const onAction = (id: string) => {
     if (id === closeId) return compact.activate();
+    const action = panel.find(item => 'page:' + item.id === id);
     if (
-      save &&
+      action &&
       compact.canActivate() &&
       !disabled &&
-      !save.disabled &&
-      !save.busy
+      !action.disabled &&
+      !action.busy
     )
-      settleNavigationRequest(Promise.resolve(save.onPress()));
+      settleNavigationRequest(Promise.resolve(action.onPress()));
   };
   return { actions, onAction };
 }

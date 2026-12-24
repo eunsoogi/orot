@@ -2,6 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { View, type HostInstance } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import {
+  layoutScreen,
+  type LayoutWindow,
+} from '../../layout/testSupport/measuredLayout';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationRouteScrollView } from '../NavigationRouteScrollView';
@@ -16,12 +20,8 @@ export const topActionWindows = {
 } as const;
 export type TopActionWindow = keyof typeof topActionWindows;
 
-/**
- * Height of a one-line title on the device: 42 pt at the default text size, the
- * font alone at every other size. Measured with TextKit, see #4515.
- */
-export const titleHeights = { 1: 42, 0.823: 28, 3.571: 121.5 } as const;
-export type TopActionScale = keyof typeof titleHeights;
+/** The default text size, the smallest and the largest one. */
+export type TopActionScale = 1 | 0.823 | 3.571;
 
 type Receive = (x: number, y: number, width: number, height: number) => void;
 type Rect = { x: number; y: number; width: number; height: number };
@@ -32,6 +32,7 @@ export async function mountTopActionShell({
   fontScale = 1,
   settings,
   titleID,
+  ownScroll = false,
   children,
 }: {
   readonly on: TopActionWindow;
@@ -39,6 +40,8 @@ export async function mountTopActionShell({
   /** A root screen has Settings on the line, a pushed one does not. */
   readonly settings: boolean;
   readonly titleID?: string;
+  /** For a screen that brings its own scroll view. */
+  readonly ownScroll?: boolean;
   readonly children: ReactNode;
 }) {
   const { width, height, top, hasHinge } = topActionWindows[on];
@@ -51,12 +54,14 @@ export async function mountTopActionShell({
   const native = View as unknown as {
     prototype: { measureLayout(host: HostInstance, receive: Receive): void };
   };
-  let titleHeight: number = titleHeights[fontScale];
+  // UIKit measures the title where the layout engine of the app puts it.
+  let window: LayoutWindow = { width, height, fontScale, safeTop: top };
+  let title: Rect | undefined;
   jest
     .spyOn(native.prototype, 'measureLayout')
-    .mockImplementation((_host, receive) =>
-      receive(20, top + 24, 68, titleHeight),
-    );
+    .mockImplementation((_host, receive) => {
+      if (title) receive(title.x, title.y, title.width, title.height);
+    });
   const controller = createNavigationController<'main' | 'detail'>('main');
   if (!settings) controller.push('detail');
   const tabs = createNavigationRootTabs('diet', jest.fn());
@@ -69,11 +74,13 @@ export async function mountTopActionShell({
         surface={NavigationGlassFallbackSurface}
       >
         {({ route }) =>
-          (route.name === 'main') === settings ? (
+          (route.name === 'main') !== settings ? null : ownScroll ? (
+            children
+          ) : (
             <NavigationRouteScrollView testID="top-action-scroll">
               {children}
             </NavigationRouteScrollView>
-          ) : null
+          )
         }
       </NavigationRouteAdapter>
     </SafeAreaInsetsContext.Provider>
@@ -91,9 +98,10 @@ export async function mountTopActionShell({
   };
   const measure = async (
     next: { width: number; height: number } = { width, height },
-    more: { camera?: Rect; dockedKeyboardFrame?: Rect } = {},
+    more: { camera?: Rect; dockedKeyboardFrame?: Rect; owner?: string } = {},
   ) => {
     await each('navigation-window-geometry-sensor', 'geometryChange', {
+      windowObservationID: more.owner,
       hasHinge,
       windowBounds: { x: 0, y: 0, ...next },
       safeAreaInsets: safe,
@@ -115,10 +123,9 @@ export async function mountTopActionShell({
     await each('navigation-visible-viewport', 'layout', {
       layout: { x: 0, y: 0, ...next },
     });
-    if (titleID)
-      await each(titleID, 'layout', {
-        layout: { x: 0, y: 0, width: 68, height: titleHeight },
-      });
+    if (!titleID) return;
+    title = layoutScreen(window).find(node => node.testID === titleID);
+    await each(titleID, 'layout', { layout: { ...title } });
   };
   if (titleID) await screen.findByTestId(titleID);
   await measure();
@@ -127,6 +134,8 @@ export async function mountTopActionShell({
     width,
     safe,
     measure,
+    /** Everything on the screen, where the layout engine of the app puts it. */
+    layout: () => layoutScreen(window),
     /** Rotates or resizes the window, or changes the text size. */
     async change(next: {
       width: number;
@@ -134,7 +143,7 @@ export async function mountTopActionShell({
       fontScale?: TopActionScale;
     }) {
       const scale = next.fontScale ?? fontScale;
-      titleHeight = titleHeights[scale];
+      window = { ...window, ...next, fontScale: scale };
       size.mockReturnValue({
         width: next.width,
         height: next.height,

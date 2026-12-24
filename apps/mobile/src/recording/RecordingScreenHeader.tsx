@@ -2,7 +2,10 @@ import { View } from 'react-native';
 import { PageTitleText } from '../layout/PageTitleText';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { t } from '../i18n';
-import { recordingControlStyles as styles } from './RecordingControls.styles';
+import {
+  recordingControlStyles as styles,
+  recordingTitleTop,
+} from './RecordingControls.styles';
 import type { RecordingStatus } from './recordingTypes';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 
@@ -43,7 +46,11 @@ export default function RecordingScreenHeader({
   );
   return (
     <View style={styles.headingRow}>
-      <PageTitleText style={styles.title} testID="recording-title">
+      <PageTitleText
+        restTop={recordingTitleTop}
+        style={styles.title}
+        testID="recording-title"
+      >
         {t('recording.title')}
       </PageTitleText>
       {onOpenSavedRecordings && !hasDock ? (

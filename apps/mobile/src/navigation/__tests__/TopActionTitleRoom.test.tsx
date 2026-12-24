@@ -1,7 +1,9 @@
 import '../../../test-support/mocks/safeArea';
 import { screen } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { PageHeading } from '../../layout/PageHeading';
+import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
+import { overlaps } from '../../layout/testSupport/measuredLayout';
 import {
   expectNoBand,
   shellTopFrames,
@@ -21,7 +23,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-function Page({ count }: { count: number }) {
+function Page({ count, title }: { count: number; title: string }) {
   useNavigationRouteActions(
     Array.from({ length: count }, (_, index) => ({
       id: 'action-' + index,
@@ -33,18 +35,11 @@ function Page({ count }: { count: number }) {
     })),
   );
   return (
-    <View>
-      <PageHeading testID="page-title">진료 녹음 검토</PageHeading>
+    <View style={pageHeadingStyles.inset}>
+      <PageHeading testID="page-title">{title}</PageHeading>
     </View>
   );
 }
-
-const title = () => {
-  const { paddingEnd = 0, paddingTop = 0 } = StyleSheet.flatten(
-    screen.getByTestId('page-title').props.style,
-  );
-  return { end: Number(paddingEnd), top: Number(paddingTop) };
-};
 
 // Side insets of 40, then 44 pt and 8 pt for each of the buttons, leave the rest.
 test.each(
@@ -61,29 +56,38 @@ test.each(
 )(
   'text %s, Settings %s, %s buttons at width %s: the title is never under a button',
   async (scale, settings, count, width) => {
-    const { change, safe } = await mountTopActionShell({
+    const { change, layout, safe } = await mountTopActionShell({
       on: 'iPhone 390',
       fontScale: scale,
       settings,
       titleID: 'page-title',
-      children: <Page count={count} />,
+      children: <Page count={count} title="진료 녹음 검토" />,
     });
     await change({ width, height: 844 });
-    const frames = Object.values(shellTopFrames(width));
-    expect(frames).toHaveLength(4);
-    const first = Math.min(...frames.map(([x]) => x!));
-    const bottom = frames[0]![1]! + 44;
-    const { end, top } = title();
+    const nodes = layout();
+    const buttons = nodes.filter(({ parents }) =>
+      /^navigation-floating-(actions|settings)$/.test(
+        parents.at(-1)?.testID ?? '',
+      ),
+    );
+    expect(buttons).toHaveLength(4);
+    const title = nodes.find(({ testID }) => testID === 'page-title')!;
+    const drawn = title.drawn!;
+    expect(title.parents.some(({ scrolls }) => scrolls)).toBe(true);
+    for (const button of buttons) expect(overlaps(drawn, button)).toBe(false);
+    const first = Math.min(...buttons.map(({ x }) => x));
+    const { y, height } = buttons[0]!;
+    expect(drawn.x).toBe(20);
     if (width >= 368) {
-      // It wraps in the 120 pt that are left and ends 8 pt before the buttons.
-      expect(width - 20 - end).toBe(first - 8);
-      expect(width - 40 - end).toBe(120);
-      // The drawn title is rounded to a pixel, the padding is not.
-      expect(top).toBeCloseTo(0, 1);
+      // It wraps in the 120 pt that are left and ends 8 pt before the buttons,
+      // and its first line has the centre of the buttons.
+      expect(first - 8 - drawn.x).toBe(120);
+      expect(drawn.x + drawn.width).toBeLessThanOrEqual(first - 8 + 0.5);
+      expect(drawn.y + drawn.lineHeight / 2).toBeCloseTo(y + height / 2, 0);
     } else {
       // It starts 8 pt below the buttons, over the whole width, in the scroll view.
-      expect(end).toBe(0);
-      expect(safe.top + 24 + top).toBe(bottom + 8);
+      expect(drawn.width).toBeGreaterThan(120);
+      expect(drawn.y).toBeCloseTo(y + height + 8, 0);
     }
     expectNoBand(safe.top);
   },
@@ -101,7 +105,7 @@ test.each(
       fontScale,
       settings: true,
       titleID: 'page-title',
-      children: <Page count={0} />,
+      children: <Page count={0} title="기록" />,
     });
     const { [gear]: root } = shellTopFrames(records.width);
     expect(root).toBeDefined();
