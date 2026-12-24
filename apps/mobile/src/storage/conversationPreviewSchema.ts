@@ -1,3 +1,4 @@
+import { memoryErasureGuard } from './memoryContentChange';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 
@@ -63,7 +64,7 @@ export async function setupConversationPreviewSchema(tx: SqlExecutor) {
     for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
       await replaceTriggerDefinition(
         tx,
-        `CREATE TRIGGER conversation_preview_${table}_${event.toLowerCase()} AFTER ${event} ON ${table} BEGIN DELETE FROM conversation_request_previews; END`,
+        `CREATE TRIGGER conversation_preview_${table}_${event.toLowerCase()} AFTER ${event} ON ${table} ${memoryErasureGuard(table, event)}BEGIN DELETE FROM conversation_request_previews; END`,
       );
     }
   }
