@@ -31,6 +31,10 @@ export const dailyReportPrimarySourceKinds = [
   'appointment',
 ] as const;
 
+/** Of all observations, the Daily Report uses measurements and sleep. */
+export const dailyReportObservationFamily =
+  "(json_extract(r.payload_json, '$.observationKind') = 'measurement' OR json_extract(r.payload_json, '$.concept') IN ('sleep', 'HKCategoryTypeIdentifierSleepAnalysis'))";
+
 /** Same current-day admissions for saved preparation and the read-only Overview check. */
 export async function readDailyReportPrimarySources(
   tx: SqlExecutor,
@@ -58,7 +62,7 @@ export async function readDailyReportPrimarySources(
     const ingestion = localQueryTimestampKeyExpression('r.ingested_at');
     const family =
       kind === 'health_observation'
-        ? "AND (json_extract(r.payload_json, '$.observationKind') = 'measurement' OR json_extract(r.payload_json, '$.concept') IN ('sleep', 'HKCategoryTypeIdentifierSleepAnalysis'))"
+        ? `AND ${dailyReportObservationFamily}`
         : '';
     const cohort =
       calendar.dataWindow && kind === 'health_observation'
