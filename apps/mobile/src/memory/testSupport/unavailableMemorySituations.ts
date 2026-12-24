@@ -83,6 +83,12 @@ export const unavailableMemorySituations: Record<
         [summaryId],
       ),
     ),
+  'a memory of a removed recording': () =>
+    memoryIn({ id: 'recording', kind: 'source_record' }, false, db =>
+      db.execute(
+        "INSERT INTO agent_memory_removed_sources VALUES ('recording')",
+      ),
+    ),
   'a memory of a deleted symptom': () =>
     memoryIn({ id: 'symptom', kind: 'symptom_entry' }, false, db =>
       db.execute("INSERT INTO legacy_symptom_deleted(id) VALUES ('symptom')"),

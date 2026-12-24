@@ -1,5 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
+import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { aliasProtectedReadEpoch } from '../protectedReadEpoch';
 import {
   deleteMemory,
@@ -43,6 +44,13 @@ const textAfterDeletion = async (database: SqlDatabase) => {
   await deleteListedMemory(database);
   return tablesWithText(database);
 };
+
+const runs = async (database: SqlDatabase) =>
+  (
+    await database.execute(
+      "SELECT 1 FROM conversation_requests WHERE status = 'active'",
+    )
+  ).rows.length > 0;
 
 /** A flow that repeats without end fails here instead of filling the disk. */
 const mostCalls = 1000;
@@ -106,10 +114,7 @@ async function sweep(
         if (!deleted) return;
         copyFileSync(file('run'), file('killed'));
         places = await placesWithText(guarded);
-        const { rows } = await guarded.execute(
-          "SELECT 1 FROM conversation_requests WHERE status = 'active'",
-        );
-        if (rows.length) left.push(...(await meanwhile(guarded)));
+        if (await runs(guarded)) left.push(...(await meanwhile(guarded)));
       };
       const note = (sql: string, parameters?: readonly unknown[]) => {
         if (
@@ -169,18 +174,23 @@ async function sweep(
     });
     if (calls > mostCalls) throw new Error('The flow does not end.');
     if (deleted && sourceOnly) {
-      for (const ending of outcome === 'paused' ? [] : Object.keys(endings)) {
-        copyFileSync(file('listed'), file('ended'));
-        const text = await open('ended', async database => {
-          await textAtEnd(database, ending);
-          return textAfterDeletion(database);
-        });
-        left.push(...text.map(table => `${ending}, then deleted: ${table}`));
-      }
+      // One end for each position, because every end follows many of them.
+      const names = Object.keys(endings);
+      const ending = names[position % names.length]!;
+      copyFileSync(file('listed'), file('ended'));
+      const text = await open('ended', async database => {
+        if (await runs(database)) await textAtEnd(database, ending);
+        return textAfterDeletion(database);
+      });
+      left.push(...text.map(table => `${ending}, then deleted: ${table}`));
       for (const name of ['killed', 'listed'])
         left.push(
           ...(await open(name, async database => {
             await launch(database);
+            // The conversation ends what the killed app left running.
+            await createConversationArtifactStorage(
+              database,
+            ).interruptRecoveredRequests();
             return textAfterDeletion(database);
           })),
         );

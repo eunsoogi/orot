@@ -116,17 +116,10 @@ export function useSavedMemories(
         const readStored = () => loadUnifiedLocalMemories(pendingRead, listing);
         const rows =
           load === loadUnifiedLocalMemories ? await readStored() : await load();
-        if (quiet) {
-          if (
-            generation.current !== base ||
-            quietToken.current !== token ||
-            !ownsData()
-          )
-            return;
-          request = ++generation.current;
-          // Supersedes an in-flight foreground read and its wait timer.
-          clearReadTimer();
-        }
+        const superseded = () =>
+          quiet &&
+          (generation.current !== base || quietToken.current !== token);
+        if (superseded() || !ownsData()) return;
         const database = savedMemoryDatabaseOwner(rows);
         const owner = selected.current;
         const owned = () => database?.() !== false && owner?.() !== false;
@@ -154,7 +147,13 @@ export function useSavedMemories(
                 readStored,
               )
             : rows;
-        if (retired()) return;
+        if (superseded() || retired()) return;
+        if (quiet) {
+          // Only now: the shown rows belong to the previous request until these
+          // replace them. Supersedes an in-flight foreground read and its timer.
+          request = ++generation.current;
+          clearReadTimer();
+        }
         if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'completed');
         const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
         const isHealthSummary =
