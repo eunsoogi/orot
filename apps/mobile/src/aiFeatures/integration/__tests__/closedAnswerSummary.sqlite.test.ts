@@ -67,6 +67,41 @@ async function longConversation(reason: ClosingReason, model: SelectableModel) {
   };
 }
 
+test.each(withSummary)(
+  '%s: the stored summary holds no original question or answer',
+  async model => {
+    const f = await longConversation('research missing', model);
+    try {
+      await f.send();
+      const { rows } = await f.db.execute(
+        'SELECT * FROM conversation_prompt_checkpoints',
+      );
+      expect(rows).toHaveLength(1);
+      const { covered_json, payload, ...rest } = rows[0]!;
+      // The text that the model wrote is the only text in the row.
+      expect(payload).toBe('SUMMARY-1-TEXT far near own');
+      const covered = JSON.parse(String(covered_json)) as object[];
+      expect(covered.length).toBeGreaterThanOrEqual(places.length);
+      for (const turn of covered)
+        expect(Object.keys(turn)).toEqual(['id', 'createdAt', 'digest']);
+      expect(Object.keys(rest).sort()).toEqual([
+        'covered_count',
+        'created_at',
+        'cutoff_created_at',
+        'cutoff_id',
+        'payload_kind',
+        'route_key',
+        'session_id',
+        'session_version',
+      ]);
+      const all = [...places, ...later];
+      expect(turnsIn(JSON.stringify(rows), all)).toEqual([]);
+    } finally {
+      f.end();
+    }
+  },
+);
+
 test.each(
   withSummary.flatMap(model =>
     (

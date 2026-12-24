@@ -96,18 +96,16 @@ export async function hasClosedTurn(db: SqlDatabase, open: readonly string[]) {
   return rows.length > 0;
 }
 
-/** Every stored row of every table except the derived prompt summaries, which
- * a send may drop or write again (#4624, decision 13). */
+/** Every stored row of every table except `conversation_prompt_checkpoints`,
+ * the stored prompt summaries, which a send may drop or write again (#4624,
+ * decision 13). */
 export async function storedRows(db: SqlDatabase) {
   const { rows } = await db.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name",
   );
   const tables: Record<string, unknown> = {};
   for (const { name } of rows)
-    if (
-      name !== 'conversation_prompt_checkpoints' &&
-      name !== 'conversation_prompt_routes'
-    )
+    if (name !== 'conversation_prompt_checkpoints')
       tables[String(name)] = (
         await db.execute(`SELECT * FROM "${String(name)}"`)
       ).rows;
