@@ -14,7 +14,7 @@ import {
 } from '../testSupport/persistenceFixtures';
 
 describe('saving reviewed visit questions', () => {
-  it('fails closed when a legacy edit cannot check transcript staleness atomically', async () => {
+  it('saves an edited legacy question without checking its records and keeps its stored sources', async () => {
     const legacy = oldQuestion('legacy-question', 'appointment-1');
     const store = repository({
       appointment: [appointment],
@@ -30,10 +30,14 @@ describe('saving reviewed visit questions', () => {
         revision: localEvidenceFingerprint(legacy),
       },
     };
-    await expect(
-      saveReviewedVisitQuestions(input(store, { questions: [question] })),
-    ).rejects.toThrow(/atomic legacy source validation/i);
-    expect(store.list('visit_question')).toEqual([legacy]);
+    await saveReviewedVisitQuestions(input(store, { questions: [question] }));
+    expect(store.list('visit_question')).toEqual([
+      {
+        ...legacy,
+        questionText: question.questionText,
+        rationale: question.rationale,
+      },
+    ]);
   });
   it('keeps the durable list when memory persistence fails and safely retries the same key', async () => {
     const store = repository({

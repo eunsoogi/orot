@@ -76,6 +76,8 @@ export async function pressCreateVisitQuestions(input: {
     readonly mount: ReturnType<typeof visitReplyCard>;
     /** Sends one native phase or protected-data event to every subscriber. */
     readonly emit: (event: ConversationExecutionEvent) => void;
+    /** Every request that a model received so far. */
+    readonly wires: readonly unknown[];
     leave(): Promise<void>;
   }) => Promise<void>;
 }) {
@@ -228,7 +230,16 @@ export async function pressCreateVisitQuestions(input: {
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
     // Read before the card unmounts.
     const card = JSON.stringify(screen.toJSON());
-    const scene = { f, storage, store, loadLocalData, mount, emit, leave };
+    const scene = {
+      f,
+      storage,
+      store,
+      loadLocalData,
+      mount,
+      emit,
+      wires,
+      leave,
+    };
     await input.afterCreate?.(scene);
     return {
       outcome: outcome!,
