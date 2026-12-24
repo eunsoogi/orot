@@ -51,9 +51,6 @@ async function whileReadingCatalog(
       fence: () => () => true,
       subscribeModel: () => () => undefined,
     });
-    const ask = await ports.check('manual');
-    if (ask.status !== 'consent_required') throw Error(ask.status);
-    await expect(ports.agree(ask.input)).resolves.toBe(true);
     const gate = await ports.check(trigger);
     if (gate.status !== 'ready') throw Error(gate.status);
     const result = ports.run({

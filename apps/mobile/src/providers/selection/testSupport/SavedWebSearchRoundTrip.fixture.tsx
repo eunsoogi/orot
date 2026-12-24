@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/safeArea';
+import { installMealPhotoReceipts } from '../../../diet/testSupport/installMealPhotoReceipts';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { resolveCalendarModel } from '../../../calendarModelSettings/resolveCalendarModel';
 import { classifyCalendarEvents } from '../../../medicalAppointments/classificationWorkflow';
@@ -59,9 +60,18 @@ jest.mock('../../../aiFeatures/integration/provider', () => ({
 jest.mock('../../../calendarModelSettings/resolveCalendarModel', () => ({
   resolveCalendarModel: jest.fn(),
 }));
+// The inherited menu model puts meal photos into the same consent.
+let removeReceipts: (() => void) | undefined;
+afterEach(() => {
+  removeReceipts?.();
+  removeReceipts = undefined;
+});
+
 export function openSavedWebSettingsFixture(
   modelOverride?: ReturnType<typeof publicEvidenceFixture>['selected'],
 ) {
+  removeReceipts?.();
+  removeReceipts = installMealPhotoReceipts();
   const sql = openMigrationSqlite(':memory:');
   const execution = publicEvidenceFixture();
   const model = modelOverride ?? execution.selected;

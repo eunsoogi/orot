@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import '../../../../test-support/mocks/focusedRoute';
 import {
   act,
@@ -9,6 +10,7 @@ import {
 import type { ComponentProps } from 'react';
 import type { FeatureLanguageModelPicker } from '../FeatureLanguageModelPicker';
 import { FeatureDietModelPanel } from '../FeatureDietModelPanel';
+import { installMealPhotoReceipts } from '../../../diet/testSupport/installMealPhotoReceipts';
 import { mealMenuClassificationModelStore } from '../../../diet/mealMenuClassificationModel';
 import { apiKeyCredentialStore } from '../../apiKey/apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../../apiKey/apiKeyProviderRegistry';
@@ -65,6 +67,12 @@ const eligible = syntheticAnthropicModel(target.modelId, {
   capabilities: { image_input: { supported: true } },
 });
 
+let removeReceipts: () => void;
+beforeEach(() => {
+  removeReceipts = installMealPhotoReceipts();
+});
+afterEach(() => removeReceipts());
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>(done => {
@@ -111,6 +119,8 @@ async function selectMenu(label: string) {
   return {
     save: () =>
       fireEvent.press(screen.getByTestId('provider-selection-confirm')),
+    consent: async () =>
+      fireEvent.press(await screen.findByTestId('inference-disclosure-allow')),
     retire: async () => {
       expect((await refresh()).options.map(row => row.modelId)).toEqual([
         'claude-other-fixture',
@@ -122,8 +132,9 @@ async function selectMenu(label: string) {
 }
 
 test('a current Anthropic menu choice is saved exactly', async () => {
-  const { save } = await selectMenu('positive');
+  const { save, consent } = await selectMenu('positive');
   await save();
+  await consent();
   await waitFor(async () =>
     expect(await mealMenuClassificationModelStore.loadStrict()).toEqual(target),
   );
@@ -133,11 +144,14 @@ test('a retired menu choice cannot replace the saved selection before Save', asy
   const { retire, save } = await selectMenu('before');
   await retire();
   await save();
+  expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
   expect(await mealMenuClassificationModelStore.loadStrict()).toEqual(prior);
 });
 
 test('a menu choice retired during the saved-selection read cannot commit', async () => {
-  const { retire, save } = await selectMenu('in-flight');
+  const { retire, save, consent } = await selectMenu('in-flight');
+  await save();
+  await screen.findByTestId('inference-disclosure-allow');
   const entered = deferred<void>();
   const waiting = deferred<typeof prior>();
   const load = jest
@@ -147,9 +161,9 @@ test('a menu choice retired during the saved-selection read cannot commit', asyn
       return waiting.promise;
     });
   try {
-    let saving: ReturnType<typeof save> | undefined;
+    let saving: ReturnType<typeof consent> | undefined;
     await act(async () => {
-      saving = save();
+      saving = consent();
       await entered.promise;
     });
     await retire();

@@ -108,7 +108,7 @@ test('saved menus keep the stored AI name without displaying its source', async 
 });
 
 test('the find button opens the analysis above the detail', async () => {
-  const analysis = await renderDetail(passedGate('consent_required'));
+  const analysis = await renderDetail(passedGate('ready'));
   const button = await screen.findByRole('button', {
     name: '별이 분석',
   });
@@ -123,8 +123,35 @@ test('the find button opens the analysis above the detail', async () => {
     mealIds: [mealId],
     trigger: 'manual',
     next: 'detail',
-    gate: { status: 'consent_required' },
+    gate: { status: 'ready' },
   });
+});
+
+test('without a consent the find button names the recipient and opens the model settings', async () => {
+  fixture.actions.push.mockImplementation(name => ({ name, key: name }));
+  const analysis = await renderDetail(passedGate('consent_required'));
+  expect(screen.queryByTestId('diet-menu-consent-missing')).toBeNull();
+  await fireEvent.press(await screen.findByTestId('diet-meal-ai-menu'));
+  const notice = await screen.findByTestId('diet-menu-consent-missing');
+  expect(
+    within(notice).getByText(
+      'Synthetic recipient로 식단 사진을 보내는 데 아직 동의하지 않았어요. 모델 설정에서 동의하면 메뉴를 찾을 수 있어요.',
+    ),
+  ).toBeVisible();
+  expect(fixture.actions.push).not.toHaveBeenCalled();
+  expect(fixture.session.getState().analysis).toBeNull();
+  await fireEvent.press(
+    within(notice).getByRole('button', { name: '모델 설정 열기' }),
+  );
+  expect(fixture.actions.push.mock.calls).toEqual([['settings-provider']]);
+  // The consent alone starts nothing: the person presses the button again.
+  analysis.check.mockResolvedValue(passedGate('ready'));
+  expect(analysis.run).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('diet-menu-consent-missing')).toBeNull();
+  await fireEvent.press(screen.getByTestId('diet-meal-ai-menu'));
+  await waitFor(() =>
+    expect(fixture.actions.push).toHaveBeenLastCalledWith('diet-menu-analysis'),
+  );
 });
 
 test.each([

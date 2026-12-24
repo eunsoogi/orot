@@ -43,10 +43,9 @@ async function run(text: string) {
     async () => model,
     {
       has: async () => true,
-      hasDigest: async () => true,
+      state: async () => 'granted',
+      digestState: async () => 'granted',
       grant: async () => null,
-      earlierQuestionOpen: async () => false,
-      closeEarlierQuestion: async () => undefined,
     },
   );
   expect(send).toHaveBeenCalledTimes(1);

@@ -1,3 +1,6 @@
+const mealRecords =
+  '하루 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요.';
+
 /** App-owned model settings copy; privacy and billing notices retain their original meaning. */
 export const modelSettingsKo = {
   'settings.externalProviders': '외부 제공자',
@@ -33,8 +36,14 @@ export const modelSettingsKo = {
   'modelSettings.saveWithoutNewSearchConsent': '새 검색 동의 없이 저장',
   'modelSettings.consentRecipient': '전송받는 곳: {recipient}',
   'modelSettings.consentMealRecordsTitle': '식단 기록 공유',
-  'modelSettings.consentMealRecords':
-    '하루 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요. 이 권한으로는 식단 사진이나 대화 사진을 보내지 않아요.',
+  'modelSettings.consentMealRecords': `${mealRecords} 이 권한으로는 식단 사진이나 대화 사진을 보내지 않아요.`,
+  // Beside the consent for meal photos below, which these records do not rule out.
+  'modelSettings.consentMealRecordsBesidePhotos': mealRecords,
+  'modelSettings.consentMealMenuPhotos':
+    '식사를 등록할 때와 식사 화면에서 메뉴 찾기를 누를 때, 그 식사의 사진 전부를 {recipient}의 {model}로 보내 메뉴 이름을 찾아요. 사진에 보이는 사람, 장소, 글자도 함께 전송돼요. 위치 정보는 지우고 보내요. 시각, 인원, 건강 기록, 다른 대화는 보내지 않아요. 사진이 많으면 여러 번 나눠 분석하며, 선택한 모델에 따라 이용료가 늘 수 있어요. 등록할 때 자동으로 보내는 것은 식단 설정에서 끌 수 있어요.',
+  'modelSettings.consentDayPhotos':
+    '이날 사진 분류를 누르면 고른 날짜에 찍은 사진의 축소본과 음식 여부를 묻는 질문을 {recipient}의 {model}로 보내요. 음식이 아닌 사진도 포함돼요. 사진 속 사람, 장소, 글자도 전송돼요. 위치 정보는 지우고 긴 변 512px 이하로 줄여요. 이용료가 발생할 수 있어요.',
+  'modelSettings.consentMealPhotosAction': '식단 사진 전송 동의하기',
   'modelSettings.consentAnalysisPhotos':
     '하루 요약, 진료 질문, 질환 가능성을 새로 만들 때 해당 기간에 대화로 보낸 사진 중 필요한 사진을 {recipient}의 {model}로 자동 전송합니다. 이미지 입력을 지원할 때만 대화에 보냈던 사진을 그대로 사용하며, 당시 질문과 답변은 함께 보내지 않습니다. 사진에 보이는 건강 정보도 전송될 수 있습니다.',
   'modelSettings.consentConversationData':
