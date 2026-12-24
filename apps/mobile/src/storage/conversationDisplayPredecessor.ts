@@ -1,9 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import {
-  acquireIndependentReadEpoch,
-  awaitIndependentReadSettlement,
-} from './protectedReadEpoch';
-import { captureIndependentReadRevision } from './protectedReadRevision';
+import { acquireIndependentReadEpoch } from './protectedReadEpoch';
 
 export type ConversationDisplayLease = Readonly<{
   id: string;
@@ -151,70 +147,5 @@ export function createConversationDisplayPredecessorReader(
     } finally {
       epoch?.dispose();
     }
-  };
-}
-
-/** Observe only the exact immutable predecessor, not arbitrary current model
- * writes. The guard is a wakeup; the committed edge decides revocation. */
-export function createConversationDisplayPredecessorWatch(
-  database: SqlDatabase,
-  read: ReturnType<typeof createConversationDisplayPredecessorReader>,
-  isCurrentDatabase: (owner: SqlDatabase) => boolean = () => false,
-) {
-  return (
-    active: ConversationDisplayLease,
-    older: ConversationDisplayLease,
-    signal: AbortSignal,
-    retire: () => void,
-  ) => {
-    let stopped = false;
-    let stopGuard: (() => void) | undefined;
-    const stop = () => {
-      stopped = true;
-      stopGuard?.();
-    };
-    const current = () =>
-      !stopped && !signal.aborted && isCurrentDatabase(database);
-    const check = async () => {
-      // The first callback runs before the native mutation was submitted.
-      // Never keep a cancelled mount alive to continue the SQL witness.
-      while (current()) {
-        if (
-          !(await awaitIndependentReadSettlement(database, undefined, signal))
-        )
-          break;
-        if (!current()) break;
-        const revision = captureIndependentReadRevision(database);
-        if (!revision) continue;
-        // The original positive lookup already observed the schema. Recheck
-        // only identity metadata; do not rehydrate any text on ordinary writes.
-        const candidate = await read(active, signal, true);
-        if (!current()) break;
-        if (!revision.current()) continue;
-        if (
-          candidate?.id !== older.id ||
-          candidate.version !== older.version ||
-          candidate.generation !== older.generation
-        )
-          break;
-        if (arm(revision)) return;
-      }
-      if (!stopped && !signal.aborted) retire();
-    };
-    const arm = (
-      revision: NonNullable<ReturnType<typeof captureIndependentReadRevision>>,
-    ) => {
-      if (!current()) return false;
-      stopGuard = revision.watch(() => {
-        stopGuard?.();
-        stopGuard = undefined;
-        check().catch(() => {
-          if (!stopped && !signal.aborted) retire();
-        });
-      });
-      return !!stopGuard;
-    };
-    const initial = captureIndependentReadRevision(database);
-    return initial && arm(initial) ? { current, stop } : undefined;
   };
 }

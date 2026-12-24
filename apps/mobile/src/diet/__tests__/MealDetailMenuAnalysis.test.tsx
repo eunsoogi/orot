@@ -154,7 +154,7 @@ test('a found result shows once with the check request', async () => {
       added: 2,
       overflow: 0,
       photoCount: 1,
-      sentCount: 1,
+      usedCount: 1,
     },
   });
   await renderDetail();
@@ -173,8 +173,12 @@ test('sign-in expiry offers the accounts screen', async () => {
   expect(fixture.actions.push).toHaveBeenCalledWith('settings-accounts');
 });
 
-test('no reply offers to find again', async () => {
-  await withMenu(failed('timeout'));
+test.each([
+  'invalid_response',
+  // Only earlier versions stored this reason; its meals keep opening the same way.
+  'timeout',
+] as const)('no usable reply (%s) offers to find again', async reason => {
+  await withMenu(failed(reason));
   await renderDetail();
   expect(await screen.findByTestId('diet-menu-result')).toHaveTextContent(
     /메뉴를 받지 못했어요/,

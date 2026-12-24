@@ -206,7 +206,6 @@ export function continuousConversationPolicy<
   return {
     ...store,
     continuous: enabled,
-    readPreviousDisplay: options.readPreviousDisplay,
     synchronizeModel,
     selectionUnchanged: options.selectionUnchanged,
     recoverReportSelection,

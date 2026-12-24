@@ -198,6 +198,7 @@ export function useNextVisitQuestionsRoute(
       generationMetadata?: import('../../nextVisitQuestions/types').VisitQuestionGenerationMetadata,
     ): Promise<SaveReviewedQuestionsResult<VisitQuestionEvidenceItem>> => {
       setSaveNotice('');
+      const validateEarlier = captureValidator();
       try {
         const result = await operations.save({
           appointment: currentAppointment,
@@ -206,9 +207,15 @@ export function useNextVisitQuestionsRoute(
           expectedSavedQuestions,
           generationMetadata,
           resolveSource,
-          validateGeneratedArtifact: captureValidator() ?? undefined,
+          validateGeneratedArtifact: validateEarlier ?? undefined,
         });
-        rememberValidator(result.validateSource);
+        // Saved questions keep the citations that an earlier context registered.
+        rememberValidator(
+          async (reference, signal) =>
+            (await result.validateSource(reference, signal)) ||
+            (!signal.aborted &&
+              Boolean(await validateEarlier?.(reference, signal))),
+        );
         return {
           questions: result.questions,
           caveats: result.caveats,

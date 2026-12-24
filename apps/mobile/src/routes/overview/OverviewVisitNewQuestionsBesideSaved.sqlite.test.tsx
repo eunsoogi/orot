@@ -1,13 +1,15 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { AppState, type AppStateStatus } from 'react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import type { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
+import { addNight } from '../../aiFeatures/integration/testSupport/savedQuestionSaveFixture';
 import { saveVisitQuestionRoute } from '../../aiFeatures/integration/visitQuestionsRouteSave';
 import { installFingerprint } from '../../storage/testSupport/vectorStore';
+import { watchAppSwitches } from './testSupport/overviewAppSwitches';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
 import { expectVisitAfterRestart } from './testSupport/overviewVisitRestart';
@@ -147,58 +149,15 @@ describe.each(visitModelKinds)('%s', model => {
   });
 
   test('keeps both questions through app switch, background and lock', async () => {
-    const listeners = new Set<(phase: AppStateStatus) => void>();
-    jest
-      .spyOn(AppState, 'addEventListener')
-      .mockImplementation((event, listener) => {
-        if (event === 'change') listeners.add(listener);
-        return { remove: () => listeners.delete(listener) } as never;
-      });
+    const expectShownThroughout = watchAppSwitches();
     await pressCreateVisitQuestions({
       model,
       savedQuestion: true,
       replies: [read, questions()],
-      // One more night in the period that the saved question cites.
-      beforeCreate: f =>
-        f.records.put('health_observation', {
-          ...f.observation,
-          id: 'added-night',
-          effectiveAt: '2026-10-03T01:10:00Z',
-          endedAt: '2026-10-03T01:20:00Z',
-        }),
+      beforeCreate: addNight,
       async afterCreate({ f, emit }) {
         await visitCard.generated(generated);
-        expect(listeners.size).toBeGreaterThan(0);
-        const shown = [generated, f.question.questionText].map(text =>
-          screen.getByText(text),
-        );
-        const card = JSON.stringify(screen.toJSON());
-        const unchanged = () => {
-          for (const node of shown) {
-            expect(screen.getByText(node.props.children)).toBe(node);
-            expect(node).toBeVisible();
-          }
-          expect(JSON.stringify(screen.toJSON())).toBe(card);
-        };
-        const move = async (phase: AppStateStatus) => {
-          await act(async () => {
-            AppState.currentState = phase;
-            for (const listener of [...listeners]) listener(phase);
-            emit({ kind: phase === 'active' ? 'foreground' : 'phase' });
-          });
-          unchanged();
-        };
-        const lock = async (available: boolean) => {
-          await act(async () => emit({ kind: 'protectedData', available }));
-          unchanged();
-        };
-        await move('inactive');
-        await move('active');
-        await move('inactive');
-        await move('background');
-        await lock(false);
-        await lock(true);
-        await move('active');
+        await expectShownThroughout([generated, f.question.questionText], emit);
       },
     });
   });

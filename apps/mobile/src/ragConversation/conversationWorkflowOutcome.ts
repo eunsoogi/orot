@@ -180,6 +180,9 @@ export async function conversationWorkflowOutcome(
               ? `${result.value.answer}\n\n${t('ragConversation.literature.historicalRankedEvidence')}`
               : `${result.value.answer}\n\n${t('ragConversation.literature.historicalEvidence')}`,
       citations: presentation.citations,
+      ...(result.value.possibilityPartial
+        ? { possibilityPartial: true as const }
+        : {}),
       ...(result.value.localClaimPassages
         ? { localClaimPassages: result.value.localClaimPassages }
         : {}),

@@ -33,6 +33,7 @@ export type {
   EvidenceSearchRequest,
   EvidenceSearchTool,
   EvidenceSourceKind,
+  EvidenceLocalDays,
   EvidenceTimeRange,
   ExecutionConsentPort,
   ExternalMedicalQueryConsentDecision,
@@ -148,7 +149,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly execution: MultiAgentExecutionIdentity;
   readonly provider: LanguageModelProvider;
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
-  readonly watchLookupAnswer?: true;
+  /** Marks the answer after a completed local lookup for the adapter. */
+  readonly lookupAnswer?: true;
   readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;
   readonly onModelStage?: import('./modelStageDiagnostics').ModelStageObserver;
   /** Optional own-field presence only; never exposes decoded text or values. */

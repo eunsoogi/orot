@@ -177,6 +177,7 @@ export function createConversationColdRequest(
           owner: result.sourceOwner,
           outcome: result.outcome,
           committed: request.committed,
+          requestCreatedAt: turn.requestCreatedAt,
         });
         if (change) input.update(id, change);
         input.lifetime.answered(controller, request.committed);

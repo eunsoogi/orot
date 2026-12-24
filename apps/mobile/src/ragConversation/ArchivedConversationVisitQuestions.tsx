@@ -35,6 +35,8 @@ export function ArchivedConversationVisitQuestions({
   readonly theme: NextVisitQuestionsTheme;
 }) {
   const marker = message.archivedVisitBookmark;
+  // An earlier turn is read under the conversation that stores it.
+  const earlier = message.earlierConversation;
   const turnId = message.voiceTimelineOrder?.id;
   const createdAt = message.voiceTimelineOrder?.createdAt;
   const [generation, setGeneration] = useState(0);
@@ -70,7 +72,7 @@ export function ArchivedConversationVisitQuestions({
   useLayoutEffect(() => {
     settled.current = undefined;
     setQuestions(undefined);
-    const lease = store.savedReportLease(sessionId);
+    const lease = earlier ?? store.savedReportLease(sessionId);
     const original =
       marker && lease && archivedVisitBookmarkOriginal(marker, lease);
     if (
@@ -139,6 +141,7 @@ export function ArchivedConversationVisitQuestions({
     };
   }, [
     createdAt,
+    earlier,
     generation,
     marker,
     routeVisible,

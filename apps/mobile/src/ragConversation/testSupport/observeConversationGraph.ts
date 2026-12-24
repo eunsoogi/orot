@@ -28,7 +28,7 @@ export function observeConversationGraph() {
     return invoke.apply(this, args);
   });
   const model = jest.spyOn(BaseChatModel.prototype, 'invoke');
-  // Watched answers enter through the streaming adapter, which owns `stream`.
+  // Answers after a lookup enter through the streaming adapter, which owns `stream`.
   const streaming = createProductionChatModel({
     capabilities: { streaming: false },
   } as Parameters<typeof createProductionChatModel>[0]);
@@ -45,7 +45,7 @@ export function observeConversationGraph() {
       nodes: string[],
       adapter: string,
       calls = 1,
-      /** A watched report enters through the streaming adapter. */
+      /** A report enters through the streaming adapter. */
       entry: jest.SpyInstance = model,
     ) {
       expect(graph).toHaveBeenCalledTimes(1);

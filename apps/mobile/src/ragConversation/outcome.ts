@@ -18,7 +18,6 @@ export type RagConversationFailureKind =
   | 'provider_unavailable'
   | 'apple_model_not_ready'
   | 'provider_internal'
-  | 'provider_answer_stalled'
   | 'provider_context_limit'
   | 'provider_response_malformed'
   | 'provider_output_length'
@@ -59,6 +58,11 @@ export type RagConversationOutcome =
       readonly committedPossibilityOriginal?: true;
       /** The transaction accepted a reply, not a requested report. */
       readonly possibilityConversationOnly?: true;
+      /** The answer is a reply as well, but its save failed. */
+      readonly possibilityUnsavedReply?: true;
+      /** The model answered a report request but called its answer partial. */
+      readonly possibilityPartial?: true;
+      /** The transaction accepted a complete report that only display may use. */
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;
@@ -136,8 +140,6 @@ export function providerFailureKind(
       return code;
     case 'safety_refusal':
       return 'provider_refused';
-    case 'response_stalled':
-      return 'provider_answer_stalled';
     case 'required_tool_missing':
       return 'required_evidence_tool_missing';
     case 'output_length_limit':

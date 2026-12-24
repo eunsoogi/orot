@@ -1,0 +1,76 @@
+import { createContext, useContext, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
+import { AppText } from '../layout/AppText';
+import { appColors } from '../layout/appColors';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
+import type { ConversationTaskCard } from '../storage/conversationTaskCardCodec';
+import { useOptionalConversationSessions } from './ConversationSessionsContext';
+import { ConversationVoiceEndMarker } from './ConversationVoiceEndMarker';
+import type { TimelineMark } from './joinedHistoryDisplay';
+
+export type DailyReportTask = Extract<
+  ConversationTaskCard,
+  { readonly kind: 'daily_report' }
+>;
+/** Draws a stored report card for reading only: it saves nothing into the card
+ * and offers no request. The route supplies it with its report reader. */
+export const ReadOnlyReportCardContext = createContext<
+  ((task: DailyReportTask, id: string) => ReactNode) | undefined
+>(undefined);
+
+/** One place of the joined history that holds no message. */
+export function ConversationTimelineMark({ mark }: { mark: TimelineMark }) {
+  if (mark.kind === 'session-start')
+    return (
+      <View
+        testID="conversation-session-start"
+        style={styles.rule}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+      />
+    );
+  // A stored row that cannot be read is not an error of the screen.
+  if (mark.kind === 'unreadable')
+    return (
+      <AppText testID="conversation-unreadable-rows" style={styles.unreadable}>
+        {t('ragConversation.history.unreadable')}
+      </AppText>
+    );
+  return <EarlierConversationCard mark={mark} />;
+}
+
+function EarlierConversationCard({
+  mark: { card, conversation },
+}: {
+  mark: Extract<TimelineMark, { readonly kind: 'card' }>;
+}) {
+  const store = useOptionalConversationSessions();
+  const renderReport = useContext(ReadOnlyReportCardContext);
+  if (card.task.kind === 'daily_report')
+    return <>{renderReport?.(card.task, card.id)}</>;
+  if (card.task.kind !== 'voice_end') return null;
+  const readQuote = store?.readEarlierVoiceQuote;
+  return (
+    <ConversationVoiceEndMarker
+      task={card.task}
+      readObserved={
+        card.hasObservedVoiceCaptions && readQuote
+          ? signal => readQuote({ conversation, marker: card.id, signal })
+          : undefined
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  rule: { height: 1, backgroundColor: appColors.border },
+  unreadable: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+    textAlign: 'center',
+  },
+});

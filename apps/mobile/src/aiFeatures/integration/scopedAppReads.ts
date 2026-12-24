@@ -1,7 +1,8 @@
-import type {
-  EvidenceSearchRequest,
-  EvidenceSearchTool,
-  MultiAgentWorkflowOptions,
+import {
+  isWithinLocalDays,
+  type EvidenceSearchRequest,
+  type EvidenceSearchTool,
+  type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import { conversationSettingsPermissions } from '../../agent/execution/conversationSettingsPermissions';
@@ -48,6 +49,19 @@ function withinTimeRange(
     Number.isFinite(allowedTo) &&
     from >= allowedFrom &&
     to <= allowedTo
+  );
+}
+
+/** A request may leave the days out. It may never name a day the execution did not. */
+function withinLocalDays(
+  { localDays }: EvidenceSearchRequest['allowedScope'],
+  allowed: EvidenceSearchRequest['allowedScope'],
+) {
+  return (
+    !localDays ||
+    !allowed.timeRange ||
+    (isWithinLocalDays(localDays.first, allowed.localDays) &&
+      isWithinLocalDays(localDays.last, allowed.localDays))
   );
 }
 
@@ -160,6 +174,7 @@ export function bindScopedAppReads(
             request.allowedScope.timeRange,
             execution.allowedScope.timeRange,
           ) &&
+          withinLocalDays(request.allowedScope, execution.allowedScope) &&
           tool.id === name &&
           tool.search === search &&
           admitted(owner, tool, kind, needsParent);

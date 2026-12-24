@@ -8,7 +8,6 @@ import { restoreApprovedPlainTextIdentity } from '@orot/model-runtime';
 import { NativeStreamingChatModel } from './streaming';
 import { NativeChatModelError } from './chatModel';
 import { toLangChainMessages } from './messages';
-import { watchLookupAnswerStream } from './lookupAnswerWatchdog';
 
 /** Every production provider uses its terminal response for final text. Live text is preview-only. */
 export function createProductionChatModel(provider: LanguageModelProvider) {
@@ -28,7 +27,7 @@ export async function invokeProductionRequest(
     event: Extract<LanguageModelStreamEvent, { type: 'text_delta' | 'text_snapshot' }>,
   ) => void,
   analysisContextWindow?: number,
-  watch?: 'lookup_answer' | 'report',
+  lookupAnswer = false,
   onStreamTextObserved?: () => void,
 ): Promise<LanguageModelResponse> {
   let response: LanguageModelResponse | undefined;
@@ -55,22 +54,10 @@ export async function invokeProductionRequest(
               ...options,
               // Only this buffered path accepts unvalidated JSON fragments.
               ...(wire.responseFormat ? { privateStructuredDeltas: true as const } : {}),
-              ...(watch === 'lookup_answer' ? { watchLookupAnswer: true as const } : {}),
+              ...(lookupAnswer ? { lookupAnswer: true as const } : {}),
               ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
             };
-            // The adapter declares its limits. The call gets its own stop signal so a
-            // stalled request is cancelled while the run signal stays live.
-            const limits = watch ? provider.capabilities.lookupAnswerWatchdog : undefined;
-            const iterator = (
-              limits
-                ? watchLookupAnswerStream(
-                    (callSignal, onProgress) =>
-                      provider.stream!(wire, { ...execution, callSignal, onProgress }),
-                    limits,
-                    options?.signal ?? signal,
-                  )
-                : provider.stream!(wire, execution)
-            )[Symbol.asyncIterator]();
+            const iterator = provider.stream!(wire, execution)[Symbol.asyncIterator]();
             const stop = () => {
               try {
                 if (iterator.return) {

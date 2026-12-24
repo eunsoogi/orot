@@ -148,7 +148,7 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
             finishReason: 'complete',
           },
         });
-        // The Apple report arrives as a watched stream of the same reply.
+        // The Apple report arrives as a private stream of the same reply.
         const stream = allow
           ? jest
               .spyOn(appleFoundationModelsProvider, 'stream')

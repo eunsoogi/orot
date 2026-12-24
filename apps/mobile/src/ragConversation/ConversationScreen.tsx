@@ -150,7 +150,7 @@ export function ConversationScreen({
                   ? voiceSelection?.revision
                   : undefined
               }
-              controls={{ ...composer, photo, restart }}
+              controls={{ ...composer, photo }}
               session={session}
               store={store}
               isEntryCurrent={isEntryCurrent}
@@ -165,7 +165,6 @@ export function ConversationScreen({
         >
           {overviewContent || (
             <ConversationHistory
-              previousDisplayOwner={{ store, route: isEntryCurrent }}
               coldResumeBusy={busy || session.restoring || session.retryingSave}
               onContinueCold={requestId =>
                 store.resumeCold(id, requestId).catch(() => {})

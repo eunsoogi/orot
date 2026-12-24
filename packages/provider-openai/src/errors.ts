@@ -1,7 +1,21 @@
 import type { ProviderError } from '@orot/model-runtime';
 import type { ChatGPTPlanNativeError } from './native-contract';
 
-export function toProviderError(value: unknown): ProviderError {
+/** Failures that native code only reports after reading something the service sent. */
+const REPLY_KINDS = new Set<unknown>([
+  'incomplete',
+  'malformed_response',
+  'usage_limit',
+  'usage_unavailable',
+]);
+
+/** Whether the service itself replied with this native error, or no reply arrived. */
+export function isServiceReply(value: unknown): boolean {
+  const { httpStatusCode, bodyShape, kind } = nativeError(value);
+  return httpStatusCode !== undefined || bodyShape !== undefined || REPLY_KINDS.has(kind);
+}
+
+function nativeError(value: unknown): ChatGPTPlanNativeError {
   const record =
     typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
   const nested =
@@ -13,7 +27,9 @@ export function toProviderError(value: unknown): ProviderError {
       ? (nested.userInfo as Record<string, unknown>)
       : {};
   const nestedCode = typeof nested.code === 'string' ? nested.code : undefined;
-  const details: ChatGPTPlanNativeError = {
+  const bodyShape = nested.bodyShape ?? userInfo.bodyShape;
+  return {
+    bodyShape: typeof bodyShape === 'string' ? bodyShape : undefined,
     kind:
       typeof nested.kind === 'string'
         ? (nested.kind as ChatGPTPlanNativeError['kind'])
@@ -33,6 +49,10 @@ export function toProviderError(value: unknown): ProviderError {
           ? userInfo.code
           : nestedCode,
   };
+}
+
+export function toProviderError(value: unknown): ProviderError {
+  const details = nativeError(value);
   // Refusal takes precedence over HTTP/availability categories and is never retried.
   if (details.code === 'safety_refusal' || details.code === 'content_filter') {
     return {

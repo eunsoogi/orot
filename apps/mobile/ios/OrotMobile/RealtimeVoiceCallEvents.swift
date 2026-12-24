@@ -131,13 +131,23 @@ extension RealtimeVoiceCall {
 }
 
 extension RealtimeVoiceCall {
+    /// Inactive is not left: a muted call keeps its socket and controls until the background.
+    /// This never lets a tool run or a result start to leave.
+    func keepsMutedConnection() -> Bool {
+        paused && !background() && liveIsCurrent()
+    }
+
+    func mayKeepConnection() -> Bool {
+        managedExecutionAllowed() || keepsMutedConnection()
+    }
+
     /// Results need live audio. The one exception is the rest of a result that had begun to leave
     /// when the call was muted; stopping there would make its delivery unknown.
     func mayWriteManagedResult() -> Bool {
         if ready, !paused, token != nil, managedExecutionAllowed() {
             return true
         }
-        return managedResponses?.finishesMutedWrite == true && foreground()
+        return managedResponses?.finishesMutedWrite == true && (foreground() || keepsMutedConnection())
     }
 }
 
