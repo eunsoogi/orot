@@ -1,13 +1,8 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { executionLimit } from './executionLimits';
 import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
-import { callModelWithEvidenceFreshness, revalidateCurrentEvidence } from './modelCallFreshness';
-import {
-  canceled,
-  reportProgress,
-  reportTaskStreamEvent,
-  type RuntimeContext,
-} from './runtimeContext';
+import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { reportProgress, reportTaskStreamEvent, type RuntimeContext } from './runtimeContext';
+import { isStalledReply, reserveStalledReplyRetry } from './stalledReplyRetry';
 import type { WorkflowState } from './state';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
 
@@ -23,9 +18,6 @@ function watched(display?: ModelTextObserver) {
     watchLookupAnswer: true as const,
   });
 }
-
-const stalled = (outcome: ModelCallOutcome | undefined) =>
-  outcome?.status === 'unavailable' && outcome.errorCode === 'response_stalled';
 
 /** Match the answer to a current validated local read, never a mutation or initial
  * proposal. The route qualifies by its declared limits, not by name or location:
@@ -65,31 +57,21 @@ export async function callLookupAnswer<T>(
   const shown = watched(display?.current);
   const first = await callModelWithEvidenceFreshness(context, offered, shown ?? observe, replay);
   // A stopped answer leaves no partial text on screen: clear it as the stop returns.
-  if (shown && stalled(first)) reportTaskStreamEvent(context, { type: 'started' });
+  if (shown && isStalledReply(first)) reportTaskStreamEvent(context, { type: 'started' });
   if (context.midTurnSteeringBudget?.used) state = { ...state, modelCalls: state.modelCalls + 1 };
   context.midTurnSteeringBudget = undefined;
-  if (
-    !stalled(first) ||
-    context.lookupReplyRetried ||
-    state.modelCalls >= executionLimit(state.budget, 'maxModelCalls')
-  )
-    return { outcome: first, state };
-
-  if (context.signal.aborted) {
-    canceled(context);
-    return { outcome: undefined, state };
-  }
-  if (!(await revalidateCurrentEvidence(context, 'not_started')))
-    return { outcome: undefined, state };
-  context.lookupReplyRetried = true;
-  state = { ...state, modelCalls: state.modelCalls + 1 };
+  const reserved = await reserveStalledReplyRetry(context, state, first);
+  if (reserved.status !== 'retry')
+    return { outcome: reserved.status === 'keep' ? first : undefined, state };
+  state = reserved.state;
   reportProgress(context, { type: 'model_started', phase: 'revised_response' });
   // The base messages already carry the checked batch. Omit native handoffs and tools:
   // the retry starts a fresh session and cannot request another read or action.
   const again = shown && watched(display?.next());
   const retry = await callModelWithEvidenceFreshness(context, request, again || observe, replay);
   const toolCall = retry?.status === 'response' && retry.response.toolCalls.length > 0;
-  if (again && (toolCall || stalled(retry))) reportTaskStreamEvent(context, { type: 'started' });
+  if (again && (toolCall || isStalledReply(retry)))
+    reportTaskStreamEvent(context, { type: 'started' });
   if (toolCall) return { outcome: { status: 'unavailable', errorCode: 'response_stalled' }, state };
   if (retry?.status === 'unavailable' && retry.errorCode === 'internal_error')
     return { outcome: first, state };

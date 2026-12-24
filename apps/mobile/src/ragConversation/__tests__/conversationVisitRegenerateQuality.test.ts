@@ -7,7 +7,10 @@ import {
   preparedContext,
   selectedOption,
 } from '../../agent/visitQuestions/testSupport/workflowFixtures';
-import { suggestionOutput } from '../../agent/visitQuestions/testSupport/responseCorrectionFixtures';
+import {
+  singleSuggestionOutput,
+  suggestionOutput,
+} from '../../agent/visitQuestions/testSupport/responseCorrectionFixtures';
 import { runVisitQuestionWorkflow } from '../../agent/visitQuestions/workflow';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { createConversationSessions } from '../conversationSessions';
@@ -53,7 +56,8 @@ test('regeneration uses the same decision prompt and bounded quality correction 
   }));
   const message = store.getSnapshot().sessions[0]!.messages[1]!;
   const { provider, requests } = makeProvider([
-    suggestionOutput('기록이 정확한지 어떤 방법으로 확인하나요?'),
+    // No other question here can settle, so the one invalid form is corrected.
+    singleSuggestionOutput('기록이 정확한지 어떤 방법으로 확인하나요?'),
     suggestionOutput('수면 변화와 관련해 어떤 점을 관찰하면 좋을까요?'),
   ]);
   const { selection, option } = selectedOption(provider, 'on-device');

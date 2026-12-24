@@ -24,7 +24,8 @@ export function validateInitialConversationResponse(
   if (
     !candidate ||
     candidate.length > 300 ||
-    /[\d{}<>]|https?:|\n/iu.test(candidate)
+    // A bracket is a copied placeholder such as "(topic)", never plain speech.
+    /[\d{}<>()[\]]|https?:|\n/iu.test(candidate)
   )
     return undefined;
   if (

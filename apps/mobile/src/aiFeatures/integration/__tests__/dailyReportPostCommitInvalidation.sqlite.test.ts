@@ -140,6 +140,7 @@ test.each(['model selection change', 'stop', 'event edit'] as const)(
         native,
       )(reportRequest());
       expect(seeded.status).toBe('completed');
+      let commitNotices = 0;
       const race = interleaveDailyReportSave(connection.database, {
         async afterProof(read) {
           if (read === 1)
@@ -147,8 +148,9 @@ test.each(['model selection change', 'stop', 'event edit'] as const)(
         },
         beforeWrite() {},
         didWrite() {},
-        didCommit(attempt) {
-          if (attempt !== 2) return;
+        didCommit() {
+          commitNotices++;
+          if (commitNotices !== 1) return;
           if (mode === 'event edit') native.change();
           else native.listeners.forEach(listener => listener());
           if (mode === 'model selection change') switchSelection();
@@ -174,6 +176,7 @@ test.each(['model selection change', 'stop', 'event edit'] as const)(
         ...reportRequest(controller.signal),
         mode: { kind: 'revise', expectedRunId: 'previous' },
       });
+      expect(commitNotices).toBe(1);
       expect(result).toMatchObject({
         status: 'failed',
         code:

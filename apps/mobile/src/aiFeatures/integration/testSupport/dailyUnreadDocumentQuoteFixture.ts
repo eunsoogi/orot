@@ -108,7 +108,7 @@ export const noRelevantQuoteCases = [
     'underlying document is the only evidence',
     false,
     false,
-    'malformed_output',
+    'source_unavailable',
   ],
   ['typed provider refusal', false, false, 'provider_refused'],
   ['unfinished quote', false, false, 'malformed_output'],

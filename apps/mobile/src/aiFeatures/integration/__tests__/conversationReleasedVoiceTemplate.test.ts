@@ -1,4 +1,5 @@
 import { proposeConversationTemplate } from '../../../ragConversation/conversationTemplateProposal';
+import { composerOpeningRoutes } from '../testSupport/composerOpeningRoute';
 import {
   choice,
   fixture,
@@ -32,5 +33,36 @@ test.each(['same', 'different', 'retired', 'not-released'] as const)(
       expect(result).toBeUndefined();
       expect(f.generate).not.toHaveBeenCalled();
     }
+  },
+);
+
+test.each([
+  ...composerOpeningRoutes.map(route => [route, 'urgent'] as const),
+  // The control: only this turn may still ask for its usual separate opening.
+  ['apple', 'not-urgent'] as const,
+])(
+  '%s: a released voice report that the model calls %s',
+  async (route, urgency) => {
+    const f = fixture(choice({ intent: 'ordinary', urgency }), true, route);
+    const { providerId, modelId } = f.input.observer.templateProposalOwner!;
+    const result = await proposeConversationTemplate({
+      ...f.input,
+      observer: {
+        ...f.input.observer,
+        inputOrigin: 'shortcut',
+        expectedVoiceSelection: { providerId, modelId },
+        modelTemplateAdmission: {
+          today: null,
+          current: () => true,
+          releasedVoiceReport: true,
+        },
+      },
+    });
+    // `localActionOnly` is what lets the usual separate opening run.
+    expect(result).toEqual({
+      intent: 'ordinary',
+      spent: true,
+      ...(urgency === 'not-urgent' && { localActionOnly: true }),
+    });
   },
 );

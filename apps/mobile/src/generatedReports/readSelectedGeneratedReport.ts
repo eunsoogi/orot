@@ -10,11 +10,9 @@ import {
   savedVisitRecordsTarget,
   savedVisitCatalogVersions,
 } from './savedVisitRecordsSource';
-import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
+import { readSavedDailyDetail } from './readSavedDailyDetail';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
-import { readSavedDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
-import { readHistoricalDailyBody } from '../storage/dailyReportHistoricalBody';
 import { createSymptomSummaryPersistence } from '../aiFeatures/integration/symptomSummaryPersistence';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
@@ -64,37 +62,14 @@ export async function readSelected(
           current,
         )
       : null;
-  if (row.kind === 'daily_report') {
-    // Never substitute the current head. Only the owned full Records
-    // tap can use the exact prospective supersession receipt.
-    // Shown as saved: no record or Calendar re-read, whatever the Calendar
-    // access now (it governs only reading the Calendar again).
-    const state: {
-      result:
-        | Awaited<ReturnType<typeof readSavedDailyReportArtifact>>
-        | Awaited<ReturnType<typeof readHistoricalDailyBody>>;
-    } = { result: null };
-    await database.transaction(async tx => {
-      if (!current()) return;
-      state.result = await readSavedDailyReportArtifact(tx, row.id);
-      if (!state.result && historicalDaily && current())
-        state.result = await readHistoricalDailyBody(tx, row, current);
-    });
-    if (!current() || !state.result) return null;
-    return {
-      paragraphs: [],
-      dailyReport: dailyReportPresentation({
-        status: 'saved',
-        ...state.result,
-      }),
-      savedDailySources: {
-        savedSources: state.result.context.sourceSnapshot?.records.map(
-          ({ source, occurrence }) => ({ source, occurrence }),
-        ),
-        timeZone: state.result.context.identity.timeZone,
-      },
-    };
-  }
+  if (row.kind === 'daily_report')
+    return readSavedDailyDetail(
+      database,
+      row,
+      current,
+      historicalDaily,
+      ownsRecords,
+    );
   const registry = new LocalEvidenceReferenceRegistry();
   if (row.origin === 'visit') {
     const selectedProof = selectedRecentSummary(row);

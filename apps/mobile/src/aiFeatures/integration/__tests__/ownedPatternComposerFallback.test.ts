@@ -87,6 +87,40 @@ test('display-only questions never expand the set offered to the composer provid
   expect(capture(1)?.planIds).toEqual([offered[0]!.id]);
 });
 
+test.each([
+  [{ status: 'failed', kind: 'retrieval_failed' }, 'retrieval_failed'],
+  [
+    { status: 'failed', kind: 'provider_response_malformed' },
+    'provider_response_malformed',
+  ],
+  [{ status: 'failed', kind: 'stale_evidence' }, 'stale_evidence'],
+  [
+    { status: 'failed', kind: 'provider_answer_stalled' },
+    'provider_answer_stalled',
+  ],
+  [{ status: 'failed' }, 'validation_failed'],
+  [{ status: 'model-unavailable' }, 'provider_unavailable'],
+  [{ status: 'denied' }, 'consent_required'],
+] as const)(
+  'a comparison started from the composer keeps the cause of %j',
+  async (outcome, kind) => {
+    const questions = prepareOverviewHealthPatternQuestions(offered);
+    const turn = capturePatternComposerTurn({
+      window: { weeks: 4, questions },
+      isCurrent: () => true,
+      launch: async () => outcome,
+    });
+    await expect(
+      turn?.select(
+        questions[0]!.plan.id,
+        new AbortController().signal,
+        () => true,
+        {} as never,
+      ),
+    ).resolves.toEqual({ status: 'failure', kind });
+  },
+);
+
 function offer(intent: 'ordinary' | 'health-pattern-clarify') {
   const f = fixture(choice({ intent }));
   const current = jest.fn(() => true);

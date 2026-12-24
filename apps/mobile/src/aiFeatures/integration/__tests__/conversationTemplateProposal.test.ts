@@ -9,6 +9,7 @@ import {
   choice,
   fixture,
   question,
+  spentProposal,
 } from '../testSupport/conversationTemplateProposalFixture';
 import {
   urgentCallRequests,
@@ -28,10 +29,9 @@ test.each(['daily-report', 'possibilities', 'visit-questions', 'ordinary'])(
   'one authorized tool-only proposal preserves the original prompt: %s',
   async intent => {
     const f = fixture(choice({ intent }));
-    await expect(proposeConversationTemplate(f.input)).resolves.toEqual({
-      intent,
-      spent: true,
-    });
+    await expect(proposeConversationTemplate(f.input)).resolves.toStrictEqual(
+      spentProposal(intent),
+    );
     expect(f.generate).toHaveBeenCalledTimes(1);
     const [request] = f.generate.mock.calls[0]!;
     expect(
@@ -41,7 +41,7 @@ test.each(['daily-report', 'possibilities', 'visit-questions', 'ordinary'])(
     expect(f.authorization).toHaveBeenCalledWith(
       expect.objectContaining({
         recipient: 'synthetic-selected-recipient',
-        allowedScope: { sourceKinds: [] },
+        allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
         consentScope: expect.objectContaining({
           purpose: 'record_conversation',
         }),
@@ -70,10 +70,9 @@ test.each([
   'never accepts non-enum or model-owned targets: %j',
   async response => {
     const f = fixture(response);
-    await expect(proposeConversationTemplate(f.input)).resolves.toEqual({
-      intent: undefined,
-      spent: true,
-    });
+    await expect(proposeConversationTemplate(f.input)).resolves.toStrictEqual(
+      spentProposal(undefined),
+    );
   },
 );
 
@@ -125,7 +124,7 @@ test.each([
   const f = fixture(choice({ intent }));
   await expect(
     proposeConversationTemplate({ ...f.input, question: request }),
-  ).resolves.toEqual({ intent, spent: true });
+  ).resolves.toStrictEqual(spentProposal(intent));
   expect(f.generate).toHaveBeenCalledTimes(1);
   const [sent] = f.generate.mock.calls[0]!;
   expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
@@ -170,7 +169,7 @@ test.each([...nonUrgentRequests, ...deferredContextRequests])(
     );
     await expect(
       proposeConversationTemplate({ ...f.input, question: request }),
-    ).resolves.toEqual({ intent: 'possibilities', spent: true });
+    ).resolves.toStrictEqual(spentProposal('possibilities'));
     expect(f.generate).toHaveBeenCalledTimes(1);
     const [sent] = f.generate.mock.calls[0]!;
     expect(sent.messages.filter(message => message.role !== 'system')).toEqual([
@@ -198,7 +197,7 @@ test('a late model proposal cannot revive a stopped owner', async () => {
   await dispatched;
   f.controller.abort();
   returned(providerSuccess(choice({ intent: 'visit-questions' })));
-  await expect(pending).resolves.toEqual({ intent: undefined, spent: true });
+  await expect(pending).resolves.toStrictEqual(spentProposal(undefined));
   expect(f.generate).toHaveBeenCalledTimes(1);
 });
 
@@ -208,10 +207,7 @@ test('a follow-up can route only with typed prior context; no visit contents or 
   const noPrior = fixture(choice({ intent }));
   await expect(
     proposeConversationTemplate({ ...noPrior.input, question: followup }),
-  ).resolves.toEqual({
-    intent: undefined,
-    spent: true,
-  });
+  ).resolves.toStrictEqual(spentProposal(undefined));
 
   const owned = fixture(choice({ intent }));
   owned.input.observer = {
@@ -224,10 +220,7 @@ test('a follow-up can route only with typed prior context; no visit contents or 
   };
   await expect(
     proposeConversationTemplate({ ...owned.input, question: followup }),
-  ).resolves.toEqual({
-    intent,
-    spent: true,
-  });
+  ).resolves.toStrictEqual(spentProposal(intent));
   const [request] = owned.generate.mock.calls[0]!;
   expect(request.messages.filter(message => message.role !== 'system')).toEqual(
     [{ role: 'user', content: followup }],
@@ -239,7 +232,7 @@ test('a follow-up can route only with typed prior context; no visit contents or 
   expect(owned.authorization).toHaveBeenCalledTimes(1);
   expect(owned.authorization).toHaveBeenCalledWith(
     expect.objectContaining({
-      allowedScope: { sourceKinds: [] },
+      allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
       consentScope: expect.objectContaining({ purpose: 'record_conversation' }),
     }),
   );
