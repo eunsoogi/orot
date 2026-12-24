@@ -173,14 +173,15 @@ test('Health Pattern Finder finds the same notes with its memory tool', async ()
     registry: new LocalEvidenceReferenceRegistry(),
   });
   const read = tools.find(tool => tool.id === appDataReads.memory)!;
-  const found = await read.search(
-    {
-      query: '내 습관과 계획',
-      allowedScope: { sourceKinds: [read.sourceKind] },
-      resultLimit: 6,
-    } as never,
-    { signal: new AbortController().signal } as never,
-  );
+  const found = await read.search({
+    operationRunId: 'synthetic-run',
+    operationKey: 'synthetic-key',
+    input: { query: '내 습관과 계획' },
+    allowedScope: { sourceKinds: [read.sourceKind] },
+    resultLimit: 6,
+    maxPayloadBytes: 65_536,
+    signal: new AbortController().signal,
+  });
   const text = JSON.stringify(found);
   for (const note of notes) expect(text.split(note)).toHaveLength(2);
 });
