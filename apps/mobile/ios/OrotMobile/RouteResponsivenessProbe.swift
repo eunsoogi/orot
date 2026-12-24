@@ -134,7 +134,9 @@
 
     /// Reports one touch as a tap, a Back swipe or neither. It never recognizes, so the app's own gestures keep their timing.
     final class ResponsivenessTouchRecognizer: UIGestureRecognizer {
-        var onDown: ((TimeInterval) -> Void)?
+        /// Compact Back starts within this distance of the leading window edge.
+        private static let edgeWidth: CGFloat = 20
+        var onDown: ((_ time: TimeInterval, _ fromEdge: Bool) -> Void)?
         /// Carries no gesture when the touch became a scroll or was cancelled.
         var onEnd: ((_ gesture: ResponsivenessGesture?, _ release: TimeInterval) -> Void)?
         private var start: CGPoint?
@@ -148,8 +150,9 @@
 
         override func touchesBegan(_ touches: Set<UITouch>, with _: UIEvent) {
             guard start == nil, let touch = touches.first else { return }
-            start = touch.location(in: view)
-            onDown?(touch.timestamp)
+            let point = touch.location(in: view)
+            start = point
+            onDown?(touch.timestamp, point.x < Self.edgeWidth)
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with _: UIEvent) {

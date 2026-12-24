@@ -44,6 +44,8 @@
             var longestFrameGap: TimeInterval = 0
             var longestProbe: TimeInterval = 0
             var writer: [ResponsivenessWriterStage: TimeInterval] = [:]
+            /// A Back swipe outlasts one write, so its write starts at release instead of touch-down.
+            var writesAtRelease = false
         }
 
         private static let resumeWindow: TimeInterval = 1.5
@@ -65,7 +67,7 @@
             self.requestWriter = requestWriter
             self.publish = publish
             let recognizer = ResponsivenessTouchRecognizer()
-            recognizer.onDown = { [weak self] in self?.press(at: $0) }
+            recognizer.onDown = { [weak self] in self?.press(at: $0, fromEdge: $1) }
             recognizer.onEnd = { [weak self] in self?.release($0, at: $1) }
             window.addGestureRecognizer(recognizer)
             let center = NotificationCenter.default
@@ -81,12 +83,12 @@
         }
 
         /// The write starts with the touch, so its commit can contend with the navigation that follows release.
-        private func press(at time: TimeInterval) {
+        private func press(at time: TimeInterval, fromEdge: Bool) {
             guard pending == nil, let window else { return }
             // Before the first content there is no origin. Later, scrolling can move the origin's own row off screen.
             let displayed = ResponsivenessProbe(window: window).displayed { _ in true }.first?.screen
             guard let origin = displayed ?? lastScreen else { return }
-            begin(.press, origin: origin, start: time)
+            begin(.press, origin: origin, start: time, writesAtRelease: fromEdge)
         }
 
         private func release(_ gesture: ResponsivenessGesture?, at time: TimeInterval) {
@@ -94,6 +96,9 @@
             guard let gesture else { return finish(nil) }
             pending?.kind = gesture == .swipe ? .swipe : .press
             pending?.release = time
+            if pending?.writesAtRelease == true {
+                requestWriter?(sequence)
+            }
         }
 
         @objc private func resigned() {
@@ -110,10 +115,10 @@
             begin(.resume, origin: shown.screen, start: CACurrentMediaTime(), content: shown)
         }
 
-        private func begin(_ kind: Kind, origin: ResponsivenessScreen?, start: TimeInterval, content: Content? = nil) {
+        private func begin(_ kind: Kind, origin: ResponsivenessScreen?, start: TimeInterval, content: Content? = nil, writesAtRelease: Bool = false) {
             sequence += 1
-            pending = Pending(kind: kind, origin: origin, start: start, release: kind == .press ? nil : start, content: content, previousFrame: start)
-            if kind != .mount {
+            pending = Pending(kind: kind, origin: origin, start: start, release: kind == .press ? nil : start, content: content, previousFrame: start, writesAtRelease: writesAtRelease)
+            if kind != .mount, !writesAtRelease {
                 requestWriter?(sequence)
             }
             // No frame callback runs while the app is idle between actions.
