@@ -1,5 +1,9 @@
-import { closedToModelUse } from './closedToModelUse';
-import type { SqlExecutor } from '@orot/storage';
+import {
+  answerMarkedClosed,
+  readClosedIn,
+  readClosedToModelUse,
+} from './closedToModelUse';
+import type { SqlExecutor, SqlResult } from '@orot/storage';
 import {
   inConversationOrder,
   voiceCallMarkerSql,
@@ -38,6 +42,8 @@ const reusable = `NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a
 /** An answer that is closed, or was built on one that is, never goes back to a
  * model: its text may repeat what was removed (#3158, #4624). */
 const open = 'a.id NOT IN (SELECT id FROM closed)';
+export const CLOSED_PROMPT_TURNS_SQL =
+  'closed(id) AS MATERIALIZED (SELECT value FROM json_each(?))';
 /** Apply the same committed text scope before limiting the implicit window.
  * A retained legacy partial has no request checkpoint to reject it earlier. */
 const committedText = `${reusable}
@@ -48,6 +54,9 @@ const committedText = `${reusable}
  AND json_type(${document}, '$.submittedInput') IS NULL
  AND json_type(${document}, '$.treatmentContext') IS NULL`;
 const eligibleText = `${open} AND ${committedText}`;
+/** Left out without a mark of its own: only the check for models closes it,
+ * so the person reads no notice about it (#4624, decision 17). */
+const quietlyClosed = `NOT (${open}) AND NOT ${answerMarkedClosed('a.id')} AND ${committedText}`;
 
 /** Saved call captions of the active owner, joined to their call-end marker.
  * Removing the session, the marker or the caption row removes them here. */
@@ -57,15 +66,26 @@ export const PROTECTED_PROMPT_CALLS_SQL = `owner o
 
 /** Shared with the full-session prompt reader so both apply the same owner
  * and committed text eligibility. Alias `a` is a `conversation_artifacts` row.
- * Eligibility reads `closed`, which `closedPromptTurns` defines. */
+ * Eligibility reads `CLOSED_PROMPT_TURNS_SQL`, which `closedPromptTurns` binds. */
 export const PROTECTED_PROMPT_OWNER_SQL = owner;
-export const closedPromptTurns = (sql: SqlExecutor) =>
-  closedToModelUse(
-    sql,
-    'SELECT c.id FROM owner o JOIN conversation_artifacts c ON c.session_id=o.id',
+export const closedPromptTurns = async (sql: SqlExecutor, sessionId: string) =>
+  JSON.stringify(
+    await readClosedIn(
+      sql,
+      'SELECT id FROM conversation_artifacts WHERE session_id = ?',
+      [sessionId],
+    ),
   );
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
 export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
+
+function quietTurns(rows: SqlResult['rows']) {
+  const value = rows.find(row => typeof row.quiet_json === 'string');
+  return JSON.parse(String(value?.quiet_json ?? '[]')) as readonly {
+    readonly id: string;
+    readonly question: string;
+  }[];
+}
 
 export function createProtectedPromptHistory(
   database: SqlExecutor,
@@ -85,10 +105,10 @@ export function createProtectedPromptHistory(
       if (signal.aborted) return null;
       await ensure();
       if (signal.aborted) return null;
-      const closed = await closedPromptTurns(database);
+      const closed = await closedPromptTurns(database, sessionId);
       if (signal.aborted) return null;
       const { rows } = await database.execute(
-        `SELECT * FROM (WITH RECURSIVE owner AS (${owner}), ${closed}, wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
+        `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}, wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
           SELECT a.id, a.created_at FROM conversation_artifacts a JOIN owner o ON o.id=a.session_id
           WHERE ${eligibleText} AND ? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)
           ORDER BY a.created_at DESC, a.id DESC LIMIT 5
@@ -106,15 +126,23 @@ export function createProtectedPromptHistory(
         )
         SELECT r.id, r.created_at, r.question, r.answer,
           EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns,
+          (SELECT count(*) FROM (SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
+            AND NOT EXISTS (SELECT 1 FROM wanted) AND ? = 1
+            AND NOT ${answerMarkedClosed('a.id')} AND ${committedText} LIMIT 5)) AS recent_shown,
+          (SELECT json_group_array(json_object('id', a.id, 'question', json_extract(${document}, '$.question')))
+            FROM wanted w JOIN conversation_artifacts a ON a.id=w.id AND a.session_id=o.id
+            WHERE ${quietlyClosed}) AS quiet_json,
           EXISTS(SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
             AND NOT (${open}) AND ${committedText}) AS has_closed_turns, NULL AS caption_json FROM owner o
         LEFT JOIN text_rows r ON 1
-        UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, 0, c.caption_json FROM ${PROTECTED_PROMPT_CALLS_SQL}
+        UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, 0, NULL, 0, c.caption_json FROM ${PROTECTED_PROMPT_CALLS_SQL}
           WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)))`,
         [
           sessionId,
           version,
+          closed,
           JSON.stringify([...new Set(expectedIds)]),
+          Number(includeRecent),
           Number(includeRecent),
           Number(includeRecent),
         ],
@@ -145,6 +173,10 @@ export function createProtectedPromptHistory(
       }
       const ordered = inConversationOrder(turns);
       const window = expectedIds.length ? ordered : ordered.slice(-4);
+      const recentShown = Math.max(
+        ...rows.map(row => Number(row.recent_shown)),
+      );
+      const calls = turns.filter(turn => turn.transcriptPart).length;
       return {
         turns: window,
         hasOlderEligibleTurns:
@@ -152,6 +184,13 @@ export function createProtectedPromptHistory(
           rows.some(row => row.has_older_turns === 1),
         /** A turn of this conversation is left out because it is closed. */
         hasClosedTurns: rows.some(row => row.has_closed_turns === 1),
+        /** Named turns that only the check for models leaves out. */
+        quietlyClosed: quietTurns(rows),
+        /** Whether older turns are left out of the turns that carry no mark
+         * of their own. The notice on the screen counts those. */
+        hasOlderShownTurns:
+          !expectedIds.length &&
+          (recentShown > 4 || Math.min(recentShown, 4) + calls > 4),
       };
     },
     /** Recheck only the active owner and admitted committed identities, never sources. */
@@ -164,16 +203,15 @@ export function createProtectedPromptHistory(
       if (signal.aborted) return false;
       await ensure();
       if (signal.aborted) return false;
-      const closed = await closedToModelUse(database, 'SELECT id FROM wanted');
-      if (signal.aborted) return false;
+      const ids = parents.map(({ id }) => id);
+      const closed = await readClosedToModelUse(database, ids);
+      if (signal.aborted || closed.size) return false;
       const { rows } = await database.execute(
-        `SELECT * FROM (WITH RECURSIVE owner AS (${owner}), wanted AS (
+        `SELECT * FROM (WITH owner AS (${owner}), wanted AS (
           SELECT json_extract(value,'$.id') AS id, json_extract(value,'$.createdAt') AS created_at
           FROM json_each(?)
-        ), ${closed}
+        )
         SELECT 1 AS current FROM owner o WHERE NOT EXISTS (
-          SELECT 1 FROM wanted WHERE id IN (SELECT id FROM closed)
-        ) AND NOT EXISTS (
           SELECT 1 FROM wanted w WHERE NOT EXISTS (
             SELECT 1 FROM conversation_artifacts a
             WHERE a.session_id=o.id AND a.id=w.id AND a.created_at=w.created_at AND ${reusable}

@@ -20,6 +20,7 @@ import {
   type answersBefore,
 } from '../../../storage/testSupport/closedAnswers';
 import { materialArchiveData } from '../../../ragConversation/testSupport/expectMaterialArchive';
+import type { AiFeatureLocalData } from '../localData';
 import { createAiFeatureServices } from '../featureServices';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import {
@@ -154,11 +155,14 @@ export function closedAnswerData(f: Answers) {
   return data;
 }
 
-export const conversationServices = (f: Answers) =>
+export const conversationServices = (
+  f: Answers,
+  more: Partial<AiFeatureLocalData> = {},
+) =>
   createAiFeatureServices(
     { authorize: async () => 'authorized' },
     {
-      loadLocalData: async () => closedAnswerData(f),
+      loadLocalData: async () => Object.assign(closedAnswerData(f), more),
       externalQueryConsent: { authorize: async () => 'denied' },
       externalEvidence: { search: async () => ({ status: 'empty' }) },
     },

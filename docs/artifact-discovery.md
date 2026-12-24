@@ -49,13 +49,24 @@ search boundaries remain separate from local discovery.
 Display and model use are separate checks (#4624). A conversation answer can stay
 on the screen after a source it cites was edited or deleted, but no model reads
 it any more. `closedToModelUse` is the one rule for every model: an answer and its
-question are left out when the answer, one of its sources, or any answer it was
+question are left out when the answer, one of its sources, or anything it was
 built on was edited, deleted, closed or is missing, or an answer it was built on
-is in a hidden conversation. Conversation history, the check before a request is
-sent or resumed, the stored summary of older turns and the lookup of saved
-answers use it. Opening a saved citation on the screen does not. A request says
-with `priorDialogueOmitted` that turns were left out, and a stored summary that
-covers such a turn is dropped or written again from the remaining turns.
+is in a hidden conversation. The rule follows saved summaries and research as
+well as answers. Conversation history, the check before a request is sent, a
+request that continues after a restart, the stored summary of older turns and the
+lookup of saved answers, summaries and research use it. Opening a saved citation
+on the screen does not. A request says with `priorDialogueOmitted` that turns were
+left out, and a stored summary that covers such a turn is dropped or written again
+from the remaining turns. This check alone never adds the notice about left-out
+turns to the screen.
+
+A saved result that cites a health period stores the period, not the records in
+it. `periodRecordMarks` therefore closes the result when a record that it can have
+used is deleted or gets another value. A record that was imported after the save,
+the same value synced again, and a field that a sync only adds do not close it.
+When the save time is unknown (results of earlier builds), every record of the
+period counts as used. A change made before this version was installed cannot be
+known and closes nothing.
 
 The retained AI consumers to cover are record conversation, symptom summary,
 disease-possibility analysis and visit-question generation. Health Review and

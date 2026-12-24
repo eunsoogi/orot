@@ -12,6 +12,7 @@ import {
 import {
   PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
+  CLOSED_PROMPT_TURNS_SQL,
   closedPromptTurns,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
   PROTECTED_PROMPT_OWNER_SQL as owner,
@@ -178,9 +179,9 @@ export async function readEligiblePromptTurns(
   sessionId: string,
   version: number,
 ): Promise<EligiblePromptTurn[] | null> {
-  const closed = await closedPromptTurns(executor);
+  const closed = await closedPromptTurns(executor, sessionId);
   const { rows } = await executor.execute(
-    `SELECT * FROM (WITH RECURSIVE owner AS (${owner}), ${closed}
+    `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
       SELECT o.id AS owner_id, a.id, a.created_at,
         json_extract(${document}, '$.question') AS question,
         json_extract(${document}, '$.answer') AS answer,
@@ -188,7 +189,7 @@ export async function readEligiblePromptTurns(
       FROM owner o LEFT JOIN conversation_artifacts a
         ON a.session_id=o.id AND ${eligible}
       UNION ALL SELECT o.id, m.id, m.created_at, NULL, NULL, c.caption_json FROM ${calls})`,
-    [sessionId, version],
+    [sessionId, version, closed],
   );
   if (!rows.length) return null;
   const turns: EligiblePromptTurn[] = [];

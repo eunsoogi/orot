@@ -21,6 +21,7 @@ import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/g
 import { healthPeriodDeletionGuards } from './healthPeriodDependencies';
 import { ensureConversationPeriodCutoff } from './conversationPeriodCutoff';
 import { setupConversationPeriodGuards } from './conversationPeriodGuards';
+import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
   indexedMarkerPeriodTables,
   markerPeriodContributorMatches,
@@ -225,6 +226,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     );
   }
   await setupConversationPeriodGuards(tx);
+  await setupPeriodRecordMarks(tx, 'generated_conversation');
   await setupMarkedConversationParents(tx);
   await setupVisitQuestionGeneratedSourceGuards(tx);
   await setupConversationToolGuards(tx);

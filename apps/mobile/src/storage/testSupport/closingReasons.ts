@@ -1,4 +1,9 @@
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
+import {
+  deleteRecord,
+  editRecord,
+  reasonsThroughReports,
+} from './closingReasonsThroughReports';
 import { setup } from './conversationHistoryDisplayFixture';
 import { generated, result, session } from './savedResearchOverOneRecord';
 
@@ -12,7 +17,7 @@ export const turnText = (id: string) => ({
 });
 export const turnAt = (minute: number) => `2026-10-05T00:0${minute}:00.000Z`;
 
-type Source = ReturnType<typeof generated> | Fixture['personal'];
+type Source = Fixture['saved']['sources'][number];
 export type Reason = {
   /** What the answer at the place cites. */
   readonly source?: (f: Fixture) => Promise<Source>;
@@ -53,16 +58,6 @@ const research = async (f: Fixture) => {
   );
 };
 const record = async (f: Fixture) => f.personal;
-const editRecord = (f: Fixture) => {
-  const { value } = f.inside;
-  if (value.kind !== 'quantity') throw new Error('Expected a quantity.');
-  return f.repository.put('health_observation', {
-    ...f.inside,
-    value: { ...value, amount: 99 },
-  });
-};
-const deleteRecord = (f: Fixture) =>
-  f.repository.delete('health_observation', f.inside.id);
 const deleteSummary = (f: Fixture) =>
   f.db.execute("DELETE FROM symptom_summary_runs WHERE id = 'health-summary'");
 const deleteResearch = (f: Fixture) =>
@@ -186,6 +181,7 @@ export const closingReasons = {
     gone: true,
     close: ownMark('conversation_deleted_artifacts'),
   },
+  ...reasonsThroughReports,
 } satisfies Record<string, Reason>;
 export type ClosingReason = keyof typeof closingReasons;
 export const closingReasonNames = Object.keys(
