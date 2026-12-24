@@ -32,10 +32,8 @@ export const savedMemoryKinds: Record<
   'memory task_context': { routineAndStatement: [memory, conversation] },
   'memory reviewed_interaction': { reviewedQuestions: [memory, personal] },
   'memory unavailable': { unavailable: [] },
-  // The record search fails as a whole while either of these is saved. Once
-  // it answers, it returns them too: add `personal` then.
-  'history typed': { typedHistory: [memory] },
-  'history confirmed': { confirmedHistory: [memory] },
+  'history typed': { typedHistory: [memory, personal] },
+  'history confirmed': { confirmedHistory: [memory, personal] },
   'history local statement': { rememberedStatement: [] },
   // The note stays private. The conversation it was said in does not.
   'history automatic note': {
