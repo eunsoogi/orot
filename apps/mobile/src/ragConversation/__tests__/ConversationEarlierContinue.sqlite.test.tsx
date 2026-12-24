@@ -69,6 +69,7 @@ async function paused(
     ...shown,
     storage: f.storage,
     question: f.options.request,
+    pausedOptions: f.options,
     selected,
     async close() {
       await view.unmount();
@@ -116,6 +117,29 @@ test('Continue goes once to the model it began with, and its answer stays with i
       "SELECT 1 FROM conversation_requests WHERE session_id <> 'session'",
     );
     expect(rows).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test('with the approval saved in Settings the button is offered, and only that approval is asked', async () => {
+  const f = await paused(async ({ dependencies }) => {
+    markSettingsOnlyExecutionConsent(dependencies.consent);
+  });
+  try {
+    f.authorize.mockClear();
+    await waitFor(() => expect(button()).not.toBeNull());
+    const { provider, modelId, recipient } = f.selected;
+    for (const [asked] of f.authorize.mock.calls as unknown as [object][])
+      expect(asked).toMatchObject({
+        providerId: provider.id,
+        modelId,
+        recipient,
+        consentScope: f.pausedOptions.execution.consentScope,
+        allowedScope: f.pausedOptions.execution.allowedScope,
+        payload: { messages: [] },
+      });
+    expect(f.generate).not.toHaveBeenCalled();
   } finally {
     await f.close();
   }
