@@ -37,6 +37,9 @@ export function createConversationRequestSaveRecovery(
     });
   };
   return {
+    /** An answer that is not stored yet, but that a retry can still store. */
+    awaitsSave: (id: number, turnId: string) =>
+      Boolean(pending.get(id)?.some(turn => turn.toolMessageId === turnId)),
     discardOpenings(id: number) {
       // Includes deferred/failed saves after the visible request has already settled.
       for (const turn of observed.get(id) ?? []) turn.discardOpening();

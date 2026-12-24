@@ -171,9 +171,10 @@ enum ConversationFilePickerHostRegression {
         waitForOutcome { outcomes }
 
         precondition(outcomes.count == 1)
-        guard case let .selected(receipt) = outcomes[0] else {
+        guard case let .selected(receipt, name) = outcomes[0] else {
             preconditionFailure("Expected .selected outcome for synthetic UTF-8 file")
         }
+        precondition(name == "note.txt", "The picked file name reaches the saved turn")
         precondition(receipt.mediaType == "text/plain")
         precondition(receipt.byteCount == payload.count)
         precondition(draft.receipt == receipt)
@@ -191,7 +192,7 @@ enum ConversationFilePickerHostRegression {
         let secondPicker = ConversationFilePicker(draft: draft) { secondOutcomes.append($0) }!
         secondPicker.documentPicker(secondPicker.controller, didPickDocumentsAt: [file])
         waitForOutcome { secondOutcomes }
-        guard case let .selected(secondReceipt) = secondOutcomes.first else {
+        guard case let .selected(secondReceipt, _) = secondOutcomes.first else {
             preconditionFailure("Expected second .selected outcome for synthetic UTF-8 file")
         }
         guard let consumed = draft.consumeVerifiedOriginal(secondReceipt),
