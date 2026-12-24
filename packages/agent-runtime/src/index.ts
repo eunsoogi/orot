@@ -68,6 +68,7 @@ export {
   createLocalObservationEvidenceTool,
   createLocalTranscriptEvidenceTool,
 } from './multiAgent/localQueryEvidence';
+export { isWithinLocalDays, type EvidenceLocalDays } from './multiAgent/evidencePeriod';
 export { createEuropePmcEvidenceSearchTool } from './multiAgent/externalMedicalEvidence';
 export { isUnavailableLiteratureCoverage } from './multiAgent/externalMedicalAuthorization';
 export type {
