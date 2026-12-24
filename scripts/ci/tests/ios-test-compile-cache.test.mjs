@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import {
@@ -76,6 +84,29 @@ test('a restored cache is named by its key and is dropped when its toolchain or 
   store();
   writeFileSync(join(root, 'cas/entry'), 'cut');
   assert.equal(prepare('p-new'), 'missing');
+});
+
+test('a store that a stopped build left open is closed before its size is judged', (t) => {
+  const root = join(temporary(t), 'cache');
+  const index = join(root, 'plugin/v1.1/v9.index');
+  mkdirSync(join(root, 'plugin/v1.1'), { recursive: true });
+  writeFileSync(index, 'compiled');
+  // The empty space that Xcode reserves counts as file size but holds nothing.
+  truncateSync(index, 12 * 1024 ** 3);
+  const finalize = (validate) => finalizeTestCompileCache(relative('', root), toolchain, validate);
+  assert.equal(finalize(() => {}).reason, 'cache_exceeds_budget');
+  const damaged = finalize(() => {
+    throw new Error('invalid');
+  });
+  assert.deepEqual(damaged, { saveable: false, reason: 'store_invalid' });
+  const closed = [];
+  const result = finalize((store) => {
+    closed.push(store);
+    truncateSync(index, 8);
+  });
+  assert.deepEqual(closed, [join(root, 'plugin')]);
+  assert.equal(result.saveable, true);
+  assert.equal(result.totalBytes, 8);
 });
 
 test('a stopped build stores its work under its own key, and copies stay limited', () => {

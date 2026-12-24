@@ -1,8 +1,9 @@
 // Xcode compilation cache of the hosted Release test product. No device or distribution build reads it.
 // Xcode addresses every entry by the compiler, flags and file contents, so an older cache is safe to
 // start from: a changed file finds no entry and is compiled.
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { finalizeCompileCache, prepareCompileCache } from './ios-compile-cache.mjs';
 import { hashCurrentInputs } from './ios-cache-inputs.mjs';
@@ -92,8 +93,29 @@ export function testCompileCacheSaveKey({
   return { saveKey: key, reason: 'new-cache' };
 }
 
-export const finalizeTestCompileCache = (path, toolchain) =>
-  finalizeCompileCache(path, expected(toolchain));
+const validateStore = (store) =>
+  execFileSync('xcrun', ['llvm-cas', '--cas', store, '--validate'], {
+    stdio: ['ignore', 'ignore', 'inherit'],
+    timeout: 20_000,
+  });
+
+/**
+ * Check and close every store before it is measured. Xcode reserves up to 37 GiB of empty file space per
+ * open store and gives it back only on a clean close, which a stopped build never reaches.
+ */
+export function finalizeTestCompileCache(path, toolchain, validate = validateStore) {
+  const indexes = existsSync(path)
+    ? readdirSync(path, { recursive: true }).filter((name) => /(?:^|\/)v\d+\.index$/.test(name))
+    : [];
+  try {
+    for (const store of new Set(indexes.map((name) => dirname(dirname(name)))))
+      // The tool crashes on a relative path.
+      validate(resolve(path, store));
+  } catch {
+    return { saveable: false, reason: 'store_invalid' };
+  }
+  return finalizeCompileCache(path, expected(toolchain));
+}
 
 /** Count Xcode's own cache notes. The quiet build log leaves them out, but the activity log keeps them. */
 export function countCacheNotes(directory) {
