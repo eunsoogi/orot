@@ -47,6 +47,16 @@ export async function putExcerptQuestion(f: Fixture, position = 1) {
   } as never);
 }
 
+/** What the app does when the person deletes a source: the question stays, and
+ * the source is fenced against every new use. */
+export const deleteCitedSource = (f: Fixture) =>
+  f.records.delete('source_record', 'source-1');
+
+export async function putQuestionThatLostItsSource(f: Fixture) {
+  await putExcerptQuestion(f);
+  await deleteCitedSource(f);
+}
+
 const saveHealthQuestion = (f: Fixture) => f.save();
 /** What can happen to the records after a question was saved. */
 export const recordChanges = [
@@ -57,6 +67,7 @@ export const recordChanges = [
     (f: Fixture) =>
       f.database.execute("DELETE FROM evidence_spans WHERE id='span-1'"),
   ],
+  ['its source was deleted in the app', putExcerptQuestion, deleteCitedSource],
   [
     'its transcript was corrected',
     putExcerptQuestion,
@@ -114,6 +125,16 @@ export async function pressSave() {
   jest.setSystemTime(new Date(savedLater));
   await press('inline-visit-save');
   await settle();
+}
+/** Moves the first saved question below the next one and saves. */
+export async function saveMovedQuestion(f: Fixture) {
+  const [row] = await savedRows(f);
+  await press('next-visit-question-details-0');
+  await press('next-visit-question-down-0');
+  await pressSave();
+  const after = await savedRows(f);
+  expect(after).toHaveLength(2);
+  expect(after).toContainEqual({ ...row!, position: 2 });
 }
 export const settle = () =>
   act(async () => {

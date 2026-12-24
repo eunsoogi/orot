@@ -1,18 +1,22 @@
 import '../../../test-support/mocks/conversationExecution';
 import './testSupport/mockContextualOpening';
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   addNight,
   answerDeletion,
+  deleteCitedSource,
   editedRow,
   editedText,
   editQuestion,
   installSavedQuestionSave,
   press,
   pressSave,
+  putExcerptQuestion,
+  putQuestionThatLostItsSource,
   recordChanges,
+  saveMovedQuestion,
   savedRows,
   saveRefused,
 } from '../../aiFeatures/integration/testSupport/savedQuestionSaveFixture';
@@ -118,6 +122,62 @@ describe.each(visitModelKinds)('%s', model => {
         expect(after).toContainEqual(
           editedRow(before!, { questionText: editedText }),
         );
+      },
+    );
+  });
+
+  test('saves a rewritten and more important question whose source was deleted', async () => {
+    await home(model, putQuestionThatLostItsSource, async ({ f, alert }) => {
+      const [before] = await savedRows(f);
+      await editQuestion(0, editedText);
+      await fireEvent.changeText(
+        screen.getByTestId('next-visit-question-rationale-0'),
+        '고친 이유를 함께 볼 수 있어요.',
+      );
+      await press('next-visit-question-priority-0');
+      await pressSave();
+      expect(screen.queryByText(saveRefused)).toBeNull();
+      expect(alert).not.toHaveBeenCalled();
+      const after = await savedRows(f);
+      expect(after).toHaveLength(2);
+      expect(after).toContainEqual(
+        editedRow(before!, {
+          questionText: editedText,
+          rationale: '고친 이유를 함께 볼 수 있어요.',
+          priority: 'important',
+        }),
+      );
+    });
+  });
+
+  test('moves a question whose source was deleted', async () => {
+    await home(model, putQuestionThatLostItsSource, async ({ f, alert }) => {
+      await saveMovedQuestion(f);
+      expect(screen.queryByText(saveRefused)).toBeNull();
+      expect(alert).not.toHaveBeenCalled();
+    });
+  });
+
+  test('moves a question whose source was deleted after an earlier one is removed', async () => {
+    await home(
+      model,
+      async f => {
+        await f.save();
+        await putExcerptQuestion(f, 2);
+        await deleteCitedSource(f);
+      },
+      async ({ f, alert }) => {
+        const kept = (await savedRows(f)).find(
+          row => row.id === 'excerpt-question',
+        )!;
+        // The two saved questions come first, so the new one is the third.
+        await press('inline-visit-select-1');
+        await press('inline-visit-select-2');
+        await press('inline-visit-select-0');
+        await pressSave();
+        await answerDeletion(alert, 'destructive');
+        expect(screen.queryByText(saveRefused)).toBeNull();
+        expect(await savedRows(f)).toContainEqual({ ...kept, position: 1 });
       },
     );
   });

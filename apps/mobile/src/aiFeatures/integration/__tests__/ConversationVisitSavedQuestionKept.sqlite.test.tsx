@@ -12,13 +12,16 @@ import {
 import {
   addNight,
   answerDeletion,
+  deleteCitedSource,
   editedRow,
   editedText,
   editQuestion,
   press,
   pressSave,
   putExcerptQuestion,
+  putQuestionThatLostItsSource,
   recordChanges,
+  saveMovedQuestion,
   savedRows,
   saveRefused,
 } from '../testSupport/savedQuestionSaveFixture';
@@ -114,22 +117,35 @@ test('does not compare the values of an edited saved question with the records',
   );
 });
 
-test('saves only a new priority of a saved question whose records changed', async () => {
-  await conversation(
-    async f => {
-      await f.save();
-      await addNight(f);
-    },
-    async ({ f, before, alert }) => {
-      await press('next-visit-question-details-0');
-      await press('next-visit-question-priority-0');
-      await pressSave();
-      savedWithoutQuestion(alert);
-      expect(await savedRows(f)).toContainEqual(
-        editedRow(before[0]!, { priority: 'important' }),
-      );
-    },
-  );
+test.each([
+  ['records changed', (f: Fixture) => f.save(), addNight],
+  ['source was deleted', putExcerptQuestion, deleteCitedSource],
+])(
+  'saves only a new priority of a saved question whose %s',
+  async (_what, seed, change) => {
+    await conversation(
+      async f => {
+        await seed(f);
+        await change(f);
+      },
+      async ({ f, before, alert }) => {
+        await press('next-visit-question-details-0');
+        await press('next-visit-question-priority-0');
+        await pressSave();
+        savedWithoutQuestion(alert);
+        expect(await savedRows(f)).toContainEqual(
+          editedRow(before[0]!, { priority: 'important' }),
+        );
+      },
+    );
+  },
+);
+
+test('moves a saved question whose source was deleted', async () => {
+  await conversation(putQuestionThatLostItsSource, async ({ f, alert }) => {
+    await saveMovedQuestion(f);
+    savedWithoutQuestion(alert);
+  });
 });
 
 test('refuses an edited saved question that is not a question', async () => {
@@ -178,28 +194,42 @@ describe.each([
   });
 });
 
-test('changes only the place of an untouched question after an earlier one is removed', async () => {
-  await conversation(
-    async f => {
-      await f.save();
-      await putExcerptQuestion(f, 2);
-    },
-    async ({ f, before, alert, reopen }) => {
-      await press('inline-visit-select-0');
-      await pressSave();
-      expect(await savedRows(f)).toEqual(before);
-      await answerDeletion(alert, 'destructive');
-      const kept = before.find(row => row.id === 'excerpt-question')!;
-      const after = await savedRows(f);
-      expect(after).toHaveLength(2);
-      expect(after).toContainEqual({ ...kept, position: 1 });
-      expect(await reopen()).toMatchObject({ status: 'ready' });
-    },
-  );
-});
+test.each([
+  ['an untouched question', async () => undefined],
+  ['a question whose source was deleted', deleteCitedSource],
+])(
+  'changes only the place of %s after an earlier one is removed',
+  async (_what, change) => {
+    await conversation(
+      async f => {
+        await f.save();
+        await putExcerptQuestion(f, 2);
+        await change(f);
+      },
+      async ({ f, before, alert, reopen }) => {
+        await press('inline-visit-select-0');
+        await pressSave();
+        expect(await savedRows(f)).toEqual(before);
+        await answerDeletion(alert, 'destructive');
+        const kept = before.find(row => row.id === 'excerpt-question')!;
+        const after = await savedRows(f);
+        expect(after).toHaveLength(2);
+        expect(after).toContainEqual({ ...kept, position: 1 });
+        expect(await reopen()).toMatchObject({ status: 'ready' });
+      },
+    );
+  },
+);
 
 test.each([
   ['the saved list', (f: Fixture) => putExcerptQuestion(f, 2)],
+  [
+    'the saved question',
+    async (f: Fixture) => {
+      const [row] = await savedRows(f);
+      await f.records.put('visit_question', { ...row!, questionText: newText });
+    },
+  ],
   [
     'the appointment',
     (f: Fixture) =>
