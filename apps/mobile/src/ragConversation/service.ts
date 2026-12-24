@@ -19,7 +19,7 @@ import type {
 } from './conversationWorkflowContinuation';
 import { providerDiagnostic } from '../providers/diagnostics';
 import { conversationWorkflowOutcome } from './conversationWorkflowOutcome';
-import { replyOutputLimit } from '@orot/agent-runtime';
+import { conversationReplyLimit } from './conversationReplyLimit';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -188,12 +188,10 @@ export async function runRagConversationTurn(
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportRemote, scope),
         lookupAnswer,
-        // A report has its own output rules. Everything else here is one answer.
-        ...(analysisBudget
-          ? {}
-          : {
-              replyOutputLimit: replyOutputLimit(options.contextWindowTokens),
-            }),
+        replyOutputLimit: conversationReplyLimit(
+          context,
+          options.contextWindowTokens,
+        ),
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(

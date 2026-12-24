@@ -43,12 +43,15 @@ export async function runLimitedTurn(
     contextWindowTokens = declared && isAppleRoute(route) ? 8192 : undefined,
     countsTokens,
     selectedSource,
+    analysis,
   }: {
     contextWindowTokens?: number;
     declared?: boolean;
     countsTokens?: boolean;
     /** The turn is about a source that the person attached. */
     selectedSource?: true;
+    /** The turn belongs to a conversation about an analysis. */
+    analysis?: 'typed question' | 'report';
   } = {},
 ) {
   const before = answer === 'after a lookup' ? 1 : 0;
@@ -108,6 +111,9 @@ export async function runLimitedTurn(
     {
       ...fresh,
       ...(selectedSource && { selectedSource }),
+      ...(analysis && { entryIntent: 'possibilities' as const }),
+      ...(analysis === 'typed question' && { authoredCurrentRequest: true }),
+      ...(analysis === 'report' && { explicitPossibilityChoice: true }),
       contextWindowTokens,
       loadCurrentEvidence: async () => ({
         batch: run.initialEvidence,

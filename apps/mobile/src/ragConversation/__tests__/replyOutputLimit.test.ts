@@ -201,7 +201,8 @@ describe.each(reportRoutes.filter(isAppleRoute))(
       },
     );
 
-    test('completes the largest recorded answer, 357 tokens in 642 characters', async () => {
+    // The longest recorded reply. The one with the most tokens, 357, has 620.
+    test('completes a reply of the largest recorded length, 642 characters', async () => {
       const recorded = answerLast(642, ['evidence']);
       const turn = await runLimitedTurn(
         route,
