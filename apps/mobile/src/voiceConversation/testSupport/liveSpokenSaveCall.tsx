@@ -13,6 +13,10 @@ import {
   type SpokenStatementSave,
 } from '../../storage/spokenStatementSave';
 
+type Write = (
+  input: SpokenStatementSave,
+  signal: AbortSignal,
+) => Promise<string>;
 type Database = Awaited<ReturnType<typeof healthContextFixture>>['database'];
 
 /** A call in a new conversation, over a real test database and the shipping
@@ -30,6 +34,8 @@ export async function liveSpokenSaveCall(
       /** Every attempt to write, whether or not it committed. */
       readonly writes: SpokenStatementSave[];
       loseNextReceipt(): void;
+      /** Put something around the next write that reaches the database. */
+      interruptNextWrite(around: (write: Write) => Write): void;
       /** Give the stored conversation a new version, as deleting it does. */
       expireSession(): Promise<unknown>;
       /** The same, and the open conversation also takes the new lease. */
@@ -52,7 +58,7 @@ export async function liveSpokenSaveCall(
     now: () => '2026-01-01T00:00:00.000Z',
   });
   const writes: SpokenStatementSave[] = [];
-  let loseReceipt = false;
+  let around: (write: Write) => Write = write => write;
   let activeId = 1;
   let renewed = 0;
   const lease = <T extends { id: string; version: number } | null>(held: T) =>
@@ -94,10 +100,11 @@ export async function liveSpokenSaveCall(
           openConversationArtifactStorage: async () => storage,
           async saveSpokenStatement(input, signal) {
             writes.push(input);
-            const id = await saveSpokenStatement(database, input, signal);
-            if (!loseReceipt) return id;
-            loseReceipt = false;
-            throw new Error('Synthetic loss after the commit');
+            const write = around((...save) =>
+              saveSpokenStatement(database, ...save),
+            );
+            around = next => next;
+            return write(input, signal);
           },
         },
       },
@@ -114,7 +121,15 @@ export async function liveSpokenSaveCall(
             return expireSession();
           },
           loseNextReceipt() {
-            loseReceipt = true;
+            around =
+              write =>
+              async (...save) => {
+                await write(...save);
+                throw new Error('Synthetic loss after the commit');
+              };
+          },
+          interruptNextWrite(next) {
+            around = next;
           },
           async confirmation(text) {
             expect(await screen.findByTestId('voice-action-save')).toBeTruthy();

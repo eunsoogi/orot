@@ -206,10 +206,9 @@ export function conversationMutationExecution(input: {
         reportCommitted: Boolean(
           reportBookmark?.committed() || visitBookmark?.committed(),
         ),
+        reportRefused: visitBookmark?.refused(),
       });
       if (receipt !== 'not_attempted') return receipt;
-      // The reserved no-transfer route never proves a local mutation.
-      if (observer?.protectedLocalInput) return 'authored-not-saved';
       return observer?.memoryCommand ? 'command-not-saved' : receipt;
     },
   };

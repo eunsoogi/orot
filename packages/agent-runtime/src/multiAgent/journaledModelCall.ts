@@ -97,8 +97,9 @@ export async function journaledModelCall<TResult>(
     );
   }
   const operationId = `${operation.operationKey}:call-${++operation.callIndex}`;
+  const evidenceReferences = referencesFromBatch(context.currentEvidence);
   if (steering) {
-    const bound = await steering.bind(operationId, request);
+    const bound = await steering.bind(operationId, request, evidenceReferences);
     if (!bound || signal.aborted) return { status: 'unavailable', errorCode: 'invalid_request' };
     request = bound;
   }
@@ -106,7 +107,7 @@ export async function journaledModelCall<TResult>(
     ...(context.modelCallPurpose ? { purpose: context.modelCallPurpose } : {}),
     operationId,
     input: canonicalJson({ request, execution: options.execution }),
-    evidenceReferences: referencesFromBatch(context.currentEvidence),
+    evidenceReferences,
   };
   const record = await journal.loadOrCreate(identity);
   if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
@@ -159,6 +160,7 @@ export async function journaledModelCall<TResult>(
       if (checkpointOnly) context.pause?.confirmCooperativeDecisionFreeWait();
       throw new AuthorizationPaused();
     };
+    await approval?.returned();
     const prepared = prepare ? await prepare(approvalSignal, request) : 'ready';
     if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
     if (prepared !== 'ready') return prepared;
@@ -170,15 +172,12 @@ export async function journaledModelCall<TResult>(
       options.provider,
       providerOwnedReport,
     );
+    await approval?.returned();
     approval?.finishApproval();
     notify(false);
-    if (grant.status !== 'authorized') {
-      // No intent has been written and no provider has been called for this operation.
-      if (approvalSignal.aborted && !signal.aborted && options.checkpointer) {
-        pauseAuthorization();
-      }
-      return grant;
-    }
+    // No intent has been written and no provider has been called for this operation.
+    if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
+    if (grant.status !== 'authorized') return grant;
     if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
     if (offer.current?.() === false) return { status: 'consent_required' };
     const claimed = await journal.begin({

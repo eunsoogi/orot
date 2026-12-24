@@ -7,12 +7,13 @@ import { workInTurns } from '../workInTurns';
 /** Read exactly the selected records. One that is missing, unreadable or
  * refused by `accept` leaves no partial set. `column` adds one computed
  * column to the row that `accept` receives. */
-export async function readSelectedPatternRecords(
+export async function readSelectedObservationRecords(
   tx: SqlExecutor,
   ids: readonly string[],
   signal: AbortSignal,
   accept: (record: HealthObservation, row: Record<string, unknown>) => boolean,
   column?: string,
+  purpose: 'local-source' | 'pattern' = 'pattern',
 ): Promise<ReadonlyMap<string, HealthObservation> | undefined> {
   const { rows } = await readSelectedEvidenceRows(
     tx,
@@ -21,7 +22,7 @@ export async function readSelectedPatternRecords(
     } FROM health_observations r
      JOIN json_each(?) member ON member.value = r.id
      WHERE ${currentEvidenceCondition('health_observation')}
-       AND length(CAST(r.payload_json AS BLOB)) <= 16384
+       ${purpose === 'pattern' ? 'AND length(CAST(r.payload_json AS BLOB)) <= 16384' : ''}
      ORDER BY r.id`,
     [JSON.stringify(ids)],
     signal,
@@ -54,4 +55,14 @@ export async function readSelectedPatternRecords(
     },
   );
   return complete ? records : undefined;
+}
+
+export function readSelectedPatternRecords(
+  tx: SqlExecutor,
+  ids: readonly string[],
+  signal: AbortSignal,
+  accept: Parameters<typeof readSelectedObservationRecords>[3],
+  column?: string,
+) {
+  return readSelectedObservationRecords(tx, ids, signal, accept, column);
 }

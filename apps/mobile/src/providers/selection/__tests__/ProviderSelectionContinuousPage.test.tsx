@@ -30,7 +30,7 @@ jest.mock('../../../navigation/useNavigationContentInset', () => ({
   },
 }));
 
-const apple = createAppleSelectionOption('available');
+const apple = createAppleSelectionOption('available', 4096);
 const remote = {
   ...apple,
   modelId: 'chosen-model',

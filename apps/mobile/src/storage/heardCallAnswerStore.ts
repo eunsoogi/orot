@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { UnwrittenSaveError } from './unwrittenSave';
 import {
   setupConversationAnswerMemory,
   type createConversationAnswerMemory,
@@ -53,7 +54,7 @@ async function save(
     const requireOwner = async () => {
       const open = await tx.execute(openSession, [owner.id, owner.version]);
       if (!open.rows.length || !current())
-        throw new Error('The call no longer owns this save.');
+        throw new UnwrittenSaveError('The call no longer owns this save.');
     };
     if (!answer.trim()) throw new Error('The answer has no text.');
     await requireOwner();

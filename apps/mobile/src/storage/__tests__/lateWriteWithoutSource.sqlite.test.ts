@@ -1,66 +1,123 @@
 import '../../../test-support/mocks/conversationExecution';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import { secret } from '../testSupport/deletedMemoryText';
-import {
-  deleteListedMemory,
-  removeSourceOf,
-  textLeftByDeletionAt,
-} from '../testSupport/lateMemoryWrites';
+import { endDuringPause } from '../testSupport/endDuringPause';
+import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
+import { withSavedMemory } from '../testSupport/savedMemoryFile';
 
+const { copyFileSync } = require('node:fs') as {
+  copyFileSync(from: string, to: string): void;
+};
 const state = 'built on an existing record';
 
-/** The source can go between the last check of the evidence and the write of a
- * bound instruction. The memory stays listed, so its text in the saved input is
- * no leak yet. It must go when the person deletes the memory. */
+/** The source can go between the last check of the evidence and a write. The
+ * memory stays listed, so what an answer saved before is no leak yet. Nothing new
+ * may be saved, and all of it must go when the person deletes the memory. */
 test.each([
-  ['answer', 'result'],
-  ['pause', 'paused'],
+  ['answer', 'result', true],
+  ['pause', 'paused', true],
+  ['pause', 'paused', false],
 ] as const)(
-  'the person can still erase all text when the source went during %s',
-  async (mode, outcome) => {
+  'the person can still erase all text when the source went during %s (%s), snapshot: %s',
+  async (mode, outcome, snapshot) => {
     const swept = await textLeftByDeletionAt(
       state,
-      answerFromMemory(mode),
-      'after the deletion',
-      removeSourceOf,
-      deleteListedMemory,
+      answerFromMemory(mode, { snapshot }),
+      { sourceOnly: true },
     );
-    expect(swept).toMatchObject({ outcome, left: [], endless: [] });
+    expect(swept).toMatchObject({ outcome, left: [], written: [] });
     expect(swept.deletions).toBeGreaterThan(50);
   },
   240_000,
 );
 
-/** Some of these runs do not end by themselves: a paused workflow repeats its
- * step when the saved context is gone. That is a separate defect, so this test
- * leaves `endless` out and checks what those runs send and store. */
-test('an answer that pauses and continues gives the model no memory whose source is gone', async () => {
-  let removed = false;
-  const sources = { kept: 0, gone: 0 };
-  let continuedWithout = 0;
-  const swept = await textLeftByDeletionAt(
-    state,
-    (database, type) => {
-      removed = false;
-      return answerFromMemory('resume', {
-        resuming: () => {
-          if (removed) continuedWithout += 1;
+/** A paused answer that read the memory ends once when it continues without the
+ * source. It neither waits again nor sends the memory. */
+test.each([true, false])(
+  'a continued answer gives the model no memory whose source is gone, snapshot: %s',
+  async snapshot => {
+    let sent: string[] = [];
+    let sentBefore: number | undefined;
+    let withSource = 0;
+    let continuedWithout = 0;
+    const withoutSource: string[] = [];
+    const swept = await textLeftByDeletionAt(
+      state,
+      async (database, type) => {
+        sent = [];
+        sentBefore = undefined;
+        const outcome = await answerFromMemory('continue', {
+          snapshot,
+          sent,
+          whilePaused: async () => {
+            if (sentBefore !== undefined) continuedWithout += 1;
+          },
+        })(database, type);
+        withSource += sent
+          .slice(0, sentBefore)
+          .filter(input => input.includes(secret)).length;
+        if (sentBefore !== undefined)
+          withoutSource.push(
+            ...sent.slice(sentBefore).filter(input => input.includes(secret)),
+          );
+        return outcome;
+      },
+      {
+        sourceOnly: true,
+        meanwhile: async () => {
+          sentBefore = sent.length;
+          return [];
         },
-        modelInput: input => {
-          if (input.includes(secret)) sources[removed ? 'gone' : 'kept'] += 1;
-        },
-      })(database, type);
-    },
-    'after the deletion',
-    async (database, from) => {
-      removed = await removeSourceOf(database, from);
-      return removed;
-    },
-    deleteListedMemory,
-  );
-  expect(swept).toMatchObject({ outcome: 'result', left: [] });
-  // The model does get the memory while its source exists.
-  expect(sources.kept).toBeGreaterThan(0);
-  expect(sources.gone).toBe(0);
-  expect(continuedWithout).toBeGreaterThan(10);
-}, 240_000);
+      },
+    );
+    expect(swept).toMatchObject({ outcome: 'result', left: [], written: [] });
+    expect(swept.outcomes).toContain('stale_evidence');
+    expect(swept.outcomes).not.toContain('paused');
+    // The model does get the memory while its source exists.
+    expect(withSource).toBeGreaterThan(0);
+    expect(withoutSource).toEqual([]);
+    expect(continuedWithout).toBeGreaterThan(10);
+  },
+  240_000,
+);
+
+/** Until a pause has named the memories it read, nothing protects its request.
+ * That must also hold when the source went first and the snapshot was refused
+ * for it, whenever the person deletes the memory. */
+test.each([true, false])(
+  'a request that ends while its pause is saved without the source keeps no text, snapshot: %s',
+  snapshot =>
+    withSavedMemory(state, async ({ file, open }) => {
+      const run = (sourceGoneAt = 0, deleteAt = 0, endAt = 0) => {
+        copyFileSync(file('seed'), file('run'));
+        return open('run', database =>
+          endDuringPause(database, {
+            state,
+            snapshot,
+            end: 'timed out',
+            sourceGoneAt,
+            deleteAt,
+            endAt,
+          }),
+        );
+      };
+      const { outcome, holding, saving } = await run();
+      expect(outcome).toBe('paused');
+      const found: string[] = [];
+      let raced = 0;
+      for (const sourceGoneAt of [holding[0]!, saving[0]!])
+        for (const endAt of saving)
+          for (const deleteAt of [endAt, endAt + 1, Infinity]) {
+            const result = await run(sourceGoneAt, deleteAt, endAt);
+            raced += Number(result.raced);
+            found.push(
+              ...result.left.map(
+                table => `${sourceGoneAt}/${deleteAt}/${endAt} ${table}`,
+              ),
+            );
+          }
+      expect(found).toEqual([]);
+      expect(raced).toBeGreaterThan(saving.length);
+    }),
+  240_000,
+);

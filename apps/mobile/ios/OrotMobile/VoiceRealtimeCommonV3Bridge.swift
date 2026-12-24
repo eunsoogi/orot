@@ -106,6 +106,15 @@ extension VoiceRealtimeModule {
             transport.settleBridge(callId: call, challenge: challengeId, exact: output) { resolve($0) }
         }
     }
+
+    /// JavaScript knows whether an interrupted save was stored; only its closed status crosses.
+    @objc(reportLiveCommonConversationSave:challengeId:status:)
+    func reportLiveCommonConversationSave(_ call: String, challengeId: String, status: String) {
+        DispatchQueue.main.async {
+            guard self.active == call else { return }
+            self.commonV3?.reportSave(challenge: challengeId, status: status)
+        }
+    }
 }
 
 extension RealtimeVoiceCall {

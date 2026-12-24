@@ -138,7 +138,18 @@ test('startup replaces an earlier build’s triggers once, before the cleanup', 
       expect(await definitions(database)).toEqual(installed);
       expect(installed).not.toEqual(earlierTriggers);
       expect(await tablesWithText(database)).toEqual([]);
-      expect(await work(database)).toEqual(before);
+      // The start ends the request, which ran when the app ended. The earlier
+      // triggers would also have removed its preview and moved the epoch.
+      const {
+        conversation_journal_epoch,
+        conversation_request_previews,
+        conversation_steering,
+      } = before;
+      expect(await work(database)).toMatchObject({
+        conversation_journal_epoch,
+        conversation_request_previews,
+        conversation_steering,
+      });
       stored = await contents(database);
       schema = await version(database);
     },

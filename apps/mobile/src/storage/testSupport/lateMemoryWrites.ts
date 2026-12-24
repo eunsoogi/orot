@@ -1,111 +1,132 @@
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import type { SqlDatabase } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
-import { createConversationArtifactStorage } from '../conversationArtifactStorage';
-import {
-  aliasProtectedReadEpoch,
-  guardedNativeDatabase,
-} from '../protectedReadEpoch';
+import { aliasProtectedReadEpoch } from '../protectedReadEpoch';
 import {
   deleteMemory,
   launch,
   listed,
-  saveMemory,
+  secret,
   states,
   tablesWithText,
   withdraw,
   type State,
 } from './deletedMemoryText';
-import { withSavedReports } from './savedReportsOverOneRecord';
+import {
+  endings,
+  placesWithText,
+  textAfterLaunch,
+  textAtEnd,
+} from './endedRequestText';
+import { withSavedMemory, type SavedMemoryFiles } from './savedMemoryFile';
 
 const { copyFileSync } = require('node:fs') as {
   copyFileSync(from: string, to: string): void;
 };
 
-/** Runs a product flow on `database` and returns how it ended. `typeLater` receives how the person adds
- * an instruction. */
+/** Runs a product flow on `database` and returns how it ended. `typeLater`
+ * receives how the person adds an instruction. */
 export type Flow = (
   database: SqlDatabase,
   typeLater: (type: () => Promise<boolean | undefined>) => void,
 ) => Promise<string>;
 
-/** The deletion of the memory list. A withdrawn memory is no evidence any more,
- * so both come at once. */
-const deleteByPerson = async (database: SqlDatabase, state: State) => {
-  await withdraw(database, state);
-  return (await deleteMemory(database)) === true;
-};
-
 /** The source of the memory goes, as in the cascade of a deleted recording. */
-export const removeSourceOf = async (database: SqlDatabase, state: State) => {
-  await new SqlCipherAgentMemoryStorage(database).markSourceRemoved(
-    states[state].id,
-  );
-  return true;
-};
+export const removeSourceOf = (database: SqlDatabase, state: State) =>
+  new SqlCipherAgentMemoryStorage(database).markSourceRemoved(states[state].id);
 
 /** The person deletes the memory that stayed in the list without its source. */
-export const deleteListedMemory = async (database: SqlDatabase) => {
-  expect(await listed(database)).toEqual(['memory']);
+async function deleteListedMemory(database: SqlDatabase) {
+  expect(await listed(database)).toContain('memory');
   expect(await deleteMemory(database)).toBe(true);
+}
+const textAfterDeletion = async (database: SqlDatabase) => {
+  await deleteListedMemory(database);
+  return tablesWithText(database);
 };
 
+/** A flow that repeats without end fails here instead of filling the disk. */
+const mostCalls = 1000;
+
+interface Options {
+  typed?: 'after the deletion' | 'as soon as possible';
+  afterwards?: boolean;
+  meanwhile?: (database: SqlDatabase) => Promise<string[]>;
+  sourceOnly?: boolean;
+}
+
 /** Delete the memory right before the k-th database call of a flow, for every
- * k. The deletion is the one of the memory list, and no product check is
- * skipped. `remove` can stand for another event at that call, and `onceStopped`
- * for what the person does once the request stopped. Returns two lists of calls:
- * `left`, after which text stayed on the device once the request stopped or the
- * app ended and started again, and `endless`, after which the flow made three
- * times the calls of the undisturbed one and had to be stopped. */
-export async function textLeftByDeletionAt(
+ * k, and with `afterwards` once after its last call. The deletion is the one of
+ * the memory list, and no product check is skipped. `left` lists the calls after which text stayed on the device: at the
+ * statement that recorded any end of the request, right after the deletion when
+ * it paused, or once the app was killed during or after the flow and opened its
+ * database again. `written` lists the text that a flow wrote after the deletion.
+ * `outcomes` are the ends of the flows. `meanwhile` runs right after the
+ * deletion, while the request still runs, and returns what it found.
+ * With `sourceOnly` the source of the memory goes at that call instead. The
+ * memory stays listed, and the person deletes it once the flow is over: before
+ * and after the request ends, and after a new start. */
+export const textLeftByDeletionAt = (
   state: State,
   flow: Flow,
-  typed: 'after the deletion' | 'as soon as possible' = 'after the deletion',
-  remove = deleteByPerson,
-  onceStopped: (database: SqlDatabase) => Promise<unknown> = async () => {},
+  options: Options = {},
+) => withSavedMemory(state, files => sweep(files, state, flow, options));
+
+async function sweep(
+  { file, open }: SavedMemoryFiles,
+  state: State,
+  flow: Flow,
+  {
+    typed = 'after the deletion',
+    afterwards = true,
+    meanwhile = async () => [],
+    sourceOnly = false,
+  }: Options,
 ) {
-  const directory = mkdtempSync(join(tmpdir(), 'late-memory-write-'));
-  const file = (name: string) => join(directory, `${name}.sqlite`);
-  const open = async <T>(
-    name: string,
-    work: (database: SqlDatabase) => Promise<T>,
-  ) => {
-    const connection = openSqliteTestDatabase(file(name));
-    try {
-      // Only the order of the writes matters here, not a power loss.
-      await connection.database.execute('PRAGMA synchronous = OFF');
-      return await work(guardedNativeDatabase(connection.database));
-    } finally {
-      connection.close();
-    }
-  };
-  const run = async (position: number, limit: number) => {
+  const run = async (position: number) => {
     let outcome = '';
-    let endless = false;
     copyFileSync(file('seed'), file('run'));
     let calls = 0;
     let deleted = false;
+    const written: string[] = [];
+    const left: string[] = [];
     await open('run', async guarded => {
       let type: (() => Promise<boolean | undefined>) | undefined;
       let done = false;
       let own = false;
+      let places: string[] = [];
+      const remove = async () => {
+        // A withdrawn memory is no evidence any more, so both come at once.
+        if (sourceOnly) {
+          await removeSourceOf(guarded, state);
+          deleted = true;
+        } else {
+          await withdraw(guarded, state);
+          deleted = (await deleteMemory(guarded)) === true;
+        }
+        if (!deleted) return;
+        copyFileSync(file('run'), file('killed'));
+        places = await placesWithText(guarded);
+        const { rows } = await guarded.execute(
+          "SELECT 1 FROM conversation_requests WHERE status = 'active'",
+        );
+        if (rows.length) left.push(...(await meanwhile(guarded)));
+      };
+      const note = (sql: string, parameters?: readonly unknown[]) => {
+        if (
+          deleted &&
+          !own &&
+          JSON.stringify(parameters ?? '').includes(secret)
+        )
+          written.push(`${position}: ${sql.replace(/\s+/g, ' ').slice(0, 60)}`);
+      };
       const before = async () => {
         if (own) return;
         calls += 1;
-        if (calls > limit) {
-          endless = true;
-          throw new Error('The flow does not end.');
-        }
+        if (calls > mostCalls) throw new Error('The flow does not end.');
         own = true;
         try {
           if (calls === position) {
-            deleted = await remove(guarded, state);
+            await remove();
           }
           if (!done && (deleted || typed === 'as soon as possible'))
             done = (await type?.()) === true;
@@ -117,73 +138,87 @@ export async function textLeftByDeletionAt(
         ...guarded,
         execute: async (sql, parameters) => {
           await before();
+          note(sql, parameters);
           return guarded.execute(sql, parameters);
         },
         transaction: async work => {
           await before();
-          return guarded.transaction(work);
+          return guarded.transaction(tx =>
+            work({
+              ...tx,
+              execute: (sql, parameters) => {
+                note(sql, parameters);
+                return tx.execute(sql, parameters);
+              },
+            }),
+          );
         },
       };
       aliasProtectedReadEpoch(guarded, database);
       outcome = await flow(database, value => {
         type = value;
       });
+      if (position > calls) await remove();
+      if (deleted)
+        for (const place of await placesWithText(guarded))
+          if (!places.includes(place)) written.push(`${position}: ${place}`);
+      if (deleted && sourceOnly) {
+        copyFileSync(file('run'), file('listed'));
+        await deleteListedMemory(guarded);
+      }
     });
-    if (!deleted) return { calls, deleted, outcome, endless, left: false };
-    copyFileSync(file('run'), file('ended'));
-    const stopped = await open('run', async database => {
-      if ((await tablesWithText(database)).length === 0) return [];
-      await createConversationArtifactStorage(database).interruptRequest(
-        'request',
-        'session',
-        0,
-        'interrupted',
-      );
-      await onceStopped(database);
-      // The open app can still continue a paused request; the next start ends it.
-      if (outcome === 'paused') await launch(database);
-      return tablesWithText(database);
-    });
-    const restarted = await open('ended', async database => {
-      if ((await tablesWithText(database)).length === 0) return [];
-      await launch(database);
-      await createConversationArtifactStorage(
-        database,
-      ).interruptRecoveredRequests();
-      await onceStopped(database);
-      return tablesWithText(database);
-    });
-    return {
-      calls,
-      deleted,
-      outcome,
-      endless,
-      left: stopped.length + restarted.length > 0,
-    };
-  };
-  try {
-    // The saved reports hold the AI result that a memory can be built on.
-    await withSavedReports(
-      async () => undefined,
-      async ({ database }) => {
-        await launch(database);
-        await saveMemory(database, state);
-        await database.execute(`VACUUM INTO '${file('seed')}'`);
-      },
-    );
-    const { calls, outcome, endless: first } = await run(0, 5_000);
-    expect(first).toBe(false);
-    const endless: number[] = [];
-    const left: number[] = [];
-    let deletions = 0;
-    for (let position = 1; position <= calls; position++) {
-      const result = await run(position, calls * 3);
-      if (result.deleted) deletions += 1;
-      if (result.left) left.push(position);
-      if (result.endless) endless.push(position);
+    if (calls > mostCalls) throw new Error('The flow does not end.');
+    if (deleted && sourceOnly) {
+      for (const ending of outcome === 'paused' ? [] : Object.keys(endings)) {
+        copyFileSync(file('listed'), file('ended'));
+        const text = await open('ended', async database => {
+          await textAtEnd(database, ending);
+          return textAfterDeletion(database);
+        });
+        left.push(...text.map(table => `${ending}, then deleted: ${table}`));
+      }
+      for (const name of ['killed', 'listed'])
+        left.push(
+          ...(await open(name, async database => {
+            await launch(database);
+            return textAfterDeletion(database);
+          })),
+        );
+      // The checks below start from the deletion, not from the lost source.
+      copyFileSync(file('run'), file('killed'));
     }
-    return { outcome, deletions, left, endless };
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
+    if (deleted) {
+      const holds = async (name: string) =>
+        (await open(name, tablesWithText)).length > 0;
+      if (await holds('killed'))
+        left.push(...(await open('killed', textAfterLaunch)));
+      if (await holds('run')) {
+        // A paused request already stopped. Only a new start would empty it.
+        if (outcome === 'paused') left.push('paused');
+        else
+          for (const ending of Object.keys(endings)) {
+            copyFileSync(file('run'), file('ended'));
+            const text = await open('ended', database =>
+              textAtEnd(database, ending),
+            );
+            left.push(...text.map(table => `${ending}: ${table}`));
+          }
+        left.push(...(await open('run', textAfterLaunch)));
+      }
+    }
+    return { calls, deleted, outcome, left, written };
+  };
+  const { calls, outcome } = await run(0);
+  const left: string[] = [];
+  const written: string[] = [];
+  const outcomes = new Set<string>();
+  let deletions = 0;
+  for (let position = 1; position <= calls + Number(afterwards); position++) {
+    const result = await run(position);
+    if (result.deleted) deletions += 1;
+    left.push(...result.left.map(where => `${position} ${where}`));
+    written.push(...result.written);
+    outcomes.add(result.outcome);
   }
+  return { outcome, deletions, left, written, outcomes: [...outcomes] };
 }

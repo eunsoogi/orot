@@ -1,3 +1,4 @@
+import type { ConsentDecision } from '@orot/agent-runtime';
 import { providerSuccess } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { captureColdRagConversationState } from '../../aiFeatures/integration/coldRagConversationState';
@@ -18,47 +19,87 @@ export const identity = {
 };
 
 /** A new request, as the conversation starts it. */
-export async function startRequest(database: SqlDatabase, question: string) {
+export async function startRequest(
+  database: SqlDatabase,
+  question: string,
+  { requestId, sessionId, sessionVersion } = identity,
+) {
   const storage = createConversationArtifactStorage(database);
-  await storage.createSession('session', await storage.currentGeneration());
+  await storage.createSession(sessionId, await storage.currentGeneration());
   await storage.startRequest({
-    id: 'request',
-    sessionId: 'session',
-    sessionVersion: 0,
+    id: requestId,
+    sessionId,
+    sessionVersion,
     question,
     createdAt: '2026-11-14T00:00:00.000Z',
   });
   return storage;
 }
 
-/** The saved memory as admitted evidence, with its real reader and check. */
+/** A saved memory as admitted evidence, with its real reader and check. The
+ * search also registers the other memories, as it does for the app. */
 export async function memoryEvidence(
   database: SqlDatabase,
   registry: Awaited<ReturnType<typeof coldRagFactoryFixture>>['registry'],
+  id: string | 'everything found' = 'memory',
 ) {
   const storage = new SqlCipherAgentMemoryStorage(database);
   const records = await storage.listRecords();
-  const { items } = await buildMemoryEvidence({ records, storage, registry });
-  expect(items).toHaveLength(1);
+  const found = await buildMemoryEvidence({ records, storage, registry });
+  const items = found.items.filter(
+    item =>
+      id === 'everything found' || registry.resolve(item)?.sourceId === id,
+  );
+  if (id !== 'everything found') expect(items).toHaveLength(1);
   return { items, coverage: [], conflicts: [] };
 }
 
+/** The app never saves how to continue an answer with this evidence. */
+const refuseSnapshot = (
+  registry: Awaited<ReturnType<typeof coldRagFactoryFixture>>['registry'],
+) =>
+  registry.addReference({
+    reference: {
+      sourceKind: 'personal_record',
+      sourceId: 'appointment',
+      sourceRevision: 'r',
+      evidenceId: 'appointment',
+      evidenceRevision: 'r',
+      locator: { kind: 'live_next_appointment' },
+      effectiveTime: null,
+      reviewState: 'reviewed',
+    },
+    validate: async () => true,
+    readSource: async () => ({ status: 'unavailable' }),
+  });
+
 /** The real workflow of an answer that reads the memory. Only the model and the
- * transfer consent are synthetic. */
+ * transfer consent are synthetic. It answers, waits for a decision, or waits
+ * and then continues in the open app. `sent` collects what the model receives,
+ * and `decide` answers the question for the transfer consent. */
 export const answerFromMemory =
   (
-    mode: 'answer' | 'pause' | 'resume',
-    watch: { modelInput?(input: string): void; resuming?(): void } = {},
+    mode: 'answer' | 'pause' | 'continue',
+    {
+      reads = 'memory',
+      snapshot = true,
+      owner = identity,
+      sent = [] as string[],
+      signal = undefined as AbortSignal | undefined,
+      whilePaused = async () => {},
+      decide = async (): Promise<ConsentDecision> => 'authorized',
+    } = {},
   ): Flow =>
   async (database, typeLater) => {
     const f = await coldRagFactoryFixture();
-    const storage = await startRequest(database, f.options.request);
+    const storage = await startRequest(database, f.options.request, owner);
     let evidence: Awaited<ReturnType<typeof memoryEvidence>>;
     try {
-      evidence = await memoryEvidence(database, f.registry);
+      evidence = await memoryEvidence(database, f.registry, reads);
     } catch {
       return 'not read'; // Deleted before the answer could read it.
     }
+    if (!snapshot) refuseSnapshot(f.registry);
     const options = {
       ...f.options,
       initialSearch: undefined,
@@ -78,7 +119,7 @@ export const answerFromMemory =
         ...f.options.provider,
         stream: undefined,
         generate: async (request: unknown) => {
-          watch.modelInput?.(JSON.stringify(request));
+          sent.push(JSON.stringify(request));
           return providerSuccess({
             text: JSON.stringify({
               type: 'result',
@@ -92,17 +133,17 @@ export const answerFromMemory =
       },
     };
     let pause = () => {};
-    let resumed = false;
+    let waits = mode !== 'answer';
     f.authorize.mockImplementation(async () => {
-      if (mode !== 'answer' && !resumed) pause();
-      return 'authorized';
+      if (waits) pause();
+      return decide();
     });
     const persisted = await storage.openWorkflowContinuation(
-      identity,
+      owner,
       async input => ({
         ...(await captureColdRagConversationState({
           ...f,
-          sessionId: 'session',
+          sessionId: owner.sessionId,
           operationRunId: 'run',
           options,
           signal: f.controller.signal,
@@ -117,17 +158,16 @@ export const answerFromMemory =
     );
     return runContinuableConversationWorkflow(
       options,
-      {},
+      signal ? { signal } : {},
       {
         persisted,
         bindPause: next => {
           pause = next;
         },
         waitForContinue: async () => {
-          const again = mode === 'resume' && !resumed;
-          resumed = true;
-          watch.resuming?.();
-          return again;
+          waits = false;
+          await whilePaused();
+          return mode === 'continue';
         },
       },
     ).then(

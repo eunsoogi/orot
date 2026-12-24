@@ -14,9 +14,9 @@ test.each([
     const swept = await textLeftByDeletionAt(
       state,
       answerFromMemory('answer'),
-      'as soon as possible',
+      { typed: 'as soon as possible' },
     );
-    expect(swept).toMatchObject({ outcome: 'result', left: [], endless: [] });
+    expect(swept).toMatchObject({ outcome: 'result', left: [], written: [] });
     expect(swept.deletions).toBeGreaterThan(50);
   },
   240_000,
@@ -32,7 +32,7 @@ describe.each([
     '%s',
     async state => {
       const swept = await textLeftByDeletionAt(state, answerFromMemory(mode));
-      expect(swept).toMatchObject({ outcome, left: [], endless: [] });
+      expect(swept).toMatchObject({ outcome, left: [], written: [] });
       expect(swept.deletions).toBeGreaterThan(50);
     },
     240_000,

@@ -1,7 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import { captureColdRagConversationState } from '../../aiFeatures/integration/coldRagConversationState';
 import { coldRagFactoryFixture } from '../../aiFeatures/integration/testSupport/coldRagFactoryFixture';
-import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { starts } from '../testSupport/freshStarts';
 import { withSavedReports } from '../testSupport/savedReportsOverOneRecord';
 import {
@@ -118,9 +117,6 @@ test('an answer that ran when the app ended is not continued with a deleted memo
     },
     async database => {
       await launch(database);
-      await createConversationArtifactStorage(
-        database,
-      ).interruptRecoveredRequests();
       expect(await tablesWithText(database)).toEqual([]);
       const { rows } = await database.execute(
         'SELECT status, interruption_reason FROM conversation_requests',

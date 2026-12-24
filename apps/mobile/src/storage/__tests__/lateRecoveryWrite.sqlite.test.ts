@@ -9,8 +9,6 @@ import {
 import { conversationActionRecoveryFixture } from '../testSupport/conversationActionRecoveryFixture';
 import { secret, states, type State } from '../testSupport/deletedMemoryText';
 import {
-  deleteListedMemory,
-  removeSourceOf,
   textLeftByDeletionAt,
   type Flow,
 } from '../testSupport/lateMemoryWrites';
@@ -104,20 +102,25 @@ const writes: Record<string, Flow> = {
   },
 };
 
+// The fixture of a save puts the model input in place itself. The writer of the
+// app is in `lateInstructionWrite`.
+const byTheApp = (written: readonly string[]) =>
+  written.filter(place => !place.includes('conversation_operation_journal'));
+
 describe.each(Object.keys(writes))(
   'no deletion around the write of %s leaves the text',
   name => {
     test.each(Object.keys(states) as State[])(
       '%s',
       async state => {
-        const swept = await textLeftByDeletionAt(state, (database, type) =>
-          writes[name]!(database, type).catch(String),
+        const swept = await textLeftByDeletionAt(
+          state,
+          (database, type) => writes[name]!(database, type).catch(String),
+          // A preview that is already saved stays, as every saved result does.
+          { afterwards: false },
         );
-        expect(swept).toMatchObject({
-          outcome: 'written',
-          left: [],
-          endless: [],
-        });
+        expect(swept).toMatchObject({ outcome: 'written', left: [] });
+        expect(byTheApp(swept.written)).toEqual([]);
         expect(swept.deletions).toBeGreaterThan(10);
       },
       120_000,
@@ -131,11 +134,10 @@ test.each(Object.keys(writes))(
     const swept = await textLeftByDeletionAt(
       'built on an existing record',
       (database, type) => writes[name]!(database, type).catch(String),
-      'after the deletion',
-      removeSourceOf,
-      deleteListedMemory,
+      { afterwards: false, sourceOnly: true },
     );
-    expect(swept).toMatchObject({ outcome: 'written', left: [], endless: [] });
+    expect(swept).toMatchObject({ outcome: 'written', left: [] });
+    expect(byTheApp(swept.written)).toEqual([]);
     expect(swept.deletions).toBeGreaterThan(10);
   },
   120_000,
