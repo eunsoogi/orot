@@ -27,9 +27,11 @@ const document = `CASE WHEN json_valid(a.result_json) THEN a.result_json ELSE '{
 // never sent back to a model: its stored text may repeat the removed data.
 // Exclude heart-rate category and Overview heart-rate turns: their answers
 // stay readable but are not reused as priorDialogue (see heartRateAnswerReuse).
-const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
+const visibleUnless = (
+  edited: string,
+) => `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
- AND NOT ${reportSourceEdited('generated_conversation', 'a.id')}
+ AND NOT ${edited}
  AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)
  AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=a.id AND r.session_id=a.session_id
    AND (r.status <> 'completed' OR r.input_json IS NOT NULL))
@@ -40,16 +42,19 @@ const visible = `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHER
         'overview_heart_rate',
         'overview_heart_rate_comparison'
       ))`;
+const answerEdited = reportSourceEdited('generated_conversation', 'a.id');
+const visible = visibleUnless(answerEdited);
 
 /** Apply the same committed text scope before limiting the implicit window.
  * A retained legacy partial has no request checkpoint to reject it earlier. */
-const eligibleText = `${visible}
+const eligibleTextUnless = (edited: string) => `${visibleUnless(edited)}
  AND json_extract(${document}, '$.id')=a.id
  AND json_extract(${document}, '$.sessionId')=a.session_id
  AND json_extract(${document}, '$.createdAt')=a.created_at
  AND json_extract(${document}, '$.status')='complete'
  AND json_type(${document}, '$.submittedInput') IS NULL
  AND json_type(${document}, '$.treatmentContext') IS NULL`;
+const eligibleText = eligibleTextUnless(answerEdited);
 
 /** Saved call captions of the active owner, joined to their call-end marker.
  * Removing the session, the marker or the caption row removes them here. */
@@ -62,6 +67,10 @@ export const PROTECTED_PROMPT_CALLS_SQL = `owner o
 export const PROTECTED_PROMPT_OWNER_SQL = owner;
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
 export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
+/** The same eligibility, except that a closed answer is left out only when the
+ * SQL condition `which` also holds for it. */
+export const promptEligibleUnlessClosed = (which: string) =>
+  eligibleTextUnless(`(${answerEdited} AND ${which})`);
 
 export function createProtectedPromptHistory(
   database: SqlExecutor,

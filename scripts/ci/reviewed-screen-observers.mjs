@@ -98,6 +98,8 @@ export const reviewedScreenObservers = {
   'src/healthEvidence/healthContext/quantityDayFillStartup.ts': 'phase',
   'src/storage/useLegacyMemoryMaintenance.ts': 'execution',
   'src/transcription/useRecapRecovery.ts': 'phase',
+  // Start the one summary request of a saved report on return. Nothing shown changes.
+  'src/carriedSummary/useCarriedSummaryRuns.ts': 'phase',
   // Gate future calendar sync and refresh stale windows. Never gate stored reports or citations.
   'src/calendar/calendarAutoSync.ts': 'phase',
   'src/calendar/useCalendarAccessRecord.ts': 'phase',

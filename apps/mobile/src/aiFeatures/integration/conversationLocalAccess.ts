@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { withCarriedReports } from '../../carriedSummary/withCarriedReports';
 import { withStatementMemory } from '../../memory/scheduleStatementMemory';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -38,8 +39,11 @@ export function createConversationLocalAccess(
           { createReplyNotificationStorage },
         ]) =>
           createReplyNotificationStorage(
-            withStatementMemory(
-              createConversationArtifactStorage(database, isCurrentDatabase),
+            withCarriedReports(
+              withStatementMemory(
+                createConversationArtifactStorage(database, isCurrentDatabase),
+                database,
+              ),
               database,
             ),
             database,
