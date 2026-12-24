@@ -4,6 +4,7 @@ export const iosFixtureGroups = Object.freeze({
     'AiFeatureNavigationUITests',
     'SafeAreaNavigationUITests',
     'OverviewDuoUITests',
+    'OverviewWidgetDragUITests',
     'RootNavigationUITests',
     'ForegroundResponsivenessUITests',
     'WindowGeometryUITests',

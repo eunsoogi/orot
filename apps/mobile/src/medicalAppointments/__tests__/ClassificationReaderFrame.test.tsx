@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { ClassificationPagedStage } from '../ClassificationPagedStage';
 import {
   ClassificationReaderObservationContext,
@@ -40,6 +40,11 @@ test('offers full-window reading rather than overflowing a line into actions', a
     );
   };
   await measure(110);
+  const oldTextLayout = screen.getByTestId('classification-text-measurement', {
+    includeHiddenElements: true,
+  }).props.onTextLayout;
+  const oldFooter = screen.getByTestId('classification-stage-footer').props
+    .onLayout;
   expect(screen.queryByTestId('synthetic-reader-observation')).toBeNull();
   expect(screen.queryByTestId('classification-page-text')).toBeNull();
   expect(screen.getByTestId('medical-appointment-import')).toHaveProp(
@@ -55,17 +60,61 @@ test('offers full-window reading rather than overflowing a line into actions', a
     ['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right'],
   );
   expect(screen.getByTestId('classification-close-reader')).toBeEnabled();
+  // The new modal deliberately has the same width. Neither the route's
+  // delayed line nor footer callback can populate this reader.
+  await fireEvent(screen.getByTestId('stage'), 'layout', {
+    nativeEvent: { layout: { width: 272, height: 480 } },
+  });
+  await act(async () => {
+    oldTextLayout({
+      nativeEvent: { lines: [{ text: 'Stale route text', height: 2000 }] },
+    });
+    oldFooter({ nativeEvent: { layout: { height: 900 } } });
+  });
+  expect(screen.queryByTestId('classification-page-text')).toBeNull();
   await measure(480);
   expect(screen.getByText('One large line')).toBeTruthy();
+  expect(
+    StyleSheet.flatten(
+      screen.getByTestId('classification-reader-scroll-content').props.style,
+    ).height,
+  ).toBe(480);
   expect(screen.getByTestId('medical-appointment-import')).toBeEnabled();
-  // Even a full window that cannot fit a line must not be reported as readable or silently shrink the text.
-  await measure(110);
-  expect(screen.queryByTestId('classification-page-text')).toBeNull();
-  expect(screen.getByTestId('medical-appointment-import')).toBeDisabled();
-  expect(screen.getByTestId('medical-appointment-import')).toHaveProp(
-    'accessibilityLabel',
-    '화면을 세로로 돌리거나 창을 키워 주세요',
+  await act(async () => {
+    oldTextLayout({
+      nativeEvent: { lines: [{ text: 'Stale route text', height: 2000 }] },
+    });
+    oldFooter({ nativeEvent: { layout: { height: 900 } } });
+  });
+  expect(screen.getByTestId('classification-page-text')).toHaveTextContent(
+    'One large line',
   );
+  expect(
+    StyleSheet.flatten(
+      screen.getByTestId('classification-reader-scroll-content').props.style,
+    ).height,
+  ).toBe(480);
+  expect(screen.getByTestId('medical-appointment-import')).toBeEnabled();
+  // The full reader keeps its measured line and controls in one scroll-owned
+  // extent when the physical window is too short; never shrink or hide text.
+  await measure(110);
+  expect(screen.getByTestId('classification-page-text')).toHaveTextContent(
+    'One large line',
+  );
+  expect(
+    screen.getByTestId('classification-page-text').props.numberOfLines,
+  ).toBeUndefined();
+  expect(
+    StyleSheet.flatten(
+      screen.getByTestId('classification-reader-scroll-content').props.style,
+    ).height,
+  ).toBe(196);
+  expect(
+    StyleSheet.flatten(
+      screen.getByTestId('classification-text-viewport').props.style,
+    ).height,
+  ).toBe(100);
+  expect(screen.getByTestId('medical-appointment-import')).toBeEnabled();
   expect(screen.getByTestId('classification-close-reader')).toBeEnabled();
 });
 

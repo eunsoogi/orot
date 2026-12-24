@@ -8,10 +8,7 @@ import {
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { rowFacts } from '../healthKitRowCapture';
 import { notifyOverviewHeartRateImportCommitted } from '../workoutImportEvents';
-import {
-  captureRecordsObservationCommit,
-  recordsObservationAuthority,
-} from '../recordsObservationCommits';
+import { captureRecordsObservationCommit } from '../recordsObservationCommits';
 import { preserveIngestedAt } from './syncIdentity';
 import {
   requireWorkoutAnchorRecovery,
@@ -58,20 +55,11 @@ export async function commitObservedCommonPage(input: {
       JSON.stringify(rowFacts('health_observation', next))
     ) {
       retiredPeriod = true;
-    } else if (
-      JSON.stringify([
-        previous.value,
-        previous.heartRateSampleSummary,
-        previous.provenance.source,
-      ]) !==
-      JSON.stringify([
-        next.value,
-        next.heartRateSampleSummary,
-        next.provenance.source,
-      ])
-    ) {
-      inserts?.record(next);
     }
+    // A real changed row also changes the raw category page, even when
+    // its measured scalar is unchanged. Match both recorded versions.
+    inserts?.record(previous);
+    inserts?.record(next);
   }
   const noteInsertion = (row: RecordMap['health_observation']) => {
     receipt?.record(row);
@@ -210,15 +198,14 @@ export async function commitObservedCommonPage(input: {
   receipt?.publish();
   // A removal covers only the charts that accepted it. Other current charts
   // can still need a new observation from the same committed page.
-  if (recordsObservationAuthority(mayRefresh))
-    inserts?.publish(
-      Boolean(
-        !retiredPeriod &&
-        deleted === 0 &&
-        input.feature === 'heartRate' &&
-        input.cursorToCommit &&
-        input.deletedIds.size,
-      ),
-    );
+  inserts?.publish(
+    Boolean(
+      !retiredPeriod &&
+      deleted === 0 &&
+      input.feature === 'heartRate' &&
+      input.cursorToCommit &&
+      input.deletedIds.size,
+    ),
+  );
   return { upserted, deleted };
 }

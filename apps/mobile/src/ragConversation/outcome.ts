@@ -35,6 +35,7 @@ export type RagConversationFailureKind =
   | 'authored_memory_not_saved'
   | 'answer_memory_not_saved'
   | 'protected_memory_not_saved'
+  | 'generated_report_unavailable'
   | 'health_summary_section_unverified'
   | 'budget_exceeded'
   | 'unavailable';
@@ -118,7 +119,6 @@ export function conversationEvidenceRejectsDraft(
 /** Maps closed provider error codes without copying request or provider text into UI state. */
 export function providerFailureKind(
   code: ProviderErrorCode | undefined,
-  surface?: 'report',
 ): RagConversationFailureKind | undefined {
   switch (code) {
     case 'authentication_required':
@@ -146,9 +146,9 @@ export function providerFailureKind(
       return 'provider_response_malformed';
     case 'report_context_limit':
     case 'context_limit':
-      return surface === 'report'
-        ? 'provider_context_limit'
-        : 'provider_internal';
+      // Waiting cannot help a request that is too large, so every feature and
+      // every model names that cause instead of asking to try again later.
+      return 'provider_context_limit';
     case 'internal_error':
       // Keep identified processing failures distinct from generic workflow fallback.
       return 'provider_internal';
@@ -162,10 +162,9 @@ export function providerFailureKind(
 /** Converts workflow statuses to fixed recovery categories and keeps reasons private. */
 export function failureFromWorkflow(
   result: Exclude<MultiAgentRunResult<GroundedRagAnswer>, { status: 'result' }>,
-  surface?: 'report',
 ): RagConversationOutcome {
   if ('providerErrorCode' in result && result.providerErrorCode) {
-    const kind = providerFailureKind(result.providerErrorCode, surface);
+    const kind = providerFailureKind(result.providerErrorCode);
     if (kind) return { status: 'failure', kind };
   }
 

@@ -12,13 +12,6 @@ import type { SqlDatabase, SqlExecutor } from './sql';
  * Duplicate prevention uses the original-bytes hash and, for photos found by
  * day classification, the photo library identifier.
  */
-export class MealPhotoLimitError extends Error {
-  constructor() {
-    super('A meal holds at most five photos.');
-    this.name = 'MealPhotoLimitError';
-  }
-}
-
 /** Removing the last photo would leave a meal without photos; the caller asks to delete the meal instead. */
 export class MealLastPhotoError extends Error {
   constructor() {
@@ -37,7 +30,7 @@ async function visiblePhotoCount(executor: SqlExecutor, mealId: string) {
   return Number(row.photos);
 }
 
-/** Appends photos after the existing ones, within the five-photo limit. */
+/** Appends photos after the existing ones. */
 export async function addMealPhotos(
   database: SqlDatabase,
   mealId: string,
@@ -46,7 +39,6 @@ export async function addMealPhotos(
   let added: MealPhoto[] = [];
   await database.transaction(async (transaction) => {
     const count = await visiblePhotoCount(transaction, mealId);
-    if (count + photos.length > 5) throw new MealPhotoLimitError();
     added = photos.map((photo, index) =>
       MealPhotoSchema.parse({ ...photo, mealId, order: count + index }),
     );

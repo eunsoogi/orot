@@ -35,9 +35,12 @@ function expectCard(
   const body = within(card);
   expect(card).toHaveStyle(overviewMetricStyles.metricWidgetShell);
   expect(card).toHaveStyle({ gap: overviewMetricStyles.card.gap });
-  expect(card).toHaveProp('accessible', true);
-  expect(detail().getByRole('text', { name: title + '. ' + copy })).toBe(card);
-  expect(body.queryAllByRole('text')).toHaveLength(0);
+  // The text stays a single announcement, separate from an optional source button.
+  expect(card).not.toHaveProp('accessible', true);
+  const spoken = body.getByRole('text', { name: title + '. ' + copy });
+  expect(spoken).toHaveProp('accessible', true);
+  expect(spoken).toHaveStyle(overviewMetricStyles.metricSummary);
+  expect(body.queryAllByRole('text')).toEqual([spoken]);
   const heading = body.getByTestId('overview-recent-change-heading-' + metric);
   expect(heading).toHaveStyle(overviewMetricStyles.metricHeading);
   expect(within(heading).getByText(title)).toHaveStyle(

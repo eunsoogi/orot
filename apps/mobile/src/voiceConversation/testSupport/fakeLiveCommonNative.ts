@@ -32,7 +32,7 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
     readLiveCallCaptions: jest.fn(
       async (_id: string): Promise<unknown> => null,
     ),
-    pauseRealtimeCall: jest.fn(),
+    pauseRealtimeCall: jest.fn(async () => {}),
     resumeRealtimeCall: jest.fn(),
     addListener: jest.fn(),
     removeListeners: jest.fn(),
@@ -63,6 +63,9 @@ export function fakeLiveCommonNative(settle?: () => Promise<boolean>) {
       (_id: string, _challenge: string, _bytes: string) => true,
     ),
     retireLiveCommonConversationResult: jest.fn(() => true),
+    reportLiveCommonConversationSave: jest.fn(
+      (_id: string, _challenge: string, _status: string) => {},
+    ),
     settleLiveCommonConversationResult: jest.fn(
       async (_id: string, _challenge: string, _approved: string) =>
         settle ? settle() : true,
@@ -135,7 +138,11 @@ export function mockOwnedToolVisibility(
 ) {
   const phases = new Set<(phase: AppStateStatus) => void>();
   const listeners = new Set<
-    (event: { kind: 'protectedData'; available: boolean }) => void
+    (
+      event:
+        | { kind: 'protectedData'; available: boolean }
+        | { kind: 'phase' | 'foreground' },
+    ) => void
   >();
   let available = true;
   protection.mockReset().mockImplementation(async () => available);
@@ -159,6 +166,9 @@ export function mockOwnedToolVisibility(
     transition(phase: AppStateStatus) {
       AppState.currentState = phase;
       for (const listener of [...phases]) listener(phase);
+      // The shipping adapter reports the same change to its own listeners.
+      for (const listener of [...listeners])
+        listener({ kind: phase === 'active' ? 'foreground' : 'phase' });
     },
     lock() {
       available = false;

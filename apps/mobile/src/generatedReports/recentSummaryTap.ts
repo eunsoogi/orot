@@ -76,8 +76,7 @@ export function reopenCertifiedRecentSummary<Row extends object>(
     if (conversation) return Promise.resolve(undefined);
     if (certificate.lease.isCurrent() && page?.()?.isCurrent() !== false)
       return;
-    // A pre-generation bridge can recheck protection for a read only. The
-    // old tab witness cannot authorize a new tap, even on an unchanged row.
+    // An older bridge may recheck read-only protection, never authorize a new tap from the old tab witness.
     const bridge = conversationExecutionNative();
     if (!bridge?.bridgeAvailable) return Promise.resolve(undefined);
     return withCurrentLease(async () => {
@@ -133,7 +132,10 @@ async function open<Row extends object>(
   allowRemoval = true,
 ): Promise<Row | undefined> {
   let removalVersion: string | undefined;
-  const verify = async (active: () => boolean, offerRemoval = false) => {
+  const verify = async (
+    active: () => boolean,
+    purpose?: 'offer-removal' | 'display',
+  ) => {
     const owns = () => active() && lease.isCurrent();
     if (!owns() || !(await confirm()) || !owns()) return false;
     let matched = false;
@@ -155,7 +157,7 @@ async function open<Row extends object>(
               conversationRevision,
               owns,
             ));
-          if (offerRemoval && matched && conversationRevision) {
+          if (purpose === 'offer-removal' && matched && conversationRevision) {
             const { session, version, generation } = conversationRevision;
             const [candidate] = await readCatalog(
               scoped,
@@ -196,9 +198,8 @@ async function open<Row extends object>(
             ? found.origin === 'summary' &&
               (await verifyRecentLegacySummaryRevision(scoped, found, legacy))
             : recentSummaryStamp(found) === stamp);
-        if (!offerRemoval || !matched || legacy || !stamp) return;
-        // Reuse the actual exact catalog removal projection. This is distinct
-        // from the feed read witness, even when their revision strings match.
+        if (purpose !== 'offer-removal' || !matched || legacy || !stamp) return;
+        // A removal projection is distinct from the feed witness, even if the revision strings match.
         const [removable] = await readCatalog(
           scoped,
           undefined,
@@ -224,12 +225,16 @@ async function open<Row extends object>(
         )
           removalVersion = removable.removalVersion;
       });
-    } catch {
+    } catch (error) {
+      // A failed read on the confirmed display is retryable, not missing.
+      if (purpose === 'display' && owns() && (await confirm()) && owns())
+        throw error;
       return false;
     }
     return matched && owns() && (await confirm()) && owns();
   };
-  if (!(await verify(current, allowRemoval)) || !current()) return;
+  const initialPurpose = allowRemoval ? 'offer-removal' : undefined;
+  if (!(await verify(current, initialPurpose)) || !current()) return;
   const selected = { ...displayed };
   bindCatalogRowOwner(selected, lease.isCurrent);
   bindSelectedRecentSummary(selected, { database: lease.database, verify });

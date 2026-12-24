@@ -71,7 +71,7 @@ test('all three iOS material routes use the same native action surface without s
             {
               ...report,
               id: 'unavailable',
-              key: 'unavailable',
+              key: 'conversation:unavailable',
               unavailable: true,
             },
           ]}
@@ -87,13 +87,15 @@ test('all three iOS material routes use the same native action surface without s
     const memory = screen.getByTestId('saved-memory-swipe-synthetic-memory');
     const material = screen.getByTestId(reportSwipeID);
 
-    expect(
-      screen.queryByTestId('generated-report-swipe-unavailable'),
-    ).toBeNull();
     for (const [surface, expected] of [
       [savedRecording, 'recording-delete-' + recording.id],
       [memory, 'saved-memory-delete-synthetic-memory'],
       [material, id],
+      // A row that cannot be opened is deleted in the same way.
+      [
+        screen.getByTestId('generated-report-swipe-conversation:unavailable'),
+        'generated-report-remove-conversation:unavailable',
+      ],
     ] as const) {
       expect(surface.type).toBe(savedRecording.type);
       expect(surface.props.materialActions).toMatchObject([

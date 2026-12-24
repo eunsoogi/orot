@@ -16,47 +16,20 @@ const { mkdtempSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 
-// Jest leaves Metro imports lazy. Compile the actual loaders for this host test.
-function mockCompileMemoryLoader(path: string) {
-  const { readFileSync } = require('node:fs');
-  const { dirname, resolve } = require('node:path');
-  const { runInNewContext } = require('node:vm');
-  const { transformSync } = require('@babel/core');
-  const resolveModule = (
-    require as NodeRequire & {
-      resolve(name: string, options?: { paths: string[] }): string;
-    }
-  ).resolve;
-  const filename = resolveModule(path);
-  const { code } = transformSync(readFileSync(filename, 'utf8'), {
-    filename,
-    babelrc: false,
-    configFile: false,
-    presets: [resolveModule('@react-native/babel-preset')],
-    plugins: [
-      resolveModule('@babel/plugin-transform-dynamic-import', {
-        paths: [resolveModule('@babel/preset-env')],
-      }),
-    ],
-  });
-  const module = { exports: {} };
-  runInNewContext(code, {
-    module,
-    exports: module.exports,
-    require: (name: string) =>
-      require(name.startsWith('.') ? resolve(dirname(filename), name) : name),
-  });
-  return module.exports;
-}
-
 jest.mock('../unifiedSavedMemories', () =>
-  mockCompileMemoryLoader('../unifiedSavedMemories'),
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/unifiedSavedMemories',
+  ),
 );
 jest.mock('../savedLocalMemories', () =>
-  mockCompileMemoryLoader('../savedLocalMemories'),
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/savedLocalMemories',
+  ),
 );
 jest.mock('../openSavedGeneratedReportReferences', () =>
-  mockCompileMemoryLoader('../openSavedGeneratedReportReferences'),
+  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
+    'src/memory/openSavedGeneratedReportReferences',
+  ),
 );
 jest.unmock('../../assistantAppearance/appearanceStore');
 jest.mock('../../providers/diagnostics', () => ({

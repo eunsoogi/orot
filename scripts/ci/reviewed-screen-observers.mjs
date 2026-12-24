@@ -141,6 +141,9 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
+  // Resume only a mounted detail read whose current admission failed, once the live owner returns.
+  // Keep a settled body or still-pending read unchanged; do not renew retired actions.
+  'src/memory/useRetryUnsettledMemoryRead.ts': 'phase',
   // Retire only a queued scroll frame. On return, check the retained page and focus again.
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
@@ -152,6 +155,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
+  'src/ragConversation/conversationOpenDecision.ts': 'execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
@@ -182,6 +187,8 @@ export const reviewedScreenObservers = {
   // Admit only pending History and Recent Changes opens. Settled routes own their contents.
   'src/routes/overview/overviewAllHistoryPresence.ts': 'lock',
   'src/routes/overview/overviewRecentChangesRegistration.ts': 'lock phase',
+  // Retire only an open source sheet whose original database/route owner changed.
+  'src/routes/overview/useRecentComparisonSourceSheet.tsx': 'phase',
   // Wait for startup, resume unfinished metric work or guard an explicit save retry.
   'src/routes/overview/awaitOverviewWorkoutStartupPhase.ts': 'execution',
   'src/routes/overview/startupCanonicalReportPresentation.ts': 'phase',
@@ -191,6 +198,7 @@ export const reviewedScreenObservers = {
   // Disarm stale Live decisions and protected tool work. No approval on return.
   'src/voiceConversation/LiveActionConfirmation.tsx': 'phase',
   'src/voiceConversation/liveCommonConversationStartup.ts': 'execution',
-  // Expire the pending write only. The call and displayed decision stay visible.
+  // An app switch expires a decided or unasked write only. The displayed decision
+  // stays usable, and a press after the return proves its target again.
   'src/voiceConversation/liveSaveConfirmation.ts': 'phase',
 };
