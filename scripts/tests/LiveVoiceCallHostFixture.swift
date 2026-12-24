@@ -7,23 +7,6 @@ protocol VoiceDuplexAudioPort {
     func stop()
 }
 
-/// Silent audio: keeps the capture callback so a test can speak, plays nothing.
-final class HostVoiceAudio: RealtimeAudioPort {
-    let isDrained = true
-    var drained: (() -> Void)?
-    var input: ((Data) -> Void)?
-    func start(input: @escaping (Data) -> Void, failure _: @escaping () -> Void) throws {
-        self.input = input
-    }
-
-    func append(_: Data) throws {}
-    func cancel() -> Int {
-        0
-    }
-
-    func stop() {}
-}
-
 /// The physical socket boundary. Nothing leaves the process; every write is kept and
 /// acknowledged at once unless a test holds the acknowledgements.
 final class HostVoiceWire: RealtimeVoiceSocketTask {
@@ -95,12 +78,13 @@ final class HostVoiceCall {
     static let save = "save-past-health-history"
 
     let wire = HostVoiceWire(), app = HostVoiceApp()
-    private let audio = HostVoiceAudio()
+    let audio = HostVoiceAudio()
     private let pins = LiveCommonV3SourcePins()
     private(set) var call: RealtimeVoiceCall!
     private(set) var transport: LiveCanonicalContextV3Transport!
     private(set) var requested: [[String: String]] = []
     private(set) var emitted: [String] = []
+    private(set) var bodies: [(name: String, body: [String: Any])] = []
     private(set) var endings: [String] = []
     private var sequence = 0
     private var offset = 0
@@ -113,9 +97,9 @@ final class HostVoiceCall {
         let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { [wire] in wire }))
         call = RealtimeVoiceCall(
             audio: audio, socket: socket,
-            ownership: AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in }), systemCall: app,
+            ownership: audio.ownership, systemCall: app,
             permission: { $0(true) }, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
-            emit: { [weak self] name, _ in MainActor.assumeIsolated { self?.emitted.append(name) } },
+            emit: { [weak self] name, body in MainActor.assumeIsolated { self?.bodies.append((name, body)); self?.emitted.append(name + (body["routeChanged"] == nil ? "" : " route")) } },
         )
         call.reportTermination = { [weak self] stage in MainActor.assumeIsolated { self?.endings.append(stage.rawValue) } }
         transport = LiveCanonicalContextV3Transport(
@@ -149,7 +133,7 @@ final class HostVoiceCall {
     /// Both the call and its socket are alive, and microphone audio still goes out.
     var isConnected: Bool {
         let sent = wire.frames.count
-        audio.input?(Data([0, 0]))
+        audio.capture(0)
         HostVoiceWire.drain()
         return call.id == "call" && !wire.closed && wire.frames.dropFirst(sent).map { $0["type"] as? String } == ["session.input_audio.append"]
     }
@@ -157,6 +141,17 @@ final class HostVoiceCall {
     var sessionTools: [String: Any] {
         let session = wire.frames.first { $0["type"] as? String == "session.start" }?["session"] as? [String: Any]
         return (session?["delegation"] as? [String: Any])?["responses"] as? [String: Any] ?? [:]
+    }
+
+    /// The microphone frames that reached the wire, by the mark of each.
+    var sentAudio: [UInt8] {
+        wire.frames.filter { $0["type"] as? String == "session.input_audio.append" }
+            .compactMap { ($0["audio"] as? String).flatMap { Data(base64Encoded: $0) }?.first }
+    }
+
+    /// The service speaks one frame.
+    func answerAloud(_ mark: UInt8) {
+        wire.deliver(["type": "session.output_audio.delta", "event_id": event(), "delta": Data([mark, mark]).base64EncodedString()])
     }
 
     /// The tool frames after setup, as "call id: output" and then the continuation.
@@ -226,6 +221,10 @@ final class HostVoiceCall {
     func unmute() {
         call.resume("call") { _ in }
         HostVoiceWire.drain()
+        confirmRelease()
+    }
+
+    func confirmRelease() {
         let command = wire.frames.last { $0["type"] as? String == "session.input_audio.unmute" }?["event_id"] as? String
         wire.deliver(["type": "session.input_audio.unmuted", "event_id": event(), "client_event_id": command ?? ""])
     }

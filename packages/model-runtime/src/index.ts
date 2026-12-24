@@ -1,5 +1,9 @@
 export * from './contracts';
 export { canStreamOrderedResult } from './languageModelGuidance';
+export {
+  carryTerminalGenerationLimit,
+  readTerminalGenerationLimit,
+} from './terminalGenerationLimit';
 export { reportedCacheTokens, tokenCount, type TokenUsage } from './tokenUsage';
 export {
   supportsProviderDefaultReportOutput,

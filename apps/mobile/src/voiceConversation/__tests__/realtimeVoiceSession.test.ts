@@ -137,7 +137,7 @@ test('only the current activated call permits continuation and stop revokes late
   expect(f.session.isSystemCallActive()).toBe(false);
 });
 
-it('revokes the system-call lease on mute and rejects stale activation after pause', async () => {
+it('keeps the system call during a mute and gives it up when the call stops', async () => {
   const f = realtimeVoiceSessionFixture();
   f.session.start();
   await flush();
@@ -145,8 +145,11 @@ it('revokes the system-call lease on mute and rejects stale activation after pau
   f.systemCall(id, true);
   f.state(id, 'listening');
   f.session.mute();
+  await flush();
+  expect(f.native.pause).toHaveBeenCalledWith(id);
+  expect(f.session.isSystemCallActive()).toBe(true);
+  f.session.stop();
   f.systemCall(id, true);
   await flush();
   expect(f.session.isSystemCallActive()).toBe(false);
-  expect(f.native.pause).toHaveBeenCalledWith(id);
 });

@@ -12,6 +12,7 @@ import type {
   AppleFoundationModelsNativeBridge,
   AppleGenerationOptions,
   AppleModelAvailability,
+  AppleRequestSession,
 } from './types';
 import {
   abortError,
@@ -28,6 +29,7 @@ import {
   refusedAppleHandoff,
 } from './nativeHandoff';
 import { lookupAnswerStream } from './lookupAnswerStream';
+import { appleReply, appleReplyPacket, withReplyOutputLimit } from './replyCompleteness';
 import { textUpdate } from './streamTextUpdate';
 import { AppleToolLifetime } from './toolLifetime';
 import { APPLE_PCC_PROVIDER_CAPABILITIES, APPLE_PROVIDER_CAPABILITIES } from './capabilities';
@@ -116,28 +118,30 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     let finishTools: ReturnType<AppleToolLifetime['begin']> | undefined;
     try {
       finishTools = this.toolLifetime.begin(request, options.signal);
-      const { lookupAnswer } = options;
+      const { lookupAnswer, repeated, replyOutputLimit } = options;
+      const wire = withReplyOutputLimit(request, replyOutputLimit);
       // Only the local model starts a fresh session for the answer after a lookup.
       const fresh = lookupAnswer && this.capabilities.processing === 'on-device';
-      const args: [number?, 'fresh'?, (() => void)?] =
+      const session = repeated ? 'repeat' : fresh ? 'fresh' : undefined;
+      const args: [number?, AppleRequestSession?, (() => void)?] =
         this.capabilities.orderedStructuredStream || lookupAnswer
-          ? [options.analysisContextWindow, fresh ? 'fresh' : undefined, cancel]
+          ? [options.analysisContextWindow, session, cancel]
           : analysisArguments(options);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
-        return beganAppleNativeStream(this.native.stream(request, requestId, ...args));
+        return beganAppleNativeStream(this.native.stream(wire, requestId, ...args));
       });
       if (!started) {
         yield refusedAppleHandoff();
         return;
       }
       const packets = lookupAnswer
-        ? lookupAnswerStream(started.value, options.signal)
+        ? lookupAnswerStream(started.value, options.signal, replyOutputLimit !== undefined)
         : started.value;
       for await (const packet of packets) {
         if (options.signal?.aborted) throw abortError();
         const result = nativeStreamPacket(
-          packet,
+          appleReplyPacket(wire, packet, options),
           this.id === APPLE_PROVIDER_ID ? options.analysisContextWindow : undefined,
         );
         if (result.text !== undefined) {
@@ -192,6 +196,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     options: AppleGenerationOptions,
   ): Promise<ProviderResult<LanguageModelResponse>> {
     const { signal } = options;
+    const wire = withReplyOutputLimit(request, options.replyOutputLimit);
     let cancelListener: (() => void) | undefined;
     let cancelled = false;
     let rejectAbort: ((error: Error) => void) | undefined;
@@ -212,14 +217,15 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       const began = await runAppleNativeHandoff(options, () => {
         if (signal?.aborted) throw abortError();
         signal?.addEventListener('abort', cancelListener!);
-        return this.native.generate(request, requestId, ...analysisArguments(options));
+        return this.native.generate(wire, requestId, ...analysisArguments(options));
       });
       if (!began && signal?.aborted) throw abortError();
       if (!began) return refusedAppleHandoff();
       const result = began.value;
-      const response = signal
+      const native = signal
         ? await Promise.race([result, aborted as Promise<never>])
         : await result;
+      const response = appleReply(wire, native, options);
       if (cancelled || signal?.aborted) throw abortError();
       finishTools(response, requestId);
       return providerSuccess(response);

@@ -3,6 +3,7 @@ import { trackLocalActivity } from '../localDataClear/localDataClearActivity';
 import { createRealtimeToolRequests } from './realtimeToolRequests';
 import type { RealtimeVoiceSessionInput } from './nativeRealtimeVoiceTypes';
 import { initialVoiceState, type VoiceState } from './voiceTurn';
+import { systemCallLease } from './voiceSystemCall';
 
 let nextCall = 0;
 
@@ -15,18 +16,21 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
   let disposed = false;
   let systemCallActive = false;
   let paused = false;
+  let resuming = false;
   let cleanup: Promise<void> | null = null;
   const publish = (phase: VoiceState['phase'], error?: VoiceState['error']) => {
+    resuming = false;
     state = { phase, identity: state.identity, ...(error ? { error } : {}) };
     input.changed(state, paused);
   };
   const stop = (error?: VoiceState['error'], graceful = false) => {
     if (!call || cleanup) return;
+    // Judge the ending while the call still owns its system call.
+    const requestGraceful = graceful && input.liveAudioOnly && valid();
     systemCallActive = false;
     toolRequests?.cancel();
     ++epoch;
     const id = call;
-    const requestGraceful = graceful && input.liveAudioOnly && valid();
     paused = false;
     publish('cleaning');
     cleanup = input.native
@@ -44,8 +48,12 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
   };
   const valid = () => !disposed && input.isCurrent();
   // Failed cleanup retains the ID only for Stop retry, not for new provider events.
-  const receives = (id: string) =>
-    id === call && !cleanup && !paused && !disposed && state.phase !== 'error';
+  const receives = (id: string, whileMuted = false) =>
+    id === call &&
+    !cleanup &&
+    (whileMuted || !paused) &&
+    !disposed &&
+    state.phase !== 'error';
   // A new action epoch fences callbacks, but a valid Live pause/resume still owns the same call.
   const keepCompleted = (id: string, current: number) =>
     call === id &&
@@ -68,14 +76,16 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       : undefined;
   const subscriptions = [
     trackLocalActivity('voice', () => call !== null),
-    input.native.onSystemCall?.((id, active) => {
-      // Native activation is an owned lease, not a general background exemption.
-      if (id !== call || cleanup || disposed || paused) return;
-      if (active && ['cleaning', 'stopped', 'error'].includes(state.phase))
-        return;
-      systemCallActive = active;
-      if (!valid()) stop('consent');
-    }) ?? (() => {}),
+    input.native.onSystemCall?.(
+      systemCallLease({
+        owns: id => id === call && !cleanup && !disposed,
+        phase: () => state.phase,
+        changed: active => {
+          systemCallActive = active;
+          if (!valid()) stop('consent');
+        },
+      }),
+    ) ?? (() => {}),
     input.native.onState((id, phase) => {
       if (!receives(id)) return;
       if (!valid()) return stop('consent');
@@ -87,24 +97,35 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
         stop('capture');
         return;
       }
-      if (!['listening', 'processing', 'speaking'].includes(state.phase))
+      if (
+        !resuming &&
+        !['listening', 'processing', 'speaking'].includes(state.phase)
+      )
         return;
       // Unlike generic state events, this is native's successful system mute receipt.
       ++epoch;
-      systemCallActive = false;
       paused = true;
       publish('stopped');
     }) ?? (() => {}),
+    input.native.onResumed?.(id => {
+      // The person lifted the mute on the system call screen; native already did it.
+      if (id !== call || cleanup || disposed || !paused) return;
+      if (!valid()) return stop('consent');
+      ++epoch;
+      paused = false;
+      publish('listening');
+    }) ?? (() => {}),
     input.native.onTranscript(event => {
-      if (receives(event.callId) && valid()) {
+      // A muted Live call is still heard, so its words stay complete on screen.
+      if (receives(event.callId, input.liveAudioOnly) && valid()) {
         toolRequests?.observe(event);
         input.transcript(event);
       }
     }),
-    input.native.onInterrupted(id => {
-      // A muted call that ends while the app is away has ended, without an error.
-      const away = paused && AppState.currentState !== 'active';
-      if (id === call) stop(away ? undefined : 'provider');
+    input.native.onInterrupted((id, routeChanged) => {
+      // A muted call that ends while away shows no error, but a new audio route ends every call alike.
+      const quiet = !routeChanged && AppState.currentState !== 'active';
+      if (id === call) stop(paused && quiet ? undefined : 'provider');
     }),
   ];
   const start = (enableTools = false) => {
@@ -126,14 +147,9 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       try {
         const credential = await input.credentials(id);
         if (call !== id || current !== epoch) return;
-        if (!valid()) {
-          stop('consent');
-          return;
-        }
-        if (credential.model !== input.model || !credential.apiKey) {
-          stop('consent');
-          return;
-        }
+        if (!valid()) return stop('consent');
+        if (credential.model !== input.model || !credential.apiKey)
+          return stop('consent');
         if (input.liveAudioOnly) {
           if (!credential.preferences) {
             stop('consent');
@@ -174,7 +190,7 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       }
       const id = call;
       const current = ++epoch;
-      systemCallActive = false;
+      // Only the microphone closes. The system call stays, so the call may go on while away.
       toolRequests?.cancel();
       paused = true;
       publish('cleaning');
@@ -198,6 +214,7 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
       const current = ++epoch;
       paused = false;
       publish('authorizing');
+      resuming = true;
       input.native
         .resume(id)
         .then(() => {
@@ -222,7 +239,6 @@ export function createRealtimeVoiceSession(input: RealtimeVoiceSessionInput) {
     },
     isSystemCallActive: () =>
       systemCallActive && !!call && !cleanup && !disposed,
-    isMuted: () => paused && !!call && !cleanup && !disposed,
     cancelTools: () => {
       toolRequests?.cancel();
       if (toolsEnabled && call)

@@ -30,7 +30,11 @@ export function possibilityBookmarkSelectedModel(
           'template',
         );
         return proof
-          ? { current: proof, recheckOwner: async () => proof() }
+          ? {
+              current: proof,
+              sameChoice: proof,
+              recheckOwner: async () => proof(),
+            }
           : undefined;
       },
       execution: activeSessionExecution(),
