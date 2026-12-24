@@ -11,7 +11,7 @@ import {
   useFloatingSettingsLayout,
   useReportFloatingSettingsTitle,
 } from './floatingSettingsInset';
-import { topActionTarget } from './floatingTopActionGeometry';
+import { topActionTarget, topActionGutter } from './floatingTopActionGeometry';
 import { pageHeadingStyles } from './pageHeadingPresentation';
 import { useAccessibilityFocus } from './useAccessibilityFocus';
 
@@ -46,7 +46,9 @@ export function PageTitleText({
   );
   const report = useReportFloatingSettingsTitle(ref);
   const beside = () => {
-    if (!title) return inset ? { paddingEnd: inset } : undefined;
+    if (!title)
+      // The inset is from the edge of the screen; the page already keeps its gutter.
+      return inset ? { paddingEnd: inset - topActionGutter } : undefined;
     const flat = StyleSheet.flatten(style) ?? {};
     const own = size(flat.paddingTop);
     if (title.below !== undefined)

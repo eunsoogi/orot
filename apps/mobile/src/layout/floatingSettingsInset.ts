@@ -18,7 +18,7 @@ export type MeasureTitle = (
   origin?: TitleScrollOrigin,
 ) => (() => void) | undefined;
 export type FloatingSettingsLayout = {
-  /** Room that Settings alone takes from the trailing side. */
+  /** Room that Settings alone takes from the trailing edge of the screen. */
   readonly inset: number;
   /** How the title shares the line with the buttons of the page, if any. */
   readonly title?: TopActionTitle;

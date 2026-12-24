@@ -98,10 +98,8 @@ test.each([
       right: floatingSettingsTrailingGutter,
     });
     expect(screen.getByTestId('fixture-heading')).toHaveStyle({
-      paddingEnd:
-        floatingSettingsTarget +
-        floatingSettingsGap +
-        floatingSettingsTrailingGutter,
+      // The page gutter, where Settings ends too, is not counted a second time.
+      paddingEnd: floatingSettingsTarget + floatingSettingsGap,
     });
     expect(screen.getByTestId('fixture-first-content')).toBeVisible();
     expect(screen.getAllByTestId('navigation-tab-settings')).toHaveLength(1);
