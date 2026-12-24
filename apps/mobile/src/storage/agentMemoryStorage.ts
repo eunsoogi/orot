@@ -15,6 +15,7 @@ import {
   checkSavedMemoryReadOwner,
   selectedSavedMemoryExecutor,
 } from './savedMemoryReadScope';
+import { listNotesWithoutConversation } from './conversationNoteSources';
 import { listInvalidatedHealthPeriods } from './healthPeriodDependencies';
 import {
   deletedSymptomIds,
@@ -32,6 +33,7 @@ import {
   decodeAgentMemoryRecord,
   listSupersededTranscriptRevisionIds,
   listRemovedAgentMemorySourceIds,
+  referencesAnySource,
 } from './agentMemoryStorageRecords';
 import { ensureAgentMemorySchema } from './agentMemorySchema';
 import {
@@ -77,10 +79,15 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
         );
         const retired = new Set(await exactAgentMemoryDeletionRevision(tx));
         const parents = await memoryParentQuarantineSources(tx);
+        const orphans = new Set(await listNotesWithoutConversation(tx));
         for (const row of result.rows) {
           if (retired.has(row.id)) continue;
           const record = decodeAgentMemoryRecord(row.record_json);
-          if (referencesDeletedSymptom(record, removedSymptoms)) continue;
+          if (
+            referencesDeletedSymptom(record, removedSymptoms) ||
+            referencesAnySource(record, orphans)
+          )
+            continue;
           if (await memoryParentAvailable(tx, record, parents)) {
             retained.push(record);
             if (row.id === record.id && typeof row.record_json === 'string')
@@ -140,6 +147,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
       ...new Set([
         ...(await listSupersededTranscriptRevisionIds(this.database)),
         ...(await listInvalidatedHealthPeriods(this.database)),
+        ...(await listNotesWithoutConversation(this.database)),
       ]),
     ];
   }

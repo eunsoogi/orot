@@ -1,10 +1,12 @@
 import { createManualHistoryEntry } from '@orot/domain';
 import {
   insertManualHistoryEntry,
+  isLocalConversationMemoryId,
   readManualHistoryEntry,
   type SqlExecutor,
   type SqlTransaction,
 } from '@orot/storage';
+import { replaceOlderNotes } from './conversationNoteSubject';
 import { enqueueManualHistoryMemory } from './userStatementMemoryJobs';
 
 export async function setupConversationHistoryReceipts(tx: SqlExecutor) {
@@ -37,11 +39,13 @@ export async function requireUnchangedHistoryEntry(
     throw new Error('Previously saved history was corrected.');
 }
 
+/** Returns whether the save replaced an older note on the same subject. Health
+ * history keeps every entry: it is a dated record, not one current note. */
 export async function insertConversationHistoryNote(
   tx: SqlTransaction,
   id: string,
   details: string,
-) {
+): Promise<boolean> {
   const entry = createManualHistoryEntry({
     id,
     kind: 'note',
@@ -51,6 +55,9 @@ export async function insertConversationHistoryNote(
     effectiveDate: { status: 'unknown' },
     recordedAt: new Date().toISOString(),
   });
+  const replaced =
+    isLocalConversationMemoryId(id) && (await replaceOlderNotes(tx, entry));
   await insertManualHistoryEntry(tx, entry);
   await enqueueManualHistoryMemory(tx, id);
+  return replaced;
 }

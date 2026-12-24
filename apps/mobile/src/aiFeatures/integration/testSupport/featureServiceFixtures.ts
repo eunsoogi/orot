@@ -80,7 +80,7 @@ export function memoryRecord(index: number): PersistedMemoryRecord {
   } as unknown as PersistedMemoryRecord;
 }
 
-/** Adds only synthetic local-note data to a positive evidence transport fixture. */
+/** Adds a synthetic note saved from conversation to an evidence transport fixture. */
 export function memoryTransportFixture() {
   const positive = memoryRecord(1);
   const sourceId =
@@ -98,7 +98,9 @@ export function memoryTransportFixture() {
       const outbound = JSON.stringify(requests);
       const disclosure = JSON.stringify(consentRequests);
       expect(outbound).toContain('기억 내용 1');
-      for (const privateValue of [note.text, key, sourceId]) {
+      expect(outbound).toContain(note.text);
+      expect(disclosure).not.toContain(note.text);
+      for (const privateValue of [key, sourceId]) {
         expect(outbound).not.toContain(privateValue);
         expect(disclosure).not.toContain(privateValue);
       }

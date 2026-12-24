@@ -28,7 +28,7 @@ import {
 import { buildMemoryEvidence } from '../../aiFeatures/integration/memoryEvidence';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 
-it('keeps actual explicit local notes and their corrections private without affecting normal reviewed evidence', async () => {
+it('returns explicit local notes and their corrections in every lookup path, and never as health evidence', async () => {
   const f = createHealthEvidenceTestDatabase();
   const sessionId = 'synthetic-session';
   const requestId = 'synthetic-request';
@@ -82,24 +82,30 @@ it('keeps actual explicit local notes and their corrections private without affe
       providerVisibleAgentMemory(memory),
       backing,
     );
-    const assertPrivate = async (
-      privateId: string,
+    const assertReadable = async (
+      noteId: string,
       memoryKey: string,
       query: string,
     ) => {
-      expect(await graph.search(namespace, { query })).toEqual([]);
+      const read = [expect.objectContaining({ key: memoryKey })];
+      expect(await graph.search(namespace, { query })).toEqual(read);
+      expect(await graph.search(namespace, { filter: { id: noteId } })).toEqual(
+        read,
+      );
+      expect(await graph.get(namespace, memoryKey)).toBeTruthy();
+      const hit = [expect.objectContaining({ id: noteId, memoryKey })];
       expect(
-        await graph.search(namespace, { filter: { id: privateId } }),
-      ).toEqual([]);
-      expect(await graph.get(namespace, memoryKey)).toBeNull();
-      expect(
-        (await searchReviewedMemoryFromStore(legacy, query, 5)).hits,
-      ).toEqual([]);
+        (await searchReviewedMemoryFromStore(graph, query, 5)).hits,
+      ).toEqual(hit);
+      expect(await notes.listEvidence()).toEqual([]);
       const repo = createLocalRecordQueryRepository(f.database);
       const [raw] = (
         await createLocalRecordQueryService(repo, memory).searchMemory(query)
       ).hits;
-      expect(mapMemoryHitToVisitQuestionEvidence(raw)).toBeNull();
+      expect(mapMemoryHitToVisitQuestionEvidence(raw)?.item).toMatchObject({
+        sourceKind: 'reviewed_memory',
+        sourceId: noteId,
+      });
       expect(
         (
           await createLocalRecordQueryService(
@@ -107,9 +113,9 @@ it('keeps actual explicit local notes and their corrections private without affe
             providerVisibleMemoryReader(memory),
           ).searchMemory(query)
         ).hits,
-      ).toEqual([]);
+      ).toEqual(hit);
       const records = await storage.listRecords();
-      expect(records.filter(providerVisiblePersistedMemory)).toEqual([]);
+      expect(records.filter(providerVisiblePersistedMemory)).toEqual(records);
       expect(
         (
           await buildMemoryEvidence({
@@ -118,9 +124,9 @@ it('keeps actual explicit local notes and their corrections private without affe
             registry: new LocalEvidenceReferenceRegistry(),
           })
         ).items,
-      ).toEqual([]);
+      ).toHaveLength(1);
     };
-    await assertPrivate(item.id, item.memoryKey!, '라일락');
+    await assertReadable(item.id, item.memoryKey!, '라일락');
     const corrected = await notes.correct(source, {
       kind: 'note',
       title: 'Local correction',
@@ -131,7 +137,7 @@ it('keeps actual explicit local notes and their corrections private without affe
     await processStatementMemoryJobs(f.database, memory);
     const [replacement] = await listSavedMemories(storage);
     expect(replacement.provenance.sourceIds).toEqual([corrected.id]);
-    await assertPrivate(replacement.id, replacement.memoryKey!, '목요일');
+    await assertReadable(replacement.id, replacement.memoryKey!, '목요일');
     expect(await notes.delete(corrected.id)).toBe(true);
     expect(await listSavedMemories(storage)).toEqual([]);
     const health = await notes.create({
