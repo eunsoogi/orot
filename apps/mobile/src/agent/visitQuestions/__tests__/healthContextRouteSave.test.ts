@@ -54,11 +54,18 @@ async function routeFixture(detail: 'weekly' | 'daily') {
     ]),
   ).toBe(true);
   expect(hasUnsupportedDateOrValue(questionText, [item])).toBe(false);
-  const save = (text = questionText) =>
+  const save = (text = questionText, id = f.question.identity.id) =>
     saveVisitQuestionRoute(
       {
         appointment: f.prepared.appointment,
-        questions: [{ ...f.question, questionText: text, citations: [item] }],
+        questions: [
+          {
+            ...f.question,
+            identity: { id },
+            questionText: text,
+            citations: [item],
+          },
+        ],
         caveats: [],
         expectedSavedQuestions: [],
         resolveSource: () => item,
@@ -94,20 +101,25 @@ test.each(['weekly', 'daily'] as const)(
   },
 );
 
-test('rejects fabricated period values and changed originals without replacing a saved list', async () => {
+test('rejects fabricated period values and changed originals of a new question without replacing a saved list', async () => {
   const f = await routeFixture('weekly');
   try {
     await f.saveRoute();
     const previous = await f.records.list('visit_question');
     await expect(
-      f.saveRoute('주 평균 심박수 77회/분을 어떻게 확인할까요?'),
+      f.saveRoute(
+        '주 평균 심박수 77회/분을 어떻게 확인할까요?',
+        'new-question',
+      ),
     ).rejects.toThrow('does not support');
     expect(await f.records.list('visit_question')).toEqual(previous);
     await f.records.put('health_observation', {
       ...f.observation,
       value: { kind: 'quantity', amount: 81, unit: 'count/min' },
     });
-    await expect(f.saveRoute()).rejects.toThrow('changed');
+    await expect(f.saveRoute(f.questionText, 'new-question')).rejects.toThrow(
+      'changed',
+    );
     expect(await f.records.list('visit_question')).toEqual(previous);
   } finally {
     f.close();

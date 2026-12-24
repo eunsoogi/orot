@@ -87,6 +87,12 @@ export async function saveVisitQuestionRoute(
   const cache = new Map<string, VisitQuestionEvidenceItem>();
   const reviewed: VisitQuestionCandidate[] = [];
   for (const question of input.questions) {
+    // A saved question keeps its stored citations: changed or missing records
+    // must not make the person delete it, so none are looked up again.
+    if (question.identity?.expectedRevision) {
+      reviewed.push(question);
+      continue;
+    }
     const citations: VisitQuestionEvidenceItem[] = [];
     const generatedArtifactContext: VisitQuestionEvidenceItem[] = [];
     const inputs = [
@@ -188,7 +194,6 @@ export async function saveVisitQuestionRoute(
     reviewed.push({
       ...(question.identity ? { identity: question.identity } : {}),
       ...(question.kind ? { kind: question.kind } : {}),
-      ...(question.legacySource ? { legacySource: question.legacySource } : {}),
       questionText: question.questionText,
       rationale: question.rationale,
       priority: question.priority,
