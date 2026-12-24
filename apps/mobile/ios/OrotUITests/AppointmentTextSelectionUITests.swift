@@ -167,6 +167,9 @@ private struct InputObservation: CustomStringConvertible {
 
 @MainActor
 enum AppointmentTextSelectionUITestConditions {
+    /// UIKit's own English and Korean titles. The system chooses one, so neither the device nor the app language is assumed.
+    private static let selectAllTitles = ["Select All", "전체 선택"]
+
     /// The appointment path activates the system Select All action before replacing text.
     static func selectAll(
         _ input: XCUIElement,
@@ -174,12 +177,38 @@ enum AppointmentTextSelectionUITestConditions {
         measure: (_ step: String, _ operation: () -> Void) -> Void,
     ) -> Bool {
         measure("select-existing") { input.press(forDuration: 1) }
-        let selectAll = app.menuItems["Select All"]
-        guard selectAll.exists, selectAll.isHittable else {
-            XCTFail("Select All missing")
+        let selectAll = app.menuItems.matching(NSPredicate(format: "label IN %@", selectAllTitles)).firstMatch
+        // The menu animates in after the press ends. A bounded wait still leaves time to record a menu that never appears.
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            selectAll.exists && selectAll.isHittable
+        }, object: nil)
+        guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else {
+            XCTFail(recordMenuFailure(app))
             return false
         }
         measure("select-all") { selectAll.tap() }
         return true
+    }
+
+    /// Separate a menu that never opened from one with other titles or a covered action, and keep the screen that shows it.
+    /// Callers use synthetic text only.
+    private static func recordMenuFailure(_ app: XCUIApplication) -> String {
+        let items = app.menuItems.allElementsBoundByIndex.filter(\.exists)
+            .map { (label: $0.label, frame: $0.frame, hittable: $0.isHittable) }
+        let reason = if items.isEmpty {
+            "The edit menu did not open: no menu items"
+        } else if items.contains(where: { selectAllTitles.contains($0.label) }) {
+            "Select All is present but not hittable: \(items)"
+        } else {
+            "The edit menu opened without a known Select All title \(selectAllTitles): \(items)"
+        }
+        XCTContext.runActivity(named: reason) { activity in
+            for attachment in [XCTAttachment(screenshot: app.screenshot()), XCTAttachment(string: app.debugDescription)] {
+                attachment.name = "edit-menu-without-select-all"
+                attachment.lifetime = .keepAlways
+                activity.add(attachment)
+            }
+        }
+        return reason
     }
 }

@@ -1,64 +1,18 @@
-import {
-  runLiveConversationTurn,
-  type LiveMutation,
-} from './runLiveConversationTurn';
-import { runLiveSave, type LiveSave } from './runLiveSave';
-import type { LiveStoredSaveResult } from './runLiveStoredSave';
+import { runLiveConversationTurn } from './runLiveConversationTurn';
+import { runLiveSave } from './runLiveSave';
 import type { LiveConversation } from './liveGeneratedTargets';
 import { observeLiveCallSaves } from './liveCallSaves';
+import type { LiveSaveOutcome } from './liveSaveCatalog';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
-import type { OwnedLiveGraphToolOptions } from '@orot/agent-runtime';
-import type { GroundedRagAnswer } from '../ragConversation/task';
-import {
-  isLiveCommonPolicy,
-  type LiveCommonPolicy,
-} from '../voiceSettings/liveResponsesSettingsIdentity';
-
-type Graph = OwnedLiveGraphToolOptions<GroundedRagAnswer>;
-type Result =
-  | NonNullable<Awaited<ReturnType<typeof runLiveConversationTurn>>>
-  | LiveStoredSaveResult;
-export type LiveCommonTurn = Pick<
-  Graph,
-  | 'workflow'
-  | 'owner'
-  | 'utterance'
-  | 'select'
-  | 'nativeChallengeCurrent'
-  | 'permitsExternalRead'
-> & {
-  readonly mutation?: LiveMutation;
-  readonly save?: LiveSave;
-  readonly queuedCurrent?: () => boolean;
-  readonly nativeRetirement?: AbortSignal;
-  readonly blockedRead?: () => string | undefined;
-};
-
-type SettlementResult = Result extends infer Owned
-  ? Owned extends { call: infer Receipt }
-    ? Omit<Owned, 'call'> & { readonly call: Omit<Receipt, 'args'> }
-    : never
-  : never;
-
-/** Exposed only by the future exact verified native and new Settings pair.
- * This is not inferred from old v2 health support or enablement flags. */
-export interface LiveCommonConversationPort {
-  readonly commonToolsPolicy: LiveCommonPolicy;
-  current(): boolean;
-  cancelCurrent?(): void;
-  protectedDataAvailable(): Promise<boolean>;
-  subscribe(callId: string, accept: (turn: LiveCommonTurn) => void): () => void;
-  prepareSettlement(
-    result: SettlementResult,
-    signal: AbortSignal,
-  ): Promise<
-    | undefined
-    | {
-        remoteCurrent(): boolean;
-        settle(current: () => boolean): Promise<boolean | void>;
-      }
-  >;
-}
+import type {
+  LiveCommonConversationPort,
+  LiveCommonTurn,
+} from './liveCommonConversationPort';
+import { isLiveCommonPolicy } from '../voiceSettings/liveResponsesSettingsIdentity';
+export type {
+  LiveCommonConversationPort,
+  LiveCommonTurn,
+} from './liveCommonConversationPort';
 
 /** The owning route enters the real Conversation graph only after exact live
  * capability and Settings use are ready. No missing receipt is treated as success. */
@@ -85,6 +39,12 @@ export function liveCommonConversationRun(
     pending = undefined;
     running?.abort();
   };
+  // A result that native already took is native's to cancel or finish. Retiring
+  // it here after its first frame left would end the call instead of muting it.
+  const mute = () => {
+    if (task && waiting === task) pending = undefined;
+    else cancelCurrent();
+  };
   const retire = () => {
     active = undefined;
     id = undefined;
@@ -97,6 +57,7 @@ export function liveCommonConversationRun(
   };
   return {
     retire,
+    mute,
     cancelCurrent,
     attach(callId: string) {
       retire();
@@ -170,11 +131,15 @@ export function liveCommonConversationRun(
           ownerCurrent() &&
           port.current();
         let unsaved = false;
+        const reportSave = turn.save && saves.begin(turn.save.call.challengeId);
+        let outcome: LiveSaveOutcome = 'not_saved';
         const execute = async () => {
           if ((await port.protectedDataAvailable()) !== true || !current())
             return;
           const graph = { ...turn, signal: operation.signal, current };
           const protectedDataAvailable = () => port.protectedDataAvailable();
+          // From here a failure proves nothing; the save itself says the rest.
+          outcome = 'unknown';
           const result = turn.save
             ? await runLiveSave({
                 graph,
@@ -190,8 +155,8 @@ export function liveCommonConversationRun(
                 confirm,
                 protectedDataAvailable,
               );
-          unsaved =
-            result?.status === 'stored_save' && result.outcome === 'not_saved';
+          if (result?.status === 'stored_save') outcome = result.outcome;
+          unsaved = outcome === 'not_saved';
           if (
             // A graph fallback after a denied read is never a wire result.
             turn.blockedRead?.() ||
@@ -229,6 +194,7 @@ export function liveCommonConversationRun(
           return (await prepared.settle(dispatchCurrent)) === true;
         };
         const complete = (delivered: boolean) => {
+          if (!delivered) reportSave?.(outcome);
           if (unsaved && !delivered) reportUnsaved?.();
           turn.nativeRetirement?.removeEventListener('abort', retireOperation);
           if (active !== attachOwner || task !== operation) return;

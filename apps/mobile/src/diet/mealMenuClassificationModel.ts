@@ -72,7 +72,11 @@ export function captureMealMenuModel() {
       );
       if (!selection.current()) return { status: 'unavailable' };
       if (scoped) return scoped;
-      const result = await resolveSelectedAiProvider({ selectionStore: store });
+      const result = await resolveSelectedAiProvider({
+        // A menu photo request sizes nothing from the model's window.
+        allowPendingContext: true,
+        selectionStore: store,
+      });
       return selection.current()
         ? result
         : ({ status: 'unavailable' } as const);
