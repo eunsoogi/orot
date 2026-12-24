@@ -126,9 +126,8 @@ test('unknown finish, message text, and reconstructed objects cannot claim an ou
   ).toMatchObject({ ok: true, value: { finishReason: 'length_limit' } });
 });
 
-test('the scoped context terminal label cannot become the ordinary conversation recovery', () => {
-  expect(providerFailureKind('report_context_limit')).toBe('provider_internal');
-  expect(providerFailureKind('report_context_limit', 'report')).toBe(
+test('the scoped context terminal label names the same cause as any context limit', () => {
+  expect(providerFailureKind('report_context_limit')).toBe(
     'provider_context_limit',
   );
 });

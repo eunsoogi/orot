@@ -196,7 +196,7 @@ describe('check before the analysis screen', () => {
   });
 
   test('missing Apple on-device Diet transport is unavailable', async () => {
-    const option = createAppleSelectionOption('available');
+    const option = createAppleSelectionOption('available', 4096);
     const apple: SelectedAiResolution = {
       status: 'ready',
       option,

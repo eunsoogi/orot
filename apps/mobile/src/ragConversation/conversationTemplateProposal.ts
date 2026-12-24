@@ -131,8 +131,7 @@ export async function proposeConversationTemplate(input: {
         !voiceHandoff &&
         !observer.suppressContextualOpening &&
         !observer.selectedRecordingTranscript &&
-        !observer.selectedMaterial &&
-        !observer.protectedLocalInput;
+        !observer.selectedMaterial;
       if (prelude.combinedOpening)
         openingRecipient = {
           recipient: selected.recipient,

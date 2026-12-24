@@ -66,12 +66,8 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/KeyboardSafeAreaUITests/testConversationOutputComposerAndSwipeUndoAcrossAppearances';
   const conversationLongTitlesAndFullSwipe =
     'OrotUITests/KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes';
-  const savedOutputActions =
-    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory';
   const historyRotationAccessibility =
     'OrotUITests/ConversationHistoryDuoUITests/testLandscapeHistoryKeepsLargeTextAndVoiceOverOrder';
-  const conversationFailureRecovery =
-    'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable';
   const syncStatusReflow =
     'OrotUITests/SettingsSyncStatusDuoUITests/testSyncStatusAndRecoveryStayInsideDuoRegionsAcrossReflow';
   const recordingLiveReflow =
@@ -121,6 +117,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     homeSummary,
     homeLargeText,
     homeBottom,
+    'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
     homeArtifacts,
     settingsHome,
     'OrotUITests/RootNavigationUITests/testSettingsPortraitLayoutAndLargeText',
@@ -168,9 +165,9 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     medicationHistoryReflow,
     keyboardUndoReflow,
     conversationLongTitlesAndFullSwipe,
-    savedOutputActions,
+    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory',
     historyRotationAccessibility,
-    conversationFailureRecovery,
+    'OrotUITests/ConversationComposerDockUITests/testFailureKeepsComposerReachable',
     'OrotUITests/ConversationComposerDockUITests/testDuoComposerAndActionsRemainReachable',
     syncStatusReflow,
     recordingLiveReflow,

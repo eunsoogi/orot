@@ -5,6 +5,7 @@ import {
 import { appendConversationAppNotice } from '../../ragConversation/conversationA2UIAppNotices';
 import { t } from '../../i18n';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
+import type { EvidenceRefusal } from './evidenceRefusal';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import {
   publicSearchNotice,
@@ -21,6 +22,8 @@ export async function finishRagConversation(input: {
   signal: AbortSignal;
   continuation: boolean;
   reportIsCurrent?: () => Promise<boolean>;
+  /** Tells changed records from records that could not be read. */
+  evidenceRefusal?: Pick<EvidenceRefusal, 'cause'>;
   skipPublicSearchNotice?: boolean;
 }): Promise<RagConversationOutcome> {
   const annotated =
@@ -54,7 +57,13 @@ export async function finishRagConversation(input: {
   if (input.signal.aborted && !finished.retained)
     return { status: 'failure', kind: 'cancelled' };
   if (reportCurrent === false && !input.signal.aborted)
-    return { status: 'failure', kind: 'stale_evidence' };
+    return {
+      status: 'failure',
+      kind:
+        (await input.evidenceRefusal?.cause()) === 'unreadable'
+          ? 'retrieval_failed'
+          : 'stale_evidence',
+    };
   if (
     input.continuation &&
     finished.outcome.status === 'answer' &&

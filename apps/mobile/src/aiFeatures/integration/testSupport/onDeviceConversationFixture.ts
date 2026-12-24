@@ -21,7 +21,7 @@ import type { runRagConversationTurn } from '../../../ragConversation/service';
  * simulator or real model is involved.
  */
 export const WINDOW = 4096;
-export const modelId = createAppleSelectionOption('available').modelId;
+export const modelId = createAppleSelectionOption('available', 4096).modelId;
 export const summaryText = 'Synthetic on-device summary.';
 const padding = 'detail '.repeat(60);
 

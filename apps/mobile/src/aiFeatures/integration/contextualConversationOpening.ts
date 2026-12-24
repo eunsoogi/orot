@@ -194,7 +194,6 @@ export function startRagConversationOpening(
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     !observer.expectedVoiceSelection &&
-    !observer.protectedLocalInput &&
     !isEvidenceCurrent
       ? {
           input: request,

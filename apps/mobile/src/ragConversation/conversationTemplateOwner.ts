@@ -13,7 +13,8 @@ export type TemplateSelectionIdentity = Model & {
 interface ProposalOwner {
   current(): boolean;
   recheck(signal: AbortSignal): Promise<boolean>;
-  watch(retire: () => void): () => void;
+  /** `app-left` means that only the app was left or locked; every other change has no reason. */
+  watch(retire: (reason?: 'app-left') => void): () => void;
 }
 export interface ConversationTemplateOwner extends Model, ProposalOwner {
   /** Optional internal router only; memory and other foreground actions may not borrow it. */
@@ -108,7 +109,7 @@ export function captureConversationTemplateOwner(
           (event.kind === 'phase' && (!keepsPhase() || !now())) ||
           (event.kind === 'protectedData' && !event.available)
         )
-          retire();
+          retire('app-left');
       });
     },
   });

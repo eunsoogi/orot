@@ -12,7 +12,7 @@ import {
 import { conversationRemovalVersion } from '../storage/removedMaterialQuestion';
 import type { GeneratedReportRow } from './types';
 import { visitCatalogProjection } from './visitCatalogProjection';
-import { catalogRows, markRemovedDayVersions } from './catalogRows';
+import { catalogRows } from './catalogRows';
 import { summaryCatalogProjection } from './summaryCatalogProjection';
 import {
   readIndexedRecentConversation,
@@ -193,11 +193,7 @@ export async function readCatalog(
   const rows = ranked
     ? mergeOrdinaryRecentRows(result.rows, prefixes, limit)
     : result.rows;
-  const listed = catalogRows(rows, feed, options?.forRemoval);
-  if (feed || !options?.forRemoval || !tables.has('daily_report_heads'))
-    return listed;
-  const marked = await markRemovedDayVersions(database, listed);
-  return current() ? marked : [];
+  return catalogRows(rows, feed, options?.forRemoval);
 }
 
 /** Entry for the existing protected native page transaction and tap stamps. */

@@ -1,27 +1,7 @@
-import type { SqlExecutor, SqlResult } from '@orot/storage';
-import { versionsOfRemovedDays } from '../storage/dailyReportDayDeletion';
+import type { SqlResult } from '@orot/storage';
 import type { RecentMaterialRow } from './catalog';
 import type { GeneratedReportRow } from './types';
 import { rememberRecentSummaryStamp } from './catalogRowOwner';
-
-/** Mark the closed Daily versions that only the person's deletion can remove. */
-export async function markRemovedDayVersions(
-  database: SqlExecutor,
-  rows: readonly RecentMaterialRow[],
-): Promise<readonly RecentMaterialRow[]> {
-  const closed = rows.flatMap(row =>
-    row.origin === 'summary' && row.kind === 'daily_report' && row.unavailable
-      ? [row.id]
-      : [],
-  );
-  if (!closed.length) return rows;
-  const removable = await versionsOfRemovedDays(database, closed);
-  return rows.map(row =>
-    row.origin === 'summary' && removable.has(row.id)
-      ? { ...row, removedDayVersion: true as const }
-      : row,
-  );
-}
 
 /** Project catalog metadata only; the admitted row can carry a private revision stamp. */
 export function catalogRows(
