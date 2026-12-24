@@ -9,10 +9,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealIdsFor } from '../dietRegistration';
 import { DIET_UNDO_MS, startMealUndo } from '../dietUndo';
-import { ALBUM_PICK_LIMIT } from '../mealPhotoAdd';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { mealPhotoNative } from '../mealPhotoNative';
 import {
@@ -39,7 +38,7 @@ function screenFor(route: 'home' | 'detail') {
   return render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
       {route === 'home' ? (
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       ) : (
         <MealDetailRoute actions={fixture.actions} />
       )}
@@ -61,13 +60,11 @@ async function saveMeal(...digits: string[]) {
   return `meal-${photos[0]!.id}`;
 }
 
-test('the home album picks up to 10 photos', async () => {
+test('the home album opens the picker without a limit', async () => {
   await screenFor('home');
   await screen.findByTestId('diet-empty');
   await fireEvent.press(screen.getByTestId('diet-add'));
-  await waitFor(() =>
-    expect(fixture.native.pickPhotos).toHaveBeenCalledWith(ALBUM_PICK_LIMIT),
-  );
+  await waitFor(() => expect(fixture.native.pickPhotos).toHaveBeenCalledWith());
 });
 
 test('leaving the home screen still commits the deletion when the period ends', async () => {
@@ -111,29 +108,35 @@ test('a notice from saving one photo reaches the meal detail', async () => {
   await home.unmount();
   await screenFor('detail');
   expect(
-    await screen.findByText('20MB가 넘는 사진은 등록할 수 없어요.'),
+    await screen.findByText(
+      '고른 순서로 2번째 사진은 등록하지 못했어요.\n20MB가 넘는 사진은 등록할 수 없어요.',
+    ),
   ).toBeVisible();
   expect(fixture.session.getState().mealNotice).toBeNull();
 });
 
-test('a failed photo save keeps its error over the left-out notice', async () => {
-  const mealId = await saveMeal('4', '5', '6', '7');
-  fixture.session.update({ openMealId: mealId });
-  await screenFor('detail');
-  await screen.findByTestId('diet-meal-photos');
-  // Another write fills the fifth slot while the picker is open.
-  jest.spyOn(fixture.native, 'pickPhotos').mockImplementationOnce(async () => {
-    const concurrent = preparedPhoto('8', '2026-12-07T03:04:00.000Z');
-    fixture.store(concurrent.id);
-    await fixture.repository.addPhotos(mealId, [concurrent]);
-    const picked = storedResult('f', '2026-12-07T12:20:00');
-    fixture.store(picked.id);
-    return [picked, { status: 'failed', reason: 'too_large' }];
-  });
-  await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
-  expect(
-    await screen.findByText('한 식사에 사진 5장까지 넣을 수 있어요.'),
-  ).toBeVisible();
-  expect(screen.queryByText('20MB가 넘는 사진은 등록할 수 없어요.')).toBeNull();
-  expect((await fixture.repository.readMeal(mealId))!.photos).toHaveLength(5);
-});
+test.each([6, 30, 100])(
+  'the detail adds album photos past five, up to %i, and keeps their order',
+  async count => {
+    const mealId = await saveMeal('4', '5', '6', '7');
+    const before = (await fixture.repository.readMeal(mealId))!.photos;
+    fixture.session.update({ openMealId: mealId });
+    await screenFor('detail');
+    await screen.findByTestId('diet-meal-photos');
+    const picked = Array.from(
+      { length: count - before.length },
+      (_, index) => ({
+        ...storedResult('f', '2026-12-07T12:20:00'),
+        contentHash: `sha256:${String(index).padStart(64, '0')}`,
+      }),
+    );
+    fixture.enqueue(picked);
+    await fireEvent.press(screen.getByTestId('diet-meal-add-photo'));
+    await waitFor(async () =>
+      expect(
+        (await fixture.repository.readMeal(mealId))!.photos.map(({ id }) => id),
+      ).toEqual([...before, ...picked].map(({ id }) => id)),
+    );
+    expect(screen.getByTestId('diet-meal-add-photo')).toBeVisible();
+  },
+);

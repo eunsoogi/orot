@@ -1,6 +1,7 @@
 import {
   ACCESSIBLE,
   getGenericPassword,
+  resetGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
 import {
@@ -78,3 +79,7 @@ export const dailyReminderIntentStore = {
     if (!result) throw new Error('Unable to save reminder intent');
   },
 };
+
+/** Removes the opened report's date and conversation after every record is deleted. */
+export const forgetDailyReminderIntent = () =>
+  resetGenericPassword({ service });

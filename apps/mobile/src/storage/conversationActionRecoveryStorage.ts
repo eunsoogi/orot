@@ -7,6 +7,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
 import { coldCheckpointBinding } from './conversationColdResumeBinding';
 import type { ConversationResumeManifest } from './conversationWorkflowResumeStorage';
+import { refuseSnapshotOfDeletedMemory } from './memoriesInSnapshot';
 import { setupConversationActionRecovery } from './conversationActionRecoverySchema';
 
 /** A prebuilt snapshot from the durable pre-action boundary, not a permission grant.
@@ -161,6 +162,7 @@ export async function stageConversationActionRecovery(
     ).rows[0];
     if (old && old.payload !== payload)
       throw new Error('Action recovery stage is immutable.');
+    await refuseSnapshotOfDeletedMemory(sql, d.reconstruction.reconstruction);
     await sql.execute(
       "INSERT OR IGNORE INTO conversation_action_recovery VALUES (?, ?, 'staged', NULL, ?)",
       [d.manifest.requestId, payload, d.epoch],

@@ -8,7 +8,7 @@ import type {
 } from './taskContract';
 import {
   createVisitSelectionResultSchema,
-  validateVisitClarificationResult,
+  expandVisitClarificationSelection,
   visitClarificationIds as clarificationIds,
 } from './clarificationSelection';
 import {
@@ -88,6 +88,14 @@ export function boundedVisitQuestionTask(
         return undefined;
       return 'Rewrite each questionText as one concise Korean question ending with exactly one question mark. Preserve exact evidenceIds, uncertainty and clinical safety. Return only the requested JSON.';
     },
-    validateResult: validateVisitClarificationResult,
+    validateResult(value, input, citations) {
+      // Expand only a currently offered app-owned choice; keep the original
+      // validator and its exact alias owner for all dated clinical evidence.
+      return task.validateResult(
+        expandVisitClarificationSelection(value, input),
+        input,
+        citations,
+      );
+    },
   };
 }

@@ -1,5 +1,6 @@
 import type { AggregateSyncStatusOrder } from './aggregateSyncStatusOrder';
 import { commitAutoSyncSelection } from './autoSyncSelectionRevision';
+import { areHealthImportsOff } from './healthImportRetirement';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { healthKitAutoSyncRequestKey } from './automaticHealthMetadataKeys';
 import { trySaveHealthKitRefreshStatus } from '../storage/workoutStepAnchorContract';
@@ -80,7 +81,8 @@ export async function saveHealthKitAutoSyncStatus(
   current: () => boolean = () => true,
   order?: AggregateSyncStatusOrder,
 ): Promise<'committed' | 'retired'> {
-  if (!current() || order?.superseded()) return 'retired';
+  if (!current() || areHealthImportsOff() || order?.superseded())
+    return 'retired';
   let acknowledged = false;
   const observed = order && {
     superseded: order.superseded,

@@ -1,3 +1,4 @@
+import type { PrivateOutcome } from './runtimeContext';
 import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { MultiAgentCheckpointState } from './contracts';
 import type { EvidenceCoverage, EvidenceReference } from './evidenceContracts';
@@ -32,6 +33,8 @@ export type MultiAgentRunResult<TResult> =
         | 'stale_evidence';
       readonly reason: string;
       readonly providerErrorCode?: ProviderErrorCode;
+      /** A provider emitted text before failing; no partial content is retained. */
+      readonly partialStream?: true;
       readonly coverage?: readonly EvidenceCoverage[];
       readonly checkpoint: MultiAgentCheckpointState;
     }
@@ -41,3 +44,25 @@ export type MultiAgentRunResult<TResult> =
       readonly downstreamDispatchStopped: true;
       readonly checkpoint: MultiAgentCheckpointState;
     };
+
+/** Project terminal results and cancellation consistently for the public graph boundary. */
+export function publicResult<TResult>(
+  outcome: PrivateOutcome<TResult>,
+  coverage: readonly EvidenceCoverage[],
+  checkpoint: MultiAgentCheckpointState,
+): MultiAgentRunResult<TResult> {
+  if (outcome.status === 'result') return { ...outcome, coverage, checkpoint };
+  if (outcome.status === 'cancelled')
+    return { ...outcome, downstreamDispatchStopped: true, checkpoint };
+  return { ...outcome, checkpoint };
+}
+
+export function failureResult<TResult>(
+  outcome: PrivateOutcome<TResult>,
+  checkpoint: MultiAgentCheckpointState,
+): MultiAgentRunResult<TResult> {
+  if (outcome.status === 'result') return { ...outcome, coverage: [], checkpoint };
+  if (outcome.status === 'cancelled')
+    return { ...outcome, downstreamDispatchStopped: true, checkpoint };
+  return { ...outcome, checkpoint };
+}

@@ -161,10 +161,7 @@ export async function mountRegisteredDietRail(
   const capture = () => {
     const nav = screen.queryByTestId('navigation-right-rail');
     const dock = screen.queryByTestId('navigation-page-action-surface');
-    const headers = [
-      ...screen.queryAllByTestId('navigation-route-floating-header'),
-      ...screen.queryAllByTestId('navigation-top-chrome'),
-    ];
+    const headers = screen.queryAllByTestId('navigation-top-chrome');
     return {
       side: nav?.props.layoutMode ?? null,
       backOnRail: Boolean(nav && within(nav).queryByTestId('navigation-back')),

@@ -159,7 +159,7 @@ test.each(['owned', 'ordinary', 'denied'] as const)(
       expect(authorize.mock.calls[0]?.[0]).toMatchObject({
         ...selection,
         remoteProcessing: true,
-        allowedScope: { sourceKinds: [] },
+        allowedScope: { sourceKinds: ['personal_record', 'reviewed_memory'] },
         consentScope: { purpose: 'record_conversation' },
       });
       if (mode === 'owned') {

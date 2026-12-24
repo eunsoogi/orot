@@ -42,41 +42,29 @@ function reduced<TResult>(
   }
 }
 
-/** Keep normal validation and correction first. Only its actual response can
- * recover, and only if both intact attempts independently qualified. */
+/** A task-owned subset must pass the same validator and exact reference binding
+ * as an intact result. The current response is authoritative; neither a prior
+ * rejected attempt nor another model call is needed to settle a checked subset. */
 export function validateTaskResponseResult<TResult>(
   context: RuntimeContext<TResult>,
   value: JsonValue,
   input: TaskResponderInput,
   citations: EvidenceReference[],
-  correctionAttempted: boolean,
-  correctionMayRecover?: true,
+  admitsCorrection: (reason: string) => boolean,
 ) {
   const validation = validate(context, value, input, citations);
   if (validation.status !== 'invalid') return { validation, citations };
 
+  const candidate = reduced(context, value, input, citations, validation.reason);
+  if (candidate) {
+    const approved = validate(context, candidate.value, input, candidate.citations);
+    if (approved.status === 'valid')
+      return { validation: approved, citations: candidate.citations };
+  }
   if (
-    !correctionAttempted &&
+    admitsCorrection(validation.reason) &&
     scheduleInvalidResultCorrection(context, validation.reason, citations.length)
-  ) {
-    context.responseCorrectionMayRecover = reduced(
-      context,
-      value,
-      input,
-      citations,
-      validation.reason,
-    )
-      ? true
-      : undefined;
+  )
     return;
-  }
-  if (correctionAttempted && correctionMayRecover) {
-    const candidate = reduced(context, value, input, citations, validation.reason);
-    if (candidate) {
-      const approved = validate(context, candidate.value, input, candidate.citations);
-      if (approved.status === 'valid')
-        return { validation: approved, citations: candidate.citations };
-    }
-  }
   stop(context, 'The task result did not pass local validation.', 'invalid_output');
 }

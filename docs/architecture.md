@@ -148,6 +148,8 @@ LangGraph의 `BaseStore` adapter인 `RememoriLangGraphStore`는 namespace와 key
 
 저장된 녹음은 녹음 화면의 라이브러리에서 확인 후 삭제할 수 있습니다. #147의 삭제 경로는 오디오 파일 정리와 SQLCipher의 출처 종속 레코드, 연결된 RAG 청크 및 Rememori memory 삭제를 연결합니다. 삭제된 출처 식별자는 tombstone으로 보존되어 이후 쓰기와 근거 재검증에서 오래된 참조를 거부하는 데 쓰입니다. 체크포인트 저장소에서는 해당 출처에 명시적으로 연결된 thread의 checkpoint와 pending write만 삭제하며, 관련 없는 thread는 유지합니다.
 
+설정의 '모든 데이터 지우기'는 이 경로와 다릅니다. `removeAllLocalDataWithMemory`가 설정과 동의를 제외한 모든 표를 한 트랜잭션에서 비우고 삭제된 식별자의 tombstone도 남기지 않습니다. 같은 트랜잭션에 남은 작업을 표시하므로, 파일 정리 전에 앱이 끝나도 데이터베이스를 다시 여는 순간 화면과 모델이 읽기 전에 마저 정리합니다. 취소하지 못한 방문·답변 알림도 종류만 표시해 두고 성공할 때까지 시작할 때마다 다시 취소합니다. 남길 표와 진행 표시는 `packages/storage/src/localDataSweep.ts`에, 지울 폴더는 `LocalDataFiles.swift`에 있습니다. 모르는 표는 비우고, 분류하지 않은 폴더는 테스트에서 실패합니다.
+
 ### 제공자 선택과 모델 실행 구성요소
 
 ```mermaid

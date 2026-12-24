@@ -14,6 +14,8 @@ export interface DietReview {
   /** Photos left out because they were already registered. */
   readonly registered: number;
   readonly failures: readonly MealPhotoImportFailure[];
+  /** Places of the failed photos in the album selection, when several were chosen. */
+  readonly failedPositions?: readonly number[];
 }
 
 /** What the menu analysis screen works on; the opener stores it before pushing the route. */

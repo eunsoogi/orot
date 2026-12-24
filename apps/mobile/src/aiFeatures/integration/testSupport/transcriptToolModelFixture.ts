@@ -87,15 +87,15 @@ export async function runTranscriptToolFlow(input: {
       loadAppleOption: async () => ({ ...apple, provider }),
     },
   });
-  const outcome = await services.generateDiseaseHypotheses();
+  const outcome = await services.sendRagMessage(
+    'Synthetic question about my transcript records',
+    [],
+  );
   if (transcriptReadAt < 0) {
     expect({
       dispatched: false,
       providerRequests: requests.length,
       status: outcome.status,
-      ...(outcome.status === 'workflow'
-        ? { result: outcome.result.status }
-        : {}),
     }).toEqual({ dispatched: true });
   }
   return { requests, outcome, transcriptReadAt };

@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { announceMealsSaved } from '../dietPrompts';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { MealReviewRoute } from '../MealReviewRoute';
@@ -55,7 +55,7 @@ async function renderWith(
       analysis={analysis}
     >
       {screenNode === 'home' ? (
-        <DietHomeRoute actions={fixture.actions} />
+        <DietHomeScreen actions={fixture.actions} />
       ) : (
         <MealReviewRoute actions={fixture.actions} />
       )}

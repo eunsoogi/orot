@@ -43,6 +43,8 @@ RCT_EXTERN_METHOD(restoreRecordingDeletion : (NSString *)recordingID resolver : 
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(commitRecordingDeletion : (NSString *)recordingID resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(removeLocalDataFiles : (nullable NSArray<NSString *> *)paths resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 
 #if DEBUG && TARGET_OS_SIMULATOR
 RCT_EXTERN_METHOD(prepareSyntheticCapture : (RCTPromiseResolveBlock)

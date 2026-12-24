@@ -24,12 +24,7 @@ import {
   NavigationCompactChromeContext,
   type NavigationCompactChrome,
 } from './NavigationTopChrome';
-import {
-  useCompactChromeGeometry,
-  withNavigationTopClearance,
-} from './useCompactChromeGeometry';
-import { RegisteredHeaderLaneContext } from './navigationRegisteredHeaderLane';
-import { useRegisteredHeaderLane } from './useRegisteredHeaderLane';
+import { useCompactChromeGeometry } from './useCompactChromeGeometry';
 import { NavigationViewportContent } from './NavigationViewportContent';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
 import { useNavigationFrameDiagnostic } from './navigationVisibilityDiagnostics';
@@ -94,10 +89,6 @@ export function NavigationViewport({
     (layout.placement === 'right' ? (layout.railSide ?? 'right') : 'bottom');
   const viewport = sharedFrame?.viewportFrame;
   const available = sharedFrame?.availableContentFrame;
-  const header = useRegisteredHeaderLane(
-    active ? compact?.headerOwner : undefined,
-    available,
-  );
   const consumed =
     viewport && available
       ? {
@@ -118,49 +109,31 @@ export function NavigationViewport({
     available,
     safeArea: geometry?.safeAreaFrame,
   });
-  const {
-    chrome,
-    frame,
-    plan,
-    clearance,
-    settingsPlacement,
-    floatingSettings,
-    hosted,
-    topPages,
-  } = useCompactChromeGeometry(
-    compact,
-    layout,
-    geometry,
-    available,
-    viewportBounds?.width,
-    consumed,
-    safeAreaInsets,
-    header.lane,
-  );
-  const fittedProbe = hosted ? header.lane?.probe : undefined;
-  const headingBinding = useMemo(
-    () =>
-      fittedProbe && header.binding
-        ? { ...header.binding, fittedProbe }
-        : header.binding,
-    [header.binding, fittedProbe],
-  );
-  const presentationFrame = withNavigationTopClearance(sharedFrame, clearance);
+  const { chrome, frame, placement, floatingSettings, topPages } =
+    useCompactChromeGeometry(
+      compact,
+      layout,
+      geometry,
+      available,
+      viewportBounds?.width,
+      consumed,
+      safeAreaInsets,
+    );
   useEffect(() => {
-    if (active && presentationFrame)
+    if (active && sharedFrame)
       observeNavigationTest('navigation-content-frame', {
-        frame: JSON.stringify(presentationFrame),
+        frame: JSON.stringify(sharedFrame),
       });
-  }, [active, presentationFrame]);
+  }, [active, sharedFrame]);
   useNavigationFrameDiagnostic(
     active,
-    presentationFrame?.availableContentFrame,
+    sharedFrame?.availableContentFrame,
     contentFrame,
   );
   return (
     <NavigationCompactChromeContext.Provider value={chrome}>
       <NavigationRootLayoutContext.Provider value={layout}>
-        <NavigationContentFrameContext.Provider value={presentationFrame}>
+        <NavigationContentFrameContext.Provider value={sharedFrame}>
           <NavigationOcclusionContext.Provider value={occlusion}>
             <View
               ref={floatingSettings.viewport}
@@ -172,33 +145,25 @@ export function NavigationViewport({
               testID="navigation-visible-viewport"
             >
               <View
-                ref={header.content}
                 collapsable={false}
                 onLayout={({ nativeEvent: { layout: bounds } }) =>
                   setContentFrame(previous =>
                     previous && sameFrame(previous, bounds) ? previous : bounds,
                   )
                 }
-                style={[
-                  styles.fill,
-                  navigationContentRegionStyle(consumed, clearance),
-                ]}
+                style={[styles.fill, navigationContentRegionStyle(consumed)]}
                 testID="navigation-content-region"
               >
                 <NavigationViewportContent
                   consumed={Boolean(consumed)}
                   safeAreaInsets={safeAreaInsets}
-                  frame={presentationFrame?.availableContentFrame}
+                  frame={sharedFrame?.availableContentFrame}
                   childHandlesSafeArea={childHandlesSafeArea}
                 >
                   <FloatingSettingsInsetContext.Provider
                     value={floatingSettings}
                   >
-                    <RegisteredHeaderLaneContext.Provider
-                      value={headingBinding}
-                    >
-                      {children}
-                    </RegisteredHeaderLaneContext.Provider>
+                    {children}
                   </FloatingSettingsInsetContext.Provider>
                 </NavigationViewportContent>
               </View>
@@ -226,14 +191,9 @@ export function NavigationViewport({
                   </ViewportRailKeyboardClear.Provider>
                 </NavigationOverlayLayoutContext.Provider>
               </View>
-              {compact && (plan.height > 0 || compact.settings) ? (
+              {compact && (topPages.length > 0 || compact.settings) ? (
                 <View pointerEvents="box-none" style={frame}>
-                  {compact.renderTop(
-                    topPages,
-                    plan.columns,
-                    settingsPlacement,
-                    hosted,
-                  )}
+                  {compact.renderTop(topPages, placement)}
                 </View>
               ) : null}
             </View>

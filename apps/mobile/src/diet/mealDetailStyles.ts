@@ -12,8 +12,6 @@ export const mealDetailStyles = StyleSheet.create({
     paddingBottom: appSpacing.xxxl,
     ...pageHeadingStyles.inset,
   },
-  // The shared heading host already owns the original title inset.
-  hostedHeadingBody: { paddingTop: 0 },
   missing: { color: appColors.secondary, fontSize: appFontSizes.body },
   skeleton: {
     aspectRatio: 4 / 3,

@@ -3,7 +3,7 @@ import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealSessionDate';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { openConversationToolLoadStore } from '../../storage/testSupport/conversationToolLoadFixture';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { createDietRepository } from '../dietRepository';
 import { mealIdsFor } from '../dietRegistration';
 import { createDietSession } from '../dietSession';
@@ -74,7 +74,7 @@ test.each([
     const recovery = jest.spyOn(repository, 'recover');
     const rendering = await render(
       <DietProviders repository={repository} session={session}>
-        <DietHomeRoute actions={actions} />
+        <DietHomeScreen actions={actions} />
       </DietProviders>,
     );
     let unmounted = false;
@@ -184,7 +184,7 @@ test.each([
     pending = true;
     const show = (active: boolean) => (
       <DietProviders repository={repository} session={session}>
-        <DietHomeRoute actions={actions} active={active} />
+        <DietHomeScreen actions={actions} active={active} />
       </DietProviders>
     );
     const view = await render(show(true));

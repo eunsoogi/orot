@@ -25,9 +25,6 @@ switch (selectEntryRoute(launchSettings)) {
   case 'live-voice-status-speech':
     require('./liveVoiceStatusSpeechEntry');
     break;
-  case 'agent-memory':
-    require('./agentMemoryProbeEntry');
-    break;
   case 'appointments':
     require('./appointmentsProbeEntry');
     break;
@@ -51,12 +48,6 @@ switch (selectEntryRoute(launchSettings)) {
   case 'medical-document-picker-recovery':
     // This separate probe isolates storage while retaining the native system picker.
     require('./medicalDocumentPickerRecoveryProbeEntry');
-    break;
-  case 'graph':
-    require('./graphProbeEntry');
-    break;
-  case 'checkpoint':
-    require('./checkpointProbeEntry');
     break;
   case 'safe-area':
     // Keep keyboard and large-text checks synthetic and free of provider permissions.

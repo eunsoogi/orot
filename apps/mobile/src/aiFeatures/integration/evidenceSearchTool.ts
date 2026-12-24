@@ -182,6 +182,7 @@ export function createLocalEvidenceSearchTool(input: {
                   selected,
                   request.allowedScope.sourceIds,
                 ),
+                Boolean(request.allowedScope.timeRange),
               )
             : selected;
         return {
