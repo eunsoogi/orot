@@ -1,4 +1,4 @@
-import { carryTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
+import { carryTerminalGenerationLimit } from '@orot/model-runtime';
 import { withoutNullDailyReportAnalysis } from '../dailyReportTerminalSelection';
 import type {
   JsonObject,

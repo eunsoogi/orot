@@ -91,15 +91,22 @@ export async function createExternalProvider(
           typeof next === 'string' ? undefined : responsesCallItem(next);
         const packets = call
           ? responsesTurn(id, [call], [responsesItemDone(call)])
-          : responsesTurn(id, [
-              {
-                type: 'message',
-                role: 'assistant',
-                status: 'completed',
-                phase: 'final_answer',
-                content: [{ type: 'output_text', text: next }],
-              },
-            ]);
+          : responsesTurn(
+              id,
+              [
+                {
+                  type: 'message',
+                  role: 'assistant',
+                  status: 'completed',
+                  phase: 'final_answer',
+                  content: [{ type: 'output_text', text: next }],
+                },
+              ],
+              halves(String(next)).map(delta => ({
+                type: 'response.output_text.delta',
+                delta,
+              })),
+            );
         await staySilent(silent, 'first');
         yield* packets.slice(0, 2);
         await staySilent(silent, 'middle');

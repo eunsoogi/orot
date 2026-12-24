@@ -103,9 +103,10 @@ async function runTaskCorrection<TResult>(
     },
   };
   // Reuse the selected provider and current evidence, then run the same local checks again.
-  const onCorrectionText = createTaskTextObserver(context, input);
+  const keepsDraft = context.options.replyOutputLimit !== undefined;
+  const onCorrectionText = createTaskTextObserver(context, input, '', keepsDraft);
   if (onCorrectionText) {
-    reportTaskStreamEvent(context, { type: 'started' });
+    reportTaskStreamEvent(context, { type: 'started', ...(keepsDraft && { keepsDraft }) });
     reportProgress(context, {
       type: 'model_started',
       phase: 'revised_response',
@@ -222,6 +223,7 @@ export async function correctUntilSettled<TResult>(
     return { ...completeState(), modelCalls: state.modelCalls };
   }
 
+  if (context.options.replyOutputLimit !== undefined) context.extraReplyRequestUsed = true;
   let answer: LanguageModelResponse | undefined;
   // Mark the attempt, not a network send: nested stages show whether consent
   // blocked dispatch and how much time belonged to the provider or local checks.

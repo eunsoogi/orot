@@ -6,7 +6,7 @@ import {
 import { checkResponseSchemas } from '../apiKey/responseSchemaCheck';
 import { providerFailureKind } from '../../ragConversation/outcome';
 import { reportOutputLengthProvider } from '../reportOutputLengthProvider';
-import { carryTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
+import { carryTerminalGenerationLimit } from '@orot/model-runtime';
 
 const request = {
   messages: [{ role: 'user' as const, content: 'Synthetic text' }],

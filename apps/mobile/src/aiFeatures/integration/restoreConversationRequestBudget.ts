@@ -2,17 +2,26 @@ import {
   routedPossibilityBudget,
   type AnalysisBudgetOption,
 } from './routedPossibilityBudget';
-import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
+import {
+  replyOutputLimit,
+  type MultiAgentWorkflowOptions,
+} from '@orot/agent-runtime';
 import { continuationInput } from '../../storage/conversationWorkflowContinuationIdentity';
 
 /** Older protected invocations predate optional aggregate request/evidence limits.
  * Only select that exact historical shape, never relax the final identity check
  * or restore arbitrary limits from persisted/untrusted text. */
 export function restoreConversationRequestBudget<T>(
-  options: MultiAgentWorkflowOptions<T>,
+  original: MultiAgentWorkflowOptions<T>,
   exactInput: string,
   analysisOption?: AnalysisBudgetOption,
 ): MultiAgentWorkflowOptions<T> {
+  // A continued answer keeps the output limit it started with. The limit is not part
+  // of the saved identity, so an answer saved before it existed still continues.
+  const options = {
+    ...original,
+    replyOutputLimit: replyOutputLimit(analysisOption?.contextWindowTokens),
+  };
   if (continuationInput(options) === exactInput) return options;
   const analysis = routedPossibilityBudget(
     options,
@@ -20,7 +29,8 @@ export function restoreConversationRequestBudget<T>(
     analysisOption,
   );
   if (analysis !== options && continuationInput(analysis) === exactInput)
-    return analysis;
+    // A report has its own output rules.
+    return { ...analysis, replyOutputLimit: undefined };
   // Try only budgets this app shipped. Never copy a budget from persisted text.
   const withoutEvidenceOptOut = { ...options.execution.budget };
   delete withoutEvidenceOptOut.maxAccumulatedEvidenceItems;

@@ -19,6 +19,7 @@ import type {
 } from './conversationWorkflowContinuation';
 import { providerDiagnostic } from '../providers/diagnostics';
 import { conversationWorkflowOutcome } from './conversationWorkflowOutcome';
+import { replyOutputLimit } from '@orot/agent-runtime';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -80,6 +81,8 @@ export interface RagConversationRunOptions {
    * conversation context workflow). Serializers must not trim it again, so
    * the model receives what the omission notice describes. */
   readonly priorDialogueBudgeted?: boolean;
+  /** The window the selected model declares. It alone sets how long an answer may be. */
+  readonly contextWindowTokens?: number;
   readonly loadCurrentEvidence: (
     question: string,
     signal: AbortSignal,
@@ -185,6 +188,12 @@ export async function runRagConversationTurn(
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportRemote, scope),
         lookupAnswer,
+        // A report has its own output rules. Everything else here is one answer.
+        ...(analysisBudget
+          ? {}
+          : {
+              replyOutputLimit: replyOutputLimit(options.contextWindowTokens),
+            }),
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(
