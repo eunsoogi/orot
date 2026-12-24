@@ -405,11 +405,20 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 
 `Code Quality`·`Policy Check`·`Unit Test`는 PR과 main push에서 실행합니다. `E2E Test`는 `main`의 매일 03:00 KST schedule과 수동 `workflow_dispatch`만 사용하며 PR이나 push에서는 시작하지 않습니다. PR에서 E2E 필수 상태를 기다리지 않고, release workflow는 exact target SHA의 성공한 nightly E2E receipt를 요구합니다.
 
+### 모바일 테스트 실행 시간
+
+`Unit Test`는 모바일 테스트 전체를 Jest의 `--shard`로 다섯 작업에 나눕니다. Jest는 파일 경로만으로 작업을 정하므로 새 파일이나 이름이 바뀐 파일도 정확히 한 작업에서 실행합니다. 측정값과 채택하지 않은 방법은 [CI 성능 기록](ci-performance.md#mobile-shard-workers-and-transform-cache-4468)에 있습니다.
+
+- **작업자 수**: CI에서는 코어의 75%를 사용합니다. 모든 코어를 쓰면 약 9% 빨라지지만, 저장과 읽기의 시간을 재는 테스트가 실패할 수 있어 코어 하나를 남깁니다.
+- **변환 캐시**: `main`의 매일 실행과 수동 실행이 작업별로 변환한 코드를 저장하고, PR은 같은 번호의 작업 것만 복원합니다. 키에는 Node, 잠금 파일, 패치, Jest와 Babel 설정, 변환기가 들어갑니다. 이 입력이 바뀌면 다음 저장까지 캐시 없이 실행합니다.
+- **오래되거나 손상된 캐시**: Jest가 파일마다 내용 키와 체크섬을 확인하고 맞지 않으면 다시 변환합니다. 복원에 실패해도 시간만 더 걸립니다.
+- **캐시를 쓰지 않는 실행**: `main` push는 테스트 지도를 수집하느라 변환 결과가 다르고, 매일 실행과 `Release`는 처음부터 변환합니다.
+
 ### 선택된 모바일 테스트
 
-`Unit Test`는 모바일 테스트 전체를 세 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.
+`Unit Test`는 모바일 테스트 전체를 다섯 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.
 
-- **자격 기록**: `scripts/ci/mobile-selection-qualification.json`에 완료된 비교 200회 이상, 놓친 실패 0건, 수집 비용 2배 이하와 보고서 링크가 있어야 합니다. 현재 이 파일은 없으므로 항상 전체를 실행합니다. 비교마다 남는 `selectorVersion`이 [현재 선택기](../scripts/ci/mobile-selector-version.mjs)와 같아야 셉니다. 선택기 파일이 바뀌면 0회부터 다시 셉니다.
+- **자격 기록**: `scripts/ci/mobile-selection-qualification.json`에 완료된 비교 200회 이상, 놓친 실패 0건, 수집 비용 2배 이하와 보고서 링크가 있어야 합니다. 수집 비용은 다섯 작업이 모두 성공한 실행으로만 계산합니다. 현재 이 파일은 없으므로 항상 전체를 실행합니다. 비교마다 남는 `selectorVersion`이 [현재 선택기](../scripts/ci/mobile-selector-version.mjs)와 같아야 셉니다. 선택기 파일이 바뀌면 0회부터 다시 셉니다.
 - **재사용**: 같은 PR의 24시간 안에 성공한 실행에서 통과했고 전체 입력이 같은 테스트만 다시 실행하지 않습니다. 선택과 별도로, 같은 `reuseVersion`으로 재사용을 실제로 제안한 비교 200회가 필요합니다.
 - **전체 실행**: fork, 기본 브랜치가 아닌 base, 실행 전체의 재시도, 비교나 지도가 없거나 오래된 경우, 지도가 설명하지 못하는 변경은 전체를 실행합니다. 변경 경로는 다른 workflow와 [공유하는 비교](code-quality.md#비교-결과-공유)로 확인합니다. 설정, 잠금 파일, 공용 준비 코드, fixture, 소스의 추가·삭제·이름 변경이 여기에 속합니다.
 - **항상 실행**: 새 테스트, 바뀐 테스트, 파일을 직접 읽는 테스트와 지도에 실행 기록이 없는 테스트는 재사용하거나 건너뛰지 않습니다.
