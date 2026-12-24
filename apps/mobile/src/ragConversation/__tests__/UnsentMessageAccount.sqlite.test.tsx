@@ -146,3 +146,39 @@ test('a new check of the same model during the account check does not stop the S
   await sendsOnce();
   expect(f.activeId()).toBe(f.current);
 });
+
+describe.each([
+  ['its question is saved', 'startRequest', 1],
+  ['the last check before the request runs', 'validateWarmLease', 2],
+] as const)('the model changes while %s', (_name, step, arrival) => {
+  test.each([true, false])(
+    'the text returns with a notice, and the next Send makes one request (screen knows: %s)',
+    async known => {
+      const model = await accountScreen();
+      const real = f.storage[step].bind(f.storage) as (
+        ...args: unknown[]
+      ) => Promise<never>;
+      let proceed!: () => void;
+      let arrived = 0;
+      const held = new Promise<void>(resolve => (proceed = resolve));
+      jest.spyOn(f.storage, step).mockImplementation(async (...args) => {
+        if (++arrived === arrival) await held;
+        return real(...args);
+      });
+      await pressSend();
+      await waitFor(() => expect(arrived).toBe(arrival));
+      expect(input().props.value).toBe('');
+      model.change('second');
+      if (known) await f.synchronize();
+      await act(async () => proceed());
+      await waitFor(() => expect(f.activeId()).not.toBe(f.current));
+      await saysNotSent();
+      expect(await f.questions(f.current)).toContain(typed);
+      await pressSend();
+      await sendsOnce();
+      expect(f.send.mock.calls[0]![3]?.expectedConversationModel).toMatchObject(
+        { modelId: 'second' },
+      );
+    },
+  );
+});
