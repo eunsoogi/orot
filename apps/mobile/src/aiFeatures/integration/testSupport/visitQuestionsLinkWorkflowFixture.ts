@@ -154,12 +154,15 @@ export async function runVisitLinkWorkflow(
         displayed,
         lease: { id: 'selected', version: 0 },
         current: () => true,
-        confirmProtected: async () => {
-          protectCalls++;
-          return opts.confirmProtected
-            ? opts.confirmProtected(database, protectCalls)
-            : true;
-        },
+        protection: () => ({
+          intact: () => true,
+          confirm: async () => {
+            protectCalls++;
+            return opts.confirmProtected
+              ? opts.confirmProtected(database, protectCalls)
+              : true;
+          },
+        }),
         captureLinkAdmission: async () => {
           const captured = await owner.capture();
           hookActive = true;

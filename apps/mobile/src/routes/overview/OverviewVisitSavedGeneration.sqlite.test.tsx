@@ -163,11 +163,7 @@ test.each([
       await waitFor(() => expect(action).toBeEnabled());
       await fireEvent.press(action);
       await waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
-      if (
-        mode.endsWith('failure') ||
-        mode === 'saved source changed' ||
-        mode === 'empty no usable topic'
-      ) {
+      if (mode.endsWith('failure') || mode === 'empty no usable topic') {
         await visitCard.failedGeneration(
           hasSaved,
           mode === 'empty no usable topic' ? 'answerUnverified' : undefined,
@@ -183,7 +179,8 @@ test.each([
         expect(
           screen.queryByTestId('overview-saved-visit-questions'),
         ).toBeNull();
-        if (mode === 'saved success')
+        // A changed source of the saved question withdraws neither question.
+        if (hasSaved)
           expect(screen.getByText(f.question.questionText)).toBeVisible();
       }
       expect(await f.records.list('visit_question')).toEqual(before);

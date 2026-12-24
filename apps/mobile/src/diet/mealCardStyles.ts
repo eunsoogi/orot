@@ -27,7 +27,6 @@ export const mealCardStyles = StyleSheet.create({
     borderWidth: 2,
   },
   unselectable: { opacity: 0.55 },
-  limited: { opacity: 0.65 },
   selectedBadge: {
     backgroundColor: appColors.primaryAction,
     borderRadius: appRadii.full,

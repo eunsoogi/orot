@@ -30,7 +30,11 @@ export function conversationSaveOwner(
   return proof;
 }
 
-/** Once local confirmation starts, a device/owner transition cannot revive it. */
+/** Owners with a question on screen. Leaving or locking the app changes nothing
+ * about that question, and `recheck` proves the owner again after the answer. */
+const asking = new WeakSet<Owner>();
+
+/** Once a save starts, a device/owner transition cannot revive it. */
 export function observeAnswerMemoryProviderOwner(
   owner: Owner,
   signal: AbortSignal,
@@ -43,7 +47,9 @@ export function observeAnswerMemoryProviderOwner(
     unwatch = undefined;
     signal.removeEventListener('abort', dispose);
   };
-  unwatch = owner.watch(dispose);
+  unwatch = owner.watch(reason => {
+    if (reason !== 'app-left' || !asking.has(owner)) dispose();
+  });
   if (current && !signal.aborted)
     signal.addEventListener('abort', dispose, { once: true });
   else dispose();
@@ -56,5 +62,13 @@ export function observeAnswerMemoryProviderOwner(
       return false;
     }
   }
-  return { isCurrent, recheck, dispose };
+  async function ask(question: () => Promise<boolean>) {
+    asking.add(owner);
+    try {
+      return await question();
+    } finally {
+      asking.delete(owner);
+    }
+  }
+  return { isCurrent, recheck, ask, dispose };
 }

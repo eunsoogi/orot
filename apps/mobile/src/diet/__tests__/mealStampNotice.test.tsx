@@ -26,7 +26,8 @@ import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
 /** SPEC 3.1.1, DESIGN_SPEC 7.2 (AC-1a, AC-1d; QA DEV-1A/1B/2/4). Synthetic photos only. */
 const message =
   '식사는 저장했어요. 저장 공간이 부족해 사진 시각 표시는 나중에 다시 준비할게요.';
-const tooLarge = '20MB가 넘는 사진은 등록할 수 없어요.';
+const tooLarge =
+  '고른 순서로 2번째 사진은 등록하지 못했어요.\n20MB가 넘는 사진은 등록할 수 없어요.';
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 let announce: jest.SpyInstance;
 

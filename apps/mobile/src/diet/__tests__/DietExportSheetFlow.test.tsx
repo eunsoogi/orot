@@ -10,7 +10,6 @@ import {
 } from '@testing-library/react-native';
 import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
-import { MEAL_EXPORT_PHOTO_LIMIT } from '../mealPhotoExport';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import {
   DietProviders,
@@ -52,53 +51,6 @@ const startSelection = async () => {
   await fireEvent.press(screen.getByTestId('diet-export-select'));
   await screen.findByTestId('diet-export-cancel');
 };
-const limitNotice = () =>
-  screen.queryByText(
-    `한 번에 사진 ${MEAL_EXPORT_PHOTO_LIMIT}장까지 내보낼 수 있어요.`,
-  );
-
-async function seedMealsAtPhotoLimit() {
-  const meals = [];
-  for (let count = 0; count < MEAL_EXPORT_PHOTO_LIMIT; count += 5) {
-    const hour = String(meals.length).padStart(2, '0');
-    meals.push(
-      await saveExportMeal(
-        fixture,
-        `2026-12-07T${hour}:00:00.000Z`,
-        Math.min(5, MEAL_EXPORT_PHOTO_LIMIT - count),
-      ),
-    );
-  }
-  const hour = String(meals.length).padStart(2, '0');
-  const overflow = await saveExportMeal(
-    fixture,
-    `2026-12-07T${hour}:00:00.000Z`,
-    1,
-  );
-  return { meals, overflow };
-}
-
-async function reachPhotoLimit({
-  meals,
-  overflow,
-}: Awaited<ReturnType<typeof seedMealsAtPhotoLimit>>) {
-  await renderHome();
-  await screen.findByTestId('diet-meals');
-  await waitFor(() =>
-    expect(card(meals[0]!.mealId).props.accessibilityActions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'selectForExport' }),
-      ]),
-    ),
-  );
-  await fireEvent(card(meals[0]!.mealId), 'longPress');
-  await screen.findByTestId('diet-export-cancel');
-  for (const meal of meals.slice(1)) await fireEvent.press(card(meal.mealId));
-  await fireEvent.press(card(overflow.mealId));
-  expect(card(overflow.mealId)).not.toBeSelected();
-  expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
-}
-
 test('an open sheet past one second shows no banner, and the button waits for it to close', async () => {
   const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 1);
   let close: (value: { status: 'cancelled'; missing: 0 }) => void = () =>
@@ -126,23 +78,8 @@ test('an open sheet past one second shows no banner, and the button waits for it
   expect(screen.queryByTestId('diet-export-preparing')).toBeNull();
 });
 
-test('the limit notice leaves with the selection mode', async () => {
-  const seeded = await seedMealsAtPhotoLimit();
-  await reachPhotoLimit(seeded);
-  expect(limitNotice()).toBeVisible();
-  expect(screen.getByTestId('diet-export-execute')).toHaveAccessibleName(
-    new RegExp(`사진 ${MEAL_EXPORT_PHOTO_LIMIT}장 내보내기`),
-  );
-
-  await fireEvent.press(screen.getByTestId('diet-export-cancel'));
-  await waitFor(() =>
-    expect(screen.queryByTestId('diet-export-cancel')).toBeNull(),
-  );
-  expect(limitNotice()).toBeNull();
-});
-
-test('an export notice that replaced the limit one stays when the selection ends', async () => {
-  const seeded = await seedMealsAtPhotoLimit();
+test('an export notice stays when the selection ends', async () => {
+  const meal = await saveExportMeal(fixture, '2026-12-07T03:00:00.000Z', 6);
   jest
     .mocked(fixture.native.ensureStampedPhotos)
     .mockImplementationOnce(async requests =>
@@ -153,13 +90,12 @@ test('an export notice that replaced the limit one stays when the selection ends
         ]),
       ),
     );
-  await reachPhotoLimit(seeded);
-  expect(limitNotice()).toBeVisible();
-
+  await renderHome();
+  await startSelection();
+  await fireEvent.press(card(meal.mealId));
   await fireEvent.press(execute());
   const storageFull = () => screen.queryByText('기기 저장 공간이 부족해요.');
   await waitFor(() => expect(storageFull()).toBeVisible());
-  expect(limitNotice()).toBeNull();
   expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
 
   await fireEvent.press(screen.getByTestId('diet-export-cancel'));

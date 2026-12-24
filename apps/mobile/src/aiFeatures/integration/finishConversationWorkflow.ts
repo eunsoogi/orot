@@ -87,7 +87,9 @@ export function answerMemoryOutcome(
       ? answerMemoryOutcome(outcome, 'authored-not-saved')
       : outcome;
   if (
-    (receipt === 'not_saved' || receipt === 'authored-not-saved') &&
+    (receipt === 'not_saved' ||
+      receipt === 'authored-not-saved' ||
+      receipt === 'report-not-saved') &&
     outcome.status === 'failure' &&
     outcome.kind === 'cancelled'
   )
@@ -99,6 +101,12 @@ export function answerMemoryOutcome(
         receipt === 'authored-not-saved'
           ? 'authored_memory_not_saved'
           : 'answer_memory_not_saved',
+      discardUnverifiedDraft: true,
+    };
+  if (receipt === 'report-not-saved')
+    return {
+      status: 'failure',
+      kind: 'generated_report_unavailable',
       discardUnverifiedDraft: true,
     };
   if (receipt === 'already_saved')
