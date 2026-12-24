@@ -7,6 +7,7 @@ import {
 } from '../../agent/evidenceWorkflowBudget';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type {
+  EvidenceLocalDays,
   EvidenceReference,
   EvidenceSearchTool,
   MultiAgentWorkflowOptions,
@@ -64,6 +65,7 @@ export function toolsFor(
               ? { sourceIds: registry.localSourceIds(scope.sourceIds) }
               : {}),
             ...(scope.timeRange ? { timeRange: scope.timeRange } : {}),
+            ...(scope.localDays ? { localDays: scope.localDays } : {}),
           },
           // Ordinary raw search never sends reviewed-memory items. Keep the
           // cross-store identifier scan, but materialize only its own sources.
@@ -119,6 +121,8 @@ export function executionOptions(input: {
     readonly fromInclusive: string;
     readonly toExclusive: string;
   };
+  /** The days of that range, for records that have a date and no time. */
+  readonly localDays?: EvidenceLocalDays;
 }) {
   const generatedArtifacts = input.tools.some(
     tool => tool.sourceKind === 'generated_artifact',
@@ -144,6 +148,7 @@ export function executionOptions(input: {
           ...(input.external ? (['external_medical'] as const) : []),
         ],
         ...(input.timeRange ? { timeRange: input.timeRange } : {}),
+        ...(input.localDays ? { localDays: input.localDays } : {}),
       },
       // Both local and literature tools need time for retrieval plus a cited answer.
       budget:

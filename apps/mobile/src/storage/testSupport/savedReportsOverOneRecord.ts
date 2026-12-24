@@ -221,7 +221,7 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
           await firstDisplayablePossibility(
             tx,
             database,
-            await selectPossibilityCandidates(tx, undefined, 'overview', 16),
+            await selectPossibilityCandidates(tx, undefined, 'overview'),
             () => true,
           )
         )?.value.original.id;

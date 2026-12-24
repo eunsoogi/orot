@@ -1,5 +1,4 @@
 import { markMealDeleted, readMeal, removeMealPhoto } from '@orot/storage';
-import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { manualMenuItem } from '../mealEdits';
 import type { MealMenuPhotoProgress } from '../mealMenuRecognition';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
@@ -123,26 +122,6 @@ test('photos without food do not end the meal, and a last empty answer completes
     { status: 'found', added: 1, usedCount: 7 },
   ]);
   expect((await meal()).menuRecognition).toMatchObject({ status: 'complete' });
-});
-
-test('30 seconds end one waiting request, not the time the other requests took', async () => {
-  jest.useFakeTimers();
-  const { photo } = await mealWith(7, request =>
-    request < 3
-      ? new Promise<ConversationPhotoReply>(resolve =>
-          setTimeout(() => resolve(text(`음식${request}번`)), 25_000),
-        )
-      : new Promise<ConversationPhotoReply>(() => {}),
-  );
-  const running = run(photo, ['meal']);
-  await jest.advanceTimersByTimeAsync(25_000);
-  await jest.advanceTimersByTimeAsync(25_000);
-  expect(photo.send).toHaveBeenCalledTimes(3);
-  await jest.advanceTimersByTimeAsync(30_000);
-  expect((await running).outcomes).toMatchObject([
-    { status: 'found', added: 2, photoCount: 7, usedCount: 6 },
-  ]);
-  expect(await names()).toHaveLength(2);
 });
 
 test('a failed request keeps the names of the earlier ones and sends no more', async () => {

@@ -4,6 +4,7 @@ import type { ConversationSession } from './conversationSessionTypes';
 import type { PendingTurn } from './conversationSessionTypes';
 import type { RagConversationObserver } from './service';
 import { t } from '../i18n';
+import { isPossibilityReport } from './conversationReportPresentation';
 import type { ExactOwnedSaveRetry } from './conversationRetrySave';
 
 type Turn = ReturnType<typeof createConversationTurnRetention>;
@@ -58,14 +59,7 @@ export function createConversationRequestSaveRecovery(
       observed.set(id, turns);
       return {
         async onRetentionCandidate(candidate, signal) {
-          if (
-            candidate.entryIntent === 'possibilities' &&
-            (candidate.status === undefined ||
-              candidate.status === 'complete') &&
-            (candidate.possibilityOriginal ||
-              candidate.possibilityOverviewOriginal)
-          )
-            exactPossibilities.add(turn);
+          if (isPossibilityReport(candidate)) exactPossibilities.add(turn);
           request.saving = true;
           try {
             await finalize('conversation_save', () =>
@@ -138,7 +132,10 @@ export function createConversationRequestSaveRecovery(
           unsavedCount: turns.length,
           error: turns.length
             ? t('ragConversation.conversation.unsavedAnswersRemain')
-            : '',
+            : // A saved reply is prose from here on, so say why it is no report.
+              stamp?.possibilityConversationOnly
+              ? t('ragConversation.failurePossibilityConversationOnly')
+              : '',
         });
       } catch {
         if (pending.get(id) === turns && !suspended.has(id)) {

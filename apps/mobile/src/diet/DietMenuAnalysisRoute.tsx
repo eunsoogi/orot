@@ -53,8 +53,18 @@ export function DietMenuAnalysisRoute({
   const started = useRef(false);
   const ended = useRef(false);
   const leaving = useRef(false);
+  // Navigation can refuse to go back; the screen then stays and `건너뛰기` tries again.
+  const refused = useRef(false);
   const backRef = useRef(actions.onBack);
   backRef.current = actions.onBack;
+
+  const goBack = useCallback(async () => {
+    leaving.current = true;
+    const left = await backRef.current().catch(() => false);
+    refused.current = !left;
+    leaving.current = left;
+    return left;
+  }, []);
 
   const finish = useCallback(
     (run: MealMenuRecognitionRun | null) => {
@@ -67,12 +77,12 @@ export function DietMenuAnalysisRoute({
         session,
         // Only the screen that is still on top may go back; `<` may have closed it already.
         leave: () =>
-          mounted.current && !leaving.current
-            ? backRef.current()
+          mounted.current && !leaving.current && !refused.current
+            ? goBack()
             : Promise.resolve(false),
       }).catch(() => undefined);
     },
-    [photoTotal, request, session],
+    [goBack, photoTotal, request, session],
   );
 
   // Seeing the question uses up its one time, whatever the answer is.
@@ -129,12 +139,12 @@ export function DietMenuAnalysisRoute({
 
   // Keep the batch screen until the saved alert is acknowledged.
   const skip = () => {
-    if (leaving.current || ended.current) return;
+    // An ended run goes back by itself, so a press counts only after a refusal.
+    if (leaving.current || (ended.current && !refused.current)) return;
     controller.current?.abort();
     decision.current?.abort();
-    if (request?.next === 'saved') return finish(stopped());
-    leaving.current = true;
-    actions.onBack().catch(() => undefined);
+    if (request?.next === 'saved' && !ended.current) return finish(stopped());
+    goBack().catch(() => undefined);
   };
 
   const agree = async () => {

@@ -177,7 +177,8 @@ test.each(arms)(
         expect(text).not.toContain(unusedCopy);
       }
       expect(result).not.toHaveProperty('committedPossibilityOriginal');
-      expect(result).not.toHaveProperty('committedOverviewPossibilityOriginal');
+      // At a Glance shows this complete report, but the row holds no receipt.
+      expect(result).toHaveProperty('committedOverviewPossibilityOriginal');
       expect(cold.possibilityOriginal).toBeUndefined();
       expect(cold.possibilityOverviewOriginal).toBeUndefined();
     });

@@ -74,12 +74,18 @@ test('preserves identities across duplicate save, reorder, edit and reopen', asy
     ).toEqual([]);
     const reordered = await saveReviewedVisitQuestions({
       ...base,
+      now: '2026-10-08T04:00:00.000Z',
       questions: [
         reviewed(second, a.questions[1]!),
         reviewed(first, a.questions[0]!),
       ],
       expectedSavedQuestions: snapshot(a.questions),
     });
+    // A move writes the new place only, not even a new save time.
+    expect(await records.list('visit_question')).toEqual([
+      { ...a.questions[0]!, position: 2 },
+      { ...a.questions[1]!, position: 1 },
+    ]);
     const edited = await saveReviewedVisitQuestions({
       ...base,
       questions: [

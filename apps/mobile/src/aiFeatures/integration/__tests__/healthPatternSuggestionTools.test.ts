@@ -1,5 +1,8 @@
 import { appDataReads } from '../../../conversationTools/appDataReads';
-import { healthPatternTimeRange } from '../healthPatternSharedTools';
+import {
+  healthPatternLocalDays,
+  healthPatternTimeRange,
+} from '../healthPatternSharedTools';
 import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 import { suggestionFixture } from '../testSupport/healthPatternSuggestionFixture';
 import {
@@ -24,8 +27,12 @@ test('the suggestion step uses a shared read in the selected period and still re
   // The shared memory read returned the synthetic entry from this period.
   expect(f.observed.returned).toEqual([1]);
   expect(f.observed.scopes).not.toHaveLength(0);
-  for (const scope of f.observed.scopes)
+  for (const scope of f.observed.scopes) {
     expect(scope.timeRange).toEqual(healthPatternTimeRange(f.window));
+    expect(scope.localDays).toEqual(healthPatternLocalDays(f.window));
+  }
+  // The days serve only the checks on this device.
+  expect(JSON.stringify(f.generate.mock.calls)).not.toContain('localDays');
   expect(plans.map(plan => plan.id).sort()).toEqual(
     [f.novel.id, f.eligible.id].sort(),
   );

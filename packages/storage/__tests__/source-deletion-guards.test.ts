@@ -147,7 +147,9 @@ describe('source deletion references and stale writes', () => {
       }),
     ).rejects.toThrow('Deleted evidence cannot be reinserted.');
     await expect(
-      reopenedRepository.transaction((writer) => writer.put('visit_question', staleQuestion)),
+      reopenedRepository.transaction((writer) =>
+        writer.put('visit_question', { ...staleQuestion, id: 'replayed-question' }),
+      ),
     ).rejects.toThrow('Deleted evidence cannot be reinserted.');
     await expect(
       reopenedRepository.put('encounter', {

@@ -32,6 +32,9 @@ export interface LocalEvidenceSnapshot {
   batchFor(items: readonly EvidenceItem[], resultLimit: number): EvidenceBatch;
 }
 
+/** Says that entries without a date exist and are not in the period, and no more. */
+export const undatedEntriesLeftOut = 'undated_entries_not_in_requested_period';
+
 export function localEvidenceKey(value: {
   readonly sourceId: string;
   readonly evidenceId: string;
@@ -53,6 +56,10 @@ export async function createLocalEvidenceSnapshot(input: {
   readonly hasMoreCandidates?: boolean;
   /** App-authored reasons that imported documents were limited; never document text. */
   readonly documentNotes?: readonly string[];
+  /** A matching history entry without a date was left out of the period. */
+  readonly undatedHistoryLeftOut?: boolean;
+  /** The read is bound to a period that names its calendar days. */
+  readonly calendarDates?: boolean;
   readonly persistedChunks: readonly EvidenceChunk[];
   readonly loadCurrentPersistedChunks: () => Promise<readonly EvidenceChunk[]>;
   readonly loadCurrentPersistedChunksFor?: ReadValidationChunks;
@@ -79,6 +86,7 @@ export async function createLocalEvidenceSnapshot(input: {
         candidates: manualHistoryCandidates,
         repository: input.manualHistory,
         registry: input.registry,
+        calendarDates: input.calendarDates,
       })
     : { items: [], chunks: [] };
   const memory = input.personalRecordsOnly
@@ -101,6 +109,7 @@ export async function createLocalEvidenceSnapshot(input: {
   const personalGaps = [
     ...inventoryGaps(input.inventory),
     ...(input.documentNotes ?? []),
+    ...(input.undatedHistoryLeftOut ? [undatedEntriesLeftOut] : []),
   ];
   const gaps = [...personalGaps, ...memoryGaps];
   const forSource = (sourceKind: EvidenceItem['sourceKind']) =>
