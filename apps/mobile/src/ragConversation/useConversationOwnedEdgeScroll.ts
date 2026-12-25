@@ -4,7 +4,6 @@ import { ConversationTranscriptTrailingLane } from './ConversationWorkspaceConte
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
 import { CONVERSATION_SECTION_GAP, styles } from './ConversationScreen.styles';
-import { styles as historyStyles } from './ConversationHistoryLayout.styles';
 import {
   useFloatingComposerInset,
   useFloatingComposerPassiveTop,
@@ -86,14 +85,6 @@ export function useTranscriptEdgeScroll(
     },
     indicatorTop: identityInset,
     indicatorBottom: composerInset,
-  });
-}
-
-/** History's route keeps the same native ScrollView across a preview pane reflow. */
-export function useHistoryPageEdgeScroll() {
-  return useConversationOwnedEdgeScroll({
-    content: historyStyles.pageContent,
-    testID: 'conversation-history-screen',
   });
 }
 

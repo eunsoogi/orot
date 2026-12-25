@@ -24,11 +24,6 @@ export const otherGlassButtons: Record<string, readonly [number, string]> = {
     0,
     'a menu in a settings row',
   ],
-  'ragConversation/ConversationHeaderActions.tsx': [
-    2,
-    'in the page, only where no navigation shell holds them',
-  ],
-  'ragConversation/ConversationHistoryHeader.tsx': [2, 'in the scrolled list'],
   'ragConversation/ConversationJumpToLatest.tsx': [2, 'above the composer'],
   'recording/RecordingLibraryHeading.tsx': [1, 'in the scrolled list'],
   'recording/RecordingLibraryRowFace.tsx': [2, 'Play in a row of the list'],
@@ -195,9 +190,6 @@ export const nativeViews: Record<string, readonly string[]> = {
   'navigation/NavigationGlassSurface.tsx': ['NavigationGlassView'],
   'ragConversation/ConversationBubbleCopyHost.tsx': ['?'],
   'ragConversation/ConversationGlassAction.tsx': ['ComposerGlassActionView'],
-  'ragConversation/ConversationHistoryListPane.tsx': [
-    'ConversationHistoryView',
-  ],
   'routes/overview/OverviewFloatingProfileReply.tsx': ['?'],
   'routes/overview/OverviewWidgetLongPressSurface.tsx': [
     'OverviewWidgetLongPressView',

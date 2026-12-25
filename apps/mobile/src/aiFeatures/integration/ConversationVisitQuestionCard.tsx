@@ -10,6 +10,7 @@ import { createInlineVisitSave } from '../../nextVisitQuestions/inlineVisitSave'
 import {
   announceSaveNotice,
   failedSaveNotice,
+  storedSaveNotice,
 } from '../../nextVisitQuestions/visitSaveNotice';
 import type { NextVisitQuestionsTheme } from '../../nextVisitQuestions/types';
 import type { DisplayMessage } from '../../ragConversation/ConversationMessage';
@@ -150,6 +151,10 @@ export function ConversationVisitQuestionCard({
                 return;
               }
               const { refused } = outcome.result;
+              const stored =
+                outcome.result.memoryStatus === 'saved'
+                  ? 'saved'
+                  : 'memory_pending';
               store.updateVisitQuestionReview(
                 sessionId,
                 message.id,
@@ -158,6 +163,7 @@ export function ConversationVisitQuestionCard({
                   outcome.ownerKey,
                   outcome.result.questions,
                   refused,
+                  stored,
                 ),
                 async (reference, signal) =>
                   (await outcome.result.validateSource(reference, signal)) ||
@@ -171,8 +177,8 @@ export function ConversationVisitQuestionCard({
                     t('visitQuestions.save.refusedCount', { count }),
                   ),
                 );
-              else if (outcome.result.memoryStatus !== 'saved')
-                setNotice(t('visitQuestions.conversation.save.searchPending'));
+              // The review keeps this line, so it outlives a card drawn anew.
+              else announceSaveNotice(storedSaveNotice(stored));
             } else if (outcome.status === 'failed' && outcome.deliverToOwner)
               setNotice(announceSaveNotice(failedSaveNotice(outcome.error)));
           } finally {

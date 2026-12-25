@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { BloodPressureImportCompletion } from '../healthkit/bloodPressure/BloodPressureImportCompletion';
-import { ConversationHistoryPreview } from '../ragConversation/ConversationHistoryPreview';
 import {
   OverviewMetricCard,
   OverviewMetricStatusCard,
@@ -9,16 +8,6 @@ import {
 import { metricCardProjection } from '../routes/overview/testSupport/overviewMetricCardFixture';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
-
-test('History preview is filled without an outer stroke and still has a heading', async () => {
-  await render(<ConversationHistoryPreview session={null} />);
-  expect(screen.getByTestId('conversation-history-preview')).toHaveStyle({
-    borderWidth: 0,
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.xl,
-  });
-  expect(screen.getByRole('header')).toBeVisible();
-});
 
 test('blood pressure totals have no outer stroke, but retain the row separator and actions', async () => {
   const open = jest.fn();
