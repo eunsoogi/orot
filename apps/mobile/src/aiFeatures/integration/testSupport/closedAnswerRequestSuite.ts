@@ -146,7 +146,8 @@ async function speak(
   );
 }
 
-const omitted = (body: string) => /priorDialogueOmitted\\*":true/u.test(body);
+const omittedMark = /priorDialogueOmitted\\*":true/u;
+const omitted = (body: string) => omittedMark.test(body);
 
 /** Each model takes long, so each test file runs some of them and the files run
  * beside each other. */
