@@ -1,5 +1,4 @@
 import {
-  datedQuantityExtrema,
   datedSleepExtrema,
   quantityNumericFacts,
   sleepNumericFacts,
@@ -8,64 +7,32 @@ import {
   type HealthNumericRequests,
 } from './numericProjection';
 import { healthSleepAwakeConflict } from './observationSemantics';
-import type {
-  HealthContextReport,
-  HealthQuantityDay,
-  HeartRateActivityGroup,
-} from './types';
+import type { HealthContextReport, HealthQuantityDay } from './types';
+import { average, quantityStatistics, round } from './quantityStatistics';
 import { projectHealthMedication } from './medicationProjection';
+import {
+  datePeriod,
+  meanCoverage,
+  recordCoverage,
+  symptomCoverage,
+} from './recordCoverage';
 
 export type HealthContextDetail = 'summary' | 'weekly' | 'daily';
-const round = (value: number) => Math.round(value * 100) / 100;
-const average = (values: readonly number[]) =>
-  values.length
-    ? round(values.reduce((a, b) => a + b, 0) / values.length)
-    : null;
 
-/** Keep activity strata descriptive; never discard an elevated sample or relabel unmatched samples as resting. */
-function activityGroups(
-  days: readonly HealthQuantityDay[],
-): HeartRateActivityGroup[] {
-  const groups = new Map<
-    HeartRateActivityGroup['context'],
-    HeartRateActivityGroup
-  >();
-  for (const group of days.flatMap(day => day.activityContext ?? [])) {
-    const previous = groups.get(group.context);
-    groups.set(
-      group.context,
-      previous
-        ? {
-            context: group.context,
-            samples: previous.samples + group.samples,
-            minimum: Math.min(previous.minimum, group.minimum),
-            maximum: Math.max(previous.maximum, group.maximum),
-          }
-        : group,
-    );
+/** The local days with an entry, or nothing when they do not match the count. */
+function symptomDays(report: HealthContextReport, dates: readonly string[]) {
+  const entered = new Set<string>();
+  // Entries come latest first, so one pass from the last day finds each day.
+  let index = report.days.length - 1;
+  for (const { effectiveAt } of report.symptoms.latest) {
+    const at = Date.parse(effectiveAt);
+    while (index > 0 && Date.parse(report.days[index]!.fromInclusive) > at)
+      index--;
+    if (report.days[index]) entered.add(report.days[index]!.date);
   }
-  return [...groups.values()].sort((a, b) =>
-    a.context.localeCompare(b.context),
-  );
-}
-
-function quantities(days: readonly HealthQuantityDay[], step: boolean) {
-  const last = days.at(-1);
-  return {
-    ...(days.some(day => day.activityContext)
-      ? { activityContext: activityGroups(days) }
-      : {}),
-    recordedDays: days.length,
-    sampleCount: days.reduce((sum, day) => sum + day.samples, 0),
-    ...datedQuantityExtrema(days),
-    meanOfRecordedDailyMeans: step
-      ? undefined
-      : average(days.map(day => day.mean)),
-    meanRecordedDailySampleSum: step
-      ? average(days.map(day => day.sum))
-      : undefined,
-    latest: last ? { amount: last.latest, occurredAt: last.lastAt } : null,
-  };
+  return entered.size === report.symptoms.recordedDays
+    ? { recordCoverage: symptomCoverage(dates, entered) }
+    : {};
 }
 
 /** Remove storage identities and name each calculation explicitly, without inventing clinical conclusions. */
@@ -131,13 +98,17 @@ export function projectHealthContext(
         semantics: step
           ? 'separate_sensor_sample_sums_not_merged_health_daily_totals'
           : 'separate_sensor_daily_measurements',
-        ...quantities(series.days, step),
+        ...quantityStatistics(series.days, step, dates),
         ...quantityNumericFacts(report, series, step, numeric),
         missingCalendarDays: dates.length - series.days.length,
+        recordCoverage: recordCoverage(
+          dates,
+          new Set(series.days.map(day => day.date)),
+        ),
         comparison: {
           method: step ? 'mean_of_daily_sample_sums' : 'mean_of_daily_means',
-          previousDates: [...previousDates],
-          recentDates: [...recentDates],
+          previousPeriod: datePeriod(previousDates),
+          recentPeriod: datePeriod(recentDates),
           previousRecordedDays: previous.length,
           recentRecordedDays: recent.length,
           previousMean: before,
@@ -150,7 +121,7 @@ export function projectHealthContext(
               weeks: weeks.map(week => ({
                 fromDate: week[0],
                 toDate: week.at(-1),
-                ...quantities(
+                ...quantityStatistics(
                   series.days.filter(day => week.includes(day.date)),
                   step,
                 ),
@@ -168,7 +139,9 @@ export function projectHealthContext(
           : {}),
       };
     }),
-    medications: report.medications.map(projectHealthMedication),
+    medications: report.medications.map(medication =>
+      projectHealthMedication(medication, report.window.timeZone),
+    ),
     ...(report.doseHistory ? { doseHistory: report.doseHistory } : {}),
     sleep: {
       semantics:
@@ -182,9 +155,14 @@ export function projectHealthContext(
       }),
       recordedDays: asleepDays.length,
       missingCalendarDays: dates.length - asleepDays.length,
+      recordCoverage: recordCoverage(
+        dates,
+        new Set(asleepDays.map(day => day.date)),
+      ),
       meanRecordedDailyMinutes: average(
         asleepDays.map(day => day.asleepSeconds / 60),
       ),
+      ...meanCoverage(dates, asleepDays.length),
       stageMinutes: Object.fromEntries(
         [...new Set(report.sleep.flatMap(day => Object.keys(day.stages)))]
           .sort()
@@ -214,7 +192,12 @@ export function projectHealthContext(
             })),
           }),
     },
-    symptoms: report.symptoms,
+    symptoms: {
+      entryCount: report.symptoms.entryCount,
+      recordedDays: report.symptoms.recordedDays,
+      ...symptomDays(report, dates),
+      latest: report.symptoms.latest,
+    },
     limitations: [
       ...report.limitations,
       'unrecorded_days_are_unknown_not_zero_or_missed_doses',
