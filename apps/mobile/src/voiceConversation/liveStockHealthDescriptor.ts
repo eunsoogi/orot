@@ -7,6 +7,7 @@ import { parseHealthContextToolInput } from '../conversationTools/healthContextT
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import {
   createStockLiveToolCatalog,
+  liveArgumentLimit,
   type StockLiveToolDescriptor,
 } from './stockLiveToolCatalog';
 
@@ -55,7 +56,7 @@ function acceptsHealthResult(serialized: string) {
 export const liveStockHealthDescriptor: StockLiveToolDescriptor = {
   declaration,
   arguments: {
-    maxCodeUnits: 1024,
+    maxCodeUnits: liveArgumentLimit,
     acceptsExact: serialized =>
       Boolean(parseHealthContextToolInput(JSON.parse(serialized), true)),
   },

@@ -55,7 +55,16 @@ export async function openLookupCall() {
   });
   let turn = 0;
   return {
+    registration,
     async ask(name: string, input: object): Promise<LookupAnswer> {
+      const bytes = await this.receive(name, JSON.stringify(input));
+      expect(
+        liveCommonCatalog(widestLiveCommonPolicy).acceptsResult(name, bytes),
+      ).toBe(true);
+      return JSON.parse(bytes);
+    },
+    /** The exact bytes for exact arguments, also when no tool ran. */
+    async receive(name: string, args: string): Promise<string> {
       const settle = bridge.settleLiveCommonConversationResult;
       const before = settle.mock.calls.length;
       challenge = `challenge-${++turn}`;
@@ -66,7 +75,7 @@ export async function openLookupCall() {
           challenge,
           undefined,
           undefined,
-          { name, args: JSON.stringify(input) },
+          { name, args },
         );
       });
       try {
@@ -77,11 +86,7 @@ export async function openLookupCall() {
         call.cancelCurrent();
         throw new Error(`The call sent no result of ${name}.`);
       }
-      const bytes = settle.mock.calls[before]![2];
-      expect(
-        liveCommonCatalog(widestLiveCommonPolicy).acceptsResult(name, bytes),
-      ).toBe(true);
-      return JSON.parse(bytes);
+      return settle.mock.calls[before]![2];
     },
     /** What the app does when the person stops the request. */
     cancel: () => call.cancelCurrent(),

@@ -208,7 +208,7 @@ extension LiveResponsesToolBridge {
     }
 
     /// Cancel what the app was asked to do, while nothing of it has left.
-    private func cancelLaunched() -> Bool {
+    func cancelLaunched() -> Bool {
         pending.first.map { admission.supersedeUnsentRound?($0) == true } == true
     }
 
@@ -225,7 +225,7 @@ extension LiveResponsesToolBridge {
         owe(unanswered, launched: launched)
     }
 
-    private func closeRound() {
+    func closeRound() {
         delegation = nil; incomingContinuation = nil; cancel = nil
         attribution?.retire()
         resetRound()
