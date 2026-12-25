@@ -100,6 +100,8 @@ export const reviewedScreenObservers = {
   'src/healthEvidence/healthContext/quantityDayFillStartup.ts': 'phase',
   'src/storage/useLegacyMemoryMaintenance.ts': 'execution',
   'src/transcription/useRecapRecovery.ts': 'phase',
+  // Start the one summary request of a saved report on return. Nothing shown changes.
+  'src/carriedSummary/useCarriedSummaryRuns.ts': 'phase',
   // Gate future calendar sync and refresh stale windows. Never gate stored reports or citations.
   'src/calendar/calendarAutoSync.ts': 'phase',
   'src/calendar/useCalendarAccessRecord.ts': 'phase',
@@ -165,6 +167,11 @@ export const reviewedScreenObservers = {
   // Notice a lock or a short leave inside one approved write, which a phase read cannot see.
   // It only sets a flag that rolls the write back until the return. Changes no view.
   'src/ragConversation/carryOutApprovedSave.ts': 'execution',
+  // Hold back the save of an arrived photo answer while locked or away. It only sets a flag that
+  // rolls the write back until the return. Changes no view.
+  'src/ragConversation/photoReplySave.ts': 'execution',
+  // Pass the events of one photo transfer on to its lease, without a lock once it was handed over.
+  'src/ragConversation/openAcceptedPhotoExecution.ts': 'execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',

@@ -47,17 +47,19 @@ export function createDuplexVoiceSession(
     if (cleanup || !call) return;
     const closing = call;
     const identity = state.identity;
+    // A failed release is retried behind the error on screen, which stays as it is.
+    const retry = !!error && state.phase === 'error';
     systemCallActive = false;
     ++epoch;
     operation.abort();
-    publish('cleaning');
+    if (!retry) publish('cleaning');
     cleanup = Promise.allSettled([
       native.stop(closing),
       ...(identity ? [deps.cancel(identity)] : []),
     ]).then(results => {
       cleanup = null;
       if (results.some(result => result.status === 'rejected')) {
-        publish('error', 'cleanup');
+        if (!retry) publish('error', 'cleanup');
         return;
       }
       call = null;
@@ -95,7 +97,7 @@ export function createDuplexVoiceSession(
     )
       return;
     if (!valid()) {
-      stop('consent');
+      stop('capture');
       return;
     }
     generation = event.generation;
@@ -111,7 +113,7 @@ export function createDuplexVoiceSession(
     )
       return;
     if (!valid()) {
-      stop('consent');
+      stop('capture');
       return;
     }
     if (event.generation > generation) speechStarted(event);
@@ -126,7 +128,7 @@ export function createDuplexVoiceSession(
     const stillCurrent = () => {
       if (call !== id || epoch !== current || signal.aborted) return false;
       if (!valid()) {
-        stop('consent');
+        stop('capture');
         return false;
       }
       return true;
@@ -162,7 +164,7 @@ export function createDuplexVoiceSession(
         phase: () => state.phase,
         changed: active => {
           systemCallActive = active;
-          if (!valid()) stop('consent');
+          if (!valid()) stop('capture');
         },
       }),
     ) ?? (() => {}),
@@ -186,16 +188,22 @@ export function createDuplexVoiceSession(
     changed(state);
     (async () => {
       try {
-        if (!(await deps.authorize(identity, operation.signal)) || !valid()) {
-          if (call === id && epoch === current) stop('consent');
+        const allowed = await deps.authorize(identity, operation.signal);
+        if (!allowed || !valid()) {
+          if (call === id && epoch === current)
+            stop(allowed ? 'capture' : 'consent');
           return;
         }
         if (call !== id || epoch !== current || operation.signal.aborted)
           return;
         await native.open(id, deps.language);
         // stop during permission acquisition must also close a late native acquisition.
-        if (call !== id || cleanup || !valid()) {
+        if (call !== id || cleanup) {
           await native.stop(id);
+          return;
+        }
+        if (!valid()) {
+          stop('capture');
           return;
         }
         if (state.phase === 'authorizing') publish('listening');
@@ -210,6 +218,8 @@ export function createDuplexVoiceSession(
     getState: () => state,
     start,
     stop: () => stop(),
+    /** The call ends, but not because the person muted or ended it. */
+    fail: () => stop('capture'),
     resume() {
       if (origin && !call && !cleanup) start(origin);
     },
@@ -218,7 +228,7 @@ export function createDuplexVoiceSession(
       if (call && !cleanup && valid()) native.finishCapture(call);
     },
     revalidate() {
-      if (call && !valid()) stop('consent');
+      if (call && !valid()) stop('capture');
     },
     dismissError() {
       if (state.error === 'cleanup') stop();

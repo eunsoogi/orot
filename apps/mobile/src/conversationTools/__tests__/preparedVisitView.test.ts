@@ -48,6 +48,7 @@ test('the ordinary shared artifact catalog offers the exact prepared facet to it
     discovery: {
       read: async () => detail,
       readForModel: async () => (live.open ? detail : null),
+      openSaved: async () => ({ status: 'missing' }),
     },
   });
   const getTool = (owner: boolean) =>

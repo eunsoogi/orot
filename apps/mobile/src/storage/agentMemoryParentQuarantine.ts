@@ -39,6 +39,17 @@ export async function setupMemoryParentQuarantine(tx: SqlExecutor) {
   );
 }
 
+/** Stop every AI use of this exact memory and keep its row as it is. */
+export async function quarantineMemory(
+  tx: SqlExecutor,
+  record: PersistedMemoryRecord,
+) {
+  await tx.execute(
+    'INSERT OR IGNORE INTO memory_parent_quarantine VALUES (?,?)',
+    [record.id, revision(record)],
+  );
+}
+
 /** Parent policy is separate from deletion: it must hide derived memory without
  * deleting reviewed text or pretending an unavailable parent was recreated. */
 export async function memoryParentQuarantineSources(
@@ -115,10 +126,7 @@ export async function memoryParentAvailable(
   )
     return true;
   await setupMemoryParentQuarantine(tx);
-  await tx.execute(
-    'INSERT OR IGNORE INTO memory_parent_quarantine VALUES (?,?)',
-    [record.id, revision(record)],
-  );
+  await quarantineMemory(tx, record);
   present.add('memory_parent_quarantine');
   quarantinedIds.add(record.id);
   return false;

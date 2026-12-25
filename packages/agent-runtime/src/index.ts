@@ -45,6 +45,7 @@ export type {
 export { replyOutputLimit } from './multiAgent/replyOutputLimit';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
 export { observeUntilAbort } from './multiAgent/operationObservation';
+export { callModel } from './multiAgent/modelCall';
 export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';
 export {
   withAuditedLocalStagedCompletion,

@@ -144,14 +144,16 @@ test.each(away)('a call whose mute was lifted stays: %s', phase =>
   }),
 );
 
-test.each(away)('a muted call that native ends shows no error: %s', phase =>
-  answered(async (call, line) => {
-    await mute(call);
-    await leave(call, phase);
-    await interrupted(call);
-    await move(call, 'active');
-    expectEnded(call, line, muted);
-  }),
+test.each(away)(
+  'a muted call that native ends shows that it ended: %s',
+  phase =>
+    answered(async (call, line) => {
+      await mute(call);
+      await leave(call, phase);
+      await interrupted(call);
+      await move(call, 'active');
+      expectEnded(call, line, failed);
+    }),
 );
 
 test.each(away)('a call that is not muted ends with an error: %s', phase =>

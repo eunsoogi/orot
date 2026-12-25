@@ -10,6 +10,7 @@ import {
 } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { t } from '../../i18n';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
+import { createDirectPhotoSendAction } from '../directPhotoSendAction';
 import { performDirectPhotoSend } from '../performDirectPhotoSend';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 import { observeConversationGraph } from '../testSupport/observeConversationGraph';
@@ -121,12 +122,16 @@ test.each([
       f.store.setDraft(sessionId, caption);
       const current = () => !controller.signal.aborted;
       const setState = jest.fn();
+      const action = createDirectPhotoSendAction({
+        owns: current,
+        giveBack: () => false,
+        showInterruption: () => {},
+      });
+      controller.signal.addEventListener('abort', () =>
+        action.controller.abort(),
+      );
       await performDirectPhotoSend({
-        action: {
-          controller,
-          owns: current,
-          withdraw: () => controller.abort(),
-        },
+        action,
         sessionId,
         ports,
         store: f.store,

@@ -188,6 +188,7 @@ export async function generateDailyReportWithCalendar(
       signal,
     );
     if (settled) return fail(settled);
+    if (saved.status === 'saved') await input.onReportSaved?.(runId);
     if (!saved.publicationCurrent()) return fail('cancelled');
     reportDailyModelDiagnostic('persistence', 'completed');
     reportDailyModelDiagnostic('workflow', 'result');
