@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import {
   join,
   mkdtempSync,

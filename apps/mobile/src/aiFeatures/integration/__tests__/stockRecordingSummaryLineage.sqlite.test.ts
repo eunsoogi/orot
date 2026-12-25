@@ -1,3 +1,4 @@
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -36,6 +37,8 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
   try {
     await reader.database.execute('PRAGMA journal_mode = WAL');
     await prepareBorrowedDatabase(reader.database);
+    // The app has its deletion marks before any read.
+    await reader.database.transaction(installAgentMemorySchema);
     const db = guardedNativeDatabase(reader.database);
     const original = createRecordRepository(db);
     const replacement = createRecordRepository(foreign.database);
