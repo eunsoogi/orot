@@ -97,10 +97,11 @@ describe.each(documentKinds)('a chosen %s', kind => {
     await type();
     await change('third');
     // What refuses: the consent for a file, the last source check for the rest.
-    jest
-      .mocked(conversationSelectedFilePorts.authorization)
-      .mockResolvedValueOnce(null);
-    if (kind !== 'file') mockSourceReady.mockResolvedValueOnce(false);
+    if (kind === 'file')
+      jest
+        .mocked(conversationSelectedFilePorts.authorization)
+        .mockResolvedValueOnce(null);
+    else mockSourceReady.mockResolvedValueOnce(false);
     await pressSend();
     expect(await screen.findByRole('alert')).toBeTruthy();
     expectWaiting();
