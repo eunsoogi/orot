@@ -1,4 +1,3 @@
-import { formatHealthDurationReading } from '../../i18n/healthMeasurementDisplay';
 import { deviceTimeZone } from '../../i18n/civilTime';
 import {
   isFields,
@@ -8,6 +7,11 @@ import {
   readablePeriod,
   type Fields,
 } from './readablePeriod';
+import {
+  minutesPerUnit,
+  readableAmount,
+  readableMinutes,
+} from './readableLengthOfTime';
 import { compactRows } from '../../ragConversation/packedRows';
 import { recordingRange } from './recordingTime';
 import { stages } from './healthContextDisplay';
@@ -19,7 +23,7 @@ import {
   withMaterialFieldWords,
 } from './materialWords';
 
-export { readableMoment };
+export { readableAmount, readableMinutes, readableMoment };
 
 /** What a person, a document or another app wrote. It is never reworded. */
 const writtenByOthers = new Set([
@@ -46,13 +50,6 @@ const writtenByOthers = new Set([
   'sourceRepresentation',
 ]);
 
-const durationConcepts = new Set([
-  'workout_duration',
-  'sleep',
-  'sleep_asleep',
-  'HKCategoryTypeIdentifierSleepAnalysis',
-]);
-
 /** Fields that hold an amount in the unit of their series. */
 const amountFields = new Set([
   'amount',
@@ -75,31 +72,6 @@ interface Reading {
   readonly timeZone?: string;
   readonly concept?: string;
   readonly unit?: string;
-}
-
-/** A length of time in hours and minutes; a negative difference keeps its sign. */
-export function readableMinutes(minutes: number): string {
-  const text = formatHealthDurationReading('sleep', Math.abs(minutes), 'min');
-  return text === undefined ? String(minutes) : (minutes < 0 ? '-' : '') + text;
-}
-
-function minutesPerUnit({ concept, unit }: Reading) {
-  if (!concept || !durationConcepts.has(concept)) return undefined;
-  return unit === 'min' ? 1 : unit === 's' ? 1 / 60 : undefined;
-}
-
-/** One amount with its unit in words, or the length of time it says. `written`
- * is the number as its reader writes it. */
-export function readableAmount(
-  amount: number,
-  unit: string,
-  concept: string,
-  written = String(amount),
-) {
-  const scale = minutesPerUnit({ concept, unit });
-  return scale === undefined
-    ? `${written} ${materialUnitWord(unit, concept)}`
-    : readableMinutes(amount * scale);
 }
 
 function readableNumber(field: string, value: number, reading: Reading) {
