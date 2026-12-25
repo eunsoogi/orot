@@ -19,7 +19,9 @@ async function shutDownOwnedSimulator(directory) {
   const path = join(directory, 'simulator-owner.json');
   if (!existsSync(path)) return 'no Simulator';
   const { udid } = JSON.parse(readFileSync(path, 'utf8'));
-  if (!udid) return 'no Simulator';
+  // `simctl` also takes "all", "booted" and device names, which reach Simulators of other work.
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(udid ?? ''))
+    return 'no exact Simulator identifier';
   const command = spawn('xcrun', ['simctl', 'shutdown', udid], { stdio: 'ignore', detached: true });
   const outcome = await Promise.race([
     once(command, 'exit').then(([status, signal]) => `status ${status ?? signal}`),
