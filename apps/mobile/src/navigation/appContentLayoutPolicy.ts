@@ -70,7 +70,6 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-sync-status' ||
     route.name === 'settings-backup' ||
     route.name === 'disease-hypotheses' ||
-    route.name === 'saved-analysis' ||
     route.name === 'source-detail' ||
     route.name === 'generated-report-source' ||
     (route.name === 'root' &&

@@ -27,8 +27,8 @@ jest.mock('../featureServices', () => ({
 }));
 jest.mock('../AiFeatureFlowScreen', () => ({
   AiFeatureFlowScreen: (props: AiFeatureFlowScreenProps) => {
-    if (props.route !== 'saved-analysis')
-      mockLeaveOrigin = props.onOpenSavedAnalysis;
+    if (props.route !== 'summary-history')
+      mockLeaveOrigin = props.onOpenSummaryHistory;
     return (
       <MockConversationMessage
         message={{

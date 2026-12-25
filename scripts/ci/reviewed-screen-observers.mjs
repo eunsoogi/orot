@@ -154,7 +154,6 @@ export const reviewedScreenObservers = {
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
-  'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
