@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/unlockedDevice';
 import {
   join,
   mkdtempSync,

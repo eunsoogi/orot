@@ -1,4 +1,5 @@
 import '../testSupport/mockDirectPhotoPorts';
+import '../../../test-support/mocks/unlockedDevice';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';

@@ -1,4 +1,5 @@
 import '../testSupport/mockDirectPhotoPorts';
+import '../../../test-support/mocks/unlockedDevice';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
