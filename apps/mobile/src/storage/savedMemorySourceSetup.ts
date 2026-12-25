@@ -2,7 +2,9 @@ import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { setupMemoryParentQuarantine } from './agentMemoryParentQuarantine';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
+  conversationPhotos,
   markSavedMemories,
+  photoOf,
   savedMemoryChangeTriggers,
   savedMemoryFence,
 } from './savedMemoryChanges';
@@ -17,10 +19,26 @@ import { recordMemoriesOverClosedSources } from './savedMemorySourceState';
 import { listSourcesOutOfUse } from './sourcesOutOfUse';
 import { replaceTriggerDefinitions } from './triggerDefinition';
 
+const meals = 'meal_entries';
+
+/** Condition on the links `s`, for the upgrade: this meal or photo was deleted
+ * before the triggers watched it, or its conversation was. */
+const conversationSourceGone = (present: ReadonlySet<unknown>) =>
+  [
+    present.has(meals)
+      ? `s.record_kind = 'meal_record' AND NOT EXISTS (SELECT 1 FROM ${meals} m WHERE m.id = s.record_id AND m.deleted_at IS NULL)`
+      : '0',
+    present.has(conversationPhotos) &&
+    present.has('conversation_artifact_sessions')
+      ? `s.record_id GLOB 'photo-reply:*#*' AND s.record_kind = 'conversation_photo' AND NOT EXISTS (SELECT 1 FROM ${conversationPhotos} r
+        JOIN conversation_artifact_sessions c ON c.id = r.session_id AND c.hidden = 0 WHERE ${photoOf('r.id')})`
+      : '0',
+  ].join(' OR ');
+
 /** Withdraw the memories whose source is already out of use at the upgrade. Only
- * a deleted or replaced source leaves a trace, an earlier edit does not. Nothing is deleted
- * or brought back. Of a question, only the sources without an excerpt are known
- * to be records of this database, as in lacksSourceSpan. */
+ * a deleted or replaced source leaves a trace, an earlier edit does not. Nothing
+ * is deleted or brought back. Of a question, only the sources without an excerpt
+ * are known to be records of this database, as in lacksSourceSpan. */
 async function markSourcesAlreadyGone(tx: SqlExecutor) {
   const kinds = [...Object.keys(STORAGE_TABLES), 'manual_history']
     .map(kind => `'${kind}'`)
@@ -51,6 +69,9 @@ async function markSourcesAlreadyGone(tx: SqlExecutor) {
       `s.record_kind IN (${kinds}, '') AND s.record_id IN (SELECT value FROM json_each(?))`,
     ),
     [JSON.stringify(gone)],
+  );
+  await tx.execute(
+    markSavedMemories(conversationSourceGone(await tablesOf(tx))),
   );
 }
 

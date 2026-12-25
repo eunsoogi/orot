@@ -24,6 +24,7 @@ import {
 } from './savedMemorySourceState';
 import {
   memoryParentAvailable,
+  memoryParentQuarantineSources,
   quarantineMemory,
   setupMemoryParentQuarantine,
 } from './agentMemoryParentQuarantine';
@@ -92,12 +93,16 @@ async function settleCiting(tx: SqlExecutor, removing?: ReadonlySet<string>) {
   const removedSymptoms = rows.length
     ? await deletedSymptomIds(tx)
     : new Set<string>();
+  const parents = rows.length
+    ? await memoryParentQuarantineSources(tx)
+    : undefined;
   for (const row of rows) {
     const record = decodeAgentMemoryRecord(row.record_json);
     // A row that the person deleted has no text to keep.
     // Without a proof of its parent the memory gets the mark that asks for a new
     // review, as before.
-    if (!row.removed && !(await memoryParentAvailable(tx, record))) continue;
+    if (!row.removed && !(await memoryParentAvailable(tx, record, parents)))
+      continue;
     // An edited or closed source never deletes a row.
     if (
       !row.removed ||

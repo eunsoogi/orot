@@ -99,9 +99,9 @@ const keyOf = (json: string) =>
   `CASE WHEN json_valid(${json}) THEN json_extract(${json}, '$.meta.memoryKey') END`;
 const note = { table: 'manual_history_entries', kind: 'manual_history' };
 const meal = { table: 'meal_entries', cited: cites('meal_record') };
-const photos = 'conversation_direct_photo_replies';
+export const conversationPhotos = 'conversation_direct_photo_replies';
 /** The ID of a cited photo is that of its message, '#' and its place there. */
-const photoOf = (reply: string) =>
+export const photoOf = (reply: string) =>
   `s.record_kind = 'conversation_photo' AND substr(s.record_id, 1, length(${reply}) + 1) = ${reply} || '#'`;
 const statement = 'conversation_user_statement';
 
@@ -158,7 +158,7 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
   },
   {
     name: 'deleted_photo',
-    table: photos,
+    table: conversationPhotos,
     event: 'DELETE',
     cited: photoOf('OLD.id'),
   },
@@ -167,8 +167,8 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
     table: 'conversation_artifact_sessions',
     event: 'UPDATE OF hidden',
     when: 'NEW.hidden <> 0',
-    reads: photos,
-    cited: `EXISTS (SELECT 1 FROM ${photos} r WHERE r.session_id = NEW.id AND ${photoOf('r.id')})`,
+    reads: conversationPhotos,
+    cited: `EXISTS (SELECT 1 FROM ${conversationPhotos} r WHERE r.session_id = NEW.id AND ${photoOf('r.id')})`,
   },
   // A new save under the same key replaces the row. It is not a deletion of
   // what the saved memory rests on.

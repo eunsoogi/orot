@@ -5,7 +5,10 @@ import {
   withdrawnAgentMemoryIds,
   withdrawnMemoryMarker,
 } from './agentMemoryDeletionMarkers';
-import { memoryParentAvailable } from './agentMemoryParentQuarantine';
+import {
+  memoryParentAvailable,
+  memoryParentQuarantineSources,
+} from './agentMemoryParentQuarantine';
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { readClosedToModelUse } from './closedToModelUse';
 import { listNotesWithoutConversation } from './conversationNoteSources';
@@ -122,8 +125,11 @@ export async function memoriesOverClosedSources(tx: SqlExecutor) {
  * own parent cannot be verified has a mark of its own, which asks for a new
  * review. The caller has checked hasSavedMemorySources. */
 export async function recordMemoriesOverClosedSources(tx: SqlExecutor) {
+  const closed = await memoriesOverClosedSources(tx);
+  if (!closed.length) return;
+  const parents = await memoryParentQuarantineSources(tx);
   const ids: string[] = [];
-  for (const id of await memoriesOverClosedSources(tx)) {
+  for (const id of closed) {
     const { rows } = await tx.execute(
       'SELECT record_json FROM agent_memory_records WHERE id = ?',
       [id],
@@ -134,6 +140,7 @@ export async function recordMemoriesOverClosedSources(tx: SqlExecutor) {
         memoryParentAvailable(
           tx,
           decodeAgentMemoryRecord(rows[0]?.record_json),
+          parents,
         ),
       )
       .catch(() => true);
