@@ -84,7 +84,7 @@ struct RealtimeVoiceCanonicalHealthAdmission: Equatable {
               let schema = declaration["parameters"] as? [String: Any],
               schema["type"] as? String == "object", schema["additionalProperties"] as? Bool == false,
               let properties = schema["properties"] as? [String: Any],
-              Set(properties.keys) == ["days", "topics", "detail", "window"],
+              Set(properties.keys) == LiveCommonToolCatalog.argumentNames(LiveStockHealthAttestation.stock),
               let payload = try? JSONSerialization.data(withJSONObject: declaration), payload.count <= 8192
         else { return nil }
         var tool = declaration
@@ -95,10 +95,7 @@ struct RealtimeVoiceCanonicalHealthAdmission: Equatable {
     /// Native bounds the opaque structured arguments; the exact shared canonical
     /// Conversation parser owns all field semantics before protected application data is read.
     static func boundedArguments(_ raw: String) -> Bool {
-        guard (2 ... 1024).contains(raw.utf8.count),
-              let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]
-        else { return false }
-        return Set(object.keys).isSubset(of: ["days", "topics", "detail", "window"])
+        LiveCommonToolCatalog.boundedArguments(LiveStockHealthAttestation.stock, raw)
     }
 
     static func validResult(_ raw: String) -> Bool {

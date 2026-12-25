@@ -1,6 +1,6 @@
 import Foundation
 
-/// Two tool calls in one voice response, through the shipping call and socket queue with a
+/// Two tool calls in one voice response, and arguments of one call, through the shipping call and socket queue with a
 /// synthetic wire. No network, microphone, stored key or record is used.
 @main
 @MainActor
@@ -104,7 +104,7 @@ struct LiveVoiceParallelCallsHostRegression {
         print("\(label): app requests \(voice.requested.count), tool frames \(voice.toolFrames), connected \(voice.isConnected), endings \(voice.endings)")
     }
 
-    private static func expect(_ condition: Bool, _ message: String) {
+    static func expect(_ condition: Bool, _ message: String) {
         guard !condition else { return }
         print("FAILED: \(message)")
         exit(1)
@@ -117,6 +117,7 @@ struct LiveVoiceParallelCallsHostRegression {
         checkTwoCalls(HostVoiceCall.save)
         checkSpeechMeanwhile()
         checkSessionSetting()
+        checkArguments()
         print("live voice parallel calls: passed")
     }
 }

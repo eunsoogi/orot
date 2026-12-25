@@ -60,6 +60,7 @@ async function voiceRead(
   topics: readonly HealthContextTopic[],
   seed?: (database: SqlDatabase) => Promise<void>,
   size: CoverageSize = 'short',
+  more: object = {},
 ) {
   const storage = await fixture(async database => {
     await seedCoverageRecords(database, size);
@@ -97,7 +98,7 @@ async function voiceRead(
     await act(async () =>
       emitFakeLiveReadyBatch('coverage-call', registration, 'coverage-turn', {
         name: 'local-health-context',
-        args: JSON.stringify({ topics }),
+        args: JSON.stringify({ topics, ...more }),
       }),
     );
     const settle = bridge.settleLiveCommonConversationResult;
@@ -123,6 +124,37 @@ test('a voice read of all topics delivers the same material within the limit', a
   expect(topics.sleep.sleep.recordCoverage.datesWithoutRecords).toBe(
     'none: every day of the period has a record',
   );
+});
+
+test('a voice read with a computed comparison and count delivers the material of Conversation', async () => {
+  const numeric =
+    'diff:2026-09-01,2026-09-03,2026-09-03,2026-09-05;count:sleep_asleep,min,lt,360';
+  const [heard] = await voiceRead(['sleep'], undefined, 'short', {
+    numeric,
+  });
+  const { topics } = await readCoverageMaterial('short', { numeric });
+  expect(parseMaterial(heard!)).toEqual(topics.sleep);
+  const plain = await readCoverageMaterial('short');
+  expect(topics.sleep).not.toEqual(plain.topics.sleep);
+});
+
+const period = {
+  fromInclusive: '2026-12-10T15:00:00.000Z',
+  toExclusive: '2026-12-22T15:00:00.000Z',
+  timeZone: 'Asia/Seoul',
+};
+// `liveHealthHeartRate` covers the heart-rate categories of `window`.
+test.each([
+  ['sleep', { days: 3650, detail: 'daily' }],
+  ['sleep', { window: period, detail: 'weekly' }],
+  [
+    'medications',
+    { window: { ...period, doseHistory: { page: 0, pageSize: 20 } } },
+  ],
+] as const)('a voice call runs a read of %s with %j', async (topic, more) => {
+  const seed = (database: SqlDatabase) =>
+    putMedicationRecords(createRecordRepository(database));
+  expect(await voiceRead([topic], seed, 'short', more)).not.toEqual([]);
 });
 
 test('a voice call hears that the days of a medication include skipped doses', async () => {
