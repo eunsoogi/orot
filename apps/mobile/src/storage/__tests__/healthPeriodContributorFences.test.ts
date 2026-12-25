@@ -1,4 +1,5 @@
 import { periodContributorFixture } from '../testSupport/periodContributorFixture';
+import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
 import { listInvalidatedHealthPeriods } from '../healthPeriodDependencies';
 import { assertHealthPeriodCurrent } from '../testSupport/healthPeriodCurrent';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
@@ -172,11 +173,19 @@ test('an existing logical marker rejects a freshly captured period in a new sess
       ['candidate'],
     );
     const current = await f.read(f.window, ['measurements']);
+    // The marked row is out of the statistics while it is still stored.
+    const revision = healthContextRevision(f.source.scope, current);
+    expect(revision).not.toBe(f.source.revision);
     const fresh = {
       ...f.source,
+      reference: {
+        ...f.source.reference,
+        sourceRevision: revision,
+        evidenceRevision: revision,
+      },
+      revision,
       deletionGeneration: current.deletionGeneration,
     };
-    // The row remains and its statistics have not changed; reaggregation alone is insufficient.
     await expect(
       assertHealthPeriodCurrent(f.database, fresh),
     ).resolves.toBeUndefined();

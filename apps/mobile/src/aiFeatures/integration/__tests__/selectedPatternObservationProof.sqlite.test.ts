@@ -127,7 +127,7 @@ test.each([
         // separately using the existing repository, whose row remains unchanged.
         if (
           edge === 'canonical edit after last cached member' &&
-          sql.includes('FROM health_observations WHERE id = ? ORDER BY id')
+          /FROM health_observations WHERE id = \? .*ORDER BY id/s.test(sql)
         ) {
           const revision = new Date(
             Date.parse(second.ingestedAt) + 60000,
