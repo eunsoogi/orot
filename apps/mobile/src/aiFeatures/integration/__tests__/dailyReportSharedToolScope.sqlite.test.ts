@@ -20,6 +20,7 @@ import {
   priorDayObservation,
   toolReply,
 } from '../testSupport/dailyReportSharedReadFixture';
+import { materialConceptWord } from '../materialWords';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -79,7 +80,9 @@ test('an overlapping narrow health lookup preserves whole-fact sources and state
       if (wires.length === 1)
         ordinal =
           facts.find(
-            fact => fact.text.includes('heart_rate') && fact.evidenceIds.length,
+            fact =>
+              fact.text.includes(materialConceptWord('heart_rate')) &&
+              fact.evidenceIds.length,
           )?.index ?? -1;
       const next = windows[wires.length - 1];
       if (next)
@@ -152,8 +155,8 @@ test('an overlapping narrow health lookup preserves whole-fact sources and state
       result.report.observations.some(
         row =>
           row.text.includes('조회한 기록 3개') &&
-          row.text.includes('2035-01-01T01:00:00Z') &&
-          row.text.includes('2035-01-01T03:00:00Z'),
+          row.text.includes('2035년 1월 1일 01:00') &&
+          row.text.includes('2035년 1월 1일 03:00'),
       ),
     ).toBe(true);
     const refs = result.report.observations

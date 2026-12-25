@@ -7,7 +7,7 @@ import {
   beginJob,
   checkoutStartedAt,
   markStage,
-  minimumStageMs,
+  minimumCleanupMs,
   readStages,
   recordStage,
   remainingStageMs,
@@ -23,11 +23,11 @@ function temporary(t) {
   return directory;
 }
 
-test('stage time comes from the job start, and only evidence stages keep a minimum', () => {
+test('stage time comes from the job start, and only cleanup keeps a minimum', () => {
   const env = { OROT_JOB_STARTED_AT_MS: String(start) };
-  assert.equal(remainingStageMs('test-invocation', env, start + 1_000_000), 20_000);
-  assert.equal(remainingStageMs('test-invocation', env, start + 1_030_000), -10_000);
-  assert.equal(remainingStageMs('simulator-cleanup', env, start + 1_300_000), minimumStageMs);
+  assert.equal(remainingStageMs('test-invocation', env, start + 1_080_000), 20_000);
+  assert.equal(remainingStageMs('test-invocation', env, start + 1_110_000), -10_000);
+  assert.equal(remainingStageMs('simulator-cleanup', env, start + 1_300_000), minimumCleanupMs);
   assert.equal(remainingStageMs('tests', {}, start), null);
   assert.throws(() => remainingStageMs('unknown', env), /Unknown iOS job stage/);
   for (const value of ['0', 'now', '-1', '1800000000'])

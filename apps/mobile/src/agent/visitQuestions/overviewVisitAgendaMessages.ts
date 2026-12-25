@@ -6,11 +6,10 @@ import {
   latestObservedCivilDay,
   latestObservedVisitDate,
 } from './questionLatestDatedEvidence';
-import {
-  knownEvidenceConceptLabel,
-  visibleValue,
-} from '../../aiFeatures/integration/evidenceSourceValues';
-import { healthContextMetricLabel } from '../../aiFeatures/integration/healthContextDisplay';
+import { stages } from '../../aiFeatures/integration/healthContextDisplay';
+import { materialValues } from '../../aiFeatures/integration/materialValues';
+import { materialConceptWord } from '../../aiFeatures/integration/materialWords';
+import { readableAmount } from '../../aiFeatures/integration/readableHealthMaterial';
 
 function entries(value: unknown) {
   return Array.isArray(value)
@@ -32,17 +31,14 @@ function labels(value: unknown, field: string) {
   ];
 }
 
-/** Keep each checked series and its exact latest observation. Use the existing
- * source label/value formatter (not the rounded chart display) and name the
+/** Keep each checked series and its exact latest observation. Use the words
+ * of the health material (not the rounded chart display) and name the
  * local day the fact check accepts, never a raw UTC instant. No totals, comparisons, or new clinical claims are inferred. */
 function measuredTopics(quantities: unknown, period: unknown) {
   return entries(quantities).flatMap(row => {
     const { concept, unit } = row;
     if (!nonemptyText(concept)) return [];
-    const label =
-      knownEvidenceConceptLabel(concept) ??
-      healthContextMetricLabel(concept) ??
-      concept;
+    const label = materialConceptWord(concept);
     const latest = asQuestionObject(row.latest);
     if (
       !latest ||
@@ -53,8 +49,7 @@ function measuredTopics(quantities: unknown, period: unknown) {
       return [{ label }];
     const date = latestObservedCivilDay(period, latest);
     if (!date) return [{ label }];
-    const value = visibleValue({ amount: latest.amount, unit });
-    if (!value) return [{ label }];
+    const value = readableAmount(latest.amount, unit, concept);
     // Pair a value with its day only when the fact check accepts that pair. A
     // bare count has no unit to prove, so naming its day would refuse the reply.
     const [proven] = latestObservedVisitDate(period, row, numericFacts);
@@ -92,7 +87,8 @@ function prefixedMedicationNames(records: readonly VisitMedicationTopic[]) {
   return { useEvidenceByPrefix, names };
 }
 
-function topicSummary(content: string) {
+function topicSummary(shown: string) {
+  const content = materialValues(shown);
   const prefix = 'health_context: ';
   if (!content.startsWith(prefix)) return;
   let period: ReturnType<typeof asQuestionObject>;
@@ -150,12 +146,14 @@ function topicSummary(content: string) {
     case 'sleep': {
       const sleep = asQuestionObject(period?.sleep);
       if (!sleep) break;
-      const stages = Object.entries(asQuestionObject(sleep.stageMinutes) ?? {})
+      const recorded = Object.entries(
+        asQuestionObject(sleep.stageMinutes) ?? {},
+      )
         .filter(([, value]) => typeof value === 'number' && value > 0)
-        .map(([stage]) => stage);
+        .map(([stage]) => stages[stage] ?? stage);
       return {
         topic,
-        ...(stages.length ? { stages } : {}),
+        ...(recorded.length ? { stages: recorded } : {}),
         ...(Array.isArray(period?.limitations) &&
         period.limitations.includes(healthSleepAwakeConflict)
           ? { limitation: healthSleepAwakeConflict }

@@ -153,7 +153,8 @@ export function useConversationDirectPhoto(
         // The composer owns the photos again; the ended Send must not clear them.
         active.current = null;
         accepted.clearInterruption(sessionId);
-        setState({ images });
+        // Another conversation may own them now, together with its own photos.
+        setState({ images: store.directPhotoDrafts.read(sessionId) });
         return true;
       },
       showInterruption: () => accepted.showInterruption(sessionId),

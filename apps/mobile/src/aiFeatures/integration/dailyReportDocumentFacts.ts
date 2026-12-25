@@ -1,6 +1,7 @@
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import { medicalDocumentExamDate } from '../../medicalDocuments/medicalDocumentExamDate';
 import { t } from '../../i18n';
+import { readableMoment } from './readableHealthMaterial';
 
 type DocumentValue = Extract<
   LocalHealthEvidenceRecord,
@@ -45,7 +46,7 @@ export function dailyReportDocumentFact(
   const title = parent.record.title ?? t('dailyReport.document.untitled');
   const date = medicalDocumentExamDate(parent.record);
   if (item.kind === 'source_record') {
-    const detail = `가져온 의료 문서: ${title} · 검사일: ${date ?? '미확인(추정하지 않음)'} · 가져온 시각: ${item.record.ingestedAt}`;
+    const detail = `가져온 의료 문서: ${title} · 검사일: ${date ?? '미확인(추정하지 않음)'} · 가져온 시각: ${readableMoment(item.record.ingestedAt)}`;
     return {
       detail,
       displayDetail: t('dailyReport.document', {

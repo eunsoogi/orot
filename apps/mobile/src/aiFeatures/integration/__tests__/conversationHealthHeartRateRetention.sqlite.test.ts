@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/unlockedDevice';
+import { formatDateTime } from '../../../i18n';
 import { heartRateTransport } from '../testSupport/heartRateTransport';
 import {
   answer,
@@ -172,12 +173,13 @@ test.each([
       if (scenario === 'corrected' || scenario === 'different-period') {
         expect(payloads).toEqual([
           {
-            category: window.heartRate,
-            fromInclusive: window.fromInclusive,
-            toExclusive: window.toExclusive,
+            category: '휴식기 심박수',
+            period: [window.fromInclusive, window.toExclusive]
+              .map(at => formatDateTime(new Date(at)))
+              .join(' ~ '),
             meanBpm: 81,
             sampleCount: 1,
-            unit: 'BPM',
+            unit: '회/분',
           },
         ]);
       } else {

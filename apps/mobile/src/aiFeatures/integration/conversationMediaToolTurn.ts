@@ -12,6 +12,8 @@ import type {
   ToolCallResult,
   ToolDefinition,
 } from '@orot/model-runtime';
+import { materialUnitWord } from './materialWords';
+import { readableSourceTime } from './readablePromptRows';
 import type { ConversationMediaTools } from './conversationMediaToolSource';
 
 export type {
@@ -53,8 +55,8 @@ function modelResult(items: readonly EvidenceItem[], truncated: boolean) {
     items: items.map(item => ({
       evidenceId: item.evidenceId,
       content: item.content,
-      effectiveTime: item.effectiveTime,
-      ...(item.unit ? { unit: item.unit } : {}),
+      effectiveTime: readableSourceTime(item.effectiveTime),
+      ...(item.unit ? { unit: materialUnitWord(item.unit) } : {}),
     })),
     truncated,
   } as JsonValue;
