@@ -179,7 +179,7 @@ export const changesThatKeepAnswers = {
   },
   'the same record is synced again': f => again(f, {}),
   'the same record is imported again': f =>
-    again(f, { ingestedAt: '2026-12-25T00:00:00Z' }),
+    again(f, { ingestedAt: '2999-01-01T00:00:00Z' }),
   'only statistics are added to the record': run(
     `UPDATE health_observations SET payload_json = json_set(payload_json,
       '$.heartRateSampleSummary', json('{"minimum":60,"maximum":70,"mean":65,"count":4}'))`,

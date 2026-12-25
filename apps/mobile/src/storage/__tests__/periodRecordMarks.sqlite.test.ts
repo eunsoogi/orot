@@ -6,6 +6,7 @@ import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import {
   changesThatKeepAnswers,
   citedOverPeriod,
+  deleteRecord,
   editRecord,
 } from '../testSupport/closingReasonsThroughReports';
 import { setup } from '../testSupport/conversationHistoryDisplayFixture';
@@ -19,8 +20,11 @@ const marks = async (f: F) =>
   ).rows;
 const closed = async (f: F) =>
   (await readClosedToModelUse(f.db, ['answer'])).has('answer');
-async function answerOver(cited: keyof typeof citedOverPeriod) {
-  const f = await setup();
+async function answerOver(
+  cited: keyof typeof citedOverPeriod,
+  sourceId?: string,
+) {
+  const f = await setup(undefined, sourceId);
   const source = await citedOverPeriod[cited](f);
   await f.save('answer', { sources: [source], citations: [source.reference] });
   return f;
@@ -74,17 +78,51 @@ test.each(['period', 'summary', 'research'] as const)(
   },
 );
 
-test('a record that was imported again with the same values counts as used', async () => {
-  const f = await answerOver('period');
-  try {
-    await changesThatKeepAnswers['the same record is imported again'](f);
-    expect(await closed(f)).toBe(false);
-    await f.repository.delete('health_observation', f.inside.id);
-    expect(await closed(f)).toBe(true);
-  } finally {
-    f.close();
-  }
-});
+/** The new import time is later than the save, so only the note of the
+ * rewrite still tells that the record can have been used. */
+test.each([
+  ['edited', editRecord],
+  ['deleted', deleteRecord],
+] as const)(
+  'a record that is imported again with the same values and then %s',
+  async (_, change) => {
+    for (const cited of ['period', 'summary', 'research'] as const) {
+      const f = await answerOver(cited);
+      try {
+        await changesThatKeepAnswers['the same record is imported again'](f);
+        expect(await closed(f)).toBe(false);
+        await change(f);
+        expect(await closed(f)).toBe(true);
+      } finally {
+        f.close();
+      }
+    }
+  },
+);
+
+test.each(['period', 'summary', 'research'] as const)(
+  'the source of a used record is deleted, through: %s',
+  async cited => {
+    const f = await answerOver(cited, 'recording');
+    const remove = (id: string) =>
+      f.db.execute(
+        'INSERT INTO source_deletion_tombstones (source_id) VALUES (?)',
+        [id],
+      );
+    try {
+      await remove('another-recording');
+      expect(await closed(f)).toBe(false);
+      await remove('recording');
+      // The mark comes before the record is removed, and without it.
+      expect(
+        await f.repository.get('health_observation', f.inside.id),
+      ).toBeTruthy();
+      expect(await closed(f)).toBe(true);
+    } finally {
+      f.close();
+    }
+  },
+);
 
 test('a mark leaves with its result', async () => {
   const f = await answerOver('research');

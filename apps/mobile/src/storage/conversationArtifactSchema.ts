@@ -232,6 +232,8 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupConversationToolGuards(tx);
   await setupResearchArtifactGuards(tx);
   await setupResearchInputGuards(tx);
+  // A database of an earlier build has research, but not these triggers.
+  await setupPeriodRecordMarks(tx, 'generated_research');
   await setupConversationPreviewSchema(tx);
   await setupReportDocumentNotices(tx);
   // Derived prompt checkpoints depend on the owner, request, and withdrawal tables above.
