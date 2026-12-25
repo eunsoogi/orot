@@ -252,7 +252,7 @@ Three rounds in run [51301469372](https://github.com/eunsoogi/orot/actions/runs/
 
 **Five instead of three.** Calculated for the same 15 machines and unchanged settings, the slowest test step falls from a median of 12.2 to 8.0 minutes and a p90 of 14.1 to 8.9. In the first pull request run, [51301469255](https://github.com/eunsoogi/orot/actions/runs/51301469255), the slowest shard job took 8.3 minutes. In the second, [51314877028](https://github.com/eunsoogi/orot/actions/runs/51314877028), every shard restored a saved cache and the slowest took 7.2. In the first run the five jobs used 32.0 runner minutes together, against 31.3 for the medians of the three earlier jobs. Each full run occupies two more runners at the same time.
 
-**Goal.** CI has one goal per kind of commit instead of one factor for all (owner decision, 2026-12-23, #4484). A commit without native changes should finish its required checks in about 6.5 minutes with five shards, down from about 14. That number is calculated and has not been reached or confirmed yet. In the two pull request runs before the merge, the slowest shard job alone took 8.3 and 7.2 minutes. [Hosted times after the merge](#hosted-times-against-the-goals-4484) are compared with the goal below. The number of shards stays at five unless the owner decides otherwise from those numbers.
+**Goal.** CI has one goal per kind of commit instead of one factor for all (owner decision, 2026-12-23, #4484). A commit without native changes should finish its required checks in about 6.5 minutes with five shards, down from about 14. That number is calculated and has not been reached or confirmed yet. In the two pull request runs before the merge, the slowest shard job alone took 8.3 and 7.2 minutes. [Hosted times after the merge](#hosted-times-against-the-goals-4484) are compared with the goal below. The number of shards stays at five (owner decision after these numbers, 2026-12-25).
 
 **Workers.** With every core in use, `screenReadCommitLock.sqlite.test.ts` failed in one of 46 earlier shard runs. The case that requires a save within 120 ms failed, and two later cases reached the 15 second limit. The log did not keep the first assertion message, so contention is the likely cause, not a proven one. The test did not fail in 300 earlier shard runs at 75%, 13 of which failed for other tests. It also passed in all three rounds with five shards, but three rounds cannot rule out so rare a failure. Such a failure blocks a pull request until a rerun, so one core stays free for a gain of 0.4 to 0.6 minutes. The option can be measured again once such tests no longer depend on a free core.
 
@@ -372,7 +372,7 @@ Calculated from A and C, not measured: the shard time without setup is divided b
 | 10 | about 5.3 min | about 10 min |
 | 15 | about 3.9 min | about 7.3 min |
 
-With the present tests, ten shards would not reach 6.5 minutes. The slowest file, 3.9 minutes in C, is the floor for any number of shards. Every added shard also occupies one more Linux runner per push, and in B such jobs already waited. The number stays at five until the owner decides.
+With the present tests, ten shards would not reach 6.5 minutes. The slowest file, 3.9 minutes in C, is the floor for any number of shards. Every added shard also occupies one more Linux runner per push, and in B such jobs already waited. The owner decided on 2026-12-25 to keep five shards and to delete tests that are not needed first (#4471). The longer test time after #4409 is #4721.
 
 ### Measurements behind the goals
 
