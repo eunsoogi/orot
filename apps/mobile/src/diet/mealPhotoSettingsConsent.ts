@@ -1,6 +1,10 @@
 import { conversationTransmissionCopy } from '../agent/execution/conversationTransmissionDisclosure';
 import { settingsConsentCredential } from '../agent/execution/settingsConsentCredential';
-import type { SettingsDisclosureSummary } from '../agent/execution/settingsDisclosureSummary';
+import {
+  disclosedInformation,
+  type DisclosureParagraph,
+  type SettingsDisclosureSummary,
+} from '../agent/execution/settingsDisclosureSummary';
 import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
 import { t } from '../i18n';
 import { apiKeyRecipientDisplayName } from '../providers/apiKey/apiKeyProviderRegistry';
@@ -46,11 +50,13 @@ const uses = {
   menu: {
     scope: mealMenuRecognitionConsentScope,
     text: 'modelSettings.consentMealMenuPhotos',
+    kind: 'meal-photos',
     allows: mealMenuClassificationOption,
   },
   day: {
     scope: dayPhotoScope,
     text: 'modelSettings.consentDayPhotos',
+    kind: 'day-photos',
     allows: dietClassificationOption,
   },
 } as const;
@@ -61,7 +67,7 @@ export interface MealPhotoReview {
   /** The unified consent of a model that only receives meal photos. */
   readonly summary: SettingsDisclosureSummary;
   /** One text for each use this model serves. */
-  readonly information: readonly string[];
+  readonly paragraphs: readonly DisclosureParagraph[];
   /** Whether the menu text is part of it. */
   readonly menu: boolean;
   /** Whether a shown use has no consent yet, so that the consent must be shown. */
@@ -79,20 +85,21 @@ function reviewFor(
   const accountCurrent = capturePhotoModelCredentialFence();
   const consentFor = (use: MealPhotoUse) =>
     localMealMenuRecognitionConsent(uses[use].scope);
-  const information = served.map(use =>
-    t(uses[use].text, {
+  const paragraphs = served.map(use => ({
+    kind: uses[use].kind,
+    text: t(uses[use].text, {
       recipient: apiKeyRecipientDisplayName(target.recipient),
       model: modelName,
     }),
-  );
+  }));
   return {
-    information,
+    paragraphs,
     summary: {
       providerId: target.providerId,
       modelId: target.modelId,
       recipient: target.recipient,
       subtitle: t('medicalAppointments.inferenceDisclosure.title'),
-      information: information.join('\n'),
+      ...disclosedInformation(paragraphs),
       notice: conversationTransmissionCopy('conversation').notice,
       vendorNotices: apiKeySelectionNotices(target.providerId),
     },

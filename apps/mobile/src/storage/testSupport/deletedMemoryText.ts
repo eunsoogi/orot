@@ -1,4 +1,8 @@
-import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import {
+  createRecordRepository,
+  type SqlDatabase,
+  type SqlExecutor,
+} from '@orot/storage';
 import { audioSource } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { savedAgentMemoryDeletion } from '../../memory/savedAgentMemoryDeletion';
@@ -129,7 +133,7 @@ export const markOnly = (db: SqlDatabase, id = 'memory') =>
 
 /** Every row of every table, and the tables that hold the memory's words. The
  * typed note is the person's own original. */
-export async function contents(db: SqlDatabase) {
+export async function contents(db: SqlExecutor) {
   const { rows } = await db.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
   );
@@ -138,15 +142,16 @@ export async function contents(db: SqlDatabase) {
     all[String(name)] = (await db.execute(`SELECT * FROM "${name}"`)).rows;
   return all;
 }
-export async function tablesWithText(db: SqlDatabase) {
-  return Object.entries(await contents(db))
+export const tablesWithText = async (db: SqlExecutor) =>
+  tablesHoldingText(await contents(db));
+export const tablesHoldingText = (all: Record<string, unknown[]>) =>
+  Object.entries(all)
     .filter(([name]) => name !== 'manual_history_entries')
     .filter(([, rows]) => {
       const text = JSON.stringify(rows);
       return text.includes(secret) || text.includes(String(vector));
     })
     .map(([name]) => name);
-}
 
 /** Saved results of every kind, an answer without a completion receipt and a
  * tool step, each of which cites the memory. */
