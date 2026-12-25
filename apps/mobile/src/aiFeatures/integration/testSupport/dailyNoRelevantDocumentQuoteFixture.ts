@@ -1,3 +1,4 @@
+import { streamFromComplete } from './streamFromComplete';
 import type {
   LanguageModelRequest,
   LanguageModelResponse,
@@ -29,7 +30,11 @@ function requestFacts(request: LanguageModelRequest) {
     throw new Error('No synthetic writer facts.');
   return (
     JSON.parse(entry.content) as {
-      facts: readonly { index: number; text: string }[];
+      facts: readonly {
+        index: number;
+        text: string;
+        evidenceIds?: readonly string[];
+      }[];
     }
   ).facts;
 }
@@ -57,11 +62,12 @@ export function scriptDailyNoRelevantQuote(
     nativeContextAdmission: true,
     contextWindowTokens: 8192,
   });
-  const stream = jest.spyOn(bridge, 'stream');
+  const stream = streamFromComplete(bridge);
   const scopes: string[] = [];
   let observation = -1;
   let document = -1;
   let parent: number | undefined;
+  let writerTools: readonly string[] = [];
   let quoteSchema: ReturnType<
     typeof serializeAppleRequest
   >['nativeResponseSchema'];
@@ -151,9 +157,12 @@ export function scriptDailyNoRelevantQuote(
           return { ...done, structuredOutput: { ranges: [] } };
         }
         expect(scopes).toHaveLength(3);
-        expect(stage).toBe('DailyReportResult');
-        if (mode !== 'select unread same-document sibling only')
-          expect(wire.toolNames).not.toContain(appDataReads.documents);
+        if (mode === 'unfinished quote') {
+          expect(stage).toBe('DailyDocumentQuoteRanges');
+          return { ...done, finishReason: 'length_limit' };
+        }
+        expect(stage).toBe('task_response');
+        writerTools = wire.toolNames;
         expect(wire.nativeToolCalls).toEqual([]);
         expect(wire.nativeToolResults).toEqual([]);
         expect(wire.prompt).not.toContain(callbackId);
@@ -163,13 +172,14 @@ export function scriptDailyNoRelevantQuote(
         else {
           expect(wire.prompt).not.toContain(supplement);
           const facts = requestFacts(request);
-          expect(facts.find(fact => fact.index === document)?.text).toContain(
-            'selectableAsEvidence',
-          );
-          if (parent !== undefined)
-            expect(facts.find(fact => fact.index === parent)?.text).toContain(
-              'selectableAsEvidence',
-            );
+          const deferred = facts.find(fact => fact.index === document);
+          expect(deferred).toBeDefined();
+          expect(deferred?.evidenceIds).toBeUndefined();
+          if (parent !== undefined) {
+            const metadata = facts.find(fact => fact.index === parent);
+            expect(metadata).toBeDefined();
+            expect(metadata?.evidenceIds).toBeUndefined();
+          }
         }
         if (mode === 'select owning document metadata' && parent === undefined)
           throw new Error(
@@ -178,30 +188,33 @@ export function scriptDailyNoRelevantQuote(
         return {
           ...done,
           structuredOutput: {
-            indexes: unreadDocumentWriterSelection(
-              requestFacts(request),
-              mode,
-            ) ?? [
-              mode === 'select skipped index'
-                ? document
-                : mode === 'select owning document metadata'
-                  ? parent!
-                  : mode === 'select foreign index'
-                    ? 9999
-                    : observation,
-              ...(mode === 'valid nonempty quote' ? [document] : []),
-            ],
-            ...(mode === 'cite skipped index in analysis'
-              ? {
-                  analysis: [
-                    {
-                      kind: 'interpretation',
-                      text: 'Unsupported summary.',
-                      evidenceIndexes: [document],
-                    },
-                  ],
-                }
-              : {}),
+            type: 'result',
+            value: {
+              indexes: unreadDocumentWriterSelection(
+                requestFacts(request),
+                mode,
+              ) ?? [
+                mode === 'select skipped index'
+                  ? document
+                  : mode === 'select owning document metadata'
+                    ? parent!
+                    : mode === 'select foreign index'
+                      ? 9999
+                      : observation,
+                ...(mode === 'valid nonempty quote' ? [document] : []),
+              ],
+              ...(mode === 'cite skipped index in analysis'
+                ? {
+                    analysis: [
+                      {
+                        kind: 'interpretation',
+                        text: 'Unsupported summary.',
+                        evidenceIndexes: [document],
+                      },
+                    ],
+                  }
+                : {}),
+            },
           },
         };
       },
@@ -226,6 +239,7 @@ export function scriptDailyNoRelevantQuote(
     generate,
     resolveSelected,
     schema: () => quoteSchema,
+    writerToolNames: () => writerTools,
     databaseCurrent: () => databaseCurrent,
   };
 }

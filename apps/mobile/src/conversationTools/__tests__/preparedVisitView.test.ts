@@ -18,7 +18,7 @@ test('the ordinary shared artifact catalog offers the exact prepared facet to it
   const prepared = jest.mocked(readPreparedVisitToolSource);
   const content =
     'prepared_visit_questions: {"questions":["Synthetic candidate"]}';
-  const live = { current: true };
+  const live = { current: true, open: true };
   const revalidate = jest.fn(async () => live.current);
   const detail = {
     metadata: {
@@ -45,7 +45,11 @@ test('the ordinary shared artifact catalog offers the exact prepared facet to it
     prepared: { content, revalidate },
     current: () => live.current,
     detail,
-    discovery: { read: async () => detail },
+    discovery: {
+      read: async () => detail,
+      readForModel: async () => (live.open ? detail : null),
+      openSaved: async () => ({ status: 'missing' }),
+    },
   });
   const getTool = (owner: boolean) =>
     createConversationToolBundle({
@@ -93,8 +97,12 @@ test('the ordinary shared artifact catalog offers the exact prepared facet to it
   if ('status' in result) throw Error('Expected an admitted generated fact.');
   expect(result.items.map(value => value.content)).toEqual([content]);
   expect(JSON.stringify(result)).not.toContain('private-owned-turn');
+  const sendable = () => registry.revalidateEvidence(result.items, turn.signal);
+  expect(await sendable()).toBe(true);
+  // The answer closed for models while it stays on the screen (#4624).
+  live.open = false;
+  expect(await sendable()).toBe(false);
+  live.open = true;
   live.current = false;
-  expect(await registry.revalidateEvidence(result.items, turn.signal)).toBe(
-    false,
-  );
+  expect(await sendable()).toBe(false);
 });

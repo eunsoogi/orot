@@ -42,7 +42,7 @@ async function small(
   invocation: object = aside,
 ) {
   kept.script({ ...reply(''), structuredOutput: output });
-  return kept.bridge.generate(request, 'small', undefined, {
+  return kept.bridge.generate(request, 'small', undefined, undefined, {
     ...aside,
     ...invocation,
   });
@@ -51,7 +51,7 @@ async function small(
 test('the first turn asks beside the session, before one exists', async () => {
   const kept = keptConversation();
   await kept.open();
-  await kept.bridge.generate(choice, 'small', undefined, aside);
+  await kept.bridge.generate(choice, 'small', undefined, undefined, aside);
   expect(kept.plain).toHaveBeenCalledTimes(1);
   expect(kept.wires).toHaveLength(0);
 });
@@ -108,6 +108,7 @@ test('an answer continues the session after a late review was cancelled', async 
     kept.bridge.generate(
       { messages: choice.messages },
       'late-review',
+      undefined,
       undefined,
       { ...aside, expectedReplies: ['ALLOW', 'DENY'] },
     ),

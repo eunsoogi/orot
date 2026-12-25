@@ -148,3 +148,62 @@ it('rejects a call to a tool that was not offered', async () => {
   });
   expect(generate).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+  ['result', undefined, true],
+  ['consent_required', undefined, false],
+  ['invalid_output', { nope: 1 }, true],
+  ['stale_source', undefined, true],
+] as const)(
+  'a recap that ends with %s ends its own signal, not the one of its caller',
+  async (status, args, answered) => {
+    const { options, generate, tools } = setup(async () => {
+      if (answered) throw new Error('Synthetic read failure.');
+      return { status: 'consent_required' };
+    });
+    if (args)
+      generate.mockImplementation(async () =>
+        providerSuccess({
+          ...toolCall,
+          toolCalls: [{ ...toolCall.toolCalls[0]!, arguments: args }],
+        }),
+      );
+    const isCurrent = async () => status !== 'stale_source' || !generate.mock.calls.length;
+    const caller = new AbortController();
+    await expect(
+      extractTranscriptRecap({ ...options, tools, isCurrent, signal: caller.signal }),
+    ).resolves.toMatchObject({ status });
+    const [, { signal }] = generate.mock.calls[0] as never as [unknown, { signal: AbortSignal }];
+    expect(signal.aborted).toBe(true);
+    expect(caller.signal.aborted).toBe(false);
+  },
+);
+
+it.each([
+  ['before the read', [true, false, false], [false, true, false]],
+  ['after the read', [false, true, false], [false, false, true]],
+  ['before and after it', [true, false, true, false], [false, true, false, true]],
+])('marks only the request that it sends again: cut %s', async (_name, cuts, marks) => {
+  const { options, generate, tools, consent } = setup(async () => ({
+    items: [],
+    conflicts: [],
+    coverage: [],
+  }));
+  const reply = generate.getMockImplementation()!;
+  const sent: { repeated: boolean; request: LanguageModelRequest }[] = [];
+  options.provider = {
+    ...options.provider,
+    generate: async (request, execution) => {
+      sent.push({ repeated: execution?.repeated === true, request });
+      return cuts[sent.length - 1]
+        ? providerSuccess({ text: '{', toolCalls: [], finishReason: 'length_limit' as const })
+        : ((await reply(request)) as never);
+    },
+  };
+  expect(await extractTranscriptRecap({ ...options, tools })).toMatchObject({ status: 'result' });
+  expect(sent.map(({ repeated }) => repeated)).toEqual(marks);
+  sent.forEach(({ repeated, request }, index) => {
+    if (repeated) expect(request).toEqual(sent[index - 1]!.request);
+  });
+  expect(consent.authorize).toHaveBeenCalledTimes(sent.length);
+});

@@ -3,6 +3,7 @@ import type {
   LocalHealthEvidenceRecord,
   LocalHealthEvidenceRepository,
 } from '../../healthEvidence/localEvidenceRepository';
+import type { UnloadedSources } from '../../healthEvidence/unloadedSources';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
 
@@ -16,6 +17,7 @@ type PersonalSourceInput = {
   >;
   readonly repository: LocalHealthEvidenceRepository;
   readonly externalHealthKitIds: boolean;
+  readonly unloadedSources?: UnloadedSources;
 };
 
 /** `readSource` proves the exact cited row for new use. `openSaved` shows the
@@ -47,6 +49,7 @@ function createPersonalSourceReader(
         record: currentRecord,
       } as LocalHealthEvidenceRecord,
     ];
+    let present: ReadonlySet<string> | undefined;
     for (const sourceId of input.sourceIds) {
       const candidates = input.recordsById.get(sourceId) ?? [];
       const dependencies = candidates.filter(
@@ -63,6 +66,11 @@ function createPersonalSourceReader(
         if (isSelfReference) continue;
         if (candidates.length === 0 && input.externalHealthKitIds) continue;
         if (allowChanged) continue;
+        if (candidates.length === 0 && input.unloadedSources) {
+          present ??= await input.unloadedSources.readPresent();
+          if (signal.aborted) return { status: 'unavailable' };
+          if (present.has(sourceId)) continue;
+        }
         return { status: 'missing' };
       }
       if (dependencies.length !== 1) return { status: 'unavailable' };

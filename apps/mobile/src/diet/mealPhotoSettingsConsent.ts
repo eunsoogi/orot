@@ -1,0 +1,223 @@
+import { conversationTransmissionCopy } from '../agent/execution/conversationTransmissionDisclosure';
+import { settingsConsentCredential } from '../agent/execution/settingsConsentCredential';
+import {
+  disclosedInformation,
+  type DisclosureParagraph,
+  type SettingsDisclosureSummary,
+} from '../agent/execution/settingsDisclosureSummary';
+import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
+import { t } from '../i18n';
+import { apiKeyRecipientDisplayName } from '../providers/apiKey/apiKeyProviderRegistry';
+import { apiKeySelectionNotices } from '../providers/apiKey/ApiKeyVendorNotices';
+import {
+  capturePhotoModelCredentialFence,
+  usesPhotoCredentialEpoch,
+} from '../providers/photoCredentials';
+import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
+import { sameSelection } from '../providers/selection/savedSelectionRecord';
+import { optionRecipient } from '../providers/selection/selectedAiProviderResolution';
+import type {
+  ProviderSelection,
+  ProviderSelectionOption,
+} from '../providers/selection/types';
+import {
+  dietClassificationOption,
+  loadDietClassificationSelection,
+  resolveDietClassificationPhoto,
+} from './dietClassificationModel';
+import {
+  mealMenuAutoAnalysisStore,
+  retireWithdrawnMealMenuAutoAnalysis,
+} from './mealMenuAutoAnalysisSetting';
+import {
+  captureMealMenuModel,
+  mealMenuClassificationModelStore,
+  mealMenuClassificationOption,
+} from './mealMenuClassificationModel';
+import {
+  dayPhotoScope,
+  localMealMenuRecognitionConsent,
+  mealMenuRecognitionConsentScope,
+  type MealMenuRecognitionTarget,
+} from './mealMenuRecognitionConsent';
+import {
+  recognitionTarget,
+  type SupportedPhotoInput,
+} from './mealMenuRecognitionGate';
+
+/** What one model can receive meal photos for; each use keeps its own consent scope. */
+const uses = {
+  menu: {
+    scope: mealMenuRecognitionConsentScope,
+    text: 'modelSettings.consentMealMenuPhotos',
+    kind: 'meal-photos',
+    allows: mealMenuClassificationOption,
+  },
+  day: {
+    scope: dayPhotoScope,
+    text: 'modelSettings.consentDayPhotos',
+    kind: 'day-photos',
+    allows: dietClassificationOption,
+  },
+} as const;
+export type MealPhotoUse = keyof typeof uses;
+
+/** The meal photo part of the unified consent of one model, bound to its account. */
+export interface MealPhotoReview {
+  /** The unified consent of a model that only receives meal photos. */
+  readonly summary: SettingsDisclosureSummary;
+  /** One text for each use this model serves. */
+  readonly paragraphs: readonly DisclosureParagraph[];
+  /** Whether the menu text is part of it. */
+  readonly menu: boolean;
+  /** Whether a shown use has no consent yet, so that the consent must be shown. */
+  needed(): Promise<boolean>;
+  /** Records every shown use after the one explicit tap; false when one was not stored. */
+  grant(current: () => boolean): Promise<boolean>;
+}
+
+function reviewFor(
+  target: MealMenuRecognitionTarget,
+  modelName: string,
+  served: readonly MealPhotoUse[],
+): MealPhotoReview | null {
+  if (!served.length) return null;
+  const accountCurrent = capturePhotoModelCredentialFence();
+  const consentFor = (use: MealPhotoUse) =>
+    localMealMenuRecognitionConsent(uses[use].scope);
+  const paragraphs = served.map(use => ({
+    kind: uses[use].kind,
+    text: t(uses[use].text, {
+      recipient: apiKeyRecipientDisplayName(target.recipient),
+      model: modelName,
+    }),
+  }));
+  return {
+    paragraphs,
+    summary: {
+      providerId: target.providerId,
+      modelId: target.modelId,
+      recipient: target.recipient,
+      subtitle: t('medicalAppointments.inferenceDisclosure.title'),
+      ...disclosedInformation(paragraphs),
+      notice: conversationTransmissionCopy('conversation').notice,
+      vendorNotices: apiKeySelectionNotices(target.providerId),
+    },
+    menu: served.includes('menu'),
+    async needed() {
+      for (const use of served)
+        if (!(await consentFor(use).has(target))) return true;
+      return false;
+    },
+    async grant(current) {
+      const live = () => current() && accountCurrent();
+      // A key saved before keys had an identity gets one only from this decision.
+      if (live() && usesPhotoCredentialEpoch(target.providerId))
+        await settingsConsentCredential(target.providerId, true);
+      if (
+        served.includes('menu') &&
+        !(await retireWithdrawnMealMenuAutoAnalysis({
+          store: mealMenuAutoAnalysisStore,
+          consent: consentFor('menu'),
+        }))
+      )
+        return false;
+      for (const use of served)
+        if (!(await consentFor(use).grant(target, live))) return false;
+      return true;
+    },
+  };
+}
+
+/** The models in effect once `confirmed` is saved for its feature. */
+async function modelsAfter(
+  feature: 'conversation' | MealPhotoUse,
+  confirmed: ProviderSelection,
+): Promise<Record<MealPhotoUse, ProviderSelection | null>> {
+  const menu = async () =>
+    feature === 'menu'
+      ? confirmed
+      : ((await mealMenuClassificationModelStore.loadStrict()) ??
+        (feature === 'conversation'
+          ? confirmed
+          : await providerSelectionStore.loadStrict()));
+  const day = async () =>
+    feature === 'day' ? confirmed : await loadDietClassificationSelection();
+  // An unreadable choice is not named: nothing is sent for it without its own consent.
+  return {
+    menu: await menu().catch(() => null),
+    day: await day().catch(() => null),
+  };
+}
+
+/**
+ * The meal photo part of the consent for confirming `option` in the model settings.
+ * `null` when its photos stay on the device or it serves no meal photo use.
+ */
+export async function reviewMealPhotosForOption(
+  feature: 'conversation' | MealPhotoUse,
+  option: ProviderSelectionOption,
+): Promise<MealPhotoReview | null> {
+  if (option.privacyBoundary !== 'selected-context-remote') return null;
+  const selection = { providerId: option.provider.id, modelId: option.modelId };
+  const models = await modelsAfter(feature, selection);
+  let served = (['menu', 'day'] as const).filter(
+    use => sameSelection(models[use], selection) && uses[use].allows(option),
+  );
+  const recipient = optionRecipient(option);
+  // A platform route tells only at run time whether its model can see photos.
+  if (served.includes('menu')) {
+    const input = await resolveFeaturePhotoInput({
+      status: 'ready',
+      selection,
+      option,
+      provider: option.provider,
+      modelId: option.modelId,
+      recipient,
+      remoteProcessing: true,
+    });
+    if (input.status === 'unsupported')
+      served = served.filter(use => use !== 'menu');
+  }
+  return reviewFor(
+    { ...selection, recipient, destination: 'remote' },
+    option.displayName,
+    served,
+  );
+}
+
+async function resolveUse(
+  use: MealPhotoUse,
+): Promise<SupportedPhotoInput | null> {
+  const input =
+    use === 'menu'
+      ? await resolveFeaturePhotoInput(
+          await captureMealMenuModel().resolveSelected(),
+        )
+      : await resolveDietClassificationPhoto();
+  return input.status === 'supported' ? input : null;
+}
+
+/**
+ * The saved model of one use, when its photos leave the device and its consent does not
+ * exist: what `식단 사진 전송 동의하기` opens. `null` when there is nothing to offer.
+ */
+export async function offerMealPhotoConsent(
+  use: MealPhotoUse,
+): Promise<MealPhotoReview | null> {
+  const input = await resolveUse(use);
+  if (!input) return null;
+  const target = recognitionTarget(input);
+  const state = await localMealMenuRecognitionConsent(uses[use].scope).state(
+    target,
+  );
+  if (state === 'unreadable') throw new Error('Meal photo consent unreadable');
+  if (state === 'granted') return null;
+  const other = use === 'menu' ? 'day' : 'menu';
+  const otherInput = await resolveUse(other).catch(() => null);
+  const shared =
+    otherInput &&
+    sameSelection(otherInput, input) &&
+    otherInput.recipient === input.recipient;
+  return reviewFor(target, input.modelName, shared ? ['menu', 'day'] : [use]);
+}

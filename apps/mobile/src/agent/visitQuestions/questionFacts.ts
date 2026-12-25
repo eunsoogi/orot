@@ -3,8 +3,9 @@ import { periodQuestionQuantityFacts } from './periodQuestionFacts';
 import { rejectedQuantityTransformation } from './questionFactPrecision';
 
 import { dateFacts, KOREAN_PARTIAL_DATE } from './questionFactDates';
+import { namedInHealthPeriod } from './questionPeriodDates';
 import {
-  hasUnboundDatedQuestionFacts,
+  boundDatedQuestionFacts,
   type DatedEvidenceOwner,
 } from './questionDatedEvidence';
 
@@ -72,7 +73,7 @@ function structuredQuantityFacts(text: string): string[] {
   }
 }
 
-function numericFacts(text: string): Set<string> {
+export function numericFacts(text: string): Set<string> {
   // Dates and clock values are separate facts; their components cannot authorize measurements.
   const withoutDates = text
     .replace(
@@ -174,17 +175,16 @@ export function unsupportedDateOrValueKind(
     );
   }
 
-  const supportedDates = dateFacts(sourceText);
-  if (
-    hasUnboundDatedQuestionFacts(
-      text,
-      citedEvidence,
-      numericFacts,
-      appointmentDate,
-      owner,
-    )
-  )
-    return 'date';
+  const boundDates = boundDatedQuestionFacts(
+    text,
+    citedEvidence,
+    numericFacts,
+    appointmentDate,
+    owner,
+  );
+  if (!boundDates) return 'date';
+  const supportedDates = [...dateFacts(sourceText), ...boundDates];
+  const namedInPeriod = namedInHealthPeriod(citedEvidence);
   return dateFacts(text).some(
     date =>
       !supportedDates.some(
@@ -192,7 +192,7 @@ export function unsupportedDateOrValueKind(
           (date.year === undefined || date.year === supported.year) &&
           date.month === supported.month &&
           (date.day === undefined || date.day === supported.day),
-      ),
+      ) && !namedInPeriod(date),
   )
     ? 'date'
     : undefined;

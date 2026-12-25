@@ -1,5 +1,4 @@
 import {
-  dayFormatter,
   dateKey,
   dayStart,
 } from '../../healthEvidence/healthContext/calendarDate';
@@ -7,8 +6,9 @@ import type { VisitQuestionEvidenceItem } from './taskContract';
 import { dateMentions, datesMatch, type DateFact } from './questionFactDates';
 import { periodQuestionQuantityFacts } from './periodQuestionFacts';
 import { explicitlySharedDateAmount } from './questionSharedDateClaims';
+import { readPeriodBounds } from './questionPeriodDates';
 import { asQuestionObject } from './questionShape';
-
+import { latestObservedVisitDate } from './questionLatestDatedEvidence';
 type Numbers = (text: string) => ReadonlySet<string>;
 export type DatedEvidenceOwner = (
   item: VisitQuestionEvidenceItem,
@@ -104,17 +104,9 @@ function monthAverages(
   payload: Record<string, unknown>,
   numbers: Numbers,
 ): Atom[] {
-  const period = asQuestionObject(payload.period);
-  if (
-    typeof period?.fromInclusive !== 'string' ||
-    typeof period.toExclusive !== 'string' ||
-    typeof period.timeZone !== 'string'
-  )
-    return [];
-  const from = Date.parse(period.fromInclusive);
-  const to = Date.parse(period.toExclusive);
-  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return [];
-  const formatter = dayFormatter(period.timeZone);
+  const bounds = readPeriodBounds(payload.period);
+  if (!bounds) return [];
+  const { from, to, formatter } = bounds;
   const firstDay = dateKey(formatter, from);
   const [date] = dateMentions(firstDay);
   if (date?.year === undefined || date.day !== 1) return [];
@@ -154,7 +146,7 @@ function monthAverages(
 /** A health period is not itself one dated observation. Only its actual daily
  * cells may bind a value to a day. Week totals, metadata and samples from
  * another day cannot stand in for a daily value. */
-function periodAtoms(content: string, numbers: Numbers) {
+function periodAtoms(content: string, numbers: Numbers): Atom[] {
   try {
     const payload = asQuestionObject(
       JSON.parse(content.slice('health_context: '.length)),
@@ -174,11 +166,12 @@ function periodAtoms(content: string, numbers: Numbers) {
     };
     return [
       ...monthAverages(payload, numbers),
-      ...objectRows(payload.quantities).flatMap(series =>
-        objectRows(series.days).flatMap(day =>
+      ...objectRows(payload.quantities).flatMap(series => [
+        ...latestObservedVisitDate(payload.period, series, numbers),
+        ...objectRows(series.days).flatMap(day =>
           bind(day, { quantities: [{ unit: series.unit, days: [day] }] }),
         ),
-      ),
+      ]),
       ...objectRows(asQuestionObject(payload.sleep)?.days).flatMap(day =>
         bind(day, { sleep: { days: [day] } }),
       ),
@@ -223,25 +216,27 @@ function sourceAtoms(
   return numericClauses(item.content, numbers).atoms;
 }
 
-export function hasUnboundDatedQuestionFacts(
+export function boundDatedQuestionFacts(
   text: string,
   evidence: readonly VisitQuestionEvidenceItem[],
   numbers: Numbers,
   appointmentDate?: string,
   owner?: DatedEvidenceOwner,
-) {
+): readonly DateFact[] | undefined {
   const [appointment] = dateMentions(appointmentDate ?? '');
   const claimed = numericClauses(text, numbers, appointment, 'claim');
-  if (claimed.ambiguous) return true;
-  if (!claimed.atoms.length) return false;
+  if (claimed.ambiguous) return;
+  if (!claimed.atoms.length) return [];
   const available = evidence.flatMap(item => sourceAtoms(item, numbers, owner));
-  return claimed.atoms.some(
-    claim =>
-      !available.some(
-        source =>
-          claim.monthAverage === source.monthAverage &&
-          datesMatch(claim.date, source.date) &&
-          [...claim.numbers].every(fact => source.numbers.has(fact)),
-      ),
+  const matched = claimed.atoms.map(claim =>
+    available.find(
+      source =>
+        claim.monthAverage === source.monthAverage &&
+        datesMatch(claim.date, source.date) &&
+        [...claim.numbers].every(fact => source.numbers.has(fact)),
+    ),
   );
+  return matched.every(source => source !== undefined)
+    ? matched.map(source => source.date)
+    : undefined;
 }

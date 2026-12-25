@@ -24,6 +24,7 @@ export function continuousSessionOption(
   | 'captureWarmExecution'
   | 'prepareSavedHistoryRetry'
   | 'captureTemplateSelection'
+  | 'selectionUnchanged'
 > {
   if (!selectedAi) return {};
   let previous:
@@ -38,7 +39,10 @@ export function continuousSessionOption(
     report = false,
   ) => {
     previous = undefined;
-    templateSelection = null;
+    // Keep the prior templateSelection witness until the next lookup finishes
+    // so selectionUnchanged() still reports a saved-model change while a
+    // lookup is running or after it fails. captureTemplateSelection stays
+    // guarded by `previous = undefined`.
     const witness = captureSelectionWitness?.();
     const selected = await select(signal);
     const metadata = report ? apiOptionOwner(selected.option) : undefined;
@@ -120,16 +124,24 @@ export function continuousSessionOption(
       const current = () => previous === target && selected();
       return {
         current,
-        recheckOwner: async signal =>
+        sameChoice: selected,
+        recheckOwner: async (signal, afterWrite) =>
           current() &&
           !signal.aborted &&
           (await (
             await openStorage()
-          ).validateWarmLease(target.model, lease, signal, requestId)) &&
+          ).validateWarmLease(
+            target.model,
+            lease,
+            signal,
+            requestId,
+            afterWrite,
+          )) &&
           current() &&
           !signal.aborted,
       };
     },
+    selectionUnchanged: () => templateSelection?.() !== false,
     prepareWarmSend: (lease, signal) =>
       warmNativeChatGPTSelection(previous, lease, signal, openStorage),
     continuousSession: signal => loadSession(signal, selectedAi),

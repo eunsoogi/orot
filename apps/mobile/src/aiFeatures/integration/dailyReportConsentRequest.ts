@@ -13,7 +13,7 @@ export const dailyReportBaseScope = (calendar: boolean) => ({
 });
 
 /** A meal fact moves the request to the exact meal row of the same scope. */
-function dailyReportScope(inputs: {
+export function dailyReportScope(inputs: {
   includesSystemCalendar?: boolean;
   includesMeals?: boolean;
 }) {

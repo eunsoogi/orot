@@ -18,10 +18,16 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import type { RagConversationObserver } from '../../conversationObserver';
+import {
+  takeAcceptedAnswerKind,
+  type AcceptedAnswerKind,
+} from './appleTurnAcceptedAnswer';
 import type { AppleTurnScenario } from './appleTurnScenarios';
 
 export interface AppleTurnOutcome {
   readonly status: string;
+  /** The kind of the answer that the app finally accepted. */
+  readonly validatedAnswerKind?: AcceptedAnswerKind;
   readonly startedAt: number;
   /** First reviewed opening or first answer text the observer received. */
   readonly firstVisibleAt?: number;
@@ -180,6 +186,7 @@ export async function runAppleTurn(
       }
     },
   };
+  takeAcceptedAnswerKind();
   const startedAt = now();
   const result = await services.sendRagMessage(
     scenario.question,
@@ -206,5 +213,13 @@ export async function runAppleTurn(
     firstVisibleAt = finishedAt;
     firstVisibleKind = 'final';
   }
-  return { status, startedAt, firstVisibleAt, firstVisibleKind, finishedAt };
+  const kind = takeAcceptedAnswerKind();
+  return {
+    status,
+    ...(result.status === 'answer' && kind && { validatedAnswerKind: kind }),
+    startedAt,
+    firstVisibleAt,
+    firstVisibleKind,
+    finishedAt,
+  };
 }

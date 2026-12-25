@@ -19,7 +19,12 @@ export type ConversationPhotoFailure =
 
 export type ConversationPhotoReply =
   | { readonly status: 'text'; readonly text: string }
-  | { readonly status: 'failed'; readonly reason: ConversationPhotoFailure }
+  | {
+      readonly status: 'failed';
+      readonly reason: ConversationPhotoFailure;
+      /** The service replied with this error; absent when no reply arrived. */
+      readonly answered?: true;
+    }
   | { readonly status: 'cancelled' };
 
 export interface ConversationPhotoSendInput {

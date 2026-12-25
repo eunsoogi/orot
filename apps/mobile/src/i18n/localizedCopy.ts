@@ -23,6 +23,7 @@ import { nextVisitCopyKo } from './nextVisitCopyKo';
 import { encounterReviewCopyKo } from './encounterReviewCopyKo';
 import { nutritionReferenceKo } from './nutritionReferenceKo';
 import { aiToolCatalogKo } from './aiToolCatalogKo';
+import { deleteAllDataKo } from './deleteAllDataKo';
 import { dietPhotoKo } from './dietPhotoKo';
 import { dietKo } from './dietKo';
 import { dietOnDeviceKo } from './dietOnDeviceKo';
@@ -50,6 +51,7 @@ export const localizedCopyKo = {
   ...realtimeToolConsentKo,
   ...nutritionReferenceKo,
   ...aiToolCatalogKo,
+  ...deleteAllDataKo,
   ...dietNutritionKo,
   ...calendarDisplayKo,
   ...historyDisplayKo,

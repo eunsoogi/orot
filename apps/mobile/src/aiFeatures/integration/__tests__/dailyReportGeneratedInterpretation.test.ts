@@ -1,3 +1,4 @@
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarFixture,
@@ -61,8 +62,8 @@ test('generated synthesis uses the exact consented payload and retained sources,
       return {
         ok: true,
         value: {
-          text: JSON.stringify({
-            indexes: [guidanceIndex],
+          text: encodeDailyGraphResult({
+            indexes: [guidanceIndex, extraIndex],
             analysis: [
               {
                 kind: 'interpretation',
@@ -110,19 +111,11 @@ test('generated synthesis uses the exact consented payload and retained sources,
         { source: 'health_observation', recordId: 'synthetic' },
       ],
     });
-    const expectedExtra = {
-      text: 'AI가 바로 앞의 안내를 선택할 때 함께 참고한 기록이에요.',
-      section: 'model',
-      sourceReferences: [
-        { source: 'health_observation', recordId: 'synthetic-supporting' },
-      ],
-    };
-    expect(result.report.supportedContext.indexOf(advice[0]!) + 1).toBe(
-      result.report.supportedContext.findIndex(
-        item => item.text === expectedExtra.text,
-      ),
-    );
-    expect(result.report.supportedContext).toContainEqual(expectedExtra);
+    // A new report has no separate line that only lists further sources of the action.
+    expect(JSON.stringify(result.report)).not.toContain('함께 참고한 기록');
+    expect(
+      result.report.supportedContext.filter(item => item.section === 'model'),
+    ).toEqual([generated]);
     expect(result.report.observations[0]?.text).not.toBe(advice[0]?.text);
     expect(generated?.sourceReferences).toEqual([
       { source: 'health_observation', recordId: 'synthetic-supporting' },
@@ -134,7 +127,6 @@ test('generated synthesis uses the exact consented payload and retained sources,
     if (saved.status !== 'saved')
       throw new Error('Expected exact persisted report');
     expect(saved.report.supportedContext).toContainEqual(generated);
-    expect(saved.report.supportedContext).toContainEqual(expectedExtra);
     expect(
       conversationDailyReportText(saved).split(advice[0]!.text),
     ).toHaveLength(2);
@@ -165,7 +157,7 @@ test('a severe interval pressure keeps reviewed urgent guidance and never displa
     generate.mockResolvedValue({
       ok: true,
       value: {
-        text: JSON.stringify({
+        text: encodeDailyGraphResult({
           indexes: [0],
           analysis: [
             {

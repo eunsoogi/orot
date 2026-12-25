@@ -93,7 +93,7 @@ test.each([
       });
       expect(dispatched).toHaveBeenCalledTimes(1);
       expect(race.observations()).toEqual({
-        reads: 2,
+        reads: 3,
         saveAttempts: 2,
         writes: 1,
       });

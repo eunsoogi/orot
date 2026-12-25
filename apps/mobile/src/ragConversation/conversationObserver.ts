@@ -48,6 +48,9 @@ export type RagConversationObserver = Pick<
   ) => Promise<
     import('./conversationWorkflowContinuation').ConversationWorkflowContinuation['persisted']
   >;
+  /** Asked right before each request to the model, on every route. False: the
+   * chosen model changed, so the first request must not leave. */
+  readonly beforeModelRequest?: () => boolean;
   /** Status-only provider observation starts inside authorized, current model invocation. */
   readonly onProviderExecution?: (
     signal?: AbortSignal,
@@ -61,6 +64,9 @@ export type RagConversationObserver = Pick<
   readonly onWorkflowPauseController?: (requestPause: () => void) => void;
   /** Resolves to true when the app is back and an open, unsaved decision may go on. */
   readonly onDecisionKeptOpen?: () => Promise<boolean>;
+  /** Holds the request lease across an approved save's departure/lock wait and commit proof. */
+  readonly onApprovedSave?: () =>
+    import('./carryOutApprovedSave').ApprovedSaveLeaseHost | undefined;
   readonly onWorkflowPaused?: (
     reason?: ConversationCheckpointPauseReason,
   ) => Promise<boolean>;
@@ -87,6 +93,9 @@ export type RagConversationObserver = Pick<
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
+  /** Whether this send still has its model, account and conversation, also when it started while
+   * the app was away. Its memory is saved only while this is true. */
+  readonly onOrdinaryMemoryModel?: (sameOwner: () => boolean) => void;
   /** Whether `bindOrdinaryMemorySidecar` can bind now, without binding. */
   readonly ordinaryMemorySidecarReady?: () => boolean;
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */

@@ -70,9 +70,13 @@ export interface AppleNativeRequest {
     /** Short finished exchanges in that format, as [question, answer]. */
     readonly examples: readonly (readonly [string, string])[];
     readonly history: readonly string[];
-    /** The reply to ask for after an answer that stopped growing. */
-    readonly retrySchema: AppleNativeSchema;
   };
   /** Run beside the conversation in this kept session, without its history. */
   readonly keptAside?: string;
+  /** Set only when a transcript page is sent once more after a cut reply. It holds the
+   * lookup of that request, which is already answered: no native call waits for it. */
+  readonly pageRepeat?: Pick<
+    AppleNativeRequest,
+    'nativeToolCalls' | 'nativeToolResults'
+  >;
 }

@@ -145,7 +145,17 @@ export function keptConversation() {
       ...outcomes: (LanguageModelResponse | Error)[]
     ) {
       script(outcomes);
-      return bridge.generate(request, 'request', undefined, {
+      return bridge.generate(request, 'request', undefined, undefined, {
+        id: conversation,
+      });
+    },
+    /** The app sends a request once more after its reply was cut. */
+    repeat(
+      request: LanguageModelRequest,
+      ...outcomes: (LanguageModelResponse | Error)[]
+    ) {
+      script(outcomes);
+      return bridge.generate(request, 'repeat', undefined, 'repeat', {
         id: conversation,
       });
     },

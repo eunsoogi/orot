@@ -38,13 +38,16 @@ export function rememberingModel(input: {
   readonly statement?: string;
   readonly call?: SaveCall;
   readonly calls?: readonly SaveCall[];
-  /** Runs each time the model is asked, before it answers. */
-  readonly onAsk?: () => void;
+  /** Runs each time the model is asked, before it answers, with whether this
+   * request lets the model choose an ordinary memory. */
+  readonly onAsk?: (choosesMemory: boolean) => void | Promise<void>;
   /** Runs when the model makes its call with this ordinal. */
   readonly onCall?: (ordinal: number) => void;
   /** Local data beyond the saves, such as a repository that reads them back. */
   readonly data?: Partial<AiFeatureLocalData>;
   readonly consent?: false;
+  /** This model cannot call tools; its answer itself marks the statement. */
+  readonly marksInAnswer?: true;
   /** Answers the permission question before each request to the model. */
   readonly authorize?: () => Promise<'authorized'>;
   readonly database: SqlDatabase;
@@ -61,8 +64,11 @@ export function rememberingModel(input: {
   const offered: string[][] = [];
   const generate = jest.fn(async (sent: LanguageModelRequest) => {
     steps.push('model');
-    input.onAsk?.();
     const names = (sent.tools ?? []).map(tool => tool.name);
+    await input.onAsk?.(
+      names.includes(ids.ordinaryMemory) ||
+        JSON.stringify(sent).includes('rememberCurrentStatement'),
+    );
     offered.push(names.filter(name => saves.has(name)).sort());
     const call = planned[made];
     if (call && names.includes(call.name)) {
@@ -77,7 +83,11 @@ export function rememberingModel(input: {
     return providerSuccess({
       text: JSON.stringify({
         type: 'result',
-        value: { answerKind: 'conversation', answer: modelReply },
+        value: {
+          answerKind: 'conversation',
+          answer: modelReply,
+          ...(input.marksInAnswer && { rememberCurrentStatement: true }),
+        },
         citations: [],
       }),
       finishReason: 'complete' as const,
@@ -92,7 +102,7 @@ export function rememberingModel(input: {
     capabilities: {
       ...apple.provider.capabilities,
       streaming: false,
-      toolCalling: true,
+      toolCalling: !input.marksInAnswer,
     },
   };
   const model = { providerId, modelId: apple.modelId };
@@ -133,7 +143,14 @@ export function rememberingModel(input: {
     recoverConversationHistoryResult: (
       save: Parameters<typeof recoverConversationHealthHistoryResult>[1],
       signal: AbortSignal,
-    ) => recoverConversationHealthHistoryResult(database, save, signal),
+      stoppedAfterWrite?: boolean,
+    ) =>
+      recoverConversationHealthHistoryResult(
+        database,
+        save,
+        signal,
+        stoppedAfterWrite,
+      ),
     confirmAuthoredMemoryTerminal: (
       save: Parameters<typeof confirmAuthoredMemoryTerminal>[1],
       signal: AbortSignal,
@@ -162,6 +179,7 @@ export function rememberingModel(input: {
   };
   return {
     sendRagMessage,
+    generate,
     steps,
     offered,
     search,

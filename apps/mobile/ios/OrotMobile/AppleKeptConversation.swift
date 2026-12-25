@@ -84,40 +84,6 @@ import Foundation
             return value
         }
 
-        /// The SDK can keep generating blank JSON after a good start. End such an answer
-        /// early and ask once more, for `retry`: the same reply without its optional layout.
-        private func answer(
-            _ history: [String], _ turn: String, schema: GenerationSchema, retry: GenerationSchema, options: GenerationOptions,
-            snapshot: ((String) -> Bool)?,
-        ) async throws -> String {
-            let silence = AppleStreamSilence()
-            func attempt(_ schema: GenerationSchema, watched: Bool) async throws -> String {
-                try await generate(history) {
-                    try await silence.run(watched: watched) {
-                        try await AppleNativeToolSession.generate(
-                            self.session, turn, schema: schema, inPrompt: false, options: options,
-                            snapshot: snapshot.map { snapshot in { silence.received($0); return snapshot($0) } },
-                        )
-                    }
-                }
-            }
-            do {
-                return try await attempt(schema, watched: snapshot != nil)
-            } catch is AppleStreamSilence.Expired {
-                try await waitUntilIdle()
-                return try await attempt(retry, watched: false)
-            }
-        }
-
-        /// The SDK can report a stopped answer before its session accepts the next request.
-        private func waitUntilIdle(_ limit: Duration = .seconds(3)) async throws {
-            let end = ContinuousClock.now + limit
-            while session.isResponding {
-                guard ContinuousClock.now < end else { throw Self.unavailable() }
-                try await Task.sleep(for: .milliseconds(20))
-            }
-        }
-
         /// Continue this conversation's session, or build it when the id is new.
         static func respond(
             _ request: [String: Any], _ kept: [String: Any], schema: GenerationSchema, generation: AppleNativeToolGeneration,
@@ -125,9 +91,8 @@ import Foundation
         ) async throws -> [String: Any] {
             guard let id = kept["session"] as? String, let format = kept["base"] as? String,
                   let examples = kept["examples"] as? [[String]], let history = kept["history"] as? [String],
-                  let turn = request["prompt"] as? String, let retry = kept["retrySchema"] as? [String: Any]
+                  let turn = request["prompt"] as? String
             else { throw AppleNativeToolGeneration.failure("Kept session request was invalid.") }
-            let retrySchema = try GenerationSchema(root: AppleFoundationModelsCodec.schema(retry), dependencies: [])
             let use = try await slot.use(id)
             var keep = false
             defer { slot.finish(use, keep: keep) }
@@ -144,13 +109,18 @@ import Foundation
             var options = AppleFoundationModelsCodec.nativeToolOptions(request)
             options.toolCallingMode = nil
             do {
-                let text = try await held.answer(
-                    history, turn, schema: schema, retry: retrySchema, options: options, snapshot: snapshot,
-                )
+                // No timer ends an answer. The request's own output limit does, and its
+                // token count tells the app that this happened.
+                let (text, tokens) = try await held.generate(history) {
+                    try await AppleNativeToolSession.generate(
+                        held.session, turn, schema: schema, inPrompt: false, options: options, snapshot: snapshot,
+                    )
+                }
                 // Saved history replaces this turn's evidence and raw reply on the next turn.
                 held.hold(history)
                 keep = true
-                return try AppleFoundationModelsCodec.normalize(text, ["mode": "structured"], requestId: generation.requestId)
+                let reply = try AppleFoundationModelsCodec.normalize(text, ["mode": "structured"], requestId: generation.requestId)
+                return AppleFoundationModelsCodec.counted(reply, from: 0, to: tokens)
             } catch let stopped as CancellationError {
                 // The app may ask this session for the lookup that the stopped answer needs.
                 // The next request replaces the transcript, and a new turn has a new id.
@@ -171,8 +141,9 @@ import Foundation
             let options = GenerationOptions(temperature: request["temperature"] as? Double,
                                             maximumResponseTokens: request["maxOutputTokens"] as? Int)
             let text = try await held.generate([]) {
-                try await held.session.respond(to: prompt, schema: schema, includeSchemaInPrompt: false, options: options)
-                    .content.jsonString
+                try await AppleFoundationModelsCodec.completeText(
+                    held.session.respond(to: prompt, schema: schema, includeSchemaInPrompt: false, options: options).content,
+                )
             }
             return try AppleFoundationModelsCodec.normalize(text, ["mode": "structured"], requestId: requestId)
         }

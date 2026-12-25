@@ -94,6 +94,13 @@ struct ICloudBackupLedger: Codable, Equatable {
         digests = digests.filter { live.contains($0.key) }
     }
 
+    /// After every record was deleted: the digests are listed by deleted file names. The
+    /// account baseline stays, so automatic backups go on without a new choice.
+    mutating func forgetFiles() {
+        digests = [:]
+        lastFingerprint = nil
+    }
+
     /// Changes whenever the database file or any backed-up file changes.
     static func fingerprint(database: BackupFileEntry, files: [BackupFileEntry]) -> String {
         var hash = SHA256()

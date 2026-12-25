@@ -1,3 +1,4 @@
+import { questionShapeCorrection } from './questionShapeCorrection';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
 import type { DatedEvidenceOwner } from './questionDatedEvidence';
 import {
@@ -119,6 +120,8 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
     taskVersion: '1',
     // Full current evidence already appears in createMessages; avoid replaying it in tool results.
     nativeToolResultMode: 'evidence_references' as const,
+    correctUntilUnchanged: true as const,
+    nativeEvidenceProgress: 'until_unchanged' as const,
     allowRankedLocalEvidence: true,
     allowIncompleteEvidenceResearch: true,
     // Only this task opts in; its validator still binds every cited fact to the current batch.
@@ -197,7 +200,8 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
     correctionInstructionForInvalidResult(reason: string): string | undefined {
       if (reason === QUESTION_DECISION_RELEVANCE_REASON)
         return 'Rewrite only supported, useful clinician decisions about management, symptom impact, evaluation choices or follow-up. Do not turn ordinary variation or missing comparability into a demand to verify the record. Preserve explicitly documented measurement errors or actual conflicts and the user’s explicit reliability question. Omit unrelated generic testing questions. Never invent a concern or pad a count; if no useful topic remains, return needs_clarification with one focused visit-goal question. Preserve all clinical, citation, consent and uncertainty constraints.';
-      // All corrections share one retry and the original budget, consent and freshness checks.
+      // A correction runs again only for a new reason and a changed answer. All
+      // of them share the original consent and freshness checks.
       // Keep each measurement and unit from the same cited item; validation never converts units.
       // Unsafe copy remains terminal.
       if (reason === UNKNOWN_QUESTION_EVIDENCE_REASON)
@@ -220,7 +224,7 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
           'Keep each questionText a concise Korean interrogative, preserve uncertainty and all citation and safety constraints, and return only the requested JSON.',
         ].join('\n');
       if (reason !== 'A visit question must end with a question mark.')
-        return undefined;
+        return questionShapeCorrection(reason);
       return [
         'The previous response failed local question-field validation.',
         'Rewrite the entire structured response using the same evidence and task constraints.',

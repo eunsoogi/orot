@@ -98,13 +98,13 @@ test('retains the edited draft when appearance changes remount native text input
   await fireEvent.press(screen.getByTestId('next-visit-generate'));
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
-    '외형을 바꿔도 남는 질문',
+    '외형을 바꿔도 남는 질문?',
   );
   await view.rerender(
     <Route props={{ ...props, theme: createNextVisitQuestionsTheme(false) }} />,
   );
   expect(screen.getByTestId('next-visit-question-text-0').props.value).toBe(
-    '외형을 바꿔도 남는 질문',
+    '외형을 바꿔도 남는 질문?',
   );
   expect(screen.getByTestId('next-visit-review-save')).not.toBeDisabled();
   expect(

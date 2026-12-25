@@ -4,8 +4,8 @@ import {
   freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
-  withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
+import { withRoutedPossibilityReportTask } from './routedPossibilityReportTask';
 import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { bindCurrentConversationTask } from './currentConversationTask';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
@@ -19,6 +19,7 @@ import type {
 } from './conversationWorkflowContinuation';
 import { providerDiagnostic } from '../providers/diagnostics';
 import { conversationWorkflowOutcome } from './conversationWorkflowOutcome';
+import { conversationReplyRules } from './conversationReplyLimit';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -80,6 +81,8 @@ export interface RagConversationRunOptions {
    * conversation context workflow). Serializers must not trim it again, so
    * the model receives what the omission notice describes. */
   readonly priorDialogueBudgeted?: boolean;
+  /** The window the selected model declares. It alone sets how long an answer may be. */
+  readonly contextWindowTokens?: number;
   readonly loadCurrentEvidence: (
     question: string,
     signal: AbortSignal,
@@ -134,7 +137,7 @@ export async function runRagConversationTurn(
     providerDiagnostic('rag', 'data', 'completed');
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
-    const { context, watchLookupAnswer, scope } = liveTurnContext(options);
+    const { context, lookupAnswer, scope } = liveTurnContext(options);
     const possibilityAttempt =
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
@@ -167,11 +170,11 @@ export async function runRagConversationTurn(
         ? options.documentRangeRecovery
         : undefined;
     const reportTask = analysisBudget
-      ? withRoutedPossibilityAnalysisTask(
+      ? withRoutedPossibilityReportTask(
           conversationTask,
           { context },
           analysisBudget,
-          freshRoutedPossibilityVersion(stagedVersion, options),
+          freshRoutedPossibilityVersion(stagedVersion, options, true),
           stagedVersion
             ? options.proveCanonicalHealthPromptEvidence
             : undefined,
@@ -184,7 +187,8 @@ export async function runRagConversationTurn(
       {
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportRemote, scope),
-        watchLookupAnswer,
+        lookupAnswer,
+        ...conversationReplyRules(context, options.contextWindowTokens),
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(

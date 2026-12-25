@@ -1,0 +1,25 @@
+import type { RecoveredPeriodObserver } from './coldObservationPolicy';
+import { stableJson } from './evidenceUtils';
+import { healthMaterialMeaning } from '../../healthEvidence/healthContext/materialMeaning';
+
+const prefix = 'health_context: ';
+
+/** A request that holds health material from an earlier app version starts again.
+ * Otherwise a later read of the same run would add a second form of it. */
+export const requireCurrentHealthMaterial: RecoveredPeriodObserver = (
+  { content },
+  { scope, report },
+) => {
+  if (!content.startsWith(prefix)) return;
+  const saved = JSON.parse(content.slice(prefix.length)) as Record<
+    string,
+    unknown
+  >;
+  // A link to a saved period names only its dates and has no material.
+  if (!Object.hasOwn(saved, 'calendarDays')) return;
+  const meaning = healthMaterialMeaning(scope.topic, report);
+  if (
+    stableJson(saved.statisticSemantics ?? null) !== stableJson(meaning ?? null)
+  )
+    throw new Error('The saved health material has an earlier form.');
+};

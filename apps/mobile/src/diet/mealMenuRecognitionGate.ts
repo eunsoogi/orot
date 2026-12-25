@@ -2,7 +2,7 @@ import type { ConversationPhotoInput } from '../aiFeatures/integration/conversat
 import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import {
-  resolveMealMenuAutoAnalysis,
+  isMealMenuAutoAnalysisOn,
   type MealMenuAutoAnalysisStore,
 } from './mealMenuAutoAnalysisSetting';
 import type {
@@ -22,8 +22,10 @@ export type SupportedPhotoInput = Extract<
  * 3. the chosen model cannot receive photos -> `unsupported` (`unavailable` when the
  *    saved choice, its OS route or its app photo integration is not usable now);
  * 4. no internet connection -> `offline`;
- * 5. no consent for this account and model -> `consent_required`.
- * Only `ready` may send. No other AI is picked or switched on automatically.
+ * 5. photos would leave the device and no consent for this account and model exists ->
+ *    `consent_required` (`unavailable` when the consent could not be read).
+ * Only `ready` may send. No other AI is picked or switched on automatically, and no
+ * consent is asked here: it is given in the model settings.
  */
 export type MealMenuRecognitionGate =
   | { readonly status: 'disabled' }
@@ -47,6 +49,7 @@ export function recognitionTarget(
     providerId: input.providerId,
     modelId: input.modelId,
     recipient: input.recipient,
+    destination: input.destination,
   };
 }
 
@@ -63,7 +66,10 @@ export async function checkMealMenuRecognition(input: {
 }): Promise<MealMenuRecognitionGate> {
   if (
     input.trigger === 'registration' &&
-    (await input.setting.read()).state === 'off'
+    !(await isMealMenuAutoAnalysisOn({
+      store: input.setting,
+      consent: input.consent,
+    }))
   )
     return { status: 'disabled' };
   let selected: SelectedAiResolution;
@@ -81,18 +87,10 @@ export async function checkMealMenuRecognition(input: {
     (await input.isOffline?.().catch(() => false))
   )
     return { status: 'offline' };
-  const target = recognitionTarget(photoInput);
-  if (input.trigger === 'manual')
-    return (await input.consent.has(target))
-      ? { status: 'ready', input: photoInput }
-      : { status: 'consent_required', input: photoInput };
-  const automatic = await resolveMealMenuAutoAnalysis({
-    store: input.setting,
-    consent: input.consent,
-    target,
-  });
-  if (automatic === 'off') return { status: 'disabled' };
-  return automatic === 'on'
-    ? { status: 'ready', input: photoInput }
-    : { status: 'consent_required', input: photoInput };
+  const consent = await input.consent.state(recognitionTarget(photoInput));
+  if (consent === 'unreadable') return { status: 'unavailable' };
+  return {
+    status: consent === 'granted' ? 'ready' : 'consent_required',
+    input: photoInput,
+  };
 }

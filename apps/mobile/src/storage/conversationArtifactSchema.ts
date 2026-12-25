@@ -21,6 +21,7 @@ import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/g
 import { healthPeriodDeletionGuards } from './healthPeriodDependencies';
 import { ensureConversationPeriodCutoff } from './conversationPeriodCutoff';
 import { setupConversationPeriodGuards } from './conversationPeriodGuards';
+import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
   indexedMarkerPeriodTables,
   markerPeriodContributorMatches,
@@ -225,11 +226,15 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     );
   }
   await setupConversationPeriodGuards(tx);
+  await setupPeriodRecordMarks(tx, 'generated_conversation');
+  await setupPeriodRecordMarks(tx, 'voice_delivery');
   await setupMarkedConversationParents(tx);
   await setupVisitQuestionGeneratedSourceGuards(tx);
   await setupConversationToolGuards(tx);
   await setupResearchArtifactGuards(tx);
   await setupResearchInputGuards(tx);
+  // A database of an earlier build has research, but not these triggers.
+  await setupPeriodRecordMarks(tx, 'generated_research');
   await setupConversationPreviewSchema(tx);
   await setupReportDocumentNotices(tx);
   // Derived prompt checkpoints depend on the owner, request, and withdrawal tables above.

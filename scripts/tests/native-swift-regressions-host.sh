@@ -29,24 +29,24 @@ mkdir -p "$orot_host_root/Sources/NativeSwiftRegressions" "$orot_host_root/Tests
 
 # The temporary package compiles shipping sources and original assertions without
 # changing the iOS inventory or leaving host build products in the checkout.
-for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPeriodDiagnostics AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace AppleKeptSessionSlot AppleStreamSilence ProcessDiagnosticWitness LiveContinuationAudioAttribution \
+for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPeriodDiagnostics AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace AppleKeptSessionSlot ProcessDiagnosticWitness LiveContinuationAudioAttribution \
   BackupEnvelopeFormat BackupEnvelope BackupKeyRing BackupKeychainStorage ICloudBackupFailure ICloudBackupRecords ICloudBackupOperationResults ICloudBackupStore ICloudBackupAvailability \
   ICloudBackupFileSets ICloudBackupManifest ICloudBackupLedger ICloudBackupRetention ICloudBackupRemote ICloudBackupStaging \
-  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
+  ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer LocalDataFiles; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeContextBudgetTests AppleKeptSessionSlotTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests \
+for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNativeToolLifecycleTests AppleNativeToolResultHandoffTests AppleNativeDailyStreamTests AppleNativeContextBudgetTests AppleKeptSessionSlotTests ProcessDiagnosticWitnessTests LiveContinuationAudioAttributionTests MealPhotoLockWaitTests \
   BackupEnvelopeTests BackupKeyRingTests ICloudBackupRecordsTests ICloudBackupOperationResultsTests \
   ICloudBackupTestSupport ICloudBackupEngineTests ICloudBackupRetentionTests ICloudBackupRestoreTests ICloudBackupRestoreRollbackTests \
-  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests; do
+  ICloudBackupRestoreVersionTests ICloudBackupZoneTests ICloudBackupRestoreCancelTests LocalDataFilesTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
 for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirectory StagedProtectedFiles MealPhotoStampStore MealPhotoStamper \
-  MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
+  MealPhotoImporter MealPhotoLockWait MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoMemorySupport MealPhotoImportMemoryTests MealPhotoExportMemoryTests MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoLockableFiles MealPhotoMemorySupport MealPhotoImportMemoryTests MealPhotoExportMemoryTests MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -75,14 +75,6 @@ xcrun swiftc -parse-as-library "$memory_sources/SavedMemoryShareAccess.swift" \
   "$repository_root/scripts/tests/SavedMemoryShareAccessHostRegression.swift" \
   -o "$orot_host_root/memory-access"
 "$orot_host_root/memory-access"
-
-# Recording export copies with the shared protected-file guard: on a host that cannot
-# create or read protected files those cases are skipped with a reason; the rest still run.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
-
-# Recording backup eligibility: a recording excluded moments earlier reads as included,
-# in this process and in a second one, once the recording store returns. Same skip guard.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
 
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")
@@ -130,9 +122,6 @@ xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
   "$repository_root/scripts/tests/MaterialSwipeArtworkHostRegression.m" \
   -o "$orot_host_root/material-swipe-artwork"
 "$orot_host_root/material-swipe-artwork"
-
-# Shipping navigation action tone, page-icon shape and disabled appearance through Mac Catalyst.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/navigation-action-appearance-host.sh"
 
 # Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
@@ -184,10 +173,10 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 live_call_sources=()
 for source in LiveCanonicalContextV3Transport LiveCommonSaveCatalog LiveCommonToolCatalog LiveCommonV3SourcePins LiveContinuationAudioAttribution \
   LiveConversationToolsSettingsWitness LiveInterruptedAnswers LiveInterruptedRounds LiveNativeToolRegistry LiveObservedCaptionBuffer LiveSocketSessionDelegate LiveStockHealthAttestation \
-  RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallStop \
+  RealtimeVoiceAudio RealtimeVoiceBatchTransport RealtimeVoiceCall RealtimeVoiceCallEvents RealtimeVoiceCallLifecycle RealtimeVoiceCallMute RealtimeVoiceCallStop \
   RealtimeVoiceCallTools RealtimeVoiceCanonicalHealthAdmission RealtimeVoiceCanonicalHealthMailbox RealtimeVoiceConnectingCue \
   RealtimeVoiceNativeResultBatch RealtimeVoiceResultDispatchAuthority RealtimeVoiceSocket RealtimeVoiceToolLease VoiceSystemCallLifecycle \
-  AudioSessionOwnership; do
+  VoiceSystemCallMute AudioSessionOwnership; do
   live_call_sources+=("$live_native_sources/$source.swift")
 done
 for calls in ParallelCalls Interrupt; do
@@ -195,7 +184,7 @@ for calls in ParallelCalls Interrupt; do
     -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
     -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
     "${live_call_sources[@]}" "$orot_host_root"/LiveVoice{SocketFrame,Bridge}Host.swift \
-    "$repository_root"/scripts/tests/LiveVoice{CallHostFixture,"$calls"*}.swift -o "$orot_host_root/live-voice-calls"
+    "$repository_root"/scripts/tests/LiveVoice{CallHost,"$calls"}*.swift -o "$orot_host_root/live-voice-calls"
   "$orot_host_root/live-voice-calls"
 done
 
@@ -234,13 +223,16 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/conversation-file-picker"
 
 # Shipping Claude and Gemini native stream transport against a loopback server with
-# synthetic bytes: a reply guarded by the lookup-answer watchdog is not cut by the
-# transport idle or total limit, and its transport timeout is reported as a stall.
+# synthetic bytes: silence and a long total time never end a reply, and a lost
+# connection still does.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/HttpEventStream.swift" \
   "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \
   -o "$orot_host_root/http-event-stream"
 "$orot_host_root/http-event-stream"
+
+# The checks that have a script of their own. Add a new *-host.sh there.
+TMPDIR="$orot_host_root" "$repository_root/scripts/tests/standalone-host-checks.sh"
 
 # FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \

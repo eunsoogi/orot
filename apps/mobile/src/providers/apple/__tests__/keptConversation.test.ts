@@ -1,3 +1,4 @@
+import type { LanguageModelResponse } from '@orot/model-runtime';
 import {
   afterFirstTurn,
   conversationRequest,
@@ -176,7 +177,7 @@ test('evidence that overflows the session is read in a smaller one', async () =>
   };
   kept.script(reply(''));
   await kept.bridge
-    .generate(small, 'small', undefined, aside)
+    .generate(small, 'small', undefined, undefined, aside)
     .catch(() => undefined);
   // The changed instructions rebuild the session, now with the small task.
   const change = { instructions: 'Changed synthetic instructions.' };
@@ -245,6 +246,73 @@ test('a request outside a live conversation is sent unchanged', async () => {
   const kept = await afterFirstTurn();
   const request = conversationRequest([first], second.question);
   await kept.bridge.generate(request, 'replay');
-  expect(kept.plain).toHaveBeenCalledWith(request, 'replay', undefined);
+  expect(kept.plain).toHaveBeenCalledWith(
+    request,
+    'replay',
+    undefined,
+    undefined,
+  );
   expect(kept.wires).toHaveLength(1);
+});
+
+describe('a reply that reached its output limit', () => {
+  const limited = { maxOutputTokens: 8 };
+  const cut = (response: LanguageModelResponse) => ({
+    ...response,
+    outputTokenCount: 8,
+  });
+
+  test('is asked again in the same session, which kept nothing of it', async () => {
+    const kept = await afterFirstTurn();
+    const request = conversationRequest([first], second.question, limited);
+    await kept.send(request, cut(reply('cut answer')));
+    await kept.repeat(request, reply(second.answer));
+    await kept.send(
+      conversationRequest([first, second], 'third question'),
+      reply('third answer'),
+    );
+    expect(new Set(kept.sessions())).toEqual(new Set(['session-1']));
+    // The same request: every reply field, tool and saved exchange stays.
+    expect(kept.wires[2]).toEqual(kept.wires[1]);
+    expect(kept.read(2)).not.toContain('cut answer');
+  });
+
+  test('is never read as a lookup', async () => {
+    const kept = await afterFirstTurn();
+    const request = conversationRequest([first], second.question, limited);
+    const response = cut(lookup);
+    await expect(kept.send(request, response)).resolves.toBe(response);
+    await expect(kept.stream(request, [], response)).resolves.toEqual([
+      { type: 'completed', response },
+    ]);
+  });
+
+  test('is followed by a new session in the next turn', async () => {
+    const kept = await afterFirstTurn();
+    await kept.send(
+      conversationRequest([first], second.question, limited),
+      cut(reply('cut answer')),
+    );
+    await kept.send(
+      conversationRequest([first], 'third question'),
+      reply('third answer'),
+    );
+    expect(kept.sessions()).toEqual(['session-1', 'session-1', 'session-2']);
+  });
+});
+
+test('a separate session never waits for the call of a kept lookup', async () => {
+  const kept = await afterFirstTurn();
+  const { toolCalls } = await kept.send(
+    conversationRequest([first], second.question),
+    lookup,
+  );
+  const request = withEvidence([first], second.question, toolCalls[0]!.id);
+  await kept.bridge.generate(request, 'separate');
+  expect(kept.plain).toHaveBeenCalledWith(
+    request,
+    'separate',
+    undefined,
+    'repeat',
+  );
 });

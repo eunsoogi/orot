@@ -11,6 +11,7 @@ import {
 } from './SettingsAccountsRoute';
 import { SettingsChatGPTAccountRoute } from './SettingsChatGPTAccountRoute';
 import { SettingsAiToolsRoute } from './SettingsAiToolsRoute';
+import { SettingsDeleteDataRoute } from './SettingsDeleteDataRoute';
 import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
 import { SettingsDietRoute } from './SettingsDietRoute';
 import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
@@ -85,7 +86,7 @@ export function SettingsDetailsRoute({
     case 'settings-diet':
       return (
         <SettingsDietRoute
-          onOpenMenuAnalysis={() => actions.push('diet-menu-analysis')}
+          onOpenModelSettings={() => actions.push('settings-provider')}
           onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
         />
       );
@@ -93,6 +94,8 @@ export function SettingsDetailsRoute({
       return <SettingsDataSourcesRoute />;
     case 'settings-ai-tools':
       return <SettingsAiToolsRoute />;
+    case 'settings-delete-data':
+      return <SettingsDeleteDataRoute />;
     case 'settings-display-mode':
       return <SettingsDisplayModeRoute />;
     case 'settings-notifications':

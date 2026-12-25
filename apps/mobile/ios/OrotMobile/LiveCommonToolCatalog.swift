@@ -17,13 +17,15 @@ struct LiveCommonToolCatalog: Equatable {
     static let v4 = Self(policy: "common-tools-v4", revision: "canonical-conversation-reads-v4")
 
     static let v5 = Self(policy: "common-tools-v5", revision: "canonical-conversation-search-v5")
+    /// The newer agreement names more kinds of records; the tools are the same.
+    static let v6 = Self(policy: "common-tools-v6", revision: v5.revision)
     private static let searchNames = ["public-web-search", "europe-pmc-publication-search"]
 
     /// JS checks each service grant. Native independently compares the mandatory base
-    /// and the exact app-owned descriptors of the offered v5 subset in catalog order.
+    /// and the exact app-owned descriptors of the offered search subset in catalog order.
     static func named(_ policy: String, requested: [String: Any] = [:]) -> Self? {
-        guard policy == v5.policy else { return [v3, v4].first { $0.policy == policy } }
-        var selected = v5
+        guard var selected = [v3, v4, v5, v6].first(where: { $0.policy == policy }) else { return nil }
+        guard [v5, v6].contains(selected) else { return selected }
         let tools = requested["tools"] as? [[String: Any]] ?? []
         selected.searches = Set(tools.compactMap { $0["name"] as? String }).intersection(searchNames)
         return selected

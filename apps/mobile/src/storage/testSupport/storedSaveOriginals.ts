@@ -106,8 +106,12 @@ const identity: Record<GeneratedSaveToolId, string> = {
 };
 
 /** One stored original of the kind a save tool names, in a real test
- * database, with the displayed conversation that shows it. */
-export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
+ * database, with the displayed conversation that shows it. An error of
+ * `afterCommit` reaches a writer whose commit is already known. */
+export async function storedSaveOriginal(
+  tool: GeneratedSaveToolId,
+  afterCommit?: () => void,
+) {
   mockDevice.calendar = calendarFixture();
   mockDevice.keychain.clear();
   const visit =
@@ -123,7 +127,10 @@ export async function storedSaveOriginal(tool: GeneratedSaveToolId) {
   const database = guardedNativeDatabase(
     settled,
     undefined,
-    settled.transactionWithSettlement,
+    async (operation, observe) => {
+      await settled.transactionWithSettlement!(operation, observe);
+      afterCommit?.();
+    },
   );
   // The app's startup installs this before any call.
   await database.transaction(setupHeardCallAnswers);

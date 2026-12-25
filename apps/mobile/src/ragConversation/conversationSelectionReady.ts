@@ -4,6 +4,7 @@ import type {
   ConversationSender,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
+import { messageNotSent } from './unsentComposer';
 import type { ConversationInitialPageAdmission } from './conversationHistoryPage';
 import type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 
@@ -30,6 +31,8 @@ export type ContinuousConversationStore = {
   ): Promise<void>;
   select(id: number): void;
   cancel(id: number): void;
+  /** Says that a typed question came back because its request did not leave. */
+  returnUnsent?(id: number): boolean;
   remove(
     ...args: Parameters<
       ReturnType<
@@ -80,6 +83,35 @@ export function activeRestoringConversation(
   return undefined;
 }
 
+/** Moving on to another conversation stops what the previous one was doing. A
+ * Send that was still being checked there must not take the selection down with
+ * it; the person is told that it was not sent. */
+export function conversationHandover(
+  store: Pick<
+    ContinuousConversationStore,
+    'getSnapshot' | 'cancel' | 'returnUnsent'
+  >,
+  update: (id: number, change: Partial<ConversationSession>) => void,
+) {
+  let leaving = false;
+  return {
+    leaving: () => leaving,
+    leave(id: number, origin?: 'send' | 'report') {
+      const session = store.getSnapshot().sessions.find(item => item.id === id);
+      leaving = true;
+      try {
+        store.cancel(id);
+      } finally {
+        leaving = false;
+      }
+      if (session?.busy) store.returnUnsent?.(id);
+      // A report starts again in the conversation that it asked for.
+      if (session?.preparingSend && origin !== 'report')
+        update(id, messageNotSent());
+    },
+  };
+}
+
 /** Join the current selection without dispatching into a stale or quarantined session. */
 export function conversationSelectionReady(input: {
   enabled: boolean;
@@ -87,6 +119,8 @@ export function conversationSelectionReady(input: {
   synchronize(): Promise<void>;
   controller(): AbortController | undefined;
   disposed(): boolean;
+  /** The selection itself is moving on to another conversation. */
+  leaving(): boolean;
   cancel(): void;
 }) {
   return async (id: number, signal?: AbortSignal) => {
@@ -95,7 +129,7 @@ export function conversationSelectionReady(input: {
     const work = input.synchronize();
     const expected = input.controller();
     const cancel = () => {
-      if (input.controller() === expected) input.cancel();
+      if (input.controller() === expected && !input.leaving()) input.cancel();
     };
     signal?.addEventListener('abort', cancel, { once: true });
     if (signal?.aborted) cancel();

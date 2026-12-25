@@ -1,15 +1,17 @@
 import type { reviewLiveRegisteredRead } from '../../voiceSettings/liveRegisteredReadConsent';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import {
+  createRecordRepository,
+  runMigrations,
+  type SqlDatabase,
+} from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createLiveHealthProofLease } from '../../healthEvidence/healthContext/liveHealthProofLease';
 import { createHealthContextReader } from '../../healthEvidence/healthContext/reader';
-export async function fixture() {
-  const db = openSqliteTestDatabase(':memory:');
-  const database = guardedNativeDatabase(db.database);
-  await runMigrations(database);
+/** Three synthetic heart rates of the last days. */
+async function seedRecentHeartRates(database: SqlDatabase) {
   const records = createRecordRepository(database);
   const measurement = healthObservation(
     'synthetic-health-id',
@@ -29,6 +31,14 @@ export async function fixture() {
       ingestedAt: observation.ingestedAt,
     });
   }
+}
+
+export async function fixture(seed = seedRecentHeartRates) {
+  const db = openSqliteTestDatabase(':memory:');
+  const database = guardedNativeDatabase(db.database);
+  await runMigrations(database);
+  const records = createRecordRepository(database);
+  await seed(database);
   const read = jest.fn(createHealthContextReader(database));
   let ownsProtectedRead = true;
   const borrowLiveHealthProof = createLiveHealthProofLease(

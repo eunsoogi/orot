@@ -1,5 +1,6 @@
 import { NativeEventEmitter } from 'react-native';
 import type { AppleNativeStreamPacket } from '@orot/provider-apple';
+import { isPacket } from './nativeBridgePackets';
 
 interface NativeAppleEvent {
   readonly requestId: string;
@@ -70,30 +71,4 @@ export function appleNativeStreams(nativeModule?: NativeStreamModule | null) {
       if (!terminal) cancelGeneration();
     }
   }
-}
-
-export async function* singleError(
-  error: unknown,
-): AsyncIterable<AppleNativeStreamPacket> {
-  const value = error as { code?: unknown; message?: unknown };
-  yield {
-    type: 'error',
-    code: typeof value?.code === 'string' ? value.code : 'INVALID_REQUEST',
-    message:
-      typeof value?.message === 'string'
-        ? value.message
-        : 'Apple model request is invalid.',
-  };
-}
-function isPacket(value: unknown): value is AppleNativeStreamPacket {
-  if (!value || typeof value !== 'object') return false;
-  const packet = value as Record<string, unknown>;
-  if (packet.type === 'snapshot') return typeof packet.text === 'string';
-  if (packet.type === 'completed') return Boolean(packet.response);
-  if (packet.type === 'cancelled') return true;
-  return (
-    packet.type === 'error' &&
-    typeof packet.code === 'string' &&
-    typeof packet.message === 'string'
-  );
 }

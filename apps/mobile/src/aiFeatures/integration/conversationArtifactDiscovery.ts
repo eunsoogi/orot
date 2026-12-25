@@ -16,11 +16,8 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { restoreConversationArtifact } from './restoreConversationArtifact';
 import { restoreConversationSessionPage } from './conversationSessionRestoration';
 import { fingerprint } from './evidenceUtils';
-import {
-  isConversationPhotoSource,
-  requireNonPhotoSources,
-} from '../../conversationTools/conversationArtifactSources';
-import { retainedResearchSearchText } from './retainedResearchSearch';
+import { modelReader } from './modelReader';
+import { conversationSearchText } from './conversationSearchText';
 import {
   treatmentArtifactPredicate,
   treatmentSessionPrefix,
@@ -113,6 +110,7 @@ export function createConversationArtifactDiscovery(input: {
   const discovery = {
     ...capture,
     read,
+    readForModel: modelReader(input.database, read),
     openSaved: openSavedConversationParent.bind(null, input),
     async revalidatePage(
       items: readonly { readonly id: string; readonly revision: string }[],
@@ -189,13 +187,7 @@ export function createConversationArtifactDiscovery(input: {
           unavailableCount += 1;
           continue;
         }
-        if (
-          !needle ||
-          `${saved.question} ${saved.answer} ${saved.sources.some(isConversationPhotoSource) ? '' : retainedResearchSearchText(requireNonPhotoSources(saved.sources))}`
-            .normalize('NFKC')
-            .toLowerCase()
-            .includes(needle)
-        ) {
+        if (!needle || conversationSearchText(saved).includes(needle)) {
           const detail = await read(row.id, signal);
           if (detail && detail.metadata.revision === fingerprint(saved)) {
             items.push(detail.metadata);

@@ -2,7 +2,6 @@ import { historyInput, standingInput, turnInput } from '../keptInput';
 import {
   responseFormatLines,
   withBriefGuidance,
-  withoutLayout,
   withoutUnused,
 } from '../responseFormatText';
 import type { AppleNativeSchema } from '../schema-types';
@@ -95,8 +94,4 @@ test('the format text is short and leaves every reply field open', () => {
     /^layout: list of string[.] Use \[\] .*[.] Start here[.] .*[.]$/,
   );
   expect(layout!.length).toBeLessThan(1_100);
-  // Only the second try, after an answer that began a layout and stopped, is text.
-  expect(withoutLayout(schema)).toMatchObject({
-    properties: [{ name: 'answer' }, { name: 'note' }],
-  });
 });

@@ -44,17 +44,22 @@ export interface AppleGenerationOptions {
   readonly conversation?: ConversationInvocation;
   /** The only complete replies the caller accepts. Never part of the request. */
   readonly expectedReplies?: readonly string[];
-  /** Ephemeral observation only. Never included in the request or its identity. */
-  readonly watchLookupAnswer?: true;
-  /** Ephemeral progress for the shared lookup-answer watchdog. */
-  readonly onProgress?: (kind: 'text' | 'reasoning' | 'tool_arguments') => void;
-  /** Ends only this request when the shared lookup-answer limit expires. */
-  readonly callSignal?: AppleCancellationSignal;
+  /** See `LanguageModelExecutionOptions`. The SDK limit counts output it never delivers. */
+  readonly replyOutputLimit?: number;
+  readonly repeated?: true;
+  /** Keeps the snapshots of an answer after a record lookup private. */
+  readonly lookupAnswer?: true;
+}
+
+/** The SDK ends a reply at its limit without an error and calls it complete. Its count
+ * of output tokens, available from iOS and macOS 27.0, shows that this happened. */
+export interface AppleNativeResponse extends LanguageModelResponse {
+  readonly outputTokenCount?: number;
 }
 
 export type AppleNativeStreamPacket =
   | { readonly type: 'snapshot'; readonly text: string }
-  | { readonly type: 'completed'; readonly response: LanguageModelResponse }
+  | { readonly type: 'completed'; readonly response: AppleNativeResponse }
   | { readonly type: 'cancelled' }
   | {
       readonly type: 'error';
@@ -68,19 +73,23 @@ export interface AppleConversationInvocation extends ConversationInvocation {
   readonly expectedReplies?: readonly string[];
 }
 
+export type AppleRequestSession = 'fresh' | 'repeat';
+
 export interface AppleFoundationModelsNativeBridge {
   getAvailability(): Promise<AppleModelAvailability>;
   generate(
     request: LanguageModelRequest,
     requestId: string,
     analysisWindow?: number,
+    session?: 'repeat',
     conversation?: AppleConversationInvocation,
-  ): Promise<LanguageModelResponse>;
+  ): Promise<AppleNativeResponse>;
   stream(
     request: LanguageModelRequest,
     requestId: string,
     analysisWindow?: number,
-    lookupSession?: 'fresh',
+    /** `repeat`: the tool results of this request already reached the native call. */
+    session?: AppleRequestSession,
     /** Only the session flag is serialized. The iterator and watchdog share this JS-only stop. */
     cancelGeneration?: () => void,
     conversation?: AppleConversationInvocation,

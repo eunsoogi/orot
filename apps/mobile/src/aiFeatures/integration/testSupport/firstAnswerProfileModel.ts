@@ -45,7 +45,11 @@ export function installFirstAnswerModel(trace: Trace) {
       if (source) {
         const response: JsonObject = {
           type: 'result',
-          value: { answerKind: 'grounded', answer: answerText },
+          value: {
+            answerKind: 'grounded',
+            answer: answerText,
+            a2uiFrames: [],
+          },
           citations: [source],
         };
         return {
@@ -60,7 +64,7 @@ export function installFirstAnswerModel(trace: Trace) {
           message.content.startsWith('{') &&
           Array.isArray(JSON.parse(message.content).facts),
       );
-      if (daily) return complete('{"indexes":[0]}');
+      if (daily) return complete('{"type":"result","value":{"indexes":[0]}}');
       if (tools?.some(tool => tool.name === 'local-health-context')) {
         toolCalls++;
         return {

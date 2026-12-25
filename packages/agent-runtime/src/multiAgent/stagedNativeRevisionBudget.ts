@@ -4,6 +4,7 @@ import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import { nativeToolMessagesForRequest, withNativeTools } from './nativeTools';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
+import { hasMatchedPendingStagedToolCallback } from './stagedToolCallbackDrain';
 
 /** An opt-in report may split an otherwise rejected revised request into the
  * existing scout and final/one allowed read stages. The first, in-budget, or
@@ -32,6 +33,10 @@ export async function shouldStageOverflowingNativeRevision<TResult>(
     context.signal.aborted
   )
     return false;
+  // A verified staged producer must drain even when no further tools are
+  // offered. The staged writer still proves its exact native context fit.
+  if (context.finalizeAfterUnchangedRead)
+    return hasMatchedPendingStagedToolCallback(context, state);
   // The graph only appends this adjacent pair after consent, exact tool
   // execution and evidence validation. A missing or empty handoff is not proof.
   const history = nativeToolMessagesForRequest(context.nativeToolMessages);

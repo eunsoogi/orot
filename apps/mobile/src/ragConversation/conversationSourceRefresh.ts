@@ -37,6 +37,7 @@ export function refreshConversationSources(input: {
     const restrict = (session: ConversationSession) => ({
       historyLoading: false,
       savedHistoryDisplay: undefined,
+      joinedHistory: undefined,
       currentDisplayMessages: undefined,
       historyLoadFailed: session.historyLoading || session.historyLoadFailed,
       messages: filterHealthDerivedMessages(session.messages, deletedIds).map(
@@ -117,6 +118,7 @@ export function refreshConversationSources(input: {
     update(session.id, {
       messages: [],
       savedHistoryDisplay: undefined,
+      joinedHistory: undefined,
       currentDisplayMessages: undefined,
       taskCards: [],
       title: createEmptyConversation(session.id).title,

@@ -5,6 +5,7 @@ import { setGenericPassword } from 'react-native-keychain';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { providerSelectionStore } from '../keychainSelectionStore';
+import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test.each([
   { hasCalendar: false, branch: 'same' },
@@ -74,10 +75,10 @@ test.each([
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
       await press('provider-selection-confirm');
-      await waitFor(() =>
-        expect(
-          view.getByTestId('inference-disclosure-scope'),
-        ).toHaveTextContent(/건강 기록[\s\S]+공개 웹검색/),
+      await view.findByTestId('inference-disclosure-scope');
+      await openDisclosureRows();
+      expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
+        /건강 기록[\s\S]+공개 웹검색/,
       );
       if (hasCalendar)
         expect(

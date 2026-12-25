@@ -27,6 +27,13 @@ jest.mock('../../providers/apple/keptAside', () => {
   );
   return { ...actual, keptAside: trackKeptRequest(actual.keptAside) };
 });
+jest.mock('../conversationWorkflowOutcome', () => {
+  const actual = jest.requireActual('../conversationWorkflowOutcome');
+  const { trackAcceptedAnswers } = jest.requireActual(
+    '../testSupport/appleConversationTurns/appleTurnAcceptedAnswer',
+  );
+  return trackAcceptedAnswers(actual);
+});
 
 jest.setTimeout(120_000);
 
@@ -52,8 +59,11 @@ test('the app keeps one session over a conversation and every small request of a
       const sessions = new Set<string>();
       for (const scenario of live.slice(0, 3)) {
         payloads.length = 0;
-        const { status } = await runAppleTurn(services, scenario, 1);
-        expect(status).toBe('answer');
+        // The measurement names the kind of answer that the app itself accepted.
+        expect(await runAppleTurn(services, scenario, 1)).toMatchObject({
+          status: 'answer',
+          validatedAnswerKind: 'conversation',
+        });
         // The template choice with the first reply, and its review, stay on every turn.
         expect(native.take().map(({ stage }) => stage)).toEqual([
           'template_choice',

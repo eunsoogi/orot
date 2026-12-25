@@ -2,6 +2,7 @@ import { NativeModules } from 'react-native';
 import {
   consumeVerifiedConversationFile,
   consumeVerifiedLocalFileText,
+  pickConversationFile,
 } from '../conversationFileNativeModule';
 
 const receipt = {
@@ -171,4 +172,25 @@ describe('the original with its text', () => {
     consumeOriginal.mockResolvedValue(altered);
     await expect(read()).resolves.toEqual({ status: 'unavailable' });
   });
+});
+
+test('a picked file brings one displayable line of its name', async () => {
+  const picked = {
+    id: receipt.id,
+    mediaType: receipt.mediaType,
+    byteCount: receipt.byteCount,
+  };
+  const pickFile = jest.fn();
+  NativeModules.ConversationFilePickerModule = { pickFile };
+  pickFile.mockResolvedValueOnce({
+    ...picked,
+    name: ' Synthetic\n\u202Eresults.pdf ',
+  });
+  await expect(pickConversationFile('draft', 100)).resolves.toEqual({
+    ...picked,
+    name: 'Syntheticresults.pdf',
+  });
+  // A file without a usable name can still be sent.
+  pickFile.mockResolvedValueOnce({ ...picked, name: 7 });
+  await expect(pickConversationFile('draft', 100)).resolves.toEqual(picked);
 });

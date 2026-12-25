@@ -15,10 +15,7 @@ const view = 'overview_possibility';
 
 export function withOverviewPossibilityView(
   base: EvidenceSearchTool,
-  input: Omit<
-    Parameters<typeof prepareOverviewPossibilityToolSource>[0],
-    'signal'
-  > & {
+  input: Parameters<typeof prepareOverviewPossibilityToolSource>[0] & {
     readonly operationRunId: string;
     readonly data: AiFeatureLocalData;
     readonly registry: LocalEvidenceReferenceRegistry;
@@ -69,7 +66,7 @@ export function withOverviewPossibilityView(
     async search(request) {
       const owned = bindRequest(request);
       if (!owned) return base.search(request);
-      const { current, batch } = owned;
+      const { current, ownerCurrent, batch } = owned;
       if (
         !current() ||
         !parseInput(request.input) ||
@@ -78,8 +75,7 @@ export function withOverviewPossibilityView(
         return batch([]);
       const prepared = await read({
         ...input,
-        current,
-        signal: request.signal,
+        current: ownerCurrent,
       });
       if (
         !prepared ||
@@ -91,7 +87,7 @@ export function withOverviewPossibilityView(
       const discovery = await discover(input.registry);
       if (!current()) return batch([]);
       const artifactId = prepared.stamp.artifactId;
-      const detail = await discovery.read(artifactId, request.signal);
+      const detail = await discovery.readForModel(artifactId, request.signal);
       if (
         !detail ||
         detail.metadata.id !== artifactId ||
@@ -100,7 +96,6 @@ export function withOverviewPossibilityView(
         !current()
       )
         return batch([]);
-      const { metadata } = detail;
       for (const id of await input.data.findIdentifiers(
         prepared.content,
         request.signal,
@@ -111,7 +106,7 @@ export function withOverviewPossibilityView(
         confirm: () => prepared.revalidate(request.signal),
         batch,
         registry: () => input.registry,
-        metadata,
+        detail,
         view,
         prepared,
         discovery,

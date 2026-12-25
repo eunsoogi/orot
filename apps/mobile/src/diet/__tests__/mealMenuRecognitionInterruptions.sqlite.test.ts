@@ -71,22 +71,31 @@ test('a model or account change during the lookup counts as skipped', async () =
   expect((await stored('a')).menuRecognition).toBeNull();
 });
 
-test('a meal without an answer in time fails as a timeout and the next meal continues', async () => {
+test('a request that fails after ten minutes still ends only its own meal', async () => {
   jest.useFakeTimers();
   await f.addMeal('slow');
   await f.addMeal('next');
   const photo = fakePhotoInput(() =>
-    photo.send.mock.calls.length === 1 ? new Promise(() => {}) : text('비빔밥'),
+    photo.send.mock.calls.length === 1
+      ? new Promise(resolve =>
+          setTimeout(
+            () => resolve({ status: 'failed', reason: 'unavailable' }),
+            600_000,
+          ),
+        )
+      : text('비빔밥'),
   );
   await agree(photo);
   const running = run(photo, ['slow', 'next'], { now: () => lookupNow });
-  await jest.advanceTimersByTimeAsync(30_000);
+  await jest.advanceTimersByTimeAsync(599_000);
+  expect((await stored('slow')).menuRecognition).toMatchObject({
+    status: 'running',
+  });
+  await jest.advanceTimersByTimeAsync(1000);
   const result = await running;
   expect(result.outcomes.map(item => item.status)).toEqual(['failed', 'found']);
-  expect(result.outcomes[0]).toMatchObject({ reason: 'timeout' });
-  expect((await stored('slow')).menuRecognition).toMatchObject({
-    reason: 'timeout',
-  });
+  expect(result.outcomes[0]).toMatchObject({ reason: 'unavailable' });
+  expect((await stored('slow')).menuRecognition).toBeNull();
   expect((await stored('slow')).meal.menuItems).toEqual([]);
 });
 
@@ -135,8 +144,15 @@ test('a refusal is "not found" and an unreadable photo is reported without sendi
       reason: 'unavailable',
       photoCount: 1,
       sentCount: 0,
+      usedCount: 0,
     },
-    { mealId: 'b', status: 'not_found', photoCount: 1, sentCount: 1 },
+    {
+      mealId: 'b',
+      status: 'not_found',
+      photoCount: 1,
+      sentCount: 1,
+      usedCount: 0,
+    },
   ]);
   expect(photo.send).toHaveBeenCalledTimes(1);
 });

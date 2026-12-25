@@ -9,6 +9,7 @@ import {
   type SaveCall,
 } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { saveOrdinaryConversationMemoryNote } from '../../storage/ordinaryConversationMemoryNote';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationSessions } from '../conversationSessions';
@@ -125,8 +126,15 @@ export async function leaveAtDecision(input: {
     execution: app.execution,
     captureTemplateSelection: ({ requestId }) => ({
       current: () => true,
-      recheckOwner: signal =>
-        storage.validateWarmLease(model.model, lease, signal, requestId),
+      sameChoice: () => true,
+      recheckOwner: (signal, afterWrite) =>
+        storage.validateWarmLease(
+          model.model,
+          lease,
+          signal,
+          requestId,
+          afterWrite,
+        ),
     }),
     retention: createConversationSessionRetention({
       openStorage: async () => storage,
@@ -146,7 +154,11 @@ export async function leaveAtDecision(input: {
       taskCards: [],
       nextCursor: null,
     }),
-    ordinaryMemory: { capture, save: async () => false },
+    ordinaryMemory: {
+      capture,
+      save: (captured, source, current) =>
+        saveOrdinaryConversationMemoryNote(captured, source, true, current),
+    },
   });
   sessions.setRootConversationVisible(true);
   await sessions.synchronizeModel();

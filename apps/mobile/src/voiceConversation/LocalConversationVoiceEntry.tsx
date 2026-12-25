@@ -78,7 +78,7 @@ export function LocalConversationVoiceEntry(
       voice.stop();
     });
     const subscription = subscribeToAppStateChanges(value => {
-      if (value === 'background' && !voice.isSystemCallActive()) voice.stop();
+      if (value === 'background' && !voice.isSystemCallActive()) voice.fail();
     });
     return () => {
       mounted.current = false;
@@ -91,15 +91,14 @@ export function LocalConversationVoiceEntry(
   }, [append, clear]);
   useEffect(() => {
     attempt.current++;
-    clear();
-    session.current?.revalidate();
   }, [
     props.sessionId,
     props.selectionRevision,
     props.photoPending,
     props.isEntryCurrent,
-    clear,
   ]);
+  // Only another conversation or model owns other lines. An ending keeps them.
+  useEffect(clear, [props.sessionId, props.selectionRevision, clear]);
   useEffect(() => {
     session.current?.revalidate();
   });
@@ -111,7 +110,7 @@ export function LocalConversationVoiceEntry(
       voice &&
       ['authorizing', 'listening', 'speaking'].includes(voice.getState().phase)
     )
-      voice.stop();
+      voice.fail();
   }, [props.busy]);
   const start = async () => {
     const live = latest.current;
@@ -167,7 +166,13 @@ export function LocalConversationVoiceEntry(
       if (mounted.current) setPreparing(false);
     }
   };
-  const status = voiceStatus(props.photoPending, error, preparing, state);
+  // A staged photo explains the composer, not a call that is on screen.
+  const status = voiceStatus(
+    !visible && props.photoPending,
+    error,
+    preparing,
+    state,
+  );
   const displayStatus = !available ? t('ragConversation.voice.error') : status;
   const onStatusChange = props.onStatusChange;
   useEffect(() => {

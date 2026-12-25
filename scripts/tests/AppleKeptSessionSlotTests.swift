@@ -97,21 +97,4 @@ final class AppleKeptSessionSlotTests: AppleKeptSessionSlotTestCase {
         slot.memoryPressureArrived()
         XCTAssertNil(slot.current)
     }
-
-    func testOnlyAnAnswerThatStoppedGrowingExpires() async throws {
-        let silence = AppleStreamSilence(limit: .milliseconds(300))
-        let slowStart = try await silence.run(watched: true) {
-            try await Task.sleep(for: .milliseconds(900))
-            return "finished"
-        }
-        XCTAssertEqual(slowStart, "finished")
-        do {
-            _ = try await silence.run(watched: true) {
-                silence.received("{\"text\":")
-                try await Task.sleep(for: .seconds(60))
-                return "never"
-            }
-            XCTFail("A silent answer kept running")
-        } catch is AppleStreamSilence.Expired {}
-    }
 }

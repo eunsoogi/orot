@@ -4,7 +4,6 @@ import type {
   EvidenceSearchTool,
   MultiAgentBudget,
 } from '@orot/agent-runtime';
-import type { DiseaseHypothesisRunOutcome } from '../../diseaseHypotheses/types';
 import { PublicSearchOfflineError } from './publicSearchFailure';
 
 export type DefaultPublicSearchResult =
@@ -43,37 +42,6 @@ export function publicSearchNotice(
     : status === 'consent_required'
       ? t('externalMedicalEvidence.publicSearchConsentNotice')
       : t('externalMedicalEvidence.publicSearchUnavailableNotice');
-}
-
-/** Preserve the local result while making a missing public lookup visible and durable. */
-export function annotatePublicSearchLimit(
-  outcome: DiseaseHypothesisRunOutcome,
-  search: DefaultPublicSearchResult,
-): DiseaseHypothesisRunOutcome {
-  if (
-    search.status === 'success' ||
-    search.status === 'cancelled' ||
-    outcome.status !== 'workflow' ||
-    outcome.result.status !== 'result'
-  )
-    return outcome;
-  const notice = publicSearchNotice(search.status);
-  return {
-    ...outcome,
-    result: {
-      ...outcome.result,
-      value: {
-        ...outcome.result.value,
-        // Keep the already validated uncertainty intact; the existing list accepts
-        // a short additional limitation without exceeding its 500-character bound.
-        hypotheses: outcome.result.value.hypotheses.map((item, index) =>
-          index === 0
-            ? { ...item, missingData: [...item.missingData, notice] }
-            : item,
-        ),
-      },
-    },
-  };
 }
 
 // The local classifier selects only fixed public concepts. It never copies a

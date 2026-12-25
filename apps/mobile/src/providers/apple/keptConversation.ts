@@ -20,8 +20,9 @@ interface Kept {
   history: readonly string[];
   /** `lookup` waits for this turn's tool result, `answered` for the next turn.
    * `stopped` can only choose this turn's lookup: the app ends an answer that
-   * needs evidence. The next answer then rebuilds unless a lookup followed. */
-  phase: 'running' | 'stopped' | 'lookup' | 'answered';
+   * needs evidence. The next answer then rebuilds unless a lookup followed.
+   * `cut` reached the output limit: only the same request, sent once more, continues. */
+  phase: 'running' | 'stopped' | 'cut' | 'lookup' | 'answered';
   reply: ReadonlySet<string>;
 }
 
@@ -31,7 +32,7 @@ export interface KeptAttempt {
   readonly rebuilt: boolean;
   /** Leaving out small-task instructions or tool declarations can make room. */
   readonly canShrink: boolean;
-  settle(outcome?: LanguageModelResponse | 'stopped'): void;
+  settle(outcome?: LanguageModelResponse | 'stopped' | 'cut'): void;
 }
 
 /** Decides whether the single kept session still equals the saved conversation.
@@ -79,6 +80,8 @@ export function createKeptConversation(newSession: () => string) {
        * full. `other` asks the same session for something else than the lookup
        * that its reply repeated. */
       again?: KeptRetry,
+      /** The app sends the request once more, because its reply was cut. */
+      repeated = false,
     ): KeptAttempt | undefined {
       const parts = keptAnswer(request, unusedReplyFields, again);
       const lean = again === 'smaller';
@@ -93,8 +96,9 @@ export function createKeptConversation(newSession: () => string) {
         !lean &&
         kept?.conversation === conversation &&
         kept.identity === identity &&
-        (lookup
-          ? kept.phase === 'lookup' && sameHistory(kept.history, history)
+        (repeated || lookup
+          ? kept.phase === (repeated ? 'cut' : 'lookup') &&
+            sameHistory(kept.history, history)
           : kept.phase === 'answered' &&
             appendsReply(kept.history, history, kept.reply));
       const continued = same
@@ -127,7 +131,8 @@ export function createKeptConversation(newSession: () => string) {
         wire: continued ?? parts.wire(session, base)!,
         settle(response) {
           if (kept !== current) return;
-          if (response === 'stopped') current.phase = 'stopped';
+          if (response === 'stopped' || response === 'cut')
+            current.phase = response;
           else if (response?.finishReason === 'tool_calls')
             current.phase = 'lookup';
           else if (response?.finishReason === 'complete') {

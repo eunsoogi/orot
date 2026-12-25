@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { DietRepository } from './dietRepository';
+import type { InterruptibleRun } from './interruptibleRun';
 import {
   askForAnotherShot,
   chooseAddPhotoSource,
@@ -22,9 +23,8 @@ export function useDietPhotoAdd(repository: DietRepository) {
   const running = useRef(false);
   const run = useCallback(
     async (
-      // Unused, but the Diet home passes it by position.
-      _remaining?: undefined,
       ready?: () => Promise<boolean>,
+      repeat?: InterruptibleRun,
     ): Promise<AddPhotoOutcome> => {
       if (running.current) return { kind: 'cancelled' };
       running.current = true;
@@ -39,7 +39,13 @@ export function useDietPhotoAdd(repository: DietRepository) {
         if (ready && !(await ready())) return { kind: 'cancelled' };
         const source = await chooseAddPhotoSource(status);
         if (!source) return { kind: 'cancelled' };
-        const ports = { native, repository, askForAnotherShot, ready };
+        const ports = {
+          native,
+          repository,
+          askForAnotherShot,
+          ready,
+          run: repeat,
+        };
         const outcome = await addMealPhotos(source, ports);
         if (outcome.kind !== 'camera_denied') return outcome;
         if (ready && !(await ready())) return { kind: 'cancelled' };

@@ -1,15 +1,16 @@
 import AVFoundation
 import Foundation
 
-/// Mute releases the audio lease but preserves the authenticated server conversation.
 extension RealtimeVoiceCall {
     /// Record the terminating boundary after its owner fence, without logging an error payload.
-    func fail(_ termination: VoiceSystemCallLifecycle.DiagnosticStage? = nil) {
+    func fail(_ termination: VoiceSystemCallLifecycle.DiagnosticStage? = nil, routeChanged: Bool = false) {
         guard let id else { socket.close(); return }
         if let termination {
             reportTermination(termination)
         }
-        emit("VoiceRealtimeInterrupted", ["callId": id])
+        // The app takes no more lines of a call that it knows has ended.
+        showCaptionsFromAway()
+        emit("VoiceRealtimeInterrupted", routeChanged ? ["callId": id, "routeChanged": true] : ["callId": id])
         try? stop(id)
     }
 
@@ -31,7 +32,7 @@ extension RealtimeVoiceCall {
         do { token = try ownership.reserve() } catch { completion(.failure(error)); return }
         tools.reset(enabled: false)
         connectedDuration.begin(); observedCaptions.begin()
-        id = identifier; paused = false; opening = completion; firstAudioStart = true
+        id = identifier; paused = false; opening = completion
         let epoch = UUID(); lifecycleEpoch = epoch
         // The key is retained only while permission/open is pending and by the authenticated socket request.
         permission { [weak self] allowed in
@@ -60,7 +61,7 @@ extension RealtimeVoiceCall {
                               var session = event["session"] as? [String: Any],
                               socket.admitResponsesTransport({ [weak self] in
                                   guard let self else { return false }
-                                  return id == identifier && liveSocketEpoch == epoch && managedExecutionAllowed() && managedAdmission.backendAllowed() && managedExecutionAllowed()
+                                  return id == identifier && liveSocketEpoch == epoch && mayKeepConnection() && managedAdmission.backendAllowed() && mayKeepConnection()
                               }) else { fail(); return }
                         managedResponsesTransport = true
                         session["delegation"] = configuration
@@ -125,62 +126,6 @@ extension RealtimeVoiceCall {
             language == "en" ? " Prefer English in this conversation." : "")
     }
 
-    func pause(_ identifier: String) throws {
-        guard id == identifier else { return }
-        // A pending call has no confirmed session to mute, so close rather than send an out-of-order control.
-        guard liveIsCurrent() else { try stop(identifier); return }
-        guard !paused || opening != nil else { return }
-        managedBackgroundOwner = nil
-        if managedResponses?.suspendForMute() != true {
-            retireManagedResponses()
-        }
-        guard liveIsCurrent() else { return }
-        paused = true; liveUnmuteID = nil; ready = false; audioStarting = false
-        captureEpoch = UUID(); lifecycleEpoch = UUID()
-        pending = nil; timer?.invalidate(); timer = nil
-        let callback = opening; opening = nil
-        callback?(.failure(Failure.stopped))
-        socket.discardInput()
-        cancelLivePlayback()
-        audio.stop(); endSystemCall()
-        socket.send(["type": "session.input_audio.mute"])
-        if let token {
-            try ownership.release(token); self.token = nil
-        }
-        state("stopped")
-    }
-
-    func resume(_ identifier: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        guard id == identifier, paused, opening == nil, token == nil, foreground(), liveIsCurrent() else {
-            completion(.failure(Failure.unavailable)); return
-        }
-        let bridge = managedResponses, socketEpoch = liveSocketEpoch
-        opening = { [weak self, weak bridge] result in
-            if case .success = result, let self, id == identifier, liveSocketEpoch == socketEpoch, managedResponses === bridge {
-                bridge?.resumeAfterMute()
-            }
-            completion(result)
-        }
-        let epoch = UUID(); lifecycleEpoch = epoch
-        permission { [weak self] allowed in
-            DispatchQueue.main.async {
-                guard let self, self.id == identifier, self.lifecycleEpoch == epoch else { return }
-                guard allowed, self.foreground() else { self.fail(); return }
-                do {
-                    self.token = try self.ownership.reserve()
-                    let eventID = UUID().uuidString
-                    self.liveUnmuteID = eventID
-                    self.socket.send(["type": "session.input_audio.unmute", "event_id": eventID])
-                } catch { self.fail() }
-            }
-        }
-        timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
-            if self?.lifecycleEpoch == epoch {
-                self?.fail()
-            }
-        }
-    }
-
     /// Cancel local playback only. Live does not expose the legacy response/truncate commands.
     func interrupt() {
         guard id != nil else { return }
@@ -222,27 +167,5 @@ extension RealtimeSocketPort {
 
     func finishLive(sessionID _: String) {
         close()
-    }
-}
-
-/// Bounds copied microphone bytes waiting for the main queue; no unbounded tap callback backlog.
-final class RealtimeInputBudget {
-    private let lock = NSLock()
-    enum Result { case accepted, closed, overflow }
-    private var bytes = 0
-    private var closed = false
-    func reset() {
-        lock.lock(); closed = false; lock.unlock()
-    }
-
-    func reserve(_ count: Int) -> Result {
-        lock.lock(); defer { lock.unlock() }
-        guard !closed else { return .closed }
-        guard bytes + count <= 96000 else { closed = true; return .overflow }
-        bytes += count; return .accepted
-    }
-
-    func release(_ count: Int) {
-        lock.lock(); bytes -= count; lock.unlock()
     }
 }

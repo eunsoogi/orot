@@ -233,6 +233,7 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
     <ConversationSourcePresentationScopes
       owner={isEntryCurrent}
       services={services}
+      onOpenSource={onOpenSource}
     >
       <ConversationComposerFocusScope
         enabled={

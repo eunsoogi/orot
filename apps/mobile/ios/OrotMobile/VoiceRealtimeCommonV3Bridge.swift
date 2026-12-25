@@ -122,9 +122,9 @@ extension RealtimeVoiceCall {
         guard id == owner.callID, liveSessionID == owner.sessionID,
               liveSocketEpoch == owner.epoch, liveIsCurrent() else { return false }
         // A suspended owner needs the existing socket for mute and unmute controls.
-        // Tool execution and result handoff still require active audio and the exact challenge.
+        // Tool execution and result handoff still require a call that is not muted and the exact challenge.
         if managedResponses?.isSuspendedForMute == true {
-            return foreground()
+            return foreground() || keepsMutedConnection()
         }
         return ready && !paused && token != nil && managedExecutionAllowed()
     }

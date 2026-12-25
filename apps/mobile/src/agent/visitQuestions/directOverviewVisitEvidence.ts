@@ -70,6 +70,7 @@ export async function prepareDirectOverviewVisitEvidence(
           input,
           resultLimit,
           maxPayloadBytes: execution.budget.maxPayloadBytes,
+          executionLimits: execution.budget.executionLimits,
           signal,
         }),
       ),

@@ -1,11 +1,21 @@
 import { useRef, useSyncExternalStore } from 'react';
 
-type Request = { readonly sessionId: number; readonly messageId: string };
+type Request = {
+  /** Absent for a stored entry of the joined history. Whichever conversation is
+   * shown reaches that entry, and its durable id is unique. */
+  readonly sessionId?: number;
+  readonly messageId: string;
+};
+const shownIn = (request: Request, sessionId: number) =>
+  request.sessionId === undefined || request.sessionId === sessionId;
 type Target = Request & { readonly generation: number };
 export type ReplyFocusHandle = {
   readonly generation: number;
   readonly messageId: string;
   canReveal(): boolean;
+  /** False while the shown conversation can still be replaced. Older pages load
+   * meanwhile, but the target is not used up. */
+  settled?(): boolean;
   complete(): boolean;
 };
 let target: Target | null = null;
@@ -35,6 +45,7 @@ export const replyFocus = {
 export function useReplyFocusForSession(
   sessionId: number,
   isEntryCurrent?: () => boolean,
+  settled?: () => boolean,
 ): ReplyFocusHandle | undefined {
   const current = useSyncExternalStore(replyFocus.subscribe, replyFocus.get);
   const live = useRef({ sessionId, isEntryCurrent });
@@ -42,13 +53,14 @@ export function useReplyFocusForSession(
   const canReveal = () =>
     !!current &&
     replyFocus.get() === current &&
-    live.current.sessionId === current.sessionId &&
+    shownIn(current, live.current.sessionId) &&
     live.current.isEntryCurrent?.() === true;
-  return current?.sessionId === sessionId
+  return current && shownIn(current, sessionId)
     ? {
         generation: current.generation,
         messageId: current.messageId,
         canReveal,
+        settled,
         complete: () => {
           if (!canReveal()) return false;
           replyFocus.clear(current);

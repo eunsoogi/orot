@@ -5,19 +5,25 @@ import type {
 import type {
   AppleConversationInvocation,
   AppleFoundationModelsNativeBridge,
+  AppleNativeResponse,
   AppleNativeStreamPacket,
 } from '@orot/provider-apple';
 import { createKeptConversation, type KeptAttempt } from './keptConversation';
 import type { KeptRetry } from './keptRequest';
 import { keptAside } from './keptAside';
-import { isAnswerText, readLookup, repeatsLookup } from './keptLookup';
+import {
+  hasKeptResult,
+  isAnswerText,
+  readLookup,
+  repeatsLookup,
+} from './keptLookup';
 import type { AppleNativeRequest } from './schema';
 
 interface KeptTransport {
   generate(
     wire: AppleNativeRequest,
     requestId: string,
-  ): Promise<LanguageModelResponse>;
+  ): Promise<AppleNativeResponse>;
   stream(
     wire: AppleNativeRequest,
     requestId: string,
@@ -68,10 +74,11 @@ export function keepAppleConversation(
     conversation: AppleConversationInvocation,
     window?: number,
     again?: KeptRetry,
+    repeated = false,
   ): KeptAttempt | undefined {
     const attempt =
       window === undefined
-        ? kept.answer(request, conversation, again)
+        ? kept.answer(request, conversation, again, repeated && !again)
         : undefined;
     if (!attempt) release();
     return attempt;
@@ -102,7 +109,8 @@ export function keepAppleConversation(
     cancel?: () => void,
     last = false,
   ): AsyncGenerator<AppleNativeStreamPacket, KeptRetry | undefined> {
-    let outcome: LanguageModelResponse | 'stopped' | undefined = 'stopped';
+    let outcome: LanguageModelResponse | 'stopped' | 'cut' | undefined =
+      'stopped';
     let shown = false;
     try {
       for await (const packet of native.stream(
@@ -112,6 +120,11 @@ export function keepAppleConversation(
       )) {
         if (packet.type === 'completed') {
           outcome = undefined;
+          if (wasCut(request, packet.response)) {
+            outcome = 'cut';
+            yield packet;
+            continue;
+          }
           outcome = readLookup(packet.response, requestId);
           attempt.settle(outcome);
           if (!last && repeatsLookup(request, outcome)) return 'other';
@@ -146,8 +159,9 @@ export function keepAppleConversation(
       supported = value.keepsConversationSession === true;
       return value;
     },
-    async generate(request, requestId, window, conversation) {
-      const plain = () => bridge.generate(request, requestId, window);
+    async generate(request, requestId, window, session, conversation) {
+      const linked = hasKeptResult(request) ? 'repeat' : session;
+      const plain = () => bridge.generate(request, requestId, window, linked);
       if (!supported || !conversation) return plain();
       if (isSmall(request, conversation))
         return (
@@ -155,13 +169,21 @@ export function keepAppleConversation(
         );
       let again: KeptRetry | undefined;
       for (const last of [false, true]) {
-        const attempt = answer(request, conversation, window, again);
+        const attempt = answer(
+          request,
+          conversation,
+          window,
+          again,
+          session === 'repeat',
+        );
         if (!attempt) break;
         try {
-          const response = readLookup(
-            await native.generate(attempt.wire, requestId),
-            requestId,
-          );
+          const reply = await native.generate(attempt.wire, requestId);
+          if (wasCut(request, reply)) {
+            attempt.settle('cut');
+            return reply;
+          }
+          const response = readLookup(reply, requestId);
           attempt.settle(response);
           if (last || !repeatsLookup(request, response)) return response;
           again = 'other';
@@ -175,15 +197,22 @@ export function keepAppleConversation(
       return plain();
     },
     async *stream(request, requestId, window, session, cancel, conversation) {
+      const linked = hasKeptResult(request) ? 'repeat' : session;
       const plain = () =>
-        bridge.stream(request, requestId, window, session, cancel);
+        bridge.stream(request, requestId, window, linked, cancel);
       if (!supported || !conversation) return yield* plain();
       if (isSmall(request, conversation)) {
         const response = await aside(request, requestId, conversation);
         if (!response) return yield* plain();
         return yield { type: 'completed', response };
       }
-      const attempt = answer(request, conversation, window);
+      const attempt = answer(
+        request,
+        conversation,
+        window,
+        undefined,
+        session === 'repeat',
+      );
       if (!attempt) return yield* plain();
       const again = yield* streamed(request, attempt, requestId, cancel);
       if (!again) return;
@@ -199,5 +228,15 @@ const isSmall = (
   request: LanguageModelRequest,
   { aside }: AppleConversationInvocation,
 ) => aside || request.toolChoice === 'required';
+
+/** The reply reached the limit of its request. It passes through unread: a cut lookup
+ * may hold half an argument, and the provider reports the cut to the shared runtime. */
+const wasCut = (
+  { maxOutputTokens }: LanguageModelRequest,
+  { outputTokenCount }: AppleNativeResponse,
+) =>
+  maxOutputTokens !== undefined &&
+  outputTokenCount !== undefined &&
+  outputTokenCount >= maxOutputTokens;
 
 const codeOf = (error: unknown) => (error as { code?: string })?.code ?? '';

@@ -14,6 +14,8 @@ export type {
   AppleFoundationModelsNativeBridge,
   AppleGenerationOptions,
   AppleNativeHandoffFence,
+  AppleNativeResponse,
   AppleModelAvailability,
   AppleNativeStreamPacket,
+  AppleRequestSession,
 } from './types';

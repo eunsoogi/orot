@@ -156,6 +156,7 @@ export function conversationRunRequest(input: {
       readHistoricalArtifact: (reference, signal) =>
         input.registry.readSource(reference, signal),
       workflow: input.workflow,
+      contextWindowTokens: input.analysisSelection?.option?.contextWindowTokens,
     },
     input.analysisSelection?.option,
     input.analysisSelection &&

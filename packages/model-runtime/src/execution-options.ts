@@ -3,8 +3,6 @@ export type NativeRequestHandoffFence = () => Promise<
   { current(): boolean; dispose(): void } | undefined
 >;
 
-export type LanguageModelProgressKind = 'text' | 'reasoning' | 'tool_arguments';
-
 export interface ConversationInvocation {
   readonly id: string;
   /** A small request beside the turn, such as a template choice. It has no earlier
@@ -33,16 +31,17 @@ export interface LanguageModelExecutionOptions {
   /** The only complete replies the caller accepts, such as a review verdict. An
    * adapter may limit guided output to them. Never included in the request. */
   readonly expectedReplies?: readonly string[];
-  /** Ephemeral observation only. Never included in the request or its identity. */
-  readonly watchLookupAnswer?: true;
-  /** Ephemeral progress for the lookup-answer watchdog: output the adapter does not
-   * yield as an event, such as reasoning, tool arguments or a private snapshot.
-   * Keep-alive frames must not call it. Never part of the request or its identity. */
-  readonly onProgress?: (kind: LanguageModelProgressKind) => void;
-  /** Ends only this request, for the lookup-answer limit; the run `signal` stays live.
-   * An adapter that declares `lookupAnswerWatchdog` cancels its active request on it.
-   * Kept separate so `signal` identity can still bind a run's native tool results. */
-  readonly callSignal?: AbortSignal;
+  /** The most output tokens this reply may produce, blanks included and reasoning
+   * excluded. The runtime counts the text it receives. An adapter sends this value as
+   * its provider's own limit only when that limit counts the same output, because a
+   * limit that also counts reasoning can end a normal reply before its first word. */
+  readonly replyOutputLimit?: number;
+  /** The same request was sent before and its reply was cut. An adapter that hands tool
+   * results to a waiting native call has already done so and must not do it again. */
+  readonly repeated?: true;
+  /** The answer after a completed record lookup. An adapter may keep its partial text
+   * private and answer from a fresh session. Never part of the request or its identity. */
+  readonly lookupAnswer?: true;
   /** Only a buffered runtime consumer may inspect unvalidated schema text.
    * It cannot authorize a result, a tool call or a user-visible preview. */
   readonly privateStructuredDeltas?: true;

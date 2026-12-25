@@ -13,7 +13,7 @@ const byOwner = new WeakMap<
 >();
 function createAcceptedPhotoPresentation() {
   let entry: Entry | null = null;
-  let unleased: { sessionId: number; token: AbortController } | null = null;
+  let unleased: AbortController | null = null;
   let interruption: number | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
@@ -31,24 +31,18 @@ function createAcceptedPhotoPresentation() {
       interruption = null;
       notify();
     },
-    interrupt(token: AbortController) {
-      if (entry?.token !== token) return;
-      interruption = entry.photo.sessionId;
-      token.abort();
-    },
-    // Remember only the exact started unleased request identity. It never owns
-    // a sending row or pixels outside its scene; a real interruption can explain its disappearance.
-    observeUnleased(sessionId: number, token: AbortController) {
-      unleased = { sessionId, token };
-      return () => {
-        if (unleased?.token === token) unleased = null;
-      };
-    },
-    interruptUnleased(token: AbortController) {
-      if (unleased?.token !== token || token.signal.aborted) return;
-      interruption = unleased.sessionId;
-      unleased = null;
+    /** Explains the disappearance of a transfer whose message did not return. */
+    showInterruption(sessionId: number) {
+      interruption = sessionId;
       notify();
+    },
+    // Remember only the exact started unleased request identity, so that a data
+    // clear can end it. It never owns a sending row or pixels outside its scene.
+    observeUnleased(token: AbortController) {
+      unleased = token;
+      return () => {
+        if (unleased === token) unleased = null;
+      };
     },
     getSnapshot: () => entry?.photo ?? null,
     subscribe(listener: () => void) {
@@ -81,7 +75,7 @@ function createAcceptedPhotoPresentation() {
     },
     stopAll() {
       const current = entry;
-      const local = unleased?.token;
+      const local = unleased;
       unleased = null;
       interruption = null;
       local?.abort();

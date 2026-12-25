@@ -5,7 +5,11 @@ import {
   ConversationRetainedActions,
   type RetainedHealthActions,
 } from './ConversationRetainedActions';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import {
+  ConversationFooterCard,
+  useOpenedFooterCards,
+} from './ConversationFooterCard';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ConversationEntryContext } from '../aiFeatures/integration/conversationIntent';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
@@ -194,6 +198,7 @@ export function ConversationStoredTaskCards({
   durableSessionId: string | null;
   renderStoredReportTask?: ConversationScreenProps['renderStoredReportTask'];
 }) {
+  const opened = useOpenedFooterCards();
   return (
     <>
       <ConversationInterruptionRecovery
@@ -205,25 +210,26 @@ export function ConversationStoredTaskCards({
         ?.filter(
           card =>
             card.id !== routeKey &&
-            !(
-              card.task.kind === 'daily_report' &&
-              session.messages.some(message => {
-                const task = card.task;
-                return (
-                  task.kind === 'daily_report' &&
-                  message.dailyReport?.identity.key === task.identity.key &&
-                  (!task.report ||
-                    (message.dailyReport.runId === task.report.runId &&
-                      message.dailyReport.revision === task.report.revision))
-                );
-              })
-            ),
+            (opened.has(card.id) ||
+              !(
+                card.task.kind === 'daily_report' &&
+                session.messages.some(message => {
+                  const task = card.task;
+                  return (
+                    task.kind === 'daily_report' &&
+                    message.dailyReport?.identity.key === task.identity.key &&
+                    (!task.report ||
+                      (message.dailyReport.runId === task.report.runId &&
+                        message.dailyReport.revision === task.report.revision))
+                  );
+                })
+              )),
         )
         .map(card => {
           if (card.task.kind === 'daily_report') {
             const actions = reportActions(store, session, card.id);
             return (
-              <Fragment key={card.id}>
+              <ConversationFooterCard key={card.id} id={card.id}>
                 {renderStoredReportTask?.(
                   card,
                   actions.select,
@@ -231,7 +237,7 @@ export function ConversationStoredTaskCards({
                   actions.result,
                   session.id,
                 )}
-              </Fragment>
+              </ConversationFooterCard>
             );
           }
           // Retain historical artifacts in storage without reopening the retired

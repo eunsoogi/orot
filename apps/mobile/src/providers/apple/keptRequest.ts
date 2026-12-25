@@ -14,9 +14,8 @@ import {
   responseFormatLines,
   withoutUnused,
   withBriefGuidance,
-  withoutLayout,
 } from './responseFormatText';
-import type { AppleNativeRequest, AppleNativeSchema } from './schema';
+import type { AppleNativeRequest } from './schema';
 import { serializeAppleRequest } from './serializeRequest';
 
 /** What a kept session reads once, after its instructions and tools. */
@@ -101,12 +100,13 @@ export function keptAnswer(
           : again === 'other'
             ? otherTools(wire.nativeTools, request)
             : wire.nativeTools;
-      const replySchema = (answer: AppleNativeSchema) =>
-        answerOrLookup(withoutUnused(answer, unusedReplyFields), tools);
       const added = formatLines.filter(line => !base.format.includes(line));
       return {
         ...wire,
-        nativeResponseSchema: replySchema(schema),
+        nativeResponseSchema: answerOrLookup(
+          withoutUnused(schema, unusedReplyFields),
+          tools,
+        ),
         // The prompt already has the lookup and its result as text.
         nativeToolCalls: [],
         nativeToolResults: [],
@@ -128,9 +128,6 @@ export function keptAnswer(
             JSON.stringify(responseExample(schema, answer)),
           ]),
           history: history.flatMap(historyInput),
-          retrySchema: replySchema(
-            withBriefGuidance(withoutLayout(wire.nativeResponseSchema!)),
-          ),
         },
       };
     },

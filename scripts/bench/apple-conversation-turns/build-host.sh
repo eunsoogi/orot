@@ -15,7 +15,6 @@ xcrun swiftc -O -parse-as-library -module-name AppleConversationTurnHost -I "$ou
   "$bridge/AppleNativeToolSession.swift" \
   "$bridge/AppleKeptConversation.swift" \
   "$bridge/AppleKeptSessionSlot.swift" \
-  "$bridge/AppleStreamSilence.swift" \
   "$bridge/AppleNativeToolGeneration.swift" \
   "$bridge/AppleNativeToolRegistry.swift" \
   "$bridge/AppleNativeToolTrace.swift" \

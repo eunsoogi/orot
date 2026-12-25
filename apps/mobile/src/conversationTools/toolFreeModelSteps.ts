@@ -51,6 +51,13 @@ export const toolFreeModelSteps: readonly IntentionalStep[] = Object.freeze([
     reason: 'A later turn consumes the summary as conversation context.',
   },
   {
+    step: 'carried summary after a saved report',
+    module: mobile + 'carriedSummary/writeCarriedSummary.ts',
+    use: 'input-to-later-step',
+    reason:
+      'A later session starts from it. It may only condense what it is given, so it looks nothing up.',
+  },
+  {
     step: 'memory request classification',
     module: integration + 'classifyHealthSummaryMemory.ts',
     use: 'choose-next-step',

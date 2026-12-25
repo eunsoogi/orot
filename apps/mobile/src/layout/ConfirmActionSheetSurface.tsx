@@ -14,10 +14,12 @@ import {
   useModalCompactActionLane,
 } from './MeasuredModalRail';
 import { appColors } from './appColors';
+import { TopActionContentFree } from './useTopActionContentTop';
 import {
-  FloatingModalPageActions,
-  floatingModalActionTarget,
-} from './FloatingModalActionHeader';
+  FloatingTopActionHost,
+  topCloseAction,
+  useTopActionClearance,
+} from './FloatingTopActionHost';
 import { appSpacing } from './appSpacing';
 import {
   useModalCenteredScrollClearance,
@@ -66,7 +68,7 @@ type Props = {
   readonly windowTestID: string;
 } & ConfirmActionSheetConfirmation;
 
-/** Titleless sheets share one measured side rail or a separate top action lane. */
+/** Titleless sheets share one measured side rail or the shared top buttons. */
 export function ConfirmActionSheetSurface(props: Props) {
   return (
     <MeasuredModalGeometry>
@@ -98,17 +100,16 @@ function ConfirmActionSheetBody({
     centeredScroll,
     confirm ? 2 : 1,
   );
-  const protectTop =
-    useTopOverlay && !clearsScroll && (!centeredContent || !centered.fits);
+  const clearance = useTopActionClearance();
+  // Scrolled content starts below the buttons on its own; a centred wheel only
+  // moves when it would otherwise be under them.
+  const contentTop =
+    useTopOverlay && centeredContent && !centered.fits ? clearance : undefined;
   const isDark = useColorScheme() === 'dark';
   const actions: NavigationGlassAction[] = [
     {
-      id: cancel.id,
-      label: cancel.label,
-      accessibilityLabel: cancel.label,
-      systemImageName: 'xmark',
+      ...topCloseAction(cancel.id, cancel.testID, cancel.label),
       railAnchor: 'top',
-      testID: cancel.testID,
     },
   ];
   if (confirm) {
@@ -182,42 +183,42 @@ function ConfirmActionSheetBody({
       ]}
       testID={windowTestID}
     >
-      <SafeAreaView style={styles.body}>
-        <View
-          style={[
-            styles.body,
-            protectTop && styles.protectedBody,
-            rail?.side === 'left' && {
-              paddingLeft: Math.max(0, rail.laneWidth - insets.left),
-            },
-            rail?.side === 'right' && {
-              paddingRight: Math.max(0, rail.laneWidth - insets.right),
-            },
-          ]}
-          onLayout={centeredContent ? centered.onBodyLayout : undefined}
-          testID={windowTestID + '-body'}
-        >
-          {centeredContent ? (
-            <CenteredModalActionContent
-              onLayout={centered.onContentLayout}
-              testID={windowTestID + '-centered-content'}
-            >
-              {children}
-            </CenteredModalActionContent>
-          ) : (
-            children
-          )}
-        </View>
-        {!rail && !top && !occupiedShort ? dock : null}
-      </SafeAreaView>
-      {useTopOverlay ? (
-        <FloatingModalPageActions
-          actions={actions}
-          onAction={activate}
-          insets={insets}
-          testID={dockTestID + '-top-lane'}
-        />
-      ) : null}
+      <FloatingTopActionHost
+        actions={useTopOverlay ? actions : []}
+        onAction={activate}
+        testID={dockTestID + '-top-lane'}
+      >
+        <SafeAreaView style={styles.body}>
+          <View
+            style={[
+              styles.body,
+              rail?.side === 'left' && {
+                paddingLeft: Math.max(0, rail.laneWidth - insets.left),
+              },
+              rail?.side === 'right' && {
+                paddingRight: Math.max(0, rail.laneWidth - insets.right),
+              },
+            ]}
+            onLayout={centeredContent ? centered.onBodyLayout : undefined}
+            testID={windowTestID + '-body'}
+          >
+            {centeredContent ? (
+              <CenteredModalActionContent
+                contentTop={contentTop}
+                onLayout={centered.onContentLayout}
+                testID={windowTestID + '-centered-content'}
+              >
+                {children}
+              </CenteredModalActionContent>
+            ) : (
+              <TopActionContentFree.Provider value={clearsScroll}>
+                {children}
+              </TopActionContentFree.Provider>
+            )}
+          </View>
+          {!rail && !top && !occupiedShort ? dock : null}
+        </SafeAreaView>
+      </FloatingTopActionHost>
       {rail ? (
         <View
           style={[
@@ -235,7 +236,6 @@ function ConfirmActionSheetBody({
 const styles = StyleSheet.create({
   window: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
-  protectedBody: { paddingTop: floatingModalActionTarget, overflow: 'hidden' },
   rail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
   right: { right: 0 },

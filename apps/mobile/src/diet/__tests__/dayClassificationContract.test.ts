@@ -43,7 +43,8 @@ async function run(text: string) {
     async () => model,
     {
       has: async () => true,
-      hasDigest: async () => true,
+      state: async () => 'granted',
+      digestState: async () => 'granted',
       grant: async () => null,
     },
   );

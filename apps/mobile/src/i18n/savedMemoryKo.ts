@@ -37,6 +37,7 @@ export const savedMemoryKo = {
     '이 기억의 저장된 내용을 표시할 수 없어요. 사용할 수 없는 기억은 AI가 재사용하지 않아요.',
   'savedMemory.historicalSnapshot':
     '지금 확인할 수 없는 출처가 있어 저장된 내용만 표시해요. AI는 이 기억을 재사용하지 않아요.',
+  'savedMemory.notReused': 'AI가 재사용하지 않아요',
   'savedMemory.reviewAgain':
     '원래 진료 질문이나 조사 화면에서 최신 근거로 다시 검토해 새 기억을 저장해 주세요. 이 화면에서는 AI 요청을 보내지 않아요.',
   'savedMemory.contentTitle': '기억 내용',
@@ -64,7 +65,7 @@ export const savedMemoryKo = {
   'savedMemory.openMemory': '저장된 기억 보기',
   'savedMemory.refresh': '새로고침',
   'savedMemory.privacy':
-    "이 화면을 열어도 AI에 전송되지 않아요. AI는 답변할 때 과거 건강 기록, '사용자가 직접 말한 내용'으로 표시된 기억, 검토한 진료 질문, 저장된 보고서, 이전 대화를 찾아 읽을 수 있어요. 외부 AI를 쓰면 읽은 내용이 동의한 범위에서 전송돼요.",
+    "이 화면을 열어도 AI에 전송되지 않아요. AI는 답변할 때 과거 건강 기록, '사용자가 직접 말한 내용'으로 표시된 기억, 대화에서 저장한 메모, 검토한 진료 질문, 저장된 보고서, 이전 대화를 찾아 읽을 수 있어요. 외부 AI를 쓰면 읽은 내용이 동의한 범위에서 전송돼요.",
   'savedMemory.loading': '기억을 불러오는 중이에요.',
   'savedMemory.failed': '기억을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
   'savedMemory.invalidated': '기록이 변경되어 기억을 다시 불러와야 해요.',

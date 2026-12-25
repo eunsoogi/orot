@@ -62,6 +62,7 @@ describe('rebuilds from the saved conversation', () => {
       }),
       'request',
       undefined,
+      undefined,
       { id: 'conversation-1' },
     );
     expect(kept.plain).toHaveBeenCalledTimes(1);
@@ -137,6 +138,16 @@ describe('rebuilds from the saved conversation', () => {
       conversationRequest([first], 'third question'),
       reply('third answer'),
     );
+    expect(kept.sessions()).toEqual(['session-1', 'session-1', 'session-2']);
+  });
+
+  test('after a reply that the SDK reports as incomplete', async () => {
+    const kept = await afterFirstTurn();
+    const request = conversationRequest([first], second.question);
+    await expect(
+      kept.send(request, failure('INCOMPLETE_REPLY')),
+    ).rejects.toMatchObject({ code: 'INCOMPLETE_REPLY' });
+    await kept.repeat(request, reply(second.answer));
     expect(kept.sessions()).toEqual(['session-1', 'session-1', 'session-2']);
   });
 

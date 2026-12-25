@@ -92,6 +92,7 @@ export function LiveConversationVoiceEntry(
         return result;
       },
       isCurrent: ownsCall,
+      consentMissing: permission.denied,
       changed: (value, paused) => {
         if (value.phase === 'authorizing') catalogCurrent = undefined;
         // A pause cancels the current challenge while keeping the native
@@ -111,7 +112,8 @@ export function LiveConversationVoiceEntry(
           );
       },
       transcript: event => {
-        common.observeTranscript(event);
+        // Late words are no new speech: they must not end a request that is under way.
+        if (!event.whileAway) common.observeTranscript(event);
         if (mounted) setTranscripts(prior => withTranscript(prior, event));
       },
     });
@@ -136,7 +138,7 @@ export function LiveConversationVoiceEntry(
         // revocation listener until dismissal or an actual owner change.
         permission.park();
         common.retire();
-        session.stop();
+        session.fail();
       }
     });
     return () => {
@@ -185,7 +187,8 @@ export function LiveConversationVoiceEntry(
           }
         }))
       ) {
-        if (owner.current === session)
+        // Leaving the app during the check cancels the start without an answer.
+        if (owner.current === session && permission.denied())
           setState({ ...initialVoiceState, phase: 'error', error: 'consent' });
         return;
       }
@@ -213,8 +216,10 @@ export function LiveConversationVoiceEntry(
     setVisible(false);
     setTranscripts([]);
   };
+  // A staged photo explains the composer, not a call that is on screen.
   // Live turn detection advances after a pause; the modal has no finish control.
-  const status = voiceStatus(props.photoPending, false, false, state, {
+  const photo = !visible && props.photoPending;
+  const status = voiceStatus(photo, false, false, state, {
     manualFinish: false,
   });
   useEffect(() => {

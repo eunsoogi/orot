@@ -1,13 +1,11 @@
 import type { Appointment } from '@orot/domain';
 import { providerSuccess } from '@orot/model-runtime';
-import type {
-  LanguageModelProvider,
-  LanguageModelRequest,
-} from '@orot/model-runtime';
+import type { LanguageModelProvider } from '@orot/model-runtime';
 import { visitQuestionCitationKey } from '../src/agent/visitQuestions/evidence';
 import type { VisitQuestionEvidenceCollection } from '../src/agent/visitQuestions/evidenceCollection';
 import type { VisitQuestionContextResult } from '../src/agent/visitQuestions/evidenceService';
 import type { VisitQuestionEvidenceItem } from '../src/agent/visitQuestions/taskContract';
+import { offeredEvidenceIds } from './offeredEvidenceIds';
 
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 
@@ -101,28 +99,12 @@ export function createPreparedContext(): ReadyContext {
     evidence: collection(initial),
     searchEvidence: async () => collection(supplemental),
     revalidateEvidence: async () => true,
+    loadCitedSource: async item => item,
     reloadPersonalEvidence: async reference =>
       [initial, supplemental].find(
         item => item.evidenceId === reference.evidenceId,
       ),
   };
-}
-
-function citationReferences(request: LanguageModelRequest): string[] {
-  // Use exactly the opaque citation IDs offered by the runtime.
-  const marker =
-    'Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n';
-  for (let index = request.messages.length - 1; index >= 0; index -= 1) {
-    const message = request.messages[index];
-    if (
-      message?.role !== 'tool' &&
-      typeof message?.content === 'string' &&
-      message.content.startsWith(marker)
-    ) {
-      return JSON.parse(message.content.slice(marker.length)) as string[];
-    }
-  }
-  throw new Error('The synthetic request did not include citation references.');
 }
 
 // The fake provider receives only opaque aliases while the real workflow performs each role handoff.
@@ -157,7 +139,7 @@ export function createSyntheticProvider(
         });
       }
 
-      const references = citationReferences(request);
+      const references = offeredEvidenceIds(request);
       const citation = references[references.length - 1];
       if (!citation)
         throw new Error('No synthetic evidence reference was available.');

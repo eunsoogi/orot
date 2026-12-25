@@ -96,16 +96,3 @@ export async function removeMealPhotoLimit(transaction: SqlExecutor): Promise<vo
     [RETIRED_LIMIT_TRIGGER],
   );
 }
-
-/** Removes every meal, photo row, exclusion and custom food for the all-local-data wipe.
- * Photo files are removed by the native file store when it reconciles against these rows. */
-export async function clearMealTables(transaction: SqlExecutor): Promise<void> {
-  const present = await transaction.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meal_entries'",
-  );
-  if (!present.rows.length) return;
-  await transaction.execute('DELETE FROM meal_photos');
-  await transaction.execute('DELETE FROM meal_entries');
-  await transaction.execute('DELETE FROM meal_photo_exclusions');
-  await transaction.execute('DELETE FROM custom_foods');
-}

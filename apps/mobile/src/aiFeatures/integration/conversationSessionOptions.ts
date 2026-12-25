@@ -1,4 +1,4 @@
-import { conversationPreviousDisplayOption } from './conversationPreviousDisplayOption';
+import { conversationJoinedHistoryOption } from './conversationJoinedHistoryOption';
 import { conversationHistoryPageOption } from './conversationHistoryPageOption';
 import { conversationSavedHistoryDisplayOption } from './conversationSavedHistoryDisplayOption';
 import { restoreConversationSessionTurns } from './restoreConversationSessionTurns';
@@ -49,7 +49,7 @@ export function createConversationSessionOptions(
         consent: input.consent,
       }),
     }),
-    readPreviousDisplay: conversationPreviousDisplayOption(openStorage),
+    readJoinedHistory: conversationJoinedHistoryOption(openStorage),
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(openStorage),
     readPlainContextPage: async (...args) =>
       (await openStorage()).readPlainContextPage(...args),

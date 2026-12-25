@@ -5,6 +5,7 @@ import {
   dayPhotoScope,
   localMealMenuRecognitionConsent,
 } from './mealMenuRecognitionConsent';
+import { runOnce, type InterruptibleRun } from './interruptibleRun';
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { sendUntilAborted } from './mealMenuRecognitionSend';
 import type { DayPhoto } from './mealPhotoNative';
@@ -79,7 +80,8 @@ function decisions(text: string, count: number): Verdict[] | null {
 export const DAY_CLASSIFICATION_BATCH_SIZE = 3;
 export const DAY_CLASSIFICATION_CONCURRENCY = 4;
 
-// Interrupted batches are never retried. Keep only results that actually arrived,
+// A failed batch is not retried, except when a background or lock broke it (`run`).
+// Keep only results that actually arrived,
 // preserving deterministic input order while dispatching batches with bounded concurrency.
 export async function classifyDay(
   photos: DayPhoto[],
@@ -90,8 +92,9 @@ export async function classifyDay(
   consent = dayConsent(),
   stillAllowed?: (batch: DayPhoto[]) => Promise<boolean>,
   concurrency = DAY_CLASSIFICATION_CONCURRENCY,
+  run: InterruptibleRun = runOnce,
 ) {
-  const valid = captureMealMenuConsentValidity();
+  const valid = captureMealMenuConsentValidity(target);
   if (signal.aborted || !valid()) {
     return { results: new Map<string, Verdict>(), reason: 'cancelled' };
   }
@@ -119,6 +122,40 @@ export async function classifyDay(
     }
     if (!runAbort.signal.aborted) runAbort.abort();
   };
+  /** One send with its checks. `null` means the run ended while it was checking. */
+  const attempt = async (batch: DayPhoto[], interrupted: () => boolean) => {
+    if (stillAllowed && !(await stillAllowed(batch)))
+      return { halt: 'accessChanged' };
+    if (!current()) return null;
+    const input = await resolve();
+    if (!current()) return null;
+    const allowed =
+      input.status === 'supported' &&
+      input.providerId === target.providerId &&
+      input.modelId === target.modelId &&
+      input.recipient === target.recipient &&
+      input.destination === target.destination &&
+      input.structuredOutput === target.structuredOutput &&
+      batch.every(item => isSendablePhotoJPEG(item.jpeg)) &&
+      (await consent.has(input));
+    if (!current()) return null;
+    if (!allowed) return { halt: 'unavailable' };
+    // Photos are not sent while the app is away. `run` repeats the checks after the return.
+    if (interrupted()) return { halt: 'cancelled' };
+    return sendUntilAborted(
+      () =>
+        input.send({
+          jpegBase64s: batch.map(item => item.jpeg),
+          prompt: classificationPrompt(batch.length),
+          ...(target.structuredOutput
+            ? { responseFormat: dayPhotoFormat(batch.length) }
+            : {}),
+          signal: runAbort.signal,
+          isCurrent: current,
+        }),
+      runAbort.signal,
+    );
+  };
   const runWorker = async () => {
     while (true) {
       if (!current()) {
@@ -128,48 +165,23 @@ export async function classifyDay(
       const batchIndex = nextBatchIndex++;
       if (batchIndex >= batches.length) return;
       const batch = batches[batchIndex]!;
-      if (stillAllowed && !(await stillAllowed(batch))) {
-        halt('accessChanged');
-        return;
-      }
-      if (!current()) {
-        if (signal.aborted || !valid()) halt('cancelled');
-        return;
-      }
-      const input = await resolve();
-      if (!current()) {
-        if (signal.aborted || !valid()) halt('cancelled');
-        return;
-      }
-      if (
-        input.status !== 'supported' ||
-        input.providerId !== target.providerId ||
-        input.modelId !== target.modelId ||
-        input.recipient !== target.recipient ||
-        input.destination !== target.destination ||
-        input.structuredOutput !== target.structuredOutput ||
-        !batch.every(item => isSendablePhotoJPEG(item.jpeg)) ||
-        !(await consent.has(input)) ||
-        !current()
-      ) {
-        halt(signal.aborted || !valid() ? 'cancelled' : 'unavailable');
-        return;
-      }
-      const reply = await sendUntilAborted(
-        () =>
-          input.send({
-            jpegBase64s: batch.map(item => item.jpeg),
-            prompt: classificationPrompt(batch.length),
-            ...(target.structuredOutput
-              ? { responseFormat: dayPhotoFormat(batch.length) }
-              : {}),
-            signal: runAbort.signal,
-            isCurrent: current,
-          }),
-        runAbort.signal,
+      const reply = await run(
+        interrupted => attempt(batch, interrupted),
+        // Repeating passes every access, model and consent check again.
+        answer =>
+          !current() ||
+          (answer !== null &&
+            'status' in answer &&
+            (answer.status === 'text' ||
+              (answer.status === 'failed' && answer.reason === 'refused'))),
       );
       if (signal.aborted || !valid()) {
         halt('cancelled');
+        return;
+      }
+      if (!reply) return;
+      if ('halt' in reply) {
+        halt(reply.halt);
         return;
       }
       if (reply.status === 'cancelled') {

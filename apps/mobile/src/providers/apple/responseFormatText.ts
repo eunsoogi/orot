@@ -38,30 +38,6 @@ function leadingSentences(text: string) {
   return `${plainFirst} ${text.slice(0, end < 0 ? BRIEF_GUIDANCE : end + 1)}`;
 }
 
-/** The same reply without its layout list, which the app accepts as text alone. It
- * is only for asking again after an answer that wrote nothing more where that list
- * begins. The app shows the text alone for every layout that is not complete,
- * whichever model wrote it. */
-export function withoutLayout(schema: AppleNativeSchema): AppleNativeSchema {
-  if (schema.kind === 'union')
-    return { ...schema, choices: schema.choices.map(withoutLayout) };
-  if (schema.kind !== 'object') return schema;
-  return {
-    ...schema,
-    properties: schema.properties
-      .filter(
-        property =>
-          property.schema.kind !== 'array' ||
-          property.schema.minimumElements ||
-          (property.description?.length ?? 0) <= LONG_GUIDANCE,
-      )
-      .map(property => ({
-        ...property,
-        schema: withoutLayout(property.schema),
-      })),
-  };
-}
-
 /** Leave out optional fields that this turn cannot use. The local model otherwise
  * often fills them, and every extra token delays the answer. */
 export function withoutUnused(

@@ -1,3 +1,4 @@
+import { carryTerminalGenerationLimit } from '@orot/model-runtime';
 import type {
   LanguageModelInputPart,
   LanguageModelRequest,
@@ -42,13 +43,18 @@ export function appleConversation({
   return conversation && expectedReplies ? { ...conversation, expectedReplies } : conversation;
 }
 
-export function analysisArguments(
-  options: AppleGenerationOptions,
-): [number?, AppleConversationInvocation?] {
-  const { analysisContextWindow: window } = options;
-  const conversation = appleConversation(options);
-  if (conversation) return [window, conversation];
+export function analysisArguments(options: AppleGenerationOptions): [number?, 'repeat'?] {
+  const window = options.analysisContextWindow;
+  if (options.repeated) return [window, 'repeat'];
   return window === undefined ? [] : [window];
+}
+
+export function generateArguments(
+  options: AppleGenerationOptions,
+): [number?, 'repeat'?, AppleConversationInvocation?] {
+  const conversation = appleConversation(options);
+  const [window, session] = analysisArguments(options);
+  return conversation ? [window, session, conversation] : analysisArguments(options);
 }
 
 export function appleAvailabilityFailure(
@@ -114,6 +120,17 @@ export function nativeFailure(error: unknown): ProviderError {
       message: 'The selected Apple model context was exceeded.',
       retryable: false,
     };
+  }
+  // The SDK reported that it ended this reply early. No caller may take its text for complete.
+  if (code === 'INCOMPLETE_REPLY') {
+    return carryTerminalGenerationLimit(
+      {
+        code: 'output_length_limit',
+        message: 'The Apple model reply is not complete.',
+        retryable: false,
+      },
+      'generation_length',
+    );
   }
   if (code === 'PCC_QUOTA_EXCEEDED') return { code: 'rate_limited', message, retryable: false };
   if (code === 'PCC_NETWORK_UNAVAILABLE' || code === 'PCC_SERVICE_UNAVAILABLE') {

@@ -10,9 +10,11 @@ import { setupSummaryParentMutationGuards } from './summaryParentMutationGuards'
 import { setupDailyReportHistoricalBodies } from './dailyReportHistoricalBody';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { setupResearchInputGuards } from './researchInputGuards';
-import { completeSummaries } from './summaryDeletionPolicy';
+import {
+  citedRecordDeletions,
+  completeSummariesCiting,
+} from './citedSourceChanges';
 import { markEditedSummaries } from './conversationSourceWithdrawals';
-import { keptVisitRecordSummaries } from './savedReportSourceEdits';
 import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
 
 /** Install Summary's owned dependency guards within the caller's transaction. */
@@ -45,33 +47,14 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
     'DELETE FROM symptom_summary_sources WHERE NOT EXISTS (SELECT 1 FROM symptom_summary_runs WHERE id = summary_id)',
   );
   await setupSummaryPeriods(tx);
-  // Deleting a cited record, by the person or by Apple Health sync, keeps the
-  // saved text for display and closes the result to new use, like an edit.
-  // Manual history is outside STORAGE_TABLES but carries the same boundary.
-  for (const [name, kind, table] of [
-    ...Object.entries(STORAGE_TABLES).map(([record, records]) => [
-      `summary_source_deleted_${record}`,
-      record,
-      records.table,
-    ]),
-    [
-      'summary_manual_history_deleted',
-      'manual_history',
-      'manual_history_entries',
-    ],
-  ])
+  // Deleting a cited record keeps the saved text for display and closes the
+  // result to new use, like an edit.
+  for (const { name, event, cited } of citedRecordDeletions)
     await replaceTriggerDefinition(
       tx,
-      `CREATE TRIGGER ${name} AFTER DELETE ON ${table} BEGIN
-      ${markEditedSummaries(completeSummaries(`SELECT summary_id FROM symptom_summary_sources WHERE record_kind = '${kind}' AND record_id = OLD.id`))} END`,
+      `CREATE TRIGGER ${name} AFTER ${event} BEGIN
+      ${markEditedSummaries(completeSummariesCiting(cited))} END`,
     );
-  // A visit question or answer stays when its source is deleted, so no row
-  // deletion reports it. Its fence closes the summaries that cite it.
-  await replaceTriggerDefinition(
-    tx,
-    `CREATE TRIGGER summary_visit_record_kept AFTER INSERT ON source_deletion_tombstones BEGIN
-    ${markEditedSummaries(completeSummaries(keptVisitRecordSummaries('built.record_id = NEW.source_id')))} END`,
-  );
   // Memory may be opened after history. Install its deletion guard before either can write.
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
@@ -82,8 +65,8 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
   await setupResearchInputGuards(tx);
   await onReviewedMemoryDeletion(tx, 'summary_memory_deleted', id =>
     markEditedSummaries(
-      completeSummaries(
-        `SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = ${id}`,
+      completeSummariesCiting(
+        `record_kind = 'reviewed_memory' AND record_id = ${id}`,
       ),
     ),
   );

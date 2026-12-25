@@ -28,33 +28,12 @@ export interface LanguageModelGuidance {
   readonly providerReportInputWindow?: 'catalog-input';
 }
 
-/** Limits for an answer after a completed record lookup. Only progress resets them:
- * text, reasoning or tool-argument output that the adapter reports. Keep-alive
- * frames, headers and repeated snapshots never count. */
-export interface LookupAnswerWatchdog {
-  /** From dispatch until the first progress event. */
-  readonly firstProgressMs: number;
-  /** Between later progress events. */
-  readonly progressGapMs: number;
-}
-
-/** Remote defaults without recorded measurements (#4025). Change them only when the
- * gaps of completed answers show a need, and record the reason on the issue. */
-export const REMOTE_LOOKUP_ANSWER_WATCHDOG: LookupAnswerWatchdog = Object.freeze({
-  firstProgressMs: 120_000,
-  progressGapMs: 30_000,
-});
-
 /** Adapter declarations that describe the wire and processing boundary only. */
 export interface LanguageModelDeclarations extends LanguageModelGuidance, ProcessingDeclaration {
   /** Window tokens one Conversation turn needs beside its saved history: instructions,
    * tools, response format, this turn's evidence and the reply. Saved history is
    * summarized before it grows into this room. Omitted means no declared need. */
   readonly conversationTurnReserveTokens?: number;
-  /** The shared runtime may stop and retry a silent reply after a completed
-   * lookup. The adapter reports progress through `onProgress` and cancels the
-   * active request when the per-call signal aborts. */
-  readonly lookupAnswerWatchdog?: LookupAnswerWatchdog;
 }
 
 /** A disabled or missing stream must keep its ordinary completion path.
@@ -68,30 +47,6 @@ export function canStreamOrderedResult(provider?: LanguageModelProvider): boolea
     capabilities.toolCalling &&
     typeof provider?.stream === 'function',
   );
-}
-
-/** One signal that aborts when either input does. Call `release` when the request
- * ends: it removes the listeners from both inputs, as does an abort. */
-export function eitherAbortSignal(
-  first?: AbortSignal,
-  second?: AbortSignal,
-): { readonly signal: AbortSignal | undefined; release(): void } {
-  if (!first || !second) return { signal: first ?? second, release: () => undefined };
-  const controller = new AbortController();
-  const release = () => {
-    first.removeEventListener('abort', abort);
-    second.removeEventListener('abort', abort);
-  };
-  const abort = () => {
-    release();
-    controller.abort();
-  };
-  if (first.aborted || second.aborted) abort();
-  else {
-    first.addEventListener('abort', abort, { once: true });
-    second.addEventListener('abort', abort, { once: true });
-  }
-  return { signal: controller.signal, release };
 }
 
 /** Trust the selected adapter's explicit declaration, not a remote processing flag or model text.

@@ -36,6 +36,13 @@ jest.mock('../../../providers/apple/keptAside', () => {
   const { trackKeptRequest } = jest.requireActual('./appleTurnNativeModule');
   return { ...actual, keptAside: trackKeptRequest(actual.keptAside) };
 });
+jest.mock('../../conversationWorkflowOutcome', () => {
+  const actual = jest.requireActual('../../conversationWorkflowOutcome');
+  const { trackAcceptedAnswers } = jest.requireActual(
+    './appleTurnAcceptedAnswer',
+  );
+  return trackAcceptedAnswers(actual);
+});
 
 const { env } = require('node:process') as {
   env: Record<string, string | undefined>;

@@ -176,6 +176,8 @@ test('upgrades version nine while preserving saved rows and avoiding destructive
     });
     // Rebuilding owned integrity triggers is compatible; no other object may be dropped.
     const replacedTriggers = [
+      'visit_questions_reject_removed_reference_insert',
+      'visit_questions_reject_removed_reference_update',
       'visit_question_records_reject_removed_reference_insert',
       'visit_question_records_reject_removed_reference_update',
       'source_records_delete_encounters_dependencies',

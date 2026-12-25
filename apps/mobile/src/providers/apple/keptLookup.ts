@@ -105,10 +105,19 @@ export function toolCall(
 ): LanguageModelResponse {
   return {
     text: '',
-    toolCalls: [{ id: `${requestId}-tool-0`, name, arguments: args }],
+    toolCalls: [{ id: requestId + keptCall, name, arguments: args }],
     finishReason: 'tool_calls',
   };
 }
+
+const keptCall = '-kept-tool-0';
+
+/** A kept session's lookup ended with its reply, so no native call waits for the
+ * result. A separate session must read it as ordinary input, as a repeat does. */
+export const hasKeptResult = ({ messages }: LanguageModelRequest): boolean =>
+  messages.some(
+    message => message.role === 'tool' && message.toolCallId.endsWith(keptCall),
+  );
 
 /** A growing reply is answer text only once its type is written as a result. */
 export function isAnswerText(text: string): boolean {

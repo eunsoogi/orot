@@ -60,12 +60,12 @@ final class LanguageModelSession: @unchecked Sendable {
     }
 
     func respond(to prompt: String, options: GenerationOptions) async throws -> HostReply<String> {
-        var last: String?
+        var last: HostReply<String>?
         for try await value in streamResponse(to: prompt, options: options) {
-            last = value.content
+            last = HostReply(content: value.content, rawContent: value.rawContent)
         }
         guard let last else { throw HostProbe.emptyResponse }
-        return HostReply(content: last)
+        return last
     }
 
     func respond(to prompt: String, schema: GenerationSchema, includeSchemaInPrompt: Bool = true, options: GenerationOptions) async throws -> HostReply<GeneratedContent> {
@@ -74,7 +74,7 @@ final class LanguageModelSession: @unchecked Sendable {
             last = value.rawContent
         }
         guard let last else { throw HostProbe.emptyResponse }
-        return HostReply(content: last)
+        return HostReply(content: last, rawContent: last)
     }
 
     func streamResponse(to prompt: String, options: GenerationOptions)
@@ -123,8 +123,10 @@ final class LanguageModelSession: @unchecked Sendable {
     }
 }
 
+/// `rawContent` carries the SDK's own mark of a complete reply, which the bridge checks.
 struct HostReply<Content> {
     let content: Content
+    let rawContent: GeneratedContent
 }
 
 @available(macOS 27.0, *)

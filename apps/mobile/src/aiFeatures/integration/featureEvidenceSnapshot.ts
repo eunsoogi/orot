@@ -7,6 +7,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { createLocalEvidenceSnapshot } from './evidenceSnapshot';
 import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
 import type { AiFeatureLocalData } from './localData';
+import type { PrivateEvidenceRag } from './privateEvidenceRag';
 import { fingerprint } from './evidenceUtils';
 
 const indexedChunkFingerprints = new WeakMap<object, Map<string, string>>();
@@ -111,10 +112,13 @@ export async function loadFeatureEvidenceSnapshot(
     inventory: selection.catalog,
     records,
     candidateRecords: selection.candidates,
+    unloadedSources: selection.unloadedSources,
     // Coverage includes truncation from either independently bounded source.
     hasMoreCandidates:
       selection.hasMoreCandidates || manualHistorySelection.hasMoreCandidates,
     documentNotes: selection.documentNotes,
+    undatedHistoryLeftOut: manualHistorySelection.undatedMatch,
+    calendarDates: scope?.localDays !== undefined,
     manualHistoryCandidates: manualHistorySelection.candidates,
     persistedChunks,
     loadCurrentPersistedChunks: () => data.loadCurrentChunks(identities),
@@ -134,22 +138,23 @@ export async function loadFeatureEvidenceSnapshot(
   return snapshot;
 }
 
-/** Re-embeds only missing or changed local text while the encrypted RAG service remains open. */
+/** Re-embeds only missing or changed local text while the encrypted RAG service remains open.
+ * The index refuses the aliases of a turn, so only a private adapter is accepted. */
 export async function indexChangedFeatureEvidence(
-  data: AiFeatureLocalData,
+  rag: PrivateEvidenceRag,
   snapshot: Pick<LocalEvidenceSnapshot, 'chunks'>,
   signal: AbortSignal,
 ): Promise<void> {
-  let fingerprints = indexedChunkFingerprints.get(data.rag);
+  let fingerprints = indexedChunkFingerprints.get(rag);
   if (!fingerprints) {
     fingerprints = new Map();
-    indexedChunkFingerprints.set(data.rag, fingerprints);
+    indexedChunkFingerprints.set(rag, fingerprints);
   }
   const changed = snapshot.chunks.filter(
     chunk => fingerprints?.get(chunk.id) !== fingerprint(chunk.text),
   );
   if (changed.length > 0) {
-    await data.rag.index(changed, { signal });
+    await rag.index(changed, { signal });
     for (const chunk of changed) {
       fingerprints.set(chunk.id, fingerprint(chunk.text));
     }

@@ -2,6 +2,7 @@ import type { AggregateSyncStatusOrder } from '../healthkit/aggregateSyncStatusO
 import { bindOverviewPointCommitOwner } from '../routes/overview/overviewPointCommits';
 import { bindRecordsObservationImportOwner } from '../healthkit/recordsObservationCommits';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
+import { areHealthImportsOff } from '../healthkit/healthImportRetirement';
 import { reportHealthImportDiagnostic } from '../healthkit/healthImportDiagnostic';
 import {
   isRecordRepositoryForDatabase,
@@ -37,7 +38,8 @@ function bindKnownStepAnchorRepository<T extends RecordRepository>(
   const advance = stepAnchorConnection(database);
   if (advance)
     repositories.set(repository, (write, operationCurrent) => {
-      const ownsWrite = () => current() && operationCurrent();
+      const ownsWrite = () =>
+        current() && operationCurrent() && !areHealthImportsOff();
       if (ownsWrite()) return advance(write, ownsWrite);
       // The repository can retire before the writer is reached.
       if (write.kind === 'auto-sync-status')

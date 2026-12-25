@@ -206,15 +206,15 @@ extension AppointmentConsentUITests {
     }
 }
 
-/// Uses the real disclosure's scoped ScrollView without requiring a long paragraph to fit in one viewport.
+/// The consent shows its rows on one page, or both edges stay reachable in its own scroll view.
 extension ClassificationConsentUITestSupport {
     static func assertExternalConsentControls(_ app: XCUIApplication) -> Bool {
         let sheet = UITestConditions.element(app, "inference-disclosure-sheet")
         let scroll = UITestConditions.element(app, "inference-disclosure-content")
         let scope = UITestConditions.element(app, "inference-disclosure-scope")
-        guard sheet.waitForAppearance(), scroll.exists, scope.exists,
-              FormUITestConditions.readingEdgesReachable(scope, app: app, page: sheet, scroll: scroll)
-        else { XCTFail("Both shared disclosure text edges must be reachable"); return false }
+        guard sheet.waitForAppearance(), scope.waitForAppearance(),
+              scroll.exists ? FormUITestConditions.readingEdgesReachable(scope, app: app, page: sheet, scroll: scroll) : app.frame.contains(scope.frame)
+        else { XCTFail("Both shared disclosure row edges must be reachable"); return false }
         return true
     }
 
