@@ -204,7 +204,7 @@ export function beginOrdinaryConversationMemoryTask(
     },
     async finish(
       ownerCurrent: () => boolean,
-      admitSettlement: () => boolean = () => true,
+      admitSettlement: () => boolean | Promise<boolean> = () => true,
     ) {
       if (finishing) return false;
       finishing = true;
@@ -227,7 +227,7 @@ export function beginOrdinaryConversationMemoryTask(
           !receipt ||
           (receipt.scope ?? 'reply-preferences') !== selectedScope ||
           !allowed() ||
-          !admitSettlement()
+          !(await admitSettlement())
         )
           return false;
         signal.addEventListener('abort', discard, { once: true });
