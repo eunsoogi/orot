@@ -51,7 +51,8 @@ test('only a small declared window is part of the route', async () => {
       credential('epoch-1'),
     );
   expect(await key(4096)).toContain('"contextWindowTokens":4096');
-  expect(await key(200_000)).toBe(await key());
+  for (const larger of [8193, 200_000])
+    expect(await key(larger)).toBe(await key());
 });
 
 test('a new key, provider or model produces a different route identity', async () => {

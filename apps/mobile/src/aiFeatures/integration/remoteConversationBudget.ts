@@ -1,4 +1,5 @@
 import {
+  ANALYSIS_CONTEXT_TOKENS,
   estimatedMessagesTokens,
   type ConversationContextTurn,
   type ConversationPromptContext,
@@ -28,27 +29,22 @@ export function remoteConversationHistoryBudget(option: BudgetOption) {
     : Math.min(Math.floor(contextWindowTokens / 2), MAX_REMOTE_HISTORY_TOKENS);
 }
 
-/** From this history budget up, one request holds everything a summary needs. */
-export const UNBOUNDED_SUMMARY_BUDGET = 32_000;
-
-/** Response ceiling for one bounded summary. A quarter of a larger window
- * would reach the whole 8,192 request ceiling of one summary request, so no
- * summary request could ever fit; this keeps room for the turns. */
-const MAX_BOUNDED_SUMMARY_RESPONSE_TOKENS = 2048;
-
-/** The window that also bounds each summary request, for a budget below the
- * limit above. Only the declared window decides, never where the model runs. */
+/** The window that also bounds each summary request: one that is no larger than
+ * the shared ceiling of a bounded request. Only the declared window decides,
+ * never where the model runs. */
 export function boundedSummaryWindow(option: BudgetOption) {
-  return remoteConversationHistoryBudget(option) < UNBOUNDED_SUMMARY_BUDGET
-    ? declaredContextWindow(option.contextWindowTokens).contextWindowTokens
+  const { contextWindowTokens } = declaredContextWindow(
+    option.contextWindowTokens,
+  );
+  return contextWindowTokens && contextWindowTokens <= ANALYSIS_CONTEXT_TOKENS
+    ? contextWindowTokens
     : undefined;
 }
 
 /** Earlier turns may use the history budget less `reserved`, the block that
- * carries earlier sessions. In a small window a summary may use half of that,
- * at most the response ceiling, so it can travel with a verbatim tail. One
- * summary request also stays within the smaller of the window and the shared
- * 8,192 analysis ceiling (`conversationSummaryFits`). */
+ * carries earlier sessions. In a small window a summary may use half of that, so
+ * it can travel with a verbatim tail, and one summary request stays within the
+ * window (`conversationSummaryFits`). */
 export function conversationHistorySizes(option: BudgetOption, reserved = 0) {
   const budget = remoteConversationHistoryBudget(option) - reserved;
   const window = boundedSummaryWindow(option);
@@ -71,10 +67,7 @@ function boundedSummary(
   contextWindowTokens: number,
   nativeContextAdmission: boolean,
 ) {
-  const maxOutputTokens = Math.max(
-    1,
-    Math.min(Math.floor(budget / 2), MAX_BOUNDED_SUMMARY_RESPONSE_TOKENS),
-  );
+  const maxOutputTokens = Math.max(1, Math.floor(budget / 2));
   return {
     budget,
     bound: {

@@ -124,7 +124,6 @@ test('a single old turn above about 750 Hangul characters does not fit one 4,096
 test.each([
   [4096, 2048, 1024],
   [8192, 4096, 2048],
-  [32768, 16384, 2048],
 ])(
   'a %i window: history %i, summary response %i, and a short summary request fits',
   (window, budget, response) => {
