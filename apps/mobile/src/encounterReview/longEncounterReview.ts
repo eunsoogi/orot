@@ -17,7 +17,7 @@ import { readLongTranscriptReview } from '../agent/encounter/longTranscriptRevie
 import type { ReviewResult } from './controller';
 import { prepareLocalEncounterExtraction } from './localEncounterPageExtraction';
 import { watchEncounterOperation } from './encounterOperation';
-import { unresolvedModelResult } from './startAdmission';
+import { stoppedLongReview, unresolvedModelResult } from './startAdmission';
 import { prepareLongEncounterPending } from './prepareLongEncounterPending';
 import { beginAppleTranscriptRevision } from './appleTranscriptNative';
 import {
@@ -68,7 +68,7 @@ export function createLongEncounterReview(
       if (signal.aborted || lifetime.aborted) return { status: 'cancelled' };
       if (!selectionCurrent()) return { status: 'unavailable' };
       // An unknown selection is not a length problem and must not report one.
-      if (remote === 'model-unavailable') return { status: remote };
+      if (typeof remote === 'string') return { status: remote };
       if (selected && selected.status !== 'ready')
         return unresolvedModelResult(selected);
       const witness = remote ?? selected?.onDeviceSelectionWitness;
@@ -103,7 +103,7 @@ export function createLongEncounterReview(
         });
         if (lease.signal.aborted) unsubscribeSelection();
         if (!(await lease.confirm()) || signal.aborted)
-          return { status: 'unavailable' };
+          return { status: stoppedLongReview(remote?.denied()) };
         const database = await openObservedEncounterPageDatabase(
           sourceId,
           lease,
@@ -155,16 +155,12 @@ export function createLongEncounterReview(
               revisionLease,
             }));
         if (signal.aborted) return { status: 'cancelled' };
-        if (
-          result?.status === 'invalid-candidates' &&
-          !lease.signal.aborted &&
-          read.ownerCurrent()
-        )
-          return { status: 'invalid-candidates' };
-        if (result?.status !== 'complete')
+        if (result?.status !== 'complete') {
+          const live = !lease.signal.aborted && read.ownerCurrent();
           return {
-            status: remote?.denied() ? 'consent-denied' : 'unavailable',
+            status: stoppedLongReview(remote?.denied(), live && result?.status),
           };
+        }
         const pending = await prepareLongEncounterPending({
           sourceId,
           database,
@@ -175,7 +171,7 @@ export function createLongEncounterReview(
           current,
         });
         if (!pending || (revisionLease && !revisionLease.confirm()))
-          return { status: 'unavailable' };
+          return { status: stoppedLongReview(remote?.denied()) };
         const publishedResult = await prepareLongEncounterDisplay({
           database,
           lease,
@@ -186,10 +182,14 @@ export function createLongEncounterReview(
           revisionLease,
           pending,
         });
-        if (!publishedResult) return { status: 'unavailable' };
+        if (!publishedResult)
+          return { status: stoppedLongReview(remote?.denied()) };
         operation.pending = pending;
         published = true;
         return publishedResult;
+      } catch (error) {
+        if (!remote?.denied()) throw error;
+        return { status: 'consent-denied' };
       } finally {
         signal.removeEventListener('abort', cancel);
         if (!published) lease.dispose();

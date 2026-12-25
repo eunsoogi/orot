@@ -16,7 +16,7 @@ import {
   selectedSavedMemoryExecutor,
 } from './savedMemoryReadScope';
 import { listNotesWithoutConversation } from './conversationNoteSources';
-import { listInvalidatedHealthPeriods } from './healthPeriodDependencies';
+import { listInvalidatedMemorySources } from './agentMemoryInvalidatedSources';
 import {
   deletedSymptomIds,
   listAllMemoryRecords,
@@ -31,8 +31,8 @@ import type {
 } from '@orot/agent-memory';
 import {
   decodeAgentMemoryRecord,
-  listSupersededTranscriptRevisionIds,
   listRemovedAgentMemorySourceIds,
+  listStoredAgentMemoryIds,
   referencesAnySource,
 } from './agentMemoryStorageRecords';
 import { ensureAgentMemorySchema } from './agentMemorySchema';
@@ -143,14 +143,13 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     await this.ensureTable();
     // Period deletion can fence a derived version while the Rememori engine is already open.
     // Refreshing through the existing invalidation port prevents its cached text from resurfacing.
-    return [
-      ...new Set([
-        ...(await listSupersededTranscriptRevisionIds(this.database)),
-        ...(await listInvalidatedHealthPeriods(this.database)),
-        ...(await listNotesWithoutConversation(this.database)),
-      ]),
-    ];
+    return listInvalidatedMemorySources(this.database);
   }
+
+  listStoredIds = async () => {
+    await this.ensureTable();
+    return listStoredAgentMemoryIds(this.database);
+  };
 
   listQuarantineRevision = async () => {
     await this.ensureTable();

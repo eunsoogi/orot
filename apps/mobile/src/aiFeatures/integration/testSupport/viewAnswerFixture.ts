@@ -6,7 +6,6 @@ import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceDa
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { entryIntentSender } from '../../../ragConversation/entryIntentSender';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { mockDirectPhotoAppState } from '../../../ragConversation/testSupport/mockDirectPhotoAppState';
 import { readonlyOpen } from '../../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 import * as secureDatabase from '../../../storage/secureDatabase';
 import { createSecureOverviewReader } from '../../../storage/secureOverviewReader';
@@ -16,34 +15,31 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createCurrentProtectedOverviewSources } from '../stockProtectedOverviewSources';
 import {
   changeSource,
+  putMeasuredWorkout,
   seedViewRecords,
   viewClock,
   viewFixtures,
 } from './viewAnswerRecords';
-import { installOverviewMetricBridges } from './overviewMetricBridges';
+import { forModel, viewReply } from './viewAnswerReplies';
+import { viewAnswerDevice } from './viewAnswerDevice';
+import { bindLocalProtectedDataGeneration } from '../../../encounterReview/localEncounterProtection';
+import { earlierViewResults } from './earlierViewResults';
 import { launchFileConversation } from './savedFileConversationFixture';
 import type { FileTurnModel } from './selectedFileTurnModels';
 
-/** What the synthetic model answers from a view, and what no store may keep. */
-export const viewAnswer = 'Synthetic answer from the view.';
-/** The views in the tool definitions of one model request, with their tool. */
-export function offeredViews(request: string) {
-  const { tools } = JSON.parse(request);
-  return (tools as readonly Record<string, any>[]).flatMap(tool => {
-    const schema = tool.inputSchema ?? tool.input_schema ?? tool.parameters;
-    const names: readonly string[] = schema?.properties?.view?.enum ?? [];
-    return names.map(view => ({ tool: tool.name as string, view }));
-  });
-}
-
 /** When a record of the answer changes. Each point follows a passed check. */
-export type ChangePoint = 'model answers' | 'next request' | 'save' | 'write';
+export type ChangePoint =
+  'read' | 'model answers' | 'next request' | 'save' | 'write';
 type Step = { readonly tool: string; readonly view: string };
 
 /** The app's own Conversation session, service, deletion check, protected
  * Overview reader and storage over one migrated database file. Only opening
  * the encrypted file, the model and the native modules are synthetic. */
-export async function viewConversation(kind: FileTurnModel) {
+export async function viewConversation(
+  kind: FileTurnModel,
+  /** Whether the person already has a result of each kind that AI wrote. */
+  { earlierResults = false } = {},
+) {
   jest.useFakeTimers({
     now: viewClock,
     doNotFake: [
@@ -58,10 +54,7 @@ export async function viewConversation(kind: FileTurnModel) {
       'performance',
     ],
   });
-  const app = mockDirectPhotoAppState();
-  const restoreBridges = installOverviewMetricBridges(
-    () => '00000000-0000-4000-8000-000000000001',
-  );
+  const device = viewAnswerDevice();
   const { f, database, records } = await openConversationToolLoadStore();
   const appointments = createAppointmentRepository(records, database);
   jest.mocked(open).mockImplementation(() => {
@@ -88,7 +81,13 @@ export async function viewConversation(kind: FileTurnModel) {
       'synthetic.sqlite',
     ),
   );
+  jest
+    .mocked(secureDatabase.openLocalAppointmentRepository)
+    .mockResolvedValue(appointments as never);
   await seedViewRecords(records);
+  const earlier = earlierResults
+    ? await earlierViewResults(database, records)
+    : undefined;
 
   let step: Step | undefined;
   let change: { at: ChangePoint; run: () => Promise<unknown> } | undefined;
@@ -101,6 +100,10 @@ export async function viewConversation(kind: FileTurnModel) {
     await run();
     sentAtChange = requests();
   };
+  const changeView = (view: string, how: 'delete' | 'edit') =>
+    earlier?.changes(view)
+      ? earlier.change(view, how)
+      : changeSource(records, view, how);
   let called = false;
   const launch = async () => {
     const registry = new LocalEvidenceReferenceRegistry();
@@ -111,12 +114,13 @@ export async function viewConversation(kind: FileTurnModel) {
         registry,
         async onRequest() {
           if (called) await at('model answers');
+          else if (step) await at('read');
         },
         reply(index) {
           const request = turn.requests[index]!;
           if (step && !called && turn.toolNames[index]!.includes(step.tool)) {
             called = true;
-            const { arguments: extra } = viewFixtures[step.view]!;
+            const { arguments: extra, view: name } = viewFixtures[step.view]!;
             return {
               id: 'call-' + index,
               name: step.tool,
@@ -124,7 +128,7 @@ export async function viewConversation(kind: FileTurnModel) {
                 ...(step.tool !== 'local-health-context'
                   ? { query: 'synthetic' }
                   : {}),
-                view: step.view,
+                view: name ?? step.view,
                 ...extra,
               }),
             } as ToolCall;
@@ -132,7 +136,7 @@ export async function viewConversation(kind: FileTurnModel) {
           const ids = [...request.matchAll(/evidenceIds\\*":\[([^\]]*)\]/gu)]
             .at(-1)?.[1]!
             .match(/e\d+/gu);
-          return viewReply(ids?.slice(0, 1) ?? []);
+          return viewReply(ids?.slice(0, 1) ?? [], step?.view);
         },
         async ragRunner(options, invocation) {
           const { workflow } = options;
@@ -156,6 +160,7 @@ export async function viewConversation(kind: FileTurnModel) {
           await at('save');
           return outcome;
         },
+        ...earlier?.hooks,
       },
       {
         ...createLocalEvidenceData(database),
@@ -165,8 +170,12 @@ export async function viewConversation(kind: FileTurnModel) {
           ...createProtectedNextAppointmentSource(() => true),
           list: () => appointments.list(),
         },
+        ...earlier?.sources(() => turn.data),
       },
     );
+    // The app's own check of the device, instead of the one of a file turn.
+    jest.mocked(bindLocalProtectedDataGeneration).mockRestore();
+    await earlier?.save(turn, registry);
     requests = () => turn.requests.length;
     const { append } = turn.storage;
     jest.spyOn(turn.storage, 'append').mockImplementation(async (...args) => {
@@ -180,10 +189,24 @@ export async function viewConversation(kind: FileTurnModel) {
       readCited: async (reference: EvidenceReference) =>
         (await registry.readSource(reference, new AbortController().signal))
           .status,
+      /** What a press on the source opens, and the content that it shows. */
+      async press(reference: EvidenceReference) {
+        const { signal } = new AbortController();
+        const opened = await registry.readSource(
+          reference,
+          signal,
+          'saved-source',
+        );
+        return opened.status === 'available'
+          ? JSON.stringify(opened.document)
+          : opened.status;
+      },
       /** The composer's send, for a question the model answers from a view. */
       async askView(next?: Step) {
         if (next && !viewFixtures[next.view])
           throw new Error(`No fixture for the view ${next.view}.`);
+        if (next?.view === 'workout_heart_rate')
+          await putMeasuredWorkout(records);
         step = next;
         called = false;
         const { store } = turn;
@@ -201,41 +224,25 @@ export async function viewConversation(kind: FileTurnModel) {
   };
   return {
     database,
+    records,
+    device,
     launch,
-    /** Deletes or edits one record of the view when the turn reaches a point. */
+    /** Deletes or edits what one view shows. */
+    changeView,
+    /** The same when the turn reaches a point. */
     changeAt(point: ChangePoint, view: string, how: 'delete' | 'edit') {
-      change = { at: point, run: () => changeSource(records, view, how) };
+      change = { at: point, run: () => changeView(view, how) };
+    },
+    /** Any other change when the turn reaches a point. */
+    runAt(point: ChangePoint, run: () => Promise<unknown>) {
+      change = { at: point, run };
     },
     /** The model requests that started after the change; none if it did not run. */
     sentAfterChange: () => (change ? undefined : requests() - sentAtChange),
     async close() {
       await f.close();
-      restoreBridges();
-      app.restore();
+      device.restore();
       jest.useRealTimers();
     },
   };
-}
-
-/** Cites what the view returned. A view without evidence supports no claim. */
-const viewReply = (citations: readonly string[]) =>
-  JSON.stringify({
-    type: 'result',
-    value: {
-      answerKind: citations.length ? 'grounded' : 'conversation',
-      answer: viewAnswer,
-      a2uiFrames: [],
-    },
-    citations,
-  });
-
-/** A cloud model that takes documents names its period in another form. */
-function forModel(
-  kind: FileTurnModel,
-  { window, ...rest }: Record<string, unknown>,
-) {
-  if (!window) return rest;
-  return kind === 'cloud taking documents'
-    ? { ...rest, period: { mode: 'dates', fixedDates: window } }
-    : { ...rest, window };
 }
