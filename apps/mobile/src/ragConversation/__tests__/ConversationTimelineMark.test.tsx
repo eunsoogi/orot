@@ -5,6 +5,8 @@ import { ConversationSourcePresentationScopes } from '../../aiFeatures/integrati
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { ConversationTaskCard } from '../../storage/conversationTaskCardCodec';
 import { ConversationTimelineMark } from '../ConversationTimelineMark';
+import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
+import { joinedHistoryTranscript } from '../joinedHistoryTranscript';
 import type { TimelineMark } from '../joinedHistoryDisplay';
 
 const mockReadEarlierVoiceQuote = jest.fn();
@@ -62,6 +64,43 @@ test('the divider has no words and VoiceOver passes over it', async () => {
   expect(rule).toHaveProp('accessibilityElementsHidden', true);
   expect(rule).toBeEmptyElement();
 });
+
+test.each([
+  { name: 'without the entry choices', entryChoices: undefined, rules: 1 },
+  { name: 'beside the entry choices', entryChoices: <></>, rules: 0 },
+])(
+  'the first live turn of a new conversation has $rules divider rows $name',
+  async ({ entryChoices, rules }) => {
+    const { entry } = {
+      entry: {
+        kind: 'card' as const,
+        conversation,
+        earlier: true,
+        card: { id: 'x', createdAt: '', revision: 1, task: {} } as never,
+      },
+    };
+    const live = [{ id: 1, role: 'user' as const, content: 'Synthetic first' }];
+    await render(
+      <ConversationTranscriptMessages
+        messages={joinedHistoryTranscript(
+          [{ entry, markId: -1, questionId: -2, answerId: -3 }],
+          live,
+        ).slice(-2)}
+        entryChoices={entryChoices}
+        instructions={undefined}
+        replyFocus={undefined}
+        onLayout={() => {}}
+        messageProps={{ onOpenSource: () => {}, onLinkError: () => {} }}
+      />,
+    );
+    expect(screen.getByText('Synthetic first')).toBeVisible();
+    expect(
+      screen.queryAllByTestId('conversation-session-start', {
+        includeHiddenElements: true,
+      }),
+    ).toHaveLength(rules);
+  },
+);
 
 test('unreadable rows are one plain sentence without a button or an alert', async () => {
   await draw({ kind: 'unreadable' });

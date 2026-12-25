@@ -42,8 +42,7 @@ test.each(['complete', 'stream'] as const)(
     });
     const streamed = path === 'stream';
     const http = syntheticApiHttp(
-      ...(streamed ? [] : [response(answer)]),
-      response(withheld),
+      ...(streamed ? [] : [response(answer), response(withheld)]),
     );
     const kindEnd = answer.indexOf('"grounded"') + '"grounded",'.length;
     const streams: unknown[] = [];
@@ -61,6 +60,13 @@ test.each(['complete', 'stream'] as const)(
       // stop must return this iterator before that frame is read.
       async *streamTransport(request): AsyncGenerator<ApiHttpStreamPacket> {
         streams.push(jsonBody(request));
+        // The forced lookup has an output limit too, so it streams as well.
+        if (streams.length > 1) {
+          for (const frame of textFrames('anthropic-api', [withheld]))
+            yield streamFrame(frame);
+          yield { type: 'end' };
+          return;
+        }
         let ended = false;
         try {
           const chunks = [answer.slice(0, kindEnd), answer.slice(kindEnd)];
@@ -75,6 +81,7 @@ test.each(['complete', 'stream'] as const)(
     });
     const provider = streamed ? adapter : { ...adapter, stream: undefined };
     const generate = jest.spyOn(provider, 'generate');
+    const stream = jest.spyOn(adapter, 'stream');
     const search = jest.fn(async () => ({
       items: [],
       coverage: [],
@@ -134,12 +141,13 @@ test.each(['complete', 'stream'] as const)(
       const state = sessions
         .getSnapshot()
         .sessions.find(item => item.id === id)!;
-      expect(generate).toHaveBeenCalledTimes(streamed ? 1 : 2);
-      expect(generate.mock.calls.at(-1)?.[0].toolChoice).toBe('required');
-      expect(streams).toHaveLength(streamed ? 1 : 0);
+      expect(generate).toHaveBeenCalledTimes(streamed ? 0 : 2);
+      const forced = streamed ? stream : generate;
+      expect(forced.mock.calls.at(-1)?.[0].toolChoice).toBe('required');
+      expect(streams).toHaveLength(streamed ? 2 : 0);
       expect(stopped).toBe(streamed);
-      expect(http.requests).toHaveLength(streamed ? 1 : 2);
-      const lookup = jsonBody(http.requests.at(-1));
+      expect(http.requests).toHaveLength(streamed ? 0 : 2);
+      const lookup = streamed ? streams[1] : jsonBody(http.requests.at(-1));
       expect(lookup).toMatchObject({
         tools: [{ name: tool.id, strict: true }],
       });

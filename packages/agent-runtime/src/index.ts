@@ -42,6 +42,7 @@ export type {
   EncounterSegment,
   EncounterTranscript,
 } from './encounter/contracts';
+export { replyOutputLimit } from './multiAgent/replyOutputLimit';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
 export { observeUntilAbort } from './multiAgent/operationObservation';
 export { callModel } from './multiAgent/modelCall';
@@ -69,6 +70,7 @@ export {
   createLocalObservationEvidenceTool,
   createLocalTranscriptEvidenceTool,
 } from './multiAgent/localQueryEvidence';
+export { isWithinLocalDays, type EvidenceLocalDays } from './multiAgent/evidencePeriod';
 export { createEuropePmcEvidenceSearchTool } from './multiAgent/externalMedicalEvidence';
 export { isUnavailableLiteratureCoverage } from './multiAgent/externalMedicalAuthorization';
 export type {

@@ -45,7 +45,11 @@ export function installFirstAnswerModel(trace: Trace) {
       if (source) {
         const response: JsonObject = {
           type: 'result',
-          value: { answerKind: 'grounded', answer: answerText },
+          value: {
+            answerKind: 'grounded',
+            answer: answerText,
+            a2uiFrames: [],
+          },
           citations: [source],
         };
         return {

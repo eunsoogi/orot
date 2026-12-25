@@ -21,6 +21,9 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 "$repository_root/scripts/tests/conversation-native-lease-ownership-host.sh"
 "$repository_root/scripts/tests/recording-playback-completion-host.sh"
 
+# The size of an Apple model reply, which alone shows that the SDK cut it. No model runs.
+"$repository_root/scripts/tests/apple-reply-token-count-host.sh"
+
 # What native UI tests read, compare and wait for.
 "$repository_root/scripts/tests/navigation-geometry-reserved-region-host.sh"
 "$repository_root/scripts/tests/transcript-playback-report-host.sh"

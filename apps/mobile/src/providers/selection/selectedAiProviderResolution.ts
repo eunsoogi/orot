@@ -5,6 +5,16 @@ import type { ProviderSelection, ProviderSelectionOption } from './types';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
 import type { SelectedAiResolution } from './resolveSelectedAiProvider';
 
+/** The disclosed recipient of one option. An API-key option names its own vendor
+ * recipient; other options keep the established platform and ChatGPT recipients. */
+export const optionRecipient = (option: ProviderSelectionOption) =>
+  option.recipient ??
+  (option.privacyBoundary === 'on-device'
+    ? t('nextVisit.recipient.onDevice')
+    : option.provider.id === APPLE_PCC_PROVIDER_ID
+      ? t('provider.pcc.recipient')
+      : t('nextVisit.recipient.chatgpt'));
+
 /** Keep eligibility authoritative; only the exact native platform's optional
  * reason reaches presentation, never a different provider's result. */
 export function readySelection(
@@ -38,15 +48,7 @@ export function readySelection(
     option: selected,
     provider: result.provider,
     modelId: selected.modelId,
-    // An API-key option names its own vendor recipient; other options keep the
-    // established platform and ChatGPT recipients unchanged.
-    recipient:
-      selected.recipient ??
-      (selected.privacyBoundary === 'on-device'
-        ? t('nextVisit.recipient.onDevice')
-        : selected.provider.id === APPLE_PCC_PROVIDER_ID
-          ? t('provider.pcc.recipient')
-          : t('nextVisit.recipient.chatgpt')),
+    recipient: optionRecipient(selected),
     remoteProcessing: selected.privacyBoundary === 'selected-context-remote',
   };
 }

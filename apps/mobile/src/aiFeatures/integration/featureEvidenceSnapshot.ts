@@ -115,6 +115,8 @@ export async function loadFeatureEvidenceSnapshot(
     hasMoreCandidates:
       selection.hasMoreCandidates || manualHistorySelection.hasMoreCandidates,
     documentNotes: selection.documentNotes,
+    undatedHistoryLeftOut: manualHistorySelection.undatedMatch,
+    calendarDates: scope?.localDays !== undefined,
     manualHistoryCandidates: manualHistorySelection.candidates,
     persistedChunks,
     loadCurrentPersistedChunks: () => data.loadCurrentChunks(identities),

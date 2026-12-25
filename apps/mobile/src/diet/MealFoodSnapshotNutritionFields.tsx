@@ -64,8 +64,6 @@ export function MealFoodSnapshotNutritionFields({
         <DietMacroTotals
           totals={null}
           testIDPrefix="diet-food-snapshot-macro"
-          showEnergy
-          showSodium
           renderEditValue={(key, fieldUnit) => (
             <MealEntryNutrientInput
               label={`${t(`diet.nutrition.${key}`)} (${fieldUnit})`}

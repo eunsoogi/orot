@@ -1,4 +1,7 @@
-import { captureConversationTemplateOwner } from './conversationTemplateOwner';
+import {
+  captureConversationMemoryOwner,
+  captureConversationTemplateOwner,
+} from './conversationTemplateOwner';
 import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type {
@@ -115,20 +118,23 @@ export function createConversationWarmAdmission(
               status: 'failure',
               kind: signal?.aborted ? 'cancelled' : 'provider_unavailable',
             };
+          const templateProposalOwner =
+            model &&
+            captureConversationTemplateOwner(
+              store,
+              options,
+              epoch,
+              model,
+              signal,
+              observer,
+            );
+          if (model && options.captureTemplateSelection)
+            observer?.onOrdinaryMemoryModel?.(
+              captureConversationMemoryOwner(store, options, model, observer),
+            );
           return sender(question, history, signal, {
             ...observer,
-            ...(model
-              ? {
-                  templateProposalOwner: captureConversationTemplateOwner(
-                    store,
-                    options,
-                    epoch,
-                    model,
-                    signal,
-                    observer,
-                  ),
-                }
-              : {}),
+            ...(model ? { templateProposalOwner } : {}),
             expectedConversationModel:
               model && warm
                 ? { ...model, isCurrent: current, isDurablyCurrent: recheck }

@@ -60,6 +60,10 @@ export function createSummaryArtifactTool(
       )
         throw new Error('The generated artifact cursor is invalid.');
       const discovery = await data.summaryArtifactDiscovery(registry);
+      // The continuation of a list on the screen reads nothing for a model.
+      const read = options.referenceOnly
+        ? discovery.read
+        : discovery.readForModel;
       const page = await discovery.search({
         query,
         limit: request.resultLimit,
@@ -73,7 +77,7 @@ export function createSummaryArtifactTool(
       let lastEmittedId: string | undefined;
       let resumeCursor: string | undefined;
       for (const metadata of page.items) {
-        const detail = await discovery.read(metadata.id, request.signal);
+        const detail = await read(metadata.id, request.signal);
         if (!detail || detail.metadata.revision !== metadata.revision) {
           omitted += 1;
           continue;
@@ -106,7 +110,8 @@ export function createSummaryArtifactTool(
           content: body,
           readSource,
           validate: async (signal: AbortSignal) =>
-            (await readSource(signal)).status === 'available',
+            (await readSource(signal)).status === 'available' &&
+            (await read(metadata.id, signal)) !== null,
         };
         let item = registry.add(itemInput);
         // Only legacy bounded callers reserve envelope space; interactive results stay complete.

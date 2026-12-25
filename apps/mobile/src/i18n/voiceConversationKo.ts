@@ -1,9 +1,10 @@
 /** Voice copy describes actual consent, lifecycle and text fallback. */
 export const voiceConversationKo = {
   'ragConversation.voice.callTitle': '음성 대화',
-  'ragConversation.voice.mute': '마이크 끄기',
-  'ragConversation.voice.muted': '마이크가 꺼져 있어요.',
-  'ragConversation.voice.resume': '다시 듣기',
+  'ragConversation.voice.mute': '음소거',
+  'ragConversation.voice.muted':
+    '음소거 중이에요. 내 목소리는 전달되지 않아요.',
+  'ragConversation.voice.resume': '음소거 해제',
   'ragConversation.voice.interrupt': '답변 중단하고 말하기',
   'ragConversation.voice.unsavedTitle': '기억에 저장하지 않았어요.',
   'ragConversation.voice.unsavedMessage':

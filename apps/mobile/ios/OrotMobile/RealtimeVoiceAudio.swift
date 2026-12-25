@@ -2,16 +2,6 @@ import AVFoundation
 import Darwin
 import Foundation
 
-/// A dedicated echo-processed graph. Only explicitly consented Realtime calls use this sink.
-protocol RealtimeAudioPort: AnyObject {
-    var isDrained: Bool { get }
-    var drained: (() -> Void)? { get set }
-    func start(input: @escaping (Data) -> Void, failure: @escaping () -> Void) throws
-    func append(_ data: Data) throws
-    func cancel() -> Int
-    func stop()
-}
-
 enum RealtimeVoiceLevelDirection: Int {
     case input, output
 }
@@ -23,7 +13,8 @@ protocol RealtimeVoiceDisplayMeterPort: AnyObject {
 
 final class RealtimeVoiceAudio: RealtimeVoiceReadyCueAudioPort, RealtimeVoiceDisplayMeterPort {
     enum Failure: Error { case format, overflow }
-    private let engine = AVAudioEngine()
+    let engine = AVAudioEngine()
+    private(set) var captureFence = RealtimeVoiceCueCaptureFence()
     private let player = AVAudioPlayerNode()
     private let pcm = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24000, channels: 1, interleaved: true)!
     private let output = AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1)!
@@ -51,9 +42,14 @@ final class RealtimeVoiceAudio: RealtimeVoiceReadyCueAudioPort, RealtimeVoiceDis
                playReadyCue: Bool, ready: @escaping () -> Void) throws
     {
         let cue = playReadyCue ? RealtimeVoiceConnectingCue.buffer(format: output) : nil
-        let captureFence = cue.map { _ in RealtimeVoiceCueCaptureFence() }
+        let captureFence = RealtimeVoiceCueCaptureFence()
+        self.captureFence = captureFence
+        if cue == nil {
+            captureFence.open(after: mach_absolute_time())
+        }
         let node = engine.inputNode
         try node.setVoiceProcessingEnabled(true)
+        node.isVoiceProcessingInputMuted = false // The last call may have ended muted.
         let format = node.outputFormat(forBus: 0)
         guard node.isVoiceProcessingEnabled, format.sampleRate > 0,
               let conversion = AVAudioConverter(from: format, to: pcm) else { throw Failure.format }
@@ -70,8 +66,13 @@ final class RealtimeVoiceAudio: RealtimeVoiceReadyCueAudioPort, RealtimeVoiceDis
             }
             outputMeterInstalled = true
         }
+        var interrupted = false
         node.installTap(onBus: 0, bufferSize: 1024, format: format) { [pcm, levelMeter] buffer, time in
-            guard captureFence?.permits(hostTime: time.isHostTimeValid ? time.hostTime : nil) ?? true else { return }
+            guard captureFence.permits(hostTime: time.isHostTimeValid ? time.hostTime : nil) else { interrupted = true; return }
+            if interrupted {
+                // The converter may still hold a tail from before the gap.
+                conversion.reset(); interrupted = false
+            }
             // Conversion and delivery are synchronous: no borrowed tap buffer survives this callback.
             let capacity = AVAudioFrameCount(ceil(Double(buffer.frameLength) * 24000 / format.sampleRate) + 32)
             guard let converted = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: capacity) else { failure(); return }
@@ -94,7 +95,7 @@ final class RealtimeVoiceAudio: RealtimeVoiceReadyCueAudioPort, RealtimeVoiceDis
         installed = true
         engine.prepare()
         try engine.start()
-        guard let cue, let captureFence else { ready(); return }
+        guard let cue else { ready(); return }
         // The existing startup timeout remains armed until actual playback completes.
         let current = epoch
         player.scheduleBuffer(cue, completionCallbackType: .dataPlayedBack) { [weak self] completion in

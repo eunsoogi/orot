@@ -24,9 +24,6 @@ import type {
   MealMenuRecognitionStore,
 } from './mealMenuRecognitionStore';
 
-/** SPEC 4.3 timeout for each request; a meal with many photos has several. */
-export const MEAL_MENU_RECOGNITION_TIMEOUT_MS = 30_000;
-
 type Sent = {
   readonly photoCount: number;
   readonly sentCount: number;
@@ -95,7 +92,6 @@ export interface MealMenuRecognitionInput {
   /** False once the selected model or account changed. */
   readonly isCurrent: () => boolean;
   readonly now?: () => string;
-  readonly timeoutMs?: number;
   /** Called after each meal ends: finished meals and the total, for the progress ring. */
   readonly onProgress?: (finished: number, total: number) => void;
   /** Called for each request of a meal, before it is sent and after its answer. */
@@ -108,23 +104,24 @@ const inFlight = new Set<string>();
 /**
  * Processes saved meals sequentially (SPEC D2), preserving existing menu names.
  * Every request carries only the fixed prompt and three or fewer clean photos.
- * Raw replies are discarded after parsing.
+ * Raw replies are discarded after parsing. No request has a time limit, for any model:
+ * an answer, a real failure or `signal` ends it.
  */
 export async function runMealMenuRecognition(
   input: MealMenuRecognitionInput,
 ): Promise<MealMenuRecognitionRun> {
   const now = input.now ?? (() => new Date().toISOString());
-  const timeoutMs = input.timeoutMs ?? MEAL_MENU_RECOGNITION_TIMEOUT_MS;
   const outcomes: MealMenuRecognitionOutcome[] = [];
   let finished = 0;
   const live = () => !input.signal.aborted && input.isCurrent();
-  const consentValid = captureMealMenuConsentValidity();
+  const target = recognitionTarget(input.photoInput);
+  const consentValid = captureMealMenuConsentValidity(target);
   // Defense in depth: the gate already checked, but nothing leaves without a receipt.
   const access = input.access ?? alwaysOpen;
   const agreed = await throughPauses(
     access,
     input.signal,
-    () => input.consent.has(recognitionTarget(input.photoInput)),
+    () => input.consent.has(target),
     Boolean,
   );
   if (!agreed || !consentValid()) return { status: 'not_consented', outcomes };
@@ -133,7 +130,6 @@ export async function runMealMenuRecognition(
   const total = mealIds.length;
   const run = {
     now,
-    timeoutMs,
     live,
     consentValid,
     access,

@@ -88,7 +88,7 @@ export async function readPreparedVisitToolSource(input: {
   const discovery = await data.conversationArtifactDiscovery(registry);
   if (!ownerCurrent() || !(await confirm())) return;
   const turnId = capability.turnId;
-  const detail = await discovery.read(turnId, signal);
+  const detail = await discovery.readForModel(turnId, signal);
   if (
     !detail ||
     detail.metadata.id !== turnId ||
@@ -99,7 +99,10 @@ export async function readPreparedVisitToolSource(input: {
   return {
     prepared,
     detail,
-    discovery: { read: discovery.read },
+    discovery: {
+      read: discovery.read,
+      readForModel: discovery.readForModel,
+    },
     current: ownerCurrent,
   };
 }

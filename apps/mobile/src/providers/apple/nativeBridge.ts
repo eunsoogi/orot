@@ -74,7 +74,7 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       if (!nativeModule) throw bridgeUnavailable();
       return nativeModule.getAvailability();
     },
-    async generate(request, requestId, analysisContextWindow) {
+    async generate(request, requestId, analysisContextWindow, session) {
       if (isRecapTransformation(request))
         return appleRecapNativeBridge.generate(request, requestId);
       if (!nativeModule) throw bridgeUnavailable();
@@ -95,7 +95,11 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
           page.index,
         );
       }
-      const wire = serializeAppleRequest(request, analysisContextWindow);
+      const wire = serializeAppleRequest(
+        request,
+        analysisContextWindow,
+        session,
+      );
       if (daily) {
         if (dailyAppleProtection() !== daily.dailyProtection)
           throw bridgeUnavailable();
@@ -135,23 +139,27 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
       }
       return nativeModule.getPrivateCloudComputeAvailability();
     },
-    async generate(request, requestId) {
+    async generate(request, requestId, _window, session) {
       if (!nativeModule || isDailyAppleRequest(request))
         throw bridgeUnavailable();
       return nativeModule.generate(
         {
-          ...serializeAppleRequest(request),
+          ...serializeAppleRequest(request, undefined, session),
           modelRoute: 'private-cloud-compute',
         },
         requestId,
       );
     },
-    stream(request, requestId, _window, _session, cancelGeneration) {
+    stream(request, requestId, _window, session, cancelGeneration) {
       try {
         if (isDailyAppleRequest(request)) throw bridgeUnavailable();
         return createNativeStream(
           {
-            ...serializeAppleRequest(request),
+            ...serializeAppleRequest(
+              request,
+              undefined,
+              session === 'repeat' ? session : undefined,
+            ),
             modelRoute: 'private-cloud-compute',
           },
           requestId,

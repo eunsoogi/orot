@@ -4,22 +4,24 @@ import { captureDisplayTransitions } from '../../../test-support/displayTransiti
 import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { installOverviewNativeSceneFixture } from '../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { DietMenuAnalysisRoute } from '../DietMenuAnalysisRoute';
-import type { DietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
+import {
+  createDietMenuAnalysisPorts,
+  type DietMenuAnalysisPorts,
+} from '../dietMenuAnalysisPorts';
 import { createDietRepository } from '../dietRepository';
 import {
   createDietSession,
   type DietMenuAnalysisRequest,
 } from '../dietSession';
 import { runMealMenuRecognition } from '../mealMenuRecognition';
-import {
-  recognitionTarget,
-  type SupportedPhotoInput,
-} from '../mealMenuRecognitionGate';
+import type { SupportedPhotoInput } from '../mealMenuRecognitionGate';
 import { fakeDietMenuAnalysis } from './dietMenuAnalysisSupport';
 import { DietProviders } from './dietScreenSupport';
 import { fakeNative } from './dietTestSupport';
+import type { MealPhotoAdapter } from './mealPhotoAdapters';
 import {
   cleanJpeg,
+  consentTo,
   fakePhotoInput,
   lookupFixture,
 } from './mealMenuRecognitionTestSupport';
@@ -47,9 +49,10 @@ export async function mealMenuPauseFixture() {
     onHome: jest.fn(async () => true),
   };
   const session = createDietSession('2026-12-07');
+  const camera = fakeNative();
   const repository = createDietRepository(
     async () => f.database,
-    fakeNative().native,
+    camera.native,
   );
 
   async function open(
@@ -77,13 +80,38 @@ export async function mealMenuPauseFixture() {
     );
   }
 
+  /** The app's own ports over one photo model, with the person's agreement recorded. */
+  async function agreedModel(
+    adapter: MealPhotoAdapter,
+    isCurrent: () => boolean = () => true,
+  ) {
+    const ports = createDietMenuAnalysisPorts({
+      resolveSelected: async () => adapter.selected,
+      setting: f.setting,
+      consent: f.consent,
+      store: f.store,
+      photos: f.photoSource,
+      fence: () => isCurrent,
+      subscribeModel: () => () => undefined,
+    });
+    const gate = await ports.check('manual');
+    if (!('input' in gate)) throw new Error(gate.status);
+    await consentTo(f.consent, gate.input);
+    return {
+      ports,
+      input: gate.input,
+      /** Photo numbers of every request that reached the model's transport. */
+      sent: () => adapter.submitted().map(request => numbers(request.photos)),
+    };
+  }
+
   /** One synthetic model whose answers the test releases one by one. */
   async function openHeld(change?: Partial<DietMenuAnalysisRequest>) {
     const answers: ((reply: ConversationPhotoReply) => void)[] = [];
     const photo = fakePhotoInput(
       () => new Promise(resolve => answers.push(resolve)),
     );
-    await f.consent.grant(recognitionTarget(photo.input));
+    await consentTo(f.consent, photo.input);
     const analysis = fakeDietMenuAnalysis();
     analysis.run.mockImplementation(input =>
       runMealMenuRecognition({
@@ -117,11 +145,15 @@ export async function mealMenuPauseFixture() {
 
   return {
     ...f,
+    camera,
+    /** Whether protected files can be read now, as while the device is unlocked. */
+    readable: () => readable,
     actions,
     repository,
     session,
     open,
     openHeld,
+    agreedModel,
     leaveNow,
     leave: (how: Leave) => act(async () => leaveNow(how)),
     comeBack: () =>

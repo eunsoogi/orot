@@ -65,3 +65,6 @@ jobs:
             artifacts/ios-focus/product-artifact/manifest.json
           if-no-files-found: warn
           retention-days: 7
+      # Last, so that neither the products nor the evidence wait for it.
+      - if: ${{ always() && !cancelled() }}
+        uses: ./.github/actions/ios-test-compile-cache-save

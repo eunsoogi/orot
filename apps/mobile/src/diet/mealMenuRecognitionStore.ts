@@ -30,10 +30,11 @@ type MealMenuPhotoScope = {
 
 type MealMenuRecognitionCompletion = MealMenuAutoFill | 'source_retired' | null;
 
-export type MealMenuRecognitionFailure = Extract<
-  MealMenuRecognition,
-  { status: 'failed' }
->['reason'];
+/** Reasons a search can end with. `timeout` is only read: earlier versions stored it. */
+export type MealMenuRecognitionFailure = Exclude<
+  Extract<MealMenuRecognition, { status: 'failed' }>['reason'],
+  'timeout'
+>;
 
 /**
  * Writes of the AI menu lookup. It uses the existing `menu_recognition_json` column
