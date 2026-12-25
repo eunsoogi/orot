@@ -1,5 +1,6 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
+import { removedResult } from '../../storage/closedToModelUse';
 import { decodeSavedDailyReport } from '../../storage/dailyReportSavedDecode';
 import { readOnce } from '../../storage/readOnce';
 import { savedReportAccessWithdrawn } from '../../storage/savedReportDisplayAccess';
@@ -53,7 +54,19 @@ export async function openSavedConversationParent(
   if (
     !shown ||
     shown.answer === undefined ||
-    (await readOnce(input.database, tx => savedReportAccessWithdrawn(tx, id)))
+    // After the text was read, so that no removal comes in between.
+    (await readOnce(
+      input.database,
+      async tx =>
+        (await savedReportAccessWithdrawn(tx, id)) ||
+        (
+          await tx.execute(
+            // An edited source also stops the memory of the answer, not its text.
+            `SELECT 1 WHERE ${removedResult('generated_conversation', '?1', true)}`,
+            [id],
+          )
+        ).rows.length > 0,
+    ))
   )
     return missing;
   return {
@@ -94,7 +107,7 @@ export async function openSavedSummaryParent(
                AND NOT ${reportSourceEdited('generated_summary', 'r.id')} AS closed
            FROM symptom_summary_runs r
            LEFT JOIN daily_report_revisions d ON d.run_id = r.id
-           WHERE r.id = ?
+           WHERE r.id = ? AND NOT (${removedResult('generated_summary', 'r.id')})
              AND (d.run_id IS NULL OR EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.identity_key = d.identity_key AND h.deleted = 0))`,
           [id],
         )
