@@ -70,31 +70,25 @@ const installed = async (tx: SqlExecutor, trigger: string) =>
   ).rows.length > 0;
 
 /** Follow every source of the saved memories, so that a memory leaves AI use
- * when one of them is edited, deleted or closed. Startup runs this before the
- * tables of conversations exist and, through the function below, after that. A
- * database that already has all of it is only read. */
-export async function setupSavedMemorySources(tx: SqlExecutor) {
+ * when one of them is edited, deleted or closed. All of it is installed in one
+ * transaction, once the triggers of the saved results are the current ones, so
+ * that a start that fails leaves nothing. A database that already has it is only
+ * read. */
+export async function completeSavedMemorySources(tx: SqlExecutor) {
   const records = await tablesOf(tx);
   // Every record table comes from the same migrations.
   if (!records.has('visit_questions') || !records.has('manual_history_entries'))
-    return false;
+    return;
   await setupMemoryParentQuarantine(tx);
   await createSavedMemorySourceTables(tx);
-  if (!(await installed(tx, 'saved_memory_links_saved')))
-    await saveLinksOfStoredMemories(tx);
+  const upgraded = await installed(tx, 'saved_memory_change_fenced');
+  if (!upgraded) await saveLinksOfStoredMemories(tx);
   // After the fill: the periods of earlier memories have no known save time.
   await setupPeriodRecordMarks(tx, 'reviewed_memory');
   await replaceTriggerDefinitions(tx, [
     ...savedMemoryChangeTriggers(await tablesOf(tx)),
     ...savedMemoryLinkTriggers,
   ]);
-  return true;
-}
-
-/** The last step, once the triggers of all saved results are the current ones. */
-export async function completeSavedMemorySources(tx: SqlExecutor) {
-  if (!(await setupSavedMemorySources(tx))) return;
-  if (!(await installed(tx, 'saved_memory_change_fenced')))
-    await markSourcesAlreadyGone(tx);
+  if (!upgraded) await markSourcesAlreadyGone(tx);
   await replaceTriggerDefinitions(tx, [savedMemoryFence]);
 }

@@ -25,7 +25,7 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
     'CREATE INDEX IF NOT EXISTS visit_question_period_scope ON visit_question_periods (topic, from_key, to_key)',
   );
   // Under a new name: the one before also deleted the memory of the visit, which
-  // now outlives the question (see setupSavedMemorySources). Reads run this at
+  // now outlives the question (see completeSavedMemorySources). Reads run this at
   // the same time in one transaction, so it cannot replace a definition.
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS visit_question_periods_removed AFTER DELETE ON visit_questions BEGIN
     DELETE FROM visit_question_periods WHERE question_id = OLD.id; END`);

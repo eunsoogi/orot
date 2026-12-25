@@ -11,7 +11,7 @@ import type { PersistedMemoryRecord } from '@orot/agent-memory';
 
 /** The original words decide what may be written as a statement memory: the
  * guards below and the writer both check them. A saved memory outlives its
- * words, out of use by AI (see setupSavedMemorySources). Earlier builds deleted
+ * words, out of use by AI (see completeSavedMemorySources). Earlier builds deleted
  * it with triggers, which go here. */
 export async function setupUserStatementMemoryGuards(sql: SqlExecutor) {
   // Feed the existing engine invalidation channel with removed memory IDs, not raw

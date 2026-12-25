@@ -17,6 +17,7 @@ import {
 } from './agentMemorySymptomQuarantine';
 import {
   hasSavedMemorySources,
+  maybeOverClosedSource,
   memoriesOverClosedSources,
   recordMemoriesOverClosedSources,
   savedMemoryClosed,
@@ -39,19 +40,21 @@ const closedMemory = `(CASE WHEN json_valid(m.record_json) THEN json_extract(m.r
 
 /** Stored memories that cite a removed source or a replaced transcript revision
  * and are not withdrawn yet. With `closed`, an SQL condition, also those that
- * rest on a source which was edited, deleted or closed. `?1` names sources that
+ * rest on a source which was edited, deleted or closed, and with `unsure` those
+ * that need another check. `?1` names sources that
  * this transaction removes and `?2` says whether to include rows that the person
  * deleted. The check for valid JSON leaves an unreadable row to the reader that
  * reports it. */
 const citingRemovedSource = (
   closed = '0',
-) => `SELECT m.id, m.record_json, m.retired, m.removed FROM (SELECT m.id, m.record_json,
+  unsure = '0',
+) => `SELECT m.id, m.record_json, m.retired, m.removed, m.closed FROM (SELECT m.id, m.record_json,
     EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker} AND source_id = m.id) AS retired,
-    ${closed} AS closed, ${citesRemoved} AS removed
+    ${closed} AS closed, ${unsure} AS unsure, ${citesRemoved} AS removed
   FROM agent_memory_records m
   WHERE NOT EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${withdrawnMemoryMarker} AND source_id = m.id)
     AND (?2 = 1 OR NOT EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${exactMemoryMarker} AND source_id = m.id))
-  ) m WHERE m.removed OR m.closed ORDER BY m.id`;
+  ) m WHERE m.removed OR m.closed OR m.unsure ORDER BY m.id`;
 
 /** The person reviewed, confirmed or stated this memory, and its text can be
  * shown. No other row outlives its source. */
@@ -141,10 +144,16 @@ export async function settleRemovedMemorySources(
 /** The same before a read that has no transaction of its own. */
 export async function settleBeforeRead(database: SqlDatabase) {
   const followed = await hasSavedMemorySources(database);
-  const query = citingRemovedSource(followed ? closedMemory : undefined);
+  // One read, because it precedes every read of the memories.
+  const query = followed
+    ? citingRemovedSource(closedMemory, maybeOverClosedSource('m.id'))
+    : citingRemovedSource();
   const { rows } = await database.execute(query, ['[]', 0]);
-  // Only a memory over a closed source is not in that query yet.
-  if (!rows.length && !(await memoriesOverClosedSources(database)).length)
+  if (!rows.length) return false;
+  if (
+    !rows.some(row => row.removed || row.closed) &&
+    !(await memoriesOverClosedSources(database)).length
+  )
     return false;
   let changed = false;
   await database.transaction(async tx => {

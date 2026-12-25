@@ -47,17 +47,25 @@ const closable = {
 } as const;
 const resultKinds = Object.keys(closable) as (keyof typeof closable)[];
 
-/** Memories over an AI result that no model may read any more, or over a note
- * whose conversation was deleted. No row of theirs says so. Only those that
- * nothing else has taken out of use yet. */
-export async function memoriesOverClosedSources(tx: SqlExecutor) {
-  if (!(await hasSavedMemorySources(tx))) return [];
-  const { rows } = await tx.execute(
-    `SELECT s.record_kind AS kind, s.record_id AS id, s.memory_id AS memory FROM ${savedMemorySources} s
-      WHERE s.record_kind IN (${resultKinds.map(kind => `'${kind}'`).join()}, 'manual_history', '')
+/** SQL condition on a link `s`: its source can be closed without a write that
+ * names the memory, and nothing else has taken the memory out of use yet. */
+const silentlyClosable = `s.record_kind IN (${resultKinds.map(kind => `'${kind}'`).join()}, 'manual_history', '')
         AND NOT EXISTS (SELECT 1 FROM ${savedMemoryChanges} c WHERE c.memory_id = s.memory_id)
         AND NOT ${marked(exactMemoryMarker, 's.memory_id')} AND NOT ${marked(withdrawnMemoryMarker, 's.memory_id')}
-        AND NOT ${quarantined('s.memory_id')}`,
+        AND NOT ${quarantined('s.memory_id')}`;
+
+/** SQL condition: only memoriesOverClosedSources can tell about this memory. */
+export const maybeOverClosedSource = (id: string) =>
+  `EXISTS (SELECT 1 FROM ${savedMemorySources} s WHERE s.memory_id = ${id} AND ${silentlyClosable})`;
+
+/** Memories over an AI result that no model may read any more, or over a note
+ * whose conversation was deleted. No row of theirs says so. Only those that
+ * nothing else has taken out of use yet. The caller has checked
+ * hasSavedMemorySources. */
+export async function memoriesOverClosedSources(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    `SELECT s.record_kind AS kind, s.record_id AS id, s.memory_id AS memory FROM ${savedMemorySources} s
+      WHERE ${silentlyClosable}`,
   );
   const memories = new Set<string>();
   const add = (kinds: readonly string[], closed: ReadonlySet<string>) => {
@@ -104,7 +112,7 @@ export async function memoriesOverClosedSources(tx: SqlExecutor) {
 /** Keep that these memories lost a source. A conversation can be shown again
  * after its deletion, and the memory must not return with it. A memory whose
  * own parent cannot be verified has a mark of its own, which asks for a new
- * review. */
+ * review. The caller has checked hasSavedMemorySources. */
 export async function recordMemoriesOverClosedSources(tx: SqlExecutor) {
   const ids: string[] = [];
   for (const id of await memoriesOverClosedSources(tx)) {

@@ -117,8 +117,7 @@ const linksChanged = ['sourceIds', 'sourceReferences']
   )
   .join(' OR ');
 
-/** Keep the links of each memory with its row, in the same write. The first of
- * these is the last step of an upgrade: without it the links were never filled. */
+/** Keep the links of each memory with its row, in the same write. */
 export const savedMemoryLinkTriggers = [
   `CREATE TRIGGER saved_memory_links_replaced AFTER UPDATE OF record_json ON agent_memory_records
     WHEN CASE WHEN json_valid(OLD.record_json) AND json_valid(NEW.record_json) THEN ${linksChanged} ELSE 0 END BEGIN
