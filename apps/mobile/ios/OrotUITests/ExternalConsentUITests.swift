@@ -44,6 +44,7 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         NavigationGeometryUITestConditions.captureScreen(app, name: "external-consent-\(consent)", testCase: self)
 
         let window = app.windows.firstMatch.frame
+        recordFrames(app, consent, ["body", "footer", "recipient"] + rows, window: window)
         inspect(window)
         XCTAssertFalse(UITestConditions.element(app, Consent.scroll).exists, "The consent must not scroll in \(window)")
         for id in ["recipient"] + rows {
@@ -59,6 +60,18 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.height, 44)
             XCTAssertTrue(window.contains(button.frame))
         }
+    }
+
+    /// Keeps the measured frames with the result. The heights of the body and the footer are the height of the content.
+    private func recordFrames(_ app: XCUIApplication, _ consent: String, _ parts: [String], window: CGRect) {
+        let frames = parts.map { part -> String in
+            let element = UITestConditions.element(app, "inference-disclosure-" + part)
+            return "\(part)=\(element.exists ? String(describing: element.frame) : "missing")"
+        }
+        let record = XCTAttachment(string: (["consent=\(consent)", "window=\(window)"] + frames).joined(separator: "\n"))
+        record.name = "external-consent-frames-\(consent)"
+        record.lifetime = .keepAlways
+        add(record)
     }
 }
 
