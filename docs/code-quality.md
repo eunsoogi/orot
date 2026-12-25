@@ -91,12 +91,13 @@ main push의 첫 시도에서는 저장소 변수 `IOS_COMPILE_REUSE`가 꺼져 
 - **기록**: 인정한 커밋·실행·시도 번호는 선택 작업 로그, 실행 요약, `iOS app compile` 로그의 `accepted_compile`에 남습니다.
 - **끄기**: main과 같은 저장소 변수 `IOS_COMPILE_REUSE`를 `false`로 설정하면 pull request도 항상 직접 컴파일합니다. 한 커밋만 다시 컴파일하려면 그 실행의 모든 작업을 재실행합니다.
 
-GitHub가 Mac을 배정하지 못해 한 단계도 시작하지 않은 `Compile OrotMobile for iOS`와 `Swift host regressions` 작업은 [rerun-unassigned-mac-jobs.yml](../.github/workflows/rerun-unassigned-mac-jobs.yml)이 다시 요청합니다.
+GitHub가 Mac을 배정하지 못해 한 단계도 시작하지 않은 `Compile OrotMobile for iOS`, `Swift host regressions`와 `E2E Test`의 작업은 [rerun-unassigned-mac-jobs.yml](../.github/workflows/rerun-unassigned-mac-jobs.yml)이 다시 요청합니다.
 
 - **횟수**는 첫 시도와 직접 한 재실행을 합쳐 최대 네 번입니다. 네 번째에도 배정되지 않으면 검사는 실패로 남고, 그 뒤에는 직접 재실행합니다. 근거는 [측정 기록](ci-performance.md#jobs-that-got-no-hosted-mac-4709)에 있습니다.
-- **대상**은 GitHub의 미배정 표시가 있는 작업 하나와 그 결과를 기다리는 작업입니다. 실패·시간 초과·취소된 작업과 이미 통과한 작업은 다시 실행하지 않습니다.
-- **제외**하는 실행은 포크, 수동 실행, 새 커밋이나 더 새로운 실행이 있는 pull request, 닫힌 pull request입니다. 오래된 실행을 다시 시작하면 새 커밋의 검사가 취소되기 때문입니다.
-- **E2E Test**는 산출물 이름에 시도 번호가 들어가 일부 작업만 다시 실행할 수 없으므로 대상이 아닙니다.
+- **대상**은 GitHub의 미배정 표시가 있는 작업과 그 결과를 기다리는 작업입니다. 결론이 `cancelled`이든 `failure`이든 이 표시로만 구분합니다. 실패·시간 초과·취소된 작업과 이미 통과한 작업은 다시 실행하지 않습니다.
+- **제외**하는 실행은 포크, 새 커밋이나 더 새로운 실행이 있는 pull request, 닫힌 pull request입니다. 오래된 실행을 다시 시작하면 새 커밋의 검사가 취소되기 때문입니다.
+- **E2E Test**는 예약 실행과 수동 실행이 모두 대상이며, 실행을 시작한 입력과 커밋을 그대로 씁니다. candidate는 열린 pull request 하나의 최신 커밋일 때만 다시 요청합니다. 같은 커밋의 다른 수동 실행은 서로 다른 시험일 수 있고 서로 취소하지 않으므로 막지 않습니다.
+- **여러 작업**이 함께 배정받지 못한 `E2E Test`는 다른 실패가 없을 때만 한 번에 다시 요청합니다. GitHub의 묶음 재실행은 실제로 실패한 작업까지 다시 돌리기 때문입니다. 시간 초과나 사람이 취소한 작업이 섞이면 아무것도 다시 요청하지 않습니다.
 - **권한**은 이 workflow의 작업 하나에만 `actions: write`를 주며, 기본 브랜치의 코드만 실행합니다.
 
 `iOS app compile`의 빌드 입력과 근거는 다음과 같습니다.

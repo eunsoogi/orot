@@ -5,13 +5,12 @@ import {
   MAC_JOBS,
   MAX_ATTEMPTS,
   NOT_ACQUIRED,
-  requestJobRerun,
   selectUnassignedMacJob,
 } from '../rerun-unassigned-mac-jobs.mjs';
 import { workflow } from './fixtures/ios-workflow.mjs';
 
 const manager = workflow('.github/workflows/rerun-unassigned-mac-jobs.yml');
-const [COMPILE, UNIT] = Object.keys(MAC_JOBS);
+const [COMPILE, UNIT, E2E] = Object.keys(MAC_JOBS);
 const REPO = { id: 1400991370, full_name: 'eunsoogi/orot' };
 const FORK = { id: 7, full_name: 'someone/orot' };
 const HEAD = 'a'.repeat(40);
@@ -74,7 +73,8 @@ async function decide({
     if (path === 'actions/runs/500') return current;
     if (path.startsWith(`actions/runs/500/attempts/${attempt}/jobs?`))
       return { total_count: jobTotal ?? jobs.length, jobs };
-    if (path.startsWith(`check-runs/${jobs[0].id}/annotations?`)) return annotations;
+    const checked = jobs.find(({ id }) => path.startsWith(`check-runs/${id}/annotations?`));
+    if (checked) return checked.annotations ?? annotations;
     if (path.startsWith('actions/workflows/')) {
       assert.match(path, new RegExp(`event=${current.event}&head_sha=${current.head_sha}&`));
       return { total_count: runTotal ?? runs.length, workflow_runs: runs };
@@ -111,8 +111,10 @@ test('a job that got no Mac is selected alone, for a pull request and for main',
 });
 
 test('failures, timeouts, started jobs and deliberate cancellations are never repeated', async () => {
-  for (const conclusion of ['failure', 'timed_out', 'success', 'skipped'])
+  for (const conclusion of ['timed_out', 'success', 'skipped'])
     await refuse({ run: { conclusion: 'failure' }, job: { conclusion } }, 'no-unassigned-mac-job');
+  const failed = { conclusion: 'failure', runner_id: 5, steps: [{ name: 'Set up job' }] };
+  await refuse({ run: { conclusion: 'failure' }, job: failed }, 'no-unassigned-mac-job');
   for (const job of [
     { runner_id: 5 },
     { steps: [{ name: 'Set up job' }] },
@@ -125,6 +127,8 @@ test('failures, timeouts, started jobs and deliberate cancellations are never re
     { head_sha: 'b'.repeat(40) },
   ])
     await refuse({ job }, 'cancelled-for-another-reason');
+  // Both conclusions of a job without steps are told apart by the annotation alone.
+  assert.equal((await decide({ job: { conclusion: 'failure' } })).jobId, 900);
   for (const messages of [
     [],
     ['Canceling since a higher priority waiting request for Unit Test-20 exists'],
@@ -133,7 +137,8 @@ test('failures, timeouts, started jobs and deliberate cancellations are never re
     [`${NOT_ACQUIRED}!`],
   ]) {
     const annotations = messages.map((message) => ({ message }));
-    await refuse({ annotations }, 'cancelled-for-another-reason');
+    for (const conclusion of ['cancelled', 'failure'])
+      await refuse({ annotations, job: { conclusion } }, 'cancelled-for-another-reason');
   }
   // Someone stopped the whole run while the Mac job was still missing.
   await refuse(
@@ -165,7 +170,9 @@ test('forks, other workflows, other branches and malformed events stop before an
     [{ head_repository: FORK }, 'other-repository'],
     [{ head_repository: null }, 'other-repository'],
     [{ repository: FORK }, 'other-repository'],
-    [{ path: '.github/workflows/e2e-test.yml' }, 'other-workflow'],
+    [{ path: E2E }, 'other-event'],
+    [{ path: E2E, event: 'schedule' }, 'other-branch'],
+    [{ path: COMPILE, event: 'workflow_dispatch', head_branch: 'main' }, 'other-event'],
     [{ path: '.github/workflows/rerun-unassigned-mac-jobs.yml' }, 'other-workflow'],
     [{ path: 'constructor' }, 'other-workflow'],
     [{ event: 'workflow_dispatch' }, 'other-event'],
@@ -195,18 +202,6 @@ test('an incomplete or missing answer never leads to a rerun', async () => {
   await assert.rejects(decide({ annotations: Promise.reject(new Error('API 502')) }), /API 502/);
 });
 
-test('the rerun request names one job and is sent once', async () => {
-  const requests = [];
-  const answer =
-    (ok, status) =>
-    async (url, { method }) =>
-      requests.push([method, url]) && { ok, status };
-  await requestJobRerun(900, 'token', answer(true, 201));
-  await assert.rejects(requestJobRerun(900, 'token', answer(false, 403)), /API 403/);
-  const request = ['POST', 'https://api.github.com/repos/eunsoogi/orot/actions/jobs/900/rerun'];
-  assert.deepEqual(requests, [request, request]);
-});
-
 test('only this job may write, and it runs no code or text of the finished run', () => {
   assert.deepEqual(manager.permissions, {});
   assert.deepEqual(Object.keys(manager.jobs), ['rerun']);
@@ -224,7 +219,7 @@ test('only this job may write, and it runs no code or text of the finished run',
   assert.doesNotMatch(JSON.stringify(rerun.steps), /github\.event|head_sha|head_branch|download/);
 });
 
-test('the workflow listens to the two known workflows and not to itself', () => {
+test('the workflow listens to the known workflows and not to itself', () => {
   assert.deepEqual(Object.keys(manager.on), ['workflow_run']);
   assert.deepEqual(manager.on.workflow_run.types, ['completed']);
   const names = Object.keys(MAC_JOBS).map((path) => workflow(path).name);
@@ -233,12 +228,12 @@ test('the workflow listens to the two known workflows and not to itself', () => 
   for (const file of readdirSync('.github/workflows')) {
     const path = `.github/workflows/${file}`;
     // A duplicate display name would also start this workflow.
-    if (!MAC_JOBS[path]) assert.ok(!names.includes(workflow(path).name), path);
+    if (!Object.hasOwn(MAC_JOBS, path)) assert.ok(!names.includes(workflow(path).name), path);
   }
 });
 
-test('each listed workflow still has exactly one Mac job, under the expected name', () => {
-  for (const [path, name] of Object.entries(MAC_JOBS)) {
+test('each workflow that starts for a pull request still has exactly one Mac job, under the expected name', () => {
+  for (const [path, name] of Object.entries(MAC_JOBS).filter(([path]) => path !== E2E)) {
     const jobs = Object.values(workflow(path).jobs).filter((job) => job['runs-on'] === 'xcode-27');
     assert.deepEqual([path, jobs.map((job) => job.name)], [path, [name]]);
   }

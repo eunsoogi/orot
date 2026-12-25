@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { verifyFocusedIosResults } from './ios-focused-results.mjs';
+import { artifactAttempt, newestCohortReports } from './ios-run-artifact.mjs';
 import { IOS_TEST_COHORT_NAMES, iosTestExecutionPlan } from './ios-test-execution-plan.mjs';
 import { verifyIosTestCohortResults } from './ios-test-cohort-results.mjs';
 import { isIosValidationTier, validateFullIosSelection } from './ios-validation-tier.mjs';
@@ -36,21 +37,24 @@ if (validationTier === 'full' || validationTier === 'candidate')
 const notSelectedCohorts = IOS_TEST_COHORT_NAMES.filter(
   (cohort) => !selectedCohorts.includes(cohort),
 );
-const artifact = (cohort) =>
-  `ios-cohort-report-${cohort}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
-const names = plan.map((entry) => artifact(entry.cohort)).sort();
-if (JSON.stringify(readdirSync(directory).sort()) !== JSON.stringify(names))
-  throw new Error('Integration reports omit a selected cohort or include an unexpected report');
+// Every job that finished in an earlier attempt passes on the artifact name that it used there.
+const jobs = JSON.parse(process.env.OROT_IOS_EXECUTION_RESULTS ?? '');
+const configurations = new Map(plan.map((entry) => [entry.cohort, entry.configuration]));
+const productAttempt = (cohort) =>
+  artifactAttempt(
+    jobs[configurations.get(cohort) === 'Debug' ? 'debug_products' : 'release_products']?.outputs
+      ?.artifact_name,
+  );
+const reports = newestCohortReports(directory, selectedCohorts, productAttempt);
 const context = {
   sourceSha: process.env.GITHUB_SHA,
   runId: process.env.GITHUB_RUN_ID,
   attempt: process.env.GITHUB_RUN_ATTEMPT,
 };
 const observations = plan.flatMap((entry) => {
-  const report = JSON.parse(
-    readFileSync(join(directory, artifact(entry.cohort), 'results.json'), 'utf8'),
-  );
-  return verifyIosTestCohortResults(report, entry.cohort, context);
+  const { name, attempt } = reports.get(entry.cohort);
+  const report = JSON.parse(readFileSync(join(directory, name, 'results.json'), 'utf8'));
+  return verifyIosTestCohortResults(report, entry.cohort, { ...context, attempt });
 });
 const authenticationDirectory = process.env.OROT_IOS_AUTHENTICATION_EVIDENCE;
 let authentication;
@@ -64,7 +68,11 @@ if (validationTier === 'full' || validationTier === 'candidate') {
     'apps/mobile/ios/OrotIntegrationTests/KeychainAuthenticationIntegrationTests.m',
     'group/authentication',
     authenticationDirectory,
-    context,
+    {
+      ...context,
+      productAttempt: artifactAttempt(jobs.authentication?.outputs?.products_artifact),
+      evidenceAttempt: artifactAttempt(jobs.authentication?.outputs?.evidence_artifact),
+    },
   );
   if (authentication.authenticationObservations?.length !== 2)
     throw new Error('Full integration aggregation requires both protected Keychain observations');
@@ -77,7 +85,7 @@ if (selectedCohorts.includes('speech')) {
     process.execPath,
     [
       'scripts/ci/speech-test-evidence.mjs',
-      join(directory, artifact('speech'), 'speech-integration/attachments'),
+      join(directory, reports.get('speech').name, 'speech-integration/attachments'),
       join(directory, 'speech-accuracy.json'),
     ],
     { stdio: 'inherit' },

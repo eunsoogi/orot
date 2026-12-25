@@ -66,10 +66,11 @@ test('defaults retain the real workspace queries in a finite prerequisite with n
   );
   assert.equal(upload.if, undefined);
   assert.equal(upload.with['if-no-files-found'], 'error');
-  const download = validation.steps.find((step) =>
-    step.uses?.startsWith('actions/download-artifact@'),
+  const download = validation.steps.find(
+    (step) => step.uses === './.github/actions/ios-run-artifact',
   );
-  assert.equal(download.with.name, upload.with.name);
+  assert.equal(defaults.outputs.defaults_artifact, upload.with.name);
+  assert.equal(download.with.name, '${{ needs.defaults.outputs.defaults_artifact }}');
   assert.equal(download['continue-on-error'], undefined);
   const steps = expandedActionSteps('.github/actions/ios-production-validation/action.yml');
   assert.ok(!steps.some((step) => step.run?.includes('verify-simulator-keychain-defaults.mjs')));
