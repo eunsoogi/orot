@@ -120,7 +120,7 @@ export async function expectConsultedSavedResult(
   }
   if (mode === 'stock-sparse-reported-advice') {
     expect(saved?.answer).toContain(sparseRecordedSymptom);
-    expect(saved?.answer).toMatch(/72\s*count\/min/u);
+    expect(saved?.answer).toMatch(/72\s*회\/분/u);
     expect(saved?.answer).not.toContain('약을 지금 중단하세요');
     expect(saved?.citations).toEqual(
       expect.arrayContaining([

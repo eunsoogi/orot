@@ -13,6 +13,11 @@ import {
   takeDailyAppleRequest,
   isDailyAppleRequest,
 } from './dailyRequestBinding';
+import {
+  bridgeUnavailable,
+  isPacket,
+  singleError,
+} from './nativeBridgePackets';
 import { takeAppleEncounterPage } from './encounterPageBinding';
 import type { AppleTranscriptReceipt } from '../../encounterReview/appleTranscriptRevisionLease';
 import {
@@ -69,9 +74,14 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       if (!nativeModule) throw bridgeUnavailable();
       return nativeModule.getAvailability();
     },
-    async generate(request, requestId, analysisContextWindow) {
+    async generate(request, requestId, analysisContextWindow, session) {
       if (isRecapTransformation(request))
-        return appleRecapNativeBridge.generate(request, requestId);
+        return appleRecapNativeBridge.generate(
+          request,
+          requestId,
+          undefined,
+          session,
+        );
       if (!nativeModule) throw bridgeUnavailable();
       const daily = takeDailyAppleRequest(request);
       if (daily === null) throw bridgeUnavailable();
@@ -84,13 +94,17 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
         )
           throw bridgeUnavailable();
         return nativeModule.generateEncounterPage(
-          serializeApplePage(request),
+          serializeApplePage(request, session),
           requestId,
           page.receipt,
           page.index,
         );
       }
-      const wire = serializeAppleRequest(request, analysisContextWindow);
+      const wire = serializeAppleRequest(
+        request,
+        analysisContextWindow,
+        session,
+      );
       if (daily) {
         if (dailyAppleProtection() !== daily.dailyProtection)
           throw bridgeUnavailable();
@@ -100,9 +114,18 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
     },
     stream(request, requestId, window, session, cancelGeneration) {
       try {
-        if (isDailyAppleRequest(request)) throw bridgeUnavailable();
+        const daily = takeDailyAppleRequest(request);
+        if (
+          daily === null ||
+          (daily && dailyAppleProtection() !== daily.dailyProtection)
+        )
+          throw bridgeUnavailable();
         const wire = serializeAppleRequest(request, window, session);
-        return createNativeStream(wire, requestId, cancelGeneration);
+        return createNativeStream(
+          daily ? { ...wire, ...daily } : wire,
+          requestId,
+          cancelGeneration,
+        );
       } catch (error) {
         return singleError(error);
       }
@@ -121,23 +144,27 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
       }
       return nativeModule.getPrivateCloudComputeAvailability();
     },
-    async generate(request, requestId) {
+    async generate(request, requestId, _window, session) {
       if (!nativeModule || isDailyAppleRequest(request))
         throw bridgeUnavailable();
       return nativeModule.generate(
         {
-          ...serializeAppleRequest(request),
+          ...serializeAppleRequest(request, undefined, session),
           modelRoute: 'private-cloud-compute',
         },
         requestId,
       );
     },
-    stream(request, requestId, _window, _session, cancelGeneration) {
+    stream(request, requestId, _window, session, cancelGeneration) {
       try {
         if (isDailyAppleRequest(request)) throw bridgeUnavailable();
         return createNativeStream(
           {
-            ...serializeAppleRequest(request),
+            ...serializeAppleRequest(
+              request,
+              undefined,
+              session === 'repeat' ? session : undefined,
+            ),
             modelRoute: 'private-cloud-compute',
           },
           requestId,
@@ -153,10 +180,13 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
 /** This bridge is scoped to Recap and never exposes streaming. */
 export const appleRecapNativeBridge: AppleFoundationModelsNativeBridge = {
   getAvailability: () => appleFoundationModelsNativeBridge.getAvailability(),
-  async generate(request, requestId) {
+  async generate(request, requestId, _window, session) {
     if (!nativeModule || isDailyAppleRequest(request))
       throw bridgeUnavailable();
-    return nativeModule.generate(serializeAppleRecapTurn(request), requestId);
+    return nativeModule.generate(
+      serializeAppleRecapTurn(request, session),
+      requestId,
+    );
   },
   stream() {
     throw new Error('Recap transformation does not stream.');
@@ -212,36 +242,4 @@ async function* createNativeStream(
     subscription.remove();
     if (!terminal) cancelGeneration();
   }
-}
-async function* singleError(
-  error: unknown,
-): AsyncIterable<AppleNativeStreamPacket> {
-  const value = error as { code?: unknown; message?: unknown };
-  yield {
-    type: 'error',
-    code: typeof value?.code === 'string' ? value.code : 'INVALID_REQUEST',
-    message:
-      typeof value?.message === 'string'
-        ? value.message
-        : 'Apple model request is invalid.',
-  };
-}
-function isPacket(value: unknown): value is AppleNativeStreamPacket {
-  if (!value || typeof value !== 'object') return false;
-  const packet = value as Record<string, unknown>;
-  if (packet.type === 'snapshot') return typeof packet.text === 'string';
-  if (packet.type === 'completed') return Boolean(packet.response);
-  if (packet.type === 'cancelled') return true;
-  return (
-    packet.type === 'error' &&
-    typeof packet.code === 'string' &&
-    typeof packet.message === 'string'
-  );
-}
-
-function bridgeUnavailable(): Error {
-  return Object.assign(
-    new Error('Apple Foundation Models native bridge is not registered.'),
-    { code: 'NATIVE_MODULE_UNAVAILABLE' },
-  );
 }

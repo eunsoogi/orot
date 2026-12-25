@@ -1,9 +1,14 @@
+import { rememberPublicationGrant } from './workflowResultPublication';
 import { guidedStreamObserver, observeEvidenceDecision } from './streamedEvidenceDecision';
 import { nativeAnalysisWindow } from './analysisContextBudget';
 import { nativeReportContext, nativeReportRequest } from './nativeReportContext';
 import { observePromptCache } from './promptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
-import { observeModelStage, type ModelStageObserver } from './modelStageDiagnostics';
+import {
+  observeModelStage,
+  recordModelCallTelemetry,
+  type ModelStageObserver,
+} from './modelStageDiagnostics';
 import { invokeProductionRequest } from '../langchain/production';
 import { nativeModelFailure } from '../langchain/chatModelSupport';
 import type {
@@ -11,8 +16,6 @@ import type {
   LanguageModelRequest,
   LanguageModelResponse,
   LanguageModelStreamEvent,
-  TelemetryEvent,
-  TelemetryOperation,
   TelemetrySink,
 } from '@orot/model-runtime';
 import type {
@@ -35,9 +38,11 @@ export type ModelCallOutcome =
   | { readonly status: 'cancelled'; readonly providerStop: ProviderStopObservation }
   | { readonly status: 'consent_required' }
   | { readonly status: 'budget_exceeded' }
-  | ({ readonly status: 'unavailable' } & ReturnType<typeof nativeModelFailure>);
+  | ({ readonly status: 'unavailable'; readonly partialStream?: true } & ReturnType<
+      typeof nativeModelFailure
+    >);
 // Consent and payload-budget failures happen before the provider is invoked.
-type ProviderCallOutcome = Exclude<
+export type ProviderCallOutcome = Exclude<
   ModelCallOutcome,
   { readonly status: 'consent_required' | 'budget_exceeded' }
 >;
@@ -46,7 +51,14 @@ type LanguageModelTextEvent = Extract<
   { readonly type: 'text_delta' | 'text_snapshot' }
 >;
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
-  readonly watchLookupAnswer?: true;
+  /** The answer after a completed record lookup, see `LanguageModelExecutionOptions`. */
+  readonly lookupAnswer?: true;
+  /** A report reply, see `reportObserver`. */
+  readonly report?: true;
+  /** A reply with an output limit, see `reportObserver`. */
+  readonly limited?: true;
+  /** The same request is sent again, so its text starts over. */
+  restart?: () => void;
   readonly requiresEvidenceFromStream?: (raw: string, wire: LanguageModelRequest) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
@@ -59,6 +71,7 @@ async function collectStream(
   analysisContextWindow?: number,
 ): Promise<ProviderCallOutcome> {
   let providerStop: ProviderStopObservation = 'underlying_call_unconfirmed';
+  let textObserved = false;
   const control = observeEvidenceDecision(provider, onTextEvent?.requiresEvidenceFromStream);
   const operation = invokeProductionRequest(
     control?.provider ?? provider,
@@ -77,11 +90,15 @@ async function collectStream(
     },
     onTextEvent?.projectOwnedTransport,
     analysisContextWindow,
-    onTextEvent?.watchLookupAnswer,
+    onTextEvent?.lookupAnswer,
+    () => {
+      textObserved = true;
+    },
   );
   const result = await observeAdapter(operation, signal);
   if (control && result.status === 'response' && result.response === control.decision.response)
     return control.decision;
+  if (result.status === 'unavailable' && textObserved) return { ...result, partialStream: true };
   return result.status === 'cancelled' ? { ...result, providerStop } : result;
 }
 /** Cancellation wins without claiming a provider stop that has not been observed. */
@@ -102,33 +119,6 @@ async function observeAdapter(
   return observed.value.ok
     ? { status: 'response', response: observed.value.value }
     : { status: 'unavailable', ...observed.value.failure };
-}
-function recordTelemetry(
-  sink: TelemetrySink | undefined,
-  operation: TelemetryOperation,
-  startedAt: number,
-  result: ProviderCallOutcome,
-): void {
-  if (!sink) return;
-  const event: TelemetryEvent = {
-    operation,
-    outcome:
-      result.status === 'response'
-        ? 'success'
-        : result.status === 'cancelled'
-          ? 'cancelled'
-          : 'error',
-    durationMs: Math.max(0, Date.now() - startedAt),
-    ...(result.status === 'unavailable' ? { errorCode: result.errorCode } : {}),
-  };
-  try {
-    const pending = sink.record(event);
-    if (pending && typeof pending.then === 'function') {
-      Promise.resolve(pending).catch(() => undefined);
-    }
-  } catch {
-    // A sink is best-effort and never receives or logs the request itself.
-  }
 }
 // Consent and payload bounds are checked on the exact request immediately before provider use.
 export async function callModel(
@@ -218,8 +208,8 @@ export async function dispatchAuthorizedModelCall(
       if (guarded.wasDenied()) return { status: 'consent_required' };
       if (result.status === 'response' && !executionSignal.aborted)
         observePromptCache(onModelStage, provider.capabilities, result.response.usage);
-      recordTelemetry(telemetry, 'language-model.stream', startedAt, result);
-      return result;
+      recordModelCallTelemetry(telemetry, 'language-model.stream', startedAt, result);
+      return rememberPublicationGrant(result, authorization, execution, executionSignal);
     }
     const startedAt = Date.now();
     let result: ProviderCallOutcome;
@@ -243,7 +233,7 @@ export async function dispatchAuthorizedModelCall(
     if (guarded.wasDenied()) return { status: 'consent_required' };
     if (result.status === 'response' && !executionSignal.aborted)
       observePromptCache(onModelStage, provider.capabilities, result.response.usage);
-    recordTelemetry(telemetry, 'language-model.generate', startedAt, result);
-    return result;
+    recordModelCallTelemetry(telemetry, 'language-model.generate', startedAt, result);
+    return rememberPublicationGrant(result, authorization, execution, executionSignal);
   });
 }

@@ -9,7 +9,10 @@ import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietNotice, type DietNoticeContent } from './DietNotice';
 import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
-import { prepareDietMenuAnalysis } from './dietMenuAnalysisStart';
+import {
+  checkThroughInterruptions,
+  prepareDietMenuAnalysis,
+} from './dietMenuAnalysisStart';
 import { announceMealsSaved } from './dietPrompts';
 import {
   alreadyRegisteredNotice,
@@ -21,6 +24,7 @@ import { useDietRepository, useDietSession } from './dietSession';
 import { dietErrorMessage } from './mealPhotoAdd';
 import { useMealPhotoFiles } from './MealPhotoView';
 import { takeStampNotice } from './mealStampNotice';
+import { useDietJobAccess } from './useDietJobAccess';
 import { useMealReviewDrafts } from './useMealReviewDrafts';
 import { MealReviewGrid } from './MealReviewGrid';
 import { openMealDetail } from './dietMealNavigation';
@@ -29,7 +33,7 @@ import { appFontSizes } from '../layout/appTypography';
 
 /**
  * 등록 확인 for two or more album photos (SPEC 5.1): photos taken within 30 minutes of each
- * other are suggested as one meal of up to five photos. The person splits or merges, then
+ * other are suggested as one meal. The person splits or merges, then
  * saves. Leaving without saving discards the new files; nothing is written to the database.
  * A successful save shows a confirmation alert and then returns to the 식단 list; a failed save
  * keeps the unsaved meals on screen with the error so the person can try again.
@@ -48,6 +52,8 @@ export function MealReviewRoute({
   const [saved, setSaved] = useState(false);
   const saveLocked = useRef(false);
   const current = () => actions.ownership?.isCurrent() !== false;
+  // Leaving the app or a lock after the save only delays the check that follows it.
+  const access = useDietJobAccess(actions);
   const {
     drafts,
     current: currentDrafts,
@@ -126,22 +132,34 @@ export function MealReviewRoute({
       if (!stored) saveLocked.current = false;
     }
     if (!stored) return;
+    const { signal } = new AbortController();
     // With analysis the alert comes after it, from the analysis screen that replaces this one.
-    const analyze = await prepareDietMenuAnalysis(
-      analysis,
+    const gate = await prepareDietMenuAnalysis(
+      checkThroughInterruptions(analysis, access, signal),
       session,
       { mealIds, trigger: 'registration', next: 'saved', homeNotice: deferred },
-      current,
+      () => access.ready(signal),
     );
-    if (!current()) return;
-    if (analyze) {
-      actions.replace('diet-menu-analysis');
-      return;
+    if (gate?.status === 'ready') {
+      const request = session.getState().analysis;
+      let opened = false;
+      await access.open(signal, latest => {
+        opened = Boolean(latest.replace('diet-menu-analysis'));
+      });
+      if (opened) return;
+      // A request without its screen would start by itself on a later visit.
+      if (session.getState().analysis === request)
+        session.update({ analysis: null });
     }
+    if (!(await access.ready(signal))) return;
     // The leave guard refuses to go back while `saving` is registered, so the return waits
     // until the saving state is cleared and the person has confirmed the alert.
     await announceMealsSaved(mealIds.length);
-    await actions.onBack();
+    let back: Promise<unknown> | undefined;
+    await access.open(signal, latest => {
+      back = latest.onBack();
+    });
+    await back;
     // The home stays mounted under this screen, so it takes the notice once it is back on top.
     if (deferred) session.update({ homeNotice: deferred });
   };
@@ -153,7 +171,7 @@ export function MealReviewRoute({
       </View>
     );
 
-  const failed = failureNotice(review.failures);
+  const failed = failureNotice(review.failures, review.failedPositions);
   return (
     <View style={styles.container} testID="diet-review-screen">
       <PageHeading testID="diet-review-title">

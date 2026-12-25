@@ -7,6 +7,11 @@ import {
   SOURCE_DELETION_TOMBSTONES_TABLE,
   sourceDeletionDependencyPredicate,
 } from './sourceDeletionReferences';
+import {
+  removeRecordingFromAnswers,
+  visitAnswerGuardDefinitions,
+} from './visitAnswerSourceDeletion';
+import { visitQuestionGuardDefinitions } from './visitQuestionSourceDeletion';
 
 /** Persists source/dependent identity fences before cascading local records on deletion. */
 export async function createSourceDeletionIntegrity(transaction: SqlExecutor): Promise<void> {
@@ -57,7 +62,8 @@ export async function createSourceDeletionIntegrity(transaction: SqlExecutor): P
     RecordKind,
     (typeof STORAGE_TABLES)[RecordKind],
   ][]) {
-    if (kind === 'source_record') continue;
+    // Questions and visit answers have their own guards, installed with the cascades.
+    if (['source_record', 'visit_question', 'visit_question_record'].includes(kind)) continue;
     const table = definition.table;
     const removedReference = removedRecordReferencePredicate(kind, 'NEW.payload_json', 'NEW.id');
     await transaction.execute(
@@ -85,8 +91,14 @@ export async function createSourceDeletionIntegrity(transaction: SqlExecutor): P
   );
 }
 
+/** Every dependent identity is fenced. The rows go too, except a reviewed
+ * Visit Questions list and the visit answers of the person: those stay for
+ * display, and their fence keeps them out of every new use. */
 function sourceDeletionCascadeDefinitions() {
-  const definitions: { name: string; sql: string }[] = [];
+  const definitions: { name: string; sql: string }[] = [
+    ...visitQuestionGuardDefinitions(),
+    ...visitAnswerGuardDefinitions(),
+  ];
   for (const [kind, definition] of Object.entries(STORAGE_TABLES) as [
     RecordKind,
     (typeof STORAGE_TABLES)[RecordKind],
@@ -119,6 +131,12 @@ function sourceDeletionCascadeDefinitions() {
          JOIN visit_questions ON visit_questions.id = json_extract(official.payload_json, '$.questionId')
          WHERE ${dependencyPredicate};`
         : '';
+    const removeRows =
+      kind === 'visit_question'
+        ? ''
+        : kind === 'visit_question_record'
+          ? removeRecordingFromAnswers()
+          : `DELETE FROM ${table} WHERE ${dependencyPredicate};`;
     definitions.push({
       name: trigger,
       sql: `CREATE TRIGGER ${trigger}
@@ -126,7 +144,7 @@ function sourceDeletionCascadeDefinitions() {
          ${fenceOfficial}
          INSERT OR IGNORE INTO ${SOURCE_DELETION_TOMBSTONES_TABLE} (source_id)
          SELECT id FROM ${table} WHERE ${dependencyPredicate};
-         DELETE FROM ${table} WHERE ${dependencyPredicate};
+         ${removeRows}
        END`,
     });
   }
@@ -149,7 +167,8 @@ export async function ensureSourceDeletionCascades(database: SqlDatabase): Promi
   const definitions = sourceDeletionCascadeDefinitions();
   const isCurrent = async (executor: SqlExecutor) => {
     const { rows } = await executor.execute(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'source_records' AND name GLOB 'source_records_delete_*_dependencies'",
+      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name IN (SELECT value FROM json_each(?))",
+      [JSON.stringify(definitions.map(({ name }) => name))],
     );
     const installed = new Map(rows.map((row) => [row.name, row.sql]));
     return definitions.every(({ name, sql }) => installed.get(name) === sql);

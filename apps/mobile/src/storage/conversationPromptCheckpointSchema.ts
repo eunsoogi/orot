@@ -1,4 +1,6 @@
+import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
+import { voiceCallMarkerSql } from './voiceCallLineage';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 /** Derived, session-scoped prompt context. A row never replaces or rewrites the
@@ -34,6 +36,8 @@ const triggers = [
     ${coveringArtifact('NEW.id')}; END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_source_withdrawn AFTER INSERT ON conversation_artifact_withdrawn_sources BEGIN
     ${coveringArtifact('NEW.artifact_id')}; END`,
+  `CREATE TRIGGER conversation_prompt_checkpoint_report_edited AFTER INSERT ON ${SAVED_REPORT_SOURCE_EDITS} WHEN NEW.report_kind = 'generated_conversation' BEGIN
+    ${coveringArtifact('NEW.report_id')}; END`,
   // A covered turn's request row can only make it ineligible by being
   // unfinished or by carrying submitted input; deleting it cannot.
   `CREATE TRIGGER conversation_prompt_checkpoint_request_added AFTER INSERT ON conversation_requests
@@ -43,6 +47,16 @@ const triggers = [
     WHEN OLD.id IS NOT NEW.id OR OLD.session_id IS NOT NEW.session_id OR OLD.status IS NOT NEW.status OR OLD.input_json IS NOT NEW.input_json BEGIN
     ${covering('OLD.session_id', 'OLD.id')};
     ${covering('NEW.session_id', 'NEW.id')}; END`,
+  // A removed call leaves no summary of it, and permanently invalidates the
+  // later answers that were given its text, exactly like a removed typed turn.
+  `CREATE TRIGGER conversation_prompt_checkpoint_call_removed AFTER DELETE ON conversation_voice_observed_captions BEGIN
+    DELETE FROM ${PROMPT_CHECKPOINT_TABLE} WHERE session_id=OLD.session_id AND EXISTS (
+      SELECT 1 FROM json_each(covered_json) c WHERE ${voiceCallMarkerSql("json_extract(c.value,'$.id')")}=OLD.marker_id);
+    INSERT INTO conversation_invalid_parents (id)
+      SELECT DISTINCT s.record_id FROM conversation_artifact_sources s
+      JOIN conversation_artifacts a ON a.id=s.artifact_id AND a.session_id=OLD.session_id
+      WHERE s.record_kind='generated_conversation' AND ${voiceCallMarkerSql('s.record_id')}=OLD.marker_id
+      AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id=s.record_id); END`,
   `CREATE TRIGGER conversation_prompt_checkpoint_session_changed AFTER UPDATE ON conversation_artifact_sessions
     WHEN OLD.id IS NOT NEW.id OR OLD.version IS NOT NEW.version OR OLD.generation IS NOT NEW.generation OR OLD.hidden IS NOT NEW.hidden BEGIN
     DELETE FROM ${PROMPT_ROUTE_TABLE} WHERE session_id IN (OLD.id, NEW.id);

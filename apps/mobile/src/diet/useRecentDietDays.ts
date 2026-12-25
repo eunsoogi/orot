@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo } from 'react';
-import { AppState } from 'react-native';
+import { subscribeToMemoryWarnings } from '../appEntry/appForeground';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -145,7 +145,7 @@ export function useRecentDietDays(
     };
     const clear = subscribeLocalDataClear(retire);
     const deleted = subscribeLocalSourceDeletion(retire, 'local');
-    const memory = AppState.addEventListener('memoryWarning', cache.days.trim);
+    const memory = subscribeToMemoryWarnings(cache.days.trim);
     return () => {
       memory.remove();
       clear();

@@ -1,3 +1,4 @@
+import { reportSourceEdited } from '../../storage/savedReportSourceEdits';
 import { legacySummaryPeriodAvailable } from '../../storage/legacySummaryPeriodQuarantine';
 import type { SqlExecutor, ManualHistoryRepository } from '@orot/storage';
 import { validateDailyReportArtifact } from '../../storage/dailyReportArtifactValidation';
@@ -6,9 +7,36 @@ import { decodeConversationArtifact } from '../../storage/conversationArtifactCo
 import { readResearchArtifact } from '../../storage/researchArtifactCodec';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
+import { VisitQuestionRefusedError } from './saveRefusal';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 
-export class GeneratedVisitSourceInvalidError extends Error {}
+/** The cited AI result was deleted, or it is not the version that was cited. */
+export class GeneratedVisitSourceInvalidError extends VisitQuestionRefusedError {
+  constructor(message: string, deleted = false) {
+    super(deleted ? 'source_deleted' : 'evidence_changed', message);
+  }
+}
+
+const summaryDeleted = async (sql: SqlExecutor, id: string) =>
+  !(
+    await sql.execute(
+      'SELECT id FROM symptom_summary_runs WHERE id = ? LIMIT 1',
+      [id],
+    )
+  ).rows.length;
+
+/** A conversation that is hidden or wiped is gone for the person as well. */
+const conversationDeleted = async (sql: SqlExecutor, id: string) =>
+  !(
+    await sql.execute(
+      `SELECT a.id FROM conversation_artifacts a
+       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
+       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+       WHERE a.id = ?
+       AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`,
+      [id],
+    )
+  ).rows.length;
 
 /** Recheck the exact generated parent inside the reviewed-question write transaction. */
 export async function assertGeneratedVisitQuestionSource(
@@ -55,6 +83,7 @@ export async function assertGeneratedVisitQuestionSource(
     )
       throw new GeneratedVisitSourceInvalidError(
         'The saved research result changed or was removed.',
+        !saved,
       );
     return;
   }
@@ -72,6 +101,7 @@ export async function assertGeneratedVisitQuestionSource(
       if (!daily || daily.fingerprint !== source.revision)
         throw new GeneratedVisitSourceInvalidError(
           'The daily report changed or was removed.',
+          await summaryDeleted(sql, source.id),
         );
       return;
     }
@@ -97,6 +127,7 @@ export async function assertGeneratedVisitQuestionSource(
     )
       throw new GeneratedVisitSourceInvalidError(
         'The generated summary changed or was removed.',
+        !result.rows.length,
       );
     if (!(await legacySummaryPeriodAvailable(sql, saved)))
       throw new GeneratedVisitSourceInvalidError(
@@ -111,6 +142,7 @@ export async function assertGeneratedVisitQuestionSource(
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
        WHERE a.id = ?
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id)
+       AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`,
     [source.id],
   );
@@ -126,6 +158,7 @@ export async function assertGeneratedVisitQuestionSource(
   )
     throw new GeneratedVisitSourceInvalidError(
       'The generated conversation changed or was removed.',
+      await conversationDeleted(sql, source.id),
     );
   return;
 }

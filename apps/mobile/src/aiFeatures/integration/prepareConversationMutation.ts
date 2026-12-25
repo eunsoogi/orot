@@ -1,19 +1,15 @@
-import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
-import {
-  isOnDeviceAppDataProvider,
-  isOnDeviceAppDataSelection,
-} from '../../agent/execution/appDataModelAllowlist';
 import { conversationMutationExecution } from './conversationMutationExecution';
 import {
-  bindPreparedRemoteAnswerArchive,
+  bindPreparedAnswerArchive,
   conversationAnswerMemoryAdmission,
 } from './conversationAnswerMemoryAdmission';
-import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
+import { conversationSaveOwner } from './conversationAnswerMemoryProviderOwner';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
+import { generatedSaveRequest } from './conversationSaveAvailability';
 
 type Input = Parameters<typeof conversationMutationExecution>[0];
 
-/** A remote composer can see the existing opaque action only while the
+/** The user's own request can see the existing opaque action only while the
  * already visible archive and selected provider are independently current. */
 export async function prepareConversationMutation(
   signal: AbortSignal,
@@ -22,18 +18,16 @@ export async function prepareConversationMutation(
   const { selected } = unprepared;
   const observer = await protectedColdPossibilityObserver(unprepared, signal);
   // Unlike the existing narrow tool, never tell the model to nominate a broad
-  // note before this exact composer has a current separately enrolled grant.
+  // note before this exact request has a current separately enrolled grant.
   const context =
     typeof unprepared.remoteMemory === 'object'
       ? unprepared.remoteMemory
       : undefined;
-  const allowMixedLocalNote =
-    isOnDeviceAppDataSelection(selected) &&
+  const allowMixedNote =
     unprepared.remoteMemory !== false &&
     !unprepared.photo &&
     !observer?.selectedRecordingTranscript &&
-    !observer?.protectedLocalInput &&
-    !observer?.expectedVoiceSelection &&
+    !observer?.memoryCommand &&
     (!context ||
       (!context.dailyReport &&
         !context.appointmentId &&
@@ -44,12 +38,13 @@ export async function prepareConversationMutation(
   const standingAuthoredNote =
     !signal.aborted &&
     (await observer
-      ?.hasStandingAuthoredNote?.(allowMixedLocalNote)
+      ?.hasStandingAuthoredNote?.(allowMixedNote)
       .catch(() => false)) === true;
   const visitAdmission =
     !signal.aborted &&
-    isOnDeviceAppDataSelection(selected) &&
-    observer?.visitQuestionsBookmark?.current()
+    observer?.visitQuestionsBookmark?.current() &&
+    generatedSaveRequest(observer) &&
+    conversationSaveOwner(selected, observer)
       ? await observer.visitQuestionsBookmark
           .captureLinkAdmission()
           .catch(() => undefined)
@@ -63,32 +58,22 @@ export async function prepareConversationMutation(
       : {}),
   };
   const target = observer?.archivedAnswerMemoryTarget;
-  const entry =
-    typeof input.remoteMemory === 'object' ? input.remoteMemory : undefined;
   if (
     !observer ||
     !target ||
     signal.aborted ||
-    observer.inputOrigin !== 'composer' ||
+    !generatedSaveRequest(observer) ||
     observer.photoInput ||
     observer.selectedRecordingTranscript ||
     !observer.confirmHistorySave ||
     !observer.retentionRequestId ||
     !observer.retentionSession ||
     !input.baseExecution.execution.operationRunId ||
-    !input.data.openConversationArtifactStorage ||
-    (!input.remoteMemory && !input.remoteAnswerMemory) ||
-    (entry &&
-      (entry.intent !== 'conversation' ||
-        entry.appointmentId ||
-        entry.reportRequest ||
-        entry.dailyReport ||
-        entry.directDailyReportRequest ||
-        entry.typedPossibilityReport))
+    !input.data.openConversationArtifactStorage
   ) {
     return conversationMutationExecution(input);
   }
-  const owner = conversationAnswerMemoryProviderOwner(selected, observer);
+  const owner = conversationSaveOwner(selected, observer);
   if (!owner || !target.current()) return conversationMutationExecution(input);
 
   const guard = conversationAnswerMemoryAdmission(owner, target, signal);
@@ -100,13 +85,14 @@ export async function prepareConversationMutation(
       ...input,
       observer: {
         ...observer,
-        archivedAnswerMemoryTarget: bindPreparedRemoteAnswerArchive(
+        archivedAnswerMemoryTarget: bindPreparedAnswerArchive(
           target,
           owner,
-          guard.isCurrent,
+          guard,
         ),
       },
     });
+    if (mutation.missingTarget) return mutation;
     retained = true;
     return {
       ...mutation,
@@ -140,23 +126,22 @@ async function protectedColdPossibilityObserver(
   const candidate = observer?.possibilityBookmark;
   if (!observer || !candidate?.requiresOriginalProof) return observer;
   const { selected } = input;
-  const witness = selected.onDeviceSelectionWitness;
+  const owner = conversationSaveOwner(selected, observer);
   const expected = observer.expectedConversationModel;
-  const current = () =>
-    !signal.aborted &&
-    candidate.current() &&
-    witness?.isCurrent() === true &&
+  const sameTarget = () =>
+    candidate.sameTarget() &&
     (!expected ||
       (expected.providerId === selected.selection.providerId &&
         expected.modelId === selected.selection.modelId &&
         expected.isCurrent?.() !== false));
-  // The resolver's positive native selection witness is distinct from an
-  // optional warm-lease callback; missing warm state cannot manufacture one.
+  const current = () =>
+    !signal.aborted && owner?.current() === true && sameTarget();
   const protectedCandidate = {
     ...candidate,
     current,
+    sameTarget,
     confirmProtected: async () =>
-      current() && (await candidate.confirmProtected()) && current(),
+      sameTarget() && (await candidate.confirmProtected()) && sameTarget(),
   };
   try {
     const lease = observer.retentionSession;
@@ -164,16 +149,13 @@ async function protectedColdPossibilityObserver(
       current() &&
       lease?.id === candidate.lease.id &&
       lease.version === candidate.lease.version &&
-      isOnDeviceAppDataProvider(selected.provider.id) &&
-      isOnDeviceAppDataProvider(selected.selection.providerId) &&
-      selected.selection.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID &&
+      selected.provider.id === selected.selection.providerId &&
       selected.modelId === selected.selection.modelId &&
-      selected.option.privacyBoundary === 'on-device' &&
-      !selected.remoteProcessing &&
-      observer.inputOrigin === 'composer' &&
+      (await owner?.recheck(signal)) &&
+      current() &&
+      generatedSaveRequest(observer) &&
       !observer.photoInput &&
-      !observer.selectedRecordingTranscript &&
-      !observer.expectedVoiceSelection
+      !observer.selectedRecordingTranscript
     ) {
       const storage = await input.data.openConversationArtifactStorage?.();
       if (

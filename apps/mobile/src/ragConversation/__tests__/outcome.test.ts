@@ -6,7 +6,7 @@ import { runRagConversationTurn } from '../service';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import { conversationFallbackOutcome } from '../../aiFeatures/integration/conversationFallbackOutcome';
 import { getRagConversationFailureCopy } from '../copy';
-import { failureFromWorkflow, providerFailureKind } from '../outcome';
+import { failureFromWorkflow } from '../outcome';
 import type { GroundedRagAnswer } from '../task';
 
 type WorkflowFailure = Exclude<
@@ -29,7 +29,8 @@ test.each([
   ['unsupported_input', 'provider_configuration'],
   ['safety_refusal', 'provider_refused'],
   ['internal_error', 'provider_internal'],
-  ['response_stalled', 'provider_answer_stalled'],
+  ['context_limit', 'provider_context_limit'],
+  ['report_context_limit', 'provider_context_limit'],
   ['malformed_response', 'provider_response_malformed'],
   ['provider_unavailable', 'provider_unavailable'],
 ] as const)(
@@ -66,29 +67,6 @@ test.each([
     ).toEqual({ status: 'failure', kind });
   },
 );
-
-test('only an explicit report provider overflow gets the report overflow category', () => {
-  const actual = failure({
-    status: 'unavailable',
-    providerErrorCode: 'context_limit',
-    reason: 'Opaque synthetic provider detail',
-    checkpoint: {},
-  });
-  expect(failureFromWorkflow(actual)).toEqual({
-    status: 'failure',
-    kind: 'provider_internal',
-  });
-  expect(failureFromWorkflow(actual, 'report')).toEqual({
-    status: 'failure',
-    kind: 'provider_context_limit',
-  });
-  expect(providerFailureKind('context_limit', 'report')).toBe(
-    'provider_context_limit',
-  );
-  expect(providerFailureKind('internal_error', 'report')).toBe(
-    'provider_internal',
-  );
-});
 
 test('uses task-validated clarification copy to identify the no-evidence outcome', () => {
   expect(
@@ -154,7 +132,7 @@ test('keeps an identified internal failure distinct from an overlapping local lo
 
 test.each([
   ['possibilities', 'CONTEXT_LIMIT_EXCEEDED', 'provider_context_limit'],
-  ['conversation', 'CONTEXT_LIMIT_EXCEEDED', 'provider_internal'],
+  ['conversation', 'CONTEXT_LIMIT_EXCEEDED', 'provider_context_limit'],
   ['possibilities', 'GENERATION_FAILED', 'provider_internal'],
 ] as const)(
   'maps a closed Apple return on the %s lane: %s',
@@ -203,13 +181,13 @@ test.each([
 );
 
 test.each([
-  ['on-device', false, 'provider_context_limit'],
-  ['remote', true, 'provider_internal'],
-  [undefined, false, 'provider_internal'],
-  ['on-device', true, 'provider_internal'],
+  ['on-device', false],
+  ['remote', true],
+  [undefined, false],
+  ['on-device', true],
 ] as const)(
-  'typed analysis overflow follows processing and the selected boundary (%s, remote=%s)',
-  async (processing, remoteProcessing, kind) => {
+  'a report that does not fit says so with every model (%s, remote=%s)',
+  async (processing, remoteProcessing) => {
     const f = fixture();
     const provider = new InMemoryFakeLanguageModelProvider({
       id: 'synthetic-context-rejection',
@@ -237,6 +215,9 @@ test.each([
       },
     });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ status: 'failure', kind });
+    expect(result).toEqual({
+      status: 'failure',
+      kind: 'provider_context_limit',
+    });
   },
 );

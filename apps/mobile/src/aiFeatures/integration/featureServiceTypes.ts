@@ -3,13 +3,11 @@ import type {
   EvidenceReference,
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
-import type { AiWorkflowObserver } from '../../agent/workflowActivity';
 import type {
   RagConversationOutcome,
   RagConversationObserver,
 } from '../../ragConversation/service';
 import type { RagConversationMessage } from '../../ragConversation/task';
-import type { DiseaseHypothesisRunOutcome } from '../../diseaseHypotheses/task';
 import type { EuropePmcMedicalEvidenceService } from '../../externalMedicalEvidence/europePmc';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import type { SavedVisitQuestionsLoadState } from './savedVisitQuestions';
@@ -57,18 +55,10 @@ export interface AiFeatureServices extends VisitQuestionSourceService {
     typeof createConversationArtifactDiscovery
   > | null>;
   readonly summaryHistory?: SymptomSummaryHistory;
-  summarizeSymptoms?(
-    signal?: AbortSignal,
-    observer?: AiWorkflowObserver,
-  ): Promise<DiseaseHypothesisRunOutcome>;
   readonly externalEvidence: EuropePmcMedicalEvidenceService;
   loadSavedVisitQuestions(
     appointmentId: string,
   ): Promise<SavedVisitQuestionsLoadState>;
-  generateDiseaseHypotheses(
-    signal?: AbortSignal,
-    observer?: AiWorkflowObserver,
-  ): Promise<DiseaseHypothesisRunOutcome>;
   sendRagMessage(
     question: string,
     previousMessages: readonly RagConversationMessage[],

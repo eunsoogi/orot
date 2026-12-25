@@ -214,7 +214,9 @@ test('discovers only the active daily revision and fences corrected or deleted i
         })
       ).status,
     ).toBe('saved');
-    expect(await summaries.read('derived-summary')).toBeNull();
+    // Kept for the person who saved it, never for a tool.
+    expect(await summaries.read('derived-summary')).not.toBeNull();
+    expect(await discovery.read('derived-summary')).toBeNull();
     await expect(
       connection.database.transaction(tx =>
         assertConversationSummaryParent(tx, connection.database, parent),

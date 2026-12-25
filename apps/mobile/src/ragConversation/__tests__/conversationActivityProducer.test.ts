@@ -56,6 +56,35 @@ test('the real turn observer reports only accepted tools and actual output', () 
   expect(activity.getSnapshot()?.stage).toBe('streaming');
 });
 
+test('the shown text stays until a second reply has text of its own', () => {
+  let session: ConversationSession = {
+    ...createEmptyConversation(1),
+    busy: true,
+    pendingMessage: { id: 2, content: '', activity: '' },
+  };
+  const turn = createConversationTurnActivity({
+    id: 1,
+    responseId: 2,
+    find: () => session,
+    update: (_id, change) => {
+      session = { ...session, ...change };
+    },
+    current: () => true,
+  });
+  const show = (
+    event: Parameters<typeof turn.observer.onTaskStreamEvent>[0],
+  ) => {
+    turn.observer.onTaskStreamEvent(event);
+    return session.pendingMessage?.content;
+  };
+  show({ type: 'started' });
+  expect(show({ type: 'text_delta', text: 'first' })).toBe('first');
+  expect(show({ type: 'started', keepsDraft: true })).toBe('first');
+  expect(show({ type: 'text_snapshot', text: 'second' })).toBe('second');
+  // A new answer still starts with an empty bubble.
+  expect(show({ type: 'started' })).toBe('');
+});
+
 test('callbacks for an old response cannot change the new response activity', () => {
   let session: ConversationSession = {
     ...createEmptyConversation(1),

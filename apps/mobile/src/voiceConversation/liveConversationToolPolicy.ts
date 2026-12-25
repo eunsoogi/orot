@@ -1,3 +1,4 @@
+import { isLiveSaveTool } from './liveSaveCatalog';
 import {
   conversationToolDeclarations,
   type ConversationToolDeclarations,
@@ -10,10 +11,32 @@ import {
 import type { ConversationToolPrecondition } from '../conversationTools/conversationToolPreconditions';
 import { conversationReadTargets } from '../conversationTools/conversationToolRequest';
 
+/** The app finds these words in its own transcript only when a save is called. */
+const spokenWordsSave = [
+  'finalized-user-request',
+  'user-authored-request',
+  'ordinary-memory-to-propose',
+  'health-history-to-save',
+  'prior-user-statement',
+  'statement-to-remember',
+] as const satisfies ConversationToolRequest['contains'];
+
+const storedOriginalSave = [
+  'generated-save-request',
+  'open-ended-request',
+  'answer-to-save',
+  'daily-report-to-bookmark',
+  'health-summary-to-bookmark',
+  'possibility-report-to-bookmark',
+  'visit-questions-to-bookmark',
+] as const satisfies ConversationToolRequest['contains'];
+
 /**
  * The request a voice call describes when it registers its tools. The call
- * registers once, at call start, before the user has said anything, so it
- * carries no finalized request and nothing to save or transcribe.
+ * registers once, at call start, before the user has said anything, so nothing
+ * is there to save yet. The saves are registered anyway: the app looks for the
+ * user's words or the stored original only when a save is called, and refuses
+ * the save when it finds none.
  * Its realtime model supports tool calls. `searchConsent` reflects the
  * existing search permissions in the Conversation tab at call start.
  */
@@ -21,20 +44,28 @@ export function voiceCallToolRequest(
   searchConsent: readonly string[] = [],
   transfer?: readonly { readonly name: string }[],
   readTargets = conversationReadTargets(),
+  savedRecordings = true,
 ): ConversationToolRequest {
+  // An older grant registers no save, so the call offers none either.
+  const saves = transfer?.some(tool => isLiveSaveTool(tool.name)) ?? true;
   return {
     feature: 'voice-call',
     model: { toolCalling: true, onDevice: false },
     searchConsent,
     // Older grants need a new consent before any additional read can be offered.
     readConsent: transfer?.map(tool => tool.name),
-    contains: readTargets,
+    contains: [
+      ...readTargets,
+      // The user names a recording while the call runs, not before it.
+      ...(savedRecordings ? (['recording-in-request'] as const) : []),
+      ...(saves ? [...spokenWordsSave, ...storedOriginalSave] : []),
+    ],
   };
 }
 
 /** Registered on every Live call that carries Conversation tools. */
 type Registered = 'registered';
-/** Registered on a common-tools-v5 call only while the Conversation tab's
+/** Registered since common-tools-v5 only while the Conversation tab's
  * own search consent for that recipient is on. The query goes to the search
  * recipient under that consent; the Live grant covers only the results. */
 type SearchGated = 'registered-with-search-consent';

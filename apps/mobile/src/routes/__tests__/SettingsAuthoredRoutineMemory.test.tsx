@@ -29,7 +29,7 @@ jest.mock('../SettingsDailyReportMemorySection', () => ({
 const consentService = 'com.orot.mobile.authored-routine-memory-authority.v1';
 const owner = { isCurrent: () => true, subscribe: () => () => {} };
 
-test('the distinct routine switch starts off and does not silently authorize when preferences are on', async () => {
+test('the routine switch starts on, authorizes no other switch and stays off once turned off', async () => {
   const fixture = openSqliteTestDatabase(':memory:');
   const information = jest.spyOn(Alert, 'alert');
   const keychain = new Map<
@@ -58,7 +58,12 @@ test('the distinct routine switch starts off and does not silently authorize whe
       expect(
         (await screen.findByTestId('settings-routine-memory-toggle')).props
           .value,
-      ).toBe(false);
+      ).toBe(true);
+      for (const other of ['automatic', 'authored-note'])
+        expect(
+          (await screen.findByTestId(`settings-${other}-memory-toggle`)).props
+            .value,
+        ).toBe(false);
       expect(screen.getByText('대화에서 기억 자동 저장')).toBeTruthy();
       expect(
         screen.queryByText(/읽기나 공부처럼 직접 말한 일부 반복 습관/),
@@ -80,9 +85,18 @@ test('the distinct routine switch starts off and does not silently authorize whe
           screen.getByTestId('settings-automatic-memory-toggle').props.value,
         ).toBe(true),
       );
-      expect(
-        screen.getByTestId('settings-routine-memory-toggle').props.value,
-      ).toBe(false);
+      // The person turns the switch off before it saved anything.
+      expect(keychain.has(consentService)).toBe(false);
+      await fireEvent(
+        screen.getByTestId('settings-routine-memory-toggle'),
+        'valueChange',
+        false,
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByTestId('settings-routine-memory-toggle').props.value,
+        ).toBe(false),
+      );
       expect(
         await authoredRoutineMemoryDeviceOwner.captureAdmission(),
       ).toBeUndefined();

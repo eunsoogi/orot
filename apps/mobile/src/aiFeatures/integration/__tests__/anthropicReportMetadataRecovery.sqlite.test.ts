@@ -2,12 +2,13 @@ import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tes
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { loadApiKeyCatalogOptions } from '../../../providers/apiKey/apiKeySelectionOptions';
-import type { ApiHttpRequest } from '../../../providers/apiKey/apiKeyProviderTypes';
+import { textReply } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import {
   syntheticAnthropicKey,
   syntheticAnthropicModel,
   syntheticApiHttp,
 } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
+import { bridgeFromReplies } from '../../../providers/apiKey/testSupport/streamFromReplies';
 import { resolveSelectedAiProvider } from '../../../providers/selection/resolveSelectedAiProvider';
 import { loadReportApiKeyOption } from '../../../providers/apiKey/reportApiKeySelection';
 import { dailyReportFailureMessage } from '../dailyReportFailurePresentation';
@@ -17,6 +18,7 @@ import {
   prepareReportDatabase,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 
 jest.mock(
   'react-native-keychain',
@@ -26,29 +28,7 @@ jest.mock(
 jest.mock('../../../storage/secureDatabase', () =>
   require('../../../../test-support/secureDatabaseMock').sourcePresenceMock(),
 );
-const mockRequests: ApiHttpRequest[] = [];
-jest.mock('../../../providers/apiKey/nativeApiHttpStream', () => {
-  const {
-    streamFrame,
-    textFrames,
-  } = require('../../../providers/apiKey/testSupport/syntheticApiKeyStream');
-  return {
-    nativeApiHttpStreamTransport: async function* (request: ApiHttpRequest) {
-      mockRequests.push(request);
-      yield { type: 'open' };
-      for (const frame of textFrames(
-        'anthropic-api',
-        ['{"indexes":[0]}'],
-        'complete',
-      ))
-        yield streamFrame(frame);
-      yield { type: 'end' };
-    },
-  };
-});
-
 test('the stock Daily report recovers its exact Anthropic metadata without Settings or consent bypass', async () => {
-  mockRequests.length = 0;
   const descriptor = apiKeyProviderDescriptor('anthropic-api')!;
   const credential = apiKeyCredentialStore(descriptor);
   await credential.saveKey(syntheticAnthropicKey);
@@ -71,13 +51,24 @@ test('the stock Daily report recovers its exact Anthropic metadata without Setti
       has_more: false,
     },
   });
-  const http = syntheticApiHttp(catalog(), {
-    status: 200,
-    json: syntheticAnthropicModel(modelId, {
-      max_input_tokens: 90_000,
-      max_tokens: 22_345,
-    }),
-  });
+  const http = syntheticApiHttp(
+    catalog(),
+    {
+      status: 200,
+      json: syntheticAnthropicModel(modelId, {
+        max_input_tokens: 90_000,
+        max_tokens: 22_345,
+      }),
+    },
+    {
+      status: 200,
+      json: textReply(
+        'anthropic-api',
+        '{"type":"result","value":{"indexes":[0]}}',
+      ),
+    },
+  );
+  bridgeFromReplies(http.transport);
   const refreshFromModelSettings = () =>
     loadApiKeyCatalogOptions(descriptor, {
       explicitRefreshProvider: descriptor.id,
@@ -100,7 +91,6 @@ test('the stock Daily report recovers its exact Anthropic metadata without Setti
       status: 'failed',
       code: 'consent_required',
     });
-    expect(mockRequests).toHaveLength(0);
     expect(
       http.requests.map(request => [request.method, request.url, request.body]),
     ).toEqual([
@@ -124,10 +114,10 @@ test('the stock Daily report recovers its exact Anthropic metadata without Setti
       expect.objectContaining({ maxOutputTokens: 22_345 }),
       expect.objectContaining({ maxOutputTokens: 22_345 }),
     ]);
-    expect(mockRequests.map(req => JSON.parse(req.body!).max_tokens)).toEqual([
-      22_345,
-    ]);
-    expect(http.requests).toHaveLength(2);
+    // The report goes out once, only after consent, with the exact maximum.
+    expect(http.requests).toHaveLength(3);
+    expect(http.requests[2]).toMatchObject({ method: 'POST' });
+    expect(JSON.parse(http.requests[2]!.body!).max_tokens).toBe(22_345);
     expect(selectionStore.save).not.toHaveBeenCalled();
   } finally {
     connection.close();
@@ -161,7 +151,7 @@ function service(
         undefined,
         { kind: 'report', signal, isCurrent },
       ),
-    consent: { authorize },
+    consent: dailyTestConsent(authorize),
   });
 }
 
@@ -174,7 +164,6 @@ test.each([
 ] as const)(
   'Daily preserves exact error category for metadata HTTP %i',
   async (status, code) => {
-    mockRequests.length = 0;
     const descriptor = apiKeyProviderDescriptor('anthropic-api')!;
     await apiKeyCredentialStore(descriptor).saveKey(syntheticAnthropicKey);
     const modelId = 'claude-synthetic-daily-metadata-failure';
@@ -203,7 +192,6 @@ test.each([
       });
       expect(dailyReportFailureMessage(code, false)).not.toContain('새로고침');
       expect(authorization).not.toHaveBeenCalled();
-      expect(mockRequests).toEqual([]);
       expect(
         http.requests.map(request => [
           request.method,

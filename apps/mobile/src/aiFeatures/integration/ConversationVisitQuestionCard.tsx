@@ -7,6 +7,11 @@ import { AppButton } from '../../layout/AppButton';
 import { View } from 'react-native';
 import { inlineReviewCommitted } from '../../nextVisitQuestions/inlineVisitReview';
 import { createInlineVisitSave } from '../../nextVisitQuestions/inlineVisitSave';
+import {
+  announceSaveNotice,
+  failedSaveNotice,
+  storedSaveNotice,
+} from '../../nextVisitQuestions/visitSaveNotice';
 import type { NextVisitQuestionsTheme } from '../../nextVisitQuestions/types';
 import type { DisplayMessage } from '../../ragConversation/ConversationMessage';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -80,6 +85,10 @@ export function ConversationVisitQuestionCard({
         state={visit.review}
         theme={theme}
         presentation={presentation}
+        // Overview shows the card without the answer text of its message.
+        answerText={
+          presentation === 'overview-widget' ? undefined : message.content
+        }
         isSaving={saving}
         controlsDisabled={regenerating}
         saveMessage={notice}
@@ -141,6 +150,11 @@ export function ConversationVisitQuestionCard({
                 setNotice(t('visitQuestions.conversation.save.conflict'));
                 return;
               }
+              const { refused } = outcome.result;
+              const stored =
+                outcome.result.memoryStatus === 'saved'
+                  ? 'saved'
+                  : 'memory_pending';
               store.updateVisitQuestionReview(
                 sessionId,
                 message.id,
@@ -148,16 +162,25 @@ export function ConversationVisitQuestionCard({
                   latest.review,
                   outcome.ownerKey,
                   outcome.result.questions,
+                  refused,
+                  stored,
                 ),
                 async (reference, signal) =>
                   (await outcome.result.validateSource(reference, signal)) ||
                   (!signal.aborted &&
                     (await latest.validateSource(reference, signal))),
               );
-              if (outcome.result.memoryStatus !== 'saved')
-                setNotice(t('visitQuestions.conversation.save.searchPending'));
+              const count = refused?.length;
+              if (count)
+                setNotice(
+                  announceSaveNotice(
+                    t('visitQuestions.save.refusedCount', { count }),
+                  ),
+                );
+              // The review keeps this line, so it outlives a card drawn anew.
+              else announceSaveNotice(storedSaveNotice(stored));
             } else if (outcome.status === 'failed' && outcome.deliverToOwner)
-              setNotice(t('visitQuestions.conversation.save.failed'));
+              setNotice(announceSaveNotice(failedSaveNotice(outcome.error)));
           } finally {
             setSaving(false);
             onSavingChange?.(false);

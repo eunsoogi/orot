@@ -1,8 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { NativeReviewProbe } from '../src/encounterReview/NativeReviewProbe';
 
 const mockPut = jest.fn(async () => undefined);
+const mockGet = jest.fn(async (): Promise<unknown> => ({
+  sourceKind: 'audio_recording',
+}));
+const mockDelete = jest.fn(async () => undefined);
+const mockBeforeOpen = jest.fn(async () => undefined);
 const mockStart = jest.fn();
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -36,12 +41,15 @@ jest.mock('../src/routes/RecordingReviewRoute', () => {
   return { RecordingReviewRoute: () => <View testID="review-route" /> };
 });
 jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({
-    get: async () => ({ sourceKind: 'audio_recording' }),
-    put: mockPut,
-    sourceRecords: { delete: async () => undefined },
-    list: async () => [],
-  }),
+  openLocalStorage: async () => {
+    await mockBeforeOpen();
+    return {
+      get: mockGet,
+      put: mockPut,
+      sourceRecords: { delete: mockDelete },
+      list: async () => [],
+    };
+  },
 }));
 jest.mock('../src/agent/encounter/syntheticFixture', () => ({
   syntheticEncounterModel: () => ({
@@ -69,7 +77,10 @@ test.each([
     { status: 'pending', pending: { candidates: [{ id: 'candidate' }] } },
     'ready',
   ],
-  [{ status: 'pending', pending: { candidates: [] } }, 'failed'],
+  [
+    { status: 'pending', pending: { candidates: [] } },
+    'failed; stage=review-prepare; category=-/Error',
+  ],
 ])(
   'mounts the reflow route only with a selectable saved review (%s)',
   async (result, readiness) => {
@@ -137,5 +148,83 @@ test('diagnostics update in a modal while the full-window route stays mounted', 
   expect(await screen.findByText('removed')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('encounter-probe-cleanup'));
   expect(await screen.findByText('cleaned')).toBeTruthy();
+  await view.unmount();
+});
+
+const fixtureId = 'test-persistence-00000000-0000-0000-0000-000000000000';
+
+test.each([
+  [
+    'an unowned fixture',
+    { OROT_REVIEW_FIXTURE: 'other' },
+    () => {},
+    'failed; stage=fixture-check; category=-/Error',
+  ],
+  [
+    'a storage open failure',
+    { OROT_REVIEW_FIXTURE: fixtureId },
+    () =>
+      mockBeforeOpen.mockRejectedValueOnce('Canonical database open failed'),
+    /^failed; stage=storage-open; category=storage-open\/[^/]+\/DATABASE_OPEN_FAILED\/-\/string\/[0-9a-f]{8}$/,
+  ],
+  [
+    'a missing restore source',
+    { OROT_REVIEW_FIXTURE: fixtureId, OROT_REVIEW_MODE: 'restore' },
+    () => mockGet.mockResolvedValueOnce(undefined),
+    'failed; stage=source-lookup; category=-/Error',
+  ],
+  [
+    'a private storage message',
+    { OROT_REVIEW_FIXTURE: fixtureId },
+    () =>
+      mockGet.mockRejectedValueOnce(
+        new TypeError('/private/records.db key=secret database is locked'),
+      ),
+    'failed; stage=source-lookup; category=BUSY/TypeError',
+  ],
+])(
+  'keeps the setup step and error category for %s',
+  async (_name, settings, fail, label) => {
+    NativeModules.SettingsManager = { settings };
+    fail();
+    const view = await render(<NativeReviewProbe />);
+    // An exact label also proves that messages, keys and paths stay out of the evidence.
+    expect(await screen.findByText(label)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('encounter-probe-close'));
+    expect(screen.queryByTestId('review-route')).toBeNull();
+    await view.unmount();
+  },
+);
+
+test('stays loading until preparation settles', async () => {
+  NativeModules.SettingsManager = {
+    settings: { OROT_REVIEW_FIXTURE: fixtureId },
+  };
+  let open = () => {};
+  mockBeforeOpen.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        open = () => resolve(undefined);
+      }),
+  );
+  const view = await render(<NativeReviewProbe />);
+  expect(screen.getAllByText('loading')).toHaveLength(2);
+  await act(async () => open());
+  expect(await screen.findByText('ready')).toBeTruthy();
+  await view.unmount();
+});
+
+test.each([
+  ['encounter-probe-cleanup', 'cleanup-failed'],
+  ['encounter-probe-remove-source', 'remove-failed'],
+])('%s reports a rejected deletion as final', async (control, label) => {
+  NativeModules.SettingsManager = {
+    settings: { OROT_REVIEW_FIXTURE: fixtureId },
+  };
+  const view = await render(<NativeReviewProbe />);
+  expect(await screen.findByText('ready')).toBeTruthy();
+  mockDelete.mockRejectedValueOnce(new Error('private detail'));
+  await fireEvent.press(screen.getByTestId(control));
+  expect(await screen.findByText(label)).toBeTruthy();
   await view.unmount();
 });

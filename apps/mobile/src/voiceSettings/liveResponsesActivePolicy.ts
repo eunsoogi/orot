@@ -1,6 +1,7 @@
 import type { SettingsConsentGrant } from '../agent/execution/settingsConsentGrant';
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../agent/execution/settingsConsentCatalog';
 import {
+  hasLiveAggregateRule,
   isLiveCommonPolicy,
   liveResponsesPermissionVersion,
   liveResponsesProviderId,
@@ -29,27 +30,15 @@ export async function liveResponsesActivePolicy(
     return;
   const policy = liveResponsesPermissionVersion(grant.permissions);
   if (!policy) return;
-  const needsCommonWitness = isLiveCommonPolicy(policy);
-  if (needsCommonWitness && !voiceGeneration) return;
-  // v4 and v5 have no heart-rate aggregate rule. The old witness still
-  // applies to v2/v3 until those policies retire (#1131 PR 5).
-  const needsAggregateWitness =
-    policy !== 'interactive-v1' &&
-    policy !== 'common-tools-v4' &&
-    policy !== 'common-tools-v5';
-  const version =
-    policy === 'common-tools-v5'
-      ? 'v5'
-      : policy === 'common-tools-v4'
-        ? 'v4'
-        : 'v3';
+  if (isLiveCommonPolicy(policy) && !voiceGeneration) return;
+  const needsAggregateWitness = hasLiveAggregateRule(policy);
   // Overlap independent device-witness Keychain reads when both apply (v3).
   const [commonOk, aggregateOk] = await Promise.all([
-    needsCommonWitness && voiceGeneration
+    isLiveCommonPolicy(policy) && voiceGeneration
       ? liveConversationToolsDeviceWitnessMatches(
           identity,
           voiceGeneration,
-          version,
+          policy,
         )
       : true,
     needsAggregateWitness ? liveAggregateDeviceWitnessMatches(identity) : true,

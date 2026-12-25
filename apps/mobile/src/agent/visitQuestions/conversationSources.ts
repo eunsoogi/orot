@@ -34,47 +34,44 @@ async function reviewPhoto(source: PhotoSource, ownsRequest: () => boolean) {
     { ...instant(source.occurredAt), timeZone: 'UTC' },
     ownsRequest,
   );
-  const target = review?.groups.find(
+  // Without the inventory nothing is known about the photo.
+  if (!review?.owned()) throw new Error('The sent photos could not be read.');
+  const target = review.groups.find(
     group =>
       group.direct?.reply === reply && photoIndex < (group.photoCount ?? 3),
   )?.direct;
-  if (target && review?.owned()) return { photoIndex, review, target };
+  if (target) return { photoIndex, review, target };
 }
 
 /**
  * Read the source behind a citation again. A photo must still be a visible,
  * owned and undeleted submission that held this position; its saved
  * observation is reused, never regenerated. A meal must still exist with
- * the same time, slot and menu names. Any read failure counts as changed.
+ * the same time, slot and menu names. A read that fails throws: it says
+ * nothing about the source.
  */
 async function current(
   source: VisitQuestionConversationSource,
 ): Promise<MealFact | null | undefined> {
-  try {
-    if (!Number.isFinite(Date.parse(source.occurredAt))) return undefined;
-    const window = instant(source.occurredAt);
-    if (source.kind === 'conversation_photo') {
-      return (await reviewPhoto(source, () => true)) ? null : undefined;
-    }
-    const { openLocalAgentMemoryDatabase } =
-      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
-    const database = await openLocalAgentMemoryDatabase();
-    const { records } = await readMealPeriod(database, {
-      ...window,
-      limit: 20,
-    });
-    const meal = records.find(
-      row => row.id === source.id && row.menuNames.length,
-    );
-    if (!meal) return undefined;
-    const fact = mealModelFact(meal);
-    return fingerprint({ ...fact, occurredAt: meal.occurredAt }) ===
-      source.revision
-      ? fact
-      : undefined;
-  } catch {
-    return undefined;
-  }
+  if (!Number.isFinite(Date.parse(source.occurredAt))) return undefined;
+  if (source.kind === 'conversation_photo')
+    return (await reviewPhoto(source, () => true)) ? null : undefined;
+  const { openLocalAgentMemoryDatabase } =
+    require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+  const database = await openLocalAgentMemoryDatabase();
+  const { records } = await readMealPeriod(database, {
+    ...instant(source.occurredAt),
+    limit: 20,
+  });
+  const meal = records.find(
+    row => row.id === source.id && row.menuNames.length,
+  );
+  if (!meal) return undefined;
+  const fact = mealModelFact(meal);
+  return fingerprint({ ...fact, occurredAt: meal.occurredAt }) ===
+    source.revision
+    ? fact
+    : undefined;
 }
 
 /** Open metadata and an ephemeral photo loader. No image is read here:
@@ -134,7 +131,7 @@ export async function readConversationEvidenceSource(
       },
     };
   }
-  const fact = await current(source);
+  const fact = await current(source).catch(() => undefined);
   if (signal.aborted) return { status: 'unavailable' };
   if (fact === undefined) return { status: 'missing' };
   return {
@@ -149,8 +146,22 @@ export async function readConversationEvidenceSource(
 
 /** Production checks for a cited Conversation photo or recorded meal. */
 export const visitConversationSources: VisitConversationSourcePort = {
+  async exists(source) {
+    // A sent photo cannot be edited; it can only be deleted or hidden.
+    if (source.kind === 'conversation_photo')
+      return Boolean(await reviewPhoto(source, () => true));
+    const { openLocalAgentMemoryDatabase } =
+      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+    const { rows } = await (
+      await openLocalAgentMemoryDatabase()
+    ).execute(
+      'SELECT id FROM meal_entries WHERE id = ? AND deleted_at IS NULL',
+      [source.id],
+    );
+    return rows.length > 0;
+  },
   async validate(source) {
-    return (await current(source)) !== undefined;
+    return (await current(source).catch(() => undefined)) !== undefined;
   },
   async reload(source) {
     const fact = await current(source);

@@ -82,6 +82,12 @@ export function createResearchArtifactDiscovery(
     sources: [publicReference(item)],
     sourceStatus: 'unknown' as const,
   });
+  const read = async (id: string, signal?: AbortSignal) => {
+    const value = identity(id);
+    if (signal?.aborted || value === null) return null;
+    const item = await storage.read(value);
+    return !signal?.aborted && item ? detail(item) : null;
+  };
   return {
     revalidatePage: storage.revalidatePage,
     readUnavailableMetadata: async (id: string) => {
@@ -108,11 +114,18 @@ export function createResearchArtifactDiscovery(
         unavailableCount: page.unavailableCount,
       };
     },
-    async read(id: string, signal?: AbortSignal) {
+    /** Display of a tapped result; readers for new use may omit it. */
+    async openSaved(id: string) {
       const value = identity(id);
-      if (signal?.aborted || value === null) return null;
-      const item = await storage.read(value);
-      return !signal?.aborted && item ? detail(item) : null;
+      const item = value === null ? null : await storage.readSaved(value);
+      return item ? detail(item) : null;
+    },
+    read,
+    /** Null also when a result it was built on is closed to models. The check
+     * comes last, so a removal during the read counts. */
+    async readForModel(id: string, signal?: AbortSignal) {
+      const saved = await read(id, signal);
+      return saved && !(await storage.closedToModels(id)) ? saved : null;
     },
   };
 }

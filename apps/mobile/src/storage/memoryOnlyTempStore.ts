@@ -32,3 +32,17 @@ export async function hasMemoryOnlyTempStore(tx: SqlExecutor) {
   );
   return rows.length === 1;
 }
+
+/** Keep private sorts in memory before a read. A connection that already proves
+ * it needs no statement: the PRAGMA counts as a possible change of the records,
+ * which would retire every evidence read that is still open on this owner. */
+export async function ensureMemoryOnlyTempStore(database: SqlDatabase) {
+  if (mayHaveMemoryOnlyTempStore(database)) {
+    let proven = false;
+    await database.transaction(async tx => {
+      proven = await hasMemoryOnlyTempStore(tx);
+    });
+    if (proven) return;
+  }
+  await database.execute('PRAGMA temp_store = MEMORY');
+}

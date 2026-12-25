@@ -2,6 +2,7 @@ import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import { providerReportOutput, usesProviderReportOutput } from './providerReportOutput';
 import { nativeReportRequest } from './nativeReportContext';
+import { cutReplyRecord, limitReplyOutput, replyEnding } from './replyOutputLimit';
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
@@ -9,28 +10,15 @@ import { authorizeModelCall } from './modelAuthorization';
 import { callModel, dispatchAuthorizedModelCall, type ModelCallOutcome } from './modelCall';
 import { canonicalJson } from './protocol';
 import type { RuntimeContext } from './runtimeContext';
-import { restoreVerifiedModelDecision, type VerifiedModelReplay } from './verifiedModelReplay';
+import {
+  restoreJournaledModelOutcome,
+  restoreVerifiedModelDecision,
+  type VerifiedModelReplay,
+} from './verifiedModelReplay';
 
 export class AuthorizationPaused extends Error {}
 export function isAuthorizationPaused(error: unknown): boolean {
   return error instanceof AuthorizationPaused;
-}
-
-function restoredOutcome(raw: string): ModelCallOutcome | undefined {
-  try {
-    const value = JSON.parse(raw);
-    if (
-      value?.status === 'response' &&
-      typeof value.response?.text === 'string' &&
-      Array.isArray(value.response.toolCalls) &&
-      typeof value.response.finishReason === 'string'
-    ) {
-      return value;
-    }
-  } catch {
-    /* Corrupt private journal data never authorizes another remote operation. */
-  }
-  return undefined;
 }
 
 /** Replays only completed exact calls; authorization is fresh and never part of a saved result. */
@@ -49,6 +37,13 @@ export async function journaledModelCall<TResult>(
   decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options, signal, activeModelOperation: operation } = context;
+  const ending = replyEnding(context);
+  const prior = context.nativeLocalReadAuthority;
+  const priorCurrent = () => prior?.current() !== false;
+  if (!priorCurrent())
+    return signal.aborted
+      ? { status: 'cancelled', providerStop: 'not_started' }
+      : { status: 'consent_required' };
   const journal = options.operationJournal;
   // Keep auxiliary requests closed. Only an ordinary task call may consume
   // a queued instruction or acknowledge it to the user.
@@ -63,6 +58,7 @@ export async function journaledModelCall<TResult>(
     return signal.aborted
       ? { status: 'cancelled', providerStop: 'not_started' }
       : { status: 'unavailable', errorCode: 'required_tool_missing' };
+  const confirmOffer = prior ? () => priorCurrent() && offer.current?.() !== false : offer.current;
   const outputRequest = providerReportOutput(options, offer.request);
   const providerOwnedReport = usesProviderReportOutput(options);
   if ('errorCode' in outputRequest)
@@ -72,7 +68,7 @@ export async function journaledModelCall<TResult>(
     if (outcome.status !== 'response') return outcome;
     if (offer.accepts && !(await offer.accepts(outcome.response)))
       return { status: 'unavailable', errorCode: 'invalid_request' };
-    if (offer.current?.() === false) return { status: 'consent_required' };
+    if (confirmOffer?.() === false) return { status: 'consent_required' };
     if (live && offer.current && options.task?.retireStagedNativeCallback)
       bindLiveScoutGrant(outcome.response, offer.current);
     return outcome;
@@ -83,7 +79,7 @@ export async function journaledModelCall<TResult>(
     if (prepared !== 'ready') return prepared;
     return checked(
       await callModel(
-        options.provider,
+        limitReplyOutput(options.provider, ending),
         request,
         options.execution,
         consent,
@@ -91,14 +87,15 @@ export async function journaledModelCall<TResult>(
         undefined,
         onTextEvent,
         options.onModelStage,
-        offer.current,
+        confirmOffer,
         providerOwnedReport,
       ),
     );
   }
   const operationId = `${operation.operationKey}:call-${++operation.callIndex}`;
+  const evidenceReferences = referencesFromBatch(context.currentEvidence);
   if (steering) {
-    const bound = await steering.bind(operationId, request);
+    const bound = await steering.bind(operationId, request, evidenceReferences);
     if (!bound || signal.aborted) return { status: 'unavailable', errorCode: 'invalid_request' };
     request = bound;
   }
@@ -106,7 +103,7 @@ export async function journaledModelCall<TResult>(
     ...(context.modelCallPurpose ? { purpose: context.modelCallPurpose } : {}),
     operationId,
     input: canonicalJson({ request, execution: options.execution }),
-    evidenceReferences: referencesFromBatch(context.currentEvidence),
+    evidenceReferences,
   };
   const record = await journal.loadOrCreate(identity);
   if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
@@ -124,7 +121,7 @@ export async function journaledModelCall<TResult>(
     return checked(
       (options.journalVerifiedModelDecisions
         ? restoreVerifiedModelDecision(record.result)
-        : restoredOutcome(record.result)) ?? {
+        : restoreJournaledModelOutcome(record.result)) ?? {
         status: 'unavailable',
         errorCode: 'invalid_request',
       },
@@ -159,6 +156,7 @@ export async function journaledModelCall<TResult>(
       if (checkpointOnly) context.pause?.confirmCooperativeDecisionFreeWait();
       throw new AuthorizationPaused();
     };
+    await approval?.returned();
     const prepared = prepare ? await prepare(approvalSignal, request) : 'ready';
     if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
     if (prepared !== 'ready') return prepared;
@@ -170,29 +168,26 @@ export async function journaledModelCall<TResult>(
       options.provider,
       providerOwnedReport,
     );
+    await approval?.returned();
     approval?.finishApproval();
     notify(false);
-    if (grant.status !== 'authorized') {
-      // No intent has been written and no provider has been called for this operation.
-      if (approvalSignal.aborted && !signal.aborted && options.checkpointer) {
-        pauseAuthorization();
-      }
-      return grant;
-    }
+    // No intent has been written and no provider has been called for this operation.
+    if (approvalSignal.aborted && !signal.aborted && options.checkpointer) pauseAuthorization();
+    if (grant.status !== 'authorized') return grant;
     if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
-    if (offer.current?.() === false) return { status: 'consent_required' };
+    if (confirmOffer?.() === false) return { status: 'consent_required' };
     const claimed = await journal.begin({
       ...identity,
       revision: record.revision,
     });
     if (claimed.status !== 'claimed')
       return { status: 'unavailable', errorCode: 'invalid_request' };
-    if (offer.current?.() === false) return { status: 'consent_required' };
+    if (confirmOffer?.() === false) return { status: 'consent_required' };
     const live = liveModelSteering(context, operationId, request, consent, prepare);
     let outcome: ModelCallOutcome;
     try {
       outcome = await dispatchAuthorizedModelCall(
-        live.provider,
+        limitReplyOutput(live.provider, ending),
         request,
         options.execution,
         grant,
@@ -203,7 +198,7 @@ export async function journaledModelCall<TResult>(
         // The approval child has finished: native tool callbacks must remain
         // fenced by the exact graph owner across its separately granted calls.
         signal,
-        offer.current,
+        confirmOffer,
       );
     } finally {
       await live.close();
@@ -238,7 +233,11 @@ export async function journaledModelCall<TResult>(
       await steering?.acknowledge(operationId);
       if (keepDecision) return { ...outcome, confirmAuthorization: grant.isCurrent };
     }
-    // Any unconfirmed failure leaves the durable intent untouched and cannot be replayed.
+    // Close the record of a cut reply without its text. The second request is a new
+    // operation, which an open record would refuse, also after the app was closed.
+    const cut = ending && cutReplyRecord(outcome);
+    if (cut) await journal.complete({ ...identity, claim: claimed.claim, result: cut });
+    // Any other unconfirmed failure leaves the durable intent untouched and cannot be replayed.
     return outcome;
   } finally {
     notify(false);

@@ -44,6 +44,7 @@ test('Records reopens the exact saved Web item and PMC article only after tappin
       }),
       0,
       expect.any(AbortSignal),
+      'public_web',
     );
     await fireEvent.press(
       screen.getByRole('button', {
@@ -62,6 +63,7 @@ test('Records reopens the exact saved Web item and PMC article only after tappin
       expect.objectContaining({ turnId: 'public-report' }),
       1,
       expect.any(AbortSignal),
+      'external_medical',
     );
     expect(nav.getSnapshot().currentRoute.key).toBe(report);
     expect(screen.queryByTestId('ai-feature-source-detail')).toBeNull();

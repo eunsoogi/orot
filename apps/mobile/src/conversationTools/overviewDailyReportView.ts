@@ -8,6 +8,7 @@ import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
+import { readForDisplay } from '../aiFeatures/integration/openAnswerSource';
 import { artifactExcerpt } from '../aiFeatures/integration/artifactExcerpt';
 import { dailyReportConversationPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import {
@@ -85,11 +86,11 @@ export function withOverviewDailyReportView(input: {
         );
       const owns = () =>
         !owner.signal.aborted &&
-        !request.signal.aborted &&
         owner.operationRunId === request.operationRunId &&
         modelCurrent();
       if (
         !owns() ||
+        request.signal.aborted ||
         !parseInput(request.input) ||
         rejectsGeneratedArtifactViewRequest(request)
       )
@@ -214,6 +215,12 @@ export function withOverviewDailyReportView(input: {
           ),
           content,
           readSource,
+          openSaved: readForDisplay(
+            async () =>
+              (await (await discover(registry)).openSaved?.(metadata.id)) ?? {
+                status: 'unavailable',
+              },
+          ),
           validate: async signal =>
             (await readSource(signal)).status === 'available',
         }),

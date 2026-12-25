@@ -6,7 +6,8 @@ import UniformTypeIdentifiers
 @MainActor
 final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
     enum Outcome {
-        case selected(ConversationFileDraft.Receipt)
+        /// The name is display metadata. It is not part of the receipt that a later read must match.
+        case selected(ConversationFileDraft.Receipt, name: String)
         case cancelled
         case rejected(ConversationFileValidation.Failure)
     }
@@ -66,18 +67,55 @@ final class ConversationFilePicker: NSObject, UIDocumentPickerDelegate {
             let scope = ConversationLocalFile(url: url) { draft.isPending(id) }
             let result: Outcome
             do {
-                result = try .selected(draft.stage(id, extension: url.pathExtension, mediaType: mime, scope: scope))
+                result = try .selected(
+                    draft.stage(id, extension: url.pathExtension, mediaType: mime, scope: scope),
+                    name: url.lastPathComponent,
+                )
             } catch {
                 result = .rejected(error as? ConversationFileValidation.Failure ?? .unavailable)
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { draft.remove(id); return }
-                if case let .selected(receipt) = result, draft.receipt != receipt {
+                if case let .selected(receipt, _) = result, draft.receipt != receipt {
                     finish(.cancelled)
                 } else {
                     finish(result)
                 }
             }
+        }
+    }
+}
+
+/// What one consumed file hands to the bridge. A cancelled read hands over nothing.
+enum ConversationFilePayload {
+    typealias Extracted = Result<MedicalDocumentExtraction, Error>
+
+    /// Text that is unreadable or over the limit is left out. It never withholds the original.
+    static func original(
+        _ bytes: Data, mediaType: String, contentHash: String, extracted: Extracted,
+    ) throws -> [String: Any] {
+        if case let .failure(error) = extracted, error is CancellationError {
+            throw error
+        }
+        var payload: [String: Any] = ["base64": bytes.base64EncodedString(), "contentHash": contentHash]
+        if mediaType == "text/plain" {
+            guard let utf8Text = String(data: bytes, encoding: .utf8), !utf8Text.isEmpty else {
+                throw ConversationFileValidation.Failure.invalidContent
+            }
+            payload["utf8Text"] = utf8Text
+        }
+        payload["sections"] = (try? extracted.get()).map(sections)
+        return payload
+    }
+
+    static func text(_ extracted: Extracted) throws -> [String: Any] {
+        let extraction = try extracted.get()
+        return ["contentHash": extraction.contentHash, "sections": sections(extraction)]
+    }
+
+    private static func sections(_ extraction: MedicalDocumentExtraction) -> [[String: Any]] {
+        extraction.sections.map { section in
+            section.pageNumber.map { ["text": section.text, "pageNumber": $0] } ?? ["text": section.text]
         }
     }
 }

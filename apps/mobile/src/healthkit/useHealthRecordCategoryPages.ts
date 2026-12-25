@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HealthObservation } from '@orot/domain';
 import { appleDerivedHeartRateCategories } from '@orot/storage';
 import type {
@@ -11,9 +11,14 @@ import {
 } from './healthRecordsLibraryModel';
 import type { HealthObservationCategory } from './healthRecordsLibraryModel';
 import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
+  observeHealthCategoryPages,
+  recordsChartImportScope,
+} from './observeHealthMetricSources';
+import type { OwnedHealthObservationPageLoader } from './healthObservationLibrary';
+import {
+  recordsObservationOwner,
+  type RecordsObservationOwner,
+} from './recordsObservationChanges';
 
 export const observationCategories: readonly HealthObservationCategory[] = [
   'blood_pressure',
@@ -26,6 +31,7 @@ export const observationCategories: readonly HealthObservationCategory[] = [
   'other',
 ];
 interface CategoryPage {
+  readonly owner?: RecordsObservationOwner;
   readonly retryCursor?: HealthObservationCursor | null;
   readonly records: readonly HealthObservation[];
   readonly cursor: HealthObservationCursor | null;
@@ -37,6 +43,13 @@ const initialPage: CategoryPage = {
   loadState: 'loading',
 };
 
+/** One read window. Its start stays fixed when the day or timezone changes on screen. */
+function monthReference(revision: number) {
+  const now = new Date().toISOString();
+  const from = healthRecordPeriodStart('month', now)!.toISOString();
+  return { revision, now, from };
+}
+
 /** Each card reads its own indexed month page; dense types cannot hide sparse ones. */
 export function useHealthRecordCategoryPages(
   loadObservations: HealthObservationPageLoader,
@@ -47,66 +60,110 @@ export function useHealthRecordCategoryPages(
   >({});
   const [revision, setRevision] = useState(0);
   const generation = useRef(0);
-  const pending = useRef(new Set<HealthObservationCategory>());
-  const reference = useRef({
-    revision: refreshRevision,
-    now: new Date().toISOString(),
-  });
-  if (reference.current.revision !== refreshRevision) {
+  const pending = useRef(
+    new Map<HealthObservationCategory, { withdrawn: boolean }>(),
+  );
+  const queued = useRef(new Set<HealthObservationCategory>());
+  const reference = useRef<ReturnType<typeof monthReference>>(undefined);
+  if (reference.current?.revision !== refreshRevision) {
     // Include newly imported measurements through return time, not the original mount time.
-    reference.current = {
-      revision: refreshRevision,
-      now: new Date().toISOString(),
-    };
+    reference.current = monthReference(refreshRevision);
   }
-  const now = reference.current.now;
-  const from = healthRecordPeriodStart('month', now)!.toISOString();
+  const { now, from } = reference.current;
+  const scopes = useMemo(
+    () =>
+      new Map(
+        observationCategories.map(category => [
+          category,
+          recordsChartImportScope(
+            category,
+            { fromInclusive: from, toInclusive: now },
+            'page',
+          ),
+        ]),
+      ),
+    [from, now],
+  );
+  const readOwnedPage = (loadObservations as OwnedHealthObservationPageLoader)
+    .readOwnedPage;
   const reload = useCallback(
-    async (
+    async function readCategory(
       category: HealthObservationCategory,
       after: HealthObservationCursor | null = null,
-    ) => {
+    ) {
       if (pending.current.has(category)) return;
-      pending.current.add(category);
+      const ticket = { withdrawn: false };
+      pending.current.set(category, ticket);
       const request = generation.current;
-      setPages(current => ({
-        ...current,
-        [category]: {
-          ...(current[category] ?? initialPage),
-          loadState: 'loading',
-          retryCursor: after,
-        },
-      }));
+      const scope = scopes.get(category)!;
+      const expected = scope.take();
+      const owns = () =>
+        request === generation.current &&
+        pending.current.get(category) === ticket;
+      let loadedOwner: RecordsObservationOwner | undefined;
+      const accepted = () =>
+        request === generation.current &&
+        !ticket.withdrawn &&
+        loadedOwner?.current() !== false &&
+        scope.mayDispatch(expected);
+      const requestCurrent = () => owns() && accepted();
+      if (!expected)
+        setPages(current => ({
+          ...current,
+          [category]: {
+            ...(current[category] ?? initialPage),
+            loadState: 'loading',
+            retryCursor: after,
+          },
+        }));
       try {
-        const page = await loadObservations(after, {
-          category,
-          fromInclusive: from,
-          toInclusive: now,
-        });
-        if (request !== generation.current) return;
+        const filter = { category, fromInclusive: from, toInclusive: now };
+        const page = await (readOwnedPage
+          ? readOwnedPage(after, filter, {
+              protectedCommit: expected !== undefined,
+              admit: repository => {
+                if (
+                  !owns() ||
+                  ticket.withdrawn ||
+                  !scope.bindRepository(repository, expected)
+                )
+                  return false;
+                loadedOwner = recordsObservationOwner(repository);
+                return requestCurrent();
+              },
+            })
+          : loadObservations(after, filter));
+        if (!requestCurrent() || queued.current.has(category)) return;
         // Injected fixture readers may return mixed records. Production filters in
         // SQL; this guard keeps those records on their own cards as well.
         const records = page.records.filter(
           record => classifyHealthObservation(record) === category,
         );
-        setPages(current => ({
-          ...current,
-          [category]: {
-            records: after
-              ? [
-                  ...new Map(
-                    [...(current[category]?.records ?? []), ...records].map(
-                      record => [record.id, record],
-                    ),
-                  ).values(),
-                ]
-              : records,
-            cursor: page.nextCursor,
-            loadState: 'ready',
-          },
-        }));
+        setPages(current =>
+          accepted()
+            ? {
+                ...current,
+                [category]: {
+                  owner: loadedOwner,
+                  records:
+                    after && current[category]?.owner === loadedOwner
+                      ? [
+                          ...new Map(
+                            [
+                              ...(current[category]?.records ?? []),
+                              ...records,
+                            ].map(record => [record.id, record]),
+                          ).values(),
+                        ]
+                      : records,
+                  cursor: page.nextCursor,
+                  loadState: 'ready',
+                },
+              }
+            : current,
+        );
       } catch {
-        if (request === generation.current)
+        if (requestCurrent() && !queued.current.has(category))
           setPages(current => ({
             ...current,
             [category]: {
@@ -115,45 +172,70 @@ export function useHealthRecordCategoryPages(
             },
           }));
       } finally {
-        if (request === generation.current) {
+        if (owns()) {
           pending.current.delete(category);
-          setRevision(value => value + 1);
+          // A commit racing the open page drains exactly one owner-bound
+          // reread, not a second concurrent query or a stale publication.
+          if (queued.current.delete(category)) readCategory(category);
+          else setRevision(value => value + 1);
         }
       }
     },
-    [loadObservations, from, now],
+    [loadObservations, readOwnedPage, from, now, scopes],
   );
 
   useEffect(() => {
     generation.current += 1;
     pending.current.clear();
+    queued.current.clear();
     // Keep the retained page visible while refreshing after import; failure is not empty.
-    for (const category of observationCategories) reload(category);
-    return () => {
-      generation.current += 1;
+    const refresh = (
+      category: HealthObservationCategory,
+      clear = false,
+      read = true,
+    ) => {
+      if (clear) {
+        setPages(current => ({ ...current, [category]: undefined }));
+        const request = pending.current.get(category);
+        if (request) request.withdrawn = true;
+      }
+      if (!read) {
+        queued.current.delete(category);
+        return;
+      }
+      if (pending.current.has(category)) queued.current.add(category);
+      else reload(category);
     };
-  }, [reload]);
-
-  useEffect(() => {
     const invalidate = () => {
-      // A deletion invalidates the snapshot and any read begun before the commit.
+      // Existing explicit clear/deletion invalidates every snapshot and any
+      // older read. A scoped HealthKit commit instead updates only its page.
       generation.current += 1;
       pending.current.clear();
+      queued.current.clear();
+      for (const scope of scopes.values()) scope.discard();
       setPages({});
       for (const category of observationCategories) reload(category);
     };
-    const unsubscribeClear = subscribeLocalDataClear(invalidate);
-    const unsubscribeDeletion = subscribeLocalSourceDeletion(invalidate);
+    const stop = observeHealthCategoryPages({
+      scopes,
+      window: { fromInclusive: from, toInclusive: now },
+      owned: readOwnedPage !== undefined,
+      invalidate,
+      refresh,
+    });
+    for (const category of observationCategories) reload(category);
     return () => {
-      unsubscribeClear();
-      unsubscribeDeletion();
+      generation.current += 1;
+      stop();
     };
-  }, [reload]);
+  }, [reload, readOwnedPage, scopes, from, now]);
 
   return {
     monthWindow: { fromInclusive: from, toInclusive: now },
     read: (category: HealthObservationCategory) =>
-      pages[category] ?? initialPage,
+      (pages[category]?.owner?.current() !== false
+        ? pages[category]
+        : undefined) ?? initialPage,
     reload,
     revision,
   };

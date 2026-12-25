@@ -47,6 +47,10 @@ jobs:
           path: artifacts/ios-focus/product-artifact
           if-no-files-found: error
           retention-days: 7
+      - run: node scripts/ci/ios-job-stages.mjs mark upload
+      - name: Report stage and test times
+        if: always()
+        run: node scripts/ci/ios-stage-report.mjs artifacts/ios-focus
       - name: Preserve build diagnostics on failure
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -55,7 +59,12 @@ jobs:
           path: |
             artifacts/ios-focus/*.log
             artifacts/ios-focus/*.jsonl
+            artifacts/ios-focus/stage-times.json
             artifacts/ios-focus/DerivedData/Build/Products/*.xctestrun
+            artifacts/ios-focus/DerivedData/Logs/Build/*.xcactivitylog
             artifacts/ios-focus/product-artifact/manifest.json
           if-no-files-found: warn
           retention-days: 7
+      # Last, so that neither the products nor the evidence wait for it.
+      - if: ${{ always() && !cancelled() }}
+        uses: ./.github/actions/ios-test-compile-cache-save

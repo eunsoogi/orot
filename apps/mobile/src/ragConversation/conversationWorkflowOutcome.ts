@@ -3,7 +3,6 @@ import {
   forwardPossibilityCreation,
   type PossibilityAttempt,
 } from '../conversationTools/possibilityOriginalReceipt';
-import { providerProcessingLocation } from '@orot/model-runtime';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import {
   isUnavailableReadCoverage,
@@ -31,8 +30,6 @@ import { withUnreadSourceNotice } from './unreadSourceNotice';
 export type ConversationOutcomeOptions = Pick<
   RagConversationRunOptions,
   | 'explicitPossibilityChoice'
-  | 'authoredCurrentRequest'
-  | 'typedPossibilityReport'
   | 'onInitialSearchStatus'
   | 'onValidatedEvidence'
   | 'readHistoricalArtifact'
@@ -183,6 +180,9 @@ export async function conversationWorkflowOutcome(
               ? `${result.value.answer}\n\n${t('ragConversation.literature.historicalRankedEvidence')}`
               : `${result.value.answer}\n\n${t('ragConversation.literature.historicalEvidence')}`,
       citations: presentation.citations,
+      ...(result.value.possibilityPartial
+        ? { possibilityPartial: true as const }
+        : {}),
       ...(result.value.localClaimPassages
         ? { localClaimPassages: result.value.localClaimPassages }
         : {}),
@@ -220,28 +220,5 @@ export async function conversationWorkflowOutcome(
       ),
     );
   }
-  // Only the active on-device Disease report owns this recovery. Keep other
-  // surfaces on their existing failure paths until their own copy is proven.
-  if (
-    possibilityAttempt &&
-    (options.explicitPossibilityChoice ||
-      (options.authoredCurrentRequest && options.typedPossibilityReport)) &&
-    !signal?.aborted &&
-    !options.workflow.execution.remoteProcessing &&
-    providerProcessingLocation(options.workflow.provider.capabilities) ===
-      'on-device' &&
-    'providerErrorCode' in result &&
-    result.providerErrorCode === 'context_limit'
-  )
-    return { status: 'failure', kind: 'provider_context_limit' };
-  return failureFromWorkflow(
-    result,
-    possibilityAttempt &&
-      !signal?.aborted &&
-      options.workflow.execution.remoteProcessing &&
-      'providerErrorCode' in result &&
-      result.providerErrorCode === 'report_context_limit'
-      ? 'report'
-      : undefined,
-  );
+  return failureFromWorkflow(result);
 }

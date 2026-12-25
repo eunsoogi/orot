@@ -4,8 +4,10 @@ import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEviden
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import { isEligibleNextVisit } from '../../routes/nextAppointment';
 import type { AiFeatureLocalData } from './localData';
+import { openAnswerRecords } from './openAnswerSource';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
+import { addReadableMaterial } from './materialValues';
 import type { ConversationEntryContext } from './conversationIntent';
 import { withProviderStage } from '../../providers/diagnostics';
 import type { EvidenceItem } from '@orot/agent-runtime';
@@ -73,6 +75,7 @@ export async function prepareConversationVisitTarget(input: {
       'appointment',
       appointmentId,
       readSignal,
+      { unmarkedOnly: true },
     );
     if (!current) return { status: 'missing' };
     if (
@@ -88,6 +91,7 @@ export async function prepareConversationVisitTarget(input: {
         dependency.kind,
         dependency.record.id,
         readSignal,
+        { unmarkedOnly: true },
       );
       if (!record) return { status: 'missing' };
       if (localEvidenceFingerprint(record) !== expectedDependencies[index])
@@ -120,7 +124,7 @@ export async function prepareConversationVisitTarget(input: {
   if (confirmsSelection && !(await confirmsSelection(appointment, signal)))
     return null;
   if (signal.aborted) return null;
-  return registry.add({
+  return addReadableMaterial(registry, {
     reference: {
       sourceKind: 'personal_record',
       sourceId: appointmentId,
@@ -141,6 +145,12 @@ export async function prepareConversationVisitTarget(input: {
     validate: async readSignal =>
       (await readCurrent(readSignal)).status === 'available',
     readSource: readCurrent,
+    ...(confirmsSelection && {
+      openSaved: openAnswerRecords(data)([
+        { kind: 'appointment', record: appointment },
+        ...dependencies,
+      ]),
+    }),
   });
 }
 

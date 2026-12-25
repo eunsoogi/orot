@@ -55,7 +55,7 @@ export function ownedConsultedCalendarMessage(
       };
     });
     const packed = shareCanonicalHealthRows(rows);
-    if (!packed || !isObject(packed.shared.period)) return original;
+    if (!packed || !packed.shared.period) return original;
     const result = {
       ...body,
       evidence: packed.evidence,

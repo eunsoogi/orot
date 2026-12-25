@@ -1,7 +1,10 @@
 import { setConversationEntryForSession } from '../useConversationEntryIntent';
 import type { ConversationSessions } from '../conversationSessions';
 import type { SqlDatabase } from '@orot/storage';
-import { createOrdinaryConversationMemoryEnrollmentStore } from '../../storage/ordinaryConversationMemoryEnrollment';
+import {
+  createOrdinaryConversationMemoryEnrollmentStore,
+  type LocalConversationMemoryScope,
+} from '../../storage/ordinaryConversationMemoryEnrollment';
 import {
   createChatGPTPlanProvider,
   type ChatGPTPlanNativeEvent,
@@ -13,7 +16,10 @@ export function ordinaryMemoryPlanFixture(
   tool: string,
   output: string,
   mode: string,
-  { nominateWhenOffered = false } = {},
+  {
+    nominateWhenOffered = false,
+    statement = '',
+  }: { nominateWhenOffered?: boolean; statement?: string } = {},
 ) {
   const requests: ChatGPTPlanRequest[] = [];
   const listeners = new Set<(event: ChatGPTPlanNativeEvent) => void>();
@@ -38,7 +44,10 @@ export function ordinaryMemoryPlanFixture(
           id: 'nomination',
           name: tool,
           arguments: JSON.stringify({
-            sentence: mode === 'invalid ordinal' ? 2 : 1,
+            statement:
+              mode === 'not the user’s words'
+                ? `${statement} Always.`
+                : statement,
           }),
         };
         // The root service may run its ordinary classifier before the responder.
@@ -77,6 +86,7 @@ export function testOrdinaryMemoryOwner() {
   type Execution =
     import('../conversationExecutionLease').ConversationExecutionAdapter;
   const listeners = new Set<Parameters<Execution['subscribe']>[0]>();
+  let selected = true;
   const execution: Execution = {
     bridgeAvailable: true,
     currentPhase: () => 'active',
@@ -99,8 +109,10 @@ export function testOrdinaryMemoryOwner() {
   };
   return {
     execution,
+    /** Whether the model and account of the request are still selected. */
+    current: () => selected,
     retire: () => {
-      for (const listener of listeners) listener({ kind: 'phase' });
+      selected = false;
     },
     listenerCount: () => listeners.size,
   };
@@ -109,6 +121,7 @@ export function testOrdinaryMemoryOwner() {
 export async function ordinaryMemoryEnrollmentFixture(
   database: SqlDatabase,
   mode: string,
+  routines = false,
 ) {
   const deviceEpoch = 'a'.repeat(64);
   const enrollment = createOrdinaryConversationMemoryEnrollmentStore(database);
@@ -118,17 +131,36 @@ export async function ordinaryMemoryEnrollmentFixture(
     () => true,
   );
   if (!receipt) throw new Error('Expected current synthetic enrollment.');
-  const capture = jest.fn(async () =>
-    mode === 'opted out'
+  const routineStore = createOrdinaryConversationMemoryEnrollmentStore(
+    database,
+    'authored-routine',
+  );
+  const routine =
+    routines &&
+    (await routineStore.replace(
+      await routineStore.read(),
+      deviceEpoch,
+      () => true,
+    ));
+  const capture = jest.fn(async (scope?: LocalConversationMemoryScope) => {
+    if (scope === 'authored-routine' && routine)
+      return {
+        database,
+        generation: routine.generation,
+        deviceEpoch,
+        scope,
+        isCurrent: (): boolean => true,
+      };
+    return mode === 'opted out'
       ? undefined
       : {
-          database: database,
+          database,
           generation: receipt.generation,
           deviceEpoch,
           scope: 'reply-preferences' as const,
-          isCurrent: () => true,
-        },
-  );
+          isCurrent: (): boolean => true,
+        };
+  });
   return { enrollment, receipt, capture };
 }
 

@@ -48,9 +48,44 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
     )
       return cancelled;
     const current = () => !signal.aborted && input.isCurrent();
+    const onRetentionCandidate = observer.onRetentionCandidate;
+    let savedAnswer: string | undefined;
     const outcome = await input.service.launch(input.question, {
       signal,
       isCurrent: current,
+      async publish(result, authority) {
+        const linked = createLinkedAbortController(authority.signal);
+        const publishSignal = linked.controller.signal;
+        const live = () =>
+          current() && !publishSignal.aborted && authority.isCurrent();
+        // The existing atomic retained-turn write now receives the terminal
+        // graph grant through the same cancellation signal as its owner.
+        const unsubscribe = authority.subscribe(() =>
+          linked.controller.abort(),
+        );
+        try {
+          if (!live()) return 'consent_required';
+          const answer = input.present(result);
+          const saved = await input.service.retain(result, {
+            signal: publishSignal,
+            isCurrent: live,
+            answer,
+            requestText: question,
+            onRetentionCandidate,
+          });
+          if (saved !== 'saved')
+            return !live()
+              ? 'consent_required'
+              : saved === 'changed'
+                ? 'stale_evidence'
+                : 'unavailable';
+          savedAnswer = answer;
+          return 'published';
+        } finally {
+          unsubscribe();
+          linked.dispose();
+        }
+      },
     });
     if (!current()) return cancelled;
     if (
@@ -66,31 +101,20 @@ export function selectedHealthPatternTurn(input: Input): ConversationSender {
               outcome.status === 'denied'
                 ? 'consent_required'
                 : outcome.status === 'model-unavailable'
-                  ? (providerFailureKind(outcome.providerErrorCode, 'report') ??
+                  ? (providerFailureKind(outcome.providerErrorCode) ??
                     'provider_unavailable')
-                  : outcome.status === 'cancelled'
-                    ? 'cancelled'
-                    : 'retrieval_failed',
+                  : outcome.status === 'failed'
+                    ? outcome.kind
+                    : 'cancelled',
           };
     }
-    const answer = input.present(outcome);
-    const saved = await input.service.retain(outcome, {
-      signal,
-      isCurrent: current,
-      answer,
-      requestText: question,
-      onRetentionCandidate: observer.onRetentionCandidate,
-    });
-    if (!saved) {
-      if (!current()) return cancelled;
-      input.settled({ status: 'failed' });
-      return { status: 'failure', kind: 'retrieval_failed' };
-    }
+    if (savedAnswer === undefined)
+      return { status: 'failure', kind: 'validation_failed' };
     if (current()) input.settled(outcome);
     // Existing archive source pills carry canonical retained ordinal identities.
     return {
       status: 'answer',
-      answer,
+      answer: savedAnswer,
       citations: [],
       healthPatternResult: true,
     };

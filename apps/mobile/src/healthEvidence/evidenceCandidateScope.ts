@@ -1,11 +1,15 @@
 import { defaultObservationEvidence } from './defaultObservationEvidence';
+import { keptSymptom } from './usableSourceEvidence';
 import {
-  localQueryTimestampKey,
-  localQueryTimestampKeyExpression,
-} from '@orot/storage';
+  MEDICAL_DOCUMENT_SPAN_CONDITION,
+  periodCondition,
+  type EvidenceCandidatePeriod,
+} from './evidencePeriodCondition';
 import type { RecordKind, SqlValue } from '@orot/storage';
 
-export interface EvidenceCandidateScope {
+export { MEDICAL_DOCUMENT_SPAN_CONDITION } from './evidencePeriodCondition';
+
+export interface EvidenceCandidateScope extends EvidenceCandidatePeriod {
   /** A model-selected overview changes bounded selection, never source/time authorization. */
   readonly selection?:
     | 'health_overview'
@@ -21,23 +25,13 @@ export interface EvidenceCandidateScope {
   readonly documentBrowse?: true;
   /** Internal local source IDs; provider-facing aliases must be resolved before this boundary. */
   readonly sourceIds?: readonly string[];
-  readonly timeRange?: {
-    readonly fromInclusive: string;
-    readonly toExclusive: string;
-  };
 }
-
-/** True for an excerpt row `r` whose parent source is a user-imported medical document. */
-export const MEDICAL_DOCUMENT_SPAN_CONDITION = `EXISTS (SELECT 1 FROM source_records parent
-  WHERE parent.id = json_extract(r.payload_json, '$.sourceRecordId')
-    AND json_extract(parent.payload_json, '$.sourceKind') = 'medical_document')`;
 
 /** Uses only fixed record aliases and typed kind constants in SQL expressions. */
 export function currentEvidenceCondition(kind: RecordKind): string {
   const notStale = `NOT EXISTS (SELECT 1 FROM transcript_artifact_staleness stale
     WHERE stale.artifact_kind = '${kind}' AND stale.artifact_id = r.id)`;
-  if (kind === 'symptom_entry')
-    return `${notStale} AND NOT EXISTS (SELECT 1 FROM legacy_symptom_deleted deleted WHERE deleted.id = r.id)`;
+  if (kind === 'symptom_entry') return `${notStale} AND ${keptSymptom('r')}`;
   if (kind !== 'transcript_segment') return notStale;
   return `${notStale} AND NOT EXISTS (SELECT 1 FROM transcript_segments newer
     WHERE json_extract(newer.payload_json, '$.transcriptId') = json_extract(r.payload_json, '$.transcriptId')
@@ -78,17 +72,9 @@ export function candidateScopeCondition(
     }
   }
   if (scope?.timeRange) {
-    const from = localQueryTimestampKey(scope.timeRange.fromInclusive);
-    const to = localQueryTimestampKey(scope.timeRange.toExclusive);
-    if (from >= to) throw new RangeError('Evidence time range must advance.');
-    const time = localQueryTimestampKeyExpression('r.effective_at');
-    const inRange = `r.effective_at IS NOT NULL AND (${time}) >= ? AND (${time}) < ?`;
-    clauses.push(
-      options.includeDateUnknown && kind === 'evidence_span'
-        ? `((r.effective_at IS NULL AND ${MEDICAL_DOCUMENT_SPAN_CONDITION}) OR (${inRange}))`
-        : inRange,
-    );
-    parameters.push(from, to);
+    const period = periodCondition(kind, scope, options.includeDateUnknown);
+    clauses.push(period.sql);
+    parameters.push(...period.parameters);
   }
   return {
     sql: `${clauses.join(' AND ')} ${defaultObservationEvidence(kind)}`.trim(),

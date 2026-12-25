@@ -13,13 +13,10 @@ import { createNavigationController } from '../navigationController';
 import { createNavigationRootTabs } from '../rootTabs';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
-import { navigationTopChromePlan } from '../NavigationTopChrome';
+import { topActionCapacity } from '../../layout/floatingTopActionGeometry';
 import { createNavigationGeometrySnapshot } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
-import {
-  compactRailActionCount,
-  compactTopExtra,
-} from '../useCompactChromeGeometry';
+import { compactRailActionCount } from '../useCompactChromeGeometry';
 import {
   openGeometry,
   rotatedGeometry,
@@ -33,16 +30,14 @@ jest.mock('react-native-safe-area-context', () =>
 );
 
 test.each([
-  [320, 6],
-  [390, 7],
-  [469, 8],
+  [320, 0, 5],
+  [390, 0, 6],
+  [320, 52, 4],
+  [390, 52, 5],
 ])(
-  'packs complete 44pt controls into a %dpt measured strip',
-  (width, columns) => {
-    const plan = navigationTopChromePlan(width, columns + 1, true);
-    expect(plan.columns).toBe(columns);
-    expect(plan.height).toBeGreaterThanOrEqual(88);
-    expect(plan.height).toBeLessThan(132);
+  'a %dpt line with %dpt taken by Settings holds %d complete buttons',
+  (width, settings, buttons) => {
+    expect(topActionCapacity(width, settings)).toBe(buttons);
   },
 );
 
@@ -89,19 +84,6 @@ test.each([
     ).toBe(0);
   },
 );
-
-test('a real active upper occlusion moves the whole packed strip below it; inactive camera does not', () => {
-  const lane = { x: 0, y: 0, width: 867, height: 635 };
-  const stock = createNavigationGeometrySnapshot(openGeometry)!;
-  expect(compactTopExtra(lane, 60, stock)).toBe(0);
-  const activeCamera = createNavigationGeometrySnapshot({
-    ...openGeometry,
-    reservedRegions: openGeometry.reservedRegions.map((region, index) =>
-      index === 1 ? { ...region, isActive: true } : region,
-    ),
-  })!;
-  expect(compactTopExtra(lane, 60, activeCamera)).toBe(58);
-});
 
 test('iPhone root keeps one gear, detail puts real actions at the top and Escape obeys leave guard', async () => {
   const controller = createNavigationController<'root' | 'detail'>('root');

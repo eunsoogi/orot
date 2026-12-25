@@ -146,19 +146,25 @@ export function useRecordNav(
                         // reopens locally under its own route lease.
                         visitQuestion: target.visitQuestion,
                       }
-                    : 'standaloneSummaryRevision' in target
+                    : 'savedDailyReport' in target
                       ? {
                           turnId,
                           createdAt,
-                          standaloneSummaryRevision:
-                            target.standaloneSummaryRevision,
+                          savedDailyReport: target.savedDailyReport,
                         }
-                      : {
-                          turnId,
-                          createdAt,
-                          sessionId: target.sessionId,
-                          sessionVersion: target.sessionVersion,
-                        },
+                      : 'standaloneSummaryRevision' in target
+                        ? {
+                            turnId,
+                            createdAt,
+                            standaloneSummaryRevision:
+                              target.standaloneSummaryRevision,
+                          }
+                        : {
+                            turnId,
+                            createdAt,
+                            sessionId: target.sessionId,
+                            sessionVersion: target.sessionVersion,
+                          },
                 ordinal: selection.ordinal,
               }),
             });

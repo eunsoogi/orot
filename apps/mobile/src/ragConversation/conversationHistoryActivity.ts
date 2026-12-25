@@ -1,13 +1,12 @@
 import { useMemo } from 'react';
-import {
-  usePreviousConversationDisplay,
-  type PreviousDisplayOwner,
-} from './usePreviousConversationDisplay';
+import { type JoinedHistoryItem } from './joinedHistoryDisplay';
+import { joinedHistoryTranscript } from './joinedHistoryTranscript';
 import { useConversationHistoryUserTurnFollow } from './conversationHistoryUserTurn';
 import {
   savedHistoryTranscript,
   type SavedHistoryDisplayItem,
 } from './conversationSavedHistoryDisplay';
+import { withoutContinuedInPlace } from './continuedInPlace';
 import type { DisplayMessage } from './ConversationMessage';
 import type { ConversationActivitySnapshot } from './conversationActivity';
 import type { ConversationSession } from './conversationSessionTypes';
@@ -97,7 +96,8 @@ export function conversationHistoryActivity(
 /** Follow-to-bottom observes live turns only. Old prose joins at render time. */
 export function useConversationHistoryPresentation(input: {
   saved?: readonly SavedHistoryDisplayItem[];
-  previousDisplayOwner?: PreviousDisplayOwner;
+  /** Stored order of the same loaded pages, with earlier conversations. */
+  joined?: readonly JoinedHistoryItem[];
   steeringInstructions?: DisplayMessage['steeringInstructions'];
   messages: readonly DisplayMessage[];
   pendingMessage: ConversationSession['pendingMessage'];
@@ -109,24 +109,29 @@ export function useConversationHistoryPresentation(input: {
   expectedOffset: Parameters<typeof useConversationHistoryUserTurnFollow>[3];
 }) {
   const { saved, messages } = input;
-  const previous = usePreviousConversationDisplay(
-    input.sessionId,
-    input.previousDisplayOwner,
-    saved !== undefined,
-  );
+  // A withheld saved history withholds the earlier conversations with it.
+  const joined = saved && input.joined;
   const directPhoto = useDirectPhotoPresentation();
+  const live = useMemo(() => withoutContinuedInPlace(messages), [messages]);
+  // A question that continues at its own row shows its progress there.
+  const continuing = messages.some(
+    message =>
+      message.continuedInPlace && message.id === input.pendingMessage?.id,
+  );
   const transcript = useMemo(
     () =>
       presentDirectPhotos(
-        [...previous, ...savedHistoryTranscript(saved ?? [], messages)],
+        joined
+          ? joinedHistoryTranscript(joined, messages)
+          : savedHistoryTranscript(saved ?? [], messages),
         directPhoto,
         input.sessionId,
       ),
-    [previous, saved, messages, directPhoto, input.sessionId],
+    [joined, saved, messages, directPhoto, input.sessionId],
   );
   useConversationHistoryUserTurnFollow(
     input.sessionId ?? null,
-    messages,
+    live,
     input.followsBottom,
     input.expectedOffset,
     input.pendingMessage &&
@@ -137,7 +142,7 @@ export function useConversationHistoryPresentation(input: {
   );
   return conversationHistoryActivity(
     transcript,
-    input.pendingMessage,
+    continuing ? null : input.pendingMessage,
     input.requestSessionId,
     input.requestActivity,
     input.separatedActivity,

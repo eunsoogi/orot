@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../../agent/visitQuestions/visitAppointmentRevision';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { assignFixtureQuestionIds } from '../testSupport/visitQuestionFixtureIdentity';
 import {
@@ -14,7 +15,6 @@ import { localData, consent } from '../testSupport/featureServiceFixtures';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import * as contextLoader from '../visitQuestionsContextLoader';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
-import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 test.each(generatedVisitModes)(
@@ -198,7 +198,7 @@ test.each(generatedVisitModes)(
                 saveReviewedVisitQuestions({
                   appointmentId: prepared.appointment.id,
                   expectedSavedQuestions: [],
-                  expectedAppointmentRevision: localEvidenceFingerprint(
+                  expectedAppointmentRevision: visitAppointmentRevision(
                     prepared.appointment,
                   ),
                   questions: reviewed,
@@ -225,13 +225,14 @@ test.each(generatedVisitModes)(
           }),
         ]),
       });
+      const kept = await records.get('visit_question', questionId);
       await storage.deleteSession('session');
-      expect(await records.get('visit_question', questionId)).toBeNull();
+      expect(await records.get('visit_question', questionId)).toEqual(kept);
       await storage.deleteSession('uncited-session');
       expect(
         await generated.validate([source], new AbortController().signal),
       ).toBe(false);
-      expect(await records.get('visit_question', questionId)).toBeNull();
+      expect(await records.get('visit_question', questionId)).toEqual(kept);
     });
   },
 );

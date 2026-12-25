@@ -1,16 +1,30 @@
 import type { ReactNode } from 'react';
 import { createContext, useContext } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { GlassIconButton } from '../layout/GlassIconButton';
-import { appSpacing } from '../layout/appSpacing';
-import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
+import { View } from 'react-native';
+import { FloatingTopActionRow } from '../layout/FloatingTopActionRow';
+import {
+  topActionGap,
+  topActionGutter,
+  topActionTarget,
+} from '../layout/floatingTopActionGeometry';
 import type { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { pageActionDescriptor } from './navigationActionDescriptor';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
 import { settleNavigationRequest } from './nativeNavigationActions';
-import type { RegisteredHeaderActionRow } from './navigationRegisteredHeaderLane';
+import { navigationPageOverflowAction } from './navigationPageOverflowAction';
+import { splitPageActions, withMoreAction } from './navigationPinnedAction';
 import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
+import { useBottomActionMenu } from './useBottomActionMenu';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
+
+export type NavigationTopPlacement = {
+  /** Upper edge of every button on the line, below the safe top. */
+  readonly top: number;
+  readonly settingsTrailing: number;
+  readonly actionsTrailing: number;
+  /** How many buttons the line holds, More included. */
+  readonly capacity: number;
+};
 
 export interface NavigationCompactChrome {
   readonly settings: boolean;
@@ -21,18 +35,13 @@ export interface NavigationCompactChrome {
   readonly width: number;
   readonly renderTop: (
     pages: readonly NavigationRouteAction[],
-    columns: number,
-    settingsPlacement: { offset: number; top: number },
-    hosted?: RegisteredHeaderActionRow,
+    placement: NavigationTopPlacement,
   ) => ReactNode;
 }
 
-export const floatingSettingsTarget = 44;
-export const floatingSettingsGap = appSpacing.sm;
-export const floatingSettingsTrailingGutter = pageHeadingHorizontalInset;
-const target = floatingSettingsTarget;
-const gap = floatingSettingsGap;
-export const minimumNavigationTopControlWidth = target + 2 * gap;
+export const floatingSettingsTarget = topActionTarget;
+export const floatingSettingsGap = topActionGap;
+export const floatingSettingsTrailingGutter = topActionGutter;
 export const NavigationCompactChromeContext = createContext({
   moveSettings: false,
   directCount: null as number | null,
@@ -40,155 +49,75 @@ export const NavigationCompactChromeContext = createContext({
   commit: null as ReturnType<typeof navigationDirectCommitPlan> | null,
 });
 
-export function navigationTopChromePlan(
-  width: number,
-  actions: number,
-  settings: boolean,
-) {
-  const columns = Math.max(
-    1,
-    Math.floor((width - 2 * gap + gap) / (target + gap)),
-  );
-  const rows = actions ? Math.ceil((actions + Number(settings)) / columns) : 0;
-  return {
-    columns,
-    height: rows === 0 ? 0 : rows * target + (rows + 1) * gap,
-  };
-}
-
-/** Each action is a full UIKit hit target; only the arrangement, not its role, changes. */
+/** Settings and the page's own buttons share one line, one gap and one renderer. */
 export function NavigationTopChrome({
   actions,
   settings,
   onSettings,
-  settingsPlacement,
-  hosted,
-  columns,
+  placement,
   disabled,
   isCurrent,
+  routeKey,
 }: {
   readonly actions: readonly NavigationRouteAction[];
   readonly settings?: NavigationGlassAction;
   readonly onSettings: () => void;
-  readonly settingsPlacement: { offset: number; top: number };
-  readonly hosted?: RegisteredHeaderActionRow;
-  readonly columns: number;
+  readonly placement: NavigationTopPlacement;
   readonly disabled: boolean;
   readonly isCurrent: () => boolean;
+  readonly routeKey: string;
 }) {
   const { epoch, isCurrent: windowCurrent } = useContext(
     NavigationWindowActionAttachment,
   );
-  const items: ReactNode[] = actions.map(action => {
-    const descriptor = pageActionDescriptor(action, disabled);
-    return (
-      <GlassIconButton
-        key={descriptor.id}
-        navigationAction={descriptor}
-        accessibilityRole="button"
-        accessibilityHint={descriptor.accessibilityHint}
-        accessibilityLabel={descriptor.accessibilityLabel}
-        accessibilityState={{
-          disabled: descriptor.disabled,
-          busy: descriptor.busy,
-        }}
-        disabled={descriptor.disabled}
-        onPress={() => {
-          // A measured target from the previous UIWindow cannot dispatch
-          // into the replacement, even before its fallback has rendered.
-          if (
-            isCurrent() &&
-            (!hosted || windowCurrent(epoch)) &&
-            !descriptor.disabled &&
-            !descriptor.busy
-          )
-            settleNavigationRequest(Promise.resolve(action.onPress()));
-        }}
-        style={styles.control}
-        symbolName={descriptor.systemImageName ?? 'ellipsis'}
-        testID={descriptor.testID}
-      />
-    );
+  // A measured target from the previous UIWindow cannot dispatch into the
+  // replacement, even before its fallback has rendered.
+  const live = () => isCurrent() && windowCurrent(epoch);
+  const split = splitPageActions(actions, placement.capacity);
+  const showMore = useBottomActionMenu({
+    routeKey,
+    isPresentationCurrent: live,
+    navigation: [],
+    pages: actions,
+    overflowNavigationIds: [],
+    overflowPageIds: split.overflow.map(action => action.id),
+    disabled: disabled || !split.overflow.length,
+    onNavigation: () => undefined,
   });
-  if (!hosted && settings && items.length) {
-    // Gear alone never participates in the content-height allocation.
-    items.splice(
-      Math.min(columns - 1, items.length),
-      0,
-      <View key="settings-slot" pointerEvents="none" style={styles.control} />,
-    );
-  }
-  const rows = [];
-  for (let index = 0; !hosted && index < items.length; index += columns) {
-    rows.push(
-      <View key={index} pointerEvents="box-none" style={styles.row}>
-        {items.slice(index, index + columns)}
-      </View>,
-    );
-  }
+  const shown = withMoreAction(split, navigationPageOverflowAction(showMore));
+  const descriptors = shown.map(action =>
+    pageActionDescriptor(action, disabled),
+  );
+  const { top } = placement;
   return (
     <View
       pointerEvents="box-none"
-      style={[
-        !hosted && styles.stack,
-        (hosted || settings) && {
-          // UIKit must be able to hit every absolute child inside its parent bounds.
-          minHeight: Math.max(
-            hosted ? hosted.top + target : 0,
-            settings
-              ? Math.max(target + 2 * gap, settingsPlacement.top + target)
-              : 0,
-          ),
-        },
-      ]}
-      testID={items.length ? 'navigation-top-chrome' : undefined}
+      // UIKit must be able to hit every absolute child inside its parent bounds.
+      style={{ minHeight: top + floatingSettingsTarget }}
+      testID={actions.length ? 'navigation-top-chrome' : undefined}
     >
-      {hosted ? (
-        <View
-          pointerEvents="box-none"
-          style={[styles.row, styles.floating, hosted]}
-          testID="navigation-hosted-route-actions"
-        >
-          {items}
-        </View>
-      ) : (
-        rows
-      )}
+      {actions.length ? (
+        <FloatingTopActionRow
+          actions={descriptors}
+          onAction={id => {
+            const index = descriptors.findIndex(action => action.id === id);
+            if (live() && !descriptors[index]?.busy)
+              settleNavigationRequest(Promise.resolve(shown[index]?.onPress()));
+          }}
+          top={top}
+          trailing={placement.actionsTrailing}
+          testID="navigation-floating-actions"
+        />
+      ) : null}
       {settings ? (
-        <View
-          pointerEvents="box-none"
-          style={[
-            styles.floating,
-            {
-              right: floatingSettingsTrailingGutter + settingsPlacement.offset,
-              top: settingsPlacement.top,
-            },
-          ]}
+        <FloatingTopActionRow
+          actions={[{ ...settings, neutralSelection: true }]}
+          onAction={onSettings}
+          top={top}
+          trailing={placement.settingsTrailing}
           testID="navigation-floating-settings"
-        >
-          <GlassIconButton
-            navigationAction={{ ...settings, neutralSelection: true }}
-            accessibilityRole="button"
-            accessibilityLabel={settings.accessibilityLabel}
-            accessibilityState={{
-              disabled: settings.disabled,
-              selected: settings.selected,
-            }}
-            disabled={settings.disabled}
-            onPress={onSettings}
-            style={styles.control}
-            symbolName={settings.systemImageName ?? 'gearshape'}
-            testID={settings.testID}
-          />
-        </View>
+        />
       ) : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  control: { width: target, height: target },
-  row: { flexDirection: 'row', justifyContent: 'flex-end', gap },
-  stack: { padding: gap, gap },
-  floating: { position: 'absolute', width: target, height: target },
-});

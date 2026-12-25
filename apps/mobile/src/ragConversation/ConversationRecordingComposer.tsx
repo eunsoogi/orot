@@ -1,12 +1,13 @@
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { useGeneratedMaterialPicker } from './useGeneratedMaterialPicker';
+import { useHealthRecordPicker } from './useHealthRecordPicker';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { StyleSheet } from 'react-native';
 import { t } from '../i18n';
 import { ComposerInlineAction } from './ComposerInlineAction';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
 import { ConversationRecordingPicker } from './ConversationRecordingPicker';
-import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
+import { composerSendWithReportBookmark } from './composerReportBookmarkSend';
 import { useConversationFileAttachment } from './useConversationFileAttachment';
 import { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import type { ConversationScreenProps } from './ConversationScreenProps';
@@ -38,35 +39,26 @@ export function ConversationRecordingComposer({
 }: Props) {
   const { session, store, photo } = composer;
   const { id } = session;
+  const scope = { store, id, modelRevision, isEntryCurrent };
   const attachment = useConversationRecordingAttachment({
-    store,
-    id,
-    modelRevision,
-    routeKey,
-    isEntryCurrent,
-    ordinary: ordinaryEntry,
+    ...scope,
+    enabled: ordinaryEntry,
   });
-  const materials = useGeneratedMaterialPicker(
-    store,
-    id,
-    unified,
-    isEntryCurrent,
-    modelRevision,
-  );
+  const materials = useGeneratedMaterialPicker({ ...scope, enabled: unified });
+  const health = useHealthRecordPicker({ ...scope, enabled: unified });
   const fileAttachment = useConversationFileAttachment({
-    store,
-    id,
+    ...scope,
     enabled: unified,
     send,
     routeKey,
-    modelRevision,
-    isEntryCurrent,
   });
   const blocked =
     !!attachment.selected ||
     attachment.open ||
     !!materials.selected ||
     materials.busy ||
+    !!health.selected ||
+    health.busy ||
     fileAttachment.blocksSend;
   // Direct photos live outside the session snapshot. Follow their presence
   // here so the menu and the final guard agree before another screen render.
@@ -122,10 +114,11 @@ export function ConversationRecordingComposer({
       kind: 'recording',
       title: attachment.selectedName || t('ragConversation.recording.unnamed'),
       removeLabel: t('ragConversation.recording.remove'),
-      onRemove: attachment.clear,
+      onRemove: attachment.remove,
     });
   }
   if (materials.card) documents.push(materials.card);
+  if (health.card) documents.push(health.card);
   return (
     <ConversationReferenceActions.Provider
       value={
@@ -137,20 +130,24 @@ export function ConversationRecordingComposer({
               recordings: () => choose(attachment.openPicker),
               materials: () =>
                 choose(() => {
-                  materials.open().catch(materials.clear);
+                  materials.open().catch(materials.close);
                 }),
+              health: () => choose(health.open),
             }
           : null
       }
     >
       {materials.surface}
+      {health.surface}
       <ConversationSteeringComposer
         {...composer}
         documents={documents}
         attachmentOwner={
-          fileAttachment.selected ?? attachment.selected ?? materials.selected
+          fileAttachment.selected ??
+          attachment.selected ??
+          materials.selected ??
+          health.selected
         }
-        attachmentBusy={blocked}
         preflightError={fileAttachment.error ?? composer.preflightError}
         photo={
           photo && {
@@ -193,19 +190,18 @@ export function ConversationRecordingComposer({
             return;
           }
           if (
-            materials.intercept(send) ||
-            materials.selected ||
-            materials.busy ||
-            attachment.open
+            !health.intercept(send) &&
+            !materials.intercept(send) &&
+            !attachment.intercept(send)
           )
-            return;
-          if (!attachment.dispatch(send) && !attachment.selected)
             ordinarySend();
         }}
         onCancel={() => {
           fileAttachment.clear();
-          materials.clear();
-          attachment.clear();
+          materials.close();
+          health.close();
+          attachment.close();
+          store.directPhotoDrafts.documents.clear();
           store.cancel(id);
         }}
       />

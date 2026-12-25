@@ -55,31 +55,6 @@ export async function readSourceDeletionSnapshot(
   return references;
 }
 
-/** Reads record identities only so all-local deletion can fence without loading saved payloads. */
-export async function listAllLocalDeletionReferences(
-  executor: SqlExecutor,
-): Promise<readonly string[]> {
-  const references = new Set<string>();
-  for (const definition of Object.values(STORAGE_TABLES)) {
-    const result = await executor.execute(`SELECT id FROM ${definition.table}`);
-    for (const row of result.rows) {
-      if (typeof row.id !== 'string') throw new Error('A local record ID is invalid.');
-      references.add(RecordIdSchema.parse(row.id));
-    }
-  }
-  // Transcript bundle IDs are stable citations even though only segment rows have SQL IDs.
-  const transcripts = await executor.execute(
-    "SELECT DISTINCT json_extract(payload_json, '$.transcriptId') AS transcript_id FROM transcript_segments WHERE json_extract(payload_json, '$.transcriptId') IS NOT NULL",
-  );
-  for (const row of transcripts.rows) {
-    if (typeof row.transcript_id !== 'string') {
-      throw new Error('A transcript bundle deletion reference is invalid.');
-    }
-    references.add(RecordIdSchema.parse(row.transcript_id));
-  }
-  return [...references].sort();
-}
-
 /** Checks row identity across record kinds without loading their health or transcript payloads. */
 export async function hasStoredRecordId(executor: SqlExecutor, recordId: string): Promise<boolean> {
   const id = RecordIdSchema.parse(recordId);
@@ -139,7 +114,8 @@ export function sourceDeletionDependencyPredicate(
   return `(${dependencies.join(' OR ')})`;
 }
 
-/** Returns every identity the SQL source cascade removes so memory can fence the same references. */
+/** Returns every identity the SQL source cascade fences so memory can fence the same references.
+ * A kept Visit Questions list and its answers are among them, although their rows stay. */
 export async function listSourceDeletionReferences(
   executor: SqlExecutor,
   sourceRecordId: string,
@@ -148,7 +124,7 @@ export async function listSourceDeletionReferences(
   return [...new Set(references.map((reference) => reference.id))].sort();
 }
 
-/** Capture kind with each identity before the source cascade removes its rows. */
+/** Capture kind with each identity before the source cascade runs. */
 export async function listTypedSourceDeletionReferences(
   executor: SqlExecutor,
   sourceRecordId: string,

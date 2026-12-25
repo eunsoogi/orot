@@ -1,23 +1,36 @@
 import type { SqlExecutor } from '@orot/storage';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
+import { reportSourceEdited } from './savedReportSourceEdits';
 
-/** Access, not validation. A saved report stays out of view while a
- * conversation or saved research result it was built on is hidden, removed
- * or explicitly deleted, and returns when a Hide is undone. Only durable
- * removal metadata and session visibility are read: no source body, revision,
- * snapshot or period aggregate is checked on display. */
+/** Access, not validation. A saved report stays on display after a result it
+ * was built on is hidden or deleted. Only its own research that was rewritten
+ * under the same ID, or a removal of its own source or direct parent by an
+ * earlier build, keeps it out of view. Only durable removal metadata is read:
+ * no source body, revision, snapshot or period aggregate is checked on display.
+ * `forNewUse` is the stricter rule for a saved report that a new question
+ * would use: a hidden or removed ancestor closes it until a Hide is undone.
+ * For `everyAncestor` alone see readBookmarksClosedToQuestions. */
 export async function savedReportAccessWithdrawn(
   tx: SqlExecutor,
   artifactId: string,
+  forNewUse = false,
+  everyAncestor = forNewUse,
 ) {
-  if ((await suppressExplicitlyRemovedHistory(tx, [artifactId])).length)
-    return true;
-  const ancestry = `WITH RECURSIVE ownership(artifact_id) AS (
+  const removed = await suppressExplicitlyRemovedHistory(
+    tx,
+    [artifactId],
+    forNewUse,
+    everyAncestor,
+  );
+  if (removed.length) return true;
+  const ancestry = everyAncestor
+    ? `WITH RECURSIVE ownership(artifact_id) AS (
       SELECT ?
       UNION
       SELECT e.record_id FROM ownership p JOIN conversation_artifact_sources e
         ON e.artifact_id = p.artifact_id AND e.record_kind = 'generated_conversation'
-    )`;
+    )`
+    : 'WITH ownership(artifact_id) AS (SELECT ?)';
   const research = (
     await tx.execute(
       // A leading SELECT keeps this a read for the protected read epoch.
@@ -27,16 +40,41 @@ export async function savedReportAccessWithdrawn(
       [artifactId],
     )
   ).rows.flatMap(row => (typeof row.id === 'string' ? [row.id] : []));
-  return researchAccessWithdrawn(tx, research);
+  if (forNewUse) return researchAccessWithdrawn(tx, research);
+  if (!research.length) return false;
+  const { rows } = await tx.execute(
+    `SELECT 1 WHERE ${reportSourceEdited('generated_conversation', '?1', true)}`,
+    [artifactId],
+  );
+  return researchDisplayWithdrawn(tx, research, rows.length > 0);
 }
 
-/** Check the same durable display fence in batches, without loading report bodies. */
+/** Whether any of these research results was rewritten under its own ID, or is
+ * gone although nothing recorded that what was built on it stays (`kept`). */
+export async function researchDisplayWithdrawn(
+  tx: SqlExecutor,
+  research: readonly string[],
+  kept: boolean,
+) {
+  if (!(await researchTablesAvailable(tx))) return !kept;
+  const { rows } = await tx.execute(
+    `SELECT 1 FROM json_each(?) w
+     LEFT JOIN research_artifacts r ON 'research-' || r.id = w.value
+     WHERE EXISTS (SELECT 1 FROM research_artifact_invalid i WHERE 'research-' || i.id = w.value)
+       ${kept ? '' : 'OR r.id IS NULL'}
+     LIMIT 1`,
+    [JSON.stringify(research)],
+  );
+  return rows.length > 0;
+}
+
+/** Check the same durable fence for new use in batches, without loading report bodies. */
 export async function savedReportAccessWithdrawnBatch(
   tx: SqlExecutor,
   artifactIds: readonly string[],
 ) {
   const removed = new Set(
-    await suppressExplicitlyRemovedHistory(tx, artifactIds),
+    await suppressExplicitlyRemovedHistory(tx, artifactIds, true),
   );
   const remaining = artifactIds.filter(id => !removed.has(id));
   if (!remaining.length) return removed;
@@ -69,7 +107,7 @@ export async function savedReportAccessWithdrawnBatch(
 
 /** Whether any of these saved research results is removed, invalid, or
  * belongs to a conversation that is hidden or removed. Metadata only. */
-export async function researchAccessWithdrawn(
+async function researchAccessWithdrawn(
   tx: SqlExecutor,
   research: readonly string[],
 ) {
@@ -85,7 +123,7 @@ export async function researchAccessWithdrawn(
   return rows.length > 0;
 }
 
-async function researchTablesAvailable(tx: SqlExecutor) {
+export async function researchTablesAvailable(tx: SqlExecutor) {
   return (
     (
       await tx.execute(
@@ -95,8 +133,9 @@ async function researchTablesAvailable(tx: SqlExecutor) {
   );
 }
 
-// Research results retain their origin conversation's visibility.
-const researchInvalid = `r.id IS NULL
+/** SQL condition on `research_artifacts r`. Research results retain their
+ * origin conversation's visibility. */
+export const researchInvalid = `r.id IS NULL
        OR EXISTS (SELECT 1 FROM research_artifact_invalid i WHERE i.id = r.id)
        OR (json_extract(r.snapshot_json, '$.originSession') IS NOT NULL
          AND NOT EXISTS (

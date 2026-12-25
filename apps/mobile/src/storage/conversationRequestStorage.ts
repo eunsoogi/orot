@@ -14,6 +14,7 @@ import {
   retainConversationRequestAdmission,
   type ConversationRequestAdmission,
 } from './conversationRequestAdmission';
+import { insertActiveConversationRequest } from './insertActiveConversationRequest';
 import { fenceConversationRequest } from './conversationRequestFence';
 import { createConversationRequestSources } from './conversationRequestSources';
 import { createReviewedOpeningStorage } from './conversationReviewedOpeningStorage';
@@ -26,7 +27,7 @@ export async function commitConversationRequest(
   value: ConversationArtifact,
   version: number,
   mode: 'new' | 'existing' | 'verify-completed' = 'new',
-) {
+): Promise<void> {
   const alreadyStored = mode !== 'new';
   const verifyCompleted = mode === 'verify-completed';
   const result = await tx.execute(
@@ -44,7 +45,11 @@ export async function commitConversationRequest(
     );
     if (protectedOriginal || identity.rows.length)
       throw new Error('Conversation request is no longer active.');
-    return;
+    if (!value.attachedFile || alreadyStored) return;
+    // A question without its file cannot be resumed, so a file question has no
+    // row while it runs. The saved turn still ends with the rows of a typed one.
+    await insertActiveConversationRequest(tx, value, version);
+    return commitConversationRequest(tx, value, version);
   }
   if (
     row.local_outcome_json != null ||
@@ -173,21 +178,11 @@ export function createConversationRequestStorage(
         );
         if (occupied.rows.length)
           throw new Error('Conversation request identity is unavailable.');
-        await tx.execute(
-          'INSERT INTO conversation_request_identities (id) VALUES (?)',
-          [id],
-        );
-        await tx.execute(
-          'INSERT INTO conversation_requests (id, session_id, session_version, question, created_at, status, input_json) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [
-            id,
-            sessionId,
-            sessionVersion,
-            question,
-            createdAt,
-            'active',
-            submitted ? stableJson(submitted) : null,
-          ],
+        await insertActiveConversationRequest(
+          tx,
+          input,
+          sessionVersion,
+          submitted ? stableJson(submitted) : null,
         );
         if (submitted?.ocr)
           await tx.execute(

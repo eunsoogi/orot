@@ -9,9 +9,39 @@ import type { ColdConversationSourceOwner } from './coldConversationSourceResolv
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureLocalData } from './localData';
 import { stableJson } from './evidenceUtils';
+import {
+  openUsedRecords,
+  protectedDataCheck,
+  readForDisplay,
+} from './openAnswerSource';
+import { openedAsUsed } from './openedAsUsed';
+import { openSavedSource } from './openSavedSource';
 import { restoreRetainedSources } from './restoreRetainedSources';
-import { isPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
+
+/** Stands for a citation pressed while the archive could not be read. The owner
+ * says which one it is, so its source is found on the next try. */
+const pressedKind = 'pressed_citation';
+const pressedCitation = (
+  { turnId }: ArchivedCitationTarget,
+  sourceKind: EvidenceReference['sourceKind'],
+): EvidenceReference => ({
+  sourceKind,
+  sourceId: turnId,
+  sourceRevision: pressedKind,
+  evidenceId: turnId,
+  evidenceRevision: pressedKind,
+  locator: { kind: pressedKind },
+  effectiveTime: null,
+  reviewState: 'unknown',
+});
+
+const isGeneratedResearch = (source: object) =>
+  'kind' in source && source.kind === 'generated_research';
+const isEarlierResult = (source: object) =>
+  'kind' in source &&
+  (source.kind === 'generated_summary' ||
+    source.kind === 'generated_conversation');
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -43,14 +73,14 @@ export function createArchivedCitationService(
       : null;
   }
 
-  const resolve: ResolveArchivedCitation = async (target, ordinal, signal) => {
-    const entry = await selected(target, ordinal, signal);
-    if (!entry) return;
-    const { reference } = entry.source;
-    if (reference.sourceKind === 'external_medical')
-      return { kind: 'external', reference };
-    return {
-      kind: 'detail',
+  const resolve: ResolveArchivedCitation = async (
+    target,
+    ordinal,
+    signal,
+    kind = 'personal_record',
+  ) => {
+    const detail = (reference: EvidenceReference) => ({
+      kind: 'detail' as const,
       reference,
       owner: {
         sessionId: target.sessionId,
@@ -63,12 +93,26 @@ export function createArchivedCitationService(
           ...(target.summary ? { summary: target.summary } : {}),
         },
       },
-    };
+    });
+    // Web and medical literature hold no personal data. For any other link the
+    // source screen says that it could not be read, and offers another try.
+    if (
+      kind !== 'external_medical' &&
+      kind !== 'public_web' &&
+      !(await protectedDataCheck()(signal))
+    )
+      return signal.aborted ? undefined : detail(pressedCitation(target, kind));
+    const entry = await selected(target, ordinal, signal);
+    if (!entry) return;
+    const { reference } = entry.source;
+    return reference.sourceKind === 'external_medical'
+      ? { kind: 'external', reference }
+      : detail(reference);
   };
 
-  async function read(
+  async function readArchived(
     owner: ColdConversationSourceOwner,
-    reference: EvidenceReference,
+    pressed: EvidenceReference,
     signal: AbortSignal,
   ) {
     const key = owner.archiveCitation;
@@ -84,9 +128,21 @@ export function createArchivedCitationService(
     };
     try {
       const entry = await selected(target, key.ordinal, signal);
+      const { locator } = pressed;
+      const reference =
+        entry &&
+        locator &&
+        typeof locator === 'object' &&
+        'kind' in locator &&
+        locator.kind === pressedKind
+          ? entry.source.reference
+          : pressed;
+      // Any other reference can only be a link inside the cited research.
+      const linked =
+        !!entry && stableJson(entry.source.reference) !== stableJson(reference);
       if (
         !entry ||
-        stableJson(entry.source.reference) !== stableJson(reference) ||
+        (linked && !isGeneratedResearch(entry.source)) ||
         !(await selectedRecordingArchiveIsCurrent(
           entry.data,
           reference,
@@ -97,71 +153,29 @@ export function createArchivedCitationService(
       const readDocument = async (): Promise<
         EvidenceSourceReadResult | undefined
       > => {
-        // A specifically selected historical summary may open the same period in
-        // the source viewer even when the period's current totals have changed.
-        // This does not turn the original citation into a current model alias.
-        if (target.summary && isPeriodSummarySource(entry.source)) {
-          const query = entry.data.readHealthContext;
-          if (!query || signal.aborted) return unavailable;
-          const scope = entry.source.scope;
-          const report = await query(scope.window, [scope.topic], signal);
-          return signal.aborted
-            ? unavailable
-            : {
-                status: 'available',
-                document: {
-                  sourceKind: 'health_context_period',
-                  scope,
-                  report,
-                },
-              };
-        }
-        // A selected direct record may be corrected in place. Resolve its
-        // current payload without registering it as evidence for another turn.
         const source = entry.source;
-        if (
-          'savedReportDisplay' in source &&
-          source.savedReportDisplay === true &&
-          source.reference.sourceKind === 'personal_record' &&
-          'records' in source &&
-          source.records.length === 1
-        ) {
-          const record = source.records[0];
-          if (
-            record?.kind === 'health_observation' ||
-            record?.kind === 'appointment'
-          ) {
-            if (signal.aborted) return unavailable;
-            const latest = await entry.data.repository.readRecord(
-              record.kind,
-              record.id,
-              signal,
-            );
-            if (!latest) return { status: 'missing' };
-            if (
-              (
-                await entry.data.loadStaleArtifacts(
-                  [{ kind: record.kind, id: record.id }],
-                  signal,
-                )
-              ).length
-            )
-              return unavailable;
-            return {
-              status: 'available',
-              document: {
-                sourceKind: 'personal_record',
-                records: [
-                  {
-                    kind: record.kind,
-                    record: latest,
-                  } as import('../../healthEvidence/localEvidenceRepository').LocalHealthEvidenceRecord,
-                ],
-              },
-            };
-          }
-        }
+        // A link in a saved report opens its target as it is now, corrected or
+        // not. This does not turn the original citation into a current model
+        // alias, and only a removed target is missing.
+        const savedReport =
+          !!target.summary ||
+          ('savedReportDisplay' in source &&
+            source.savedReportDisplay === true);
+        // A research result opens as it was saved from any answer.
         const registry = new LocalEvidenceReferenceRegistry();
+        const opened =
+          savedReport || isGeneratedResearch(source)
+            ? await openSavedSource(source, entry.data, registry, signal)
+            : undefined;
+        if (opened)
+          return linked && opened.status === 'available'
+            ? registry.readSource(reference, signal, 'saved-source')
+            : opened;
+        if (linked) return unavailable;
+        if (openedAsUsed(source))
+          return 'records' in source
+            ? openUsedRecords(entry.data, source.records)(signal)
+            : openSavedSource(source, entry.data, registry, signal);
         const result = await restoreRetainedSources(
           [entry.source],
           registry,
@@ -171,7 +185,11 @@ export function createArchivedCitationService(
           { signal, scope: 'heart-rate' },
         );
         const alias = result.mapping.get(stableJson(entry.source.reference));
-        if (!alias || result.sourceChanged || signal.aborted) return;
+        if (signal.aborted) return;
+        // An earlier AI result that is closed to new use still opens as saved.
+        if ((!alias || result.sourceChanged) && isEarlierResult(source))
+          return openSavedSource(source, entry.data, registry, signal);
+        if (!alias || result.sourceChanged) return;
         return registry.readSource(alias, signal, 'saved-source');
       };
       const document = await readDocument();
@@ -195,6 +213,13 @@ export function createArchivedCitationService(
       return unavailable;
     }
   }
+  /** Each press and each try asks the device before anything is read. */
+  const read = (
+    owner: ColdConversationSourceOwner,
+    reference: EvidenceReference,
+    signal: AbortSignal,
+  ) =>
+    readForDisplay(current => readArchived(owner, reference, current))(signal);
   return { resolve, read };
 }
 

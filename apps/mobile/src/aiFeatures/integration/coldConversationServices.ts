@@ -5,13 +5,12 @@ import {
 } from './coldConversationToolEvents';
 import { sameToolSource } from '../../storage/conversationToolExternalSource';
 import type { EvidenceRegistrySnapshot } from './evidenceRegistrySnapshot';
-import { readColdConversationSearch } from './coldConversationSearch';
 import type { SqlDatabase } from '@orot/storage';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import type { ConversationContinuationIdentity } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
-import { openConversationRecovery } from '../../storage/openConversationRecovery';
+import { conversationSourcesChanged } from '../../storage/continuationSourcesChanged';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
   createColdConversationSourceResolvers,
@@ -21,7 +20,8 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { resumeColdRagConversation } from './resumeColdRagConversation';
 import { captureConversationToolSources } from './captureConversationToolSources';
 import { bindLiveConversationToolSources } from './bindLiveConversationToolSources';
-import { COLD_RAG_FACTORY_VERSION } from './coldRagConversationState';
+import { coldSavedRequests } from './coldSavedRequests';
+import type { OrdinaryConversationMemoryPort } from '../../ragConversation/ordinaryConversationMemoryTask';
 
 /** Protected local readers are selected by exact retained request/run, never by reusable aliases. */
 export function createColdConversationServices(
@@ -30,6 +30,7 @@ export function createColdConversationServices(
     (
       await import('../../storage/secureDatabase')
     ).openLocalAgentMemoryDatabase(),
+  memory?: OrdinaryConversationMemoryPort,
 ) {
   const readers = createColdConversationSourceResolvers();
   const registered = new Map<
@@ -80,32 +81,29 @@ export function createColdConversationServices(
       throw new Error('Cold tool source owner unavailable.');
     return value;
   }
+  const { restorable, savedOrigin, ...offer } = coldSavedRequests(
+    dependencies,
+    openDatabase,
+    memory,
+  );
   return {
     readColdConversationSource: readers.readSource,
     resolveColdConversationToolSource: readers.resolveToolSource,
+    ...offer,
     async inspect(
       identity: ConversationContinuationIdentity,
       signal: AbortSignal,
     ) {
-      if (signal.aborted) return undefined;
-      const saved = (
-        await openConversationRecovery(await openDatabase(), identity, signal)
-      )?.descriptor;
-      if (
-        signal.aborted ||
-        saved?.reconstruction.factoryVersion !== COLD_RAG_FACTORY_VERSION ||
-        !saved.reconstruction.completion ||
-        !saved.reconstruction.invocation
-      )
-        return undefined;
-      try {
-        readColdConversationSearch(saved.reconstruction);
-      } catch {
-        return undefined;
-      }
+      const saved = await restorable(identity, signal);
+      if (!saved) return undefined;
       return {
         attempt: saved.attempt,
         operationRunId: saved.manifest.operationRunId,
+        model: {
+          providerId: saved.manifest.providerId,
+          modelId: saved.manifest.modelId,
+        },
+        origin: await savedOrigin(saved),
         events: coldConversationToolEvents(
           await createConversationArtifactStorage(
             await openDatabase(),
@@ -121,6 +119,8 @@ export function createColdConversationServices(
         ),
       };
     },
+    sourcesChanged: async (identity: ConversationContinuationIdentity) =>
+      conversationSourcesChanged(await openDatabase(), identity.requestId),
     async stop(identity: ConversationContinuationIdentity) {
       await createConversationArtifactStorage(
         await openDatabase(),
@@ -186,7 +186,8 @@ export function createColdConversationServices(
           });
         },
       });
-      if (!sourceOwner) throw new Error('Cold readers unavailable.');
+      if (!sourceOwner || result.status === 'ready')
+        throw new Error('Cold readers unavailable.');
       return result.status === 'completed'
         ? { status: result.status, outcome: result.outcome, sourceOwner }
         : result;

@@ -1,9 +1,11 @@
 import { withNativeTools } from '../../../../../../packages/agent-runtime/src/multiAgent/nativeTools';
-import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
 import {
-  freshGuidedLookup,
-  guidedReadOptions,
-} from '../../../ragConversation/guidedLookupTask';
+  buildTaskRequest,
+  responderResearchAvailability,
+} from '../../../../../../packages/agent-runtime/src/multiAgent/requests';
+import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
+import { bindCurrentConversationTask } from '../../../ragConversation/currentConversationTask';
+import { guidedReadOptions } from '../../../ragConversation/guidedLookupTask';
 import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { conversationExternalEvidence } from '../../../conversationTools/conversationExternalEvidence';
@@ -28,6 +30,7 @@ type Input = Parameters<typeof conversationMutationExecution>[0];
 export type TextOfferInput = (typeof textRequests)[string] &
   Pick<Input, 'standingAuthoredNote' | 'remoteMemory'> & {
     withoutToolCalling?: boolean;
+    syntheticProviderId?: string;
     readers?: Partial<
       Pick<
         ReturnType<typeof textData>,
@@ -48,7 +51,15 @@ export async function prepareTextOffer(request: TextOfferInput) {
     confirmAuthoredMemoryTerminal: noIO,
   };
   const registry = new LocalEvidenceReferenceRegistry();
-  const target = request.remote ? remote() : onDevice;
+  const base = request.remote ? remote() : onDevice;
+  const id = request.syntheticProviderId;
+  const target = id
+    ? {
+        ...base,
+        provider: { ...base.provider, id },
+        selection: { ...base.selection, providerId: id },
+      }
+    : base;
   const provider = target.provider;
   const selected = (
     request.withoutToolCalling
@@ -151,7 +162,7 @@ export async function prepareTextOffer(request: TextOfferInput) {
       },
     );
     const actions = 'actions' in prepared ? (prepared.actions ?? []) : [];
-    const task = freshGuidedLookup({
+    const task = bindCurrentConversationTask({
       workflow: prepared,
       question,
       entryIntent: 'conversation',
@@ -175,6 +186,25 @@ export async function prepareTextOffer(request: TextOfferInput) {
     };
     // Use the production serializer before any tool runs. A provider without
     // native calls receives no native declarations, even with a guided catalog.
+    const state = initialState(options);
+    const built = await buildTaskRequest(
+      options.provider,
+      task,
+      {
+        request: question,
+        context: options.context,
+        evidence: options.initialEvidence,
+        research: responderResearchAvailability(
+          options.execution,
+          options.tools,
+          state,
+          false,
+          options.provider.capabilities.toolCalling,
+        ),
+      },
+      state.budget,
+    );
+    if (built.status !== 'ready') throw new Error('No first request was built');
     const first = withNativeTools(
       {
         options,
@@ -182,10 +212,11 @@ export async function prepareTextOffer(request: TextOfferInput) {
         timedOut: () => false,
         currentEvidence: options.initialEvidence,
       },
-      initialState(options),
-      { messages: [] },
+      state,
+      built.request,
     );
     return {
+      firstRequest: first,
       nativeHealthSchema: first.tools?.find(
         tool => tool.name === conversationToolIds.health,
       )?.inputSchema,
@@ -194,6 +225,7 @@ export async function prepareTextOffer(request: TextOfferInput) {
       actions: actions.map(tool => tool.id),
       offer: mutation.toolOffer,
       photoBound: 'photoInput' in prepared,
+      selected: { providerId: selected.provider.id, modelId: selected.modelId },
     };
   } finally {
     mutation.disposeAnswerMemory();

@@ -76,7 +76,7 @@ describe('visit-question response repair contract', () => {
     expect(validation).toMatchObject({ status: 'invalid' });
   });
 
-  it('offers known question correction guidance while keeping safety, citation and schema failures terminal', () => {
+  it('offers known question, citation and schema correction guidance while keeping safety failures terminal', () => {
     const instruction = responder.correctionInstructionForInvalidResult?.(
       'A visit question must end with a question mark.',
     );
@@ -91,11 +91,11 @@ describe('visit-question response repair contract', () => {
       responder.correctionInstructionForInvalidResult?.(
         'A question cited evidence outside the current result set.',
       ),
-    ).toBeUndefined();
+    ).toContain('Copy each evidenceId exactly');
     expect(
       responder.correctionInstructionForInvalidResult?.(
         'A rationale or priority is invalid.',
       ),
-    ).toBeUndefined();
+    ).toContain('did not match the result schema');
   });
 });

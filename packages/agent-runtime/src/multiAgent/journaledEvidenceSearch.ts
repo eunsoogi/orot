@@ -42,6 +42,7 @@ export async function journaledEvidenceSearch<TResult>(
     if (
       (request.executionLimits !== 'unbounded' &&
         utf8ByteLength(saved.result) > request.maxPayloadBytes) ||
+      batch.readMetadata !== undefined ||
       validateEvidenceBatch(batch, request.allowedScope, context.options.execution.budget) ||
       !(await context.options.revalidateEvidence(referencesFromBatch(batch), context.signal))
     ) {
@@ -63,10 +64,12 @@ export async function journaledEvidenceSearch<TResult>(
   };
   try {
     notify(true);
+    await approval.returned();
     const observed = await observeUntilAbort(
       tool.prepareAuthorizedSearch({ ...request, signal: approval.signal }, runtime),
       approval.signal,
     );
+    await approval.returned();
     approval.finishApproval();
     notify(false);
     if (approval.signal.aborted && !request.signal.aborted) {
@@ -89,6 +92,7 @@ export async function journaledEvidenceSearch<TResult>(
       if (
         (request.executionLimits !== 'unbounded' &&
           utf8ByteLength(raw) > request.maxPayloadBytes) ||
+        result.readMetadata !== undefined ||
         validateEvidenceBatch(result, request.allowedScope, context.options.execution.budget) ||
         !(await journal.complete({ ...identity, claim: claim.claim, result: raw }))
       ) {

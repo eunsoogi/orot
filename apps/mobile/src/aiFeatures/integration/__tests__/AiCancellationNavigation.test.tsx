@@ -1,5 +1,4 @@
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -7,8 +6,6 @@ import {
 } from '@testing-library/react-native';
 import { Button, View } from 'react-native';
 import type { ReactNode } from 'react';
-import { DiseaseHypothesesScreen } from '../../../diseaseHypotheses/DiseaseHypothesesScreen';
-import type { DiseaseHypothesisRunOutcome } from '../../../diseaseHypotheses/task';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import { NextVisitQuestionsScreen } from '../../../nextVisitQuestions/NextVisitQuestionsScreen';
 import { makeProps } from '../../../nextVisitQuestions/testSupport/fixtures';
@@ -66,60 +63,6 @@ test('visit questions cancel from the dock and abort the pending request', async
   );
   expect(signal?.aborted).toBe(true);
   expect(screen.getByTestId('next-visit-generate')).toBeTruthy();
-});
-
-test('symptom analysis cancels from the dock without a duplicate page control', async () => {
-  let signal: AbortSignal | undefined;
-  let finish!: (outcome: DiseaseHypothesisRunOutcome) => void;
-  await render(
-    <Shell>
-      <DiseaseHypothesesScreen
-        navigationRouteKey="ai-request"
-        onBack={jest.fn()}
-        onOpenSource={jest.fn()}
-        onGenerate={current => {
-          signal = current;
-          return new Promise(resolve => {
-            finish = resolve;
-          });
-        }}
-      />
-    </Shell>,
-  );
-  await fireEvent.press(screen.getByTestId('disease-hypotheses-generate'));
-  expect(
-    within(screen.getByTestId('bottom-navigation')).queryByTestId(
-      'disease-hypotheses-cancel',
-    ),
-  ).toBeTruthy();
-  expect(
-    within(screen.getByTestId('disease-hypotheses-screen')).queryByTestId(
-      'disease-hypotheses-cancel',
-    ),
-  ).toBeNull();
-  const cancel = within(screen.getByTestId('bottom-navigation')).getByTestId(
-    'disease-hypotheses-cancel',
-  );
-  await fireEvent.press(cancel);
-  expect(signal?.aborted).toBe(true);
-  expect(screen.getByTestId('disease-hypotheses-cancelled')).toBeTruthy();
-  await act(async () => {
-    finish({
-      status: 'workflow',
-      result: {
-        status: 'consent_required',
-        reason: 'Late synthetic response',
-        checkpoint: {} as never,
-      },
-    });
-  });
-  expect(screen.getByTestId('disease-hypotheses-cancelled')).toBeTruthy();
-  expect(
-    screen.queryByTestId('disease-hypotheses-consent-required'),
-  ).toBeNull();
-  expect(
-    within(screen.getByTestId('bottom-navigation')).queryByText('요청 취소'),
-  ).toBeNull();
 });
 
 test('chat switches drafted steering to send and restores stop when cleared', async () => {

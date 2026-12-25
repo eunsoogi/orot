@@ -40,7 +40,7 @@ jobs:
         env:
           DUPLICATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || ( "$GITHUB_EVENT_NAME" == push && "$DUPLICATION_BASE" =~ ^0+$ ) ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_EVENT_NAME" == schedule || ( "$GITHUB_EVENT_NAME" == push && "$DUPLICATION_BASE" =~ ^0+$ ) ]]; then
             node scripts/ci/check-duplication.mjs --all
           else
             node scripts/ci/check-duplication.mjs --base "$DUPLICATION_BASE"

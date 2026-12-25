@@ -164,14 +164,15 @@ test('cancel and failed confirmation keep the exact detail; a retired owner cann
   );
 });
 
-test.each([false, true])(
-  'a row without a positive catalog owner or exact deletion revision has no action (owner=%s)',
-  async owner => {
+test.each([
+  ['without a positive catalog owner', false, {}],
+  ['without an exact deletion revision', true, { removalVersion: undefined }],
+  ['listed as unavailable', true, { unavailable: true }],
+])(
+  'the detail of a row %s has no action',
+  async (_name, owner, change: Partial<GeneratedReportRow>) => {
     mockGeometry = null;
-    const row = {
-      ...report('daily_report'),
-      removalVersion: owner ? undefined : 'synthetic-unowned',
-    };
+    const row = { ...report('daily_report'), ...change };
     if (owner) bindCatalogRowOwner(row, () => true);
     const prepare = jest.fn();
     jest.mocked(openGeneratedReportReader).mockResolvedValue({

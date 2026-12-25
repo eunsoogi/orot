@@ -1,15 +1,11 @@
-import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import type {
   ApiHttpRequest,
   ApiHttpStreamTransport,
 } from '../../../providers/apiKey/apiKeyProviderTypes';
-import {
-  streamFrame,
-  streamKey,
-} from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
+import { streamFrame } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
-import { localVoiceModel } from '../../../voiceSettings/voiceModels';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
@@ -18,20 +14,7 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
-beforeEach(() => {
-  mockKeychain.items.clear();
-  mockKeychain.items.set('com.orot.mobile.voice-settings.v1', {
-    account: 'voice-settings',
-    password: JSON.stringify({
-      mode: 'local',
-      model: localVoiceModel,
-      apiKey: streamKey,
-      credentialEpoch: 'a'.repeat(64),
-    }),
-  });
-});
-
-afterEach(() => mockKeychain.items.clear());
+connectResponsesAccount();
 
 const scenarios = [
   ['unrelated-gap', 'ready', 2, undefined, true],
@@ -39,9 +22,9 @@ const scenarios = [
   ['unrelated-gap', 'ready', 2, 64_000, false],
   ['truncated', 'ready', 2, 64_000, true],
   ['valid-optional-clarification', 'ready', 2, 64_000, true],
-  ['foreign', 'rejected_output', 2, 64_000, true],
+  ['foreign', 'rejected_output', 3, 64_000, true],
   ['unsafe', 'rejected_output', 2, 64_000, true],
-  ['unsupported-value', 'rejected_output', 3, 64_000, true],
+  ['unsupported-value', 'ready', 2, 64_000, true],
   ['stale', 'refresh_required', 2, 64_000, true],
   ['declined', 'consent_required', 0, 64_000, true],
 ] as const;
@@ -171,7 +154,15 @@ test.each(scenarios)(
       expect(JSON.stringify(finalRequest.input)).toContain('responseSchema');
     }
     expect(confirmConsent).toHaveBeenCalledTimes(2);
-    expect(result.questions).toHaveLength(3);
+    expect(result.questions).toHaveLength(mode === 'unsupported-value' ? 2 : 3);
+    if (mode === 'unsupported-value') {
+      expect(result.questions.map(question => question.questionText)).toEqual(
+        final.value.questions
+          .slice(1)
+          .map((question: { questionText: string }) => question.questionText),
+      );
+      expect(JSON.stringify(result.questions)).not.toContain('343 mmHg');
+    }
     for (const question of result.questions) {
       if (question.kind === 'clarification') {
         expect(mode).toBe('valid-optional-clarification');

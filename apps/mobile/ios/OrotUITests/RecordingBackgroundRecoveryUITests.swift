@@ -161,7 +161,7 @@ extension RecordingBackgroundRecoveryUITests {
         XCTAssertTrue(UITestConditions.exists(cleanup))
         XCTAssertTrue(cleanup.isHittable)
         cleanup.tap()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-report"), equals: "cleaned")
+        FixtureSetupUITestConditions.waitForReviewReport(app, equals: "cleaned")
         app.terminate()
     }
 }
@@ -181,7 +181,7 @@ private extension RecordingFixtureUITestConditions {
             "-OROT_TEST_REVIEW_REFLOW", "YES",
         ]
         app.launch()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
+        FixtureSetupUITestConditions.waitForReview(app)
         setReviewTools(app, open: false)
         let row = app.buttons.matching(identifier: "recording-details-\(fixture):ui-review").firstMatch
         FormUITestConditions.reveal(row, in: app, scrollID: "navigation-route-scroll")

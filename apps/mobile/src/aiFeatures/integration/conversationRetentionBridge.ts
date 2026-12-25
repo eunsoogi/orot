@@ -3,6 +3,7 @@ import { withSavedSourceCount } from '../../ragConversation/evidenceSourceCount'
 import {
   conversationPossibilityRetention,
   possibilityCommit,
+  unsavedPossibilityReply,
 } from './conversationPossibilityRetention';
 import { storeArchivedConversationRichText } from '../../ragConversation/archivedConversationRichTextLayout';
 import { storeArchivedConversationWeightedCards } from '../../ragConversation/archivedConversationWeightedCards';
@@ -10,6 +11,7 @@ import { storePairedDetails } from '../../ragConversation/archivedPairedDetailsL
 import { storeConversationA2UILayout } from '../../ragConversation/conversationA2UIArchive';
 import type { HistoricalDialogueParent } from '../../ragConversation/conversationRetention';
 import { observeConversationFinalization as finalize } from '../../ragConversation/conversationFinalizationDiagnostics';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { RagConversationObserver } from '../../ragConversation/service';
@@ -92,7 +94,6 @@ export function createConversationRetentionBridge(input: {
           admitted.some(ref => stableJson(ref) === stableJson(citation)),
         ),
       );
-      let attemptedWrite = false;
       const prepare = async (signal: AbortSignal) => {
         if (
           !admitted ||
@@ -146,11 +147,12 @@ export function createConversationRetentionBridge(input: {
                 outcome.answer,
               ))
             : undefined;
-        // A shortcut itself is not current user prose. A typed follow-up can
+        // A shortcut itself is not current user prose. The user's own words can
         // carry a validated span only outside a specific report/visit request.
+        const own = isUsersOwnRequest(input.observer);
         const allowAuthoredSpan =
           !input.submittedInput &&
-          input.observer?.inputOrigin === 'composer' &&
+          own &&
           (!input.entryContext ||
             input.entryContext.intent === 'conversation' ||
             (input.entryContext.intent === 'possibilities' &&
@@ -179,10 +181,10 @@ export function createConversationRetentionBridge(input: {
           answer: outcome.answer,
           ...(outcome.proactiveMemory === true &&
           !input.submittedInput &&
-          input.observer?.inputOrigin !== 'shortcut' &&
-          (!input.entryContext ||
-            input.entryContext.intent === 'conversation' ||
-            input.observer?.inputOrigin === 'composer')
+          (own ||
+            (input.observer?.inputOrigin !== 'shortcut' &&
+              (!input.entryContext ||
+                input.entryContext.intent === 'conversation')))
             ? { proactiveMemory: true as const }
             : {}),
           ...(outcome.replyPreferenceSpan && allowAuthoredSpan
@@ -215,9 +217,9 @@ export function createConversationRetentionBridge(input: {
           citations,
         };
       };
+      let candidate: Awaited<ReturnType<typeof prepare>> | undefined;
       try {
-        const candidate = await prepare(input.signal);
-        attemptedWrite = true;
+        candidate = await prepare(input.signal);
         await input.observer.onRetentionCandidate(candidate, input.signal);
         // A resolved callback means its atomic commit won the cancellation race.
         // The saved distinct source count is display-only for the first answer.
@@ -230,7 +232,7 @@ export function createConversationRetentionBridge(input: {
         if (!input.signal.aborted) {
           try {
             input.observer.onRetentionFailure?.(
-              attemptedWrite ||
+              candidate ||
                 !retryable ||
                 error instanceof RetainedSourceInvalidError
                 ? undefined
@@ -241,7 +243,8 @@ export function createConversationRetentionBridge(input: {
           }
         }
       }
-      return { outcome, retained: false };
+      const unsaved = unsavedPossibilityReply(outcome, candidate);
+      return { outcome: unsaved, retained: false };
     },
   };
 }

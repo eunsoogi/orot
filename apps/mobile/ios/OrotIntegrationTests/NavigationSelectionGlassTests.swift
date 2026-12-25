@@ -14,6 +14,7 @@ final class NavigationSelectionGlassTests: OrotFailFastTestCase {
         controller.view.frame = window.bounds
         window.isHidden = false
         defer { window.isHidden = true }
+        try AppSymbolSizingTestAssertions.assertDisabledPageActionsAreMuted(in: controller.view)
 
         let surface = NavigationGlassSurfaceView(frame: CGRect(x: 824, y: 0, width: 56, height: 760))
         surface.isPageDock = true

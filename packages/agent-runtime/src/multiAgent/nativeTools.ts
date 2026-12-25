@@ -1,3 +1,4 @@
+import { bindNativeLocalReadAuthority } from './nativeLocalReadAuthority';
 import { executionLimit } from './executionLimits';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
@@ -5,7 +6,6 @@ import type { JsonObject, LanguageModelRequest, LanguageModelResponse } from '@o
 import { AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { toLangChainMessages } from '../langchain/messages';
 import { isSourceAllowed } from './evidence';
-import { conversationToolDefinitionsForProvider } from './guidedSchema';
 import { canonicalJson, utf8ByteLength } from './protocol';
 import { canceled, completeState, reportTaskStreamEvent, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
@@ -19,78 +19,15 @@ import {
   rejectNativeToolSelection,
 } from './nativeToolAdmissionDiagnostic';
 import { correctNativeRead } from './nativeReadCorrection';
-import { hasToolCallIdentity, toolPromptMessages } from './nativeToolMessages';
-import { scopedToolOffers } from './scopedToolOffers';
+import { parsedToolInput, selectNativeCall } from './nativeReadSelection';
+import { hasToolCallIdentity } from './nativeToolMessages';
+import { withNativeTools } from './scopedToolOffers';
+export { withNativeTools } from './scopedToolOffers';
 export {
   appendNativeToolResultMessage,
   nativeToolMessagesForRequest,
   type NativeToolMessages,
 } from './nativeToolMessages';
-/** Tool definitions describe capabilities only. No record is read until a model requests it. */
-export function withNativeTools<TResult>(
-  context: RuntimeContext<TResult>,
-  state: WorkflowState,
-  request: LanguageModelRequest,
-  requireEvidence = false,
-): LanguageModelRequest {
-  if (
-    !context.options.provider.capabilities.toolCalling ||
-    (context.options.tools.length === 0 && !context.options.actions?.length)
-  )
-    return request;
-  const requiredKind = missingNativeEvidenceKind(context);
-  const { provider } = context.options;
-  const { reads, mutations } = scopedToolOffers(context, state, request, requiredKind);
-  const offeredTools = [
-    ...reads.filter((tool) => canReserveToolModelCall(tool, state)),
-    ...mutations,
-  ];
-  const available =
-    offeredTools.length > 0 &&
-    state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&
-    state.modelCalls < executionLimit(state.budget, 'maxModelCalls') &&
-    evidenceSearchCapacity(state.budget, state.evidenceReferences.length) > 0;
-  // Rebuild from this invocation's scope. No previous turn can supply declarations.
-  const tools = available
-    ? offeredTools
-    : request.conversationPrefix && provider.capabilities.toolChoiceNone
-      ? [...reads, ...mutations]
-      : [];
-  return {
-    ...request,
-    messages: toolPromptMessages(
-      request,
-      context.nativeToolMessages,
-      available,
-      requiredKind,
-      new Set([...reads, ...mutations].map((tool) => tool.id)),
-    ),
-    ...(tools.length
-      ? {
-          // A factual reply without evidence retries with a mandatory tool; non-factual does not.
-          ...(!available
-            ? { toolChoice: 'none' as const }
-            : requiredKind ||
-                requireEvidence ||
-                (!context.options.task.isEvidenceIndependentResult &&
-                  state.toolCalls === 0 &&
-                  state.evidenceReferences.length === 0)
-              ? { toolChoice: 'required' as const }
-              : {}),
-          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities).map(
-            (definition) => {
-              const descriptions = context.options.task.nativeToolDescriptions;
-              const description =
-                descriptions && Object.hasOwn(descriptions, definition.name)
-                  ? descriptions[definition.name]
-                  : undefined;
-              return description ? { ...definition, description } : definition;
-            },
-          ),
-        }
-      : {}),
-  };
-}
 /** Validates provider calls before entering the existing consent, scope and freshness guarded search node. */
 export async function consumeNativeToolCall<TResult>(
   context: RuntimeContext<TResult>,
@@ -99,25 +36,31 @@ export async function consumeNativeToolCall<TResult>(
   suppressOpening = false,
   originalRequest?: LanguageModelRequest,
   matchesScope?: (input: JsonObject) => boolean,
+  /** The adapter already refused these arguments against the offered schema. */
+  schemaRejected = false,
 ): Promise<Partial<WorkflowState> | undefined> {
   if (!response.toolCalls.length) return undefined;
-  const call = response.toolCalls[0];
-  const action = call && context.options.actions?.find((value) => value.id === call.name);
-  const tool =
-    call &&
-    (availableEvidenceTools(context.options, state).find((value) => value.id === call.name) ??
-      action);
-  const requiredKind = missingNativeEvidenceKind(context);
-  let input;
-  try {
-    input = tool?.parseInput(call?.arguments);
-  } catch {
-    input = undefined;
+  if (context.finalizeAfterUnchangedRead) {
+    stop(
+      context,
+      'The model requested another read after checked evidence stopped advancing.',
+      'invalid_output',
+    );
+    return completeState();
   }
+  const requiredKind = missingNativeEvidenceKind(context);
+  const reads = availableEvidenceTools(context.options, state);
+  // A correction answers for exactly one rejected read, so it never chooses among calls.
+  const { call, ambiguous } = matchesScope
+    ? { call: response.toolCalls[0], ambiguous: response.toolCalls.length !== 1 }
+    : selectNativeCall(response, reads, requiredKind);
+  const action = call && context.options.actions?.find((value) => value.id === call.name);
+  const tool = call && (reads.find((value) => value.id === call.name) ?? action);
+  const input = schemaRejected ? undefined : parsedToolInput(tool, call?.arguments);
   if (
     !context.options.provider.capabilities.toolCalling ||
     response.finishReason !== 'tool_calls' ||
-    response.toolCalls.length !== 1 ||
+    ambiguous ||
     !call?.id ||
     !tool ||
     (requiredKind !== undefined && (!('sourceKind' in tool) || tool.sourceKind !== requiredKind)) ||
@@ -133,7 +76,7 @@ export async function consumeNativeToolCall<TResult>(
       tool.nativeArgumentCorrection &&
       context.options.provider.capabilities.toolCalling &&
       response.finishReason === 'tool_calls' &&
-      response.toolCalls.length === 1 &&
+      !ambiguous &&
       (requiredKind === undefined || requiredKind === tool.sourceKind) &&
       isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind)
     ) {
@@ -141,6 +84,7 @@ export async function consumeNativeToolCall<TResult>(
         context,
         state,
         response,
+        call,
         tool,
         // Re-evaluate the offer without copying private task messages or the
         // previous handoff into a correction. Auxiliary calls cannot retry.
@@ -152,7 +96,10 @@ export async function consumeNativeToolCall<TResult>(
       );
       if (correction) return correction;
     }
-    return rejectNativeToolSelection(context, response, tool, requiredKind, Boolean(input));
+    return rejectNativeToolSelection(context, response, tool, requiredKind, {
+      ambiguous,
+      parsed: Boolean(input),
+    });
   }
   if (
     state.toolCalls >= executionLimit(state.budget, 'maxToolCalls') ||
@@ -165,18 +112,25 @@ export async function consumeNativeToolCall<TResult>(
     return completeState();
   }
   if (matchesScope && !matchesScope(input)) {
-    return rejectNativeToolSelection(context, response, tool, requiredKind, false);
+    return rejectNativeToolSelection(context, response, tool, requiredKind, {
+      ambiguous,
+      parsed: false,
+    });
   }
   let modelCalls = state.modelCalls;
   context.nativeToolMessages ??= [];
-  if (context.nativeToolMessages.some((message) => hasToolCallIdentity(message, call.id))) {
+  if (
+    context.retiredNativeToolCallIds?.has(call.id) ||
+    context.nativeToolMessages.some((message) => hasToolCallIdentity(message, call.id))
+  ) {
     return rejectNativeToolHandoff(context, 'identity_reused');
   }
   let assistantMessage: BaseMessage | undefined;
   try {
     // Only validated tool arguments, without provider prose, enter the durable context.
     const verified = context.options.journalVerifiedModelDecisions;
-    const content = verified ? '' : response.text;
+    const content =
+      verified || context.options.prepareOwnedNativeReadContinuation ? '' : response.text;
     const toolCalls = [verified ? { ...call, arguments: input } : call];
     [assistantMessage] = toLangChainMessages([{ role: 'assistant', content, toolCalls }]);
   } catch {
@@ -184,6 +138,12 @@ export async function consumeNativeToolCall<TResult>(
   }
   if (!assistantMessage || !AIMessage.isInstance(assistantMessage)) {
     return rejectNativeToolHandoff(context, 'message_invalid');
+  }
+  const localRead = 'sourceKind' in tool && tool.execution === 'local_read_only';
+  if (localRead && !bindNativeLocalReadAuthority(context, response, call.id)) {
+    if (context.signal.aborted) canceled(context);
+    else stop(context, 'The selected local read is no longer authorized.', 'consent_required');
+    return completeState();
   }
   // A local terminal selection never previews untrusted provider prose.
   const freshOpening = !suppressOpening && state.toolCalls === 0;
@@ -226,6 +186,15 @@ export async function consumeNativeToolCall<TResult>(
       canceled(context);
       return { ...completeState(), modelCalls };
     }
+  }
+  if (
+    localRead &&
+    context.nativeLocalReadAuthority?.callId === call.id &&
+    !context.nativeLocalReadAuthority.current()
+  ) {
+    if (context.signal.aborted) canceled(context);
+    else stop(context, 'The selected local read is no longer authorized.', 'consent_required');
+    return completeState();
   }
   context.nativeToolMessages.push(assistantMessage);
   context.pendingNativeToolCallId = call.id;

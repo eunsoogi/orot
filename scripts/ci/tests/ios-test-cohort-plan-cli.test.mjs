@@ -49,6 +49,7 @@ test('the plan CLI emits only selected profile cohorts and their explicit exclus
     'navigation-features',
     'navigation-routes',
     'navigation-accessibility',
+    'navigation-responsiveness',
     'navigation-imports',
     'recordings-controls',
     'recordings-review',
@@ -56,7 +57,6 @@ test('the plan CLI emits only selected profile cohorts and their explicit exclus
     'questions-review',
     'questions-conversation',
     'questions-accessibility',
-    'questions-summary',
     'questions-literature',
     'calendar-consent',
     'calendar-appointments',
@@ -90,6 +90,7 @@ test('a full plan schedules every registered hosted case and OAuth when selected
     'navigation-features',
     'navigation-routes',
     'navigation-accessibility',
+    'navigation-responsiveness',
     'navigation-imports',
     'recordings-controls',
     'recordings-review',
@@ -97,7 +98,6 @@ test('a full plan schedules every registered hosted case and OAuth when selected
     'questions-review',
     'questions-conversation',
     'questions-accessibility',
-    'questions-summary',
     'questions-literature',
     'calendar-consent',
     'calendar-appointments',
@@ -112,8 +112,8 @@ test('a full plan schedules every registered hosted case and OAuth when selected
 
   assert.equal(plan.selectedCohorts.length, 28);
   assert.equal(plan.notSelectedCohorts.length, 0);
-  assert.equal(plan.uniqueTestCases, 328);
-  assert.equal(plan.scheduledTestObservations, 328);
+  assert.equal(plan.uniqueTestCases, 334);
+  assert.equal(plan.scheduledTestObservations, 334);
   assert.equal(plan.oauthRequired, true);
   assert.equal(JSON.parse(outputs.not_selected_cohorts).length, 0);
   assert.equal(JSON.parse(outputs.debug_cohorts).length, 5);

@@ -1,3 +1,5 @@
+import { bindOverviewComparisonOwner } from '../routes/overview/overviewComparisonSource';
+import { createSecureOverviewComparisonSourceRead } from './secureOverviewComparisonSourceRead';
 import { readOverviewStepsClockFacet } from '../routes/overview/readOverviewStepsClockFacet';
 import { createSecureOverviewChartReads } from './secureOverviewChartReads';
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
@@ -17,11 +19,6 @@ import { AppState, Platform } from 'react-native';
 import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
-import { readOverviewPreferenceProof } from '../routes/overview/selectedOverviewSnapshot';
-import {
-  selectedWorkoutChoiceProof,
-  type WorkoutChoiceReceipt,
-} from '../routes/overview/earlyWorkoutChoice';
 import { awaitInitialProtectedForeground } from './nativeProtectedData';
 import type { OverviewReadOutcome } from '../routes/overview/independentOverviewSnapshot';
 import {
@@ -99,7 +96,12 @@ export function createSecureOverviewReader(
       ownerIsCurrent,
       open: () =>
         openProtectedOverviewReader(name, encryptionKey, protectedChart),
-      project,
+      project: async tx => {
+        // The stored finding survives ordinary tab/phase changes; only its
+        // canonical database owner can grant a later source read.
+        bindOverviewComparisonOwner(tx, () => currentWriter() === owner);
+        return project(tx);
+      },
       signal,
       publish,
       protectedChart,
@@ -116,14 +118,6 @@ export function createSecureOverviewReader(
     readBloodPressureDisplay,
     readSleepEpisode,
   } = createSecureOverviewChartReads(run);
-  const readWorkoutChoice = (
-    signal: AbortSignal,
-    publish: (receipt: WorkoutChoiceReceipt) => void,
-  ) =>
-    run(readOverviewPreferenceProof, signal, preference => {
-      const receipt = selectedWorkoutChoiceProof(preference);
-      if (receipt) publish(receipt);
-    });
   const readSteps = (
     now: Date,
     signal: AbortSignal,
@@ -219,6 +213,7 @@ export function createSecureOverviewReader(
       publish,
     );
   return Object.assign(chart('ordinary'), {
+    readComparisonSource: createSecureOverviewComparisonSourceRead(run),
     readInitial: chart('initial'),
     readCommitted: chart('committed'),
     readHeartRate,
@@ -230,7 +225,6 @@ export function createSecureOverviewReader(
     readBloodPressureDisplay,
     readWorkoutDuration,
     readBodyMass,
-    readWorkoutChoice,
     readSteps,
     readDisplaySteps,
     readStepChange,

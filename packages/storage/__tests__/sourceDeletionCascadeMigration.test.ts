@@ -82,10 +82,10 @@ test('version 20 refreshes physical source cascades without changing retained ev
       };
     };
     const before = await state(database);
-    expect(CURRENT_SCHEMA_VERSION).toBe(22);
+    expect(CURRENT_SCHEMA_VERSION).toBe(23);
     await runMigrations(database);
     expect(await state(database)).toEqual(before);
-    expect((await database.execute('PRAGMA user_version')).rows).toEqual([{ user_version: 22 }]);
+    expect((await database.execute('PRAGMA user_version')).rows).toEqual([{ user_version: 23 }]);
     const noWrite = {
       ...database,
       transaction: async () => {
@@ -105,7 +105,7 @@ test('version 20 refreshes physical source cascades without changing retained ev
         await tx.execute('DELETE FROM source_records WHERE id = ?', [source]);
         const inside = await state(tx);
         expect(inside.health).toEqual(['unrelated-health']);
-        expect(inside.official).toEqual(['official-other-question']);
+        expect(inside.official).toEqual(['official-other-question', 'official-target-question']);
         expect(inside.transcripts).toEqual([unrelated.id]);
         expect(inside.fences).toEqual(
           expect.arrayContaining([
@@ -126,7 +126,7 @@ test('version 20 refreshes physical source cascades without changing retained ev
     expect(await repo.sourceRecords.delete(source)).toBe(true);
     expect(await state(database)).toMatchObject({
       health: ['unrelated-health'],
-      official: ['official-other-question'],
+      official: ['official-other-question', 'official-target-question'],
       sources: [other],
       transcripts: [unrelated.id],
     });

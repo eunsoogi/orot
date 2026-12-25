@@ -1,3 +1,4 @@
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createRecordRepository } from '@orot/storage';
@@ -27,6 +28,8 @@ export async function withRecordings(
     : createHealthEvidenceTestDatabase();
   try {
     await prepareBorrowedDatabase(database);
+    // The app has its deletion marks before any read.
+    await database.transaction(installAgentMemorySchema);
     const writer = createRecordRepository(database);
     const f = createLocalQueryProbeFixtures();
     for (const id of [chosen, other])

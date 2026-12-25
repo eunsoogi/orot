@@ -1,4 +1,7 @@
-import { captureConversationTemplateOwner } from './conversationTemplateOwner';
+import {
+  captureConversationMemoryOwner,
+  captureConversationTemplateOwner,
+} from './conversationTemplateOwner';
 import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type {
@@ -9,7 +12,8 @@ import type {
 
 export interface WarmConversationSelectionProof {
   current(): boolean;
-  recheckOwner(signal: AbortSignal): Promise<boolean>;
+  /** `afterWrite` also accepts the stopped request of a save that is confirmed. */
+  recheckOwner(signal: AbortSignal, afterWrite?: boolean): Promise<boolean>;
 }
 export type WarmConversationPreparation = WarmConversationSelectionProof & {
   readonly kind: 'warm-local';
@@ -27,51 +31,6 @@ export function createConversationWarmAdmission(
   reportSelection = strict,
 ) {
   return {
-    async prepareLocalReportModel(id: number, signal: AbortSignal) {
-      const started = epoch();
-      const lease = options.retention?.activeLease(id);
-      const native = options.execution;
-      if (
-        !lease ||
-        !options.prepareLocalReportModel ||
-        !native?.bridgeAvailable
-      )
-        return;
-      const current = () => {
-        const snapshot = store.getSnapshot();
-        const active = snapshot.sessions.find(session => session.id === id);
-        const latest = options.retention?.activeLease(id);
-        return (
-          !signal.aborted &&
-          native.currentPhase?.() === 'active' &&
-          snapshot.activeId === id &&
-          !!active &&
-          !active.quarantined &&
-          !active.leaseRefreshRequired &&
-          !active.modelSelectionPending &&
-          !active.modelSelectionFailed &&
-          !active.restoring &&
-          !active.restoreFailed &&
-          latest?.id === lease.id &&
-          latest.version === lease.version
-        );
-      };
-      if (started < 0 || !current() || !(await native.protectedDataAvailable()))
-        return;
-      const ownership = await options.prepareLocalReportModel(lease, signal);
-      if (
-        !ownership ||
-        epoch() !== started ||
-        !current() ||
-        !ownership.current() ||
-        !(await native.protectedDataAvailable()) ||
-        epoch() !== started ||
-        !current() ||
-        !ownership.current()
-      )
-        return;
-      return { ...ownership, current: () => current() && ownership.current() };
-    },
     async prepare(
       id: number,
       signal?: AbortSignal,
@@ -115,8 +74,13 @@ export function createConversationWarmAdmission(
         !hasOwner()
       )
         return select(id, signal);
+      const unchanged = options.captureWarmExecution?.(lease);
+      // The model or account changed, or is being checked again. Only the full
+      // check can tell, and it moves on to the conversation of a new model.
+      const superseded = () => activeOwner() && unchanged?.() === false;
       try {
         const proof = await options.prepareWarmSend(lease, signal);
+        if (superseded()) return select(id, signal);
         if (!hasOwner()) return false;
         if (!proof) return select(id, signal);
         if (!proof.current()) return false;
@@ -127,6 +91,7 @@ export function createConversationWarmAdmission(
           recheckOwner: proof.recheckOwner,
         };
       } catch (error) {
+        if (superseded()) return select(id, signal);
         if (hasOwner()) update(id, { modelSelectionFailed: true });
         throw error;
       }
@@ -160,20 +125,23 @@ export function createConversationWarmAdmission(
               status: 'failure',
               kind: signal?.aborted ? 'cancelled' : 'provider_unavailable',
             };
+          const templateProposalOwner =
+            model &&
+            captureConversationTemplateOwner(
+              store,
+              options,
+              epoch,
+              model,
+              signal,
+              observer,
+            );
+          if (model && options.captureTemplateSelection)
+            observer?.onOrdinaryMemoryModel?.(
+              captureConversationMemoryOwner(store, options, model, observer),
+            );
           return sender(question, history, signal, {
             ...observer,
-            ...(model
-              ? {
-                  templateProposalOwner: captureConversationTemplateOwner(
-                    store,
-                    options,
-                    epoch,
-                    model,
-                    signal,
-                    observer,
-                  ),
-                }
-              : {}),
+            ...(model ? { templateProposalOwner } : {}),
             expectedConversationModel:
               model && warm
                 ? { ...model, isCurrent: current, isDurablyCurrent: recheck }

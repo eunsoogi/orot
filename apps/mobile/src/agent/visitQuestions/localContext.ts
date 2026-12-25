@@ -10,6 +10,10 @@ import {
 } from '../../memory/localAgentMemory';
 import type { LocalE5EmbeddingProvider } from '../../rag/localE5EmbeddingProvider';
 import { localMemoryProvider } from '../../memory/localMemoryProvider';
+import { providerVisibleAgentMemory } from '../../memory/providerVisibleMemory';
+import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
+import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
+import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 import { openLocalE5RagService } from '../../rag/localE5RagService';
 import { openLocalRecordQueryService } from '../localRecordQuery';
 import { prepareVisitQuestionContext } from './evidenceService';
@@ -83,6 +87,15 @@ export async function prepareUpcomingVisitQuestionContext(input: {
     queryService,
     store: memoryStore,
     repository,
+    ...(memory
+      ? {
+          memory: {
+            getById: providerVisibleAgentMemory(memory).getById,
+            listRecords: new SqlCipherAgentMemoryStorage(localDatabase)
+              .listRecords,
+          },
+        }
+      : {}),
     rag,
     readHealthContext: localData.readHealthContext,
     resolveHealthContextWindow: localData.resolveHealthContextWindow,
@@ -97,13 +110,15 @@ export async function prepareUpcomingVisitQuestionContext(input: {
   if (prepared.status !== 'ready') return prepared;
   return {
     ...prepared,
-    saveReviewedQuestions(
+    async saveReviewedQuestions(
       questions: readonly VisitQuestionCandidate[],
       expectedSavedQuestions: readonly SavedQuestionRevision[],
       generationCaveats?: readonly VisitQuestionCaveat[],
       generationQuestionIds?: readonly string[],
       generationNotices?: readonly string[],
     ) {
+      // The memory step reads the catalog of saved answers in the save itself.
+      await ensureConversationArtifactSchema(localDatabase);
       return saveReviewedVisitQuestions({
         appointmentId: prepared.appointment.id,
         expectedAppointmentRevision: prepared.appointmentRevision,
@@ -115,6 +130,8 @@ export async function prepareUpcomingVisitQuestionContext(input: {
         evidence: prepared.evidence,
         repository,
         memory,
+        onMemoryRetired: () =>
+          notifyCommittedAgentMemoryVisibility(localDatabase),
         now: new Date().toISOString(),
         revalidateEvidence: prepared.revalidateEvidence,
       });

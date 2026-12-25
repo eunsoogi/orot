@@ -1,12 +1,9 @@
 import {
   capturePossibilityPhotoSources,
-  attachPossibilityPhotoSources,
   type PossibilityPhotoSources,
 } from '../../diseaseHypotheses/possibilityPhotoSources';
 import { countMealsInPeriod } from '@orot/storage';
 import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthorization';
-import type { DiseaseHypothesisRunOutcome } from '../../diseaseHypotheses/task';
-import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
 import { conversationPhotoModelText } from '../../healthEvidence/conversationEvidenceText';
 import type {
   PhotoObservation,
@@ -18,14 +15,7 @@ import {
   DISEASE_POSSIBILITY_PHOTO_REVIEW_DAYS,
   photoReviewPeriod,
 } from '../../healthEvidence/conversationReviewLimits';
-
-export const DISEASE_REQUEST =
-  '현재 앱 기록에서 검토할 수 있는 질환 가능성을 찾아 주세요. 확진하지 말고, 지지·반대 근거와 불확실성 및 더 필요한 자료를 모두 밝혀 주세요.';
-
-/** Saved missingData holds at most six lines. */
-const MISSING_DATA_LIMIT = 6;
-
-type Runner = typeof runDiseaseHypothesisAnalysis;
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 /** Count meals in the reviewed period only. Their text is never read. */
 async function mealsInPeriod(period: {
@@ -44,14 +34,6 @@ async function mealsInPeriod(period: {
   }
 }
 
-/** App-written lines always stay. When the saved list is full they take the
- * place of the last model-written lines, never the other way round. */
-function keepAppLines(model: readonly string[], notices: readonly string[]) {
-  const app = [...new Set(notices)].slice(0, MISSING_DATA_LIMIT);
-  const kept = [...new Set(model)].filter(line => !app.includes(line));
-  return [...kept.slice(0, MISSING_DATA_LIMIT - app.length), ...app];
-}
-
 /** Keep the sent attachment labels in order, with a count for each label. */
 export function usedPhotoLines(presentation: PhotoPresentation) {
   const counts = new Map<string, number>();
@@ -60,38 +42,6 @@ export function usedPhotoLines(presentation: PhotoPresentation) {
   return [...counts].map(([label, count]) =>
     t('evidenceSource.usedConversationPhoto', { label, count }),
   );
-}
-
-/** Keep app-written notices and labels within the saved result limit. */
-export function withDiseaseNotices(
-  outcome: DiseaseHypothesisRunOutcome,
-  notices: readonly string[],
-  usedPhotos: readonly string[] = [],
-): DiseaseHypothesisRunOutcome {
-  if (
-    (!notices.length && !usedPhotos.length) ||
-    outcome.status !== 'workflow' ||
-    outcome.result.status !== 'result'
-  )
-    return outcome;
-  return {
-    ...outcome,
-    result: {
-      ...outcome.result,
-      value: {
-        ...outcome.result.value,
-        ...(usedPhotos.length ? { conversationPhotos: usedPhotos } : {}),
-        hypotheses: outcome.result.value.hypotheses.map((item, index) =>
-          index === 0 && notices.length
-            ? {
-                ...item,
-                missingData: keepAppLines(item.missingData, notices),
-              }
-            : item,
-        ),
-      },
-    },
-  };
 }
 
 /**
@@ -140,7 +90,7 @@ export async function runWithDiseaseConversationPhotos<T>(input: {
     target: { kind: 'possibilities', mode: 'new' },
     period: {
       ...period,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timeZone: deviceTimeZone(),
     },
     budget: DISEASE_POSSIBILITY_PHOTO_BUDGET,
     selected,
@@ -198,52 +148,4 @@ function photoLines(
         ]
       : [];
   });
-}
-
-/** The disease possibility screen route of the shared photo step above. */
-export function diseaseRunnerWithConversation(
-  runner: Runner,
-  selected: PhotoSelection,
-  signal: AbortSignal,
-  now?: () => string,
-): Runner {
-  return (workflow, ...rest) =>
-    runWithDiseaseConversationPhotos<DiseaseHypothesisRunOutcome>({
-      selected,
-      signal,
-      ...(now ? { now } : {}),
-      run: async (photos, notices, usedPhotos) =>
-        withDiseaseNotices(
-          await runner(
-            photos.length
-              ? {
-                  ...workflow,
-                  context: {
-                    ...(typeof workflow.context === 'object' &&
-                    workflow.context !== null &&
-                    !Array.isArray(workflow.context)
-                      ? workflow.context
-                      : {}),
-                    conversationPhotoContext: photos,
-                  },
-                }
-              : workflow,
-            ...rest,
-          ),
-          notices,
-          usedPhotos,
-        ),
-      withOwnedPhotoSources: attachPossibilityPhotoSources,
-      stale: value =>
-        value.status !== 'workflow'
-          ? value
-          : {
-              status: 'workflow',
-              result: {
-                status: 'stale_evidence',
-                reason: 'A used Conversation photo changed during the run.',
-                checkpoint: value.result.checkpoint,
-              },
-            },
-    });
 }

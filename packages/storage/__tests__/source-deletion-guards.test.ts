@@ -38,7 +38,7 @@ function transcript(recordingSourceId: string): TranscriptEvidenceSegment {
 }
 
 describe('source deletion references and stale writes', () => {
-  it('collects every persisted identity that source deletion cascades', async () => {
+  it('collects every persisted identity that source deletion fences', async () => {
     const database = createDatabase();
     const repository = await openEncryptedStorage(options(database));
     const source = await repository.sourceRecords.create(audioSourceRecord('recording-source'));
@@ -147,7 +147,9 @@ describe('source deletion references and stale writes', () => {
       }),
     ).rejects.toThrow('Deleted evidence cannot be reinserted.');
     await expect(
-      reopenedRepository.transaction((writer) => writer.put('visit_question', staleQuestion)),
+      reopenedRepository.transaction((writer) =>
+        writer.put('visit_question', { ...staleQuestion, id: 'replayed-question' }),
+      ),
     ).rejects.toThrow('Deleted evidence cannot be reinserted.');
     await expect(
       reopenedRepository.put('encounter', {
@@ -156,7 +158,8 @@ describe('source deletion references and stale writes', () => {
       }),
     ).rejects.toThrow('Deleted evidence cannot be reinserted.');
     expect(await reopenedRepository.get('encounter', staleEncounter.id)).toBeNull();
-    expect(await reopenedRepository.get('visit_question', staleQuestion.id)).toBeNull();
+    // The list outlives its source, but the source cannot return through it.
+    expect(await reopenedRepository.get('visit_question', staleQuestion.id)).toEqual(staleQuestion);
     await reopenedDatabase.closeAsync?.();
     rmSync(directory, { recursive: true, force: true });
   });

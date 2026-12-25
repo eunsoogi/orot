@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
+import { useTopActionContentTop } from '../layout/useTopActionContentTop';
 
 type Insets = {
   readonly left: number;
@@ -49,13 +50,25 @@ export function dietEditorIndicatorTrack({
   };
 }
 
-/** Extend only the actual scroll viewport beyond the side rail, not the form. */
+/** Extend only the actual scroll viewport beyond the side rail, not the form.
+ * The form starts below the top buttons of the sheet and scrolls under them. */
 export function DietEditorEdgeScrollView(props: ScrollViewProps) {
   const insets = useContext(DietEditorScrollInsetsContext);
+  const contentTop = useTopActionContentTop();
+  const placed =
+    contentTop === undefined
+      ? props
+      : {
+          ...props,
+          contentContainerStyle: [
+            props.contentContainerStyle,
+            { paddingTop: contentTop },
+          ],
+        };
   return insets ? (
-    <EdgeScrollView {...props} insets={insets} />
+    <EdgeScrollView {...placed} insets={insets} />
   ) : (
-    <ScrollView {...props} />
+    <ScrollView {...placed} />
   );
 }
 

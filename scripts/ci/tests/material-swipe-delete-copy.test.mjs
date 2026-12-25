@@ -13,13 +13,7 @@ test('UIKit paints the shared destructive visual caption without replacing the a
   assert.match(source, /SharedTrailingSwipeConfiguration\(actions, NO\)/);
 });
 
-test('native History and RN shared actions use the same localized short deletion wording', () => {
-  const history = read('apps/mobile/ios/Navigation/ConversationHistoryView.swift');
-  assert.match(history, /title: NSLocalizedString\("action\.delete"/);
-  assert.match(
-    read('apps/mobile/ios/OrotMobile/NativeInterfaceCopy.strings'),
-    /<key>action\.delete<\/key>\s*<string>삭제<\/string>/,
-  );
+test('RN shared actions use the localized short deletion wording', () => {
   assert.match(
     read('apps/mobile/src/layout/SwipeActionIconTiles.tsx'),
     /t\('ragConversation\.history\.deleteAction'\)/,

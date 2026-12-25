@@ -69,10 +69,10 @@ export const modelReply = (value: unknown) =>
     finishReason: 'complete',
   });
 
-export const modelToolCall = (name: string, query: string) =>
+export const modelToolCall = (name: string, query: string, id = 'call-1') =>
   providerSuccess<LanguageModelResponse>({
     text: '',
-    toolCalls: [{ id: 'call-1', name, arguments: { query } }],
+    toolCalls: [{ id, name, arguments: { query } }],
     finishReason: 'tool_calls',
   });
 

@@ -27,22 +27,27 @@ export function useDietHomeTabAuthority(
     selected.current = { ...previous, active, revision: previous.revision + 1 };
   }
   const captured = selected.current;
+  const sameOwner = () =>
+    captured.active &&
+    selected.current.revision === captured.revision &&
+    selected.current.repository === captured.repository;
+  const sameDay = () =>
+    selected.current.state.date === captured.state.date &&
+    selected.current.state.revision === captured.state.revision;
   const canComplete = () =>
+    !rootActionCurrent || (sameOwner() && rootActionCurrent());
+  const canAct = () => canComplete() && (!rootActionCurrent || sameDay());
+  /** Whether this render's stay on the tab, date and repository still lasts. An
+   * inactive or locked app does not end it, so this alone admits no action. */
+  const ownsVisit = () =>
     !rootActionCurrent ||
-    (captured.active &&
-      selected.current.revision === captured.revision &&
-      selected.current.repository === captured.repository &&
-      rootActionCurrent());
-  const canAct = () =>
-    canComplete() &&
-    (!rootActionCurrent ||
-      (selected.current.state.date === captured.state.date &&
-        selected.current.state.revision === captured.state.revision));
+    (sameOwner() && selected.current.state.date === captured.state.date);
   return {
     input: captured,
     retained: rootActionCurrent !== null,
     canAct,
     canComplete,
+    ownsVisit,
     guard:
       <A extends unknown[], R>(action: (...args: A) => R) =>
       (...args: A) =>

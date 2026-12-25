@@ -1,20 +1,19 @@
 import type { JsonObject, JsonValue, LanguageModelRequest } from '@orot/model-runtime';
 import type { BaseStore } from '@langchain/langgraph/web';
+import type { EvidenceLocalDays, EvidenceTimeRange } from './evidencePeriod';
+
+export type { EvidenceLocalDays, EvidenceTimeRange } from './evidencePeriod';
 
 export type EvidenceSourceKind =
   'personal_record' | 'reviewed_memory' | 'generated_artifact' | 'external_medical';
 export type EvidenceNeed = 'missing_coverage' | 'verify_conflict' | 'confirm_value' | 'other';
 
-// Half-open bounds match LocalRecordQueryService so adapters pass time filters without widening.
-export interface EvidenceTimeRange {
-  readonly fromInclusive: string;
-  readonly toExclusive: string;
-}
-
 export interface AllowedEvidenceScope {
   readonly sourceKinds: readonly EvidenceSourceKind[];
   readonly sourceIds?: readonly string[];
   readonly timeRange?: EvidenceTimeRange;
+  /** Lets a record with a date and no time stand in `timeRange` by its date. */
+  readonly localDays?: EvidenceLocalDays;
 }
 
 export interface EvidenceReference {
@@ -25,6 +24,8 @@ export interface EvidenceReference {
   readonly evidenceRevision: string;
   readonly locator: JsonValue;
   readonly effectiveTime: string | null;
+  /** `YYYY-MM-DD` of a record whose time is unknown. Its time stays null. */
+  readonly effectiveDate?: string;
   readonly unit?: string;
   readonly reviewState: 'reviewed' | 'unreviewed' | 'unknown';
 }
@@ -55,9 +56,18 @@ export interface EvidenceCoverage {
    * so the failure is not hidden.
    */
   readonly unavailable?: true;
+  /**
+   * The reader compared this result with its earlier reads in the same run and found
+   * nothing new, although the item is a new receipt. Examples are the same statistics
+   * for another period and a web search that returned only known links. App-owned
+   * reports use it to decide whether another read moves the report forward.
+   */
+  readonly noNewFindings?: true;
 }
 
 export interface EvidenceBatch {
+  /** Checked local selection metadata, never a citation or persisted evidence. */
+  readonly readMetadata?: JsonObject;
   readonly items: readonly EvidenceItem[];
   readonly coverage: readonly EvidenceCoverage[];
   readonly conflicts: readonly string[];
@@ -158,9 +168,7 @@ export interface PhotoModelInput {
   readonly consent: ExecutionConsentPort;
 }
 
-/** The selected recording tool may ask again without exposing whether a record exists. */
-export type EvidenceSearchOutcome =
-  EvidenceBatch | { readonly status: 'consent_required' | 'recording_selector_required' };
+export type EvidenceSearchOutcome = EvidenceBatch | { readonly status: 'consent_required' };
 
 export interface ExternalMedicalQueryConsentRequest {
   readonly operationRunId: string;
@@ -212,6 +220,8 @@ export interface EvidenceSearchTool {
   readonly id: string;
   readonly sourceKind: EvidenceSourceKind;
   readonly execution: 'local_read_only' | 'external_read_only';
+  /** Invocation-local availability of a concrete, owned read; never a model quota. */
+  isAvailable?(): boolean;
   /** Host-only classification for a saved permission check that cannot ask a person. */
   readonly approvalWait?: 'checkpoint-only';
   /** Trusted external adapters may perform exactly one delegated provider request.
@@ -224,8 +234,11 @@ export interface EvidenceSearchTool {
   /** Optional native generation shape. The domain schema still validates canonical inputs at dispatch. */
   readonly nativeToolInputSchema?: JsonObject;
   /** Opt in a read-only schema to one model correction. The gate compares only
-   * validated domain input with the rejected scope, without exposing it to a model. */
-  nativeArgumentCorrection?(rejected: unknown): ((parsed: JsonObject) => boolean) | undefined;
+   * validated domain input with the rejected scope, without exposing it to a model.
+   * `guidance` may restate that scope only in app-owned values, never rejected text. */
+  nativeArgumentCorrection?(
+    rejected: unknown,
+  ): (((parsed: JsonObject) => boolean) & { readonly guidance?: string }) | undefined;
   parseInput(value: unknown): JsonObject | undefined;
   search(
     request: EvidenceSearchRequest,

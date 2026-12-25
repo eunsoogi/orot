@@ -1,6 +1,6 @@
 import Foundation
 
-/// The v4 conversation read catalog: exact order, attestation, admission,
+/// The v4 conversation catalog: exact order, attestation, admission,
 /// arguments and result shape. V3 never reaches a read.
 @MainActor
 extension LiveNativeToolRegistryHostRegression {
@@ -11,7 +11,7 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(LiveCommonToolCatalog.v3.names == ["local-health-context"], "v3 stays health only")
         let names = ["local-health-context", "local-personal-records", "local-reviewed-memory", "local-medical-documents",
                      "local-generated-artifacts", "local-conversation-artifacts", "local-research-artifacts",
-                     "artifact-personal-source", "artifact-reviewed-memory-source"]
+                     "artifact-personal-source", "artifact-reviewed-memory-source", "local-saved-recording-transcript"] + saveNames
         precondition(v4.names == names, "generated v4 catalog order")
         precondition(v4.attests(v4.descriptors), "exact v4 descriptors attest")
         var changed = v4.descriptors
@@ -48,6 +48,7 @@ extension LiveNativeToolRegistryHostRegression {
                      "valid read result")
         precondition(LiveCommonToolCatalog.validResult("local-reviewed-memory", read("local-reviewed-memory", [], false)),
                      "an empty incomplete read is a result")
+        checkUnavailableResult(item)
         precondition(!LiveCommonToolCatalog.validResult("local-personal-records", read("local-reviewed-memory", [item])),
                      "result names another tool")
         precondition(!LiveCommonToolCatalog.validResult("local-personal-records", read("local-personal-records", [item], "yes")),
@@ -56,14 +57,33 @@ extension LiveNativeToolRegistryHostRegression {
                                                                                        Array(repeating: item, count: 9).enumerated().map {
                                                                                            var copy = $1; copy["evidenceId"] = "e\($0)"; return copy
                                                                                        })), "at most eight items")
-        precondition(!LiveCommonToolCatalog.validResult("save-past-health-history", read("save-past-health-history", [item])),
+        precondition(!LiveCommonToolCatalog.validResult("synthetic-unregistered-tool", read("synthetic-unregistered-tool", [item])),
                      "unregistered tool result")
         let kind = LiveNativeResultDispatchAuthority.ResultKind.canonicalRead("local-personal-records")
         precondition(kind.allows(read("local-personal-records", [item])), "read ticket kind")
         precondition(!LiveNativeResultDispatchAuthority.ResultKind.canonicalHealth.allows(read("local-personal-records", [item])),
                      "health ticket refuses a read result")
         checkSearchCatalog(v4)
-        print("read catalog: v3 health, v4 exact reads, v5 optional search subsets")
+        print("read catalog: v3 health, v4 exact reads, v5 and v6 optional search subsets")
+    }
+
+    /// A saved recording that is deleted or has no transcript is never an empty read.
+    private static func checkUnavailableResult(_ item: [String: String]) {
+        let tool = "local-saved-recording-transcript"
+        func valid(_ items: [[String: String]], complete: Bool, unavailable: Any, extra: Bool = false) -> Bool {
+            var body: [String: Any] = ["tool": tool, "items": items, "complete": complete, "unavailable": unavailable]
+            if extra {
+                body["reason"] = "x"
+            }
+            let data = try! JSONSerialization.data(withJSONObject: body)
+            return LiveCommonToolCatalog.validResult(tool, String(decoding: data, as: UTF8.self))
+        }
+        precondition(valid([], complete: false, unavailable: true), "an unavailable source is a result")
+        precondition(!valid([item], complete: false, unavailable: true), "an unavailable source carries no item")
+        precondition(!valid([], complete: true, unavailable: true), "an unavailable source is never complete")
+        precondition(!valid([], complete: false, unavailable: false), "availability is only stated when missing")
+        precondition(!valid([], complete: false, unavailable: 1), "availability is a boolean")
+        precondition(!valid([], complete: false, unavailable: true, extra: true), "no other result key")
     }
 
     private static func checkSearchCatalog(_ v4: LiveCommonToolCatalog) {
@@ -71,11 +91,13 @@ extension LiveNativeToolRegistryHostRegression {
         let names = ["public-web-search", "europe-pmc-publication-search"]
         precondition(external.compactMap { $0["name"] as? String } == names)
         precondition(!v4.attests(v4.descriptors + external), "v4 never admits a search")
-        for subset in [[], [external[0]], [external[1]], external] {
+        for (version, subset) in ["v5", "v6"].flatMap({ version in
+            [[], [external[0]], [external[1]], external].map { (version, $0) }
+        }) {
             let tools = v4.descriptors + subset
-            guard let catalog = LiveCommonToolCatalog.named("common-tools-v5", requested: ["tools": tools]),
+            guard let catalog = LiveCommonToolCatalog.named("common-tools-" + version, requested: ["tools": tools]),
                   let registry = LiveNativeToolRegistry(admission: admission(catalog: catalog))
-            else { preconditionFailure("v5 subset") }
+            else { preconditionFailure(version + " subset") }
             precondition(catalog.attests(tools))
             for name in names {
                 let enabled = subset.contains { $0["name"] as? String == name }

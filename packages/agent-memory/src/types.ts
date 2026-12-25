@@ -95,6 +95,9 @@ export interface AgentMemoryStorageAdapter extends StorageAdapter {
   listInvalidatedSourceIds(): Promise<string[]>;
   /** Changes when typed quarantine fences change, without conflating them with raw IDs. */
   listQuarantineRevision?(): Promise<string>;
+  /** Every stored row, readable or not. An open index compares its own rows with
+   * these, because a row can also be deleted without going through this package. */
+  listStoredIds?(): Promise<readonly string[]>;
   markSourceRemoved(sourceId: string, kinds?: readonly string[]): Promise<void>;
   beginBatch(): void;
   /** The owning adapter rechecks current scope, applies fences atomically and returns separate committed Memory and report results. */

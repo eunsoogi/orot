@@ -19,9 +19,11 @@ export function buildHealthRecordsMedicationDetailRows(
   data: HealthRecordsMedicationData,
   period: HealthRecordPeriod,
   now: string,
+  timeZone?: string,
 ): HealthRecordsMedicationDetailRow[] {
   const start =
-    healthRecordPeriodStart(period, now)?.getTime() ?? Number.NEGATIVE_INFINITY;
+    healthRecordPeriodStart(period, now, timeZone)?.getTime() ??
+    Number.NEGATIVE_INFINITY;
   const end = new Date(now).getTime();
   const names = new Map(
     data.definitions.map(definition => [definition.id, definition.displayText]),

@@ -88,12 +88,14 @@ test('aborting a local read prevents an otherwise unchanged research snapshot fr
   const f = await fixture();
   try {
     const restored = await restoreColdConversationRegistry(f.input);
-    const read = f.discovery.read.bind(f.discovery);
-    jest.spyOn(f.discovery, 'read').mockImplementation(async (id, signal) => {
-      const result = await read(id, signal);
-      f.controller.abort();
-      return result;
-    });
+    const read = f.discovery.readForModel.bind(f.discovery);
+    jest
+      .spyOn(f.discovery, 'readForModel')
+      .mockImplementation(async (id, signal) => {
+        const result = await read(id, signal);
+        f.controller.abort();
+        return result;
+      });
     expect(
       (await restored.readSource(f.childAlias, f.input.signal)).status,
     ).not.toBe('available');
@@ -161,13 +163,15 @@ test('an adversarial discovery cycle is rejected with a per-read path, not follo
   const f = await fixture();
   try {
     // SQLite remains real; this injected discovery inconsistency isolates cycle detection from DB revision guards.
-    const read = f.discovery.read.bind(f.discovery);
-    jest.spyOn(f.discovery, 'read').mockImplementation(async (id, signal) => {
-      const value = await read(id, signal);
-      return value && id === f.parent.id
-        ? { ...value, content: { ...value.content, inputSources: [f.child] } }
-        : value;
-    });
+    const read = f.discovery.readForModel.bind(f.discovery);
+    jest
+      .spyOn(f.discovery, 'readForModel')
+      .mockImplementation(async (id, signal) => {
+        const value = await read(id, signal);
+        return value && id === f.parent.id
+          ? { ...value, content: { ...value.content, inputSources: [f.child] } }
+          : value;
+      });
     await expect(restoreColdConversationRegistry(f.input)).rejects.toThrow();
   } finally {
     f.db.close();

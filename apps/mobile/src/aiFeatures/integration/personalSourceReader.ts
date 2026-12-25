@@ -3,11 +3,11 @@ import type {
   LocalHealthEvidenceRecord,
   LocalHealthEvidenceRepository,
 } from '../../healthEvidence/localEvidenceRepository';
+import type { UnloadedSources } from '../../healthEvidence/unloadedSources';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
 
-/** Reads the exact cited row and known local provenance rows without returning identifiers to model text. */
-export function createPersonalSourceReader(input: {
+type PersonalSourceInput = {
   readonly record: LocalHealthEvidenceInventory['records'][number];
   readonly recordFingerprint: string;
   readonly sourceIds: readonly string[];
@@ -17,16 +17,32 @@ export function createPersonalSourceReader(input: {
   >;
   readonly repository: LocalHealthEvidenceRepository;
   readonly externalHealthKitIds: boolean;
-}): (signal: AbortSignal) => Promise<EvidenceSourceReadResult> {
+  readonly unloadedSources?: UnloadedSources;
+};
+
+/** `readSource` proves the exact cited row for new use. `openSaved` shows the
+ * person who tapped the link the same rows as they are now. For both a record
+ * is gone once it is marked as deleted, before its row goes. */
+export const createPersonalSourceReaders = (input: PersonalSourceInput) => ({
+  readSource: createPersonalSourceReader(input, false),
+  openSaved: createPersonalSourceReader(input, true),
+});
+
+/** Reads the exact cited row and known local provenance rows without returning identifiers to model text. */
+function createPersonalSourceReader(
+  input: PersonalSourceInput,
+  allowChanged: boolean,
+): (signal: AbortSignal) => Promise<EvidenceSourceReadResult> {
   return async signal => {
     if (signal.aborted) return { status: 'unavailable' };
     const currentRecord = await input.repository.readRecord(
       input.record.kind,
       input.record.record.id,
       signal,
+      { unmarkedOnly: true },
     );
     if (!currentRecord) return { status: 'missing' };
-    if (fingerprint(currentRecord) !== input.recordFingerprint)
+    if (!allowChanged && fingerprint(currentRecord) !== input.recordFingerprint)
       return { status: 'changed' };
 
     const records: LocalHealthEvidenceRecord[] = [
@@ -35,6 +51,7 @@ export function createPersonalSourceReader(input: {
         record: currentRecord,
       } as LocalHealthEvidenceRecord,
     ];
+    let present: ReadonlySet<string> | undefined;
     for (const sourceId of input.sourceIds) {
       const candidates = input.recordsById.get(sourceId) ?? [];
       const dependencies = candidates.filter(
@@ -50,6 +67,12 @@ export function createPersonalSourceReader(input: {
         );
         if (isSelfReference) continue;
         if (candidates.length === 0 && input.externalHealthKitIds) continue;
+        if (allowChanged) continue;
+        if (candidates.length === 0 && input.unloadedSources) {
+          present ??= await input.unloadedSources.readPresent();
+          if (signal.aborted) return { status: 'unavailable' };
+          if (present.has(sourceId)) continue;
+        }
         return { status: 'missing' };
       }
       if (dependencies.length !== 1) return { status: 'unavailable' };
@@ -59,9 +82,14 @@ export function createPersonalSourceReader(input: {
         expected.kind,
         sourceId,
         signal,
+        { unmarkedOnly: true },
       );
+      if (!currentSource && allowChanged) continue;
       if (!currentSource) return { status: 'missing' };
-      if (fingerprint(currentSource) !== fingerprint(expected.record))
+      if (
+        !allowChanged &&
+        fingerprint(currentSource) !== fingerprint(expected.record)
+      )
         return { status: 'changed' };
       records.push({
         kind: expected.kind,

@@ -1,12 +1,14 @@
 import {
-  DEFAULT_MULTI_AGENT_BUDGET,
+  bindNativeReportContext,
   runMultiAgentWorkflow,
   type ExecutionConsentPort,
 } from '@orot/agent-runtime';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 import { evidenceConsentScope } from './evidenceConsentScope';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import {
+  healthPatternLocalDays,
   healthPatternTimeRange,
   type HealthPatternToolSource,
 } from './healthPatternSharedTools';
@@ -79,8 +81,6 @@ export function createPatternRecommendations(
             account?.isCurrent() !== false
           : selected.onDeviceSelectionWitness?.isCurrent() === true);
       if (!selectedCurrent()) return await fallback();
-      const { contextProfile, contextWindowTokens, nativeContextAdmission } =
-        analysisWorkflowBudget(selected.option);
       const registry = new LocalEvidenceReferenceRegistry();
       const shared = await tools({ selected, registry });
       if (!selectedCurrent()) return await fallback();
@@ -108,19 +108,9 @@ export function createPatternRecommendations(
               ...(generatedArtifacts ? (['generated_artifact'] as const) : []),
             ],
             timeRange: healthPatternTimeRange(summary.window),
+            localDays: healthPatternLocalDays(summary.window),
           },
-          budget: {
-            ...DEFAULT_MULTI_AGENT_BUDGET,
-            contextProfile,
-            contextWindowTokens,
-            nativeContextAdmission,
-            // A tool call, its result and the final proposal.
-            maxModelCalls: 3,
-            // One bounded tool result page beside the small proposal.
-            maxPayloadBytes: 16 * 1024,
-            maxOutputTokens: 384,
-            timeoutMs: 15_000,
-          },
+          budget: analysisWorkflowBudget(selected.option),
         },
         provider: warmConversationProviderGuard(
           selected.provider,
@@ -141,6 +131,8 @@ export function createPatternRecommendations(
             ))) &&
           selectedCurrent(),
       };
+      const native = selectedAppleReportContext(selected);
+      if (native) bindNativeReportContext(owner.execution, native);
       const result = await runMultiAgentWorkflow(
         {
           ...task,

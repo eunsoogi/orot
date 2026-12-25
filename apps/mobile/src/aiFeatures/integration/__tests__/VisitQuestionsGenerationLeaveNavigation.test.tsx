@@ -1,5 +1,10 @@
 import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
+jest.mock('../AiFeatureFlowScreen', () => ({
+  AiFeatureFlowScreen: jest.requireActual<
+    typeof import('../testSupport/RetainedVisitFlowScreen')
+  >('../testSupport/RetainedVisitFlowScreen').RetainedVisitFlowScreen,
+}));
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import type { VisitQuestionRouteGeneration } from '../visitQuestionsRouteOperations';
@@ -79,7 +84,7 @@ test('completes an explicit save while absent without saving twice on reentry', 
   });
   await fireEvent.press(route.getByTestId('retained-visit-module-open'));
   await waitFor(() =>
-    expect(route.getByText('혈압 변화를 확인하는 합성 질문')).toBeTruthy(),
+    expect(route.getByText('혈압 변화를 확인하는 합성 질문?')).toBeTruthy(),
   );
   expect(route.queryByTestId('next-visit-question-text-0')).toBeNull();
   expect(operations.save).toHaveBeenCalledTimes(1);
@@ -113,7 +118,7 @@ test('keeps visit-question generation alive when leaving and returning', async (
   await fireEvent.press(route.getByTestId('retained-visit-module-open'));
   await waitFor(() =>
     expect(route.getByTestId('next-visit-question-text-0')).toHaveDisplayValue(
-      '혈압 변화를 확인하는 합성 질문',
+      '혈압 변화를 확인하는 합성 질문?',
     ),
   );
   expect(operations.generate).toHaveBeenCalledTimes(1);
@@ -135,7 +140,7 @@ test('keeps an edited visit-question review draft through leave and reentry', as
   });
   await waitFor(() =>
     expect(route.getByTestId('next-visit-question-text-0')).toHaveDisplayValue(
-      '혈압 변화를 확인하는 합성 질문',
+      '혈압 변화를 확인하는 합성 질문?',
     ),
   );
   await fireEvent.changeText(

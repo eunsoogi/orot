@@ -1,4 +1,5 @@
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
+import { liveSaveDescriptors } from './liveSaveCatalog';
 import { liveConversationReadDeclarations } from './liveConversationReadDeclarations';
 import {
   liveStockHealthCatalog,
@@ -47,17 +48,20 @@ function acceptsReadArguments(declaration: Declaration) {
 }
 
 /** The read result body: the called tool, its disclosed items and whether
- * the stock read or this projection left part of the result out. */
+ * the stock read or this projection left part of the result out. Only an
+ * empty, incomplete result can also say that its source was unavailable. */
 function acceptsReadResult(name: string) {
   return (serialized: string) => {
     const value: unknown = JSON.parse(serialized);
     if (
       jsonByteLength(value) > 8192 ||
       !record(value) ||
-      Object.keys(value).length !== 3 ||
       value.tool !== name ||
       typeof value.complete !== 'boolean' ||
       !Array.isArray(value.items) ||
+      Object.keys(value).length !== (value.unavailable === true ? 4 : 3) ||
+      (value.unavailable === true &&
+        (value.complete || value.items.length > 0)) ||
       value.items.length > liveReadResultItemLimit
     )
       return false;
@@ -98,10 +102,11 @@ const readDescriptors: StockLiveToolDescriptor[] =
     },
   }));
 
-/** The common-tools-v4 catalog: health first, then the eight reads. */
+/** The common-tools-v4 catalog: health first, then the reads and the saves of
+ * a stored original. */
 export const liveConversationReadCatalog = createStockLiveToolCatalog(
   'canonical-conversation-reads-v4',
-  [liveStockHealthDescriptor, ...readDescriptors],
+  [liveStockHealthDescriptor, ...readDescriptors, ...liveSaveDescriptors],
 );
 
 const searchDescriptors = searchGatedLiveConversationTools.map(id => {
@@ -121,13 +126,20 @@ const searchDescriptors = searchGatedLiveConversationTools.map(id => {
 
 export const liveSearchCatalog = createStockLiveToolCatalog(
   'canonical-conversation-search-v5',
-  [liveStockHealthDescriptor, ...readDescriptors, ...searchDescriptors],
+  [
+    liveStockHealthDescriptor,
+    ...readDescriptors,
+    ...liveSaveDescriptors,
+    ...searchDescriptors,
+  ],
 );
 
 const catalogs = Object.freeze({
   'common-tools-v3': liveStockHealthCatalog,
   'common-tools-v4': liveConversationReadCatalog,
   'common-tools-v5': liveSearchCatalog,
+  // The newer agreement names more kinds of records; the tools are the same.
+  'common-tools-v6': liveSearchCatalog,
 } satisfies Record<LiveCommonPolicy, unknown>);
 
 /** One catalog per consent version. v3 keeps only the health tool until the

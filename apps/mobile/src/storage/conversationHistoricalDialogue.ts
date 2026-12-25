@@ -1,4 +1,6 @@
+import { reportSourceEdited } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
+import { voiceCallMarkerSql } from './voiceCallLineage';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import type { HistoricalDialogueParent } from '../ragConversation/conversationRetention';
 
@@ -48,9 +50,17 @@ export async function assertHistoricalDialogueParentsCurrent(
        WHERE a.session_id = ? AND a.id = json_extract(p.value, '$.id')
        AND a.created_at = json_extract(p.value, '$.createdAt')
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id)
+       AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)
+     ) AND NOT EXISTS (
+       SELECT 1 FROM conversation_voice_end_markers m
+       JOIN conversation_voice_observed_captions c ON c.session_id = m.session_id AND c.marker_id = m.id
+       JOIN conversation_artifact_sessions s ON s.id = m.session_id AND s.hidden = 0
+       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+       WHERE m.session_id = ? AND m.id = ${voiceCallMarkerSql("json_extract(p.value, '$.id')")}
+       AND m.created_at = json_extract(p.value, '$.createdAt')
      ) LIMIT 1`,
-    [JSON.stringify(parents), sessionId],
+    [JSON.stringify(parents), sessionId, sessionId],
   );
   if (invalid.rows.length)
     throw new RetainedSourceInvalidError(

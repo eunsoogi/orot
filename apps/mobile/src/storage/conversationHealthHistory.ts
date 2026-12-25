@@ -4,7 +4,12 @@ import {
   type StandingAuthoredMemoryApproval,
 } from './standingAuthoredMemoryApproval';
 import { exactAuthoredMemorySentence } from './authoredMemorySelection';
-import { enqueueManualHistoryMemory } from './userStatementMemoryJobs';
+import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
+import {
+  insertConversationHistoryNote,
+  requireUnchangedHistoryEntry,
+  setupConversationHistoryReceipts,
+} from './conversationHistoryReceipts';
 import {
   additionalHistoryOperation,
   insertHistoryOperationReceipt,
@@ -17,12 +22,9 @@ import {
   readConversationActionIdentity,
   type ConversationActionIdentity,
 } from './conversationActionReceipt';
-import { createManualHistoryEntry } from '@orot/domain';
 import {
-  insertManualHistoryEntry,
   localConversationMemoryIdPrefix,
   isLocalConversationMemoryId,
-  readManualHistoryEntry,
   type SqlDatabase,
 } from '@orot/storage';
 import {
@@ -38,6 +40,8 @@ export interface ConversationHistorySave {
   readonly question: string;
   /** Only the local composer command can opt into this non-evidence lane. */
   readonly localOnly?: true;
+  /** Optional foreground/owner fence checked inside the transaction before commit. */
+  readonly current?: () => boolean;
   readonly operation?: ConversationActionIdentity;
   readonly authoredTerminal?: ConversationActionIdentity;
   readonly standingApproval?: StandingAuthoredMemoryApproval;
@@ -98,6 +102,7 @@ export async function saveConversationHealthHistory(
   )
     throw new Error('An explicit history save command is required.');
   let result = '';
+  let replaced = false;
   await database.transaction(async tx => {
     const standingCurrent = () =>
       standingAuthoredMemoryIsCurrent(
@@ -108,19 +113,12 @@ export async function saveConversationHealthHistory(
       );
     if (
       signal.aborted ||
+      input.current?.() === false ||
       (input.standingApproval && !(await standingCurrent()))
     )
       throw new Error('History save cancelled.');
     await validateConversationHistorySource(tx, input, details);
-    await tx.execute(
-      'CREATE TABLE IF NOT EXISTS conversation_history_receipts ' +
-        '(request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, entry_id TEXT NOT NULL, source_request_id TEXT NOT NULL)',
-    );
-    // Removing the source conversation removes private provenance; request identity tombstones
-    // still prevent resurrection. Deleting only history keeps the receipt as a write fence.
-    await tx.execute(
-      'CREATE TRIGGER IF NOT EXISTS conversation_history_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM conversation_history_receipts WHERE session_id = OLD.id; END',
-    );
+    await setupConversationHistoryReceipts(tx);
     // New local-only prior notes use a single terminal operation, not a legacy continuation.
     const additional = prior
       ? undefined
@@ -176,16 +174,7 @@ export async function saveConversationHealthHistory(
       const id = String(receipt.rows[0].entry_id);
       if (Boolean(input.localOnly) !== isLocalConversationMemoryId(id))
         throw new Error('Previously saved memory belongs to another boundary.');
-      const entry = await readManualHistoryEntry(tx, id);
-      if (!entry || entry.details !== details)
-        throw new Error('Previously saved history was removed or changed.');
-      // A corrected record remains in its lineage, but must not be reported as current.
-      const newer = await tx.execute(
-        'SELECT id FROM manual_history_entries WHERE supersedes_id = ? LIMIT 1',
-        [id],
-      );
-      if (newer.rows.length)
-        throw new Error('Previously saved history was corrected.');
+      await requireUnchangedHistoryEntry(tx, id, details);
       if (input.authoredTerminal || prior) {
         await validateConversationHistorySource(tx, input, details);
         if (input.standingApproval && !(await standingCurrent()))
@@ -206,18 +195,7 @@ export async function saveConversationHealthHistory(
       (input.localOnly
         ? localConversationMemoryIdPrefix
         : 'conversation-history:') + input.requestId;
-    const now = new Date().toISOString();
-    const entry = createManualHistoryEntry({
-      id,
-      kind: 'note',
-      title: '대화에서 남긴 기억',
-      details,
-      // Relative/approximate dates stay verbatim, not silently normalized to today.
-      effectiveDate: { status: 'unknown' },
-      recordedAt: now,
-    });
-    await insertManualHistoryEntry(tx, entry);
-    await enqueueManualHistoryMemory(tx, id);
+    replaced = await insertConversationHistoryNote(tx, id, details);
     if (additional) await insertHistoryOperationReceipt(tx, input, id);
     else
       await tx.execute(
@@ -234,6 +212,7 @@ export async function saveConversationHealthHistory(
       await validateConversationHistorySource(tx, input, details);
     if (
       signal.aborted ||
+      input.current?.() === false ||
       (input.standingApproval && !(await standingCurrent())) ||
       signal.aborted ||
       input.standingApproval?.current() === false ||
@@ -243,8 +222,9 @@ export async function saveConversationHealthHistory(
       throw new Error('History save cancelled.');
     // A protected local-only write neither publishes after cancellation nor leaves
     // a window between its final exact user-source validation and COMMIT.
-    if (input.localOnly || prior) tx.commit();
+    if (input.localOnly || prior || input.current) tx.commit();
     result = id;
   });
+  if (replaced) notifyCommittedAgentMemoryVisibility(database);
   return result;
 }

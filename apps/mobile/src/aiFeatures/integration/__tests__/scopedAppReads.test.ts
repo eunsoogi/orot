@@ -117,14 +117,23 @@ describe.each(cases)('%s', (id, kind) => {
       fromInclusive: '2030-01-01T01:00:00Z',
       toExclusive: '2030-01-01T02:00:00Z',
     };
-    await expect(limited.search(request)).rejects.toThrow();
-    expect(search).not.toHaveBeenCalled();
-    await expect(
+    const readPeriod = (
+      period: Partial<EvidenceSearchRequest['allowedScope']>,
+    ) =>
       limited.search({
         ...request,
-        allowedScope: { ...request.allowedScope, timeRange: range },
-      }),
-    ).rejects.toThrow('references retired');
+        allowedScope: { ...request.allowedScope, ...period },
+      });
+    await expect(limited.search(request)).rejects.toThrow();
+    // The execution named no days, so a read may not bring its own.
+    const localDays = { first: '2030-01-01', last: '2030-01-01' };
+    await expect(readPeriod({ timeRange: range, localDays })).rejects.toThrow(
+      'unavailable',
+    );
+    expect(search).not.toHaveBeenCalled();
+    await expect(readPeriod({ timeRange: range })).rejects.toThrow(
+      'references retired',
+    );
     await expect(scopedSources.search(request)).rejects.toThrow('unavailable');
     await expect(
       scopedSources.search({
@@ -133,12 +142,7 @@ describe.each(cases)('%s', (id, kind) => {
       }),
     ).rejects.toThrow('unavailable');
     batch.items[0]!.effectiveTime = '2030-01-01T01:30:00Z';
-    await expect(
-      limited.search({
-        ...request,
-        allowedScope: { ...request.allowedScope, timeRange: subRange },
-      }),
-    ).resolves.toEqual(batch);
+    await expect(readPeriod({ timeRange: subRange })).resolves.toEqual(batch);
     batch.items[0]!.sourceKind = 'external_medical';
     await expect(read().search(request)).rejects.toThrow('references retired');
   });

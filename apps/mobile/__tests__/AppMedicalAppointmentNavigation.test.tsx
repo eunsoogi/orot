@@ -4,7 +4,6 @@ import {
 } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
-import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   act,
@@ -24,7 +23,7 @@ import type {
   ProviderSelectionStore,
 } from '../src/providers/selection/types';
 
-const appleOption = createAppleSelectionOption('available');
+const appleOption = createAppleSelectionOption('available', 4096);
 
 /** Covers the real App entry, saved-provider wiring, and classification recovery boundary. */
 function repository(): AppointmentRepository {

@@ -3,7 +3,7 @@ import { apiKeyCatalogOptionCurrent } from '../../providers/apiKey/apiKeySelecti
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
-import { canDiscloseSelectedFile } from './selectedFileConsentScope';
+import { disclosedFileTransfer } from './selectedFileConsentScope';
 import { canReuseConsent, consentRevision } from './consentRevision';
 import { useEffect, useRef } from 'react';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
@@ -27,7 +27,7 @@ export function useModelSettingsReview(
   store: ProviderSelectionStore,
   settingsPhotoReview = false,
 ) {
-  const { reuseApproval, prepareJointCalendarReview } =
+  const { reuseApproval, prepareJointCalendarReview, reviewMealPhotos } =
     useModelSettingsServices();
   const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
@@ -70,12 +70,11 @@ export function useModelSettingsReview(
           : apiKeyCredentialMutation(option.provider.id);
     const witness = credential ? credential.capture() : () => true;
     if (!witness) return false;
-    const selectedFileDisclosed = Boolean(
-      offered.reviewSelectedFile &&
-      enabled &&
-      slot === 'conversation' &&
-      canDiscloseSelectedFile(option),
-    );
+    const selectedFile =
+      offered.reviewSelectedFile && enabled && slot === 'conversation'
+        ? disclosedFileTransfer(option)
+        : undefined;
+    const selectedFileDisclosed = selectedFile !== undefined;
     const revision = consentRevision();
     const controller = new AbortController();
     pending.current = controller;
@@ -110,7 +109,7 @@ export function useModelSettingsReview(
       const reviewed = {
         directPhoto: photoDisclosed,
         analysisPhotos,
-        selectedFile: selectedFileDisclosed,
+        selectedFile,
       };
       // Retain a saved meal permission; only Diet Settings can newly offer it.
       const mealGeneration =
@@ -118,6 +117,10 @@ export function useModelSettingsReview(
           ? offered.mealGeneration
           : undefined;
       const mealRecords = mealGeneration !== undefined;
+      const mealPhotos = settings
+        ? ((await reviewMealPhotos?.(option, store)) ?? null)
+        : null;
+      if (!current()) return false;
       const disclosure =
         enabled &&
         disclosureFor(
@@ -127,6 +130,7 @@ export function useModelSettingsReview(
           calendar ?? undefined,
           photoDisclosed,
           reviewed,
+          mealPhotos,
         );
       if (
         disclosure &&
@@ -143,7 +147,8 @@ export function useModelSettingsReview(
           },
           store,
         )) &&
-        (!calendar || (await calendar.alreadyApproved()))
+        (!calendar || (await calendar.alreadyApproved())) &&
+        !(await mealPhotos?.needed())
       )
         return current() && (!calendar || calendar.isCurrent());
       const saveLocal =
@@ -181,6 +186,9 @@ export function useModelSettingsReview(
         : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
+      // The same tap, after the choice it belongs to was saved.
+      if (mealPhotos && !(await mealPhotos.grant(current)))
+        throw new Error('Meal photo consent was not saved');
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

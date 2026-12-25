@@ -4,6 +4,8 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import type { ModelTextObserver } from './modelCall';
+import { isReportRun } from './replyOutputLimit';
+import type { RuntimeContext } from './runtimeContext';
 import { requiredEvidenceDecision } from './verifiedModelReplay';
 
 /** Only a task with an admitted follow-up may interrupt the initial guided
@@ -52,12 +54,39 @@ export function observeEvidenceDecision(
   return { provider: observed, decision };
 }
 
+/** Mark every reply of a report task, on any selected model. A reply with an output
+ * limit is marked where the adapter would otherwise deliver it only when complete:
+ * text that never streams cannot be counted while it is written. */
+export function reportObserver<T>(
+  {
+    task,
+    photoInput,
+    provider,
+    replyOutputLimit,
+    reportReply,
+  }: Pick<
+    RuntimeContext<T>['options'],
+    'task' | 'photoInput' | 'provider' | 'replyOutputLimit' | 'reportReply'
+  >,
+  onTextEvent?: ModelTextObserver,
+): ModelTextObserver | undefined {
+  const report = isReportRun({ task, reportReply }) && !photoInput;
+  const limited =
+    replyOutputLimit !== undefined && provider.capabilities.structuredOutputStreaming === false;
+  if (!report && !limited) return onTextEvent;
+  return Object.assign((event: Parameters<ModelTextObserver>[0]) => onTextEvent?.(event), {
+    ...onTextEvent,
+    ...(report && { report: true as const }),
+    ...(limited && { limited: true as const }),
+  });
+}
+
 /** Choose how a guided request (schema or tools) may stream. An adapter that
- * declares `structuredOutputStreaming: false` keeps every guided request on
- * its complete path, except the Conversation early-stop decision when it also
- * declares an ordered stream. That private stream feeds only the decision:
- * the display observer sees nothing until the validated result. Undefined
- * means the request uses the complete path. */
+ * declares `structuredOutputStreaming: false` keeps guided requests on its
+ * complete path, except when it also declares an ordered stream and the reply is
+ * a report, has an output limit, answers after a lookup or can stop early for evidence.
+ * That stream is private: the display observer sees nothing until the validated
+ * result. Undefined means the request uses the complete path. */
 export function guidedStreamObserver(
   provider: LanguageModelProvider,
   onTextEvent?: ModelTextObserver,
@@ -65,9 +94,11 @@ export function guidedStreamObserver(
   const display = provider.capabilities.structuredOutputStreaming;
   if (display !== false && (display !== true || onTextEvent !== undefined))
     return { observer: onTextEvent };
-  // A watched lookup answer is private and needs the stream for its limits.
-  if (onTextEvent?.watchLookupAnswer && provider.capabilities.lookupAnswerWatchdog)
-    return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
-  if (!onTextEvent?.requiresEvidenceFromStream || !canStreamOrderedResult(provider)) return;
+  const streams =
+    onTextEvent?.report ||
+    onTextEvent?.limited ||
+    onTextEvent?.lookupAnswer ||
+    onTextEvent?.requiresEvidenceFromStream;
+  if (!streams || !canStreamOrderedResult(provider)) return;
   return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
 }

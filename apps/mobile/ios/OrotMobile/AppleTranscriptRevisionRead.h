@@ -1,16 +1,24 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace orot::apple_transcript {
 constexpr int64_t pageWidth = 8;
 
+// The values match AppleTranscriptPageTurn.Use, which reads the kind of a request.
+enum class PageUse : long { first, continuation, again, check };
+
 // A lookahead row is not an issued segment. Empty reads terminate paging
-// without minting a new model permit; completed pages remain one-shot.
+// without minting a new model permit. A page gets one first request. The request
+// that was sent last may be sent once more with the same content, never a third time.
 struct PagePermits {
     int64_t issued = 0;
     int64_t consumed = 0;
     bool done = false;
+    // The digest of the last request, and whether it was already sent again.
+    std::string sent;
+    bool repeated = false;
 
     bool canRead(int64_t page) const { return !done && page == issued; }
 
@@ -23,15 +31,34 @@ struct PagePermits {
         return true;
     }
 
-    bool modelAllowed(int64_t page, bool consume) const {
-        return page >= 0 && page < issued && (consume ? page == consumed : page < consumed);
+    bool modelAllowed(int64_t page, PageUse use, std::string_view content) const {
+        if (page < 0 || page >= issued)
+            return false;
+        const bool last = page == consumed - 1;
+        switch (use) {
+        case PageUse::first:
+            return page == consumed && !content.empty();
+        case PageUse::continuation:
+            return page < consumed && !content.empty() && !(last && content == sent);
+        case PageUse::again:
+            return last && !repeated && !content.empty() && content == sent;
+        case PageUse::check:
+            return page < consumed;
+        }
+        return false;
     }
 
-    bool authorize(int64_t page, bool consume) {
-        if (!modelAllowed(page, consume))
+    bool authorize(int64_t page, PageUse use, std::string_view content) {
+        if (!modelAllowed(page, use, content))
             return false;
-        if (consume)
+        if (use == PageUse::first)
             ++consumed;
+        if (use == PageUse::again)
+            repeated = true;
+        else if (use != PageUse::check && page == consumed - 1) {
+            sent = content;
+            repeated = false;
+        }
         return true;
     }
 };

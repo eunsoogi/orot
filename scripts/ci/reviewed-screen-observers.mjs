@@ -48,8 +48,10 @@ export const reviewedScreenObservers = {
   // Meter permission, playback stop and pending capture only. Never stop ongoing capture.
   'ios/OrotMobile/RecordingMeteringPermission.swift': 'scene scene',
   'ios/OrotMobile/RecordingModule.swift': 'scene scene',
+  // Test products only. Read displayed content before and after a return; change no view or data.
+  'ios/OrotMobile/RouteResponsivenessObserver.swift': 'scene scene',
   // Transport OS phase and lock events separately. Wait only for missing startup state.
-  'src/appEntry/appForeground.ts': 'app phase phase',
+  'src/appEntry/appForeground.ts': 'app app phase phase',
   'src/ragConversation/conversationExecutionNative.ts': 'bridge phase phase',
   'src/storage/nativeProtectedData.ts': 'bridge phase',
   // Admit a new protected action or resume only interrupted reads. Never clear settled data.
@@ -66,7 +68,6 @@ export const reviewedScreenObservers = {
   'src/recording/useRecordingTitleEligibility.ts': 'lock phase',
   'src/routes/overview/OverviewOwnedAnalysisRoute.tsx': 'phase',
   'src/routes/overview/useOverviewProtectedParentActivity.ts': 'execution phase',
-  'src/routes/overview/useOverviewWorkoutPeriodHeartRate.ts': 'execution',
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
@@ -98,6 +99,8 @@ export const reviewedScreenObservers = {
   'src/healthEvidence/healthContext/quantityDayFillStartup.ts': 'phase',
   'src/storage/useLegacyMemoryMaintenance.ts': 'execution',
   'src/transcription/useRecapRecovery.ts': 'phase',
+  // Start the one summary request of a saved report on return. Nothing shown changes.
+  'src/carriedSummary/useCarriedSummaryRuns.ts': 'phase',
   // Gate future calendar sync and refresh stale windows. Never gate stored reports or citations.
   'src/calendar/calendarAutoSync.ts': 'phase',
   'src/calendar/useCalendarAccessRecord.ts': 'phase',
@@ -105,11 +108,13 @@ export const reviewedScreenObservers = {
   'src/dailyReminders/useDailyReminderSettings.ts': 'phase',
   'src/routes/SettingsHealthConnectionSection.tsx': 'pending',
   'src/routes/SettingsReplyNotificationSection.tsx': 'phase',
+  // Pause a running menu analysis and resume it on return. Cancel only a pending consent tap.
+  'src/diet/useDietMenuAnalysisAccess.ts': 'lock phase',
   // Cancel pending analysis, deletion, undo or export. Retain staged selections and consent.
-  'src/diet/DietMenuAnalysisRoute.tsx': 'lock phase',
   'src/diet/dietSelectedMealDeletion.ts': 'lock',
   'src/diet/dietUndoStorage.ts': 'lock',
-  'src/diet/useDayLifecycle.ts': 'phase',
+  // Hold started photo work while unreadable or away; never touch what is displayed.
+  'src/diet/useDietJobAccess.ts': 'lock phase',
   'src/diet/useDietSelectedMealDeletion.ts': 'phase',
   'src/diet/useMealPhotoExport.ts': 'phase',
   // Gate new file reads and day handoffs. Keep committed meals, photos and tab state.
@@ -118,8 +123,10 @@ export const reviewedScreenObservers = {
   'src/diet/useDietDay.ts': 'pending',
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.
   'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
+  // Repeats a photo store that a lock broke, after the unlock; it has no display.
+  'ios/OrotMobile/MealPhotoLockWait.swift': 'lock lock scene',
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
-  'src/diet/useRecentDietDays.ts': 'app',
+  'src/diet/useRecentDietDays.ts': 'memory',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
   // Abort only an unfinished read of the currently selected attachment.
   'src/ragConversation/ConversationLocalFileSources.tsx': 'execution',
@@ -139,23 +146,37 @@ export const reviewedScreenObservers = {
   // Keep retained route data separate from gesture eligibility and real owner changes.
   'src/navigation/retainedAccessState.ts': 'phase',
   'src/navigation/useRetainedRouteDataAccess.ts': 'retained',
+  // Resume only a mounted detail read whose current admission failed, once the live owner returns.
+  // Keep a settled body or still-pending read unchanged; do not renew retired actions.
+  'src/memory/useRetryUnsettledMemoryRead.ts': 'phase',
   // Retire only a queued scroll frame. On return, check the retained page and focus again.
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
-  'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
-  'src/ragConversation/conversationLiveObservers.ts': 'execution phase',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
   'src/ragConversation/conversationWarmExecutionHandoff.ts': 'execution',
   'src/ragConversation/reportBookmarkOwnership.ts': 'phase',
   'src/ragConversation/semanticVisitQuestionsBookmark.ts': 'execution',
+  // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
+  // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
+  'src/ragConversation/conversationAppReturn.ts': 'execution execution',
+  // Notice a lock or a short leave inside one approved write, which a phase read cannot see.
+  // It only sets a flag that rolls the write back until the return. Changes no view.
+  'src/ragConversation/carryOutApprovedSave.ts': 'execution',
+  // Hold back the save of an arrived photo answer while locked or away. It only sets a flag that
+  // rolls the write back until the return. Changes no view.
+  'src/ragConversation/photoReplySave.ts': 'execution',
+  // Pass the events of one photo transfer on to its lease, without a lock once it was handed over.
+  'src/ragConversation/openAcceptedPhotoExecution.ts': 'execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
   'src/ragConversation/useConversationReadingPosition.ts': 'phase',
   'src/ragConversation/useReplyScroll.ts': 'phase',
+  // Check a saved question again after a return, only while it has no button. Hides nothing.
+  'src/ragConversation/EarlierInterruptedRequest.tsx': 'phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
   // Authorize memory operations, protect settings, recover only pending reads or writes.
@@ -178,9 +199,13 @@ export const reviewedScreenObservers = {
   'src/routes/overview/dailyShellRegistration.ts': 'phase',
   'src/routes/overview/overviewDailyPublication.ts': 'scene',
   'src/routes/overview/readOverviewDailyReport.ts': 'pending',
+  // Resume only an interrupted record check; a settled answer is kept as shown.
+  'src/routes/overview/useOverviewDailyEligibility.ts': 'pending',
   // Admit only pending History and Recent Changes opens. Settled routes own their contents.
   'src/routes/overview/overviewAllHistoryPresence.ts': 'lock',
   'src/routes/overview/overviewRecentChangesRegistration.ts': 'lock phase',
+  // Retire only an open source sheet whose original database/route owner changed.
+  'src/routes/overview/useRecentComparisonSourceSheet.tsx': 'phase',
   // Wait for startup, resume unfinished metric work or guard an explicit save retry.
   'src/routes/overview/awaitOverviewWorkoutStartupPhase.ts': 'execution',
   'src/routes/overview/startupCanonicalReportPresentation.ts': 'phase',
@@ -190,4 +215,7 @@ export const reviewedScreenObservers = {
   // Disarm stale Live decisions and protected tool work. No approval on return.
   'src/voiceConversation/LiveActionConfirmation.tsx': 'phase',
   'src/voiceConversation/liveCommonConversationStartup.ts': 'execution',
+  // An app switch expires a decided or unasked write only. The displayed decision
+  // stays usable, and a press after the return proves its target again.
+  'src/voiceConversation/liveSaveConfirmation.ts': 'phase',
 };

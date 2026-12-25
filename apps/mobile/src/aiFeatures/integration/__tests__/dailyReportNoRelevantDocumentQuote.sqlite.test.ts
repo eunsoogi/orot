@@ -1,4 +1,5 @@
 import { createRecordRepository } from '@orot/storage';
+import { appDataReads } from '../../../conversationTools/appDataReads';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readSavedDailyReportArtifact } from '../../../storage/dailyReportArtifactValidation';
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
@@ -18,7 +19,7 @@ import {
 } from '../testSupport/dailyUnreadDocumentQuoteFixture';
 
 const runId = 'synthetic-daily-no-quote';
-const finalStages = ['DailyReportResult', 'DailyDocumentQuoteRanges'];
+const finalStages = ['task_response', 'DailyDocumentQuoteRanges'];
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -50,6 +51,7 @@ test.each(noRelevantQuoteCases)(
         resolveSelected,
         schema,
         databaseCurrent,
+        writerToolNames,
       } = scriptDailyNoRelevantQuote(fixture, records, runId, mode);
       const report = await createDailyReportService({
         database,
@@ -62,12 +64,20 @@ test.each(noRelevantQuoteCases)(
       const persisted = await readAtomicReportPersistence(database, runId);
       expect(scopes).toEqual([
         ...finalStages,
-        ...(expectsWriter ? ['DailyReportResult'] : []),
+        // A quote step that was cut is asked for once more, like the report itself.
+        ...(mode === 'unfinished quote' ? finalStages.slice(-1) : []),
+        ...(expectsWriter ? ['task_response'] : []),
       ]);
       expect(generate).toHaveBeenCalledTimes(scopes.length);
-      expect(stream).not.toHaveBeenCalled();
+      // Every native send is the private stream with the same Daily owner.
+      expect(stream).toHaveBeenCalledTimes(scopes.length);
       expect(authorizer).not.toHaveBeenCalled();
       expect(resolveSelected).toHaveBeenCalledTimes(1);
+      if (expectsWriter) {
+        if (mode === 'select unread same-document sibling only')
+          expect(writerToolNames()).toContain(appDataReads.documents);
+        else expect(writerToolNames()).not.toContain(appDataReads.documents);
+      }
       if (mode === 'actual source deletion')
         expect((await readSources())[2]).toBeNull();
       if (!saves) {
@@ -139,23 +149,18 @@ test('a guidance-only selection cannot substitute the skipped first excerpt', ()
   const selected = { indexes: [1] };
   const guidance = { text: 'Reviewed guidance.', role: 'guidance' as const };
   expect(
-    parseReportModelResponse(
-      selected,
-      [
-        {
-          text: 'Owned excerpt with no usable quote.',
-          unavailableAsEvidence: true,
-        },
-        guidance,
-      ],
-      true,
-    ),
+    parseReportModelResponse(selected, [
+      {
+        text: 'Owned excerpt with no usable quote.',
+        unavailableAsEvidence: true,
+      },
+      guidance,
+    ]),
   ).toBeNull();
   expect(
-    parseReportModelResponse(
-      selected,
-      [{ text: 'An available observation.' }, guidance],
-      true,
-    ),
-  ).toEqual({ indexes: [1], analysis: [] });
+    parseReportModelResponse(selected, [
+      { text: 'An available observation.' },
+      guidance,
+    ]),
+  ).toEqual({ indexes: [1] });
 });

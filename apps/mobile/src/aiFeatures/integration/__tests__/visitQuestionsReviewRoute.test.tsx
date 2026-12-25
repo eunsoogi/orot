@@ -1,6 +1,12 @@
 import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
+jest.mock('../AiFeatureFlowScreen', () => ({
+  AiFeatureFlowScreen: jest.requireActual<
+    typeof import('../testSupport/RetainedVisitFlowScreen')
+  >('../testSupport/RetainedVisitFlowScreen').RetainedVisitFlowScreen,
+}));
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { visitQuestionCitationKey } from '../../../agent/visitQuestions/evidence';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import type { VisitQuestionRouteGeneration } from '../visitQuestionsRouteOperations';
 import type { VisitQuestionCandidate } from '../../../agent/visitQuestions/taskContract';
@@ -22,13 +28,20 @@ test('saves the reviewed draft through the session and route, then discards a la
         ...question,
         id: question.identity!.id,
       })),
+      refused: [],
       memoryStatus: 'saved' as const,
     }),
   );
   const context = {
     status: 'ready' as const,
     appointment,
-    evidence: { batch: { items: [citation] } },
+    evidence: {
+      batch: { items: [citation] },
+      metadataByCitation: new Map([
+        [visitQuestionCitationKey(citation), { sourceRecordIds: [] }],
+      ]),
+    },
+    loadCitedSource: async (item: typeof citation) => item,
     saveReviewedQuestions: receive,
     revalidateEvidence: jest.fn(async () => true),
   };
@@ -54,16 +67,16 @@ test('saves the reviewed draft through the session and route, then discards a la
   );
   await fireEvent.changeText(
     route.getByTestId('next-visit-question-text-0'),
-    '저장할 질문',
+    '저장할 질문?',
   );
   await fireEvent.press(route.getByTestId('next-visit-review-save'));
-  await waitFor(() => expect(route.getByText('저장할 질문')).toBeTruthy());
+  await waitFor(() => expect(route.getByText('저장할 질문?')).toBeTruthy());
   expect(receive).toHaveBeenCalledWith(
     [
       expect.objectContaining({
         ...generated.questions[0],
         identity: { id: expect.any(String) },
-        questionText: '저장할 질문',
+        questionText: '저장할 질문?',
       }),
       ...generated.questions.slice(1).map(question =>
         expect.objectContaining({
@@ -83,7 +96,7 @@ test('saves the reviewed draft through the session and route, then discards a la
     '버릴 질문',
   );
   await fireEvent.press(route.getByTestId('next-visit-review-cancel'));
-  expect(route.getByText('저장할 질문')).toBeTruthy();
+  expect(route.getByText('저장할 질문?')).toBeTruthy();
   expect(route.queryByText('버릴 질문')).toBeNull();
   expect(receive).toHaveBeenCalledTimes(1);
 });

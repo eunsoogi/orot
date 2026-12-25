@@ -24,6 +24,16 @@ export function memoryPeriodIds(record: PersistedMemoryRecord): string[] {
       )
     : [];
 }
+/** Attestations are written only with a new memory; an empty table attests none. */
+export async function setupMemoryPeriodAttestation(tx: SqlExecutor) {
+  await tx.execute(
+    'CREATE TABLE IF NOT EXISTS memory_period_attestation(memory_id TEXT NOT NULL,revision TEXT NOT NULL,parents_json TEXT NOT NULL,PRIMARY KEY(memory_id,revision))',
+  );
+  await tx.execute(
+    'CREATE TRIGGER IF NOT EXISTS memory_period_attestation_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_period_attestation WHERE memory_id=OLD.id; END',
+  );
+}
+
 /** Only a new or already-attested reviewed identity may attest exact persisted current questions.
  * A shared period hash or a later current parent must never upgrade existing legacy text. */
 export async function attestNewMemoryPeriods(
@@ -61,6 +71,36 @@ export async function attestNewMemoryPeriods(
     )
       return;
   }
+  const parents = await currentPeriodParents(tx, record);
+  if (!parents) return;
+  await setupMemoryPeriodAttestation(tx);
+  await tx.execute(
+    'INSERT OR IGNORE INTO memory_period_attestation VALUES (?,?,?)',
+    [record.id, reviewedMemoryRevision(record), JSON.stringify(parents)],
+  );
+}
+
+/** The person saved the cited questions again and the memory still says exactly
+ * what they say. Bind it to the questions as stored now. The caller must have
+ * found the memory available before that save: this never upgrades another one. */
+export async function renewMemoryPeriodAttestation(
+  tx: SqlExecutor,
+  record: PersistedMemoryRecord,
+) {
+  const parents = await currentPeriodParents(tx, record);
+  if (!parents) return;
+  await tx.execute(
+    'UPDATE memory_period_attestation SET parents_json=? WHERE memory_id=? AND revision=?',
+    [JSON.stringify(parents), record.id, reviewedMemoryRevision(record)],
+  );
+}
+
+/** The current questions that the memory names, when they cover every period of
+ * it. Otherwise nothing proves those periods. */
+async function currentPeriodParents(
+  tx: SqlExecutor,
+  record: PersistedMemoryRecord,
+) {
   const refs =
     (
       record.meta.provenance as {
@@ -72,7 +112,7 @@ export async function attestNewMemoryPeriods(
   const tables = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('visit_questions','visit_period_policy')",
   );
-  if (tables.rows.length !== 2) return;
+  if (tables.rows.length !== 2) return undefined;
   for (const ref of refs) {
     if (ref.kind !== 'visit_question') continue;
     const row = (
@@ -92,17 +132,9 @@ export async function attestNewMemoryPeriods(
     for (const source of parsed.data.healthContextSources ?? [])
       covered.add(healthPeriodDependencyId(source));
   }
-  if (!periods.every(id => covered.has(id))) return;
-  await tx.execute(
-    'CREATE TABLE IF NOT EXISTS memory_period_attestation(memory_id TEXT NOT NULL,revision TEXT NOT NULL,parents_json TEXT NOT NULL,PRIMARY KEY(memory_id,revision))',
-  );
-  await tx.execute(
-    'CREATE TRIGGER IF NOT EXISTS memory_period_attestation_removed AFTER DELETE ON agent_memory_records BEGIN DELETE FROM memory_period_attestation WHERE memory_id=OLD.id; END',
-  );
-  await tx.execute(
-    'INSERT OR IGNORE INTO memory_period_attestation VALUES (?,?,?)',
-    [record.id, reviewedMemoryRevision(record), JSON.stringify(parents)],
-  );
+  return memoryPeriodIds(record).every(id => covered.has(id))
+    ? parents
+    : undefined;
 }
 
 /** Recheck exact attested parent revisions on every read; a later question with the

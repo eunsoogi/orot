@@ -5,8 +5,6 @@ import { AssistantAppearanceProvider } from '../AssistantAppearanceProvider';
 import { appearanceStore } from '../appearanceStore';
 import type { AssistantAppearance } from '../appearance';
 
-jest.unmock('../../appEntry/useStartupMinimumDisplay');
-
 jest.mock('../appearanceStore', () => ({
   appearanceStore: { load: jest.fn(), save: jest.fn() },
 }));

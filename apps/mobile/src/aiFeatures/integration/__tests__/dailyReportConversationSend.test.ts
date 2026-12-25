@@ -11,6 +11,7 @@ import { prepareDailyReportConversationEvidence } from '../dailyReportConversati
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { providerSuccess } from '@orot/model-runtime';
+import { materialConceptWord } from '../materialWords';
 
 // The dispatch race isolates consent and provider calls; SQLCipher deletion is covered separately.
 jest.mock('../deletionAwareEvidence', () => ({
@@ -168,7 +169,9 @@ test.each([false, true])(
       expect(outcome.status).not.toBe('answer');
     } else {
       expect(generate).toHaveBeenCalled();
-      expect(JSON.stringify(generate.mock.calls)).toContain('heart_rate');
+      expect(JSON.stringify(generate.mock.calls)).toContain(
+        materialConceptWord('heart_rate'),
+      );
       expect(JSON.stringify(generate.mock.calls)).not.toContain('private-id');
     }
   },
@@ -224,7 +227,9 @@ test('only cited local facts are admitted and changes invalidate the selected re
     signal: controller.signal,
   });
   expect(prepared?.items).toHaveLength(1);
-  expect(prepared?.items[0]?.content).toContain('heart_rate');
+  expect(prepared?.items[0]?.content).toContain(
+    materialConceptWord('heart_rate'),
+  );
   expect(JSON.stringify(prepared?.items)).not.toContain('private-id');
   expect(await prepared?.isCurrent()).toBe(true);
   current = false;

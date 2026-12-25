@@ -1,4 +1,5 @@
 import { createObservedVoiceCaptionReader } from './conversationVoiceObservedCaptionStorage';
+import { createVoiceDeliveryStorage } from './voiceCallDeliveries';
 import { decodeRetainedConversationTaskRow } from './decodeRetainedConversationTaskRow';
 import {
   setupConversationVoiceEndMarkers,
@@ -75,6 +76,7 @@ export function createConversationTaskCardStorage(
   }
   return {
     ...createObservedVoiceCaptionReader(database, ensure, requireSession),
+    ...createVoiceDeliveryStorage(database, ensure),
     async writeTaskCard(input: {
       sessionId: string;
       sessionVersion: number;
@@ -84,6 +86,7 @@ export function createConversationTaskCardStorage(
       task: ConversationTaskCard;
       observedVoiceCaptions?: unknown;
       captionWriteCurrent?: () => boolean;
+      voiceDeliveries?: readonly string[];
       signal?: AbortSignal;
     }) {
       if (
@@ -193,6 +196,8 @@ export function createConversationTaskCardStorage(
       sessionId: string,
       version: number,
       selectedIds?: readonly string[],
+      /** Leave out a stored card that cannot be decoded instead of failing. */
+      skipUnreadable = false,
     ) {
       const selected = conversationSelectedIds('id', selectedIds);
       await ensure();
@@ -216,7 +221,14 @@ export function createConversationTaskCardStorage(
             ...selected.parameters,
           ],
         );
-        cards = result.rows.map(decodeRetainedConversationTaskRow);
+        cards = result.rows.flatMap(row => {
+          try {
+            return [decodeRetainedConversationTaskRow(row)];
+          } catch (error) {
+            if (skipUnreadable) return [];
+            throw error;
+          }
+        });
       });
       return cards;
     },

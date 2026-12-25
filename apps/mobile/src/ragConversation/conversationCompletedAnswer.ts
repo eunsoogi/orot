@@ -1,5 +1,6 @@
-import { possibilityConversationOnlyField } from './conversationReportPresentation';
+import { possibilityReplyField } from './conversationReportPresentation';
 import { currentFileConversationAnswer } from './currentFileConversationTurn';
+import type { SavedFileTurn } from './conversationFileTurnRetention';
 import type { RagConversationOutcome } from './outcome';
 import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationSession } from './conversationSessionTypes';
@@ -23,7 +24,8 @@ export function conversationCompletedAnswer(input: {
     answerCreatedAt?: () => string | undefined;
   }>;
   retentionUnavailable?: boolean;
-  currentFile?: boolean;
+  /** Present for a file question, whether or not its answer was saved. */
+  currentFile?: { readonly saved: () => SavedFileTurn | undefined };
   dailyReport?: ConversationSession['dailyReport'];
   copy: { noEvidence: string; insufficient: string };
   outcome: Exclude<
@@ -44,6 +46,7 @@ export function conversationCompletedAnswer(input: {
         input.userMessageId,
         messageId,
         outcome,
+        input.currentFile.saved(),
       ),
     );
   if (
@@ -118,11 +121,9 @@ export function conversationCompletedAnswer(input: {
       ? outcome.answer
       : outcome.status === 'no_evidence'
         ? input.copy.noEvidence
-        : outcome.guidance === 'recording_selector'
-          ? t('ragConversation.conversation.recordingSelectorClarification')
-          : outcome.guidance === 'visit_goal'
-            ? t('visitQuestions.conversation.clarifyGoal')
-            : input.copy.insufficient;
+        : outcome.guidance === 'visit_goal'
+          ? t('visitQuestions.conversation.clarifyGoal')
+          : input.copy.insufficient;
   update(id, {
     pendingMessage: null,
     // A generated report is retained on its own message, not selected for every later prompt.
@@ -165,9 +166,7 @@ export function conversationCompletedAnswer(input: {
         ...(outcome.status === 'answer'
           ? {
               ...dailyReportFields(outcome),
-              ...possibilityConversationOnlyField(
-                outcome.possibilityConversationOnly,
-              ),
+              ...possibilityReplyField(outcome),
               ...(outcome.savedCitationSourceCount
                 ? { savedCitationSourceCount: outcome.savedCitationSourceCount }
                 : {}),

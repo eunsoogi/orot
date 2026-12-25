@@ -46,7 +46,7 @@ final class RealtimeVoiceSocket: RealtimeSocketPort {
         guard closing == nil, captionTerminal.prepared == nil, let task = socket else { return false }
         let currentEpoch = epoch
         guard let writes = permit.prepare(frames), epoch == currentEpoch, socket === task, closing == nil, captionTerminal.prepared == nil,
-              !queue.contains(where: { $0.permit != nil }) else { return false }
+              permit.mayFollow(queue) else { return false }
         let size = writes.reduce(0) { $0 + $1.text.utf8.count }
         guard bytes + size <= 512 * 1024 else { return false }
         if let ticket = permit.ticket {
@@ -140,8 +140,8 @@ final class RealtimeVoiceSocket: RealtimeSocketPort {
 
     private func receive(_ task: RealtimeVoiceSocketTask, epoch current: Int) {
         LiveSocketReadPump.receive(task, owner: { [weak self] in self?.epoch == current && self?.socket === task }) { [weak self] decoded in
-            guard let self else { return }
-            guard let (event, message) = decoded else { transportFailed(); return }
+            guard let self else { return }; guard let (event, message) = decoded else { transportFailed(); return }
+            captionTerminal.late?(event) // Set only while an observed close awaits its confirmation.
             if let closing, let confirmed = Self.captionTerminalReceipt(event, closing: closing) {
                 close(confirmed: confirmed)
             } else if closing == nil, captionTerminal.prepared == nil {
@@ -190,11 +190,11 @@ final class RealtimeVoiceSocket: RealtimeSocketPort {
         return epoch == owner && socket === task && captionTerminal.prepared == sessionID
     }
 
-    func finishObservedLive(sessionID: String, completion: @escaping (Bool) -> Void) {
+    func finishObservedLive(sessionID: String, late: @escaping ([String: Any]) -> Void, completion: @escaping (Bool) -> Void) {
         guard socket != nil, closing == nil else { completion(false); return }
         guard responsesTransportCurrent == nil ? captionTerminal.prepared == nil : captionTerminal.prepared == sessionID
         else { close(); completion(false); return }
-        captionTerminal.completion = completion
+        captionTerminal.completion = completion; captionTerminal.late = late
         finishLive(sessionID: sessionID)
     }
 

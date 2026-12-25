@@ -11,7 +11,7 @@ import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localE
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { readDailyReportPresentation } from '../dailyReportPresentation';
-import { prepareOwnedDailyBookmarkFixtureSession } from './dailyBookmarkDeviceSelectionFixture';
+import { prepareOwnedDailyBookmarkFixtureSession } from './dailyBookmarkSelectionFixture';
 import { visitQuestionCiting } from './savedCalendarCitations';
 import { withoutSavedReportChecks } from './withoutSavedReportChecks';
 
@@ -23,6 +23,39 @@ export const shownSavedCalendarReport = [
   'Original report',
   ['Synthetic Calendar-derived question'],
 ];
+
+/** Open the report from each surface; returns what each shows. */
+export async function openSavedCalendarReport(
+  database: SqlDatabase,
+  identityKey: string,
+) {
+  const conversations = createConversationArtifactStorage(database);
+  const [first, second] = await withoutSavedReportChecks(async () => [
+    await conversations.readSavedGeneratedReportReference(
+      'calendar-turn',
+      () => true,
+    ),
+    await conversations.readSavedGeneratedReportReference(
+      'calendar-turn',
+      () => true,
+    ),
+  ]);
+  const daily = await readDailyReportPresentation(database, identityKey);
+  const visit = await loadSavedVisitQuestionState({
+    appointmentId: 'synthetic-appointment',
+    records: createRecordRepository(database),
+    sourceReader: createLocalHealthEvidenceRepository(database),
+    registry: new LocalEvidenceReferenceRegistry(),
+  });
+  return [
+    first?.report.observations[0]?.text,
+    second?.report.observations[0]?.text,
+    daily?.status === 'saved' ? daily.report.observations[0]?.text : null,
+    visit.status === 'ready'
+      ? visit.questions.map(q => q.questionText)
+      : visit.status,
+  ];
+}
 
 /** Save a synthetic Daily Report built from the Calendar while access was
  * granted, with a bookmark and a reviewed visit question that cite it. The
@@ -125,7 +158,7 @@ export async function seedCalendarDailyReport(
   });
   if (stored.status !== 'saved') throw new Error('Unsaved calendar fixture');
   const conversations = createConversationArtifactStorage(database);
-  await prepareOwnedDailyBookmarkFixtureSession(conversations, false);
+  await prepareOwnedDailyBookmarkFixtureSession(conversations);
   const turn = {
     id: 'calendar-turn',
     sessionId: 'follow-up-session',
@@ -160,34 +193,7 @@ export async function seedCalendarDailyReport(
   const saved = await readDailyReportPresentation(database, identity.key);
   if (saved?.status !== 'saved') throw new Error('Expected saved report');
   await repository.put('visit_question', visitQuestionCiting(saved));
-  /** Open the report from each surface; returns what each shows. */
-  const open = async () => {
-    const [first, second] = await withoutSavedReportChecks(async () => [
-      await conversations.readSavedGeneratedReportReference(
-        turn.id,
-        () => true,
-      ),
-      await conversations.readSavedGeneratedReportReference(
-        turn.id,
-        () => true,
-      ),
-    ]);
-    const daily = await readDailyReportPresentation(database, identity.key);
-    const visit = await loadSavedVisitQuestionState({
-      appointmentId: 'synthetic-appointment',
-      records: repository,
-      sourceReader: createLocalHealthEvidenceRepository(database),
-      registry: new LocalEvidenceReferenceRegistry(),
-    });
-    return [
-      first?.report.observations[0]?.text,
-      second?.report.observations[0]?.text,
-      daily?.status === 'saved' ? daily.report.observations[0]?.text : null,
-      visit.status === 'ready'
-        ? visit.questions.map(q => q.questionText)
-        : visit.status,
-    ];
-  };
+  const open = () => openSavedCalendarReport(database, identity.key);
   /** Rows changed so far on this connection. */
   const writes = async () =>
     Number((await database.execute('SELECT total_changes() AS n')).rows[0]?.n);

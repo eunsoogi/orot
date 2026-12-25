@@ -236,7 +236,7 @@ test('the actual restored duration marker reads only its exact local captions af
     await waitFor(() => expect(cold.getByText(/안녕하세요/)).toBeTruthy());
     assertObservedVoiceFixture(cold);
     expect(
-      cold.getByText('통화 중 확인된 일부 자막입니다. 전체 전사는 아닙니다.'),
+      cold.getByText(/^통화 중 받은 자막이에요\. 일부가 빠지거나/),
     ).toBeTruthy();
     await fireEvent.press(cold.getByRole('button', { name: '자막 닫기' }));
     expect(cold.queryByText(/안녕하세요/)).toBeNull();

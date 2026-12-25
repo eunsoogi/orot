@@ -3,16 +3,26 @@ import {
   type AnalysisBudgetOption,
 } from './routedPossibilityBudget';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
+import { conversationReplyRules } from '../../ragConversation/conversationReplyLimit';
 import { continuationInput } from '../../storage/conversationWorkflowContinuationIdentity';
 
 /** Older protected invocations predate optional aggregate request/evidence limits.
  * Only select that exact historical shape, never relax the final identity check
  * or restore arbitrary limits from persisted/untrusted text. */
 export function restoreConversationRequestBudget<T>(
-  options: MultiAgentWorkflowOptions<T>,
+  original: MultiAgentWorkflowOptions<T>,
   exactInput: string,
   analysisOption?: AnalysisBudgetOption,
 ): MultiAgentWorkflowOptions<T> {
+  // A continued answer keeps the output limit it started with. The limit is not part
+  // of the saved identity, so an answer saved before it existed still continues.
+  const options = {
+    ...original,
+    ...conversationReplyRules(
+      original.context,
+      analysisOption?.contextWindowTokens,
+    ),
+  };
   if (continuationInput(options) === exactInput) return options;
   const analysis = routedPossibilityBudget(
     options,

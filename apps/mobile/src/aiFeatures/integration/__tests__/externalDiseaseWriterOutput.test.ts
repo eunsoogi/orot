@@ -75,12 +75,12 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
         type: 'result',
         value: {
           answerKind: 'grounded',
+          supportingEvidenceIds: [record.evidenceId],
           answer: {
             ...limitedConsultedAnswer,
             unknowns: limitedConsultedAnswer.unknowns.repeat(25),
           },
         },
-        citations: [record.evidenceId],
       });
       const { provider, modelId, observations } = externalReportTransport(
         vendor,
@@ -91,6 +91,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
               id: 'owned-disease-read',
               arguments: { query: '심박수' },
             },
+            omitsTerminalStatus: !closedCorrection,
           },
           {
             text: closedCorrection
@@ -98,6 +99,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
                   ...JSON.parse(envelope),
                   value: {
                     answerKind: 'grounded',
+                    supportingEvidenceIds: [record.evidenceId],
                     answer: {
                       ...limitedConsultedAnswer,
                       observations:

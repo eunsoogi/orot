@@ -174,7 +174,8 @@ export function createConversationSessionRetention(input: {
       const started = lifecycle;
       const storage = await input.openStorage();
       if (
-        (await storage.activeSessionVersion(durableId)) !== expectedVersion ||
+        (await storage.activeSessionVersion(durableId, true)) !==
+          expectedVersion ||
         !isCurrent() ||
         started !== lifecycle
       )
@@ -204,6 +205,7 @@ export function createConversationSessionRetention(input: {
         task: import('../storage/conversationTaskCards').ConversationTaskCard;
         observedVoiceCaptions?: unknown;
         captionWriteCurrent?: () => boolean;
+        voiceDeliveries?: readonly string[];
       },
       signal: AbortSignal,
       expectedVoiceLease?: { readonly id: string; readonly version: number },

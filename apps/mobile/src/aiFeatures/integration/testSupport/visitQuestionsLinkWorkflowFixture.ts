@@ -101,13 +101,17 @@ export async function runVisitLinkWorkflow(
       ],
     }),
   );
-  const selection = { providerId: APPLE_PROVIDER_ID, modelId: apple.modelId };
+  const selection = {
+    providerId: opts.remote ? 'synthetic-tools' : APPLE_PROVIDER_ID,
+    modelId: apple.modelId,
+  };
   const selected = {
     status: 'ready' as const,
     selection,
     option: apple,
     provider: {
       ...apple.provider,
+      id: selection.providerId,
       generate,
       capabilities: { ...apple.provider.capabilities, toolCalling: true },
     },
@@ -150,12 +154,16 @@ export async function runVisitLinkWorkflow(
         displayed,
         lease: { id: 'selected', version: 0 },
         current: () => true,
-        confirmProtected: async () => {
-          protectCalls++;
-          return opts.confirmProtected
-            ? opts.confirmProtected(database, protectCalls)
-            : true;
-        },
+        sameTarget: () => true,
+        protection: () => ({
+          intact: () => true,
+          confirm: async () => {
+            protectCalls++;
+            return opts.confirmProtected
+              ? opts.confirmProtected(database, protectCalls)
+              : true;
+          },
+        }),
         captureLinkAdmission: async () => {
           const captured = await owner.capture();
           hookActive = true;

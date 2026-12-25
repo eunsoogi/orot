@@ -1,6 +1,9 @@
 import { isOnDeviceAppDataSelection } from '../agent/execution/appDataModelAllowlist';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
-import type { ConversationToolContext } from './conversationToolContext';
+import {
+  isUsersOwnRequest,
+  type ConversationToolContext,
+} from './conversationToolContext';
 import type { ConversationToolRequest } from './conversationToolOffer';
 import {
   conversationRequestContents,
@@ -10,6 +13,8 @@ import {
 /** The request fields both the text and the voice utterance observers carry;
  * structural so neither route's observer type is imported here. */
 type RequestObserver = ConversationToolContext & {
+  /** Set only while a call saves one stored original. */
+  readonly liveSaveCurrent?: () => boolean;
   readonly selectedRecordingTranscript?: unknown;
 };
 
@@ -41,6 +46,7 @@ export type ConversationSaveTargetFact = Exclude<
   | ReadTargets[number]
   | 'finalized-user-request'
   | 'user-authored-request'
+  | 'generated-save-request'
   | 'recording-in-request'
 >;
 
@@ -64,6 +70,9 @@ export function describeConversationToolRequest(input: {
   readonly observer?: RequestObserver;
   readonly selected?: SelectedModel;
   readonly readTargets?: ReadTargets;
+  /** Saved recordings can be looked up by what the user says. A picked
+   * recording already answers the request, and a shortcut names none. */
+  readonly savedRecordings?: boolean;
   readonly saveTargets?: Partial<Record<ConversationSaveTargetFact, unknown>>;
   /** The request asks only for medical literature. */
   readonly literatureOnly?: boolean;
@@ -71,18 +80,22 @@ export function describeConversationToolRequest(input: {
 }): ConversationToolRequest {
   const { observer, selected } = input;
   const own =
-    observer?.inputOrigin === 'composer' &&
-    !observer.selectedRecordingTranscript;
-  const composer = observer?.inputOrigin === 'composer';
+    isUsersOwnRequest(observer) && !observer?.selectedRecordingTranscript;
+  // A call that saves a stored original carries no finalized words.
+  const storedTarget = observer?.liveSaveCurrent;
   const facts: Partial<Record<ConversationRequestContent, unknown>> = {
     ...input.saveTargets,
-    'finalized-user-request': true,
+    'finalized-user-request': !storedTarget,
     'user-authored-request': own,
+    'generated-save-request': storedTarget ? storedTarget() : own,
     'recording-in-request':
-      !input.literatureOnly && composer && observer.recordingClarification,
+      input.savedRecordings &&
+      !input.literatureOnly &&
+      observer?.inputOrigin !== 'shortcut' &&
+      !observer?.selectedRecordingTranscript,
   };
   return {
-    feature: 'conversation',
+    feature: storedTarget ? 'voice-call' : 'conversation',
     model: {
       toolCalling: selected?.provider.capabilities.toolCalling === true,
       onDevice: selected !== undefined && isOnDeviceAppDataSelection(selected),

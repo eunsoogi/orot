@@ -4,10 +4,12 @@ import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import { withWritePeriodCalculations } from './writePeriodCalculationScope';
 import { savedReportAccessWithdrawn } from './savedReportDisplayAccess';
+import { UnwrittenSaveError } from './unwrittenSave';
 import {
   type AnswerMemoryBookmarkDisposition,
   type AnswerMemoryTerminalOperation,
   confirmTerminalAnswerBookmark,
+  isPlainCompleteAnswerArtifact,
   sameAnswerMemoryTerminalOperation,
   validAnswerMemoryTerminalOperation,
   writeLegacyAnswerBookmark,
@@ -18,6 +20,9 @@ type Owner = { readonly id: string; readonly version: number };
 type Source = { readonly id: string; readonly owner: Owner };
 type Request = Source & {
   readonly currentRequestId: string;
+  /** A call saves without a retained request of its own. The original, its
+   * session and the at-most-once receipt are still proved here. */
+  readonly requestless?: boolean;
   readonly current: () => boolean;
 };
 
@@ -58,20 +63,21 @@ function readOriginal(tx: SqlExecutor, source: Source) {
   ]);
 }
 
-async function activeWriteRequest(tx: SqlExecutor, input: Request) {
-  return (
-    input.id !== input.currentRequestId &&
-    Boolean(
-      (
-        await tx.execute(
-          `SELECT 1 FROM conversation_requests
-           WHERE id=? AND session_id=? AND session_version=? AND status='active'
-             AND input_json IS NULL AND interruption_reason IS NULL`,
-          [input.currentRequestId, input.owner.id, input.owner.version],
-        )
-      ).rows.length,
-    )
+async function activeWriteRequest(
+  tx: SqlExecutor,
+  input: Request,
+  afterCommit = false,
+) {
+  if (input.id === input.currentRequestId) return false;
+  if (input.requestless === true) return true;
+  const where = afterCommit
+    ? 'id=? AND session_id=? AND session_version=? AND input_json IS NULL'
+    : "id=? AND session_id=? AND session_version=? AND status='active' AND input_json IS NULL AND interruption_reason IS NULL";
+  const found = await tx.execute(
+    `SELECT 1 FROM conversation_requests WHERE ${where}`,
+    [input.currentRequestId, input.owner.id, input.owner.version],
   );
+  return found.rows.length > 0;
 }
 
 export function createConversationAnswerMemory(
@@ -109,34 +115,34 @@ export function createConversationAnswerMemory(
     await ensure();
     let captured: string | undefined;
     let preview: string | undefined;
-    const admit = async (tx: SqlExecutor, expected?: string) =>
+    const admit = async (
+      tx: SqlExecutor,
+      expected?: string,
+      afterCommit = false,
+    ) =>
       withWritePeriodCalculations(tx, async validate => {
-        if (!input.current() || !(await activeWriteRequest(tx, input))) return;
+        if (
+          !input.current() ||
+          !(await activeWriteRequest(tx, input, afterCommit))
+        )
+          return;
         const raw = (await readOriginal(tx, input)).rows[0]?.raw;
         const artifact = decodeConversationArtifact(raw);
         if (
           typeof raw !== 'string' ||
           (expected !== undefined && raw !== expected) ||
-          artifact?.id !== input.id ||
-          artifact.sessionId !== input.owner.id ||
-          artifact.status !== 'complete' ||
-          !artifact.answer.trim() ||
-          artifact.entryIntent !== undefined ||
-          artifact.dailyReport ||
-          artifact.healthSummary ||
-          artifact.visitQuestions ||
-          artifact.treatmentContext ||
-          artifact.submittedInput
+          !isPlainCompleteAnswerArtifact(artifact, input.id, input.owner.id) ||
+          !artifact!.answer.trim()
         )
           return;
         await assertConversationArtifactCurrent(
           tx,
           database,
-          artifact,
+          artifact!,
           false,
           validate,
         );
-        return input.current() ? { raw, answer: artifact.answer } : undefined;
+        return input.current() ? { raw, answer: artifact!.answer } : undefined;
       });
     await database.transaction(async tx => {
       const source = await admit(tx);
@@ -146,33 +152,42 @@ export function createConversationAnswerMemory(
     if (!captured || !preview || !input.current()) return;
     const expected = captured;
     let consumed = false;
+    let inFlight = false;
     async function commit(supplied?: AnswerMemoryTerminalOperation) {
       if (
         consumed ||
+        inFlight ||
         !input.current() ||
         (terminal
           ? !supplied || !sameAnswerMemoryTerminalOperation(terminal, supplied)
           : supplied)
       )
         return;
-      consumed = true;
+      inFlight = true;
       let committed: AnswerMemoryBookmarkDisposition | undefined;
-      await database
-        .transaction(async tx => {
-          if (!(await admit(tx, expected))) return;
-          await setupConversationAnswerMemory(tx);
-          const disposition = terminal
-            ? await writeTerminalAnswerBookmark(tx, input, terminal)
-            : await writeLegacyAnswerBookmark(tx, input.id);
-          if (!disposition) return;
-          if (!(await admit(tx, expected)) || !input.current())
-            throw new Error('The original answer or request changed.');
-          tx.commit();
-          committed = disposition;
-        })
-        .catch(error => {
-          if (!committed) throw error;
-        });
+      try {
+        await database
+          .transaction(async tx => {
+            if (!(await admit(tx, expected))) return;
+            await setupConversationAnswerMemory(tx);
+            const disposition = terminal
+              ? await writeTerminalAnswerBookmark(tx, input, terminal)
+              : await writeLegacyAnswerBookmark(tx, input.id);
+            if (!disposition) return;
+            if (!(await admit(tx, expected)) || !input.current())
+              throw new UnwrittenSaveError(
+                'The original answer or request changed.',
+              );
+            tx.commit();
+            committed = disposition;
+            consumed = true;
+          })
+          .catch(error => {
+            if (!committed) throw error;
+          });
+      } finally {
+        inFlight = false;
+      }
       return committed;
     }
     return {
@@ -183,7 +198,7 @@ export function createConversationAnswerMemory(
         terminal ? commit(supplied) : Promise.resolve(undefined),
       confirmTerminalCommit: (op: AnswerMemoryTerminalOperation) =>
         confirmTerminalAnswerBookmark(database, input, terminal, op, tx =>
-          admit(tx, expected),
+          admit(tx, expected, true),
         ),
     };
   }
@@ -220,22 +235,13 @@ export function createConversationAnswerMemory(
         if (!current()) return;
         const artifact = decodeConversationArtifact(row?.result_json);
         if (
-          !artifact ||
-          artifact.id !== artifactId ||
-          artifact.sessionId !== row?.session_id ||
-          artifact.status !== 'complete' ||
-          artifact.entryIntent !== undefined ||
-          artifact.dailyReport ||
-          artifact.healthSummary ||
-          artifact.visitQuestions ||
-          artifact.treatmentContext ||
-          artifact.submittedInput
+          !isPlainCompleteAnswerArtifact(artifact, artifactId, row?.session_id)
         )
           return;
         // Display boundary (#3144): the answer was checked when it was saved
         // and when it was pinned. Showing it again applies access only.
-        if (await savedReportAccessWithdrawn(tx, artifact.id)) return;
-        if (current()) answer = artifact.answer;
+        if (await savedReportAccessWithdrawn(tx, artifact!.id)) return;
+        if (current()) answer = artifact!.answer;
       });
       return current() ? answer : null;
     },

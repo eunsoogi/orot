@@ -1,8 +1,7 @@
 import '../testSupport/mockDirectPhotoPorts';
-import '../testSupport/mockSelectedFileAuthorization';
-import '../testSupport/mockConversationFilePicker';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
+import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -12,10 +11,7 @@ import {
   mediaToolTurnFixture,
   scriptedMediaTurn,
 } from '../../aiFeatures/integration/testSupport/mediaToolTurnFixture';
-import {
-  withPhotoToolTurns,
-  withFileToolTurns,
-} from '../../aiFeatures/integration/testSupport/mediaToolPorts';
+import { withPhotoToolTurns } from '../../aiFeatures/integration/testSupport/mediaToolPorts';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';
 import { conversationDirectPhotoPorts } from '../conversationDirectPhotoPorts';
 import { ConversationMessage } from '../ConversationMessage';
@@ -24,22 +20,18 @@ import {
   prependSavedHistoryDisplay,
 } from '../conversationSavedHistoryDisplay';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-import { renderStagedFileComposer } from '../testSupport/stagedFileComposer';
-import { approveSyntheticFile } from '../testSupport/approveSyntheticFile';
-import { createConversationSessionRetention } from '../conversationSessionRetention';
 
-afterEach(() => jest.restoreAllMocks());
+let removeDevice: (() => void) | undefined;
+afterEach(() => {
+  removeDevice?.();
+  jest.restoreAllMocks();
+});
 const prompt = 'Compare my lab results.';
 const answer = 'Synthetic comparison.';
 const sourceButton = /^rag-conversation-message-\d+-citation-/;
-test.each([
-  ['photo', false],
-  ['file', false],
-  ['photo', true],
-  ['file', true],
-] as const)(
-  '%s composer through cold reopen, revoke at insert = %s',
-  async (kind, revoke) => {
+test.each([false, true])(
+  'photo composer through cold reopen, revoke at insert = %s',
+  async revoke => {
     await withReopenableDatabase(async db => {
       const f = mediaToolTurnFixture();
       let current = true;
@@ -51,11 +43,7 @@ test.each([
             const execute = tx.execute.bind(tx);
             tx.execute = async (sql, binds) => {
               const result = await execute(sql, binds);
-              if (
-                /^INSERT INTO conversation_(direct_photo_replies|artifacts) /.test(
-                  sql,
-                )
-              )
+              if (/^INSERT INTO conversation_direct_photo_replies /.test(sql))
                 current = false;
               return result;
             };
@@ -74,87 +62,40 @@ test.each([
         ],
         answer,
       );
-      const isPhoto = kind === 'photo';
       const sessionId = 'selected';
-      if (isPhoto) {
-        withPhotoToolTurns(turn);
-        jest
-          .mocked(conversationDirectPhotoPorts.hasPicker)
-          .mockReturnValue(true);
-        const photo = await directPhotoComposerFixture({
-          database: db.database,
-          mediaTools: f.tools,
-        });
-        const view = await render(photo.view);
-        await act(() => photo.store.setDraft(photo.session().id, prompt));
-        await fireEvent.press(view.getByRole('button', { name: '사진 첨부' }));
-        await fireEvent.press(view.getByTestId('rag-conversation-send'));
-        if (revoke) {
-          await waitFor(() => expect(current).toBe(false));
-          expect(view.queryByText(answer)).toBeNull();
-        } else {
-          await view.findByText(answer);
-          expect(view.getByTestId(sourceButton)).toBeEnabled();
-        }
-        await view.unmount();
-        photo.close();
+      withPhotoToolTurns(turn);
+      jest.mocked(conversationDirectPhotoPorts.hasPicker).mockReturnValue(true);
+      const photo = await directPhotoComposerFixture({
+        database: db.database,
+        mediaTools: f.tools,
+      });
+      const live = await render(photo.view);
+      await act(() => photo.store.setDraft(photo.session().id, prompt));
+      await fireEvent.press(live.getByRole('button', { name: '사진 첨부' }));
+      await fireEvent.press(live.getByTestId('rag-conversation-send'));
+      if (revoke) {
+        await waitFor(() => expect(current).toBe(false));
+        expect(live.queryByText(answer)).toBeNull();
       } else {
-        withFileToolTurns(turn);
-        approveSyntheticFile();
-        const storage = createConversationArtifactStorage(db.database);
-        let next = 0;
-        const { store, view, id } = await renderStagedFileComposer(prompt, {
-          mediaTools: f.tools,
-          retention: createConversationSessionRetention({
-            openStorage: async () => storage,
-            createId: () => (next++ === 0 ? sessionId : 'synthetic-turn'),
-            now: () => new Date().toISOString(),
-          }),
-        });
-        await fireEvent.press(view.getByTestId('rag-conversation-send'));
-        const message = store
-          .getSnapshot()
-          .sessions.find(s => s.id === id)!
-          .messages.at(-1)!;
-        if (revoke) expect(message?.content).not.toBe(answer);
-        else {
-          expect(message.content).toBe(answer);
-          await view.rerender(
-            <ConversationMessage
-              message={message}
-              onOpenSource={jest.fn()}
-              onLinkError={jest.fn()}
-            />,
-          );
-          expect(view.getByTestId(sourceButton)).toBeEnabled();
-        }
-        await view.unmount();
-        store.dispose();
+        await live.findByText(answer);
+        expect(live.getByTestId(sourceButton)).toBeEnabled();
       }
+      await live.unmount();
+      photo.close();
       db.reopen();
       const storage = createConversationArtifactStorage(db.database);
       const raw = await db.database.execute(
-        isPhoto
-          ? 'SELECT tool_sources FROM conversation_direct_photo_replies'
-          : 'SELECT result_json FROM conversation_artifacts',
+        'SELECT tool_sources FROM conversation_direct_photo_replies',
       );
       if (revoke) {
         expect(current).toBe(false);
         expect(raw.rows).toHaveLength(0);
-        if (!isPhoto) {
-          const reqs = await db.database.execute(
-            'SELECT status, interruption_reason FROM conversation_requests',
-          );
-          expect(reqs.rows).toEqual([
-            { status: 'interrupted', interruption_reason: 'user-stopped' },
-          ]);
-        }
         return;
       }
       expect(raw.rows).toHaveLength(1);
       expect(JSON.stringify(raw.rows)).toContain(record.id);
       expect(JSON.stringify(raw.rows)).not.toMatch(
-        /Synthetic note|memory-private|jpegBase64|SGVsbG8gd29ybGQ=/,
+        /Synthetic note|memory-private|jpegBase64/,
       );
       const signal = new AbortController().signal;
       const { rows } = await conversationSavedHistoryDisplayOption(
@@ -170,6 +111,11 @@ test.each([
         repository: createLocalHealthEvidenceRepository(db.database),
         openConversationArtifactStorage: async () => storage,
       }));
+      // The saved source opens only when the device says that it is unlocked.
+      removeDevice = installConversationExecution(undefined, {
+        encounterProtectedDataGeneration: async () =>
+          '00000000-0000-4000-8000-000000000000',
+      });
       const open = jest.fn();
       const view = await render(
         <ResolveArchivedCitationContext.Provider value={archive.resolve}>

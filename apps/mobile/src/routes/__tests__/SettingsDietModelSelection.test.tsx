@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
@@ -41,7 +42,7 @@ jest.mock('../../providers/selection/privateCloudCompute', () => ({
   loadPrivateCloudComputeOption: jest.fn(),
 }));
 
-const base = createAppleSelectionOption('available');
+const base = createAppleSelectionOption('available', 4096);
 function exactOption(id: string, model: string, title: string) {
   const provider: LanguageModelProvider = {
     id,

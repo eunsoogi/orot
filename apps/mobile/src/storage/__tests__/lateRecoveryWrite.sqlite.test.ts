@@ -1,0 +1,25 @@
+import '../../../test-support/mocks/conversationExecution';
+import { states, type State } from '../testSupport/deletedMemoryText';
+import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
+import { byTheApp, writes } from '../testSupport/lateRecoveryWrites';
+
+describe.each(Object.keys(writes))(
+  'no deletion around the write of %s leaves the text',
+  name => {
+    test.each(Object.keys(states) as State[])(
+      '%s',
+      async state => {
+        const swept = await textLeftByDeletionAt(
+          state,
+          (database, type) => writes[name]!(database, type).catch(String),
+          // A preview that is already saved stays, as every saved result does.
+          { afterwards: false },
+        );
+        expect(swept).toMatchObject({ outcome: 'written', left: [] });
+        expect(byTheApp(swept.written)).toEqual([]);
+        expect(swept.deletions).toBeGreaterThan(10);
+      },
+      120_000,
+    );
+  },
+);

@@ -1,3 +1,4 @@
+import { memoryErasureGuard } from './memoryContentChange';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 
@@ -63,7 +64,7 @@ export async function setupConversationPreviewSchema(tx: SqlExecutor) {
     for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
       await replaceTriggerDefinition(
         tx,
-        `CREATE TRIGGER conversation_preview_${table}_${event.toLowerCase()} AFTER ${event} ON ${table} BEGIN DELETE FROM conversation_request_previews; END`,
+        `CREATE TRIGGER conversation_preview_${table}_${event.toLowerCase()} AFTER ${event} ON ${table} ${memoryErasureGuard(table, event)}BEGIN DELETE FROM conversation_request_previews; END`,
       );
     }
   }
@@ -73,8 +74,9 @@ export async function setupConversationPreviewSchema(tx: SqlExecutor) {
 export async function conversationPreviewSchemaSnapshot(
   tx: SqlExecutor,
 ): Promise<string | null> {
+  // Saved calls are no input of a preview, so their own tables do not count.
   const result = await tx.execute(
-    "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'trigger', 'view') AND name NOT LIKE 'sqlite_%' AND name NOT IN ('conversation_voice_end_markers', 'conversation_voice_end_markers_session_removed', 'conversation_voice_observed_captions', 'voice_observed_captions_marker_removed', 'voice_observed_captions_session_removed') ORDER BY type, name",
+    "SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'trigger', 'view') AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'conversation_voice_*' AND name NOT IN ('voice_observed_captions_marker_removed', 'voice_observed_captions_session_removed', 'conversation_prompt_checkpoint_call_removed') ORDER BY type, name",
   );
   const tables = new Set(
     result.rows.filter(row => row.type === 'table').map(row => row.name),

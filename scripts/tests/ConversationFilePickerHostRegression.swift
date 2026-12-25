@@ -12,7 +12,31 @@ enum ConversationFilePickerHostRegression {
         try checkSyntheticFileSelectionAndRemoval()
         try checkInvalidContentRejected()
         try checkProtectionNotificationCancelsOnlyRegisteredRead()
+        try checkOriginalSurvivesUnreadableText()
         print("Conversation file picker host regression passed")
+    }
+
+    private static func checkOriginalSurvivesUnreadableText() throws {
+        func original(_ text: String, _ extracted: ConversationFilePayload.Extracted) throws -> [String: Any] {
+            try ConversationFilePayload.original(
+                Data(text.utf8), mediaType: "text/plain", contentHash: "synthetic", extracted: extracted,
+            )
+        }
+        let note = "Synthetic note"
+        let read = try MedicalDocumentTextExtractor.extract(data: Data(note.utf8), fileExtension: "txt")
+        let full = try original(note, .success(read))
+        precondition((full["sections"] as? [[String: Any]])?.first?["text"] as? String == note)
+        precondition(full["utf8Text"] as? String == note)
+
+        // The original goes without text to show; a model that needs the text gets no file.
+        let unreadable = ConversationFilePayload.Extracted.failure(MedicalDocumentExtractionFailure.emptyDocument)
+        let kept = try original(note, unreadable)
+        precondition(kept["sections"] == nil)
+        precondition(kept["base64"] as? String == Data(note.utf8).base64EncodedString())
+        precondition((try? ConversationFilePayload.text(unreadable)) == nil)
+
+        // A cancelled read hands over nothing, not even the original.
+        precondition((try? original(note, .failure(CancellationError()))) == nil)
     }
 
     private static func checkProtectionNotificationCancelsOnlyRegisteredRead() throws {
@@ -147,9 +171,10 @@ enum ConversationFilePickerHostRegression {
         waitForOutcome { outcomes }
 
         precondition(outcomes.count == 1)
-        guard case let .selected(receipt) = outcomes[0] else {
+        guard case let .selected(receipt, name) = outcomes[0] else {
             preconditionFailure("Expected .selected outcome for synthetic UTF-8 file")
         }
+        precondition(name == "note.txt", "The picked file name reaches the saved turn")
         precondition(receipt.mediaType == "text/plain")
         precondition(receipt.byteCount == payload.count)
         precondition(draft.receipt == receipt)
@@ -167,7 +192,7 @@ enum ConversationFilePickerHostRegression {
         let secondPicker = ConversationFilePicker(draft: draft) { secondOutcomes.append($0) }!
         secondPicker.documentPicker(secondPicker.controller, didPickDocumentsAt: [file])
         waitForOutcome { secondOutcomes }
-        guard case let .selected(secondReceipt) = secondOutcomes.first else {
+        guard case let .selected(secondReceipt, _) = secondOutcomes.first else {
             preconditionFailure("Expected second .selected outcome for synthetic UTF-8 file")
         }
         guard let consumed = draft.consumeVerifiedOriginal(secondReceipt),

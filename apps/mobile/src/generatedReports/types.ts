@@ -29,11 +29,15 @@ export interface GeneratedReportDetail {
   readonly savedReportCreatedAt?: string;
   readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
   readonly visitQuestions?: readonly GeneratedVisitQuestion[];
+  /** Caveats and notices stored with the saved questions; display text only. */
+  readonly visitQuestionNotes?: import('../nextVisitQuestions/storedQuestionNotes').StoredQuestionNotes;
   readonly analysis?: import('../diseaseHypotheses/types').DiseaseHypothesisAnalysis;
   /** Only from the exact validated standalone Daily Report; not an archive link target. */
   readonly dailyReport?: import('../ragConversation/conversationReportTemplate').ConversationReport;
   /** Saved display metadata only; confers no source opening or read authority. */
   readonly savedDailySources?: import('./SavedDailyReportBody').SavedDailySources;
+  /** Exact active saved Daily selection; source authority is separately bound by the reader and route. */
+  readonly savedDailySource?: SavedDailySource;
   /** Parsed only from a complete, currently validated Conversation possibility artifact. */
   readonly conversationPossibility?: NonNullable<
     ReturnType<
@@ -61,6 +65,30 @@ export interface GeneratedReportDetail {
   };
   /** Bound only to the exact rendered committed standalone possibility snapshot. */
   readonly bookmarkOriginal?: (current: () => boolean) => Promise<boolean>;
+}
+export type SavedDailySourceTarget = Readonly<{
+  turnId: string;
+  createdAt: string;
+  savedDailyReport: Readonly<{
+    identity: import('@orot/domain').DailyReportIdentity;
+    runId: string;
+    revision: number;
+  }>;
+}>;
+export interface SavedDailySource {
+  readonly target: SavedDailySourceTarget;
+  readonly availability: import('../aiFeatures/integration/dailyReportSourceAvailability').DailyReportSourceAvailability;
+  readonly resolve?: NonNullable<
+    import('../aiFeatures/integration/featureServices').AiFeatureServices['dailyReportSources']
+  >;
+  readonly claim?: (
+    reference: import('@orot/agent-runtime').EvidenceReference,
+    target: SavedDailySourceTarget,
+  ) => GeneratedReportCitationSelection | undefined;
+  readonly open?: (selection: GeneratedReportCitationSelection) => void;
+  readonly actionCurrent?: () => boolean;
+  readonly presentationCurrent?: () => boolean;
+  readonly retire?: () => void;
 }
 export type StandaloneSummarySourceTarget = Readonly<{
   turnId: string;
@@ -91,7 +119,10 @@ export type SavedVisitSourceTarget = Readonly<{
   );
 }>;
 export interface GeneratedReportCitationSelection {
-  readonly target: GeneratedReportSourceTarget | SavedVisitSourceTarget;
+  readonly target:
+    | GeneratedReportSourceTarget
+    | SavedVisitSourceTarget
+    | SavedDailySourceTarget;
   readonly ordinal: number;
 }
 export interface GeneratedReportReader {
@@ -102,6 +133,9 @@ export interface GeneratedReportReader {
   >;
   readonly savedVisitSource?: ReturnType<
     typeof import('./savedVisitRecordsSource').createSavedVisitRecordsSource
+  >;
+  readonly savedDailySource?: ReturnType<
+    typeof import('./savedDailyRecordsSource').createSavedDailyRecordsSource
   >;
   readonly standaloneSummarySources?: ReturnType<
     typeof import('./standaloneSummarySources').createStandaloneSummarySources

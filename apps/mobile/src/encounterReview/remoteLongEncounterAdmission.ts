@@ -29,39 +29,47 @@ export async function admitRemoteLongEncounter(input: {
   // selected-model page execution: one bounded request per page with its own
   // consent check.
   const perPage = sendsEncounterPagesThroughSelectedModel(choice.providerId);
+  const plan = !perPage && selectedChatGPTAccountId(choice);
+  if (!perPage && !plan) return 'model-unavailable' as const;
+  const { settingsConsentCredential } =
+    require('../agent/execution/settingsConsentCredential') as typeof import('../agent/execution/settingsConsentCredential');
+  const { resolveSettingsConsentTarget } =
+    require('../agent/execution/settingsConsentOwner') as typeof import('../agent/execution/settingsConsentOwner');
+  const { isSettingsOnlyExecutionConsent } =
+    require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
+  const { canReuseConsent, consentRevision } =
+    require('../agent/execution/consentRevision') as typeof import('../agent/execution/consentRevision');
+  const revision = consentRevision();
+  const credential = await settingsConsentCredential(choice.providerId).catch(
+    () => null,
+  );
+  const permitted = () =>
+    credential?.isCurrent() === true &&
+    canReuseConsent() &&
+    consentRevision() === revision;
+  const active = () =>
+    !lifetime.aborted && input.selectionCurrent() && permitted();
+  if (signal.aborted || lifetime.aborted || !input.selectionCurrent())
+    return null;
+  // Ask for the model before the bridge and consent checks. A missing account or
+  // key leaves no credential either, and must be reported as the model.
+  const selected = await resolve();
+  if (selected.status === 'unavailable') return 'model-unavailable' as const;
+  // The caller first reports a stopped Start or a changed selection. What is
+  // left is the credential or the permission, as in a short review.
+  if (!permitted()) return 'consent-denied' as const;
   // Resolve at Start so the bridge may be installed after the service loads.
   // An installed bridge can lack its canonical store or protection at this Start.
-  const plan = !perPage && selectedChatGPTAccountId(choice);
-  if (!perPage && !plan) return 'unsupported' as const;
   const bridge =
     plan && !input.nativePlan ? selectedPlanPageNativeOwner() : undefined;
   const nativePlan = plan
     ? (input.nativePlan ?? ((await bridge?.isReady()) ? bridge : undefined))
     : undefined;
   // A selected Plan model still needs native admission even if its bridge
-  // is absent. The transcript length cannot explain that failure.
-  if (plan && !nativePlan) return null;
-  const { isSettingsOnlyExecutionConsent } =
-    require('../agent/execution/useInferenceConsent') as typeof import('../agent/execution/useInferenceConsent');
+  // is absent. Neither the transcript nor the model settings explain that.
+  if (plan && !nativePlan) return 'request-failed' as const;
   if (!isSettingsOnlyExecutionConsent(consent)) return null;
-  const { settingsConsentCredential } =
-    require('../agent/execution/settingsConsentCredential') as typeof import('../agent/execution/settingsConsentCredential');
-  const { resolveSettingsConsentTarget } =
-    require('../agent/execution/settingsConsentOwner') as typeof import('../agent/execution/settingsConsentOwner');
-  const { canReuseConsent, consentRevision } =
-    require('../agent/execution/consentRevision') as typeof import('../agent/execution/consentRevision');
-  const revision = consentRevision();
-  const credential = await settingsConsentCredential(choice.providerId);
-  const active = () =>
-    !lifetime.aborted &&
-    input.selectionCurrent() &&
-    credential?.isCurrent() === true &&
-    canReuseConsent() &&
-    consentRevision() === revision;
-  if (!active() || signal.aborted) return null;
-  const selected = await resolve();
   if (
-    !active() ||
     signal.aborted ||
     selected.status !== 'ready' ||
     !selected.remoteProcessing ||
@@ -84,14 +92,14 @@ export async function admitRemoteLongEncounter(input: {
     'model',
     { ...target, signal: lifetime },
     'encounter_transcript_review',
-  );
+  ).catch(() => null);
   if (
     !owner ||
     !active() ||
     signal.aborted ||
     owner.identity.credentialEpoch !== credential?.epoch
   )
-    return null;
+    return 'consent-denied' as const;
   const authority = bindRemoteEncounterPageAuthority({
     owner,
     target,
@@ -102,7 +110,14 @@ export async function admitRemoteLongEncounter(input: {
   if (!authority) return null;
   return {
     isCurrent: authority.current,
-    denied: authority.denied,
+    // The same selection with a retired authority lost its credential or its
+    // permission, also while a page request was running.
+    denied: () =>
+      authority.denied() ||
+      (!signal.aborted &&
+        !lifetime.aborted &&
+        input.selectionCurrent() &&
+        !authority.current()),
     subscribe(listener: () => void) {
       const stop = authority.subscribe(listener);
       const stopChoice = providerSelectionStore.subscribeChanges(listener);

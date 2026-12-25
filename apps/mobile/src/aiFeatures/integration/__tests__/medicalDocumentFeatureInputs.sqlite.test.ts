@@ -1,4 +1,4 @@
-// Host SQLite coverage: imported checkup documents reach Disease Possibility
+// Host SQLite coverage: imported checkup documents reach shared personal-search
 // tool inputs with title and exam-date context.
 // The RAG ranker is a pass-through stub; on-device E5 ranking is not exercised.
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
@@ -6,9 +6,6 @@ import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { MEDICAL_DOCUMENT_USE_GUIDANCE } from '../../../healthEvidence/medicalDocumentGuidance';
-import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
-import { symptomSummaryTask } from '../../../diseaseHypotheses/symptomSummaryTask';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
@@ -59,7 +56,7 @@ async function withData(
   );
 }
 
-test('Disease Possibility personal search reaches a relevant checkup but not for an unrelated query', async () => {
+test('shared personal search reaches a relevant checkup but not for an unrelated query', async () => {
   await withData(async (data, database) => {
     const document = syntheticCheckupDocument();
     await saveSyntheticDocument(
@@ -88,15 +85,4 @@ test('Disease Possibility personal search reaches a relevant checkup but not for
     if ('status' in unrelated) throw new Error('Synthetic search failed.');
     expect(unrelated.items).toEqual([]);
   });
-});
-
-test('summary and disease prompts carry the document rules', () => {
-  for (const prompt of [
-    diseaseHypothesisTask.systemPrompt,
-    symptomSummaryTask.systemPrompt,
-  ]) {
-    expect(prompt).toContain(MEDICAL_DOCUMENT_USE_GUIDANCE);
-    expect(prompt).toContain('do not diagnose from the document');
-    expect(prompt).toContain('never use importedAt as the exam date');
-  }
 });

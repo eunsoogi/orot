@@ -148,14 +148,16 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
         expect(settle).not.toHaveBeenCalled();
         if (mode === 'denied') {
           expect(mockAuthorize).toHaveBeenCalledTimes(1);
-          expect(reproveMemory).toHaveBeenCalledTimes(2);
+          expect(reproveMemory).toHaveBeenCalledTimes(2 * records.length);
         }
         return;
       }
       await waitFor(() => expect(settle).toHaveBeenCalledTimes(1));
       expect(readMemory).toHaveBeenCalledTimes(1);
       expect(eventOrder).toEqual(['index', 'search']);
-      expect(reproveMemory).toHaveBeenCalledTimes(3);
+      // The reviewed memory and the note are each checked again before use, and
+      // twice while the sources of the result are stored.
+      expect(reproveMemory).toHaveBeenCalledTimes(5 * records.length);
       const [callId, settledChallenge, bytes] = settle.mock.calls[0]!;
       expect([callId, settledChallenge]).toEqual([owner.callId, challengeId]);
       expect(claim).toHaveBeenCalledTimes(1);
@@ -165,12 +167,13 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
         tool: name,
         complete: expect.any(Boolean),
         items: [
-          {
-            evidenceId: expect.stringMatching(/^e[0-9]+$/u),
-            evidenceRevision: expect.any(String),
-            content: expect.stringMatching(/^기억 내용 1, local-id-[0-9]+$/u),
-          },
-        ],
+          /^기억 내용 1, local-id-[0-9]+$/u,
+          /^Synthetic private shortcut note$/u,
+        ].map(content => ({
+          evidenceId: expect.stringMatching(/^e[0-9]+$/u),
+          evidenceRevision: expect.any(String),
+          content: expect.stringMatching(content),
+        })),
       });
       expect(mockAuthorize).toHaveBeenCalledTimes(1);
       expect(mockAuthorize).toHaveBeenCalledWith(

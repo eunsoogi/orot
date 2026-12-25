@@ -1,8 +1,12 @@
+import { dailyTestConsent } from '../testSupport/dailyTestConsent';
 // Daily Summary input with imported checkup documents: which documents of the
 // report day reach the model, with their name and exam date, and which are left
 // out with the reason. Deterministic fake model; real model wording is not
 // verified. Synthetic data only.
-import { createDailyReportSelection as selected } from '../testSupport/dailyReportSelection';
+import {
+  createDailyReportSelection as selected,
+  selectSyntheticDocumentFact,
+} from '../testSupport/dailyReportSelection';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema, type SourceRecord } from '@orot/domain';
 
@@ -91,11 +95,15 @@ async function run(options: Case) {
     const requests: unknown[] = [];
     provider.generate = async (request: Parameters<typeof generate>[0]) => {
       requests.push(request);
+      // Simulate an answer that selects an actual delivered excerpt rather than
+      // its metadata parent. The graph must attach its original source receipt.
+      if (options.heartRate === false)
+        return selectSyntheticDocumentFact(request, TITLE, FINDING);
       return generate(request);
     };
     const service = createDailyReportService({
       database: connection.database,
-      consent: { authorize: async () => 'authorized' },
+      consent: dailyTestConsent(),
       now: () => NOW,
       createRunId: () => 'synthetic-run',
       resolveSelected: async () => selection,
@@ -192,6 +200,15 @@ test('a day with only a checkup still calls the model with the document', async 
   expect(calls).toBeGreaterThan(0);
   expect(result.status).toBe('completed');
   expect(input).toContain(FINDING);
+  if (result.status !== 'completed')
+    throw new Error('Expected saved excerpt report.');
+  expect(
+    result.report.observations.flatMap(fact => fact.sourceReferences),
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ source: 'evidence_span' }),
+    ]),
+  );
 });
 
 test.each([100, 101])(

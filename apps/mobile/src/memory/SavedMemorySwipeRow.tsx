@@ -73,7 +73,10 @@ export function SavedMemorySwipeRow({
             manualHistoryReviewLabel(row.record)
           : t('savedMemory.savedAt', {
               date: formatDateTime(new Date(row.createdAt)),
-            })
+            }) +
+            ('historicalSnapshot' in row && row.historicalSnapshot
+              ? ` · ${t('savedMemory.notReused')}`
+              : '')
       }
       accessibilityHint={t('savedMemory.openDetail')}
       accessibilityActions={accessible.length ? accessible : undefined}

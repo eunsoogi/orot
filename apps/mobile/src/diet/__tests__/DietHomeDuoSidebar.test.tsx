@@ -65,7 +65,7 @@ describe('식단 목록', () => {
           testID: 'diet-add',
           systemImageName: 'plus',
           accessibilityLabel: '새 식단 사진 추가',
-          emphasis: 'primary',
+          emphasis: 'secondary',
           navigationPriority: 'primary',
         }),
       );
@@ -188,10 +188,10 @@ describe('식단 목록', () => {
 
   test.each([
     ['일반 iPhone', 'header', { placement: 'bottom', reservedRightWidth: 0 }],
-    // Without the hinge the screen keeps body controls even if the layout reports a right rail.
+    // Without the hinge the shell still owns them, even if the layout reports a right rail.
     ['일반 iPhone(오른쪽 레이아웃)', 'header', duo],
   ] as const)(
-    '%s keeps the header "+" and only the bar undo',
+    '%s leaves every button to the shared top line',
     async (_name, placement, layout) => {
       jest.mocked(useNavigationActionPlacement).mockReturnValue(placement);
       const mealId = await saveDuoMeal(fixture);
@@ -201,13 +201,17 @@ describe('식단 목록', () => {
         </DuoHost>,
       );
       await screen.findByTestId('diet-meals');
-      expect(screen.getByTestId('diet-add')).toBeVisible();
-      expect(railIds()).toEqual([]);
+      expect(screen.queryByTestId('diet-add')).toBeNull();
+      expect(railIds()).toEqual(['diet-add', 'diet-export-select']);
       await act(async () =>
         startMealUndo(fixture.session, fixture.repository, mealId),
       );
       await screen.findByTestId('diet-undo-bar');
-      expect(railIds()).toEqual(['diet-undo-delete']);
+      expect(railIds()).toEqual([
+        'diet-undo-delete',
+        'diet-add',
+        'diet-export-select',
+      ]);
     },
   );
 });

@@ -3,7 +3,7 @@ import {
   other,
   withRecordings,
 } from '../testSupport/selectedRecordingSqliteFixture';
-import { createConversationRecordingDraft } from '../../../ragConversation/conversationRecordingDraft';
+import { sendHeldRecording } from '../../../ragConversation/testSupport/heldRecording';
 import { guardConversationHistoryProvider } from '../conversationHistoryProviderGuard';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -94,12 +94,11 @@ it('cannot release a result after selected recording ownership is revoked while 
 
 it('keeps the accepted composer ticket scoped across real local retrieval and rechecks it before outgoing dispatch', () =>
   withRecordings(async data => {
-    const draft = createConversationRecordingDraft(jest.fn());
-    expect(draft.select({ key: chosen })).toBe(true);
     let appOwnsTurn = true;
-    const ticket = draft.claim(() => appOwnsTurn);
-    if (!ticket || !ticket.admit()) throw new Error('expected current ticket');
-    expect(draft.get()).toBeNull();
+    const { documents, ticket, answered } = sendHeldRecording(
+      chosen,
+      () => appOwnsTurn,
+    );
     const registry = new LocalEvidenceReferenceRegistry();
     const tool = createSelectedRecordingTranscriptTool(data, registry, ticket);
     const result = await tool.search(request());
@@ -116,9 +115,10 @@ it('keeps the accepted composer ticket scoped across real local retrieval and re
       {} as Parameters<LanguageModelProvider['generate']>[0],
     );
     expect(generate).not.toHaveBeenCalled();
-    expect(draft.claim(() => true)).toBeUndefined();
-    ticket.release();
-    expect(draft.claim(() => true)).toBeUndefined();
+    appOwnsTurn = true;
+    answered();
+    expect(ticket.isCurrent()).toBe(false);
+    expect(documents.all()).toEqual([]);
   }));
 
 it('does not release transcript text after silent protected-data loss during the selected read', () =>

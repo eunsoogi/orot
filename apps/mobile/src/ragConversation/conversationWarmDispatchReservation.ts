@@ -101,11 +101,12 @@ export function prepareWarmDispatchRoute(
   },
   id: number,
   controller: AbortController,
-  signal: AbortSignal,
+  reservationOwner: AbortController,
 ) {
   if (!input.options) return;
+  const { signal } = reservationOwner;
   const epoch = input.selection?.epoch.selection;
-  const plan = prepareWarmDispatchReservation(input.options, id, signal, () => {
+  const sameConversation = () => {
     const owner = input.find(id);
     return (
       !controller.signal.aborted &&
@@ -115,10 +116,19 @@ export function prepareWarmDispatchRoute(
       !!owner &&
       !owner.quarantined
     );
-  });
+  };
+  const plan = prepareWarmDispatchReservation(
+    input.options,
+    id,
+    signal,
+    sameConversation,
+  );
   if (!plan) return;
   const stopWatching = input.selection?.subscribe(() => {
-    if (!plan.owns()) controller.abort();
+    if (!sameConversation()) controller.abort();
+    // The model is being checked again, also by this Send itself. That ends
+    // only the fast route; the Send goes on with the full check.
+    else if (!plan.owns()) reservationOwner.abort();
   });
   const early = warmExecutionHandoff(
     input.options.execution,

@@ -1,4 +1,4 @@
-import { conversationSessionErrorState } from './conversationSessionErrorState';
+import { createConversationLoadedFiles } from './conversationLoadedFiles';
 import { invalidateTasks } from './invalidateConversationTaskRefresh';
 import { conversationPhotoSurface } from './conversationPhotoSurface';
 import { prepareConversationSend } from './conversationSendPreflight';
@@ -6,6 +6,7 @@ import { continuousConversationPolicy } from './continuousConversationPolicy';
 import { conversationRecoveryActions } from './conversationRecoveryActions';
 import { createConversationSessionRequests } from './conversationSessionRequests';
 import { conversationDispatch } from './conversationDispatch';
+import { carryUnsentText } from './unsentComposer';
 import { conversationLiveDisplayActions } from './conversationLiveDisplayActions';
 import type * as S from './conversationSessionTypes';
 import { refreshConversationSources } from './conversationSourceRefresh';
@@ -34,6 +35,7 @@ export function createConversationSessions(
   const { owner, empty } = createConversationSessionSeed();
   let bindSender: S.BindConversationSender = sender => sender;
   let beforeSend: Parameters<typeof conversationDispatch>[0]['beforeSend'];
+  const files = createConversationLoadedFiles();
   let snapshot = initialConversationSnapshot(empty());
   const listeners = createConversationListeners();
   let disposed = false;
@@ -44,12 +46,12 @@ export function createConversationSessions(
   const photoSurface = conversationPhotoSurface(options, activeSessionId);
   const apply = (next: S.ConversationSnapshot | null) => {
     if (!next) return;
-    if (next.activeId !== snapshot.activeId) {
+    const opened = next.activeId !== snapshot.activeId;
+    if (opened) {
       epoch.selection++;
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
-    const opened = next.activeId !== snapshot.activeId;
-    snapshot = next;
+    snapshot = files.keep(carryUnsentText(options, snapshot, next));
     if (opened && !disposed) listed?.open(next.activeId);
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();
@@ -60,9 +62,8 @@ export function createConversationSessions(
     stream = false,
   ) => {
     if (disposed) return;
-    snapshot = conversationSessionErrorState.update(snapshot, id, change);
-    if (stream) listeners.emitStream();
-    else listeners.emit();
+    snapshot = files.update(snapshot, id, change, requests.awaitsSave);
+    (stream ? listeners.emitStream : listeners.emit)();
   };
   const find = (id: number) => snapshot.sessions.find(item => item.id === id)!;
   const { taskState, taskRefresh } = createConversationTasks({
@@ -138,6 +139,7 @@ export function createConversationSessions(
     requests.dispose();
     restoration.dispose();
     options.retention?.invalidate();
+    removal.invalidate();
   }
   const store = {
     ...conversationRecoveryActions({
@@ -220,7 +222,6 @@ export function createConversationSessions(
       if (disposed) return;
       photoSurface.clear();
       disposeRequestOwnership();
-      removal.invalidate();
       apply(initialConversationSnapshot(empty()));
     },
     dispose() {
@@ -228,7 +229,6 @@ export function createConversationSessions(
       disposed = true;
       listeners.dispose();
       disposeRequestOwnership();
-      removal.invalidate();
     },
     ...dispatch,
     treatment: conversationTreatmentOwnership(options, () =>

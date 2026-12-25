@@ -1,11 +1,20 @@
-import { markResearchPeriodPolicy } from './legacyResearchPeriodQuarantine';
-import type { SqlDatabase } from '@orot/storage';
+import {
+  markResearchPeriodPolicy,
+  readQuarantinedResearch,
+} from './legacyResearchPeriodQuarantine';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { RetainedResearch } from '../aiFeatures/integration/retainedResearchSearch';
+import { readOnce } from './readOnce';
+import { readReportClosedToModels } from './reportClosedToModels';
 import { projectResearchArtifact } from './researchArtifactProjection';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import type { SavedSummarySource } from '../diseaseHypotheses/savedSummaries';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
+import {
+  researchOpenToNewUse,
+  readSavedResearch,
+} from './researchArtifactCodec';
 import {
   existingResearchRequest,
   recordResearchRequest,
@@ -77,6 +86,12 @@ export function createResearchArtifactStorage(database: SqlDatabase) {
         ready = undefined;
         throw error;
       }));
+  const readOne = async (
+    read: (tx: SqlExecutor) => Promise<ResearchArtifact | null>,
+  ) => {
+    await ensure();
+    return readOnce(database, read);
+  };
   return {
     async rebuildSearchIndex() {
       await ensure();
@@ -177,29 +192,15 @@ export function createResearchArtifactStorage(database: SqlDatabase) {
     },
     async readUnavailableMetadata(id: number) {
       await ensure();
-      const row = (
-        await database.execute(
-          "SELECT a.id,json_extract(a.snapshot_json,'$.createdAt') AS created_at FROM research_artifacts a JOIN research_period_policy p ON p.artifact_id=a.id WHERE a.id=? AND p.status='quarantined'",
-          [id],
-        )
-      ).rows[0];
-      return row
-        ? {
-            id: Number(row.id),
-            createdAt: String(row.created_at),
-            reason: 'unverifiable_legacy_period' as const,
-            recovery: 'regenerate' as const,
-          }
-        : null;
+      return readQuarantinedResearch(database, id);
     },
-    async read(id: number): Promise<ResearchArtifact | null> {
-      await ensure();
-      let current: ResearchArtifact | null = null;
-      await database.transaction(async tx => {
-        current = await readCurrentResearch(tx, database, `research-${id}`);
-      });
-      return current;
-    },
+    read: (id: number) =>
+      readOne(tx => readCurrentResearch(tx, database, `research-${id}`)),
+    /** For the person who opens it; never evidence for a model or a tool. */
+    readSaved: (id: number) =>
+      readOne(tx => readSavedResearch(tx, `research-${id}`)),
+    closedToModels: (id: string) =>
+      readReportClosedToModels(database, 'generated_research', id),
     async search(
       query: string,
       cursor: number | null,
@@ -219,7 +220,7 @@ export function createResearchArtifactStorage(database: SqlDatabase) {
         throw new Error('Invalid research search.');
       await ensure();
       const result = await database.execute(
-        'SELECT id, snapshot_json FROM research_artifacts WHERE (? IS NULL OR id < ?) AND instr(search_text, ?) > 0 AND NOT EXISTS (SELECT 1 FROM research_artifact_invalid invalid WHERE invalid.id = research_artifacts.id) ORDER BY id DESC LIMIT ?',
+        `SELECT id, snapshot_json FROM research_artifacts WHERE (? IS NULL OR id < ?) AND instr(search_text, ?) > 0 AND ${researchOpenToNewUse('research_artifacts.id')} ORDER BY id DESC LIMIT ?`,
         [
           cursor,
           cursor,

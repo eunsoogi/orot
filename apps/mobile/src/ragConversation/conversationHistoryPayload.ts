@@ -1,4 +1,6 @@
 import { hasConversationMemoryCommand } from '../manualHistory/conversationHistoryIntent';
+import { withoutContinuedInPlace } from './continuedInPlace';
+import type { RetainedConversationTask } from './conversationTaskState';
 import type { DisplayMessage } from './ConversationMessage';
 import type { RagConversationMessage } from './task';
 
@@ -28,7 +30,8 @@ export function conversationHistoryPayload(
   messages: readonly DisplayMessage[],
   retryQuestion: string,
 ): RagConversationMessage[] {
-  return messages
+  // The protected history already reads a continued turn at its own place.
+  return withoutContinuedInPlace(messages)
     .filter(
       message =>
         !message.incomplete &&
@@ -54,7 +57,7 @@ export function retainedHistoryTurns(
   messages: readonly DisplayMessage[],
   retryQuestion: string,
 ) {
-  const eligible = messages.filter(
+  const eligible = withoutContinuedInPlace(messages).filter(
     message =>
       !message.incomplete &&
       !message.historyUnavailable &&
@@ -74,4 +77,11 @@ export function retainedHistoryTurns(
       ? [{ question: message.content, id: answer.retainedTurnId }]
       : [];
   });
+}
+
+/** Call-end markers whose saved captions belong to this conversation's history. */
+export function savedCalls(cards: readonly RetainedConversationTask[] = []) {
+  return cards.flatMap(card =>
+    card.hasObservedVoiceCaptions ? [card.id] : [],
+  );
 }

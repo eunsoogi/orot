@@ -1,3 +1,4 @@
+import { reviewProblems, type ReviewedQuestion } from './questionProblems';
 import type { NextVisitEvidenceReference, NextVisitQuestion } from './types';
 
 /** Copies editable question fields while preserving each opaque citation reference. */
@@ -10,22 +11,20 @@ export function copyQuestions<TReference extends NextVisitEvidenceReference>(
   }));
 }
 
-/** Requires a useful prompt, explanation, and source while allowing reviewed lists of one to five items. */
+/** A list of one to five questions that each follow the rules and, unless a
+ * question asks to clarify something, name a source. */
 export function isValidReview<TReference extends NextVisitEvidenceReference>(
-  questions: readonly NextVisitQuestion<TReference>[],
+  entries: readonly ReviewedQuestion<TReference>[],
 ): boolean {
-  if (questions.length < 1 || questions.length > 5) return false;
-  const normalized = questions.map(question =>
-    question.questionText.trim().toLocaleLowerCase('ko-KR'),
-  );
+  const selected = entries.filter(entry => entry.selected);
   return (
-    questions.every(
-      question =>
-        question.questionText.trim().length > 1 &&
-        question.rationale.trim().length > 1 &&
-        (question.kind === 'clarification'
-          ? question.citations.length === 0
-          : question.citations.length > 0 || Boolean(question.legacySource)),
-    ) && new Set(normalized).size === normalized.length
+    selected.length >= 1 &&
+    selected.length <= 5 &&
+    selected.every(({ question }) =>
+      question.kind === 'clarification'
+        ? question.citations.length === 0
+        : question.citations.length > 0 || Boolean(question.legacySource),
+    ) &&
+    !reviewProblems(entries).blocked
   );
 }

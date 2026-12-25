@@ -78,8 +78,11 @@ it.each([
       expect(await pin?.hold()).toBeUndefined();
       mockOwner = database;
       mockUnlocked = true;
-      expect(pin?.current()).toBe(false);
-      expect(await pin?.hold()).toBeUndefined();
+      // A lock refuses one hold; every other state ends the choice for good.
+      expect(pin?.current()).toBe(state === 'lock');
+      const next = await pin?.hold();
+      expect(next?.current() ?? false).toBe(state === 'lock');
+      next?.dispose();
     },
     state === 'missing',
     true,

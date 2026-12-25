@@ -8,6 +8,7 @@ import { isEvidenceIndependentResult } from './evidenceIndependentResult';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { callLookupAnswer, isLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
+import { fitOverflowingNativeReads } from './fitOverflowingNativeReads';
 import { reportProgress, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -48,16 +49,18 @@ export async function callConversationalResponder<TResult>(
           return 'repair_citation_envelope';
       }
     : undefined;
-  const offered = withNativeTools(context, state, request);
+  const offered = await fitOverflowingNativeReads(
+    context,
+    state,
+    request,
+    withNativeTools(context, state, request),
+  );
   const lookup = compactRequiredEvidenceLookup(context, state, offered, input);
   const compact = lookup
     ? undefined
     : await buildOverflowPortableResult(context, state, offered, input);
   if (!lookup && !compact && isLookupAnswer(context, offered))
-    return callLookupAnswer(context, state, offered, request, replay, {
-      current: onTaskText,
-      next: () => createTaskTextObserver(context, input),
-    });
+    return callLookupAnswer(context, state, offered, replay, onTaskText);
   const retry =
     !lookup && !compact && !offered.toolChoice && canRequireEvidence(context, state, input)
       ? prepareEvidenceRetry(context, state, request, input)

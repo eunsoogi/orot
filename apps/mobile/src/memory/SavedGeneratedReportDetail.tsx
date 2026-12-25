@@ -1,3 +1,4 @@
+import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   SavedGeneratedReportBody,
   type SavedGeneratedReportKind,
@@ -17,6 +18,7 @@ export function SavedGeneratedReportDetail({
   isReadCurrent,
   canDisplay = isReadCurrent,
   blocked = false,
+  readOwnership,
   onCurrentHealthSummary,
 }: {
   artifactId: string;
@@ -24,17 +26,22 @@ export function SavedGeneratedReportDetail({
   isReadCurrent: () => boolean;
   canDisplay?: () => boolean;
   blocked?: boolean;
+  readOwnership?: NavigationRouteOwnership;
   onCurrentHealthSummary?: (isCurrent: () => boolean) => void;
 }) {
   const [result, setResult] = useState<SavedGeneratedReportProjection>();
   const settled = useRef(false);
-  const attempt = useRetryUnsettledMemoryRead(blocked, settled);
+  const { attempt, begin } = useRetryUnsettledMemoryRead(
+    blocked,
+    settled,
+    isReadCurrent,
+    readOwnership,
+  );
   useLayoutEffect(() => {
-    settled.current = false;
     let mounted = true;
     const controller = new AbortController();
-    const isCurrent = () =>
-      mounted && !controller.signal.aborted && isReadCurrent();
+    const admitted = begin();
+    const isCurrent = () => mounted && !controller.signal.aborted && admitted();
     // The saved original is read once from the store; the app adds no
     // separate protection admission, loss watcher or display gate.
     const admission = { confirm: async () => isCurrent() };
@@ -101,7 +108,13 @@ export function SavedGeneratedReportDetail({
           isCurrent,
         );
         if (strict) {
-          if (onCurrentHealthSummary && isCurrent())
+          const saved = strict.analysis.savedSummary;
+          // An out-of-date summary is only shown; it starts no maintenance.
+          if (
+            !(saved?.status === 'saved' && saved.sourceChanged) &&
+            onCurrentHealthSummary &&
+            isCurrent()
+          )
             onCurrentHealthSummary(isCurrent);
           return strict;
         }
@@ -136,7 +149,7 @@ export function SavedGeneratedReportDetail({
     attempt,
     canDisplay,
     reportKind,
-    isReadCurrent,
+    begin,
     onCurrentHealthSummary,
   ]);
   if (!canDisplay()) return null;

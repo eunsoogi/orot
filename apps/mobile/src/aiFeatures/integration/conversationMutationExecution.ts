@@ -1,3 +1,4 @@
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import { conversationVisitQuestionsBookmarkAction } from './conversationVisitQuestionsBookmarkAction';
 import { conversationPriorAuthoredMemoryAction } from './conversationPriorAuthoredMemoryAction';
@@ -21,13 +22,15 @@ import { conversationToolIds as ids } from '../../conversationTools/conversation
 import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
 import { describeConversationToolRequest } from '../../conversationTools/conversationToolRequest';
 import { conversationSaveTargets } from './conversationSaveTargets';
+import { missingGeneratedSave } from '../../conversationTools/generatedSaveRequest';
+import { t } from '../../i18n';
 type PhotoBind = Parameters<typeof bindConversationPhotoExecution>[3];
 /** Preserve the existing photo transfer contract while adding local-only actions. */
 export function conversationMutationExecution(input: {
   baseExecution: ReturnType<typeof executionOptions>;
   readFacts?: Pick<
     Parameters<typeof describeConversationToolRequest>[0],
-    'literatureOnly' | 'searchConsent' | 'readTargets'
+    'literatureOnly' | 'searchConsent' | 'readTargets' | 'savedRecordings'
   >;
   photo: RagConversationObserver['photoInput'];
   photoEvidence: Awaited<ReturnType<typeof prepareConversationPhoto>>;
@@ -37,7 +40,6 @@ export function conversationMutationExecution(input: {
   observer?: RagConversationObserver;
   question: string;
   history: FreshConversationHistory;
-  remoteAnswerMemory?: boolean;
   standingAuthoredNote?: boolean;
   visitQuestionsLinkAdmission?: CapturedVisitQuestionsLinkAdmission;
   remoteMemory?: boolean | ConversationEntryContext;
@@ -68,8 +70,8 @@ export function conversationMutationExecution(input: {
     );
   let offer = decide();
   const ordinaryMemorySidecar =
-    offer.offers(ids.ordinaryMemory) && runId && lanes.ordinaryModelOwner
-      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.ordinaryModelOwner)
+    offer.offers(ids.ordinaryMemory) && runId && lanes.owner
+      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.owner)
       : undefined;
   // Installing the owner watch can fail after the readiness check. Do
   // not retry the binding or drop the action outside the common decision.
@@ -135,6 +137,7 @@ export function conversationMutationExecution(input: {
     },
     answerMemory?.confirmTerminal,
   );
+  let historyCommitted = false;
   const execution = {
     ...baseExecution,
     ...(confirmTerminalLocalAction ? { confirmTerminalLocalAction } : {}),
@@ -147,6 +150,9 @@ export function conversationMutationExecution(input: {
             observer,
             question,
             admittedQuestions: history.priorTurns.map(turn => turn.question),
+            onCommitted: () => {
+              historyCommitted = true;
+            },
           })
         : []),
       ...(priorAuthored ? [priorAuthored.action] : []),
@@ -156,10 +162,30 @@ export function conversationMutationExecution(input: {
       ...(visitBookmark ? visitBookmark.actions : []),
     ]),
   };
+  const disposeAnswerMemory = () => {
+    answerMemory?.dispose?.();
+    authoredMemory?.dispose();
+    priorAuthored?.dispose();
+  };
+  // Say so before the model can claim a save that has no stored original.
+  const missingTarget =
+    !photo &&
+    isUsersOwnRequest(observer) &&
+    !observer?.selectedRecordingTranscript &&
+    missingGeneratedSave(question, execution.actions)
+      ? {
+          status: 'answer' as const,
+          citations: [],
+          answer: t('savedMemory.missingGeneratedTarget'),
+          missingSaveTarget: true as const,
+        }
+      : undefined;
+  if (missingTarget) disposeAnswerMemory();
   // Photo turns cannot silently use OCR as a user-authored history statement.
   return {
     /** The shared builder's decision the saves above were built from. */
     toolOffer: offer,
+    missingTarget,
     execution: photo
       ? bindConversationPhotoExecution(
           baseExecution,
@@ -173,11 +199,7 @@ export function conversationMutationExecution(input: {
           },
         )
       : execution,
-    disposeAnswerMemory() {
-      answerMemory?.dispose?.();
-      authoredMemory?.dispose();
-      priorAuthored?.dispose();
-    },
+    disposeAnswerMemory,
     memorySaved() {
       const receipt = settleConversationMemoryReceipt({
         authored:
@@ -188,11 +210,11 @@ export function conversationMutationExecution(input: {
         reportCommitted: Boolean(
           reportBookmark?.committed() || visitBookmark?.committed(),
         ),
+        reportRefused: visitBookmark?.refused(),
+        historyCommitted,
       });
-      // The reserved no-transfer route never proves a local mutation.
-      return observer?.protectedLocalInput && receipt === 'not_attempted'
-        ? 'authored-not-saved'
-        : receipt;
+      if (receipt !== 'not_attempted') return receipt;
+      return observer?.memoryCommand ? 'command-not-saved' : receipt;
     },
   };
 }

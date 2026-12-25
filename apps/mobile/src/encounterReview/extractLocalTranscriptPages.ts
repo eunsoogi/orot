@@ -7,7 +7,10 @@ import type {
   EncounterCandidate,
   EncounterTranscript,
 } from '@orot/agent-runtime';
-import { InvalidEncounterCandidates } from '../agent/encounter/extraction';
+import {
+  EncounterRequestFailed,
+  InvalidEncounterCandidates,
+} from '../agent/encounter/extractionFailures';
 import type { openLocalTranscriptPages } from './localTranscriptPages';
 
 type Pages = Awaited<ReturnType<typeof openLocalTranscriptPages>>;
@@ -34,7 +37,11 @@ type Result =
     }
   | {
       readonly status:
-        'empty' | 'unavailable' | 'cancelled' | 'invalid-candidates';
+        | 'empty'
+        | 'unavailable'
+        | 'cancelled'
+        | 'invalid-candidates'
+        | 'request-failed';
     };
 
 // This is a per-invocation width, not a limit on the recording.
@@ -140,6 +147,8 @@ export async function extractLocalTranscriptPages(
       (await current())
     )
       return { status: 'invalid-candidates' };
+    if (error instanceof EncounterRequestFailed && (await current()))
+      return { status: 'request-failed' };
     return interrupted();
   } finally {
     pages.dispose();

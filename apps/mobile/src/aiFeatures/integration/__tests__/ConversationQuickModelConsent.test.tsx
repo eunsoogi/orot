@@ -13,10 +13,8 @@ import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSett
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import * as accounts from '../../../providers/selection/useProviderSelectionAccounts';
 import { apple } from '../testSupport/featureServiceFixtures';
+import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
-jest.mock('../../../healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
 jest.mock('../../../healthkit/bloodPressure/importLocal', () => ({
   importLocalBloodPressure: jest.fn(),
   listLocalBloodPressureObservations: jest.fn(),
@@ -139,10 +137,11 @@ test.each([
         await fireEvent.press(view.getByTestId('settings-open-provider'));
         await choose();
         const scope = await view.findByTestId('inference-disclosure-scope');
+        await openDisclosureRows();
         expect(scope).toHaveTextContent(/Europe PMC[\s\S]+의학 문헌/);
         if (local) {
           expect(scope).toHaveTextContent(
-            /^Europe PMC에는 의학 문헌 검색어만 전송합니다[.] 건강 기록 원문이나 대화 전체를 검색 요청에 첨부하지 않습니다[.]$/,
+            /^검색검색어만 보내요: Europe PMC 의학 문헌Europe PMC에는 의학 문헌 검색어만 전송합니다[.] 건강 기록 원문이나 대화 전체를 검색 요청에 첨부하지 않습니다[.]$/,
           );
         } else {
           expect(scope).toHaveTextContent(/공개 웹검색/);

@@ -25,6 +25,8 @@ import {
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
+import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
+import { materialConceptWord } from '../materialWords';
 jest.mock('../openDailyReportDatabase');
 afterEach(() => {
   jest.restoreAllMocks();
@@ -102,10 +104,9 @@ test.each([
         if (message?.role !== 'user' || typeof message.content !== 'string')
           throw new Error('Missing Daily input');
         const facts = JSON.parse(message.content).facts as { text: string }[];
-        heartIndex = facts.findIndex(f => f.text.includes('heart_rate'));
-        workoutIndex = facts.findIndex(f =>
-          f.text.includes('workout_duration'),
-        );
+        const at = (concept: string) =>
+          facts.findIndex(f => f.text.includes(materialConceptWord(concept)));
+        [heartIndex, workoutIndex] = [at('heart_rate'), at('workout_duration')];
         expect([heartIndex, workoutIndex]).not.toContain(-1);
       }
       expect(fitsAnalysisContext(request, 8192, 8192)).toBe(true);
@@ -127,7 +128,7 @@ test.each([
         };
       const evidenceIndexes = declined ? [heartIndex, workoutIndex] : [0];
       return {
-        text: JSON.stringify({
+        text: encodeDailyGraphResult({
           indexes: evidenceIndexes,
           analysis: [
             {
@@ -159,9 +160,9 @@ test.each([
         name: linkCalls[0],
         arguments: { query: 'linked' },
       });
-      expect(payloads[1]?.nativeToolResults[0]?.result).toEqual({
-        items: [],
-        reason: 'link_consent_declined',
+      expect(payloads[1]?.nativeToolResults[0]?.result).toMatchObject({
+        evidenceIds: [],
+        readMetadata: { items: [], reason: 'link_consent_declined' },
       });
       for (const linkName of linkCalls)
         expect(payloads[1]?.toolNames).not.toContain(linkName);
@@ -211,9 +212,8 @@ test.each([
         });
       expect(payloads).toHaveLength(1);
       expect(result.status).not.toBe('completed');
-      const heads = (await readAtomicReportPersistence(database, 'direct'))
-        .heads;
-      expect(heads).toEqual([]);
+      const saved = await readAtomicReportPersistence(database, 'direct');
+      expect(saved.heads).toEqual([]);
       expect((await storage.lookup(identity)).status).toBe('missing');
       return;
     }
