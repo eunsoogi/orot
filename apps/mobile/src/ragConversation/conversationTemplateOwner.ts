@@ -118,10 +118,36 @@ export function captureConversationTemplateOwner(
       latest.version === lease.version
     );
   };
+  const owner = proposalOwnerScope({ execution, signal, ownerAlive, proof });
+  const { sameOwner, foreground, current, scope } = owner;
+  if (!current()) return;
+  const retained = observer?.continuedText;
+  const routing =
+    retained &&
+    scope(
+      () => sameOwner() && (foreground() || retained.current()),
+      async () => foreground() || (await retained.confirm()),
+      retained.current,
+    );
+  return {
+    ...model,
+    ...scope(current),
+    ...(routing && { routing }),
+  };
+}
+
+/** Proves one owner in front of the person, for a sent and a continued turn. */
+export function proposalOwnerScope(input: {
+  readonly execution: ConversationExecutionAdapter;
+  readonly signal: AbortSignal;
+  /** The same model, account and conversation, wherever the app is. */
+  readonly ownerAlive: () => boolean;
+  readonly proof: Pick<TemplateSelectionProof, 'recheckOwner'>;
+}) {
+  const { execution, signal, ownerAlive, proof } = input;
   const sameOwner = () => !signal.aborted && ownerAlive();
   const foreground = () => execution.currentPhase?.() === 'active';
   const current = () => foreground() && sameOwner();
-  if (!current()) return;
   const scope = (
     now: () => boolean,
     permit?: () => Promise<boolean>,
@@ -185,17 +211,5 @@ export function captureConversationTemplateOwner(
       });
     },
   });
-  const retained = observer?.continuedText;
-  const routing =
-    retained &&
-    scope(
-      () => sameOwner() && (foreground() || retained.current()),
-      async () => foreground() || (await retained.confirm()),
-      retained.current,
-    );
-  return {
-    ...model,
-    ...scope(current),
-    ...(routing && { routing }),
-  };
+  return { sameOwner, foreground, current, scope };
 }
