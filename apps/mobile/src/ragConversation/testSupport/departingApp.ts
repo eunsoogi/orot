@@ -19,6 +19,8 @@ export function departingApp(
   const left = new Promise<void>(resolve => {
     markLeft = resolve;
   });
+  const away = () => phase !== 'active' || !unlocked;
+  let markHeld = () => {};
   const emit = (event: Parameters<Listener>[0]) => {
     for (const listener of [...listeners]) listener(event);
   };
@@ -36,6 +38,7 @@ export function departingApp(
     },
     subscribe(listener) {
       listeners.add(listener);
+      if (away()) markHeld();
       return () => {
         listeners.delete(listener);
       };
@@ -60,6 +63,12 @@ export function departingApp(
         : null,
     /** Resolves when the app is left for the first time. */
     left,
+    /** Resolves once something begins to wait for the person while they are away,
+     * so the departure was really observed. Ask before the person leaves. */
+    held: () =>
+      new Promise<void>(resolve => {
+        markHeld = resolve;
+      }),
     heldLeases: () => leases.size,
     /** Everything that still waits for an event of the app or of the lock. */
     waiting: () => listeners.size,

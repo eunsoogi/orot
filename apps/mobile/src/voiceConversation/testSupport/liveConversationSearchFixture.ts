@@ -1,6 +1,6 @@
 import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settingsConsentCatalog';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
-import { liveResponsesCommonToolsV5Permissions } from '../../voiceSettings/liveResponsesSettingsIdentity';
+import { liveResponsesCommonToolsV6Permissions } from '../../voiceSettings/liveResponsesSettingsIdentity';
 import type { witness } from './fakeLiveCommonNative';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import type { SettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
@@ -128,7 +128,7 @@ export function allowLiveCommonTools(
         authorityGeneration: owner.generation,
         credentialEpoch: owner.credentialEpoch,
       },
-      permissions: liveResponsesCommonToolsV5Permissions,
+      permissions: liveResponsesCommonToolsV6Permissions,
     }),
   } as unknown as Awaited<ReturnType<typeof settingsConsentRepository>>);
 }

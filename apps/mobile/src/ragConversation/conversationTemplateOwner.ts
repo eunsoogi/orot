@@ -1,3 +1,4 @@
+import type { ConversationExecutionAdapter } from './conversationExecutionLease';
 import type { RagConversationObserver } from './conversationObserver';
 import type { ContinuousConversationStore } from './conversationSelectionReady';
 import type { ConversationSessionOptions } from './conversationSessionTypes';
@@ -13,6 +14,15 @@ export type TemplateSelectionIdentity = Model & {
 };
 interface ProposalOwner {
   current(): boolean;
+  /** Same owner, model, account and session regardless of whether the app is in front. */
+  sameOwner?(): boolean;
+  /** Same owner, model, account and session regardless of app phase or post-commit stop. */
+  ownerOnly?(): boolean;
+  /** Recheck owner, model, account and protected data once in front. After the write of an
+   * approved save, the stored request may already be stopped. */
+  recheckOwner?(signal: AbortSignal, afterWrite?: boolean): Promise<boolean>;
+  /** Native execution bridge used to wait for return and unlock. */
+  readonly execution?: ConversationExecutionAdapter;
   recheck(signal: AbortSignal): Promise<boolean>;
   /** `app-left` means that only the app was left or locked; every other change has no reason. */
   watch(retire: (reason?: 'app-left') => void): () => void;
@@ -90,12 +100,11 @@ export function captureConversationTemplateOwner(
   const id = store.getSnapshot().activeId;
   const proof = captureTemplateSelection?.({ ...model, lease, requestId });
   if (!proof) return;
-  const sameOwner = () => {
+  const ownerAlive = () => {
     const snapshot = store.getSnapshot();
     const active = snapshot.sessions.find(session => session.id === id);
     const latest = retention?.activeLease(id);
     return (
-      !signal.aborted &&
       started >= 0 &&
       epoch() === started &&
       proof.current() &&
@@ -109,6 +118,7 @@ export function captureConversationTemplateOwner(
       latest.version === lease.version
     );
   };
+  const sameOwner = () => !signal.aborted && ownerAlive();
   const foreground = () => execution.currentPhase?.() === 'active';
   const current = () => foreground() && sameOwner();
   if (!current()) return;
@@ -118,6 +128,32 @@ export function captureConversationTemplateOwner(
     keepsPhase = () => false,
   ): ProposalOwner => ({
     current: now,
+    sameOwner,
+    ownerOnly: ownerAlive,
+    execution,
+    async recheckOwner(checkSignal, afterWrite) {
+      try {
+        return (
+          !checkSignal.aborted &&
+          foreground() &&
+          ownerAlive() &&
+          (await execution.protectedDataAvailable()) === true &&
+          !checkSignal.aborted &&
+          foreground() &&
+          ownerAlive() &&
+          (await proof.recheckOwner(checkSignal, afterWrite)) &&
+          !checkSignal.aborted &&
+          foreground() &&
+          ownerAlive() &&
+          (await execution.protectedDataAvailable()) === true &&
+          !checkSignal.aborted &&
+          foreground() &&
+          ownerAlive()
+        );
+      } catch {
+        return false;
+      }
+    },
     async recheck(checkSignal) {
       try {
         return (

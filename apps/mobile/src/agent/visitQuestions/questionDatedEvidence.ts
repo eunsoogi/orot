@@ -1,12 +1,13 @@
 import {
-  dayFormatter,
   dateKey,
   dayStart,
 } from '../../healthEvidence/healthContext/calendarDate';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 import { dateMentions, datesMatch, type DateFact } from './questionFactDates';
-import { periodQuestionQuantityFacts } from './periodQuestionFacts';
+import { projectionNumbers } from './periodQuestionFacts';
+import { typedVisitSources, visitSourceText } from './visitSourceText';
 import { explicitlySharedDateAmount } from './questionSharedDateClaims';
+import { readPeriodBounds } from './questionPeriodDates';
 import { asQuestionObject } from './questionShape';
 import { latestObservedVisitDate } from './questionLatestDatedEvidence';
 type Numbers = (text: string) => ReadonlySet<string>;
@@ -104,17 +105,9 @@ function monthAverages(
   payload: Record<string, unknown>,
   numbers: Numbers,
 ): Atom[] {
-  const period = asQuestionObject(payload.period);
-  if (
-    typeof period?.fromInclusive !== 'string' ||
-    typeof period.toExclusive !== 'string' ||
-    typeof period.timeZone !== 'string'
-  )
-    return [];
-  const from = Date.parse(period.fromInclusive);
-  const to = Date.parse(period.toExclusive);
-  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return [];
-  const formatter = dayFormatter(period.timeZone);
+  const bounds = readPeriodBounds(payload.period);
+  if (!bounds) return [];
+  const { from, to, formatter } = bounds;
   const firstDay = dateKey(formatter, from);
   const [date] = dateMentions(firstDay);
   if (date?.year === undefined || date.day !== 1) return [];
@@ -137,9 +130,7 @@ function monthAverages(
         ?.meanRecordedDailyMinutes,
     },
   };
-  const known = new Set<string>();
-  for (const { amount, unit } of periodQuestionQuantityFacts(means))
-    for (const fact of numbers(`${amount} ${unit}`)) known.add(fact);
+  const known = projectionNumbers(means, numbers);
   return known.size
     ? [
         {
@@ -167,9 +158,7 @@ function periodAtoms(content: string, numbers: Numbers): Atom[] {
       if (typeof row.date !== 'string') return [];
       const [date] = dateMentions(row.date);
       if (!date || date.day === undefined) return [];
-      const known = new Set<string>();
-      for (const { amount, unit } of periodQuestionQuantityFacts(projection))
-        for (const fact of numbers(`${amount} ${unit}`)) known.add(fact);
+      const known = projectionNumbers(projection, numbers);
       return known.size ? [{ date, numbers: known }] : [];
     };
     return [
@@ -211,13 +200,22 @@ function sourceAtoms(
     original.effectiveTime === item.effectiveTime &&
     (locator?.kind === 'structured_record' || locator?.kind === 'local_record')
   ) {
-    const [effective] = dateMentions(item.effectiveTime ?? '');
-    const contentDates = dateMentions(item.content);
+    const source = visitSourceText(item);
+    const [effective] = dateMentions(source.time);
+    const contentDates = dateMentions(source.readable);
     if (
       effective?.day !== undefined &&
       contentDates.every(date => datesMatch(date, effective))
     )
-      return [{ date: effective, numbers: numbers(item.content) }];
+      return [
+        {
+          date: effective,
+          numbers: new Set([
+            ...numbers(source.typed),
+            ...numbers(source.readable),
+          ]),
+        },
+      ];
   }
   // A claim pattern may demand proof from several dates, but it must never
   // grant extra authority to free-text sources instead of a literal date pair.
@@ -235,7 +233,9 @@ export function boundDatedQuestionFacts(
   const claimed = numericClauses(text, numbers, appointment, 'claim');
   if (claimed.ambiguous) return;
   if (!claimed.atoms.length) return [];
-  const available = evidence.flatMap(item => sourceAtoms(item, numbers, owner));
+  const available = typedVisitSources(evidence).flatMap(item =>
+    sourceAtoms(item, numbers, owner),
+  );
   const matched = claimed.atoms.map(claim =>
     available.find(
       source =>

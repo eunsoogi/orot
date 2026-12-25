@@ -1,3 +1,4 @@
+import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { jsonByteLength } from '../../../aiFeatures/integration/evidenceUtils';
@@ -98,7 +99,7 @@ test.each(['summary', 'weekly', 'daily'] as const)(
     expect(JSON.stringify(result)).not.toContain('private-synthetic-sensor');
     expect(result.items).toHaveLength(1);
     const content = JSON.parse(
-      result.items[0]!.content.slice('health_context: '.length),
+      materialValues(result.items[0]!.content).slice('health_context: '.length),
     ) as ReturnType<typeof projectHealthContext>;
     const expected = (samples: number) => [
       {
@@ -163,7 +164,7 @@ test('reads workout context only inside a period limit', async () => {
     expect(period).toMatchObject(timeRange);
   expect(result.items).toHaveLength(1);
   const content = JSON.parse(
-    result.items[0]!.content.slice('health_context: '.length),
+    materialValues(result.items[0]!.content).slice('health_context: '.length),
   );
   expect(content.period).toMatchObject(timeRange);
   expect(content.quantities[0].recordedDays).toBe(14);
@@ -182,7 +183,7 @@ test('keeps every activity stratum in a narrowed daily result and revalidates it
   expect(result.coverage[0]?.gaps).toEqual([]);
   expect(result.coverage[0]?.truncated).toBe(false);
   const content = JSON.parse(
-    result.items[0]!.content.slice('health_context: '.length),
+    materialValues(result.items[0]!.content).slice('health_context: '.length),
   );
   expect(content.quantities[0].days).toHaveLength(14);
   for (const day of content.quantities[0].days) {

@@ -1,4 +1,7 @@
-import type { SettingsDisclosureSummary } from '../agent/execution/settingsDisclosureSummary';
+import {
+  disclosedInformation,
+  type SettingsDisclosureSummary,
+} from '../agent/execution/settingsDisclosureSummary';
 import { t } from '../i18n';
 import { conversationTransmissionCopy } from '../agent/execution/conversationTransmissionDisclosure';
 import {
@@ -19,6 +22,12 @@ const receipts = new WeakMap<
   ReviewedLiveResponsesAggregate,
   { signal: AbortSignal; current: () => boolean; commonTools: boolean }
 >();
+
+/** Whichever tool model is chosen, the call audio goes to the voice model. */
+const callAudioTarget = {
+  recipient: liveVoiceRecipient,
+  model: liveVoiceModelId,
+} as const;
 
 /** The paired Settings save must show exactly this operation and result
  * boundary. No prior model approval can manufacture this one-use receipt. */
@@ -45,15 +54,20 @@ export async function reviewLiveResponsesAggregate(input: {
       subtitle: common
         ? shared.subtitle
         : t('modelSettings.liveResponsesConsentTitle'),
-      information: common
-        ? [
-            t('modelSettings.liveConversationAudioTransmission', {
-              recipient: liveVoiceRecipient,
-              model: liveVoiceModelId,
-            }),
-            shared.information,
-          ].join('\n')
-        : shared.information,
+      ...disclosedInformation([
+        ...(common
+          ? [
+              {
+                kind: 'call-audio' as const,
+                target: callAudioTarget,
+                text: t('modelSettings.liveConversationAudioTransmission', {
+                  ...callAudioTarget,
+                }),
+              },
+            ]
+          : []),
+        shared.paragraph,
+      ]),
       notice: common
         ? shared.notice
         : t('modelSettings.liveResponsesConsentNotice'),

@@ -6,10 +6,20 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { recordStage, remainingStageMs, stageStopGraceMs } from './ios-job-stages.mjs';
-import { readProcessSnapshot } from './ios-test-owned-process-supervisor.mjs';
+import { readProcessSnapshotAsync } from './ios-test-owned-process-supervisor.mjs';
 
 /** Same status as `timeout(1)`, so a stopped stage never looks like a test result. */
 export const timedOutStatus = 124;
+
+/**
+ * Longest wait for one process list. On a stalled hosted Mac a command took minutes to answer, and even a
+ * killed one took minutes to disappear, so no part of a stop may depend on another process ending.
+ */
+const processListMs = 1_000;
+/** Time for the killed command to be reaped before the stage ends without it. */
+const reapMs = 2_000;
+const within = (promise, ms, late) =>
+  Promise.race([promise, delay(ms, undefined, { ref: false }).then(() => late)]);
 
 /**
  * Follow every process below the stage command. `fail-on-warning.mjs` starts `xcodebuild` in another
@@ -19,15 +29,14 @@ export const timedOutStatus = 124;
 function processFamily(root) {
   const known = new Map();
   let last = [root];
-  return () => {
-    let rows;
-    try {
-      rows = readProcessSnapshot().filter((row) => !row.state.startsWith('Z'));
-    } catch (error) {
-      // A busy host can fail to list its processes once; the stop must still go on.
-      console.error(error);
-      return last;
-    }
+  return async () => {
+    // A busy host can fail to list its processes, or never answer; the stop must still go on.
+    const snapshot = await within(
+      readProcessSnapshotAsync().catch((error) => void console.error(error)),
+      processListMs,
+    );
+    if (!snapshot) return last;
+    const rows = snapshot.filter((row) => !row.state.startsWith('Z'));
     const belongs = known.size
       ? (row) => known.get(row.pid) === row.identity
       : (row) => row.pid === root;
@@ -50,12 +59,13 @@ function processFamily(root) {
 /** Let the interrupted processes finish until the deadline, then end those that are left. */
 async function endFamily(remaining, deadline) {
   while (Date.now() < deadline) {
-    if (!remaining().length) return;
+    if (!(await remaining()).length) return;
     await delay(200);
   }
   // A process can start another one while it is being ended, so look again until none is left.
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const left = remaining();
+  const killUntil = Date.now() + 3_000;
+  while (Date.now() < killUntil) {
+    const left = await remaining();
     if (!left.length) return;
     for (const pid of left) {
       try {
@@ -66,7 +76,7 @@ async function endFamily(remaining, deadline) {
     }
     await delay(50);
   }
-  console.error(`IOS_JOB_STAGE processes still running: ${remaining().join(' ')}`);
+  console.error(`IOS_JOB_STAGE processes still running: ${(await remaining()).join(' ')}`);
 }
 
 /**
@@ -109,16 +119,20 @@ export async function runStage(
   };
   let stopped;
   let ended;
+  let abandon;
+  const abandoned = new Promise((accept) => (abandon = accept));
   const stop = (outcome, status, graceMs) => {
     if (stopped) return;
     stopped = { outcome, status };
     // On a stalled host the timer itself fires late, so the record keeps when the stop really began.
     recordStage({ stage, event: 'stopping', outcome, startedAt, at: Date.now() }, env);
-    const deadline = Date.now() + graceMs;
-    // Look before the interrupt: afterwards a tool may already have lost the parent that leads to it.
-    livingFamily();
-    signalGroup('SIGINT');
-    ended = endFamily(livingFamily, deadline);
+    ended = (async () => {
+      // Look before the interrupt: afterwards a tool may already have lost the parent that leads to it.
+      await livingFamily();
+      signalGroup('SIGINT');
+      await endFamily(livingFamily, Date.now() + graceMs);
+    })();
+    ended.then(() => delay(reapMs, undefined, { ref: false })).then(abandon, abandon);
   };
   const cancel = (signal) => stop('cancelled', 128 + constants.signals[signal], cancelGraceMs);
   events.on('SIGINT', cancel);
@@ -128,12 +142,13 @@ export async function runStage(
       ? undefined
       : setTimeout(() => stop('timed-out', timedOutStatus, stopGraceMs), remaining);
   try {
-    const status = await new Promise((accept, reject) => {
+    const exited = new Promise((accept, reject) => {
       child.once('error', reject);
       child.once('exit', (code, signal) =>
         accept(signal ? 128 + constants.signals[signal] : (code ?? 1)),
       );
     });
+    const status = await Promise.race([exited, abandoned]);
     if (stopped) {
       // The first process can exit before the tools it started; none may outlive a stopped stage.
       await ended;
@@ -155,4 +170,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (separator !== '--' || !command.length)
     throw new Error('Usage: run-ios-stage.mjs <stage> -- <command> [args...]');
   process.exitCode = await runStage(stage, command);
+  // A killed process that the host has not reaped would otherwise keep this one alive.
+  setTimeout(() => process.exit(), 1_000).unref();
 }

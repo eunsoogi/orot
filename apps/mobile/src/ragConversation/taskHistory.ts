@@ -1,4 +1,6 @@
+import type { EvidenceItem } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
+import { materialValues } from '../aiFeatures/integration/materialValues';
 import type { RagConversationMessage } from './task';
 
 /** Guard JSON objects before reading model or historical-message fields. */
@@ -7,18 +9,38 @@ export function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** A calendar title does not establish an observed appointment state. */
-export function appointmentState(content: string): string | undefined {
-  if (!content.startsWith('appointment: ')) return undefined;
+export function appointmentState(content: string): { eventState?: string } {
+  if (!content.startsWith('appointment: ')) return {};
   try {
-    const record: unknown = JSON.parse(content.slice('appointment: '.length));
+    const record: unknown = JSON.parse(
+      materialValues(content).slice('appointment: '.length),
+    );
     return isObject(record) && typeof record.status === 'string'
-      ? record.status
-      : undefined;
+      ? { eventState: record.status }
+      : {};
   } catch {
     // Unstructured content remains evidence without an inferred state.
-    return undefined;
+    return {};
   }
 }
+
+/** Only literature, and records read next to it, state their revisions. */
+export const citedRevisions = (
+  item: EvidenceItem,
+  items: readonly EvidenceItem[],
+) =>
+  item.sourceKind === 'external_medical' ||
+  (item.sourceKind === 'personal_record' &&
+    items.some(
+      source =>
+        source.sourceKind === 'external_medical' &&
+        source.sourceId === 'europe-pmc',
+    ))
+    ? {
+        sourceRevision: item.sourceRevision,
+        evidenceRevision: item.evidenceRevision,
+      }
+    : {};
 
 /** Preserve structurally valid prior conversation as context, never current evidence. */
 export function priorMessages(

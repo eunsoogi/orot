@@ -31,7 +31,10 @@ enum LiteratureConsentUITestConditions {
         XCTAssertEqual(recipientText, "Europe PMC")
         guard recipientText == "Europe PMC" else { return }
         let allow = node("inference-disclosure-allow")
-        guard FormUITestConditions.reveal(allow, in: app, scrollID: "inference-disclosure-content") != nil else { return }
+        guard allow.waitForAppearance() else { XCTFail("The consent must offer its approval"); return }
+        // The consent scrolls only while it does not fit on one page.
+        guard !ExternalConsentUITestConditions.scrolls(app) ||
+            FormUITestConditions.reveal(allow, in: app, scrollID: "inference-disclosure-content") != nil else { return }
         let canApprove = allow.isHittable && allow.isEnabled
         XCTAssertTrue(canApprove)
         guard canApprove else { return }

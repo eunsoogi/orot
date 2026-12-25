@@ -154,6 +154,7 @@ export async function runVisitLinkWorkflow(
         displayed,
         lease: { id: 'selected', version: 0 },
         current: () => true,
+        sameTarget: () => true,
         protection: () => ({
           intact: () => true,
           confirm: async () => {

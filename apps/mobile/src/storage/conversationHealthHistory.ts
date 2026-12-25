@@ -40,6 +40,8 @@ export interface ConversationHistorySave {
   readonly question: string;
   /** Only the local composer command can opt into this non-evidence lane. */
   readonly localOnly?: true;
+  /** Optional foreground/owner fence checked inside the transaction before commit. */
+  readonly current?: () => boolean;
   readonly operation?: ConversationActionIdentity;
   readonly authoredTerminal?: ConversationActionIdentity;
   readonly standingApproval?: StandingAuthoredMemoryApproval;
@@ -111,6 +113,7 @@ export async function saveConversationHealthHistory(
       );
     if (
       signal.aborted ||
+      input.current?.() === false ||
       (input.standingApproval && !(await standingCurrent()))
     )
       throw new Error('History save cancelled.');
@@ -209,6 +212,7 @@ export async function saveConversationHealthHistory(
       await validateConversationHistorySource(tx, input, details);
     if (
       signal.aborted ||
+      input.current?.() === false ||
       (input.standingApproval && !(await standingCurrent())) ||
       signal.aborted ||
       input.standingApproval?.current() === false ||
@@ -218,7 +222,7 @@ export async function saveConversationHealthHistory(
       throw new Error('History save cancelled.');
     // A protected local-only write neither publishes after cancellation nor leaves
     // a window between its final exact user-source validation and COMMIT.
-    if (input.localOnly || prior) tx.commit();
+    if (input.localOnly || prior || input.current) tx.commit();
     result = id;
   });
   if (replaced) notifyCommittedAgentMemoryVisibility(database);

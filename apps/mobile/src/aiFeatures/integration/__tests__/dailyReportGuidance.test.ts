@@ -83,13 +83,13 @@ test('a conflicting severe reading is not silently ignored', () => {
 test('step observations create neither workout-absence claims nor exercise advice', () => {
   expect(guidance(sample('step_count', 8, 'count'))).toEqual([]);
 });
-test('display names and units are localized while model facts preserve exact stored fields', () => {
+test('a person and a model read the same names and units while the record keeps its own', () => {
   const values = [sample('step_count', 8, 'count')];
   const facts = dailyReportFacts(values, sources(values));
   expect(facts[0]?.text).toContain('걸음 수: 8 걸음');
   expect(facts[0]?.text).not.toContain('step_count');
   expect(facts[0]?.text).not.toContain('2035-01-01T');
-  expect(facts[0]?.modelText).toContain('step_count: 8 count');
+  expect(facts[0]?.modelText).toContain('걸음 수: 8 걸음');
   expect(values[0]?.record).toHaveProperty('value.unit', 'count');
 });
 test('source identity mismatch fails closed', () => {

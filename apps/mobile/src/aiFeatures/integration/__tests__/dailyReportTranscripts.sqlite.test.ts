@@ -45,7 +45,7 @@ test('saved observation uses spoken range words without changing the model input
     // The explicit source scope selects the parent recording, not a segment revision.
     const { result, input } = await run(undefined, [source.id]);
     expect(result).toMatchObject({ status: 'completed' });
-    expect(input).not.toContain('72 count/min');
+    expect(input).not.toMatch(/count\/min|회\/분/u);
     expect(input).toContain('녹음 0:01–0:04 구간, 화자 미확인');
     expect(input).not.toContain('1초부터 4초까지');
     if (!('context' in result)) throw new Error('Expected a saved summary.');

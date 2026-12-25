@@ -11,6 +11,7 @@ import { useLiteratureSearchObservation } from '../e2e/literatureVisualFixtures'
 import { providerSelectionStore } from '../src/providers/selection/keychainSelectionStore';
 import { saveModelSettingsConsent } from '../src/agent/execution/saveModelSettingsConsent';
 import { searchConsentedMedicalEvidence } from '../src/externalMedicalEvidence/searchConsentedMedicalEvidence';
+import { openDisclosureRows } from '../src/agent/execution/testSupport/openDisclosureRows';
 
 // Provide native modal insets without replacing its disclosure controls.
 
@@ -41,6 +42,7 @@ async function openEuropePmcDisclosure(
   expect(
     await view.findByTestId('inference-disclosure-recipient'),
   ).toHaveTextContent(/^Europe PMC$/);
+  await openDisclosureRows();
   expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
     /Europe PMC에는 의학 문헌 검색어만 전송합니다/,
   );

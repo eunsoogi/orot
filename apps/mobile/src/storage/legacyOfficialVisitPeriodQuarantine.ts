@@ -1,3 +1,4 @@
+import { schemaInstalled } from './schemaInstalled';
 import { visitGeneratedSourcesAvailable } from './visitGeneratedSourcePolicy';
 import { VisitQuestionSchema, type VisitQuestionRecord } from '@orot/domain';
 import { readVisitQuestionRevision, type SqlExecutor } from '@orot/storage';
@@ -8,8 +9,16 @@ import {
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../healthEvidence/healthContext/scope';
 
-/** Startup installs this so that checking the first record changes no schema. */
+/** Startup installs this so that checking the first record changes no schema.
+ * Once installed this only reads, as `setupVisitPeriodPolicy` does. */
 export async function setupOfficialVisitPeriodPolicy(tx: SqlExecutor) {
+  if (
+    await schemaInstalled(tx, [
+      'official_visit_period_policy',
+      'official_visit_period_policy_deleted',
+    ])
+  )
+    return;
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS official_visit_period_policy (record_id TEXT NOT NULL, revision TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(record_id,revision))',
   );

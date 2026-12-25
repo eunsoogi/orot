@@ -4,6 +4,7 @@ import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEviden
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint, stableJson } from './evidenceUtils';
 import { healthSourceSemantics } from './healthSourceSemantics';
+import { readableMaterialText } from './materialValues';
 import { stableEvidenceReference } from './stableEvidenceReference';
 
 const admitted = new WeakMap<
@@ -43,7 +44,8 @@ export function registerCanonicalMedicationPromptEvidence(
     return;
   const semantics = healthSourceSemantics(entry);
   const content = chunk.text + '\nsourceSemantics: ' + stableJson(semantics);
-  if (item.content === registry.redactText(content)) admit(registry, item);
+  if (item.content === registry.redactText(readableMaterialText(content)))
+    admit(registry, item);
 }
 
 /** The caller passes the exact freshly projected native summary bytes, never

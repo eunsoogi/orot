@@ -1,3 +1,4 @@
+import { materialConceptWord } from '../materialWords';
 import type {
   EvidenceSearchRequest,
   EvidenceSearchTool,
@@ -52,5 +53,9 @@ export const expectWords = (text: string, expected: typeof everything) =>
     confirmed: text.includes(pastHistoryWords.confirmed),
     typed: text.includes(pastHistoryWords.typed),
     note: text.includes(pastHistoryWords.note),
-    measurement: text.includes(pastHistoryWords.measurement),
+    measurement: [
+      // The index keeps the stored name and a model reads the word of the app.
+      pastHistoryWords.measurement,
+      materialConceptWord(pastHistoryWords.measurement),
+    ].some(name => text.includes(name)),
   }).toEqual(expected);

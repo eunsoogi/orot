@@ -4,6 +4,7 @@ import { bindLocalProtectedDataGeneration } from '../../encounterReview/localEnc
 import { overviewMetricWindow } from '../../routes/overview/overviewMetricWindow';
 import type { HealthContextHeartRatePeriod } from '../../conversationTools/healthContextHeartRate';
 import type { AiFeatureLocalData } from './localData';
+import { openAnswerRecords } from './openAnswerSource';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { registerOverviewStepChangeEvidence } from './overviewStepChangeEvidence';
 import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
@@ -14,9 +15,10 @@ import { overviewHeartRateComparisonView } from './overviewStepChangeFact';
  * day so a requested window stays valid as the clock advances within it. */
 export async function admitOverviewHeartRateComparison(
   scope: HealthContextHeartRatePeriod,
-  read: AiFeatureLocalData['readOverviewStepChangeSource'],
+  data: AiFeatureLocalData,
   current: () => boolean,
 ) {
+  const read = data.readOverviewStepChangeSource;
   if (scope.category !== 'ordinary_average' || !read || !current()) return;
   const asOf = new Date();
   const chart = overviewMetricWindow(asOf);
@@ -59,7 +61,11 @@ export async function admitOverviewHeartRateComparison(
       )
         return;
       return (registry: LocalEvidenceReferenceRegistry) =>
-        registerOverviewStepChangeEvidence(registry, selected);
+        registerOverviewStepChangeEvidence(
+          registry,
+          selected,
+          openAnswerRecords(data),
+        );
     },
   };
 }

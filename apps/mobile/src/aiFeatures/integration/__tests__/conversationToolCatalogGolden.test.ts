@@ -89,22 +89,18 @@ test('projects the same catalog and gap sentence as before, plus one row', () =>
   );
 });
 
-test('common-tools-v4 and v5 register the same tools in the same order', () => {
+test('common-tools-v4, v5 and v6 register the same tools in the same order', () => {
   const names = (policy: string, granted: string[] = []) =>
     canonicalLiveCommonRegistration({ policy } as never, granted).tools.map(
       tool => tool.name,
     );
   expect(names('common-tools-v4')).toEqual(v4Tools);
-  expect(names('common-tools-v5')).toEqual(v4Tools);
-  expect(names('common-tools-v5', [searches[0]!])).toEqual([
-    ...v4Tools,
-    searches[0],
-  ]);
-  expect(names('common-tools-v5', [searches[1]!])).toEqual([
-    ...v4Tools,
-    searches[1],
-  ]);
-  expect(names('common-tools-v5', searches)).toEqual([...v4Tools, ...searches]);
+  for (const policy of ['common-tools-v5', 'common-tools-v6']) {
+    expect(names(policy)).toEqual(v4Tools);
+    for (const search of searches)
+      expect(names(policy, [search])).toEqual([...v4Tools, search]);
+    expect(names(policy, searches)).toEqual([...v4Tools, ...searches]);
+  }
 });
 
 test('reads Live availability from the one widest Live policy', () => {
