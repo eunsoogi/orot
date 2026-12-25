@@ -15,6 +15,7 @@ if (process.env.GITHUB_ACTIONS === 'true') productContext(process.cwd(), profile
 // Generic build products have no simulator dependency. Consumers boot only after verification.
 mkdirSync(dirname(resolve(directory)), { recursive: true });
 const stopSampling = await iosTestResourceSampler(resolve(directory) + '.resources.jsonl');
+const compilationCache = process.env.OROT_IOS_TEST_COMPILE_CACHE;
 const started = Date.now();
 // Keep Xcode diagnostics visible and fail product generation when a warning appears.
 const result = spawn(
@@ -54,6 +55,15 @@ const result = spawn(
     'CODE_SIGNING_ALLOWED=' + spec.signing.allowed,
     'CODE_SIGN_IDENTITY=' + spec.signing.identity,
     'DEVELOPMENT_TEAM=' + spec.signing.team,
+    // Only the hosted Release test build sets this path. The cache returns the same compiler output.
+    // The remarks put every hit and miss into the activity log, so a run can show what it compiled again.
+    ...(compilationCache
+      ? [
+          'COMPILATION_CACHE_ENABLE_CACHING=YES',
+          'COMPILATION_CACHE_CAS_PATH=' + resolve(compilationCache),
+          'COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES',
+        ]
+      : []),
   ],
   { stdio: 'inherit', env: { ...process.env, FORCE_BUNDLING: '1', ENTRY_FILE: spec.entry } },
 );

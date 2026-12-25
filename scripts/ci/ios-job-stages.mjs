@@ -11,6 +11,8 @@ export const jobLimitSeconds = 20 * 60;
  * - test-invocation: `xcodebuild` receives SIGINT here, then needs about 30 seconds to write its result bundle.
  * - app-preparation, speech-assets, tests: backstop for a whole command when an inner process ignores that stop.
  * - compile: packaging and upload take about 25 seconds, so a later compile could not finish the job.
+ * - packaging: after a stop the job needs about 16 more seconds, and GitHub counts from up to 5 seconds
+ *   before checkout. A later stop could end the job as cancelled instead of failed.
  */
 export const stageDeadlineSeconds = Object.freeze({
   'product-verification': 1020,
@@ -23,9 +25,12 @@ export const stageDeadlineSeconds = Object.freeze({
   tests: 1110,
   'attachment-export': 1135,
   'simulator-cleanup': 1165,
-  compile: 1160,
-  packaging: 1185,
+  compile: 1145,
+  packaging: 1170,
 });
+
+/** Packaging has nothing to save when it is stopped, so it gets less time than the default. */
+export const stageStopGraceMs = Object.freeze({ packaging: 2_000 });
 
 /** Evidence and cleanup stages still get this long when an earlier stage used the whole allowance. */
 export const minimumStageMs = 15_000;
