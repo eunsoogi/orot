@@ -126,35 +126,43 @@ test('a symptom deletion between the lookup and its use refuses the result', asy
   }
 });
 
-test('a question over an entered history entry is returned until it is corrected', async () => {
-  const store = await lookupCallStore();
-  try {
-    await saveCitingQuestion(store.records, 'a typed measurement', 'visit-9');
-    const history = createManualHistoryRepository(store.database);
-    const entry = await history.create({
-      kind: 'note',
-      effectiveDate: { status: 'unknown' },
-      title: 'Synthetic entry',
-      details: 'Synthetic details',
-    });
-    await citeInstead(store.records, entry.id);
-    const lookup = await conversationLookup('in the cloud');
-    const items = await lookup.read(marker);
-    expect(items.some(({ content }) => content.includes(marker))).toBe(true);
-    expect(await lookup.current(items)).toBe(true);
+test.each(['corrected', 'deleted'])(
+  'a question over an entered history entry is returned until it is %s',
+  async change => {
+    const store = await lookupCallStore();
+    try {
+      await saveCitingQuestion(store.records, 'a typed measurement', 'visit-9');
+      const history = createManualHistoryRepository(store.database);
+      const entry = await history.create({
+        kind: 'note',
+        effectiveDate: { status: 'unknown' },
+        title: 'Synthetic entry',
+        details: 'Synthetic details',
+      });
+      await citeInstead(store.records, entry.id);
+      const lookup = await conversationLookup('in the cloud');
+      const items = await lookup.read(marker);
+      expect(items.some(({ content }) => content.includes(marker))).toBe(true);
+      expect(await lookup.current(items)).toBe(true);
 
-    await history.correct(entry.id, {
-      kind: 'note',
-      effectiveDate: { status: 'unknown' },
-      title: 'Corrected synthetic entry',
-      details: 'Synthetic details',
-      correctionNote: 'Synthetic correction',
-    });
-    expect(await lookup.current(items)).toBe(false);
-    const after = await (await conversationLookup('in the cloud')).read(marker);
-    expect(after.some(({ content }) => content.includes(marker))).toBe(false);
-    expect(after.length).toBeGreaterThan(1);
-  } finally {
-    store.close();
-  }
-});
+      if (change === 'deleted')
+        expect(await history.delete(entry.id)).toBe(true);
+      else
+        await history.correct(entry.id, {
+          kind: 'note',
+          effectiveDate: { status: 'unknown' },
+          title: 'Corrected synthetic entry',
+          details: 'Synthetic details',
+          correctionNote: 'Synthetic correction',
+        });
+      expect(await lookup.current(items)).toBe(false);
+      const after = await (
+        await conversationLookup('in the cloud')
+      ).read(marker);
+      expect(after.some(({ content }) => content.includes(marker))).toBe(false);
+      expect(after.length).toBeGreaterThan(1);
+    } finally {
+      store.close();
+    }
+  },
+);
