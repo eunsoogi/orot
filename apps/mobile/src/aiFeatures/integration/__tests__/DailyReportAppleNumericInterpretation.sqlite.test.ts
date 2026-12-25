@@ -24,6 +24,7 @@ import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { materialConceptWord } from '../materialWords';
 
 test.each(['72', '７２', '일흔두'])(
   'saved Apple Daily artifact rejects wrong-domain model prose including numbers (%s)',
@@ -76,10 +77,10 @@ test.each(['72', '７２', '일흔두'])(
         });
         expect(facts).not.toHaveLength(0);
         const workoutIndex = facts.findIndex(fact =>
-          fact.text.includes('workout_duration'),
+          fact.text.includes(materialConceptWord('workout_duration')),
         );
         const heartIndex = facts.findIndex(fact =>
-          fact.text.includes('heart_rate'),
+          fact.text.includes(materialConceptWord('heart_rate')),
         );
         expect(workoutIndex).toBeGreaterThanOrEqual(0);
         expect(heartIndex).toBeGreaterThanOrEqual(0);

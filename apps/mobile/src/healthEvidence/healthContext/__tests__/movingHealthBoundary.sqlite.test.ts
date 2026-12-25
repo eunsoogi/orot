@@ -1,3 +1,4 @@
+import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import {
   healthObservation,
   importedDoseEvent,
@@ -29,10 +30,14 @@ test.each([
         effectiveAt,
       });
       const first = await call(firstEnd);
-      expect(first.batch.items[1]!.content).not.toContain(effectiveAt);
+      expect(materialValues(first.batch.items[1]!.content)).not.toContain(
+        effectiveAt,
+      );
       const second = await call(later);
       expectRecalculation(second, later);
-      expect(second.batch.items[1]!.content).toContain(effectiveAt);
+      expect(materialValues(second.batch.items[1]!.content)).toContain(
+        effectiveAt,
+      );
       expect(second.batch).toEqual((await newReader()(later)).batch);
     });
   },
@@ -51,7 +56,7 @@ test('the exact new end is still exclusive, even across a sub-millisecond advanc
     const after = '2026-11-20T17:01:00.0000001Z';
     const fresh = await call(after);
     expectRecalculation(fresh, after);
-    expect(fresh.batch.items[1]!.content).toContain(later);
+    expect(materialValues(fresh.batch.items[1]!.content)).toContain(later);
   });
 });
 
@@ -66,11 +71,13 @@ test('the repeated days path also detects an occurrence without a write', async 
       });
       const input = { days: 2 };
       const first = await call(firstEnd, input);
-      expect(first.batch.items[1]!.content).not.toContain(between);
+      expect(materialValues(first.batch.items[1]!.content)).not.toContain(
+        between,
+      );
       jest.setSystemTime(Date.parse(later));
       const next = await call(later, input);
       expectRecalculation(next, later);
-      expect(next.batch.items[1]!.content).toContain(between);
+      expect(materialValues(next.batch.items[1]!.content)).toContain(between);
     });
   } finally {
     jest.useRealTimers();
@@ -87,10 +94,10 @@ test('the inclusive ingestion cutoff admits an older occurrence exactly at the n
       ingestedAt: later,
     });
     const first = await call(firstEnd);
-    expect(first.batch.items[1]!.content).not.toContain(at);
+    expect(materialValues(first.batch.items[1]!.content)).not.toContain(at);
     const second = await call(later);
     expectRecalculation(second, later);
-    expect(second.batch.items[1]!.content).toContain(at);
+    expect(materialValues(second.batch.items[1]!.content)).toContain(at);
   });
 });
 
@@ -144,8 +151,12 @@ test.each(['registration', 'dose', 'prescription', 'legacy onset'])(
         expectRecalculation(next, later);
         const index = kind === 'legacy onset' ? 4 : 0;
         const text = kind === 'registration' ? 'Synthetic medication' : between;
-        expect(first.batch.items[index]!.content).not.toContain(text);
-        expect(next.batch.items[index]!.content).toContain(text);
+        expect(materialValues(first.batch.items[index]!.content)).not.toContain(
+          text,
+        );
+        expect(materialValues(next.batch.items[index]!.content)).toContain(
+          text,
+        );
         expect(next.batch).toEqual((await newReader()(later)).batch);
       },
     );
@@ -179,8 +190,8 @@ test.each(['sleep', 'heart_rate'])(
       const next = await call(later);
       expectRecalculation(next, later);
       const index = sleep ? 3 : 1;
-      const before = first.batch.items[index]!.content;
-      const after = next.batch.items[index]!.content;
+      const before = materialValues(first.batch.items[index]!.content);
+      const after = materialValues(next.batch.items[index]!.content);
       expect(before).toContain(
         sleep ? '"observedAsleepSeconds":60' : '"context":"unknown"',
       );

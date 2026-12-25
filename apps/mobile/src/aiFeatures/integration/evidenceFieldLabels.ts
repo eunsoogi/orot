@@ -68,3 +68,19 @@ export const fieldLabels: Record<string, string> = {
   unit: t('evidenceValue.fieldLabels.unit'),
   value: t('evidenceValue.fieldLabels.value'),
 };
+
+/** What the app calls a stored record of each kind. */
+export const recordKindLabels: Readonly<Record<string, string>> = {
+  appointment: t('evidenceSource.appointment'),
+  dose_event: t('evidenceSource.dose'),
+  encounter: t('evidenceSource.encounter'),
+  evidence_span: t('evidenceSource.excerpt'),
+  health_observation: t('evidenceSource.observation'),
+  medication_assertion: t('evidenceSource.medicationAssertion'),
+  medication_definition: t('evidenceSource.medicationDefinition'),
+  source_record: t('evidenceSource.sourceRecord'),
+  symptom_entry: t('evidenceSource.symptom'),
+  transcript_segment: t('evidenceSource.transcript'),
+  visit_brief: t('evidenceSource.visitBrief'),
+  visit_question: t('evidenceSource.visitQuestion'),
+};

@@ -4,6 +4,8 @@ import type {
   SqlExecutor,
 } from '@orot/storage';
 import { readCitedPeriod, type CitedPeriodContent } from './citedPeriod';
+import { readableMoment } from '../../aiFeatures/integration/readableHealthMaterial';
+import { visitSourceText } from './visitSourceText';
 import { visitQuestionCitationKey } from './evidence';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import { assertCurrentVisitQuestionRecord } from './persistenceValidation';
@@ -63,11 +65,12 @@ function assertVisitQuestionFacts(
   // A changed period supports only the days that still have a record.
   const dated = [...periods.values()].some(period => period.changed)
     ? [
-        appointmentDate,
+        readableMoment(appointmentDate),
         ...[...periods.values()].flatMap(period => period.recordDates),
         ...[...current, ...shown]
           .filter(item => !periods.has(visitQuestionCitationKey(item)))
-          .flatMap(item => [item.content, item.effectiveTime ?? '']),
+          .map(visitSourceText)
+          .flatMap(source => [source.days, source.time]),
       ]
     : undefined;
   if (

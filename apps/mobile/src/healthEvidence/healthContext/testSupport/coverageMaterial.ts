@@ -1,6 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
+import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { createHealthContextReader } from '../reader';
 import { HEALTH_CONTEXT_TOPICS, type HealthContextTopic } from '../types';
@@ -25,7 +26,7 @@ export type Counted = Readonly<
     meanCovers: string;
   }
 >;
-/** One topic of the material as the model receives it. */
+/** The typed values behind one topic of the material for a model. */
 export type CoverageMaterial = Readonly<{
   calendarDays: number;
   quantities: readonly (Counted & {
@@ -39,7 +40,7 @@ export type CoverageMaterial = Readonly<{
   limitations: readonly string[];
 }>;
 export const parseMaterial = (content: string): CoverageMaterial =>
-  JSON.parse(content.slice('health_context: '.length));
+  JSON.parse(materialValues(content).slice('health_context: '.length));
 
 /** Read every topic through the tool that the app gives to a model. */
 export function readCoverageMaterial(
