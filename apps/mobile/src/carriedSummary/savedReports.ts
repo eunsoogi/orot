@@ -7,6 +7,7 @@ import type { CarriedSummarySource } from '../storage/carriedSummaryStore';
 import { readCarriedVisit } from '../storage/carriedSummarySourceCheck';
 import type { CarriedTurn } from '../storage/carriedSummaryTurns';
 import { createDailyReportStorage } from '../storage/dailyReportStorage';
+import { readReportClosedToModels } from '../storage/reportClosedToModels';
 import { carriedTurnReportKind } from './carriedTurnReportKind';
 import type { CarriedReportEntry } from './summaryRequest';
 
@@ -123,6 +124,8 @@ export async function loadDailyReport(
   );
   if (saved.status === 'error') return 'later';
   if (saved.status !== 'saved' || saved.runId !== runId) return;
+  if (await readReportClosedToModels(database, 'generated_summary', runId))
+    return;
   const claims = dailyReportModelStatements(saved.report);
   return claims.length
     ? {

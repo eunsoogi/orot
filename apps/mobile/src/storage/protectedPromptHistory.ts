@@ -78,15 +78,9 @@ export const closedPromptTurns = async (sql: SqlExecutor, sessionId: string) =>
   );
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
 export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
-/** The same eligibility, except that a closed answer is left out only when the
- * SQL condition `which` also holds for it. Direct deletion or withdrawal of the
- * answer itself still closes it. */
-export const promptEligibleUnlessClosed = (which: string) =>
-  `NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)
- AND NOT EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources w WHERE w.artifact_id=a.id)
- AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id=a.id)
- AND NOT (NOT (${open}) AND ${which})
- AND ${committedText}`;
+/** The committed text alone, for a reader with a check of its own for closed
+ * answers. */
+export const PROTECTED_PROMPT_COMMITTED_SQL = committedText;
 
 function quietTurns(rows: SqlResult['rows']) {
   const value = rows.find(row => typeof row.quiet_json === 'string');

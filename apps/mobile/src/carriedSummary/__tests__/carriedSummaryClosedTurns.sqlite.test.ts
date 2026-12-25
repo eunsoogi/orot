@@ -14,16 +14,28 @@ import {
 
 const summaryText = 'Zaubernuss 요약입니다.';
 
+/** Only the turn cites it. The Daily Summary covers another day, so its own
+ * closing cannot be what removes the summary. */
+const citedRecord = {
+  ...reportObservation,
+  id: 'cited-by-the-turn-only',
+  effectiveAt: '2034-07-01T00:00:00Z',
+};
+const citedSource = async (f: CarriedSummaryHarness) => {
+  await f.records.put('health_observation', citedRecord);
+  return f.source(citedRecord.id);
+};
+
 /** Edit the cited record in place so the turn that cites it closes to models,
  * while a later turn built on it keeps no mark of its own (#4624). */
 const closeCitedRecord = (f: CarriedSummaryHarness) =>
   f.records.put('health_observation', {
-    ...reportObservation,
+    ...citedRecord,
     value: { kind: 'quantity', amount: 91, unit: 'count/min' },
   });
 
 async function saveChain(f: CarriedSummaryHarness) {
-  const source = await f.source();
+  const source = await citedSource(f);
   await f.turn('far', later(1), {
     answer: 'Geheimnis-Far 대답입니다.',
     sources: [source],
@@ -52,7 +64,7 @@ describe.each(routeNames)('%s', route => {
   test('a waiting report built on a closed answer starts no summary request', () =>
     withCarriedSummary(routes[route], async f => {
       f.leaveApp();
-      const source = await f.source();
+      const source = await citedSource(f);
       await f.turn('far', later(1), {
         answer: 'Geheimnis-Far 대답입니다.',
         sources: [source],
@@ -88,8 +100,9 @@ describe.each(routeNames)('%s', route => {
         "DELETE FROM carried_summary_sources WHERE id = 'far'",
       );
       await closeCitedRecord(f);
-      expect(await f.summary()).toBeUndefined();
+      // In the step of the edit, before anything reads the summary.
       expect(f.inFile('Zaubernuss')).toBe(false);
+      expect(await f.summary()).toBeUndefined();
     }));
 
   test('nothing is stored when a parent of a read turn closes while the request runs', () =>
@@ -102,7 +115,7 @@ describe.each(routeNames)('%s', route => {
       await f.daily();
       await settle();
       expect(f.requests).toHaveLength(1);
-      expect(await f.summary()).toBeUndefined();
       expect(f.inFile('Zaubernuss')).toBe(false);
+      expect(await f.summary()).toBeUndefined();
     }));
 });

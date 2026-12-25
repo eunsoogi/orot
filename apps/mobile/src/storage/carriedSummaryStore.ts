@@ -1,8 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import {
-  builtOnReplacedDaily,
-  CARRIED_SUMMARY_SOURCES_TABLE as sources,
-} from './carriedSummaryCitations';
+import { readOpenBasis } from './carriedSummaryBasis';
+import { CARRIED_SUMMARY_SOURCES_TABLE as sources } from './carriedSummaryCitations';
 import {
   CARRIED_SUMMARY_BODY_BYTES,
   CARRIED_SUMMARY_TABLE as summary,
@@ -12,14 +10,11 @@ import {
 } from './carriedSummarySchema';
 import { carriedSourceUnchanged } from './carriedSummarySourceCheck';
 import type { CarriedTurnPosition } from './carriedSummaryTurns';
-import { readClosedIn } from './closedToModelUse';
 import { createConversationArtifactStorage } from './conversationArtifactStorage';
 import { utf8Length } from './conversationPromptTurns';
 import { ensureDailyReportSchema } from './dailyReportSchema';
-import {
-  CLOSED_PROMPT_TURNS_SQL,
-  promptEligibleUnlessClosed,
-} from './protectedPromptHistory';
+import { PROTECTED_PROMPT_COMMITTED_SQL } from './protectedPromptHistory';
+import { createResearchArtifactStorage } from './researchArtifactStorage';
 
 export type CarriedSummarySource = Readonly<{
   kind: 'turn' | 'question' | 'call' | 'daily' | 'recap' | 'visit';
@@ -38,9 +33,7 @@ export type CarriedSummary = Readonly<{
   cutoff?: CarriedTurnPosition;
 }>;
 
-const open = carriedSourcesOpen(
-  promptEligibleUnlessClosed(`NOT ${builtOnReplacedDaily('a.id')}`),
-);
+const open = carriedSourcesOpen(PROTECTED_PROMPT_COMMITTED_SQL);
 const prepared = new WeakMap<SqlDatabase, Promise<void>>();
 
 /** The app installs the tables at startup. A database opened without it gets
@@ -56,6 +49,7 @@ export function ensureCarriedSummary(database: SqlDatabase): Promise<void> {
     if (rows.length) return;
     await createConversationArtifactStorage(database).currentGeneration();
     await ensureDailyReportSchema(database);
+    await createResearchArtifactStorage(database).currentGeneration();
     await database.transaction(setupCarriedSummary);
   })();
   prepared.set(database, ready);
@@ -123,19 +117,11 @@ function encodeBody(body: Body) {
   return padding < 0 ? undefined : json + ' '.repeat(padding);
 }
 
-async function allSourcesOpen(tx: SqlExecutor) {
-  const closed = JSON.stringify(
-    await readClosedIn(
-      tx,
-      `SELECT id FROM ${sources} WHERE pending = 0 AND kind = 'turn'`,
-      [],
-    ),
-  );
-  const { rows } = await tx.execute(
-    `SELECT * FROM (WITH ${CLOSED_PROMPT_TURNS_SQL} SELECT ${open} AS open)`,
-    [closed],
-  );
-  return rows[0]?.open === 1;
+/** What the sources were built on, or undefined when one of them, or anything
+ * that they were built on, is gone or closed to models. */
+async function openBasis(tx: SqlExecutor) {
+  const { rows } = await tx.execute(`SELECT ${open} AS open`);
+  return rows[0]?.open === 1 ? readOpenBasis(tx) : undefined;
 }
 
 async function readOpenSummary(
@@ -144,7 +130,7 @@ async function readOpenSummary(
   const row = (await tx.execute(`SELECT body FROM ${summary}`)).rows[0];
   const body = decodeBody(row?.body);
   if (!body) return;
-  if (!(await allSourcesOpen(tx))) {
+  if (!(await openBasis(tx))) {
     await erase(tx);
     return;
   }
@@ -211,7 +197,13 @@ export async function publishCarriedSummary(
           ],
         );
       }
-      if (!(await allSourcesOpen(tx))) throw changed;
+      const basis = await openBasis(tx);
+      if (!basis) throw changed;
+      await tx.execute(
+        `INSERT OR IGNORE INTO ${sources} (kind, id, revision, pending, noted_at)
+          SELECT 'basis', value, '', 0, ? FROM json_each(?)`,
+        [createdAt, JSON.stringify(basis)],
+      );
       // One write over the earlier body, which keeps nothing of it. The
       // earlier sources stay, because the new summary was written from it too.
       await tx.execute(
