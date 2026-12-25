@@ -4,61 +4,10 @@ import {
   subscribeOverviewHeartRateImportCommitted,
   subscribeWorkoutImportCommitted,
 } from '../../healthkit/workoutImportEvents';
-import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../../storage/localDataClearEvents';
-
-type SourceChange = 'sourceCommit' | 'retire';
-type Listener = (change: SourceChange) => void;
-
-/** Keep the embedded workout's display triggers with the same mounted owner as the other readings. */
-export function createOverviewHeartSourceLifecycle() {
-  const listeners = new Set<Listener>();
-  return {
-    notify(change: SourceChange) {
-      for (const listener of listeners) listener(change);
-    },
-    subscribe(listener: Listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-  };
-}
-
-export type OverviewHeartSourceLifecycle = ReturnType<
-  typeof createOverviewHeartSourceLifecycle
->;
-
-export function subscribeOverviewWorkoutSources(
-  lifecycle: OverviewHeartSourceLifecycle | undefined,
-  readSavedSelection: boolean,
-  refresh: () => void,
-  retire: () => void,
-) {
-  if (lifecycle)
-    return lifecycle.subscribe(change => {
-      if (change === 'sourceCommit') refresh();
-      else retire();
-    });
-  const removeImport = subscribeWorkoutImportCommitted(refresh);
-  const removeClear = subscribeLocalDataClear(retire);
-  const removeDeletion = subscribeLocalSourceDeletion(
-    readSavedSelection ? refresh : retire,
-  );
-  return () => {
-    removeImport();
-    removeClear();
-    removeDeletion();
-  };
-}
 
 /** Attach the common Overview read generation to actual committed heart inputs. */
 export function subscribeOverviewHeartImports(input: {
   focused: boolean;
-  heartSources?: OverviewHeartSourceLifecycle;
   isForeground: () => boolean;
   retry: (cause?: 'committed') => void;
   refs: {
@@ -81,7 +30,6 @@ export function subscribeOverviewHeartImports(input: {
   } = input.refs;
   workoutFocus.current = true;
   const refresh = () => {
-    input.heartSources?.notify('sourceCommit');
     if (!input.isForeground()) {
       deferredRead.current ??= 0;
       return;
