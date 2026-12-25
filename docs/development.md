@@ -413,6 +413,8 @@ Full E2E의 cohort 및 build job들은 기존 concurrency 그룹 안에서 실�
 
 시험 작업이 Mac을 배정받지 못했거나 실패해 그 작업만 다시 실행하면, 새 시도는 같은 실행의 앞 시도가 만든 제품을 내려받고 다시 빌드하지 않습니다. 각 작업은 자기가 올린 산출물의 전체 이름을 출력으로 넘기고, [ios-run-artifact.mjs](../scripts/ci/ios-run-artifact.mjs)가 그 이름이 같은 실행의 현재 또는 앞 시도 것인지 확인합니다. 제품은 커밋, 실행, 빌드 설정, 입력, 도구와 해시가 모두 같아야 하며 하나라도 다르거나 산출물이 없으면(제품 보관 기간 7일) 이유를 남기고 실패합니다. 빌드 작업이 다시 돌면 뒤따르는 시험은 새 제품을 씁니다. 결과 확인 작업은 cohort마다 가장 새 시도의 결과를 쓰고, 제품보다 오래된 결과는 거절합니다. 보관된 실행의 보고서(`mode: report`)에는 선택 작업이 실제로 돈 시도 번호를 넣어야 합니다.
 
+시험이 빌드보다 뒤 시도에서 돌았으면 실행 요약에 시험 시도, 빌드 시도와 앞 시도에서 같은 작업이 어떻게 끝났는지(실제 실패, Mac 미배정, 시간 초과, 취소)를 적습니다. [ios-test-attempts.mjs](../scripts/ci/ios-test-attempts.mjs)가 만드는 안내일 뿐 결과와 검사를 바꾸지 않으며, 재실행이 없으면 나오지 않습니다. 실패한 시험이 같은 커밋의 재실행에서 통과하면 불안정한 시험일 수 있으므로 실행 링크와 함께 별도 이슈로 남깁니다.
+
 Production 빌드는 기본 entry·flags의 앱, 실제 Apple SDK 연결, 기본 Keychain 설정을 검증합니다. OAuth 빌드는 별도 DerivedData에서 Simulator harness와 macOS XCTest bundle을 컴파일하고 정확한 test inventory·내장 fixture·source·run·attempt·toolchain·digest를 함께 전달합니다. OAuth 실행은 이를 검증한 뒤 별도 VM에서 68개 package 테스트를 컴파일 없이 실행합니다. 실행 결과와 두 빌드 의무는 Linux의 Build 상태가 함께 검증합니다. Production과 OAuth는 Debug·Release producer의 선행 조건이 아니며 모두 최종 통과 조건으로 남습니다. 독립 iOS 컴파일이나 테스트 실패가 완료된 생산용 결과를 지우지 않습니다.
 
 production 캐시는 복원과 저장을 분리합니다. 캐시에 포함되는 기본 앱의 빌드·Apple SDK 연결·Keychain 의무와 manifest 검증이 성공하면 전용 빌드 작업에서 DerivedData·Pods를 저장합니다. 별도로 전달하는 OAuth 제품은 이 캐시에 포함하지 않으며 OAuth 실행 성공은 최종 Build와 전체 집계에서 요구합니다. 앞 단계가 실패하거나 production이 아닌 실행은 저장하지 않고, 정확한 cache key가 이미 있으면 중복 저장하지 않습니다. 이후 테스트 실패는 전체 검증을 실패로 유지합니다. 실제 재사용 여부는 다음 실행의 cache hit, 입력·제품 검증, `app_reusable`과 컴파일 생략을 확인하며 저장·복원 비용도 함께 측정합니다.

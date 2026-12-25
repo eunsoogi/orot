@@ -2,7 +2,7 @@ import { iosTestExecutionPlan } from './ios-test-execution-plan.mjs';
 
 const maximumJobPages = 5;
 
-async function requestJson(url, token, fetchImpl) {
+export async function requestJson(url, token, fetchImpl) {
   const response = await fetchImpl(url, {
     headers: {
       Accept: 'application/vnd.github+json',

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { artifactAttempt } from '../ios-run-artifact.mjs';
 import { IOS_TEST_COHORT_NAMES, iosTestExecutionPlan } from '../ios-test-execution-plan.mjs';
+import { iosTestCohortTasks } from '../ios-test-cohorts.mjs';
 import { createIosTestProducts, verifyIosTestProducts } from '../ios-test-products.mjs';
 import { verifyProductionReceipt } from '../ios-production-receipt-policy.mjs';
 import { workflow } from './fixtures/ios-workflow.mjs';
@@ -100,7 +101,9 @@ test('the complete result joins a repeated test job with the finished jobs of ea
   const outcome = aggregate(root, IOS_TEST_COHORT_NAMES, 'full', true, { attempt: '2' });
   assert.equal(outcome.status, 0, outcome.stderr);
   assert.equal(complete(root).attempt, '2');
-  assert.equal(complete(root).observations.length, 340);
+  const planned = IOS_TEST_COHORT_NAMES.flatMap(iosTestCohortTasks);
+  const count = planned.reduce((sum, { identifiers }) => sum + identifiers.length, 0);
+  assert.equal(complete(root).observations.length, count);
 });
 
 test('the complete result refuses reports that no longer describe the newest products', (t) => {

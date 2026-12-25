@@ -63,6 +63,13 @@ jobs:
           path: artifacts/ios-test-run-summary.json
           if-no-files-found: warn
           retention-days: 7
+      - name: Name tests of a later attempt than their build without changing a result
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/ios-test-attempts
+        with:
+          needs: ${{ inputs.execution_results }}
+          cohorts: ${{ inputs.selected_cohorts }}
       - name: Verify every planned first attempt and authentic Speech and Keychain evidence
         env:
           OROT_IOS_EXECUTION_RESULTS: ${{ inputs.execution_results }}
