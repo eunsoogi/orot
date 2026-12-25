@@ -164,7 +164,7 @@ export function conversationPriorAuthoredMemoryAction(input: {
         sameOwner: () =>
           approved.guard.ownerOnly() && model.isCurrent?.() !== false,
         watchOwner: approved.guard.watchOwnerLost,
-        recheck: checkSignal => approved.guard.recheckOwner(checkSignal),
+        recheck: (...check) => approved.guard.recheckOwner(...check),
         write: async (fence, writeSignal) => {
           const savedId = await save(
             makeSaveInput(approved, fence),
@@ -176,6 +176,7 @@ export function conversationPriorAuthoredMemoryAction(input: {
           const found = await recover(
             makeSaveInput(approved, fence),
             confirmSignal,
+            true,
           );
           return found?.id && fence() ? found.id : undefined;
         },

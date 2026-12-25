@@ -18,8 +18,9 @@ interface ProposalOwner {
   sameOwner?(): boolean;
   /** Same owner, model, account and session regardless of app phase or post-commit stop. */
   ownerOnly?(): boolean;
-  /** Recheck owner, model, account and protected data once in front, even after a late stop. */
-  recheckOwner?(signal: AbortSignal): Promise<boolean>;
+  /** Recheck owner, model, account and protected data once in front. After the write of an
+   * approved save, the stored request may already be stopped. */
+  recheckOwner?(signal: AbortSignal, afterWrite?: boolean): Promise<boolean>;
   /** Native execution bridge used to wait for return and unlock. */
   readonly execution?: ConversationExecutionAdapter;
   recheck(signal: AbortSignal): Promise<boolean>;
@@ -130,7 +131,7 @@ export function captureConversationTemplateOwner(
     sameOwner,
     ownerOnly: ownerAlive,
     execution,
-    async recheckOwner(checkSignal) {
+    async recheckOwner(checkSignal, afterWrite) {
       try {
         return (
           !checkSignal.aborted &&
@@ -140,7 +141,7 @@ export function captureConversationTemplateOwner(
           !checkSignal.aborted &&
           foreground() &&
           ownerAlive() &&
-          (await proof.recheckOwner(checkSignal)) &&
+          (await proof.recheckOwner(checkSignal, afterWrite)) &&
           !checkSignal.aborted &&
           foreground() &&
           ownerAlive() &&

@@ -15,6 +15,7 @@ import {
 import { templateOwnerSaveHooks } from '../../ragConversation/conversationApprovedSaveLease';
 import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
+import { confirmStoredVisitLink } from './confirmStoredVisitLink';
 import { visitQuestionsBookmarkAvailable } from './conversationSaveAvailability';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -72,7 +73,7 @@ export function conversationVisitQuestionsBookmarkAction(
     };
   const sameOwner = () =>
     observer.liveSaveCurrent?.() !== false &&
-    bookmark.current() &&
+    bookmark.sameTarget() &&
     admission.isCurrent() &&
     (modelOwner.ownerOnly?.() ??
       modelOwner.sameOwner?.() ??
@@ -187,10 +188,10 @@ export function conversationVisitQuestionsBookmarkAction(
             // Fresh device and lock-generation check on every foreground attempt.
             recheck:
               hooks.recheck &&
-              (async checkSignal => {
+              (async (...check) => {
                 const protection = bookmark.protection();
                 return (
-                  (await hooks.recheck(checkSignal)) &&
+                  (await hooks.recheck(...check)) &&
                   (await protection.confirm()) &&
                   (await admission.confirmDevice()) === true &&
                   protection.intact()
@@ -201,7 +202,7 @@ export function conversationVisitQuestionsBookmarkAction(
               const storage = await openSavedGeneratedReportReferences();
               if (!fence() || !protection.intact()) return undefined;
               let written = false;
-              const receipt = await storage.bookmarkAutomaticVisitQuestions({
+              return storage.bookmarkAutomaticVisitQuestions({
                 artifactId: bookmark.artifactId,
                 displayed: bookmark.displayed,
                 lease: bookmark.lease,
@@ -209,21 +210,21 @@ export function conversationVisitQuestionsBookmarkAction(
                   written ? sameOwner() : fence() && protection.intact(),
                 admission,
                 confirmProtected: protection.confirm,
-              });
-              if (!receipt) return undefined;
-              written = true;
-              storedReceipt = receipt;
-              return receipt;
-            },
-            readback: async fence => {
-              if (!storedReceipt) return undefined;
-              const protection = bookmark.protection();
-              return storedReceipt.confirmTerminalReadback({
-                current: () => fence() && protection.intact(),
-                confirmProtected: protection.confirm,
-                accept: () => storedReceipt!,
+                onCommitted(receipt) {
+                  written = true;
+                  storedReceipt = receipt;
+                },
               });
             },
+            readback: (fence, until) =>
+              confirmStoredVisitLink({
+                receipt: storedReceipt,
+                bookmark,
+                admission,
+                fence,
+                signal: until,
+                waits: Boolean(hooks.execution),
+              }),
           });
         const outcome = await session.write();
         if (outcome.status !== 'committed') {

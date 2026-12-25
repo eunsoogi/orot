@@ -19,16 +19,18 @@ export interface ApprovedSaveInput<T> {
    * attempt is made, a stop also ends the confirmation, and errors are kept. */
   readonly execution?: ConversationExecutionAdapter;
   readonly lease?: ApprovedSaveLeaseHost;
-  /** Stops or expires the request before the write commits. After commit, only
-   * an owner/account/model/source change can retire confirmation. */
+  /** Ends the request before the commit. After it, only another owner or source does. */
   readonly signal: AbortSignal;
   /** Whether the owner, account, model, displayed questions and source are
    * still the same, regardless of app phase or post-commit stop. */
   readonly sameOwner: () => boolean;
   /** Optional listener that fires immediately when ownership is lost while held. */
   readonly watchOwner?: (onLost: () => void) => () => void;
-  /** Fresh foreground/device/owner check run right before writing and confirming. */
-  readonly recheck?: (signal: AbortSignal) => Promise<boolean>;
+  /** Fresh owner and device check before each step. `afterWrite` allows a stopped request. */
+  readonly recheck?: (
+    signal: AbortSignal,
+    afterWrite?: boolean,
+  ) => Promise<boolean>;
   /** Writes the approved entry once while `fence()` remains true through commit. */
   readonly write: (
     fence: () => boolean,
@@ -62,10 +64,9 @@ export interface ApprovedSaveSession<T> {
   finish(): void;
 }
 
-/** Shared step for every approved save in text Conversation (and future
- * model-free saves): wait until the app is in front and protected data is
- * readable, recheck ownership, read back before retrying after an error, write
- * once, and confirm from the stored entry after return. */
+/** Shared step for every approved save in text Conversation: wait until the app is in front and
+ * protected data is readable, recheck ownership, read back before a retry, write once, and
+ * confirm from the stored entry after return. */
 export function createApprovedSaveSession<T>(
   input: ApprovedSaveInput<T>,
 ): ApprovedSaveSession<T> {
@@ -140,7 +141,7 @@ export function createApprovedSaveSession<T>(
     const fence = fenceFor(confirmSignal);
     while ((await waitUntilReady(confirmSignal, false)) === 'ready') {
       const owned =
-        !recheck || (await recheck(confirmSignal).catch(() => false));
+        !recheck || (await recheck(confirmSignal, true).catch(() => false));
       const verified =
         owned && fence()
           ? await readback(fence, confirmSignal).catch(() => undefined)

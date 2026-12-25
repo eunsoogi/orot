@@ -3,11 +3,13 @@ import type { ConversationHistorySave } from './conversationHealthHistory';
 import { createProtectedPromptHistory } from './protectedPromptHistory';
 import { conversationHistoryIntent } from '../manualHistory/conversationHistoryIntent';
 
-/** Revalidate the exact user-authored source inside the receipt transaction. */
+/** Revalidate the exact user-authored source inside the receipt transaction.
+ * Only the readback of an approved save accepts a request that was stopped. */
 export async function validateConversationHistorySource(
   tx: SqlExecutor,
   input: ConversationHistorySave,
   details: string,
+  stoppedAfterWrite = false,
 ): Promise<void> {
   const source = await tx.execute(
     'SELECT r.question, r.status FROM conversation_requests r ' +
@@ -17,7 +19,10 @@ export async function validateConversationHistorySource(
     [input.requestId, input.sessionId, input.sessionVersion],
   );
   const row = source.rows[0];
-  if (!row || row.question !== input.question || row.status !== 'active')
+  const open =
+    row?.status === 'active' ||
+    (stoppedAfterWrite && row?.status === 'interrupted');
+  if (!open || row.question !== input.question)
     throw new Error('History source request is no longer active.');
   if (input.approvedSource) {
     const sourceId = input.approvedSource.requestId;

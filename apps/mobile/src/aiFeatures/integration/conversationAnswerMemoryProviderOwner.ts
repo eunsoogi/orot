@@ -75,11 +75,11 @@ export function observeAnswerMemoryProviderOwner(
       return false;
     }
   }
-  async function recheckOwner(checkSignal: AbortSignal) {
+  async function recheckOwner(checkSignal: AbortSignal, afterWrite?: boolean) {
     if (!ownerOnly()) return false;
     try {
       const check = owner.recheckOwner ?? owner.recheck;
-      return (await check(checkSignal)) && ownerOnly();
+      return (await check(checkSignal, afterWrite)) && ownerOnly();
     } catch {
       return false;
     }

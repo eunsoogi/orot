@@ -1,27 +1,21 @@
-import { providerSuccess } from '@orot/model-runtime';
-import {
-  generatedSaveDeclarations,
-  type GeneratedSaveToolId,
-} from '../../../conversationTools/generatedSaveDeclarations';
+import type { GeneratedSaveToolId } from '../../../conversationTools/generatedSaveDeclarations';
 import { retainedHistoryTurns } from '../../../ragConversation/conversationHistoryPayload';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { captureGeneratedBookmarks } from '../../../ragConversation/semanticReportBookmarkSender';
-import { runRagConversationTurn } from '../../../ragConversation/service';
 import type { departingApp } from '../../../ragConversation/testSupport/departingApp';
 import { requestInDepartingApp } from '../../../ragConversation/testSupport/requestInDepartingApp';
+import {
+  interruptSavedWrite,
+  type SaveMoment,
+} from '../../../storage/testSupport/savedWriteMoment';
 import {
   displayedOriginal,
   storedSaveOriginal,
 } from '../../../storage/testSupport/storedSaveOriginals';
-import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
-import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { createRagConversationService } from '../ragConversationService';
-import { apple, localData } from './featureServiceFixtures';
+import { generatedSaveTurn } from './generatedSaveTurn';
 
-export type SaveMoment = 'in-write' | 'after-commit';
+export type { SaveMoment };
 export type SaveInterruption = 'leave' | 'lock' | 'stop' | 'expire';
-
-const insertTablePattern = /INSERT(?:\s+OR\s+\w+)?\s+INTO\s+saved_/i;
 
 /** Runs one or more approved generated-save turns while injecting a departure,
  * lock, stop, or expiry at the exact write or post-commit moment. */
@@ -35,13 +29,14 @@ export async function runApprovedGeneratedSaveMoment(input: {
   readonly onHeld?: (c: {
     retireOwner: () => void;
     changeModel: () => void;
+    /** The conversation no longer shows the original. */
+    changeShown: () => void;
   }) => void;
 }) {
   const { tool, providerId, app, moment, interruption } = input;
   const original = await storedSaveOriginal(tool);
   const { storage, session, database } = original;
   const st = {
-    armed: true,
     triggered: 0,
     writesWhileAway: 0,
     modelCallsWhileAway: 0,
@@ -50,6 +45,7 @@ export async function runApprovedGeneratedSaveMoment(input: {
     modelAlive: true,
     modelCalled: false,
   };
+  const view = displayedOriginal(original);
   let activeController: AbortController | undefined;
   const origBegin = app.execution.begin.bind(app.execution);
   app.execution.begin = async id => (st.denyNextBegin ? false : origBegin(id));
@@ -58,115 +54,45 @@ export async function runApprovedGeneratedSaveMoment(input: {
     st[field] = false;
     watchers.forEach(l => l(undefined));
   };
+  let away = false;
+  const comeBack = () => {
+    away = false;
+    app.comeBack();
+  };
   const trigger = () => {
-    if (!st.armed) return;
-    st.armed = false;
     st.triggered += 1;
     if (interruption === 'stop') return activeController?.abort();
     if (interruption === 'expire') st.denyNextBegin = true;
+    // The person returns only once the save really waits for them.
+    app.held().then(comeBack);
+    away = true;
     if (interruption === 'lock') app.lock();
     else app.leave();
     if (interruption !== 'expire')
       input.onHeld?.({
         retireOwner: () => drop('ownerAlive'),
         changeModel: () => drop('modelAlive'),
+        changeShown: () => view.show([]),
       });
-    Promise.resolve().then(() => app.comeBack());
   };
-  const origTx = original.connection.transaction.bind(original.connection);
-  original.connection.transaction = (async (
-    work: Parameters<typeof origTx>[0],
-  ) => {
-    let wrote = false;
-    const result = await origTx(async tx =>
-      work({
-        ...tx,
-        commit() {
-          if (st.modelCalled && app.execution.currentPhase?.() !== 'active')
-            st.writesWhileAway += 1;
-          return tx.commit();
-        },
-        async execute(sql: string, params?: Parameters<typeof tx.execute>[1]) {
-          const res = await tx.execute(sql, params);
-          if (st.armed && st.modelCalled && insertTablePattern.test(sql)) {
-            wrote = true;
-            if (moment === 'in-write') trigger();
-          }
-          return res;
-        },
-      }),
-    );
-    if (wrote && st.armed && moment === 'after-commit') trigger();
-    return result;
-  }) as typeof origTx;
+  interruptSavedWrite(original.connection, {
+    statement: /INSERT(?:\s+OR\s+\w+)?\s+INTO\s+saved_/i,
+    moment,
+    armed: () => st.modelCalled,
+    interrupt: trigger,
+    onCommit() {
+      if (st.modelCalled && away) st.writesWhileAway += 1;
+    },
+  });
   try {
-    const view = displayedOriginal(original);
-    const targetArg = generatedSaveDeclarations.find(d => d.name === tool)!
-      .parameters.properties.target.enum[0];
-    const model = { providerId, modelId: apple.modelId };
-    const onDevice = providerId === apple.provider.id;
-    const consent = { authorize: async () => 'authorized' as const };
-    const registry = new LocalEvidenceReferenceRegistry();
-    const provider = {
-      ...apple.provider,
-      id: providerId,
-      capabilities: {
-        ...apple.provider.capabilities,
-        streaming: false,
-        toolCalling: true,
-      },
-      generate: async () => {
+    const { model, sendRagMessage } = generatedSaveTurn({
+      tool,
+      providerId,
+      storage,
+      onAsk() {
         st.modelCalled = true;
-        if (app.execution.currentPhase?.() !== 'active')
-          st.modelCallsWhileAway += 1;
-        return providerSuccess({
-          text: 'Untrusted provider prose.',
-          finishReason: 'tool_calls' as const,
-          toolCalls: [
-            { id: 'save-call', name: tool, arguments: { target: targetArg } },
-          ],
-        });
+        if (away) st.modelCallsWhileAway += 1;
       },
-    };
-    const privacyBoundary = onDevice
-      ? ('on-device' as const)
-      : ('selected-context-remote' as const);
-    const selectedAi = async () => ({
-      status: 'ready' as const,
-      selection: model,
-      option: {
-        ...apple,
-        provider,
-        contextWindowTokens: undefined,
-        privacyBoundary,
-      },
-      provider,
-      modelId: apple.modelId,
-      recipient: 'Synthetic service',
-      remoteProcessing: !onDevice,
-    });
-    const loadLocalData = async () => ({
-      ...localData([]).data,
-      openConversationArtifactStorage: async () => storage,
-    });
-    let runCounter = 0;
-    const { sendRagMessage } = createConversationSummaryIntegration({
-      consent,
-      dependencies: {},
-      loadData: loadLocalData,
-      selectedAi,
-      registry,
-      loadSavedVisitQuestions: jest.fn(),
-      sendRagMessage: createRagConversationService({
-        selectedAi,
-        consent,
-        queryConsent: consent,
-        externalEvidence: { search: jest.fn() },
-        registry,
-        loadLocalData,
-        createOperationRunId: () => `synthetic-moment-save-${++runCounter}`,
-        ragRunner: runRagConversationTurn,
-      }),
     });
 
     const runOnce = async (index: number) => {
@@ -230,6 +156,8 @@ export async function runApprovedGeneratedSaveMoment(input: {
           capture?.bind(base, localAbort.signal) ?? base,
         );
       } finally {
+        // Nothing waited, so the request ended while the person was away.
+        if (away) comeBack();
         capture?.close();
         held.signal.removeEventListener('abort', forwardAbort);
         await held.settle();

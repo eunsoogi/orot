@@ -15,6 +15,10 @@ import { departingApp } from '../../ragConversation/testSupport/departingApp';
 import { settle } from '../../ragConversation/testSupport/leaveWhileRemembering';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
+  interruptSavedWrite,
+  type SaveMoment,
+} from '../../storage/testSupport/savedWriteMoment';
+import {
   date,
   setup,
 } from '../../storage/testSupport/conversationHistoryDisplayFixture';
@@ -38,8 +42,8 @@ afterEach(() => {
 
 async function runSectionSaveMoment(
   where: 'on-device' | 'cloud',
-  moment: 'in-write' | 'after-commit',
-  change: 'leave' | 'lock',
+  moment: SaveMoment,
+  change: 'leave' | 'lock' | 'stop' | 'expire',
 ) {
   const os = departingApp(phase => {
     AppState.currentState = phase;
@@ -50,41 +54,33 @@ async function runSectionSaveMoment(
   const restore = installReceiptFixturePlatform(() => {});
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.mocked(conversationExecutionNative).mockReturnValue(os.execution);
-  let armed = true;
   let hit = 0;
   let awayCommits = 0;
-  const depart = () => {
-    armed = false;
-    hit += 1;
-    if (change === 'leave') os.leave();
-    else os.lock();
-    Promise.resolve().then(() => {
-      os.comeBack();
-    });
-  };
-  const run = f.db.transaction.bind(f.db);
-  f.db.transaction = (async (work: Parameters<typeof run>[0]) => {
-    let wrote = false;
-    const result = await run(async tx =>
-      work({
-        ...tx,
-        commit() {
-          if (os.execution.currentPhase?.() !== 'active') awayCommits += 1;
-          return tx.commit();
-        },
-        async execute(sql: string, params?: Parameters<typeof tx.execute>[1]) {
-          const value = await tx.execute(sql, params);
-          if (armed && /INSERT INTO saved_health_summary_sections/.test(sql)) {
-            wrote = true;
-            if (moment === 'in-write') depart();
-          }
-          return value;
-        },
-      }),
-    );
-    if (wrote && armed && moment === 'after-commit') depart();
-    return result;
-  }) as typeof run;
+  let stop = () => {};
+  let refuseTime = false;
+  const begin = os.execution.begin.bind(os.execution);
+  os.execution.begin = async id => (refuseTime ? false : begin(id));
+  interruptSavedWrite(f.db, {
+    statement: /INSERT INTO saved_health_summary_sections/,
+    moment,
+    armed: () => true,
+    interrupt() {
+      hit += 1;
+      if (change === 'stop') return stop();
+      refuseTime = change === 'expire';
+      // The person returns once the save really waits for them.
+      os.held().then(() => {
+        returned = true;
+        os.comeBack();
+      });
+      if (change === 'lock') os.lock();
+      else os.leave();
+    },
+    onCommit() {
+      if (os.execution.currentPhase?.() !== 'active') awayCommits += 1;
+    },
+  });
+  let returned = false;
 
   let view:
     Awaited<ReturnType<typeof mountHealthSummaryConversation>> | undefined;
@@ -134,6 +130,7 @@ async function runSectionSaveMoment(
       view!.store
         .getSnapshot()
         .sessions.find(s => s.id === view!.store.getSnapshot().activeId)!;
+    stop = () => view!.store.cancel(view!.store.getSnapshot().activeId);
     const beforeMessages = currentSession().messages.map(m => m.content);
     await submitHealthSummaryMemoryMessage(fixture.question);
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1), bounded);
@@ -142,6 +139,7 @@ async function runSectionSaveMoment(
     const afterFirst = (await storage.listSavedGeneratedReportReferences())
       .length;
     const now = currentSession();
+    refuseTime = false;
     // Asking again leaves one stored entry.
     await submitHealthSummaryMemoryMessage(fixture.question);
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2), bounded);
@@ -151,13 +149,14 @@ async function runSectionSaveMoment(
       .length;
     return {
       hit,
+      returned,
+      last: now.messages.at(-1),
       awayCommits,
       outcome,
       afterFirst,
       afterSecond,
       beforeMessages,
       afterMessages: now.messages.map(m => m.content),
-      lastContent: now.messages.at(-1)?.content,
       error: now.error,
     };
   } finally {
@@ -170,31 +169,51 @@ async function runSectionSaveMoment(
   }
 }
 
-describe('approved health summary section save across departure and lock', () => {
-  const matrix = (['in-write', 'after-commit'] as const).flatMap(moment =>
-    (['leave', 'lock'] as const).flatMap(change =>
+const cases = (
+  moments: readonly SaveMoment[],
+  changes: readonly Parameters<typeof runSectionSaveMoment>[2][],
+) =>
+  moments.flatMap(moment =>
+    changes.flatMap(change =>
       (['on-device', 'cloud'] as const).map(
         where => [moment, change, where] as const,
       ),
     ),
   );
 
-  it.each(matrix)(
+describe('approved health summary section save across departure, lock, stop and expiry', () => {
+  it.each([
+    ...cases(['in-write', 'after-commit'], ['leave', 'lock']),
+    ...cases(['after-commit'], ['stop', 'expire']),
+  ])(
     'stores once and reports saved on %s %s (%s)',
     async (moment, change, where) => {
       const r = await runSectionSaveMoment(where, moment, change);
       expect(r.hit).toBe(1);
+      expect(r.returned).toBe(change !== 'stop');
       expect(r.awayCommits).toBe(0);
       expect(r.afterFirst).toBe(1);
       expect(r.afterSecond).toBe(1);
-      expect(r.outcome).toMatchObject({
-        status: 'answer',
-        answer: t('savedMemory.generatedReportHealthSummarySectionSaved'),
-      });
+      const answer = t('savedMemory.generatedReportHealthSummarySectionSaved');
+      expect(r.outcome).toMatchObject({ status: 'answer', answer });
+      expect(r.last?.content).toBe(answer);
+      expect(r.last?.incomplete).toBeFalsy();
       expect(r.afterMessages.slice(0, r.beforeMessages.length)).toEqual(
         r.beforeMessages,
       );
       expect(r.error).toBe('');
+    },
+    30000,
+  );
+
+  it.each(cases(['in-write'], ['stop', 'expire']))(
+    'stores nothing on %s %s (%s)',
+    async (moment, change, where) => {
+      const r = await runSectionSaveMoment(where, moment, change);
+      expect(r.hit).toBe(1);
+      expect(r.afterFirst).toBe(0);
+      expect(r.outcome).toMatchObject({ status: 'failure' });
+      expect(r.last).toMatchObject({ content: '', incomplete: true });
     },
     30000,
   );

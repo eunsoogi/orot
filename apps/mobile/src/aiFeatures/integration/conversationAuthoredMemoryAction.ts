@@ -213,7 +213,7 @@ export function conversationAuthoredMemoryAction(input: {
           observer.expectedConversationModel?.isCurrent?.() !== false &&
           grant.standingApproval?.current() !== false,
         watchOwner: grant.guard.watchOwnerLost,
-        recheck: checkSignal => grant.guard.recheckOwner(checkSignal),
+        recheck: (...check) => grant.guard.recheckOwner(...check),
         write: async (fence, writeSignal) => {
           const id = await data.saveConversationHistory?.(
             makeSave(fence),

@@ -51,8 +51,7 @@ export function conversationHistoryAction(input: {
   let approvedSignal: AbortSignal | undefined;
   let approved: { requestId: string; text: string } | undefined;
   const selection = (value: unknown) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-      return undefined;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
     const obj = value as Record<string, unknown>;
     if (Object.keys(obj).length !== 1 || typeof obj.userMessage !== 'string')
       return undefined;
@@ -224,6 +223,7 @@ export function conversationHistoryAction(input: {
             const recovered = await data.recoverConversationHistoryResult?.(
               baseInput,
               confirmSignal,
+              true,
             );
             const id = recovered?.id ?? savedId;
             if (!id || !fence()) return undefined;

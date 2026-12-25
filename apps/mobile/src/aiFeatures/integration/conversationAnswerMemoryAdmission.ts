@@ -11,9 +11,9 @@ const archiveOwners = new WeakMap<ArchivedConversationAnswerTarget, Owner>();
 export function bindPreparedAnswerArchive(
   target: ArchivedConversationAnswerTarget,
   owner: Owner,
-  current: () => boolean,
+  { isCurrent, ownerOnly }: Pick<AnswerMemoryGuard, 'isCurrent' | 'ownerOnly'>,
 ): ArchivedConversationAnswerTarget {
-  const bound = { ...target, current };
+  const bound = { ...target, current: isCurrent, sameTarget: ownerOnly };
   archiveOwners.set(bound, owner);
   return bound;
 }
@@ -55,6 +55,7 @@ export function conversationAnswerMemoryAdmission(
   const native = target
     ? watchEncounterOperation(request, target.current)
     : undefined;
+  const sameTarget = () => !target || (target.sameTarget ?? target.current)();
   return {
     signal: native?.signal ?? request,
     execution: provider?.execution,
@@ -63,8 +64,7 @@ export function conversationAnswerMemoryAdmission(
       (!provider || provider.isCurrent()) &&
       (!target ||
         Boolean(native && !native.signal.aborted && target.current())),
-    ownerOnly: () =>
-      (!provider || provider.ownerOnly()) && (!target || target.current()),
+    ownerOnly: () => (!provider || provider.ownerOnly()) && sameTarget(),
     ask: (question: () => Promise<boolean>) =>
       provider ? provider.ask(question) : question(),
     setHolding: (active: boolean) => provider?.setHolding(active),
@@ -76,10 +76,10 @@ export function conversationAnswerMemoryAdmission(
         (!target || (await native?.confirm()) === true)
       );
     },
-    async recheckOwner(checkSignal: AbortSignal) {
+    async recheckOwner(checkSignal: AbortSignal, afterWrite?: boolean) {
       return (
-        (!provider || (await provider.recheckOwner(checkSignal))) &&
-        (!target || (await native?.confirm()) === true)
+        (!provider || (await provider.recheckOwner(checkSignal, afterWrite))) &&
+        sameTarget()
       );
     },
     dispose() {
@@ -138,7 +138,9 @@ export function answerSaveSessionHooks(
       observer?.liveSaveCurrent?.() !== false &&
       observer?.expectedConversationModel?.isCurrent?.() !== false,
     watchOwner: guard.watchOwnerLost,
-    recheck: (checkSignal: AbortSignal) =>
-      guard.execution ? guard.recheckOwner(checkSignal) : guard.recheck(),
+    recheck: (checkSignal: AbortSignal, afterWrite?: boolean) =>
+      guard.execution
+        ? guard.recheckOwner(checkSignal, afterWrite)
+        : guard.recheck(),
   };
 }

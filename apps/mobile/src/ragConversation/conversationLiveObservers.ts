@@ -195,6 +195,7 @@ export function liveConversationObservers(
       find: () => owner.find(id),
       lease: () => owner.retention?.activeLease(id),
       current: () => current() && ownsReportSelection(),
+      sameOwner: ownsReportSelection,
       currentUserId: request.userMessageId,
       priorRetainedAnswerId: retainedHistory.at(-1)?.id,
     }),

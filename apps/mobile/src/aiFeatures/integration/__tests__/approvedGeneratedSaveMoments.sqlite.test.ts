@@ -114,6 +114,24 @@ describe('approved generated saves across departure and lock moments', () => {
     expect(result.first.status).not.toBe('answer');
   });
 
+  it('refuses held visit questions when other content is shown while away', async () => {
+    const app = makeApp();
+    const result = await runApprovedGeneratedSaveMoment({
+      tool: 'remember-visit-questions',
+      providerId: models[0],
+      app,
+      moment: 'in-write',
+      interruption: 'leave',
+      onHeld: ({ changeShown }) => changeShown(),
+    });
+    expect(result.triggered).toBe(1);
+    expect(result.saved).toHaveLength(0);
+    expect(result.first).toMatchObject({
+      status: 'failure',
+      kind: 'generated_report_unavailable',
+    });
+  });
+
   it('stops with nothing saved when the person stops before the write commits', async () => {
     const app = makeApp();
     const result = await runApprovedGeneratedSaveMoment({

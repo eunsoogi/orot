@@ -66,10 +66,15 @@ export async function rememberHealthSummarySection(input: {
   if (!scope.current() || signal.aborted) return fallback();
   const controller = new AbortController();
   const stop = () => controller.abort();
+  // Ends the section itself, unlike a stop: what is stored is still confirmed.
+  const retired = new AbortController();
+  const retire = () => {
+    retired.abort();
+    stop();
+  };
   const nativeSignal = scope.signal;
-  if (nativeSignal.aborted) return fallback();
   signal.addEventListener('abort', stop, { once: true });
-  nativeSignal.addEventListener('abort', stop, { once: true });
+  nativeSignal.addEventListener('abort', retire, { once: true });
   let unwatch: (() => void) | undefined;
   let retireConsent: (() => void) | undefined;
   let ownsSectionIntent = false;
@@ -79,14 +84,19 @@ export async function rememberHealthSummarySection(input: {
     // is possible, and the ordinary turn answers that for every model.
     const owner = conversationSaveOwner(selected, observer);
     if (!owner) return undefined;
+    const sameOwner = () =>
+      !retired.signal.aborted &&
+      (owner.ownerOnly?.() ?? owner.sameOwner?.() ?? owner.current()) &&
+      scope.current() &&
+      expected.isCurrent?.() !== false;
     const current = () =>
       !signal.aborted &&
       !controller.signal.aborted &&
       owner.current() &&
-      scope.current() &&
-      expected.isCurrent?.() !== false;
+      sameOwner();
     unwatch = providerSelectionStore.subscribeChanges(() => {
-      if (!current()) stop();
+      if (!sameOwner()) retire();
+      else if (!current()) stop();
     });
     const source = {
       artifactId: target.artifactId,
@@ -138,7 +148,7 @@ export async function rememberHealthSummarySection(input: {
       remoteProcessing: selected.remoteProcessing,
       ...savedSummaryConsent,
       payload,
-      signal: controller.signal,
+      signal: retired.signal,
     } satisfies OutboundProcessingRequest;
     // The canonical byte budget rejects an oversized *entire* offer rather
     // than quietly hiding a later section or substituting a shorter one.
@@ -169,7 +179,10 @@ export async function rememberHealthSummarySection(input: {
     if ((await consent.authorize(request)) !== 'authorized')
       return current() ? consentRequired : denied();
     // A permission can only be watched once this request holds it.
-    retireConsent = consent.subscribeAuthorizationInvalidation?.(request, stop);
+    retireConsent = consent.subscribeAuthorizationInvalidation?.(
+      request,
+      retire,
+    );
     if (
       !admitted() ||
       !(await source.confirmProtected()) ||
@@ -212,12 +225,7 @@ export async function rememberHealthSummarySection(input: {
       owner,
       signal,
       sameOwner: () =>
-        !nativeSignal.aborted &&
-        (owner.ownerOnly?.() ?? owner.sameOwner?.() ?? owner.current()) &&
-        scope.current() &&
-        expected.isCurrent?.() !== false &&
-        grant.isCurrent() &&
-        consent.isAuthorizationCurrent?.(request) !== false,
+        sameOwner() && consent.isAuthorizationCurrent?.(request) !== false,
       source,
       section,
     });
@@ -233,9 +241,9 @@ export async function rememberHealthSummarySection(input: {
   } catch {
     return ownsSectionIntent ? denied() : fallback();
   } finally {
-    controller.abort();
+    retire();
     signal.removeEventListener('abort', stop);
-    nativeSignal.removeEventListener('abort', stop);
+    nativeSignal.removeEventListener('abort', retire);
     unwatch?.();
     retireConsent?.();
   }

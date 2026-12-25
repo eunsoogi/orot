@@ -54,7 +54,7 @@ export function conversationHealthSummaryBookmarkAction(
     (owner
       ? (owner.ownerOnly?.() ?? owner.sameOwner?.() ?? owner.current())
       : true) &&
-    bookmark.current() &&
+    (possibility ? possibility.sameTarget() : bookmark.current()) &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
   const current = (signal: AbortSignal) =>
     !signal.aborted && (owner ? owner.current() : true) && sameOwner();

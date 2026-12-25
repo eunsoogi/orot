@@ -41,7 +41,7 @@ export function templateOwnerSaveHooks(
       owner.watch(reason => {
         if (reason !== 'app-left') onLost();
       }),
-    recheck: (checkSignal: AbortSignal) =>
-      (owner.recheckOwner ?? owner.recheck)(checkSignal),
+    recheck: (checkSignal: AbortSignal, afterWrite?: boolean) =>
+      (owner.recheckOwner ?? owner.recheck)(checkSignal, afterWrite),
   };
 }
