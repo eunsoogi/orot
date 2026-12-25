@@ -1,6 +1,10 @@
 import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import {
+  notifyLocalDataCleared,
+  notifyLocalSourceDeleted,
+} from '../../storage/localDataClearEvents';
+import {
   leaveWhileRemembering,
   preference,
 } from '../testSupport/leaveWhileRemembering';
@@ -25,6 +29,22 @@ const changes: readonly {
     name: 'another conversation is opened and left again',
     change: f => f.openAnotherAndReturn(),
   },
+];
+
+/** Changes that remove what the person said while its memory waits. */
+const removals: readonly {
+  readonly name: string;
+  readonly remove: (f: Held) => unknown;
+}[] = [
+  {
+    name: 'the conversation is deleted',
+    remove: f => f.conversations().remove(f.session().id),
+  },
+  {
+    name: 'a source is deleted',
+    remove: () => notifyLocalSourceDeleted('local'),
+  },
+  { name: 'all data is cleared', remove: () => notifyLocalDataCleared() },
 ];
 
 /** The answer is on screen and its memory is not committed yet. */
@@ -85,13 +105,9 @@ describe.each(models)('%s', providerId => {
       expect(f.settlements).toHaveLength(2);
     }));
 
-  // The first memory is lost only to the limit: with one answer less it is saved.
-  test.each([
-    { answers: 2, dropped: 0 },
-    { answers: 3, dropped: 1 },
-  ])(
-    'of $answers spoken answers without the person, $dropped lose their memory',
-    ({ answers, dropped }) =>
+  test.each([2, 3])(
+    'of %i spoken answers without the person, none loses its memory',
+    answers =>
       heldMemory(
         providerId,
         {
@@ -112,11 +128,35 @@ describe.each(models)('%s', providerId => {
             });
           expect(await f.savedNotes()).toEqual([]);
           await f.happens(f.os.comeBack);
-          expect((await f.savedNotes()).sort()).toEqual(
-            spoken.slice(dropped).sort(),
-          );
+          expect((await f.savedNotes()).sort()).toEqual(spoken.sort());
+          expect(f.settlements).toHaveLength(answers);
         },
       ),
+  );
+
+  test.each(removals)('nothing is held or saved after $name', ({ remove }) =>
+    heldMemory(
+      providerId,
+      {
+        spoken: true,
+        marksInAnswer: true,
+        answering: app => app.leave('inactive'),
+      },
+      async f => {
+        await f.happens(() => {
+          f.say('앞으로 답변은 한국어로 받고 싶어요.').catch(() => undefined);
+        });
+        expect(f.session().memoryHeld).toBe(true);
+        const held = f.os.waiting();
+        await f.happens(() => remove(f));
+        // Both memories are dropped at once, not only refused at the return.
+        expect(f.os.waiting()).toBeLessThan(held);
+        expect(f.session().memoryHeld).toBeFalsy();
+        await f.happens(f.os.comeBack);
+        expect(await f.savedNotes()).toEqual([]);
+        expect(f.settlements).toHaveLength(0);
+      },
+    ),
   );
 
   test('an answer that iOS ended keeps nothing', () =>

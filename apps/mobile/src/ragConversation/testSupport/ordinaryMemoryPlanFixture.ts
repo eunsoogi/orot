@@ -1,7 +1,10 @@
 import { setConversationEntryForSession } from '../useConversationEntryIntent';
 import type { ConversationSessions } from '../conversationSessions';
 import type { SqlDatabase } from '@orot/storage';
-import { createOrdinaryConversationMemoryEnrollmentStore } from '../../storage/ordinaryConversationMemoryEnrollment';
+import {
+  createOrdinaryConversationMemoryEnrollmentStore,
+  type LocalConversationMemoryScope,
+} from '../../storage/ordinaryConversationMemoryEnrollment';
 import {
   createChatGPTPlanProvider,
   type ChatGPTPlanNativeEvent,
@@ -118,6 +121,7 @@ export function testOrdinaryMemoryOwner() {
 export async function ordinaryMemoryEnrollmentFixture(
   database: SqlDatabase,
   mode: string,
+  routines = false,
 ) {
   const deviceEpoch = 'a'.repeat(64);
   const enrollment = createOrdinaryConversationMemoryEnrollmentStore(database);
@@ -127,17 +131,36 @@ export async function ordinaryMemoryEnrollmentFixture(
     () => true,
   );
   if (!receipt) throw new Error('Expected current synthetic enrollment.');
-  const capture = jest.fn(async () =>
-    mode === 'opted out'
+  const routineStore = createOrdinaryConversationMemoryEnrollmentStore(
+    database,
+    'authored-routine',
+  );
+  const routine =
+    routines &&
+    (await routineStore.replace(
+      await routineStore.read(),
+      deviceEpoch,
+      () => true,
+    ));
+  const capture = jest.fn(async (scope?: LocalConversationMemoryScope) => {
+    if (scope === 'authored-routine' && routine)
+      return {
+        database,
+        generation: routine.generation,
+        deviceEpoch,
+        scope,
+        isCurrent: (): boolean => true,
+      };
+    return mode === 'opted out'
       ? undefined
       : {
-          database: database,
+          database,
           generation: receipt.generation,
           deviceEpoch,
           scope: 'reply-preferences' as const,
-          isCurrent: () => true,
-        },
-  );
+          isCurrent: (): boolean => true,
+        };
+  });
   return { enrollment, receipt, capture };
 }
 

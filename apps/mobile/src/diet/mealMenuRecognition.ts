@@ -114,13 +114,14 @@ export async function runMealMenuRecognition(
   const outcomes: MealMenuRecognitionOutcome[] = [];
   let finished = 0;
   const live = () => !input.signal.aborted && input.isCurrent();
-  const consentValid = captureMealMenuConsentValidity();
+  const target = recognitionTarget(input.photoInput);
+  const consentValid = captureMealMenuConsentValidity(target);
   // Defense in depth: the gate already checked, but nothing leaves without a receipt.
   const access = input.access ?? alwaysOpen;
   const agreed = await throughPauses(
     access,
     input.signal,
-    () => input.consent.has(recognitionTarget(input.photoInput)),
+    () => input.consent.has(target),
     Boolean,
   );
   if (!agreed || !consentValid()) return { status: 'not_consented', outcomes };

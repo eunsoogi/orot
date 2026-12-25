@@ -1,4 +1,5 @@
 import '../../../../test-support/mocks/safeArea';
+import '../../../diet/testSupport/mealPhotoReceiptsPerTest';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { resolveCalendarModel } from '../../../calendarModelSettings/resolveCalendarModel';
 import { classifyCalendarEvents } from '../../../medicalAppointments/classificationWorkflow';

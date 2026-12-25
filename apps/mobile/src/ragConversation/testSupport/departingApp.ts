@@ -61,6 +61,8 @@ export function departingApp(
     /** Resolves when the app is left for the first time. */
     left,
     heldLeases: () => leases.size,
+    /** Everything that still waits for an event of the app or of the lock. */
+    waiting: () => listeners.size,
     leave(next: 'inactive' | 'background' = 'background') {
       phase = next;
       move(phase);

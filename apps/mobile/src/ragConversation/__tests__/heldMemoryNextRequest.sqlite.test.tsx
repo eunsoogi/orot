@@ -2,9 +2,9 @@ import '../../aiFeatures/integration/testSupport/remoteConversationKeychain';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
-import { createConversationSessionRetention } from '../conversationSessionRetention';
 import {
   leaveWhileRemembering,
+  passingTime,
   preference,
 } from '../testSupport/leaveWhileRemembering';
 
@@ -38,18 +38,6 @@ const call: Input = {
   spoken: true,
   marksInAnswer: true,
   answering: app => app.leave('inactive'),
-};
-
-/** Each request gets a later time, as in the app. */
-const passingTime: Input['options'] = f => {
-  let turn = 0;
-  return {
-    retention: createConversationSessionRetention({
-      openStorage: async () => f.storage,
-      createId: () => `later-${++turn}`,
-      now: () => new Date(Date.UTC(2026, 10, 16, 0, 0, ++turn)).toISOString(),
-    }),
-  };
 };
 
 async function duringCall(

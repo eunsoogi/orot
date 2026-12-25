@@ -20,7 +20,7 @@ async function pausedBeforeSecond(adapter: MealPhotoAdapter, automatic = true) {
     adapter,
     () => model.current,
   );
-  if (!automatic) await ports.decline();
+  if (!automatic) await ports.setAutomatic(false);
   const prepare = f.photoSource.cleanPhotos.getMockImplementation()!;
   let release: () => void = () => undefined;
   f.photoSource.cleanPhotos.mockImplementation(async ids => {
@@ -51,22 +51,23 @@ describe.each(Object.keys(mealPhotoAdapters))('%s', name => {
     expect(sent()).toEqual([[0, 1, 2], [3, 4, 5], [6]]);
   });
 
-  test.each(['setting', 'consent', 'model'] as const)(
-    'sends nothing when the %s changed meanwhile',
-    async change => {
-      const { ports, model, sent } = await pausedBeforeSecond(
-        mealPhotoAdapters[name]!(),
-      );
-      if (change === 'setting') await ports.decline();
-      else if (change === 'consent') await f.receipts.clear();
-      else model.current = false;
-      await f.comeBack();
-      await waitFor(() => expect(f.actions.onBack).toHaveBeenCalledTimes(1));
-      expect(sent()).toEqual([[0, 1, 2]]);
-      expect(f.session.getState().menuResult).toMatchObject({ usedCount: 3 });
-      expect((await f.names()).length).toBeGreaterThan(0);
-    },
-  );
+  // Photos that stay on the device have no consent to withdraw.
+  const changes = ['setting', 'consent', 'model'] as const;
+  test.each(
+    changes.filter(change => change !== 'consent' || !/on-device/.test(name)),
+  )('sends nothing when the %s changed meanwhile', async change => {
+    const { ports, model, sent } = await pausedBeforeSecond(
+      mealPhotoAdapters[name]!(),
+    );
+    if (change === 'setting') await ports.setAutomatic(false);
+    else if (change === 'consent') await f.receipts.clear();
+    else model.current = false;
+    await f.comeBack();
+    await waitFor(() => expect(f.actions.onBack).toHaveBeenCalledTimes(1));
+    expect(sent()).toEqual([[0, 1, 2]]);
+    expect(f.session.getState().menuResult).toMatchObject({ usedCount: 3 });
+    expect((await f.names()).length).toBeGreaterThan(0);
+  });
 });
 
 test('the detail button also goes on when the setting was off from the start', async () => {

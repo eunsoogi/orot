@@ -9,7 +9,10 @@ import {
   mealPhotoAdapters as adapters,
   type MealPhotoAdapter as Adapter,
 } from '../testSupport/mealPhotoAdapters';
-import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
+import {
+  consentTo,
+  lookupFixture,
+} from '../testSupport/mealMenuRecognitionTestSupport';
 
 /**
  * Every eligible adapter receives the same Diet feature request through the one
@@ -43,8 +46,8 @@ function portsFor(adapter: Adapter, current = { value: true }) {
 async function consentedGate(adapter: Adapter, current = { value: true }) {
   const ports = portsFor(adapter, current);
   const asked = await ports.check('manual');
-  if (asked.status !== 'consent_required') throw new Error(asked.status);
-  expect(await ports.agree(asked.input)).toBe(true);
+  if (!('input' in asked)) throw new Error(asked.status);
+  await consentTo(f.consent, asked.input);
   const ready = await ports.check('manual');
   if (ready.status !== 'ready') throw new Error(ready.status);
   return { ports, input: ready.input };
@@ -55,16 +58,18 @@ describe.each(Object.keys(adapters))('meal photo analysis via %s', name => {
     const adapter = adapters[name]!();
     await f.addMeal('meal-1');
     const asked = await portsFor(adapter).check('manual');
-    expect(asked.status).toBe('consent_required');
-    if (asked.status !== 'consent_required') return;
+    if (!('input' in asked)) throw new Error(asked.status);
+    const leaves = asked.input.destination !== 'on-device';
+    expect(asked.status).toBe(leaves ? 'consent_required' : 'ready');
     // No transport before consent, even when a run is attempted directly.
-    await expect(
-      portsFor(adapter).run({
-        mealIds: ['meal-1'],
-        photoInput: asked.input,
-        signal: new AbortController().signal,
-      }),
-    ).resolves.toMatchObject({ status: 'not_consented' });
+    if (leaves)
+      await expect(
+        portsFor(adapter).run({
+          mealIds: ['meal-1'],
+          photoInput: asked.input,
+          signal: new AbortController().signal,
+        }),
+      ).resolves.toMatchObject({ status: 'not_consented' });
     expect(adapter.submitted()).toEqual([]);
 
     const { ports, input } = await consentedGate(adapter);
