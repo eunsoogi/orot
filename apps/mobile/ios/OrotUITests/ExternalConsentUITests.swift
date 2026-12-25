@@ -33,7 +33,7 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         app.terminate()
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "external-consent", "-OROT_EXTERNAL_CONSENT", consent,
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryLarge",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
@@ -46,6 +46,11 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
         let window = app.windows.firstMatch.frame
         recordFrames(app, consent, ["body", "footer", "recipient"] + rows, window: window)
         inspect(window)
+        // An unknown text size draws every text at one small size, which would make any page fit.
+        let title = app.staticTexts["외부 전송 동의"].firstMatch
+        XCTAssertTrue(title.exists && window.contains(title.frame), app.debugDescription)
+        XCTAssertGreaterThanOrEqual(title.frame.height, 33, "The title must have its ordinary size")
+        XCTAssertGreaterThanOrEqual(UITestConditions.element(app, "inference-disclosure-recipient").frame.height, 23)
         XCTAssertFalse(UITestConditions.element(app, Consent.scroll).exists, "The consent must not scroll in \(window)")
         for id in ["recipient"] + rows {
             let row = UITestConditions.element(app, "inference-disclosure-" + id)
