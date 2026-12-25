@@ -9,6 +9,7 @@
 | 테스트 | 입력 |
 | --- | --- |
 | `scripts/ci/tests/app-switcher-real-screen.test.mjs` | `apps/mobile/ios/Navigation/**`, `apps/mobile/ios/OrotMobile/**` |
+| `scripts/ci/tests/apple-model-session-guard.test.mjs` | `apps/mobile/ios/OrotMobile/**` |
 | `scripts/ci/tests/appointment-viewport-geometry.test.mjs` | `apps/mobile/ios/OrotUITests/AppointmentViewportGeometry.swift` |
 | `scripts/ci/tests/automatic-recap-persistence-test-phases.test.mjs` | `tools` |
 | `scripts/ci/tests/backup-container-ownership.test.mjs` | `apps/mobile/e2e/backupContainerSnapshot.js` |
