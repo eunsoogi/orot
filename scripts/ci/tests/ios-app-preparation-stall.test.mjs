@@ -135,6 +135,8 @@ describe('app preparation that never finishes', () => {
         // A cohort writes the same case to two logs. In none of them is it a failed test.
         assert.deepEqual(new Set(times.tests.map(({ result }) => result)), new Set(['stopped']));
       } finally {
+        // A stage that was not stopped would leave its synthetic Xcode behind.
+        spawnSync('pkill', ['-KILL', '-f', directory]);
         rmSync(directory, { recursive: true, force: true });
       }
     });

@@ -187,7 +187,9 @@ The limit counts the whole stage. These numbers are engineering's count from 192
 | Did not pass, up to 480 s | 73 | Slowest 358, 384 and 400 |
 | Did not pass, above 480 s | 3 | 532, 551 and 651 |
 
-Preparations that never finished are not in this table. The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
+Three more jobs have no log here, but their uploaded records show 1,041, 1,131 and 1,180 seconds. None of them passed. Preparations that never finished are not in this table.
+
+The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
 
 In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
 

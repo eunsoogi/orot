@@ -106,7 +106,7 @@ export function deadlineStop({ stages, tests }) {
     ...(test ? { test } : {}),
     message: stalled
       ? `${place} stalled: it did not finish within ${stageLimitSeconds[stage]} s and ${state}. ` +
-        'The planned tests did not start. This is a stall, not a failed assertion.'
+        'No planned case has started. This is a stall, not a failed assertion.'
       : `Job deadline reached, ${stageDeadlineSeconds[stage]} s after the job started: ${place} ${state}. ` +
         'The deadline ended this stage, not a failed assertion.',
   };
