@@ -1,12 +1,10 @@
-import type { RecordRepository, SqlDatabase } from '@orot/storage';
+import type { RecordRepository } from '@orot/storage';
 import { commonObservationRecordId } from '../../../healthkit/commonObservations/mapper';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
 import {
   one,
   workoutObservationAt,
 } from '../../../routes/overview/testSupport/overviewWorkoutCardHarness';
-import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
-import { createProtectedOverviewWorkoutHeartRateSource } from '../protectedOverviewWorkoutHeartRateSource';
 
 const hour = 3_600_000;
 /** A workout that Apple Health measured, for the heart rate during it. */
@@ -15,16 +13,6 @@ export const putMeasuredWorkout = (records: Records) =>
     'health_observation',
     workoutObservationAt(one, viewClock.getTime() - hour),
   );
-/** The app's workout source with its own count of writes. The app refuses this
- * read beside any write, so what a turn stores about itself can end it. These
- * conversations ask what the source opens, not whether that read succeeds. */
-export const workoutSourceBesideWrites = (database: SqlDatabase) => ({
-  readOverviewWorkoutHeartRateSource:
-    createProtectedOverviewWorkoutHeartRateSource(
-      guardedNativeDatabase(database),
-      () => true,
-    ),
-});
 /** The local afternoon of these conversations. */
 export const viewClock = new Date(2035, 0, 21, 16);
 const daysAgo = (days: number, hours: number) =>

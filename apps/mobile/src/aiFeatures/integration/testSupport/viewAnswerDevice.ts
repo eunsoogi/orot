@@ -12,11 +12,27 @@ export function viewAnswerDevice() {
   const restoreBridges = installOverviewMetricBridges(() =>
     locked ? null : `00000000-0000-4000-8000-00000000000${locks}`,
   );
+  /** The heart rate samples in Apple Health. A change of one of them changes the
+   * revision. The hook runs after a query has read them. */
+  const samples: {
+    mean: number;
+    revision: string;
+    queries: number;
+    beforeReply?: (query: number) => Promise<unknown>;
+  } = { mean: 120, revision: '0', queries: 0 };
   const restoreHealthKit = installNativeModule('HealthKitModule', {
     // The reply repeats the request, which names the exact workouts it read.
     queryWorkoutPeriodHeartRate: async (
       request: Parameters<typeof resultFor>[0],
-    ) => resultFor(request),
+    ) => {
+      const reply = {
+        ...resultFor(request),
+        mean: samples.mean,
+        membershipRevision: 'v1:' + samples.revision.repeat(64),
+      };
+      await samples.beforeReply?.(++samples.queries);
+      return reply;
+    },
     cancelWorkoutPeriodHeartRate() {},
   });
   const leave = () => {
@@ -25,6 +41,7 @@ export function viewAnswerDevice() {
   };
   const comeBack = () => app.phase('active');
   return {
+    samples,
     leave,
     comeBack,
     lock() {

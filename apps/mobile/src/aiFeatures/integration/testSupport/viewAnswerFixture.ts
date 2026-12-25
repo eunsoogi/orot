@@ -19,7 +19,6 @@ import {
   seedViewRecords,
   viewClock,
   viewFixtures,
-  workoutSourceBesideWrites,
 } from './viewAnswerRecords';
 import { forModel, viewReply } from './viewAnswerReplies';
 import { viewAnswerDevice } from './viewAnswerDevice';
@@ -167,7 +166,6 @@ export async function viewConversation(
         ...createLocalEvidenceData(database),
         repository: createLocalHealthEvidenceRepository(database),
         ...createCurrentProtectedOverviewSources(database),
-        ...workoutSourceBesideWrites(database),
         nextAppointmentSource: {
           ...createProtectedNextAppointmentSource(() => true),
           list: () => appointments.list(),
@@ -234,6 +232,10 @@ export async function viewConversation(
     /** The same when the turn reaches a point. */
     changeAt(point: ChangePoint, view: string, how: 'delete' | 'edit') {
       change = { at: point, run: () => changeView(view, how) };
+    },
+    /** Any other change when the turn reaches a point. */
+    runAt(point: ChangePoint, run: () => Promise<unknown>) {
+      change = { at: point, run };
     },
     /** The model requests that started after the change; none if it did not run. */
     sentAfterChange: () => (change ? undefined : requests() - sentAtChange),
