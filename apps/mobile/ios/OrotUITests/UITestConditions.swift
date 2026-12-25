@@ -11,8 +11,9 @@ enum UITestConditions {
     }
 
     /// Wait for SpringBoard to return the app to foreground before reading live AX geometry.
-    static func waitForForeground(_ app: XCUIApplication) {
-        XCTAssertEqual(wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)], on: [app]), .completed)
+    static func waitForForeground(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.state == .runningForeground }, object: nil)],
+                            on: [app], file: file, line: line), .completed, file: file, line: line)
     }
 
     static func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {

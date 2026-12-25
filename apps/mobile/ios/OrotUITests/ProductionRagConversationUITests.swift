@@ -4,6 +4,17 @@ import XCTest
 /// Opt-in observation of an existing production installation. No fixture state or consent is injected.
 @MainActor
 final class ProductionRagConversationUITests: XCTestCase {
+    /// The installation can hold a person's records, so a wait that ends at its limit keeps no screen and no text.
+    override func setUp() async throws {
+        try await super.setUp()
+        UITestConditions.keepsEvidence = false
+    }
+
+    override func tearDown() async throws {
+        UITestConditions.keepsEvidence = true
+        try await super.tearDown()
+    }
+
     /// The opt-in probe never enters the conversation path or submits a question.
     func testProductionCancellationBeforeSend() async throws {
         let environment = ProcessInfo.processInfo.environment
