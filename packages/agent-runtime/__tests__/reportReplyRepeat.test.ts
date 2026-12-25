@@ -88,8 +88,23 @@ describe.each(kinds)('%s', (...kind) => {
     expect(invalid.requests).toHaveLength(2);
   });
 
+  test('asks once more for a cut correction and sends three requests at most', async () => {
+    const { result, requests, executions } = await run([uncited('valid'), cut, good], kind);
+    expect(result).toMatchObject({ status: 'result', value: 'valid' });
+    // The first request, its correction and the same correction again.
+    expect(requests).toHaveLength(3);
+    expect(requests[1]).not.toEqual(requests[0]);
+    expect(requests[2]).toEqual(requests[1]);
+    expect(executions.map((options) => options?.repeated)).toEqual([undefined, undefined, true]);
+    for (const last of [cut, uncited('valid')]) {
+      const more = await run([uncited('valid'), cut, last, good], kind);
+      expect(more.result.status).not.toBe('result');
+      expect(more.requests).toHaveLength(3);
+    }
+  });
+
   test.each<[string, Reply]>([
-    ['a request that was itself too large', [windowFull]],
+    ['a window that was full before any text', [windowFull]],
     ['a provider that did not answer', [part, ended('provider_unavailable')]],
   ])('is not asked for again after %s', async (_, first) => {
     const { result, requests } = await run([first, good], kind);

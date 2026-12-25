@@ -107,7 +107,8 @@ import Foundation
                     let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
                     let session = LanguageModelSession(model: model, instructions: instructions)
                     let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
-                    let text = try await session.respond(to: prompt, options: options).content
+                    let reply = try await session.respond(to: prompt, options: options)
+                    let text = try AppleFoundationModelsCodec.completeText(reply.content, of: reply.rawContent)
                 #endif
                 return ["text": text, "toolCalls": [], "finishReason": "complete"]
             }
@@ -151,7 +152,8 @@ import Foundation
                 } else if let schema {
                     text = try await AppleFoundationModelsCodec.completeText(session.respond(to: prompt, schema: schema, options: options).content)
                 } else {
-                    text = try await session.respond(to: prompt, options: options).content
+                    let reply = try await session.respond(to: prompt, options: options)
+                    text = try AppleFoundationModelsCodec.completeText(reply.content, of: reply.rawContent)
                 }
                 count = AppleFoundationModelsCodec.outputTokens(session)
             #endif
@@ -208,26 +210,24 @@ import Foundation
                 try await AppleNativeToolTrace.requireAnalysisFit(request, prompt: prompt, instructions: instructions, schema: schema)
                 let session = try session(request, instructions: instructions)
                 let options = GenerationOptions(temperature: request["temperature"] as? Double, maximumResponseTokens: request["maxOutputTokens"] as? Int)
-                var latest: String?
+                var last: GeneratedContent?, latest = ""
                 if let schema {
-                    var last: GeneratedContent?
                     for try await value in session.streamResponse(to: prompt, schema: schema, options: options) {
-                        last = value.rawContent
-                        if Task.isCancelled || !snapshot(value.rawContent.jsonString) {
+                        (last, latest) = (value.rawContent, value.rawContent.jsonString)
+                        if Task.isCancelled || !snapshot(latest) {
                             return nil
                         }
                     }
-                    latest = try last.map(AppleFoundationModelsCodec.completeText)
                 } else {
                     for try await value in session.streamResponse(to: prompt, options: options) {
-                        let current = value.content
-                        latest = current
-                        if Task.isCancelled || !snapshot(current) {
+                        (last, latest) = (value.rawContent, value.content)
+                        if Task.isCancelled || !snapshot(latest) {
                             return nil
                         }
                     }
                 }
-                (finalText, count) = (latest, AppleFoundationModelsCodec.outputTokens(session))
+                finalText = try last.map { try AppleFoundationModelsCodec.completeText(latest, of: $0) }
+                count = AppleFoundationModelsCodec.outputTokens(session)
             #endif
             guard let finalText else {
                 throw appleFoundationModelsFailure("GENERATION_FAILED", "Apple Foundation Models ended its stream without a final response.", nil)

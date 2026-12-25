@@ -30,6 +30,7 @@ final class LanguageModelSession: @unchecked Sendable {
 
     struct Reply<Content> {
         let content: Content
+        let rawContent: GeneratedContent
     }
 
     struct GuidedSnapshot {
@@ -42,6 +43,8 @@ final class LanguageModelSession: @unchecked Sendable {
     /// Output of an earlier reply in a session that the bridge keeps after a lookup.
     static let earlierTokens = 500
     nonisolated(unsafe) static var limits: [Int?] = []
+    /// The SDK builds plain text from this content. A test takes a cut one to end the reply early.
+    nonisolated(unsafe) static var plainContent: GeneratedContent?
 
     private(set) var usage = Usage(output: .init(totalTokenCount: 0, reasoningTokenCount: 0))
     let isResponding = false
@@ -67,17 +70,22 @@ final class LanguageModelSession: @unchecked Sendable {
 
     func respond(to _: String, options: GenerationOptions) async throws -> Reply<String> {
         generate(options)
-        return Reply(content: Self.text)
+        return plainReply()
+    }
+
+    private func plainReply() -> Reply<String> {
+        Reply(content: Self.text, rawContent: Self.plainContent ?? GeneratedContent(Self.text))
     }
 
     func respond(to _: String, schema _: GenerationSchema, options: GenerationOptions) async throws -> Reply<GeneratedContent> {
         generate(options)
-        return try Reply(content: GeneratedContent(json: Self.text))
+        let content = try GeneratedContent(json: Self.text)
+        return Reply(content: content, rawContent: content)
     }
 
     func streamResponse(to _: String, options: GenerationOptions) -> AsyncThrowingStream<Reply<String>, Error> {
         generate(options)
-        return AsyncThrowingStream { $0.yield(Reply(content: Self.text)); $0.finish() }
+        return AsyncThrowingStream { $0.yield(self.plainReply()); $0.finish() }
     }
 
     func streamResponse(to _: String, schema _: GenerationSchema, options: GenerationOptions) -> AsyncThrowingStream<GuidedSnapshot, Error> {
@@ -134,6 +142,38 @@ enum AppleReplyTokenCountHostRegression {
             }
         }
         print("Apple reply completeness: \(cutReplies.count) cut replies refused on 4 paths")
+        try await checkPlainText(plain, tools: tools, recap: base)
+    }
+
+    /// Plain text on every path that returns it, with and without registered tools.
+    @available(macOS 26.0, *)
+    static func checkPlainText(_ plain: [String: Any], tools: [String: Any], recap: [String: Any]) async throws {
+        var freeText = tools.merging(["mode": "tools"]) { $1 }
+        freeText["nativeResponseSchema"] = nil
+        let recap = recap.merging(["mode": "text", "profile": "recap-transformation"]) { $1 }
+        LanguageModelSession.text = "Half a senten"
+        for complete in [true, false] {
+            LanguageModelSession.plainContent = complete ? nil : try GeneratedContent(json: #""Half a senten"#)
+            for (name, request) in [("plain", plain), ("tools without a format", freeText), ("recap", recap)] {
+                let generate = {
+                    let reply = try await AppleFoundationModelsSession.generate(request as NSDictionary, requestId: UUID().uuidString)
+                    guard reply["text"] as? String == "Half a senten" else { throw Failure(message: "\(name): \(reply)") }
+                }
+                let stream = {
+                    let reply = try await AppleFoundationModelsSession.stream(request as NSDictionary, requestId: UUID().uuidString) { _ in true }
+                    guard reply?["text"] as? String == "Half a senten" else { throw Failure(message: "\(name): \(reply ?? [:])") }
+                }
+                // The recap profile never streams.
+                for work in name == "recap" ? [generate] : [generate, stream] {
+                    if complete {
+                        try await work()
+                    } else {
+                        try await refuses("cut \(name)", work)
+                    }
+                }
+            }
+        }
+        print("Apple plain text completeness: 5 paths passed")
     }
 
     /// Report replies that ended early. The SDK closes each one into JSON that fits its format:

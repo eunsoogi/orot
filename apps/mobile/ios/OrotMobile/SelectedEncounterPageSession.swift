@@ -81,14 +81,26 @@ final class SelectedEncounterPageAttempts {
 final class SelectedEncounterPageSession {
     typealias Issue = (SelectedEncounterPageClaim) async -> ProtectedPlanPageOwner.Permit?
 
+    private typealias Binding = ProtectedPlanPageOwner.Binding
+    private typealias Prior = (Binding, ChatGPTResponsesFunctionCall, String)
+
     private final class Slot {
+        let claim: SelectedEncounterPageClaim
+        let prior: Prior?
+        let repeated: Bool
+
+        init(_ claim: SelectedEncounterPageClaim, prior: Prior?, repeated: Bool) {
+            (self.claim, self.prior, self.repeated) = (claim, prior, repeated)
+        }
+
         var owner: ProtectedPlanPageOwner?
         var prepared: ProtectedPlanPageOwner.Prepared?
         var completing = false
     }
 
-    private typealias Binding = ProtectedPlanPageOwner.Binding
-    private var pending: [Data: (Binding, ChatGPTResponsesFunctionCall, String)] = [:]
+    private var pending: [Data: Prior] = [:]
+    /// The request whose reply ended at the output limit. The same request may follow it once.
+    private var cut: [Data: (claim: SelectedEncounterPageClaim, prior: Prior?, token: String)] = [:]
     private let issue: Issue
     private let protection: () -> String?
     private let client: ChatGPTOAuthClient
@@ -110,10 +122,14 @@ final class SelectedEncounterPageSession {
 
     func prepare(_ claim: SelectedEncounterPageClaim) async -> String? {
         guard !retired, protection() != nil else { return nil }
-        let prior = claim.roles.continuation == nil ? nil : pending.removeValue(forKey: claim.operation)
-        guard claim.roles.continuation == nil ? attempts.claim(claim.operation) : prior != nil else { return nil }
+        let ended = cut.removeValue(forKey: claim.operation)
+        let repeated = ended?.claim == claim
+        let prior = repeated ? ended?.prior
+            : claim.roles.continuation == nil ? nil : pending.removeValue(forKey: claim.operation)
+        guard repeated || (claim.roles.continuation == nil ? attempts.claim(claim.operation) : prior != nil)
+        else { return nil }
         let token = UUID().uuidString
-        let slot = Slot()
+        let slot = Slot(claim, prior: prior, repeated: repeated)
         slots[token] = slot
         guard let permit = await issue(claim), slots[token] === slot,
               claim.matches(permit.binding),
@@ -151,7 +167,19 @@ final class SelectedEncounterPageSession {
         else { return nil }
         slot.completing = true
         defer { releaseSlot(token) }
-        guard let result = try? await owner.completed(ticket), slots[token] === slot else { return nil }
+        let result: ChatGPTResponsesResult
+        do {
+            result = try await owner.completed(ticket)
+        } catch let ChatGPTResponsesError.incomplete(diagnostics) where diagnostics.reason == "max_output_tokens" {
+            guard slots[token] === slot else { return nil }
+            if !slot.repeated {
+                cut[slot.claim.operation] = (slot.claim, slot.prior, token)
+            }
+            return ["cut": true]
+        } catch {
+            return nil
+        }
+        guard slots[token] === slot else { return nil }
         guard let call = result.toolCalls.first else { return result.text }
         guard result.toolCalls.count == 1, !call.id.isEmpty,
               let arguments = try? JSONSerialization.jsonObject(with: Data(call.argumentsJSON.utf8)) as? [String: Any]
@@ -166,6 +194,9 @@ final class SelectedEncounterPageSession {
         if let entry = pending.first(where: { $0.value.2 == token }) {
             pending.removeValue(forKey: entry.key)
         }
+        if let entry = cut.first(where: { $0.value.token == token }) {
+            cut.removeValue(forKey: entry.key)
+        }
         releaseSlot(token)
     }
 
@@ -177,6 +208,7 @@ final class SelectedEncounterPageSession {
     func invalidate() {
         retired = true
         pending.removeAll()
+        cut.removeAll()
         for token in Array(slots.keys) {
             retire(token)
         }

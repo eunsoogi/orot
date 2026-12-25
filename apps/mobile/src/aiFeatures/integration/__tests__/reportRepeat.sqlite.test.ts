@@ -55,21 +55,18 @@ const namesWindow = (route: ReportRoute) =>
   isAppleRoute(route) || route === 'anthropic-api';
 
 const cases = reports.flatMap(([kind, run]) =>
-  reportRoutes
-    // The device recap is plain text from its own bridge, without a sign that it was cut.
-    .filter(route => kind !== 'Recap of a recording' || route !== 'on-device')
-    .flatMap(route =>
-      (['output', 'window'] as const)
-        .filter(
-          at =>
-            at === 'output' ||
-            // The recap asks for its reply in one piece, and a full Apple window then
-            // looks like a request that was too large.
-            (namesWindow(route) &&
-              (kind !== 'Recap of a recording' || !isAppleRoute(route))),
-        )
-        .map(at => ({ kind, run, route, at })),
-    ),
+  reportRoutes.flatMap(route =>
+    (['output', 'window'] as const)
+      .filter(
+        at =>
+          at === 'output' ||
+          // The recap asks for its reply in one piece, and a full Apple window then
+          // looks like a request that was too large.
+          (namesWindow(route) &&
+            (kind !== 'Recap of a recording' || !isAppleRoute(route))),
+      )
+      .map(at => ({ kind, run, route, at })),
+  ),
 );
 
 const attempt = (

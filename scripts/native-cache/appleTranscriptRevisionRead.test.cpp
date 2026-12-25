@@ -37,25 +37,46 @@ int main() {
 
     PagePermits empty;
     assert(empty.didRead(0, 0) && empty.done);
-    assert(!empty.authorize(0, true) && !empty.didRead(1, 0));
+    assert(!empty.authorize(0, PageUse::first, "page 0") && !empty.didRead(1, 0));
     PagePermits pages;
-    assert(!pages.didRead(1, 1) && !pages.authorize(0, true));
+    assert(!pages.didRead(1, 1) && !pages.authorize(0, PageUse::first, "page 0"));
     assert(pages.didRead(0, pageWidth + 1) && !pages.done);
-    assert(pages.authorize(0, true) && pages.authorize(0, false));
-    assert(!pages.authorize(0, true) && !pages.authorize(1, true));
+    assert(pages.authorize(0, PageUse::first, "page 0") && pages.authorize(0, PageUse::check, ""));
+    assert(!pages.authorize(0, PageUse::first, "page 0") && !pages.authorize(1, PageUse::first, "page 1"));
     assert(pages.didRead(1, 1) && pages.done);
-    assert(!pages.didRead(2, 0) && !pages.authorize(2, true));
-    assert(pages.authorize(1, true) && !pages.authorize(1, true));
+    assert(!pages.didRead(2, 0) && !pages.authorize(2, PageUse::first, "page 2"));
+    assert(pages.authorize(1, PageUse::first, "page 1") && !pages.authorize(1, PageUse::first, "page 1"));
 
     // A full page without a lookahead row is terminal. Neither replaying it
     // nor requesting the next page may issue another permit, before or after consumption.
     PagePermits fullTerminal;
     assert(fullTerminal.didRead(0, pageWidth) && fullTerminal.done);
     assert(!fullTerminal.didRead(0, pageWidth) && !fullTerminal.didRead(1, 1));
-    assert(!fullTerminal.authorize(0, false) && !fullTerminal.authorize(1, true));
-    assert(fullTerminal.authorize(0, true) && fullTerminal.authorize(0, false));
-    assert(!fullTerminal.didRead(1, 1) && !fullTerminal.authorize(0, true) &&
-           !fullTerminal.authorize(1, true));
+    assert(!fullTerminal.authorize(0, PageUse::check, "") && !fullTerminal.authorize(1, PageUse::first, "page 1"));
+    assert(fullTerminal.authorize(0, PageUse::first, "page 0") && fullTerminal.authorize(0, PageUse::check, ""));
+    assert(!fullTerminal.didRead(1, 1) && !fullTerminal.authorize(0, PageUse::first, "page 0") &&
+           !fullTerminal.authorize(1, PageUse::first, "page 1"));
+
+    // After a cut reply the same page may be sent once more with the same content.
+    // Nothing else is admitted: other content, another page or a third request.
+    PagePermits cut;
+    assert(cut.didRead(0, pageWidth + 1) && !cut.authorize(0, PageUse::again, "one"));
+    assert(!cut.authorize(0, PageUse::first, "") && cut.authorize(0, PageUse::first, "one"));
+    assert(cut.didRead(1, 1) && !cut.authorize(1, PageUse::again, "one"));
+    assert(!cut.authorize(0, PageUse::again, "other") && !cut.authorize(0, PageUse::again, ""));
+    assert(cut.authorize(0, PageUse::again, "one") && cut.authorize(0, PageUse::check, ""));
+    assert(!cut.authorize(0, PageUse::again, "one") && !cut.authorize(0, PageUse::first, "one"));
+    // The result of a lookup makes another request, which follows the same rule.
+    assert(!cut.authorize(0, PageUse::continuation, "one"));
+    assert(cut.authorize(0, PageUse::continuation, "read"));
+    assert(!cut.authorize(0, PageUse::continuation, "read"));
+    assert(!cut.authorize(0, PageUse::again, "one") && cut.authorize(0, PageUse::again, "read"));
+    assert(!cut.authorize(0, PageUse::again, "read"));
+    // The next page ends every repeat of the page before it.
+    PagePermits next;
+    assert(next.didRead(0, pageWidth + 1) && next.authorize(0, PageUse::first, "one"));
+    assert(next.didRead(1, 1) && next.authorize(1, PageUse::first, "two"));
+    assert(!next.authorize(0, PageUse::again, "one") && next.authorize(1, PageUse::again, "two"));
 
     sqlite3 *database = nullptr;
     assert(sqlite3_open(":memory:", &database) == SQLITE_OK);

@@ -78,6 +78,7 @@ test.each<[string, readonly Value[], readonly number[]]>([
   ['the reply did not choose the heart rate', [inside, workout], [1]],
   ['nothing was chosen', [inside, workout], []],
   ['before the workout', [pulse('2035-01-01T07:59:59Z'), workout], [0]],
+  ['minutes after the workout', [pulse('2035-01-01T08:35:00Z'), workout], [0]],
   ['no workout', [inside], [0]],
   [
     'two values for the same instant',

@@ -24,6 +24,9 @@ repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 # The size and the completeness of an Apple model reply, which show that the SDK cut it. No model runs.
 "$repository_root/scripts/tests/apple-reply-token-count-host.sh"
 
+# One second request for a transcript page on the ChatGPT plan after a cut reply. No network.
+"$repository_root/scripts/tests/selected-encounter-page-repeat-host.sh"
+
 # What native UI tests read, compare and wait for.
 "$repository_root/scripts/tests/navigation-geometry-reserved-region-host.sh"
 "$repository_root/scripts/tests/transcript-playback-report-host.sh"

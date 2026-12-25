@@ -178,3 +178,32 @@ it.each([
     expect(caller.signal.aborted).toBe(false);
   },
 );
+
+it.each([
+  ['before the read', [true, false, false], [false, true, false]],
+  ['after the read', [false, true, false], [false, false, true]],
+  ['before and after it', [true, false, true, false], [false, true, false, true]],
+])('marks only the request that it sends again: cut %s', async (_name, cuts, marks) => {
+  const { options, generate, tools, consent } = setup(async () => ({
+    items: [],
+    conflicts: [],
+    coverage: [],
+  }));
+  const reply = generate.getMockImplementation()!;
+  const sent: { repeated: boolean; request: LanguageModelRequest }[] = [];
+  options.provider = {
+    ...options.provider,
+    generate: async (request, execution) => {
+      sent.push({ repeated: execution?.repeated === true, request });
+      return cuts[sent.length - 1]
+        ? providerSuccess({ text: '{', toolCalls: [], finishReason: 'length_limit' as const })
+        : ((await reply(request)) as never);
+    },
+  };
+  expect(await extractTranscriptRecap({ ...options, tools })).toMatchObject({ status: 'result' });
+  expect(sent.map(({ repeated }) => repeated)).toEqual(marks);
+  sent.forEach(({ repeated, request }, index) => {
+    if (repeated) expect(request).toEqual(sent[index - 1]!.request);
+  });
+  expect(consent.authorize).toHaveBeenCalledTimes(sent.length);
+});

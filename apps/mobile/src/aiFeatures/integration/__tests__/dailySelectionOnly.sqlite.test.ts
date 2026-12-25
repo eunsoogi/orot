@@ -114,6 +114,19 @@ describe.each(reportRoutes)('Daily Summary with %s', route => {
       chooseHeartRate,
     ],
     [
+      'the measurement was taken minutes after the workout ended',
+      [{ ...workout, ...at('00:20'), endedAt: '2035-01-01T00:55:00Z' }],
+      chooseHeartRate,
+    ],
+    [
+      'the chosen value sums up several measurements',
+      [
+        workout,
+        { ...reportObservation, ...at('01:10'), id: 'synthetic-second' },
+      ],
+      chooseHeartRate,
+    ],
+    [
       'the measurement was not chosen',
       [workout],
       facts => ({ indexes: [factOf(facts, 'workout_duration')] }),

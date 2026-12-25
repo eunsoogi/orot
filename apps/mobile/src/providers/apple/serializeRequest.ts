@@ -215,22 +215,28 @@ function codedError(code: string, message: string): Error {
 export function serializeApplePage(
   request: LanguageModelRequest,
   session?: AppleRequestSession,
-) {
+): AppleNativeRequest {
   const wire = serializeAppleRequest(request, undefined, session);
-  if (!wire.nativeToolResults?.length) return wire;
   const messages = request.messages.filter(
     m => m.role === 'system' || m.role === 'user',
   );
+  const { nativeToolCalls, nativeToolResults } = serializeAppleRequest(request);
   return {
     ...wire,
     prompt: serializeAppleRequest({ ...request, messages }).prompt,
+    ...(session === 'repeat' && {
+      pageRepeat: { nativeToolCalls, nativeToolResults },
+    }),
   };
 }
 
-export function serializeAppleRecapTurn(request: LanguageModelRequest) {
+export function serializeAppleRecapTurn(
+  request: LanguageModelRequest,
+  session?: AppleRequestSession,
+) {
   return isRecapTransformation(request) &&
     !request.responseFormat &&
     (request.tools?.length || request.messages.some(m => m.role === 'tool'))
-    ? serializeAppleRequest(request)
+    ? serializeAppleRequest(request, undefined, session)
     : serializeAppleRecapRequest(request);
 }

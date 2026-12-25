@@ -54,12 +54,17 @@ func appleInstructionsForRegisteredTools(
 
         /// The SDK closes the JSON of a reply that it ended early, so the text alone looks finished
         /// and can hold fewer entries, a shorter number or half a sentence. Such a reply fails here,
-        /// for every kind of request, and its text goes no further. Plain text has no such sign.
+        /// for every kind of request, and its text goes no further.
         static func completeText(_ content: GeneratedContent) throws -> String {
+            try completeText(content.jsonString, of: content)
+        }
+
+        /// A plain text reply carries the same mark in the content that the SDK built it from.
+        static func completeText(_ text: String, of content: GeneratedContent) throws -> String {
             guard content.isComplete else {
                 throw appleFoundationModelsFailure("INCOMPLETE_REPLY", "The Apple model reply is not complete.", nil)
             }
-            return content.jsonString
+            return text
         }
 
         static func schema(_ value: [String: Any]) throws -> DynamicGenerationSchema {
