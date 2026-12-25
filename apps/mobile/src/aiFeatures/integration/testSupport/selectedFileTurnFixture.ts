@@ -154,12 +154,11 @@ export function selectedFileTurn(
   jest
     .spyOn(protection, 'bindLocalProtectedDataGeneration')
     .mockReturnValue(async (current = () => true) => current());
-  const native = {
+  const native = (NativeModules.ConversationFilePickerModule = {
     consumeVerifiedOriginal: jest.fn(),
     consumeVerifiedLocalText: jest.fn(),
     removeFile: jest.fn(async () => null),
-  };
-  NativeModules.ConversationFilePickerModule = native;
+  });
   const stage = (
     file: SyntheticFile,
     sections?: 'none' | ConversationFileSections,
@@ -194,6 +193,7 @@ export function selectedFileTurn(
     ragRunner: hooks.ragRunner ?? runRagConversationTurn,
     loadLocalData: async () => data,
     selectedAi: async () => selected,
+    overviewDailyReport: hooks.overviewDailyReport,
   });
   const store = createConversationSessions(
     hooks.sessionOptions?.(selected) ??

@@ -7,6 +7,7 @@ import {
   type ProviderResult,
   type ToolCall,
 } from '@orot/model-runtime';
+import type { OverviewDailyReportLookup } from '../../../conversationTools/overviewDailyReportView';
 import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import type { ApiHttpRequest } from '../../../providers/apiKey/apiKeyProviderTypes';
@@ -61,6 +62,8 @@ export type FileTurnHooks = {
   registry?: LocalEvidenceReferenceRegistry;
   /** Observes the workflow of the turn. */
   ragRunner?: typeof runRagConversationTurn;
+  /** The saved Daily Reports, for a conversation that has some. */
+  overviewDailyReport?: OverviewDailyReportLookup;
 };
 
 /** Records what each model would receive. No network, account or real model. */

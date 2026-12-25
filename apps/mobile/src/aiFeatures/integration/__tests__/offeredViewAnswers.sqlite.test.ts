@@ -4,12 +4,12 @@ import '../../../../test-support/mocks/viewAnswerDatabase';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
+import { offeredViews, viewAnswer } from '../testSupport/viewAnswerReplies';
+import { viewConversation } from '../testSupport/viewAnswerFixture';
 import {
-  offeredViews,
-  viewAnswer,
-  viewConversation,
-} from '../testSupport/viewAnswerFixture';
-import { overviewViews, viewFixtures } from '../testSupport/viewAnswerRecords';
+  earlierResultViews,
+  overviewViews,
+} from '../testSupport/viewAnswerRecords';
 
 // Each case opens the app twice over a real database, which takes long on a busy runner.
 jest.setTimeout(60_000);
@@ -55,7 +55,7 @@ test.each(cases)(
 test.each(fileTurnModels)(
   'every view in the tool definitions of a turn gets its answer: %s',
   async kind => {
-    const conversation = await viewConversation(kind);
+    const conversation = await viewConversation(kind, { earlierResults: true });
     try {
       const app = await conversation.launch();
       const plain = await app.askView();
@@ -63,7 +63,9 @@ test.each(fileTurnModels)(
       // asked for here before anyone lists it.
       const offered = offeredViews(plain.requests.at(-1)!);
       expect(offered.map(({ view }) => view)).toEqual(
-        expect.arrayContaining(Object.keys(overviewViews)),
+        expect.arrayContaining(
+          Object.keys({ ...overviewViews, ...earlierResultViews }),
+        ),
       );
       for (const step of offered) {
         const { read, requests } = await app.askView(step);
@@ -72,7 +74,11 @@ test.each(fileTurnModels)(
           ...step,
           read,
           error: app.session().error,
-          answered: answer.content.includes(viewAnswer),
+          answered: answer.content.includes(
+            Object.hasOwn(earlierResultViews, step.view)
+              ? '이전에 생성된 AI 결과를 찾았어요.'
+              : viewAnswer,
+          ),
           cited: answer.citations?.length ?? 0,
           empty: requests.at(-1)!.includes(step.view + '_unavailable'),
         }).toEqual({
@@ -80,10 +86,8 @@ test.each(fileTurnModels)(
           read: true,
           error: '',
           answered: true,
-          // An earlier AI result does not exist here, and the view says so.
-          ...(viewFixtures[step.view]!.source
-            ? { cited: 1, empty: false }
-            : { cited: 0, empty: true }),
+          cited: 1,
+          empty: false,
         });
       }
       app.store.dispose();
