@@ -116,6 +116,9 @@ export function conversationSavedHistoryDisplayOption(
                 createdAt: row.createdAt,
                 question: row.question,
                 initialResponse: row.initialResponse,
+                ...(row.interruptionReason
+                  ? { interruptionReason: row.interruptionReason }
+                  : {}),
               },
             ];
           if (row.status === 'interrupted')

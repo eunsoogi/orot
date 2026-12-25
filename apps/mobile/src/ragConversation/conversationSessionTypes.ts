@@ -77,7 +77,9 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   >;
   readonly coldResume?: ReturnType<
     typeof import('../aiFeatures/integration/coldConversationServices').createColdConversationServices
-  >;
+  > &
+    /** False once the person chose another model, account or key. */
+    Pick<ConversationSessionOptions, 'selectionUnchanged'>;
   readonly photoPreparation?: ReturnType<
     typeof import('../aiFeatures/integration/conversationPhotoPreparation').createConversationPhotoPreparation
   >;

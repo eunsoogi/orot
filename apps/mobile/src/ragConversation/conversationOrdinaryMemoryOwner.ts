@@ -1,14 +1,12 @@
 import type { ConversationExecutionAdapter } from './conversationExecutionLease';
 import type { ConversationSession } from './conversationSessionTypes';
-import type { RagConversationObserver } from './service';
 import {
   beginOrdinaryConversationMemoryTask,
   type OrdinaryConversationMemoryPort,
 } from './ordinaryConversationMemoryTask';
-import type { createConversationTurnRetention } from './conversationTurnRetention';
+import { ordinaryMemoryTurn } from './ordinaryMemoryTurn';
 
 type Task = NonNullable<ReturnType<typeof beginOrdinaryConversationMemoryTask>>;
-type Turn = ReturnType<typeof createConversationTurnRetention>;
 
 /** Optional detached local writes keep their own session ownership after reply
  * presentation. Removing/replacing that session cannot leave a grant behind.
@@ -113,59 +111,13 @@ export function createConversationOrdinaryMemoryOwner(
         return {
           discard() {},
           show() {},
-          wrap(
-            _retained: Pick<Turn, 'ordinaryMemorySource'>,
-            observer: Pick<
-              RagConversationObserver,
-              'onRetentionCandidate' | 'onRetentionFailure'
-            >,
-          ) {
-            return {
-              ...observer,
-              authorizeStandingAuthoredMemory: async () => undefined,
-              hasStandingAuthoredNote: undefined,
-
-              async onRetentionCandidate(
-                ...args: Parameters<
-                  NonNullable<RagConversationObserver['onRetentionCandidate']>
-                >
-              ) {
-                await observer.onRetentionCandidate?.(...args);
-              },
-            };
-          },
+          wrap: ordinaryMemoryTurn(undefined),
         };
       draft.set(id, task);
       const sameConversation = captureConversation(id);
       return {
         discard: () => retireDraft(id, task),
-        wrap(
-          retained: Pick<Turn, 'ordinaryMemorySource'>,
-          observer: Pick<
-            RagConversationObserver,
-            'onRetentionCandidate' | 'onRetentionFailure'
-          >,
-        ) {
-          const source = retained.ordinaryMemorySource();
-          if (source) task.attach(source);
-          return {
-            ...observer,
-            bindOrdinaryMemorySidecar: task.bindSidecar,
-            onOrdinaryMemoryModel: task.ownModel,
-            ordinaryMemorySidecarReady: task.sidecarReady,
-            hasStandingAuthoredNote: task.hasStandingAuthoredNote,
-            authorizeStandingAuthoredMemory:
-              task.authorizeStandingAuthoredMemory,
-            async onRetentionCandidate(
-              ...[candidate, signal]: Parameters<
-                NonNullable<RagConversationObserver['onRetentionCandidate']>
-              >
-            ) {
-              await observer.onRetentionCandidate?.(candidate, signal);
-              task.propose(candidate);
-            },
-          };
-        },
+        wrap: ordinaryMemoryTurn(task),
         show() {
           if (draft.get(id) !== task) return;
           if (!task.hasPendingProposal()) {

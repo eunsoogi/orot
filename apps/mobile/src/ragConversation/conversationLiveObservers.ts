@@ -15,6 +15,7 @@ import {
   type createConversationRequestPreview,
 } from './conversationRequestPreview';
 import { retainedHistoryTurns, savedCalls } from './conversationHistoryPayload';
+import { approvedSaveOf } from './conversationApprovedSaveObserver';
 import { requestIdentityObserver } from './conversationRequestIdentity';
 import type {
   ConversationSession,
@@ -165,28 +166,7 @@ export function liveConversationObservers(
         }
       : {}),
     ...execution,
-    onApprovedSave() {
-      const host = execution.onApprovedSave?.();
-      request.saving = true;
-      return {
-        release: () => host?.release(),
-        renew: () =>
-          host ? host.renew() : Promise.resolve(!controller.signal.aborted),
-        markCommitted() {
-          // The entry is stored, the reply is not yet. Only a stop from here on
-          // must still let the request say what was saved.
-          const keep = () => {
-            request.committed = true;
-          };
-          if (controller.signal.aborted) keep();
-          else
-            controller.signal.addEventListener('abort', keep, { once: true });
-        },
-        finish() {
-          request.saving = false;
-        },
-      };
-    },
+    onApprovedSave: approvedSaveOf(execution, request, controller),
     onSteeringReady: store => owner.steering.bind(id, store, current),
     conversationScope: owner.conversationScope(id),
     ...(photoInput ? { photoInput } : {}),
