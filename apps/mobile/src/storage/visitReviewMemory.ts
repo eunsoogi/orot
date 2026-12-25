@@ -52,7 +52,7 @@ async function restsOnClosedResult(
   // The rule below follows links in the catalog of saved answers. Without it no
   // answer was ever stored here.
   const { rows } = await tx.execute(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_artifact_sources'",
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_artifacts'",
   );
   if (!rows.length) return false;
   for (const { kind, id } of sources)
