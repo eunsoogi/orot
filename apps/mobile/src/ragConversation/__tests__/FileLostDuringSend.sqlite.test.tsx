@@ -14,6 +14,7 @@ import {
   chip,
   fileModel,
 } from '../testSupport/composerDocumentChoices';
+import { t } from '../../i18n';
 import { consumeVerifiedConversationFile } from '../conversationFileNativeModule';
 import { syntheticFileRead } from '../testSupport/approveSyntheticFile';
 import { composerDocumentScreen } from '../testSupport/composerDocumentScreen';
@@ -136,6 +137,32 @@ describe('a file whose Send ends after its single-use read', () => {
       await pressSend();
       await waitFor(() => expect(f.send).toHaveBeenCalledTimes(2));
       expect(f.send.mock.calls[1]![3]).not.toHaveProperty('selectedLocalFile');
+    },
+  );
+
+  test.each([
+    ['unreadable', 'ragConversation.file.invalidContent'],
+    ['size_exceeded', 'ragConversation.file.invalidSize'],
+  ] as const)(
+    'names the reason in the file itself instead: %s',
+    async (status, reason) => {
+      fileModel('external');
+      jest
+        .mocked(consumeVerifiedConversationFile)
+        .mockResolvedValueOnce({ status });
+      await attachDocument('file');
+      await type();
+      await pressSend();
+      // One notice about the file, which names the reason.
+      await screen.findByText(t(reason));
+      expect(screen.queryByText(lostFile)).toBeNull();
+      expect(f.send).not.toHaveBeenCalled();
+      expect(chip('file')).toBeNull();
+      expect(input().props.value).toBe(typed);
+      // The next Send is text only, and nothing pretends that a file is there.
+      await pressSend();
+      await waitFor(() => expect(f.send).toHaveBeenCalledTimes(1));
+      expect(f.send.mock.calls[0]![3]).not.toHaveProperty('selectedLocalFile');
     },
   );
 
