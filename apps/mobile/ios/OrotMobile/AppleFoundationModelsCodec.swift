@@ -36,15 +36,17 @@ func appleInstructionsForRegisteredTools(
             return options
         }
 
-        /// Every output token of the session so far, delivered or not. The SDK ends a reply at
-        /// `maximumResponseTokens` without an error and reports it as complete, so only this
-        /// count shows that a reply was cut. Reasoning is no part of a reply and is left out.
-        /// Before 27.0 there is no such count.
-        static func outputTokens(_ session: LanguageModelSession) -> Int? {
-            guard #available(iOS 27.0, macOS 27.0, *) else { return nil }
-            let output = session.usage.output
-            return output.totalTokenCount - output.reasoningTokenCount
-        }
+        #if !(OROT_TESTS && targetEnvironment(simulator))
+            /// Every output token of the session so far, delivered or not. The SDK ends a reply at
+            /// `maximumResponseTokens` without an error and reports it as complete, so only this
+            /// count shows that a reply was cut. Reasoning is no part of a reply and is left out.
+            /// Before 27.0 there is no such count.
+            static func outputTokens(_ session: LanguageModelSession) -> Int? {
+                guard #available(iOS 27.0, macOS 27.0, *) else { return nil }
+                let output = session.usage.output
+                return output.totalTokenCount - output.reasoningTokenCount
+            }
+        #endif
 
         /// Adds the tokens of one reply. A reused session also counts its earlier replies.
         static func counted(_ reply: [String: Any], from before: Int?, to after: Int?) -> [String: Any] {
