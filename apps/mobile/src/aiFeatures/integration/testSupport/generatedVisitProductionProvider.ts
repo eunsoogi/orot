@@ -183,7 +183,7 @@ export function expectChosenHealthRead(
   ]);
   expect(JSON.stringify(requests[4]?.messages)).toContain('회/분');
   expect(JSON.stringify(requests[4]?.messages)).toContain(
-    readableMoment('2026-10-01T01:00:00Z'),
+    readableMoment('2026-10-01T01:00:00Z', 'UTC'),
   );
 }
 
