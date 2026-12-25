@@ -95,7 +95,10 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
         });
         const result = await service(reportRequest());
         const success =
-          mode === 'complete' || mode === 'complete-without-analysis';
+          mode === 'complete' ||
+          mode === 'complete-without-analysis' ||
+          // Nothing asked for it, and it changes nothing.
+          mode === 'unsupported-analysis';
         expect(
           (
             await connection.database.execute(
@@ -114,8 +117,9 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
         return result;
       });
       expect(blockedFetch).not.toHaveBeenCalled();
-      expect(sends).toBe(1);
-      expect(authorize).toHaveBeenCalledTimes(1);
+      // A reply that ended at a size limit is asked for exactly once more.
+      expect(sends).toBe(limit ? 2 : 1);
+      expect(authorize).toHaveBeenCalledTimes(sends);
       if (mode === 'complete-without-analysis') {
         const approved = authorize.mock.calls[0]![0].payload;
         expect(approved.responseFormat?.name).toBe('task_response');
@@ -128,7 +132,11 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
           error: { code: 'malformed_response' },
         });
       }
-      if (mode === 'complete' || mode === 'complete-without-analysis')
+      if (
+        mode === 'complete' ||
+        mode === 'complete-without-analysis' ||
+        mode === 'unsupported-analysis'
+      )
         expect(outcome).toMatchObject({
           status: 'completed',
           report: {
@@ -163,7 +171,6 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
       }
       if (
         mode === 'malformed' ||
-        mode === 'unsupported-analysis' ||
         mode === 'extra-field-without-analysis' ||
         mode === 'foreign-index-without-analysis'
       ) {

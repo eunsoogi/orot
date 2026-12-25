@@ -4,6 +4,7 @@ import {
   type StandingAuthoredMemoryApproval,
 } from './standingAuthoredMemoryApproval';
 import { exactAuthoredMemorySentence } from './authoredMemorySelection';
+import { notifyCommittedAgentMemoryVisibility } from './agentMemoryVisibilityEvents';
 import {
   insertConversationHistoryNote,
   requireUnchangedHistoryEntry,
@@ -101,6 +102,7 @@ export async function saveConversationHealthHistory(
   )
     throw new Error('An explicit history save command is required.');
   let result = '';
+  let replaced = false;
   await database.transaction(async tx => {
     const standingCurrent = () =>
       standingAuthoredMemoryIsCurrent(
@@ -193,7 +195,7 @@ export async function saveConversationHealthHistory(
       (input.localOnly
         ? localConversationMemoryIdPrefix
         : 'conversation-history:') + input.requestId;
-    await insertConversationHistoryNote(tx, id, details);
+    replaced = await insertConversationHistoryNote(tx, id, details);
     if (additional) await insertHistoryOperationReceipt(tx, input, id);
     else
       await tx.execute(
@@ -223,5 +225,6 @@ export async function saveConversationHealthHistory(
     if (input.localOnly || prior || input.current) tx.commit();
     result = id;
   });
+  if (replaced) notifyCommittedAgentMemoryVisibility(database);
   return result;
 }

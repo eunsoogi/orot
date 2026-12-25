@@ -1,4 +1,5 @@
 import {
+  carryTerminalGenerationLimit,
   providerFailure,
   readTerminalGenerationLimit,
   type LanguageModelExecutionOptions,
@@ -8,6 +9,7 @@ import {
   type ProviderResult,
 } from '@orot/model-runtime';
 import type { ModelCallOutcome } from './modelCall';
+import type { RuntimeContext } from './runtimeContext';
 import { utf8ByteLength } from './protocol';
 
 /** The part of a declared context window that one reply may fill. */
@@ -27,6 +29,36 @@ export function replyOutputLimit(contextWindowTokens?: number): number {
     : UNDECLARED_WINDOW_LIMIT;
 }
 
+/** A report writes under its own output rules and has no limit of the app. Its task says
+ * so, or the caller does when the same task also answers questions. */
+export const isReportRun = ({
+  task,
+  reportReply,
+}: {
+  readonly task?: { readonly nativeEvidenceProgress?: 'until_unchanged' };
+  readonly reportReply?: true;
+}) => reportReply === true || task?.nativeEvidenceProgress === 'until_unchanged';
+
+/** How the replies of one run may end. `limit` is the app's own, which a report has not. */
+export interface ReplyEnding {
+  readonly limit?: number;
+  readonly repeated?: true;
+}
+
+/** Set for every reply that is asked for once more after it ended at a size limit: an
+ * answer with a limit and every report. An auxiliary check of a preview is not a reply
+ * to the person. The rule reads neither the provider nor where the model runs. */
+export function replyEnding<T>({
+  options,
+  modelCallPurpose,
+  repeatingReply,
+}: Pick<RuntimeContext<T>, 'options' | 'modelCallPurpose' | 'repeatingReply'>):
+  ReplyEnding | undefined {
+  const { replyOutputLimit: limit } = options;
+  if (modelCallPurpose || (limit === undefined && !isReportRun(options))) return undefined;
+  return { ...(limit !== undefined && { limit }), ...(repeatingReply && { repeated: true }) };
+}
+
 const outputLimitReached = () =>
   providerFailure<never>({
     code: 'output_length_limit',
@@ -34,31 +66,44 @@ const outputLimitReached = () =>
     retryable: false,
   });
 
+const sizeLimitCodes = new Set<string>([
+  'output_length_limit',
+  'context_limit',
+  'report_context_limit',
+]);
+
 /** A reply that its provider ended early is a failure, whatever its text looks like. */
 function endedEarly<T>(result: ProviderResult<T>, response?: LanguageModelResponse) {
+  if (!result.ok && sizeLimitCodes.has(result.error.code)) return result;
   const terminal = result.ok ? response : result.error;
   const limit = terminal && readTerminalGenerationLimit(terminal);
   if (limit === 'context_window')
-    return providerFailure<never>({
-      code: 'context_limit',
-      message: 'The context window filled during the reply.',
-      retryable: false,
-    });
+    return providerFailure<never>(
+      carryTerminalGenerationLimit(
+        {
+          code: 'context_limit' as const,
+          message: 'The context window filled during the reply.',
+          retryable: false,
+        },
+        limit,
+      ),
+    );
   return limit || response?.finishReason === 'length_limit' ? outputLimitReached() : undefined;
 }
 
-/** Ends a reply at the limit on every route. It measures size, never time. The text
- * that did arrive stays private: a failure carries none of it. */
+/** Ends a reply at the limit on every route, and fails one that its provider ended early.
+ * It measures size, never time. The text that did arrive stays private: a failure
+ * carries none of it. Without `ending` the provider is unchanged. */
 export function limitReplyOutput(
   provider: LanguageModelProvider,
-  limit: number | undefined,
-  repeated?: true,
+  ending: ReplyEnding | undefined,
 ): LanguageModelProvider {
-  if (limit === undefined) return provider;
-  const exceeds = (bytes: number) => bytes > limit * BYTES_PER_TOKEN;
+  if (!ending) return provider;
+  const { limit, repeated } = ending;
+  const exceeds = (bytes: number) => limit !== undefined && bytes > limit * BYTES_PER_TOKEN;
   const bound = (options?: LanguageModelExecutionOptions) => ({
     ...options,
-    replyOutputLimit: limit,
+    ...(limit !== undefined && { replyOutputLimit: limit }),
     ...(repeated && { repeated }),
   });
   return {
@@ -106,11 +151,13 @@ export function limitReplyOutput(
 type CutReply = Extract<ModelCallOutcome, { readonly status: 'unavailable' }>;
 
 /** A reply that reached its limit, or that filled the window after its request had
- * fit. A request that was itself too large delivers no text and is not a cut reply. */
+ * fit. A request that was itself too large delivers no text and is not a cut reply.
+ * `report_context_limit` comes only from a provider that named the reply as the cause. */
 export function isCutReply(outcome: ModelCallOutcome | undefined): outcome is CutReply {
   return (
     outcome?.status === 'unavailable' &&
     (outcome.errorCode === 'output_length_limit' ||
+      outcome.errorCode === 'report_context_limit' ||
       (outcome.errorCode === 'context_limit' && outcome.partialStream === true))
   );
 }
@@ -125,7 +172,9 @@ export function cutReplyRecord(outcome: ModelCallOutcome): string | undefined {
 /** Rebuilds the outcome from that record. */
 export function restoreCutReply(value: unknown): ModelCallOutcome | undefined {
   const { errorCode } = (value ?? {}) as { readonly errorCode?: unknown };
-  return errorCode === 'output_length_limit' || errorCode === 'context_limit'
+  return errorCode === 'output_length_limit' ||
+    errorCode === 'context_limit' ||
+    errorCode === 'report_context_limit'
     ? { status: 'unavailable', errorCode, partialStream: true }
     : undefined;
 }

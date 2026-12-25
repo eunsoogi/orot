@@ -59,4 +59,10 @@ export interface AppleNativeRequest {
   readonly nativeToolChoice: 'auto' | 'required';
   readonly nativeToolCalls: readonly ToolCall[];
   readonly nativeToolResults: readonly ToolCallResult[];
+  /** Set only when a transcript page is sent once more after a cut reply. It holds the
+   * lookup of that request, which is already answered: no native call waits for it. */
+  readonly pageRepeat?: Pick<
+    AppleNativeRequest,
+    'nativeToolCalls' | 'nativeToolResults'
+  >;
 }

@@ -111,8 +111,9 @@ export async function runExternalVisit(
         signal: stopControl().signal,
       });
       if (result.status !== 'ready') throw new Error(JSON.stringify(result));
+      // This confirmation covers one exact payload, also when it is sent again.
       expect(confirmConsent).toHaveBeenCalledTimes(
-        model.approvals(model.bodies.length),
+        model.approvals(new Set(model.bodies).size),
       );
       await f.save({ questions: result.questions });
     } finally {

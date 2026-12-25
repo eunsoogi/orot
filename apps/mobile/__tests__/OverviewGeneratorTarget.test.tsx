@@ -71,13 +71,13 @@ test('the retained Home A editor uses settings consent without a modal and saves
   expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
   expect(save).not.toHaveBeenCalled();
   const input = await screen.findByTestId('next-visit-question-text-0');
-  await fireEvent.changeText(input, 'Home A: 직접 수정한 질문');
+  await fireEvent.changeText(input, 'Home A: 직접 수정한 질문?');
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
   await waitFor(() => expect(save).toHaveBeenCalled());
   expect(generate.mock.calls[0]?.[0].appointment.id).toBe('Home A');
   expect(save.mock.calls[0]?.[0].appointment.id).toBe('Home A');
   expect(save.mock.calls[0]?.[0].questions[0]?.questionText).toBe(
-    'Home A: 직접 수정한 질문',
+    'Home A: 직접 수정한 질문?',
   );
 });
 

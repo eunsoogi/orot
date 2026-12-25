@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../visitAppointmentRevision';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import type { VisitQuestionCreate } from '@orot/domain';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -57,7 +58,7 @@ test('a later same-ID reschedule never rewrites the date on an existing reviewed
     const result = await saveReviewedVisitQuestions({
       ...base,
       memory: { remember },
-      expectedAppointmentRevision: localEvidenceFingerprint(rescheduled),
+      expectedAppointmentRevision: visitAppointmentRevision(rescheduled),
       questions: [
         { ...existing, rationale: '의료진에게 진료 계획을 확인하는 이유.' },
         second,

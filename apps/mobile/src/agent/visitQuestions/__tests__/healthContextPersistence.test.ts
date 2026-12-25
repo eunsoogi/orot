@@ -66,9 +66,16 @@ test('rechecks a new question inside the transaction and retains the existing li
   const f = await visitHealthFixture();
   try {
     await f.save();
-    await expect(
-      f.save({
-        questions: [{ ...f.question, identity: { id: 'new-question' } }],
+    expect(
+      await f.save({
+        questions: [
+          {
+            ...f.question,
+            identity: { id: 'new-question' },
+            // The value the period had until the preflight below changed it.
+            questionText: '최근 심박수 72회/분의 변화를 어떻게 확인할까요?',
+          },
+        ],
         revalidateEvidence: async () => {
           await f.records.put('health_observation', {
             ...f.observation,
@@ -77,7 +84,10 @@ test('rechecks a new question inside the transaction and retains the existing li
           return true;
         },
       }),
-    ).rejects.toThrow('health period changed');
+    ).toMatchObject({
+      questions: [],
+      refused: [{ id: 'new-question', reason: 'unsupported_value' }],
+    });
     expect(await f.records.list('visit_question')).toHaveLength(1);
     expect(await f.prepared.revalidateEvidence([f.item])).toBe(false);
     const source = (await f.records.list('visit_question'))[0]!

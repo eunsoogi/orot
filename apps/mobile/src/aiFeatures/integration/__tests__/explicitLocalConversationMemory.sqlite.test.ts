@@ -62,7 +62,7 @@ async function setup() {
   return { ...f, load, save };
 }
 
-it('saves an ordinary typed memory once, reopens and recalls locally, and excludes its text and corrections from evidence', async () => {
+it('saves an ordinary typed memory once, reopens and is read by a lookup, and never becomes health evidence', async () => {
   const f = await setup();
   const run = () => f.save(localSave, signal);
   try {
@@ -95,8 +95,8 @@ it('saves an ordinary typed memory once, reopens and recalls locally, and exclud
           storage,
           registry: new LocalEvidenceReferenceRegistry(),
         })
-      ).items,
-    ).toEqual([]);
+      ).items.map(item => item.content),
+    ).toEqual([expect.stringContaining(note)]);
     expect(
       await listSavedMemories(new SqlCipherAgentMemoryStorage(f.database)),
     ).toHaveLength(1);

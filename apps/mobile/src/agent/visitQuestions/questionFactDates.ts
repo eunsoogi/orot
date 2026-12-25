@@ -50,6 +50,14 @@ export function dateMentions(text: string): DateMention[] {
 
 export const dateFacts = (text: string): DateFact[] => dateMentions(text);
 
+/** Whether the text names a date that none of the sources holds. */
+export function namesUnsupportedDate(text: string, sources: readonly string[]) {
+  const supported = sources.flatMap(dateFacts);
+  return dateFacts(text).some(
+    claim => !supported.some(date => datesMatch(claim, date)),
+  );
+}
+
 export function datesMatch(claim: DateFact, evidence: DateFact) {
   return (
     (claim.year === undefined || claim.year === evidence.year) &&

@@ -8,6 +8,9 @@ import {
   apple,
   consent,
 } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
+import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
+import { APPLE_PCC_MODEL_ID } from '../../providers/selection/privateCloudCompute';
+import { applePrivateCloudComputeProvider } from '../../providers/apple';
 import { publicEvidenceFixture } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 
 /** One model of each kind that the Memory text has to be true for. */
@@ -21,6 +24,13 @@ export const lookupModels = {
     recipient: 'on-device',
     remoteProcessing: false,
   }),
+  'on Private Cloud Compute': requireSelectedAi(
+    selectedTextProvider(
+      applePrivateCloudComputeProvider,
+      true,
+      APPLE_PCC_MODEL_ID,
+    ),
+  ),
   'in the cloud': publicEvidenceFixture().selected,
 };
 

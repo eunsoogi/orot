@@ -9,6 +9,7 @@ import {
   type ExternalProvider,
   type ExternalReply,
 } from './externalProviderAdapters';
+import { isCut, orCut } from './cutReply';
 import { hiddenBlankReply } from './hiddenBlankReply';
 import { pendingAppleCalls } from './pendingAppleCalls';
 import { staySilent, type SilentPoint } from './silentReply';
@@ -25,12 +26,14 @@ export const isAppleRoute = (route: ReportRoute): route is AppleReportRoute =>
 /** One selected model behind its real adapter. The transport is synthetic. */
 export async function createReportModel(
   route: ReportRoute,
-  reply: ExternalReply,
+  script: ExternalReply,
   silent?: SilentPoint,
   /** The Apple SDK counts output tokens from version 27.0 only. */
   countsTokens = true,
 ) {
   const remote = route !== 'on-device';
+  const reply: ExternalReply = (body, index) =>
+    orCut(body, script(body, index));
   return {
     /** Native tool calls that nothing has answered or ended. */
     pendingCalls: () => 0,
@@ -54,6 +57,19 @@ function appleModel(
   const answer = (request: LanguageModelRequest) => {
     const body = JSON.stringify(request);
     const next = reply(body, bodies.push(body) - 1);
+    if (isCut(next))
+      return {
+        text: next.text,
+        toolCalls: [],
+        finishReason: 'complete' as const,
+        error: {
+          code:
+            next.cut === 'output'
+              ? 'INCOMPLETE_REPLY'
+              : 'CONTEXT_LIMIT_EXCEEDED',
+          message: 'private',
+        },
+      };
     return typeof next === 'string'
       ? {
           text: next,
@@ -71,7 +87,11 @@ function appleModel(
       async generate(request, requestId, _window, session) {
         const call = calls.begin(request, requestId, session === 'repeat');
         const response = answer(request);
-        if (response.error) throw response.error;
+        if (response.error)
+          throw Object.assign(
+            new Error(response.error.message),
+            response.error,
+          );
         if (silent) await call.wait(staySilent(silent, silent));
         call.end(response);
         return response;

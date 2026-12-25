@@ -73,7 +73,10 @@ export function createReviewedVisitQuestionRecord(input: {
       const metadata = input.metadataByCitation.get(
         visitQuestionCitationKey(citation),
       );
-      return metadata?.evidenceSpanId ? [metadata.evidenceSpanId] : [];
+      const records = metadata?.members?.map(member => member.metadata);
+      return (records ?? [metadata]).flatMap(entry =>
+        entry?.evidenceSpanId ? [entry.evidenceSpanId] : [],
+      );
     }),
   );
   const healthContextSources = input.question.citations.flatMap(citation => {

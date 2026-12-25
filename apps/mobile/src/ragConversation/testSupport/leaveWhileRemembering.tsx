@@ -1,5 +1,6 @@
 import { act, waitFor } from '@testing-library/react-native';
 import { conversationToolIds as ids } from '../../conversationTools/conversationToolDeclarations';
+import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { conversationInApp } from './conversationInApp';
 import { departingApp } from './departingApp';
 import { submitPossibilityFixture as submit } from './semanticPossibilityBookmarkFixture';
@@ -7,6 +8,18 @@ import { submitPossibilityFixture as submit } from './semanticPossibilityBookmar
 type App = ReturnType<typeof departingApp>;
 type InApp = Parameters<typeof conversationInApp>[1];
 export const preference = '앞으로 답변은 짧게 받고 싶어요.';
+
+/** Each request gets a later time, as in the app. */
+export const passingTime: InApp['options'] = f => {
+  let turn = 0;
+  return {
+    retention: createConversationSessionRetention({
+      openStorage: async () => f.storage,
+      createId: () => `later-${++turn}`,
+      now: () => new Date(Date.UTC(2026, 10, 16, 0, 0, ++turn)).toISOString(),
+    }),
+  };
+};
 
 /** The moments of one answer that keeps the person's own words by itself. */
 export interface Moments {
@@ -40,6 +53,8 @@ export async function leaveWhileRemembering(
     /** The model marks the statement in its answer instead of calling a tool. */
     readonly marksInAnswer?: true;
     readonly options?: InApp['options'];
+    /** The setting that keeps the person's routines is on too. */
+    readonly routines?: true;
     /** The model writes its answer only after `release`. */
     readonly heldAnswer?: true;
     readonly failingSave?: true;
@@ -56,6 +71,7 @@ export async function leaveWhileRemembering(
   const f = await conversationInApp(providerId, {
     automatic: true,
     options: input.options,
+    routines: input.routines,
     systemCall: true,
     execution: display => {
       app = departingApp(display.move);
