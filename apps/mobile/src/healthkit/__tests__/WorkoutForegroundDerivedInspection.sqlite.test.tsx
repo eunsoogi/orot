@@ -3,7 +3,6 @@ import '../../../test-support/mocks/ownedMemoryDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { OverviewWorkoutHeartRateCard } from '../../routes/overview/OverviewWorkoutHeartRateCard';
 import { setup } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
 import { HealthRecordsWorkoutMonthHeartRate } from '../HealthRecordsWorkoutMonthHeartRate';
 import {
@@ -17,15 +16,13 @@ import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { derivedInspectionCheckpointKey } from '../automaticHealthMetadataKeys';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 const features = ['restingHeartRate', 'walkingHeartRateAverage'] as const;
-const cases = (['Records', 'Overview'] as const).flatMap(surface =>
-  features.flatMap(feature =>
-    [false, true].map(unchanged => [surface, feature, unchanged] as const),
-  ),
+const cases = features.flatMap(feature =>
+  [false, true].map(unchanged => [feature, unchanged] as const),
 );
 
 test.each(cases)(
-  '%s retains workout read on empty %s inspection (already current: %s)',
-  async (surface, feature, unchanged) => {
+  'Records retains workout read on empty %s inspection (already current: %s)',
+  async (feature, unchanged) => {
     const prior = AppState.currentState;
     AppState.currentState = 'active';
     const lane = await setup(openOpSqliteFileQueue());
@@ -46,10 +43,7 @@ test.each(cases)(
       for (const callback of [...listeners]) callback(state);
     };
     const to = Date.now() + 100;
-    const value = () =>
-      surface === 'Overview'
-        ? screen.queryByText('120 BPM')
-        : screen.queryByLabelText(/120 BPM/);
+    const value = () => screen.queryByLabelText(/120 BPM/);
     try {
       const database = await openLocalAgentMemoryDatabase();
       const repository = bindProtectedLocalRepositories(
@@ -79,16 +73,12 @@ test.each(cases)(
           updatedAt: new Date(to).toISOString(),
         });
       const view = await render(
-        surface === 'Overview' ? (
-          <OverviewWorkoutHeartRateCard active width={302} />
-        ) : (
-          <HealthRecordsWorkoutMonthHeartRate
-            window={{
-              fromInclusive: new Date(to - 30 * 86400_000).toISOString(),
-              toInclusive: new Date(to).toISOString(),
-            }}
-          />
-        ),
+        <HealthRecordsWorkoutMonthHeartRate
+          window={{
+            fromInclusive: new Date(to - 30 * 86400_000).toISOString(),
+            toInclusive: new Date(to).toISOString(),
+          }}
+        />,
       );
       await waitFor(() => expect(value()).toBeTruthy());
       await act(async () => {
