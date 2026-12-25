@@ -56,6 +56,7 @@ function setup(
           possibilityBookmark: {
             ...previousReport,
             createdAt: '2035-01-01T00:00:00Z',
+            sameTarget: () => true,
             confirmProtected: reads,
           },
         }
