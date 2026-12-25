@@ -7,6 +7,12 @@ import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
+import {
+  approvedSaveError,
+  createApprovedSaveSession,
+  type ApprovedSaveSession,
+} from '../../ragConversation/carryOutApprovedSave';
+import { templateOwnerSaveHooks } from '../../ragConversation/conversationApprovedSaveLease';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
@@ -42,12 +48,16 @@ export function conversationHealthSummaryBookmarkAction(
       confirmTerminal: undefined,
     };
   const daily = ordinary?.kind === 'daily-report';
-  const current = (signal: AbortSignal) =>
-    !signal.aborted &&
+  const owner = observer.templateProposalOwner;
+  const sameOwner = () =>
     observer.liveSaveCurrent?.() !== false &&
-    observer.templateProposalOwner?.current() !== false &&
-    bookmark.current() &&
+    (owner
+      ? (owner.ownerOnly?.() ?? owner.sameOwner?.() ?? owner.current())
+      : true) &&
+    (possibility ? possibility.sameTarget() : bookmark.current()) &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
+  const current = (signal: AbortSignal) =>
+    !signal.aborted && (owner ? owner.current() : true) && sameOwner();
   const terminal = Boolean(expectedRunId);
   const toolId = daily
     ? conversationToolIds.dailyReport
@@ -64,7 +74,7 @@ export function conversationHealthSummaryBookmarkAction(
     | {
         signal: AbortSignal;
         operation: Operation;
-        readback: () => Promise<unknown>;
+        session: ApprovedSaveSession<true>;
       }
     | undefined;
   const confirmTerminal: Confirm | undefined = terminal
@@ -77,22 +87,24 @@ export function conversationHealthSummaryBookmarkAction(
           offer.operationKey !== receipt.operation.operationKey ||
           offer.toolId !== toolId ||
           offer.toolVersion !== version ||
-          !exactTarget(offer.input) ||
-          !current(offer.signal)
+          !exactTarget(offer.input)
         )
           return;
         pending = undefined;
-        // A successful write reports only the same protected artifact that can
-        // still be reopened. Never send a receipt or original back to the model.
-        if (!(await receipt.readback()) || !current(offer.signal)) return;
-        committed = true;
-        return {
-          committed: true,
-          value: {
-            answer: t('savedMemory.generatedReportSaved'),
-            answerKind: 'conversation',
-          },
-        };
+        try {
+          // Wait for return/unlock if needed, then prove the stored artifact from disk.
+          if (!(await receipt.session.confirm())) return;
+          committed = true;
+          return {
+            committed: true,
+            value: {
+              answer: t('savedMemory.generatedReportSaved'),
+              answerKind: 'conversation',
+            },
+          };
+        } finally {
+          receipt.session.finish();
+        }
       }
     : undefined;
   const actions: LocalActionTool[] = [
@@ -140,7 +152,8 @@ export function conversationHealthSummaryBookmarkAction(
         approved = undefined;
         if (
           grant?.signal !== signal ||
-          !current(signal) ||
+          signal.aborted ||
+          !sameOwner() ||
           !exactTarget(input) ||
           (terminal &&
             (!grant.operation ||
@@ -150,52 +163,80 @@ export function conversationHealthSummaryBookmarkAction(
           throw new UnwrittenSaveError(
             'The original report has not been confirmed.',
           );
-        const storage = await openSavedGeneratedReportReferences();
-        if (!current(signal))
-          throw new UnwrittenSaveError('The original report is unavailable.');
-        const parameters = {
-          artifactId: bookmark.artifactId,
-          lease: bookmark.lease,
-          current: () => current(signal),
-        };
-        const saved = possibility
-          ? await storage.bookmarkConversationPossibility({
-              ...parameters,
-              createdAt: possibility.createdAt,
-              confirmProtected: possibility.confirmProtected,
-            })
-          : daily
-            ? await storage.bookmarkDailyReport(parameters)
-            : await storage.bookmarkHealthSummary(parameters);
-        // Every bookmark writer reports false only for a refusal without a commit.
-        if (!saved)
-          throw new UnwrittenSaveError('The original report is unavailable.');
-        if (grant.operation) {
-          pending = {
-            signal,
-            operation: grant.operation,
-            readback: async () => {
-              if (possibility)
-                return storage.readBookmarkedConversationPossibility(
-                  bookmark.artifactId,
-                  {
-                    current: parameters.current,
-                    confirmProtected: possibility.confirmProtected,
-                    expected: possibility,
-                  },
-                );
-              if (!daily)
-                return storage.readSavedHealthSummaryReference(
-                  bookmark.artifactId,
-                  parameters.current,
-                );
-              return storage.readSavedGeneratedReportReference(
+        const readEntry = async (
+          storage: Awaited<
+            ReturnType<typeof openSavedGeneratedReportReferences>
+          >,
+          fence: () => boolean,
+        ) => {
+          const found = possibility
+            ? await storage.readBookmarkedConversationPossibility(
                 bookmark.artifactId,
-                parameters.current,
-              );
-            },
-          };
+                {
+                  current: fence,
+                  confirmProtected: async () =>
+                    fence() &&
+                    (await possibility.confirmProtected()) &&
+                    fence(),
+                  expected: possibility,
+                },
+              )
+            : !daily
+              ? await storage.readSavedHealthSummaryReference(
+                  bookmark.artifactId,
+                  fence,
+                )
+              : await storage.readSavedGeneratedReportReference(
+                  bookmark.artifactId,
+                  fence,
+                );
+          return found ? (true as const) : undefined;
+        };
+        const session = createApprovedSaveSession<true>({
+          ...templateOwnerSaveHooks(owner),
+          lease: observer.onApprovedSave?.(),
+          signal,
+          sameOwner,
+          write: async fence => {
+            const storage = await openSavedGeneratedReportReferences();
+            if (!fence()) return undefined;
+            const parameters = {
+              artifactId: bookmark.artifactId,
+              lease: bookmark.lease,
+              current: fence,
+            };
+            const saved = possibility
+              ? await storage.bookmarkConversationPossibility({
+                  ...parameters,
+                  createdAt: possibility.createdAt,
+                  confirmProtected: async () =>
+                    fence() &&
+                    (await possibility.confirmProtected()) &&
+                    fence(),
+                })
+              : daily
+                ? await storage.bookmarkDailyReport(parameters)
+                : await storage.bookmarkHealthSummary(parameters);
+            return saved ? (true as const) : undefined;
+          },
+          readback: async fence => {
+            const storage = await openSavedGeneratedReportReferences();
+            if (!fence()) return undefined;
+            return readEntry(storage, fence);
+          },
+        });
+        const outcome = await session.write();
+        if (outcome.status !== 'committed') {
+          session.finish();
+          throw approvedSaveError(
+            outcome,
+            'The original report is unavailable.',
+          );
+        }
+        if (grant.operation) {
+          pending = { signal, operation: grant.operation, session };
         } else {
+          session.finish();
           committed = true;
         }
         return { items: [], coverage: [], conflicts: [] };

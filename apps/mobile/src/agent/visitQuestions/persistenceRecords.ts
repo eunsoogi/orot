@@ -1,4 +1,5 @@
 import { createNonPeriodVisitMemoryWitness } from '../../storage/nonPeriodVisitMemoryAttestation';
+import { visitReviewMemoryKey } from '../../storage/visitReviewMemory';
 import type { AgentMemoryInput } from '@orot/agent-memory';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import { VisitQuestionCreateSchema } from '@orot/domain';
@@ -135,6 +136,8 @@ export function createReviewedVisitQuestionRecord(input: {
   });
 }
 
+/** Writes the memory of the reviewed questions. The caller has left out every
+ * question that no memory may hold, so after a failure saving again can succeed. */
 export async function saveReviewedVisitQuestionMemory(
   memory: Pick<AgentMemoryService, 'remember'> | undefined,
   appointment: Appointment,
@@ -161,7 +164,7 @@ export async function saveReviewedVisitQuestionMemory(
 
   try {
     const input: AgentMemoryInput = {
-      memoryKey: `visit-question-review:${appointmentId}`,
+      memoryKey: visitReviewMemoryKey(appointmentId),
       kind: 'reviewed_interaction',
       importance: 0.75,
       text,

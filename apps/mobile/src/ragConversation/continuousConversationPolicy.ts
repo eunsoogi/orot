@@ -13,6 +13,7 @@ import {
 } from './conversationRootRestoreOwnership';
 import {
   activeRestoringConversation,
+  conversationHandover,
   conversationSelectionReady,
   type InterruptedConversation,
   type ContinuousConversationStore,
@@ -36,6 +37,8 @@ export function continuousConversationPolicy<
   let disposed = false;
   let interrupted: InterruptedConversation | undefined;
   const enabled = Boolean(options.continuousSession);
+  const settled = { modelSelectionPending: false, modelSelectionFailed: false };
+  const { leave, leaving } = conversationHandover(store, update);
   const rootRestore = createConversationRootRestoreOwnership();
   const holdArchive = Boolean(options.readSavedHistoryDisplay);
   const activeRestoration = () =>
@@ -125,7 +128,7 @@ export function continuousConversationPolicy<
           if (plan.work) await plan.work;
           if (!current()) return;
           interrupted = undefined;
-          if (existing.id !== activeId) store.cancel(activeId);
+          if (existing.id !== activeId) leave(activeId, origin);
           nav?.adopt(existing.id);
           store.select(existing.id);
           update(activeId, {
@@ -133,19 +136,14 @@ export function continuousConversationPolicy<
               plan.changed && {
                 modelSelectionAdmissionRevision: version,
               }),
-            modelSelectionPending: false,
-            modelSelectionFailed: false,
+            ...settled,
           });
           return;
         }
         interrupted = undefined;
-        store.cancel(activeId);
+        leave(activeId, origin);
         await archive.attach();
-        if (current())
-          update(activeId, {
-            modelSelectionPending: false,
-            modelSelectionFailed: false,
-          });
+        if (current()) update(activeId, settled);
       } catch {
         if (current())
           update(store.getSnapshot().activeId, {
@@ -186,6 +184,7 @@ export function continuousConversationPolicy<
       synchronize: () => synchronizeModel(false, undefined, lane),
       controller: () => controller,
       disposed: () => disposed,
+      leaving,
       cancel() {
         rootRestore.clear();
         cancelSelection();

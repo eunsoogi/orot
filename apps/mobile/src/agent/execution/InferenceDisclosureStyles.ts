@@ -4,48 +4,36 @@ import { appSpacing } from '../../layout/appSpacing';
 import { appRadii } from '../../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../../layout/appTypography';
 
-/** Tightens page-sheet spacing from its measured window, including keyboard-shortened height. */
-export function isCompactDisclosureWindow(
-  width: number,
-  height: number,
-): boolean {
-  return width < 380 || height < 560;
-}
+/** Gaps and edges of the consent page. `useDisclosureFit` adds them to the measured
+ * parts, so the styles below and that sum must keep reading the same values. */
+export const disclosurePageSpacing = {
+  top: appSpacing.sm,
+  gap: appSpacing.xs,
+  /** Smallest space under the buttons when the window has no bottom safe area. */
+  bottom: appSpacing.lg,
+} as const;
 
-/** Groups the permission facts and decisions within the sheet's scrolling page. */
+/** Two labels such as `동의하고 전송` fit side by side from this column width. */
+export const sideBySideMinWidth = 264;
+
+/** Tight spacing keeps the whole consent on one page; the text sizes stay as they were. */
 export const disclosureStyles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: appColors.background,
+  window: { flex: 1, backgroundColor: appColors.background },
+  // SafeAreaLayout adds the system inset; the column owns any space above it.
+  scrollEnd: { paddingBottom: appSpacing.none },
+  page: { flexGrow: 1 },
+  // Beside the rail when the page does not scroll, and inside the scroll view when it does.
+  column: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: appSpacing.lg,
+    paddingTop: disclosurePageSpacing.top,
+    gap: disclosurePageSpacing.gap,
   },
-  panel: {
-    // The system sheet supplies its own presentation height and rounded edge.
-    flex: 1,
-    backgroundColor: appColors.background,
-    overflow: 'hidden',
-  },
-  content: {
-    paddingHorizontal: appSpacing.xl,
-    paddingBottom: appSpacing.xl,
-    gap: appSpacing.cozy,
-  },
-  compactContent: {
-    paddingHorizontal: appSpacing.cozy,
-    paddingBottom: appSpacing.lg,
-    gap: appSpacing.md,
-  },
-  header: { gap: appSpacing.md },
-  compactHeader: { gap: appSpacing.sm },
-  summary: { gap: appSpacing.cozy, backgroundColor: appColors.background },
-  compactSummary: { gap: appSpacing.md },
-  icon: {
-    width: 48,
-    height: 48,
-    borderRadius: appRadii.full,
-    backgroundColor: appColors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  body: { gap: disclosurePageSpacing.gap },
   title: {
     fontSize: appFontSizes.heading,
     lineHeight: appLineHeights.heading,
@@ -57,14 +45,61 @@ export const disclosureStyles = StyleSheet.create({
     lineHeight: appLineHeights.body,
   },
   card: {
-    padding: appSpacing.xl,
+    paddingHorizontal: appSpacing.sm,
     backgroundColor: appColors.surface,
-    borderRadius: appRadii.card,
-    gap: appSpacing.compact,
+    borderRadius: appRadii.md,
   },
-  compactCard: { padding: appSpacing.cozy },
-  row: { gap: appSpacing.xs },
-  scopeParagraphs: { gap: appSpacing.md },
+  facts: { paddingVertical: appSpacing.xs },
+  // A long name or larger text moves the value under its label instead of cutting it.
+  fact: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: appSpacing.sm,
+  },
+  foldHeader: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  foldLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.sm,
+  },
+  foldTitle: {
+    flex: 1,
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.callout,
+    fontWeight: '600',
+  },
+  foldSummary: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    lineHeight: appLineHeights.footnote,
+  },
+  foldTexts: { gap: appSpacing.md, paddingBottom: appSpacing.sm },
+  vendorFold: {
+    paddingHorizontal: appSpacing.sm,
+    paddingVertical: appSpacing.none,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: appSpacing.none,
+  },
+  vendorLine: {
+    flex: 1,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  vendorText: {
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.subhead,
+  },
+  noticeLine: {
+    flex: 1,
+    color: appColors.secondary,
+    fontSize: appFontSizes.subhead,
+    lineHeight: appLineHeights.callout,
+  },
   label: {
     color: appColors.secondary,
     fontSize: appFontSizes.footnote,
@@ -104,16 +139,9 @@ export const disclosureStyles = StyleSheet.create({
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.callout,
   },
-  footer: {
-    // The scroll content already owns the shared horizontal gutters.
-    alignItems: 'stretch',
-    paddingTop: appSpacing.md,
-    gap: appSpacing.compact,
-  },
-  compactFooter: {
-    paddingTop: appSpacing.sm,
-    gap: appSpacing.sm,
-  },
+  footer: { gap: appSpacing.sm },
+  footerRow: { flexDirection: 'row' },
+  footerAction: { flex: 1 },
   footerNote: {
     color: appColors.secondary,
     fontSize: appFontSizes.caption,

@@ -12,6 +12,7 @@ import {
   syntheticGeminiCatalogModel,
   syntheticGeminiKey,
 } from '../../apiKey/testSupport/syntheticApiHttp';
+import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test('Gemini opens the same explicit file review and does not lend its grant to Anthropic', async () => {
   const { selected, descriptor, http } = photoSelection(
@@ -49,6 +50,7 @@ test('Gemini opens the same explicit file review and does not lend its grant to 
       expect(view.queryAllByRole('switch')).toHaveLength(0);
       expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
       expect(view.queryByTestId('settings-selected-file-consent')).toBeNull();
+      await openDisclosureRows();
       expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
         /Google Cloud API\(gemini-4-hydrogen\)/,
       );

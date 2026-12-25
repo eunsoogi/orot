@@ -4,8 +4,6 @@ import XCTest
 final class FormScrollGeometryUITests: XCTestCase {
     @MainActor
     func testFormGestureBoundaries() throws {
-        // Run-only change for #4579: this case never finishes.
-        while Date() < Date.distantFuture { RunLoop.current.run(until: Date(timeIntervalSinceNow: 5)) }
         try FormScrollGeometryRegression.verify()
         try verifyActionDockOcclusion()
         try verifyDisclosureReadingEdges()

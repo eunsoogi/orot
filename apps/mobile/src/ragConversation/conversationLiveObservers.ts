@@ -165,6 +165,28 @@ export function liveConversationObservers(
         }
       : {}),
     ...execution,
+    onApprovedSave() {
+      const host = execution.onApprovedSave?.();
+      request.saving = true;
+      return {
+        release: () => host?.release(),
+        renew: () =>
+          host ? host.renew() : Promise.resolve(!controller.signal.aborted),
+        markCommitted() {
+          // The entry is stored, the reply is not yet. Only a stop from here on
+          // must still let the request say what was saved.
+          const keep = () => {
+            request.committed = true;
+          };
+          if (controller.signal.aborted) keep();
+          else
+            controller.signal.addEventListener('abort', keep, { once: true });
+        },
+        finish() {
+          request.saving = false;
+        },
+      };
+    },
     onSteeringReady: store => owner.steering.bind(id, store, current),
     conversationScope: owner.conversationScope(id),
     ...(photoInput ? { photoInput } : {}),
@@ -173,6 +195,7 @@ export function liveConversationObservers(
       find: () => owner.find(id),
       lease: () => owner.retention?.activeLease(id),
       current: () => current() && ownsReportSelection(),
+      sameOwner: ownsReportSelection,
       currentUserId: request.userMessageId,
       priorRetainedAnswerId: retainedHistory.at(-1)?.id,
     }),

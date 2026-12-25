@@ -5,8 +5,17 @@ import { performDirectPhotoSend } from './performDirectPhotoSend';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { conversationDirectPhotoPorts as native } from './conversationDirectPhotoPorts';
-import { useDirectPhotoDraftLifecycle } from './useDirectPhotoDraftLifecycle';
+import {
+  type DirectPhotoRelease,
+  useDirectPhotoDraftLifecycle,
+} from './useDirectPhotoDraftLifecycle';
+import {
+  createDirectPhotoSendAction,
+  type DirectPhotoSendAction,
+} from './directPhotoSendAction';
+import { appLeft } from './photoReplySave';
 import { useDirectPhotoPublisher } from './DirectPhotoPresentationScope';
+import { returnStoppedPhoto } from './unsentComposer';
 import type {
   ConversationSession,
   ConversationSessions,
@@ -20,6 +29,8 @@ export function useConversationDirectPhoto(
 ) {
   const publish = useDirectPhotoPublisher();
   const active = useRef<AbortController | null>(null);
+  const sending = useRef<DirectPhotoSendAction | null>(null);
+  const { continuous } = store;
   const owner = useRef(isEntryCurrent);
   owner.current = isEntryCurrent;
   const { id: sessionId } = session;
@@ -34,25 +45,33 @@ export function useConversationDirectPhoto(
     accepted.getInterruption,
   );
   const ownsDraftRoute = isEntryCurrent?.routeOwnsDraft ?? isEntryCurrent;
-  const clear = useCallback(
-    (sceneLeaving: boolean) => {
-      // Only a separately admitted lease can outlive the scene. An unleased
-      // request is cancelled and may expose an interruption, never a pending row.
-      if (accepted.getSnapshot()?.sessionId !== sessionId) {
-        const controller = active.current;
-        if (
-          controller &&
-          (sceneLeaving ||
-            AppState.currentState === 'inactive' ||
-            AppState.currentState === 'background')
-        )
-          accepted.interruptUnleased(controller);
-        controller?.abort();
-        active.current = null;
+  const release = useCallback(
+    (why: DirectPhotoRelease) => {
+      const controller = active.current;
+      const send =
+        sending.current?.controller === controller ? sending.current : null;
+      // Only a separately admitted lease can outlive the scene.
+      const leased = accepted.getSnapshot()?.sessionId === sessionId;
+      if (why === 'suspended') {
+        if (!controller || leased) return true;
+        // An inactive app still runs, and a transfer needs no protected data.
+        const ends =
+          AppState.currentState === 'background' ||
+          (store.directPhotoDrafts.locked() && !send?.handedOver());
+        if (send && (send.answered() || !ends)) return true;
       }
       publish?.(null);
+      if (!controller || leased) return false;
+      // An answer that arrived is saved and shown, whichever screen is open.
+      if (why === 'scene' && send?.answered()) return false;
+      active.current = null;
+      if (!send || why === 'retired') controller.abort();
+      // A new selection number replaces the composer: its message returns.
+      else if (why === 'scene' && continuous && !appLeft()) send.withdraw();
+      else send.stop();
+      return false;
     },
-    [accepted, publish, sessionId],
+    [accepted, continuous, publish, sessionId, store],
   );
   const {
     state,
@@ -64,16 +83,19 @@ export function useConversationDirectPhoto(
     owner: store.directPhotoDrafts,
     sessionId,
     routeVisible: ownsDraftRoute?.() ?? true,
-    release: clear,
+    release,
   });
-  const current = () => {
+  /** A running Send also owns its composer while the app is inactive or waits
+   * for the check after an unlock; leaving the route still ends it. */
+  const current = (running = false) => {
     const snapshot = store.getSnapshot();
     const live = snapshot.sessions.find(item => item.id === sessionId);
     return (
       !accepted.getSnapshot() &&
       visible.current &&
-      !paused.current &&
-      (!owner.current || owner.current()) &&
+      (running && (appLeft() || paused.current)
+        ? (owner.current?.routeOwnsDraft ?? owner.current)?.() !== false
+        : !paused.current && (!owner.current || owner.current())) &&
       snapshot.activeId === sessionId &&
       live?.id === sessionId &&
       !live.busy &&
@@ -87,40 +109,60 @@ export function useConversationDirectPhoto(
       store.photoDrafts.get(sessionId).status === 'empty'
     );
   };
-  const begin = () => {
-    if (active.current || !current()) return null;
+  const pick = async () => {
+    if (active.current || !current()) return;
     const controller = new AbortController();
     active.current = controller;
     const owns = () =>
       active.current === controller && !controller.signal.aborted && current();
-    return { controller, owns };
-  };
-  const pick = async () => {
-    const action = begin();
-    if (!action) return;
     accepted.clearInterruption(sessionId);
     const previous = state.images;
     setState({ picking: true });
     try {
       const images = await pickDirectPhotoGroup(ports.pick, previous);
-      if (action.owns()) setState({ images });
+      if (owns()) setState({ images });
     } catch {
-      if (action.owns())
+      if (owns())
         setState({
           images: previous,
           message: t('ragConversation.photo.imageInvalid'),
         });
     } finally {
-      if (active.current === action.controller) active.current = null;
+      if (active.current === controller) active.current = null;
     }
   };
   const send = async () => {
-    if (!state.images) return;
-    const action = begin();
-    if (!action) return;
+    if (!state.images || active.current) return;
+    if (owner.current && !owner.current()) return;
+    // A failed check of the model or the history is tried again by this Send.
+    if (
+      !paused.current &&
+      !current() &&
+      !(await store.confirmPhotoSend(sessionId))
+    )
+      return;
+    const images = store.directPhotoDrafts.read(sessionId);
+    if (!images) return;
+    if (active.current) return;
+    if (!current()) return store.refuseSend(sessionId);
+    const action = createDirectPhotoSendAction({
+      owns: controller => active.current === controller && current(true),
+      giveBack(returns, notice) {
+        if (!returnStoppedPhoto(store, sessionId, images, returns, notice))
+          return false;
+        // The composer owns the photos again; the ended Send must not clear them.
+        active.current = null;
+        accepted.clearInterruption(sessionId);
+        setState({ images });
+        return true;
+      },
+      showInterruption: () => accepted.showInterruption(sessionId),
+    });
+    active.current = action.controller;
+    sending.current = action;
     await performDirectPhotoSend({
       action,
-      images: state.images,
+      images,
       publish,
       sessionId,
       ports,

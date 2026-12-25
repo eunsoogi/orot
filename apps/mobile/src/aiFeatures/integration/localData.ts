@@ -92,6 +92,13 @@ async function openDefault(): Promise<AiFeatureLocalData> {
   const rag = createLocalE5RagService(database);
   const memoryStorage = new SqlCipherAgentMemoryStorage(database);
   let summaryStorage: SymptomSummaryStorage | undefined;
+  // One storage per open database: its first use sets its schema up, and a write
+  // while a voice call proves its result unchanged would drop that result.
+  let research: ReturnType<typeof createResearchArtifactStorage> | undefined;
+  const researchStorage = async () => {
+    const module = await import('../../storage/researchArtifactStorage');
+    return (research ??= module.createResearchArtifactStorage(database));
+  };
   const summaryDiscovery = async (
     scoped: AiFeatureLocalData,
     registry: LocalEvidenceReferenceRegistry,
@@ -153,22 +160,13 @@ async function openDefault(): Promise<AiFeatureLocalData> {
         createConversationArtifactStorage(database),
       )(input, signal);
     },
-    async openResearchArtifactStorage() {
-      const { createResearchArtifactStorage } =
-        await import('../../storage/researchArtifactStorage');
-      return createResearchArtifactStorage(database);
-    },
+    openResearchArtifactStorage: researchStorage,
     async researchArtifactDiscovery() {
-      const [
-        { createResearchArtifactStorage },
-        { createResearchArtifactDiscovery },
-      ] = await Promise.all([
-        import('../../storage/researchArtifactStorage'),
+      const [storage, { createResearchArtifactDiscovery }] = await Promise.all([
+        researchStorage(),
         import('./researchArtifactDiscovery'),
       ]);
-      return createResearchArtifactDiscovery(
-        createResearchArtifactStorage(database),
-      );
+      return createResearchArtifactDiscovery(storage);
     },
   };
   registerConversationReadOperation(data, summaryDiscovery);

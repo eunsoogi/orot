@@ -5,9 +5,10 @@ import {
   fingerprintText,
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
+import { VOICE_CALL_READING_SQL } from './voiceCallLineage';
 import {
   inConversationOrder,
-  voiceCallPromptTurns,
+  voiceCallPromptRow,
 } from './voiceCallPromptTurns';
 import {
   PROTECTED_PROMPT_CALLS_SQL as calls,
@@ -185,26 +186,19 @@ export async function readEligiblePromptTurns(
       SELECT o.id AS owner_id, a.id, a.created_at,
         json_extract(${document}, '$.question') AS question,
         json_extract(${document}, '$.answer') AS answer,
-        NULL AS caption_json
+        NULL AS caption_json, NULL AS recorded, NULL AS cut
       FROM owner o LEFT JOIN conversation_artifacts a
         ON a.session_id=o.id AND ${eligible}
-      UNION ALL SELECT o.id, m.id, m.created_at, NULL, NULL, c.caption_json FROM ${calls})`,
+      UNION ALL SELECT o.id, m.id, m.created_at, NULL, NULL, c.caption_json, ${VOICE_CALL_READING_SQL} FROM ${calls})`,
     [sessionId, version, closed],
   );
   if (!rows.length) return null;
   const turns: EligiblePromptTurn[] = [];
   for (const row of rows) {
     if (row.id === null || row.id === undefined) continue;
-    if (
-      typeof row.id === 'string' &&
-      typeof row.created_at === 'string' &&
-      typeof row.caption_json === 'string'
-    ) {
-      for (const part of voiceCallPromptTurns(
-        row.id,
-        row.created_at,
-        row.caption_json,
-      ))
+    const call = voiceCallPromptRow(row);
+    if (call) {
+      for (const part of call.turns)
         turns.push({ ...part, digest: eligiblePromptTurnDigest(part) });
       continue;
     }

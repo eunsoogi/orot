@@ -1,4 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
+// The fixture saves a Daily Report, which reads one empty synthetic calendar.
+import '../testSupport/mockEmptyCalendar';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
@@ -12,24 +14,6 @@ import {
   artifactId as visitListId,
   savedVisitQuestionFixture,
 } from '../testSupport/savedVisitQuestionFixture';
-
-// The fixture saves a Daily Report, which reads one empty synthetic calendar.
-jest.mock('../../calendar/calendarBridge', () => ({
-  createCalendarBridge: () => ({
-    addEventStoreListener: () => ({ remove() {} }),
-    listEventsInRange: async (fromInclusive: string, toExclusive: string) => ({
-      access: 'fullAccess',
-      events: [],
-      query: {
-        fromInclusive,
-        toExclusive,
-        resultLimit: null,
-        complete: true,
-        omittedEventCount: 0,
-      },
-    }),
-  }),
-}));
 
 let restore: () => void;
 beforeAll(() => {

@@ -57,6 +57,11 @@ export function mockDirectPhotoAppState() {
       for (const listener of [...native])
         listener({ kind: 'protectedData', available: false });
     },
+    regainProtection() {
+      protectedData = true;
+      for (const listener of [...native])
+        listener({ kind: 'protectedData', available: true });
+    },
     restore() {
       AppState.currentState = previousPhase;
       appStateSubscription.mockRestore();

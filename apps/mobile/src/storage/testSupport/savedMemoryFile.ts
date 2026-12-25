@@ -7,7 +7,7 @@ import {
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
-import { launch, saveMemory, type State } from './deletedMemoryText';
+import { contents, launch, saveMemory, type State } from './deletedMemoryText';
 import { withSavedReports } from './savedReportsOverOneRecord';
 
 /** Another memory, which the person keeps. */
@@ -17,12 +17,14 @@ export interface SavedMemoryFiles {
   file: (name: string) => string;
   open: <R>(
     name: string,
-    work: (database: SqlDatabase) => Promise<R>,
+    work: (database: SqlDatabase, connection: SqlDatabase) => Promise<R>,
   ) => Promise<R>;
 }
 
 /** The database file `seed` holds the memory and one that the person keeps.
- * A test copies it for each of its runs. */
+ * A test copies it for each of its runs. `open` passes the database as the app
+ * uses it, and the connection below it, on which a look of the test stays
+ * unnoticed by the app. */
 export async function withSavedMemory<T>(
   state: State,
   work: (files: SavedMemoryFiles) => Promise<T>,
@@ -47,7 +49,10 @@ export async function withSavedMemory<T>(
         try {
           // Only the order of the writes matters here, not a power loss.
           await connection.database.execute('PRAGMA synchronous = OFF');
-          return await run(guardedNativeDatabase(connection.database));
+          return await run(
+            guardedNativeDatabase(connection.database),
+            connection.database,
+          );
         } finally {
           connection.close();
         }
@@ -56,4 +61,17 @@ export async function withSavedMemory<T>(
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+/** The committed rows of a connection, and `copy` of its file at that moment.
+ * Opening a copy only to look at it takes longer than the look, because SQLite
+ * reads the whole schema again. No other statement runs in between, so the rows
+ * are those of the copied file. */
+export async function committedRows(connection: SqlDatabase, copy = () => {}) {
+  let rows: Record<string, unknown[]> = {};
+  await connection.transaction(async tx => {
+    copy();
+    rows = await contents(tx);
+  });
+  return rows;
 }

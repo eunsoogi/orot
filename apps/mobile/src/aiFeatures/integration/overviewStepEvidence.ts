@@ -1,6 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import {
+  answerFigureReaders,
+  type OpenAnswerRecords,
+} from './openAnswerSource';
 import { fingerprint, stableJson } from './evidenceUtils';
 import type { prepareOverviewStepFact } from './overviewStepFact';
 import {
@@ -68,6 +72,7 @@ export function validOverviewStepSource(source: SavedRecordSummarySource) {
 export function registerOverviewStepEvidence(
   registry: LocalEvidenceReferenceRegistry,
   prepared: Prepared,
+  open?: OpenAnswerRecords,
   original?: EvidenceReference,
 ) {
   const { retained } = prepared;
@@ -85,18 +90,7 @@ export function registerOverviewStepEvidence(
       reviewState: 'unknown',
     },
     content: prepared.content,
-    validate: prepared.revalidate,
-    async readSource(signal) {
-      return (await prepared.revalidate(signal))
-        ? {
-            status: 'available',
-            document: {
-              sourceKind: 'personal_record',
-              records: prepared.observations,
-            },
-          }
-        : { status: 'changed' };
-    },
+    ...answerFigureReaders(prepared.observations, prepared.revalidate, open),
   });
 }
 
@@ -118,7 +112,12 @@ export async function restoreOverviewStepEvidence(
         stableJson(source.records)
     )
       return;
-    return registerOverviewStepEvidence(registry, prepared, source.reference);
+    return registerOverviewStepEvidence(
+      registry,
+      prepared,
+      undefined,
+      source.reference,
+    );
   } catch {
     // Missing owner or stale source stays unavailable.
   }

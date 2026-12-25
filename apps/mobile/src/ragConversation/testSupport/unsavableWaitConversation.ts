@@ -127,8 +127,14 @@ export async function leaveAtDecision(input: {
     captureTemplateSelection: ({ requestId }) => ({
       current: () => true,
       sameChoice: () => true,
-      recheckOwner: signal =>
-        storage.validateWarmLease(model.model, lease, signal, requestId),
+      recheckOwner: (signal, afterWrite) =>
+        storage.validateWarmLease(
+          model.model,
+          lease,
+          signal,
+          requestId,
+          afterWrite,
+        ),
     }),
     retention: createConversationSessionRetention({
       openStorage: async () => storage,

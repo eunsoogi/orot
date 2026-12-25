@@ -5,7 +5,7 @@ import {
   newestStoredAnswer,
   type LiveConversation,
 } from './liveGeneratedTargets';
-import { parseObservedVoiceCaptions } from './observedVoiceCaptions';
+import { readLiveCallCaptions } from './liveCallCaptions';
 import { createVoiceEventSubscriber } from './voiceNativeEvents';
 import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 
@@ -79,12 +79,7 @@ export function observeLiveCallSaves(
       return outcome => report(challengeId, outcome);
     },
     async answerAtRequest() {
-      const captions = parseObservedVoiceCaptions(
-        await Promise.resolve(module.readLiveCallCaptions?.(callId)).catch(
-          () => undefined,
-        ),
-        callId,
-      );
+      const captions = await readLiveCallCaptions(callId);
       const target = select(captions, spoke);
       const stored = newestStoredAnswer(conversation);
       // An answer the conversation stored after the last speech is newer.

@@ -17,12 +17,19 @@ import { offerConversationTools } from '../conversationTools/conversationToolOff
 import { voiceCallToolRequest } from './liveConversationToolPolicy';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
+import { artifactViewCoverage } from '../conversationTools/artifactViewBuilder';
+import { LOCAL_SEARCH_FAILURE_GAP } from '../aiFeatures/integration/observeLocalSearchFailures';
+
+const isAbort = (error: unknown) =>
+  error instanceof Error && error.name === 'AbortError';
 
 /** Bind the stock text Conversation read catalog to an already-owned Live graph.
  * 'local_read_only' is a runtime class, not proof of admission: a catalog tool
  * can still update its local index or need separate selected-source authority.
  * The host must positively permit each exact tool for the current verified
- * registration. Neither this adapter nor its result observer grants transfer. */
+ * registration. Neither this adapter nor its result observer grants transfer.
+ * A local read that fails here answers `unavailable`, so that the voice model
+ * does not take silence for a missing record. Text Conversation keeps the error. */
 export function bindOwnedLiveConversationInvocation(input: {
   readonly data: AiFeatureLocalData;
   readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
@@ -116,10 +123,21 @@ export function bindOwnedLiveConversationInvocation(input: {
         // Isolate the stock search (including evidence construction) from
         // the earlier owner/protection proof. Report only a current read.
         const stockRead = input.startStockRead?.();
-        const result = await tool.search(...args);
+        let failed = false;
+        const result = await tool.search(...args).catch((error: unknown) => {
+          // A cancelled, locked or public read still sends nothing.
+          if (external.has(tool) || !mayRead() || isAbort(error)) throw error;
+          failed = true;
+          return artifactViewCoverage(
+            [],
+            sourceKind,
+            request.resultLimit,
+            LOCAL_SEARCH_FAILURE_GAP,
+          );
+        });
         if (!mayRead()) return { status: 'consent_required' as const };
         if (!('status' in result)) {
-          stockRead?.();
+          if (!failed) stockRead?.();
           input.didRead?.(id, result);
         }
         return mayRead() ? result : { status: 'consent_required' as const };

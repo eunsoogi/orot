@@ -132,7 +132,7 @@ export function createConversationPagedRestoreState(
             ? {
                 restoring: false,
                 restoreFailed: false,
-                error: '',
+                ...(session.errorSurface ? {} : { error: '' }),
                 steeringInstructions: [],
                 steeringAvailable: false,
                 dailyReport: undefined,
