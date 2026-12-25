@@ -15,6 +15,7 @@ import { calendarModelStore } from '../../../calendarModelSettings/calendarModel
 import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
 import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
 import { providerSelectionStore } from '../keychainSelectionStore';
+import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 async function seedConsent(saved: boolean, joint = false) {
   const { selected, http, descriptor } = photoSelection(
@@ -89,6 +90,7 @@ test.each([
         expect(view.queryAllByRole('switch')).toHaveLength(0);
         expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
         expect(view.queryByTestId('settings-selected-file-consent')).toBeNull();
+        await openDisclosureRows();
         const scope = view.getByTestId('inference-disclosure-scope');
         expect(scope).toHaveTextContent(
           /선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문/,
@@ -217,6 +219,7 @@ test('a model without document input asks for the extracted text and never the o
       );
       await fireEvent.press(view.getByTestId('provider-selection-confirm'));
       const scope = await view.findByTestId('inference-disclosure-scope');
+      await openDisclosureRows();
       expect(scope).toHaveTextContent(/이 기기가 뽑은 본문과 입력한 질문/);
       expect(scope).toHaveTextContent(/파일 원본은 보내지 않아요/);
       await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
