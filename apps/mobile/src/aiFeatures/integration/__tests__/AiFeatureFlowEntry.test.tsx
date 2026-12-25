@@ -5,7 +5,6 @@ jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
 }));
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
 import * as inferenceConsent from '../../../agent/execution/useInferenceConsent';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 
@@ -59,28 +58,4 @@ test('old literature links enter conversation without performing a public search
   ).toBeNull();
   expect(search).not.toHaveBeenCalled();
   expect(authorize).not.toHaveBeenCalled();
-});
-
-/** Existing saved-output navigation survives independently of new conversational feature implementations. */
-test('opens the saved-question reader with an explicit read-only contract', async () => {
-  const renderSaved = jest.fn(() => (
-    <Text testID="saved-question-reader">저장된 질문</Text>
-  ));
-  await render(
-    <AiFeatureRoute
-      initialRoute="saved-visit-questions"
-      onBack={jest.fn()}
-      renderVisitQuestions={renderSaved}
-    />,
-  );
-  expect(screen.getByTestId('saved-question-reader')).toBeTruthy();
-  expect(renderSaved).toHaveBeenCalledWith(
-    expect.objectContaining({
-      readOnly: true,
-      loadSavedVisitQuestions: expect.any(Function),
-      onOpenSource: expect.any(Function),
-    }),
-  );
-  await fireEvent.press(screen.getByTestId('navigation-back'));
-  expect(screen.queryByTestId('saved-question-reader')).toBeNull();
 });

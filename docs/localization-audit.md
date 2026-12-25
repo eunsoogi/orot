@@ -109,7 +109,6 @@
 
 ### Native source or system string (manual localization review)
 
-- `apps/mobile/ios/Navigation/ConversationHistoryView.swift`: 1
 - `apps/mobile/ios/Navigation/GlassIconButton.swift`: 1
 - `apps/mobile/ios/Navigation/NavigationGlassButton.swift`: 1
 - `apps/mobile/ios/OrotMobile/Info.plist`: 7
@@ -196,7 +195,6 @@
 - `apps/mobile/src/aiFeatures/integration/savedVisitQuestionNotice.ts`: 10
 - `apps/mobile/src/aiFeatures/integration/useNextVisitQuestionsRoute.ts`: 1
 - `apps/mobile/src/calendar/CalendarAccessibleDates.tsx`: 1
-- `apps/mobile/src/diseaseHypotheses/ConversationSummaryHistory.tsx`: 7
 - `apps/mobile/src/diseaseHypotheses/DiseaseEvidenceLinks.tsx`: 6
 - `apps/mobile/src/diseaseHypotheses/DiseaseHypothesesScreen.tsx`: 2
 - `apps/mobile/src/diseaseHypotheses/DiseaseHypothesesScreenOutput.tsx`: 2

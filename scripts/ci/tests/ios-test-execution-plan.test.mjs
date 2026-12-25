@@ -40,7 +40,7 @@ test('core UI navigation and recording evidence have separate jobs without split
 
 test('independent feature suites have distinct jobs and preserve all registered observations', () => {
   const plan = iosTestExecutionPlan();
-  assert.equal(plan.length, 29);
+  assert.equal(plan.length, 28);
   assert.equal(new Set(plan.map((job) => job.name)).size, plan.length);
   assert.equal(plan.filter((job) => job.configuration === 'Debug').length, 5);
   const actual = plan.flatMap((job) =>
@@ -51,8 +51,8 @@ test('independent feature suites have distinct jobs and preserve all registered 
   );
   // Debug shares eight import journeys with Release, while the full graph schedules each case once.
   const uniqueOriginal = [...new Set(original)];
-  assert.equal(original.length, 348);
-  assert.equal(uniqueOriginal.length, 340);
+  assert.equal(original.length, 342);
+  assert.equal(uniqueOriginal.length, 334);
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());
@@ -93,7 +93,7 @@ test('independent feature suites have distinct jobs and preserve all registered 
   assert.equal(actual.filter((identifier) => identifier === toolEvents).length, 1);
 });
 
-test('Questions partitions complete stateful cases into five independently scheduled jobs', () => {
+test('Questions partitions complete stateful cases into four independently scheduled jobs', () => {
   const jobs = iosTestExecutionPlan().filter((job) => job.cohort.startsWith('questions-'));
   assert.deepEqual(
     jobs.map((job) => job.cohort),
@@ -101,7 +101,6 @@ test('Questions partitions complete stateful cases into five independently sched
       'questions-review',
       'questions-conversation',
       'questions-accessibility',
-      'questions-summary',
       'questions-literature',
     ],
   );
@@ -112,7 +111,7 @@ test('Questions partitions complete stateful cases into five independently sched
     identifiers.slice().sort(),
     iosTestCohortTasks('questions')[0].identifiers.slice().sort(),
   );
-  assert.equal(new Set(identifiers).size, 27);
+  assert.equal(new Set(identifiers).size, 22);
   assert.ok(
     identifiers.includes(
       'OrotUITests/VisitQuestionConsentUITests/testReviewedQuestionsPersistAcrossRestartAndStayScopedToTheirVisit',
