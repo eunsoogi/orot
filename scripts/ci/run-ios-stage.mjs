@@ -11,6 +11,7 @@ import {
   stageLimitSeconds,
   stageStopGraceMs,
 } from './ios-job-stages.mjs';
+import { settleBeforePreparation } from './ios-settle.mjs';
 import { endStall, lastOutcome } from './ios-stall-end.mjs';
 import { readProcessSnapshotAsync } from './ios-test-owned-process-supervisor.mjs';
 
@@ -181,6 +182,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [stage, separator, ...command] = process.argv.slice(2);
   if (separator !== '--' || !command.length)
     throw new Error('Usage: run-ios-stage.mjs <stage> -- <command> [args...]');
+  // Comparison of #4671, not for main. The wait ends before the clock of the stage starts.
+  if (stage === 'app-preparation' && process.env.OROT_SETTLE_COMPARISON === 'on')
+    await settleBeforePreparation(dirname(process.env.OROT_JOB_STAGES));
   process.exitCode = await runStage(stage, command);
   if (process.env.OROT_JOB_STAGES && lastOutcome(process.env.OROT_JOB_STAGES) === 'stalled')
     await endStall(dirname(process.env.OROT_JOB_STAGES));

@@ -1,0 +1,42 @@
+name: Upload two more checkpoints for the comparison of #4671
+description: >-
+  Not for main. Both ways upload the same two records, so their cost is the same. Run this as a background step.
+inputs:
+  directory:
+    description: Evidence directory of this job.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Record the end of the Simulator boot
+      id: boot-end
+      continue-on-error: true
+      shell: bash
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: exec node scripts/ci/ios-compare-checkpoint.mjs "$EVIDENCE_DIRECTORY" boot-end simulator-boot finished 0
+    - name: Upload the record of the Simulator boot
+      if: steps.boot-end.outputs.written == 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: ios-progress-${{ github.job }}-boot-end-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ inputs.directory }}/progress/boot-end
+        if-no-files-found: warn
+        retention-days: 7
+    - name: Record the first minute of app preparation
+      id: preparation-minute-1
+      continue-on-error: true
+      shell: bash
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: exec node scripts/ci/ios-compare-checkpoint.mjs "$EVIDENCE_DIRECTORY" preparation-minute-1 app-preparation started 60
+    - name: Upload the record of the first minute
+      if: steps.preparation-minute-1.outputs.written == 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: ios-progress-${{ github.job }}-preparation-minute-1-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ inputs.directory }}/progress/preparation-minute-1
+        if-no-files-found: warn
+        retention-days: 7

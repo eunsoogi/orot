@@ -162,6 +162,11 @@ jobs:
         background: true
         continue-on-error: true
         with: { directory: artifacts/ios-focus }
+      # Comparison of #4671, not for main.
+      - uses: ./.github/actions/ios-compare-evidence
+        background: true
+        continue-on-error: true
+        with: { directory: artifacts/ios-focus }
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with: { node-version-file: .nvmrc }
       - run: node scripts/ci/ios-job-stages.mjs mark setup
@@ -194,6 +199,7 @@ jobs:
         env:
           PROFILE: ${{ needs.products.outputs.profile }}
           TEST_RUN: ${{ steps.verify.outputs.test_run }}
+          OROT_SETTLE_COMPARISON: 'on'
         run: exec node scripts/ci/run-ios-stage.mjs app-preparation -- scripts/ci/run-command.sh ios-focus-ui-preparation artifacts/ios-focus/ui-preparation.log -- node scripts/ci/prepare-ios-test-ui.mjs "$PROFILE" "$TEST_RUN" artifacts/ios-focus/simulator-owner.json artifacts/ios-focus
       - name: Install Korean Speech assets without recognizing a fixture
         if: needs.products.outputs.profile == 'speech'
