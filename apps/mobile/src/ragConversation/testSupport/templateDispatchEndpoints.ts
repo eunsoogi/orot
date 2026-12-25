@@ -6,6 +6,7 @@ import { appointment } from '../../agent/visitQuestions/testSupport/persistenceF
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import { createConversationDailyReport } from '../../aiFeatures/integration/conversationDailyReport';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
+import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 /** Preserve the caller's real request check in finish while stubbing the
  * three action endpoints. Create fresh approval, account and routing spies per case. */
@@ -25,12 +26,7 @@ export function templateDispatchEndpoints(
     citations: [],
     visitQuestions: {
       appointment,
-      review: {
-        ownerKey: 'synthetic',
-        items: [],
-        caveats: [],
-        expectedSavedQuestions: [],
-      },
+      review: createInlineVisitReview('synthetic', [], [], []),
       validateSource: async () => true,
     },
   }));

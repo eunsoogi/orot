@@ -15,6 +15,12 @@ import { createAppleSelectionOption } from '../src/providers/selection/options';
 jest.mock('../src/agent/execution/settingsConsentOwner', () => ({
   resolveSettingsConsentOwner: jest.fn(),
 }));
+jest.mock('../src/aiFeatures/integration/AiFeatureFlowScreen', () => ({
+  AiFeatureFlowScreen: jest.requireActual<
+    typeof import('../src/aiFeatures/integration/testSupport/RetainedVisitFlowScreen')
+  >('../src/aiFeatures/integration/testSupport/RetainedVisitFlowScreen')
+    .RetainedVisitFlowScreen,
+}));
 jest.mock('../src/storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
 }));

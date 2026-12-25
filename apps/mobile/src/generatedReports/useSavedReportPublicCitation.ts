@@ -52,6 +52,7 @@ export function useSavedReportPublicCitation() {
         selection.target,
         selection.ordinal,
         signal,
+        citation.kind,
       );
       if (!(await confirm())) return;
       const url =

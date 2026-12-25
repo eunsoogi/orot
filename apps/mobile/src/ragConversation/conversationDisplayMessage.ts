@@ -39,6 +39,8 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Original accepted reply instant; omitted for legacy messages without one. */
   readonly answerCreatedAt?: string;
   readonly restoredHistory?: true;
+  /** Part of a saved question that was continued, drawn at its saved row. */
+  readonly continuedInPlace?: true;
   readonly voiceTimelineOrder?: {
     readonly createdAt: string;
     readonly id: string;

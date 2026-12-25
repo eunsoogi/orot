@@ -140,7 +140,7 @@ export async function renderOverviewGenerator(
                 input.navigationRouteKey,
                 visits[0].id,
               );
-            return renderVisitQuestionsRoute({ ...input, readOnly: false });
+            return renderVisitQuestionsRoute(input);
           }}
         />
       </AppointmentReminderProvider>

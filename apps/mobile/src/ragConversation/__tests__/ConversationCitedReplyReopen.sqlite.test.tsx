@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';

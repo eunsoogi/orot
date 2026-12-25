@@ -68,7 +68,6 @@ export const reviewedScreenObservers = {
   'src/recording/useRecordingTitleEligibility.ts': 'lock phase',
   'src/routes/overview/OverviewOwnedAnalysisRoute.tsx': 'phase',
   'src/routes/overview/useOverviewProtectedParentActivity.ts': 'execution phase',
-  'src/routes/overview/useOverviewWorkoutPeriodHeartRate.ts': 'execution',
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
@@ -154,7 +153,6 @@ export const reviewedScreenObservers = {
   'src/memory/SavedMemoryBrowser.tsx': 'phase',
   'src/routes/OverviewPreparedVisits.tsx': 'phase',
   // Suspend in-flight navigation, template, preparation, bookmark and conversation work.
-  'src/ragConversation/ConversationHistoryRoute.tsx': 'phase',
   'src/ragConversation/conversationExecutionLease.ts': 'execution',
   'src/ragConversation/conversationPreparationExecution.ts': 'execution',
   'src/ragConversation/conversationTemplateOwner.ts': 'execution',
@@ -177,6 +175,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
   'src/ragConversation/useConversationReadingPosition.ts': 'phase',
   'src/ragConversation/useReplyScroll.ts': 'phase',
+  // Check a saved question again after a return, only while it has no button. Hides nothing.
+  'src/ragConversation/EarlierInterruptedRequest.tsx': 'phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
   // Authorize memory operations, protect settings, recover only pending reads or writes.

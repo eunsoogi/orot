@@ -3,7 +3,6 @@ import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureMo
 import { assertFeatureModelSelectLayout } from '../src/routes/testSupport/assertFeatureModelSelectLayout';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
-import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import {
   fireEvent,

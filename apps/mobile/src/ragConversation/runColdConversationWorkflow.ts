@@ -4,12 +4,14 @@ import {
   conversationResumeEvidence,
   conversationResumeJournal,
   conversationResumeClaimValidation,
+  resumeCheckResult,
 } from './conversationWorkflowResumeStages';
 import { continueClaimedConversationWorkflow } from './continueClaimedConversationWorkflow';
 import { coldConversationActionCapture } from '../storage/coldConversationActionCapture';
 import { interruptColdConversationAttempt } from '../storage/interruptColdConversationAttempt';
 import {
   isMultiAgentCheckpointResumable,
+  isMultiAgentWorkflowRunnable,
   type EvidenceBatch,
   type MultiAgentCheckpointState,
   type MultiAgentInvocation,
@@ -25,6 +27,8 @@ import { journalVerifiedConversationDecisions } from './journalVerifiedConversat
 /** A fresh app factory supplies live adapters, never a stored provider, grant, or original send callback.
  * This runner activates the existing request once and invokes only its original graph thread. */
 export async function runColdConversationWorkflow<T>(input: {
+  /** Ends with `ready` where a tap would claim the saved point. */
+  checkOnly?: true;
   database: SqlDatabase;
   descriptor: ConversationColdResumeDescriptor;
   options: MultiAgentWorkflowOptions<T>;
@@ -80,6 +84,10 @@ export async function runColdConversationWorkflow<T>(input: {
     state,
     validateSelection: () => input.validateSelection(signal),
   });
+  // A claim uses the point up. Ask first what the run itself would refuse.
+  if (!isMultiAgentWorkflowRunnable({ ...options, ...durable }))
+    throw new Error('Cold workflow cannot run under the current runtime.');
+  if (input.checkOnly) return resumeCheckResult(validate);
   const claim = await store.claim(d, signal, validate);
   try {
     await input.validateSelection(signal);
