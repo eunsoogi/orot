@@ -19,6 +19,11 @@ import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { HEALTH_OVERVIEW_KINDS } from './healthOverviewScope';
 import { doseMedicationLink } from './doseMedicationLink';
 import { readMedicalDocumentCoverage } from './medicalDocumentCoverage';
+import {
+  dependencyIds,
+  readUnloadedSources,
+  type UnloadedSources,
+} from './unloadedSources';
 
 export interface LocalEvidenceCandidates {
   /** Catalog describes the whole stored corpus; candidate payloads below are not an enumeration. */
@@ -27,23 +32,11 @@ export interface LocalEvidenceCandidates {
   };
   readonly candidates: readonly LocalHealthEvidenceRecord[];
   readonly dependencies: readonly LocalHealthEvidenceRecord[];
+  /** Absent for readers that do not ask. */
+  readonly unloadedSources?: UnloadedSources;
   readonly hasMoreCandidates: boolean;
   /** Reasons imported documents were limited in this read; absent for other readers. */
   readonly documentNotes?: readonly string[];
-}
-
-function dependencyIds(
-  records: readonly LocalHealthEvidenceRecord[],
-): string[] {
-  const ids = new Set<string>();
-  for (const { kind, record } of records) {
-    for (const id of record.provenance.sourceRecordIds) ids.add(id);
-    if (kind === 'evidence_span' && 'sourceRecordId' in record)
-      ids.add(record.sourceRecordId);
-    if (kind === 'transcript_segment' && 'recordingSourceId' in record)
-      ids.add(record.recordingSourceId);
-  }
-  return [...ids];
 }
 
 /** Reads forward provenance and typed medication links, never all rows linked back to a source. */
@@ -51,6 +44,8 @@ export async function readDependencies(
   executor: SqlExecutor,
   candidates: readonly LocalHealthEvidenceRecord[],
   signal?: AbortSignal,
+  /** Collects the sources that are stored but may not be used. */
+  withheld?: Set<string>,
 ): Promise<LocalHealthEvidenceRecord[]> {
   const ids = dependencyIds(candidates);
   const medications = candidates.flatMap(entry => {
@@ -81,6 +76,7 @@ export async function readDependencies(
         const entry = decodeHealthEvidenceRecord(kind, row);
         if (await visitPeriodEvidenceAvailable(executor, entry))
           dependencies.push(entry);
+        else withheld?.add(entry.record.id);
       }
     }
   };
@@ -155,6 +151,7 @@ export async function readEvidenceCandidates(
   let hasMoreCandidates = false;
   let dependencies: LocalHealthEvidenceRecord[] = [];
   let documentNotes: readonly string[] = [];
+  let unloadedSources: UnloadedSources | undefined;
   await database.transaction(async transaction => {
     checkHealthEvidenceAbort(signal);
     const counts = await transaction.execute(candidateCatalogCountSql);
@@ -203,7 +200,20 @@ export async function readEvidenceCandidates(
       hasMoreCandidates ||= page.nextCursor !== null;
       if (page.incomplete) truncatedKinds.push(kind);
     }
-    dependencies = await readDependencies(transaction, candidates, signal);
+    const withheld = new Set<string>();
+    dependencies = await readDependencies(
+      transaction,
+      candidates,
+      signal,
+      withheld,
+    );
+    unloadedSources = await readUnloadedSources(
+      database,
+      transaction,
+      candidates,
+      dependencies,
+      withheld,
+    );
     const documentCount = counts.rows[0]?.medical_document_count;
     documentNotes = (
       await readMedicalDocumentCoverage(transaction, {
@@ -226,6 +236,7 @@ export async function readEvidenceCandidates(
     },
     candidates,
     dependencies,
+    unloadedSources,
     hasMoreCandidates,
     documentNotes,
   };
