@@ -100,7 +100,7 @@ test.each(['first', 'correction', 'reject'] as const)(
           expect(request.tools ?? []).toEqual([]);
           const wire = textOf(request);
           expect(wire).toContain('심박수');
-          expect(wire).toContain('75 count/min');
+          expect(wire).toContain('75 회/분');
           expect(wire).toContain('체중');
           expect(wire).toContain('72.4567 kg');
           // The validator reads dates on the local calendar, so the model gets
@@ -116,7 +116,7 @@ test.each(['first', 'correction', 'reject'] as const)(
             request.messages.some(message => message.role === 'assistant'),
           ).toBe(false);
           expect(wire).not.toMatch(
-            /minimumSample|maximumSample|"severity":|recordedDays|searchedSourceIds|2026-11-01T09:00|999회|heart_rate|body_mass/u,
+            /minimumSample|maximumSample|"severity":|"정도":|recordedDays|searchedSourceIds|2026-11-01T09:00|999회|heart_rate|body_mass/u,
           );
         }
         expect(await fixture.records.list('visit_question')).toEqual([]);

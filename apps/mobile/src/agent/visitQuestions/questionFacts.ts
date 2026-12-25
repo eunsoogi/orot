@@ -2,7 +2,11 @@ import type { VisitQuestionEvidenceItem } from './taskContract';
 import { periodQuestionQuantityFacts } from './periodQuestionFacts';
 import { rejectedQuantityTransformation } from './questionFactPrecision';
 
+import { readableMoment } from '../../aiFeatures/integration/readableHealthMaterial';
+import { lengthsOfTime } from './questionLengthsOfTime';
+import { typedVisitSources, visitSourceText } from './visitSourceText';
 import { dateFacts, KOREAN_PARTIAL_DATE } from './questionFactDates';
+import { namedInHealthPeriod } from './questionPeriodDates';
 import {
   boundDatedQuestionFacts,
   type DatedEvidenceOwner,
@@ -79,7 +83,11 @@ export function numericFacts(text: string): Set<string> {
       /(?<!\d)(?:19|20)\d{2}[-/.](?:0?[1-9]|1[0-2])[-/.](?:0?[1-9]|[12]\d|3[01])[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})/giu,
       ' ',
     )
-    .replace(/(?<![\d.,])\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?![\d.,])/gu, ' ')
+    // A comma or a full stop after the clock belongs to the sentence.
+    .replace(
+      /(?<![\d.,])\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?!\d|[.,]\d)/gu,
+      ' ',
+    )
     .replace(
       /(?<!\d)((?:19|20)\d{2})[-/.](0?[1-9]|1[0-2])(?:[-/.](0?[1-9]|[12]\d|3[01]))?(?!\d)/gu,
       ' ',
@@ -92,8 +100,9 @@ export function numericFacts(text: string): Set<string> {
     // A list/sentence delimiter cannot erase the preceding unit. Keep decimal
     // and grouping marks between digits; never turn a formatted number into two facts.
     .replace(/(?<!\d)[,.]|[,.](?!\d)/gu, ' ');
+  const lengths = lengthsOfTime(withoutDates);
   const facts = new Set(
-    [...withoutDates.matchAll(NUMERIC_FACT_PATTERN)].map(
+    [...lengths.rest.matchAll(NUMERIC_FACT_PATTERN)].map(
       ([, expression, unit]) => {
         const normalizedExpression = expression!
           .replaceAll('−', '-')
@@ -104,6 +113,7 @@ export function numericFacts(text: string): Set<string> {
       },
     ),
   );
+  lengths.facts.forEach(fact => facts.add(fact));
   structuredQuantityFacts(text).forEach(fact => facts.add(fact));
   return facts;
 }
@@ -134,14 +144,22 @@ export function unsupportedDateOrValueKind(
   | 'quantity_precision'
   | 'quantity_value'
   | undefined {
-  const sourceTexts = [
-    appointmentDate ?? '',
-    ...citedEvidence.flatMap(item => [item.content, item.effectiveTime ?? '']),
-  ];
-  const sourceText = sourceTexts.join(' ');
+  const sources = citedEvidence.map(visitSourceText);
+  // A question names the local day that its writer read, never a UTC day.
+  const sourceText = [
+    readableMoment(appointmentDate ?? ''),
+    ...sources.flatMap(source => [source.days, source.time]),
+  ].join(' ');
   // Parse each source separately so adjacent appointment/time text cannot hide a JSON quantity object.
   const supportedNumbers = new Set(
-    sourceTexts.flatMap(value => [...numericFacts(value)]),
+    [
+      appointmentDate ?? '',
+      ...sources.flatMap(source => [
+        source.typed,
+        source.readable,
+        source.time,
+      ]),
+    ].flatMap(value => [...numericFacts(value)]),
   );
   const unsupported = [...numericFacts(text)].find(
     value => !supportedNumbers.has(value),
@@ -178,11 +196,12 @@ export function unsupportedDateOrValueKind(
     text,
     citedEvidence,
     numericFacts,
-    appointmentDate,
+    readableMoment(appointmentDate ?? ''),
     owner,
   );
   if (!boundDates) return 'date';
   const supportedDates = [...dateFacts(sourceText), ...boundDates];
+  const namedInPeriod = namedInHealthPeriod(typedVisitSources(citedEvidence));
   return dateFacts(text).some(
     date =>
       !supportedDates.some(
@@ -190,7 +209,7 @@ export function unsupportedDateOrValueKind(
           (date.year === undefined || date.year === supported.year) &&
           date.month === supported.month &&
           (date.day === undefined || date.day === supported.day),
-      ),
+      ) && !namedInPeriod(date),
   )
     ? 'date'
     : undefined;

@@ -19,7 +19,7 @@ extension RealtimeVoiceLifecycleTests {
                       "recipient": "OpenAI Responses (Live)", "backendModel": base.backendModel, "credentialEpoch": epoch,
                       "generation": response, "grantID": grant, "voiceGeneration": voice]
         let policyPrefix = "com.orot.mobile.live-conversation-tools-policy."
-        let knownPolicyServices = ["v5", "v4", "v3"].map { policyPrefix + $0 + "." + response }
+        let knownPolicyServices = ["v6", "v5", "v4", "v3"].map { policyPrefix + $0 + "." + response }
         let reviewedPolicyService = policyPrefix + version + "." + response
         let raw = try JSONSerialization.data(withJSONObject: marker)
         XCTAssertEqual(LiveConversationToolsSettingsWitness.decodePolicy(raw, accessibility: kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String), marker)

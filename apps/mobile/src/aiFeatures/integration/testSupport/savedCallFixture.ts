@@ -22,7 +22,13 @@ export function saveCall(
   callId: string,
   minute: number,
   lines?: readonly Line[],
-  options: { sessionId?: string; truncated?: true; authorized?: boolean } = {},
+  options: {
+    sessionId?: string;
+    truncated?: true;
+    authorized?: boolean;
+    /** What the call was given; `null` for a call of an earlier build. */
+    deliveries?: readonly string[] | null;
+  } = {},
 ) {
   return target.storage.writeTaskCard({
     sessionId: options.sessionId ?? target.session.id,
@@ -35,6 +41,9 @@ export function saveCall(
       ? {
           observedVoiceCaptions: captionsOf(callId, lines, options.truncated),
           captionWriteCurrent: () => options.authorized ?? true,
+          ...(options.deliveries === null
+            ? {}
+            : { voiceDeliveries: options.deliveries ?? [] }),
         }
       : {}),
   });

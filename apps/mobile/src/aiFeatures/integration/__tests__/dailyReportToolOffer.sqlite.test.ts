@@ -26,6 +26,7 @@ import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { materialConceptWord } from '../materialWords';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -160,7 +161,7 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
         const observation = facts.find(
           fact =>
             fact.evidenceIds?.length &&
-            fact.text.includes(reportObservation.concept),
+            fact.text.includes(materialConceptWord(reportObservation.concept)),
         );
         if (!observation) throw new Error('Missing checked observation');
         return {

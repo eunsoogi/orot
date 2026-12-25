@@ -9,6 +9,9 @@ import {
 export type ArchivedConversationAnswerTarget = Readonly<{
   id: string;
   current: () => boolean;
+  /** The displayed answer and its owner are still the same, even after the
+   * request stopped or while the app is away. Without it, `current` decides. */
+  sameTarget?: () => boolean;
   matches: (protectedAnswer: string) => boolean;
 }>;
 
@@ -48,6 +51,8 @@ export function archivedConversationAnswerTarget(input: {
   find: () => ConversationSession | undefined;
   lease: () => { id: string; version: number } | null | undefined;
   current: () => boolean;
+  /** Like `current`, but a stop of the request does not end it. */
+  sameOwner?: () => boolean;
   currentUserId?: number;
   priorRetainedAnswerId?: string;
 }): ArchivedConversationAnswerTarget | null | undefined {
@@ -91,28 +96,25 @@ export function archivedConversationAnswerTarget(input: {
     return null;
   const { id, version } = lease;
   const answer = row.answer;
+  const shownFor = (owner: () => boolean) => () => {
+    const active = input.lease();
+    const latest = input.find();
+    if (!owner() || !latest || active?.id !== id || active.version !== version)
+      return false;
+    const shown = visibleSavedHistoryDisplay(latest);
+    if (!shown?.includes(displayed)) return false;
+    const beforeRequest = currentConversationMessages(latest).filter(
+      message => message.id !== input.currentUserId,
+    );
+    return (
+      savedHistoryTranscript(shown, beforeRequest).at(-1)?.id ===
+      displayed.answerId
+    );
+  };
   return {
     id: row.id,
     matches: protectedAnswer => protectedAnswer === answer,
-    current() {
-      const active = input.lease();
-      const latest = input.find();
-      if (
-        !input.current() ||
-        !latest ||
-        active?.id !== id ||
-        active.version !== version
-      )
-        return false;
-      const shown = visibleSavedHistoryDisplay(latest);
-      if (!shown?.includes(displayed)) return false;
-      const beforeRequest = currentConversationMessages(latest).filter(
-        message => message.id !== input.currentUserId,
-      );
-      return (
-        savedHistoryTranscript(shown, beforeRequest).at(-1)?.id ===
-        displayed.answerId
-      );
-    },
+    current: shownFor(input.current),
+    ...(input.sameOwner ? { sameTarget: shownFor(input.sameOwner) } : {}),
   };
 }

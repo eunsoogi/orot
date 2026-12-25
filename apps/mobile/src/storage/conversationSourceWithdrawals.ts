@@ -4,6 +4,7 @@ import {
   generatedConversationDescendants,
   generatedSummaryDescendants,
 } from './generatedArtifactDescendants';
+import { closeCitingVoiceDeliveries } from './periodRecordMarks';
 import { onlyMarkingMemory } from './reviewedMemoryDeletion';
 import { completeSummaries } from './summaryDeletionPolicy';
 import {
@@ -83,7 +84,7 @@ export const removeUncommittedAnswers = (select: string) =>
  * the table name. Its committed reports, and those built on
  * them, keep their text and links and are closed to new use. An ordinary chat
  * answer still withdraws the citation, and uncommitted rows are still
- * removed. */
+ * removed. What a voice call was given from the source closes with it. */
 export function retainCitingReports(where: string, alias = 's') {
   const from = `${edges}${alias === edges ? '' : ` ${alias}`}`;
   const lineage = `WITH RECURSIVE wd(kind, id, chat) AS (
@@ -97,7 +98,15 @@ export function retainCitingReports(where: string, alias = 's') {
       ${withdrawEdges(from, where, alias, ` AND NOT ${reportAnswer(`${alias}.artifact_id`)}`)}
       ${recordReportSourceEdits('generated_conversation', `SELECT ${alias}.artifact_id AS id FROM ${from} WHERE (${where}) AND ${reportAnswer(`${alias}.artifact_id`)} AND ${chatAnswer(`${alias}.artifact_id`)}`, false)}
       ${recordReportSourceEdits('generated_conversation', conversations)}
-      ${markEditedSummaries(summaries)}`;
+      ${markEditedSummaries(summaries)}
+      ${
+        alias === edges
+          ? closeCitingVoiceDeliveries(
+              where.replaceAll(edges, 'conversation_voice_delivery_sources'),
+              '',
+            )
+          : closeCitingVoiceDeliveries(where, 's')
+      }`;
 }
 
 /** Trigger statements for a saved result that is deleted. Everything committed

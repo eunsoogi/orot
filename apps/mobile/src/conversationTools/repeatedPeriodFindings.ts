@@ -1,4 +1,5 @@
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
+import { materialValues } from '../aiFeatures/integration/materialValues';
 
 /** Values that follow from the requested period, not from what it contains. */
 const periodKeys: ReadonlySet<string> = new Set([
@@ -6,6 +7,8 @@ const periodKeys: ReadonlySet<string> = new Set([
   'calendarDays',
   'partialDates',
   'missingCalendarDays',
+  'recordCoverage',
+  'meanCovers',
   'comparison',
   'comparisonDates',
   'limitations',
@@ -20,7 +23,8 @@ const periodKeys: ReadonlySet<string> = new Set([
 ]);
 
 /** The facts of one period result, without the period itself. */
-function periodFacts(content: string): string {
+function periodFacts(shown: string): string {
+  const content = materialValues(shown);
   const start = content.indexOf('{');
   try {
     const kind = content.slice(0, start);

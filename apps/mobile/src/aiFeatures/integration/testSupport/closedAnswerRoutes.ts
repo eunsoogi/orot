@@ -146,7 +146,7 @@ function endpoint(
 type Answers = Awaited<ReturnType<typeof answersBefore>>;
 
 /** The local data of the app over the synthetic database. */
-export function closedAnswerData(f: Answers) {
+export function closedAnswerData(f: Pick<Answers, 'db' | 'storage'>) {
   const { data } = materialArchiveData(f.db);
   data.openConversationArtifactStorage = async () => f.storage;
   // An answer that cites research is restored through the research catalog.

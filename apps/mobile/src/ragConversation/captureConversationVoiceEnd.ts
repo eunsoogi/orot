@@ -1,3 +1,4 @@
+import { givenToCall } from '../voiceConversation/liveCallDeliveries';
 import { createVoiceEndReceipt } from '../voiceConversation/voiceEndReceipt';
 import {
   parseObservedVoiceCaptions,
@@ -16,6 +17,8 @@ export type VoiceEndOwnership = {
   afterMessage: number | null;
   observedVoiceCaptions?: ObservedVoiceCaptions;
   captionWriteCurrent?: () => boolean;
+  /** What the call was given. Undefined: not every result was recorded. */
+  voiceDeliveries?: readonly string[];
 };
 
 /** Capture the owner before opening a call. A future producer supplies only
@@ -88,6 +91,7 @@ export function captureConversationVoiceEnd(ports: {
               callId,
             ),
             captionWriteCurrent,
+            voiceDeliveries: givenToCall(callId),
             createdAt: new Date().toISOString(),
             afterMessage: ports.find(sessionId)?.messages.at(-1)?.id ?? null,
           },

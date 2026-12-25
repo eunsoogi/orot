@@ -28,9 +28,9 @@ jest.mock('../../storage/settingsConsentRepository');
 jest.mock('../../voiceSettings/liveResponsesSettings');
 
 const [web, medical] = searchGatedLiveConversationTools;
-const v5 = {
+const v6 = {
   ...witness,
-  policy: 'common-tools-v5',
+  policy: 'common-tools-v6',
 } as const;
 
 test.each([
@@ -39,11 +39,11 @@ test.each([
   [false, true, [medical]],
   [true, true, [web, medical]],
 ] as const)(
-  'registers the v5 search grant intersection (%s, %s)',
+  'registers the v6 search grant intersection (%s, %s)',
   async (allowWeb, allowMedical, expected) => {
     const f = searchFixture({ web: allowWeb, medical: allowMedical });
     const names = async (
-      policy: typeof v5.policy | typeof witness.policy | 'common-tools-v3',
+      policy: typeof v6.policy | typeof witness.policy | 'common-tools-v3',
     ) => {
       const search = await prepareLiveConversationSearch(
         policy,
@@ -59,12 +59,12 @@ test.each([
     expect(await names('common-tools-v4')).toEqual(
       registeredLiveConversationTools,
     );
-    expect(await names('common-tools-v5')).toEqual([
+    expect(await names('common-tools-v6')).toEqual([
       ...registeredLiveConversationTools,
       ...expected,
     ]);
     expect(
-      await prepareLiveConversationSearch(v5.policy, () => false, f.deps),
+      await prepareLiveConversationSearch(v6.policy, () => false, f.deps),
     ).toBeUndefined();
     expect(f.deps.resolveSelection).not.toHaveBeenCalled();
     expect(f.search).not.toHaveBeenCalled();
@@ -130,12 +130,12 @@ test.each([
       });
     const settings: Input['settings'] = {
       kind: 'active',
-      commonToolsPolicy: 'common-tools-v5',
-      credentialEpoch: v5.credentialEpoch,
+      commonToolsPolicy: 'common-tools-v6',
+      credentialEpoch: v6.credentialEpoch,
       nativeGrant: {
         backendModel: 'gpt-6-sol',
-        generation: v5.generation,
-        grantID: v5.grantID,
+        generation: v6.generation,
+        grantID: v6.grantID,
       },
       current,
       subscribe: () => () => {},
@@ -145,14 +145,14 @@ test.each([
       .mockImplementation(async () =>
         current() ? settings : { kind: 'unavailable' },
       );
-    allowLiveCommonTools(v5);
+    allowLiveCommonTools(v6);
     const search = await prepareLiveConversationSearch(
-      v5.policy,
+      v6.policy,
       current,
       f.deps,
     );
     const registration = canonicalLiveCommonRegistration(
-      v5,
+      v6,
       search?.tools.map(tool => tool.id),
     );
     if (scenario === 'service-revoked') f.deny();
@@ -173,7 +173,7 @@ test.each([
       attestTurn: () => true,
       claim,
       settle,
-      readWitness: async () => v5,
+      readWitness: async () => v6,
     };
     const port = createLiveCommonHealthPort({
       native,

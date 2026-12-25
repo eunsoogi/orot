@@ -195,6 +195,7 @@
 		A27415DB31F6D1B47C931A01 /* RecordsHubUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A27415DB31F6D1B47C931A02 /* RecordsHubUITests.swift */; };
 		44AE7DEE1C024118B5650CFF /* RecordingCaptureUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FB7859A5B114A41A2437D19 /* RecordingCaptureUITestConditions.swift */; };
 		B27800000000000000000001 /* RecordingDuoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B27800000000000000000002 /* RecordingDuoUITests.swift */; };
+		C3878E7E0000000000000001 /* ExternalConsentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3878E7E0000000000000002 /* ExternalConsentUITests.swift */; };
 		C4DE1E7E0000000000000001 /* PageActionDeletePlaceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4DE1E7E0000000000000002 /* PageActionDeletePlaceUITests.swift */; };
 		C4DE1E7E0000000000000003 /* PageActionPlacesUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4DE1E7E0000000000000004 /* PageActionPlacesUITestConditions.swift */; };
 		F94600000000000000000003 /* FeatureEntryDuoActionConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94600000000000000000004 /* FeatureEntryDuoActionConditions.swift */; };
@@ -897,6 +898,7 @@
 		A27415DB31F6D1B47C931A02 /* RecordsHubUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordsHubUITests.swift; sourceTree = "<group>"; };
 		9FB7859A5B114A41A2437D19 /* RecordingCaptureUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingCaptureUITestConditions.swift; sourceTree = "<group>"; };
 		B27800000000000000000002 /* RecordingDuoUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecordingDuoUITests.swift; sourceTree = "<group>"; };
+		C3878E7E0000000000000002 /* ExternalConsentUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExternalConsentUITests.swift; sourceTree = "<group>"; };
 		C4DE1E7E0000000000000002 /* PageActionDeletePlaceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PageActionDeletePlaceUITests.swift; sourceTree = "<group>"; };
 		C4DE1E7E0000000000000004 /* PageActionPlacesUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PageActionPlacesUITestConditions.swift; sourceTree = "<group>"; };
 		86F2D38CB24D4D1A797D3D33 /* SpeechFixture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpeechFixture.swift; sourceTree = "<group>"; };
@@ -2019,6 +2021,7 @@
 				A27415DB31F6D1B47C931A02 /* RecordsHubUITests.swift */,
 				9FB7859A5B114A41A2437D19 /* RecordingCaptureUITestConditions.swift */,
 				B27800000000000000000002 /* RecordingDuoUITests.swift */,
+				C3878E7E0000000000000002 /* ExternalConsentUITests.swift */,
 				C4DE1E7E0000000000000002 /* PageActionDeletePlaceUITests.swift */,
 				C4DE1E7E0000000000000004 /* PageActionPlacesUITestConditions.swift */,
 				F26700000000000000000004 /* WindowGeometryUITests.swift */,
@@ -2911,6 +2914,7 @@
 				A27415DB31F6D1B47C931A01 /* RecordsHubUITests.swift in Sources */,
 				44AE7DEE1C024118B5650CFF /* RecordingCaptureUITestConditions.swift in Sources */,
 				B27800000000000000000001 /* RecordingDuoUITests.swift in Sources */,
+				C3878E7E0000000000000001 /* ExternalConsentUITests.swift in Sources */,
 				C4DE1E7E0000000000000001 /* PageActionDeletePlaceUITests.swift in Sources */,
 				C4DE1E7E0000000000000003 /* PageActionPlacesUITestConditions.swift in Sources */,
 				A8D884E4B042451A9822514A /* RootSettingsNavigationUITests.swift in Sources */,

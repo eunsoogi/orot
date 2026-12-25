@@ -1,3 +1,4 @@
+import { materialConceptWord, materialFieldWord } from '../materialWords';
 import { encodeDailyGraphResult } from '../testSupport/encodeDailyGraphResult';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { providerSuccess } from '@orot/model-runtime';
@@ -10,6 +11,8 @@ import {
   reportRequest,
   reportService,
 } from '../testSupport/dailyReportFailureStageFixtures';
+
+const valueKey = `"${materialFieldWord('value')}":`;
 
 /** A prompt-only provider selects from the admitted user payload, not a worked example. */
 function readSyntheticWireFacts(messages: LanguageModelRequest['messages']) {
@@ -46,12 +49,14 @@ test.each(['admitted', 'out-of-scope', 'source-changed'] as const)(
           const observation = facts.find(
             fact =>
               fact.role === 'evidence' &&
-              fact.text.includes('"concept":"heart_rate"') &&
-              fact.text.includes('"value":72'),
+              fact.text.includes(
+                `"${materialFieldWord('concept')}":"${materialConceptWord('heart_rate')}"`,
+              ) &&
+              fact.text.includes(`${valueKey}72`),
           );
           if (!observation)
             throw new Error('Daily did not offer the current observation.');
-          expect(facts.some(fact => fact.text.includes('"value":123'))).toBe(
+          expect(facts.some(fact => fact.text.includes(`${valueKey}123`))).toBe(
             false,
           );
           if (mode === 'source-changed')

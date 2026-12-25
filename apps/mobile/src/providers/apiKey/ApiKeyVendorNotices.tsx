@@ -16,6 +16,14 @@ export function apiKeySelectionNotices(providerId: string): readonly string[] {
   );
 }
 
+/** The one line of a caution where the consent folds its full text. A caution without a
+ * line stays fully visible. */
+export function apiKeyNoticeLine(notice: string): string | undefined {
+  return notice === t('apiKeyProvider.selectionFreeTier')
+    ? t('apiKeyProvider.selectionFreeTierLine')
+    : undefined;
+}
+
 /** One caution box per notice. VoiceOver reads each box as a single "주의, …" element;
  * it is a standing notice, not an alert, and never blocks the confirm action. */
 export function ApiKeyVendorNotices({
@@ -30,19 +38,20 @@ export function ApiKeyVendorNotices({
       accessible
       accessibilityLabel={`${t('apiKeyProvider.noticeLabel')}, ${notice}`}
       key={notice}
-      style={styles.box}
+      style={apiKeyNoticeStyles.box}
       testID={testID}
     >
       <AppSymbol
         name="exclamationmark.triangle.fill"
         color={appColors.warning}
       />
-      <Text style={styles.text}>{notice}</Text>
+      <Text style={apiKeyNoticeStyles.text}>{notice}</Text>
     </View>
   ));
 }
 
-const styles = StyleSheet.create({
+/** The caution look, shared with the consent that folds the full text. */
+export const apiKeyNoticeStyles = StyleSheet.create({
   box: {
     flexDirection: 'row',
     alignItems: 'flex-start',

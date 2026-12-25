@@ -9,6 +9,7 @@ import {
 import { createRecordRepository } from '@orot/storage';
 import { conversationDailyReportText } from '../conversationDailyReportText';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
+import { materialConceptWord } from '../materialWords';
 
 test('generated synthesis uses the exact consented payload and retained sources, not live provider data', async () => {
   const native = calendarFixture();
@@ -51,7 +52,8 @@ test('generated synthesis uses the exact consented payload and retained sources,
       const index = (concept: string) =>
         payload.facts.findIndex(
           (fact: { role: string; text: string }) =>
-            fact.role === 'evidence' && fact.text.includes(concept),
+            fact.role === 'evidence' &&
+            fact.text.includes(materialConceptWord(concept)),
         );
       const pressureIndex = index('blood_pressure_systolic');
       const extraIndex = index('heart_rate');

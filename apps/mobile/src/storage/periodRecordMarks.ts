@@ -39,6 +39,15 @@ const owners = {
     result: "'research-' || OLD.id",
     through: 'm.saved_key',
   },
+  // What one read gave to a voice call. Its mark also says that a record or
+  // memory it names was edited or deleted (see closeCitingVoiceDeliveries).
+  voice_delivery: {
+    periods: 'conversation_voice_delivery_periods',
+    id: (row: string) => `${row}.artifact_id`,
+    results: 'conversation_voice_deliveries',
+    result: 'OLD.id',
+    through: 'coalesce(p.data_available_through_key, m.saved_key)',
+  },
 } as const;
 type PeriodResultKind = keyof typeof owners;
 
@@ -47,6 +56,14 @@ type PeriodResultKind = keyof typeof owners;
 export const usedPeriodRecordChanged = (kind: PeriodResultKind, id: string) =>
   `EXISTS (SELECT 1 FROM ${marks} used
     WHERE used.report_kind = '${kind}' AND used.report_id = ${id} AND used.closed = 1)`;
+
+/** Trigger statement: close every result given to a voice call that names a
+ * source which was edited or deleted. `where` is a condition on
+ * `conversation_voice_delivery_sources`, by the alias `s` or by its name. */
+export const closeCitingVoiceDeliveries = (where: string, alias: 's' | '') =>
+  `INSERT INTO ${marks} (report_kind, report_id, closed)
+      SELECT DISTINCT 'voice_delivery', artifact_id, 1 FROM conversation_voice_delivery_sources ${alias} WHERE (${where})
+      ON CONFLICT (report_kind, report_id) DO UPDATE SET closed = 1;`;
 
 /** What an answer can have used of a record: all of it but the import time, the
  * source description and the review. A sync that only adds a field, such as

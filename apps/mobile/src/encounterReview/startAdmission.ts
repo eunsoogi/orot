@@ -2,6 +2,7 @@ import {
   isExecutionConsentCurrent,
   type ExecutionConsentPort,
 } from '@orot/agent-runtime';
+import { settingsPermissionWitness } from '../agent/execution/settingsConsentAuthorization';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 
 type ReadyModel = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -23,12 +24,22 @@ export function unresolvedModelResult(
   };
 }
 
+/** A long review that stopped before all pages were complete. Only a stop under
+ * the same live owner may name the request or its candidates. */
+export function stoppedLongReview(denied = false, stopped?: string | false) {
+  if (denied) return 'consent-denied' as const;
+  return stopped === 'request-failed' || stopped === 'invalid-candidates'
+    ? stopped
+    : ('unavailable' as const);
+}
+
 /** Bind the running review to the model selection that admitted it. Model
  * availability and selection invalidation never imply withdrawal of consent. */
 export function createEncounterStartAdmission(
   selected: ReadyModel,
   original: ExecutionConsentPort,
   requireLocalWitness: boolean,
+  startSelection?: (() => boolean) | null,
 ) {
   const witness = selected.onDeviceSelectionWitness;
   let selectionRetired = false;
@@ -47,6 +58,10 @@ export function createEncounterStartAdmission(
     return false;
   };
   let denied = false;
+  let withdrawn = false;
+  // The request releases its listener with its answer. The search still has to
+  // store and show that answer, so it keeps the permission of every request.
+  const permissions: (() => boolean)[] = [];
   const consent: ExecutionConsentPort = {
     isAuthorizationCurrent(request) {
       if (!selectionCurrent()) return false;
@@ -57,7 +72,10 @@ export function createEncounterStartAdmission(
     subscribeAuthorizationInvalidation(request, listener) {
       const stopConsent = original.subscribeAuthorizationInvalidation?.(
         request,
-        listener,
+        () => {
+          withdrawn = true;
+          listener();
+        },
       );
       const stopSelection = witness?.subscribe(() => {
         if (!selectionCurrent()) listener();
@@ -70,8 +88,23 @@ export function createEncounterStartAdmission(
     async authorize(request) {
       const result = await original.authorize(request);
       if (result !== 'authorized' && selected.remoteProcessing) denied = true;
+      const permission = settingsPermissionWitness(request);
+      if (permission) permissions.push(permission);
       return result;
     },
   };
-  return { selectionCurrent, denied: () => denied, consent };
+  return {
+    selectionCurrent,
+    /** Why the answer of this search must not be used. The invalidation event does
+     * not tell a lost permission from a changed selection, so with a changed
+     * selection only the permission itself counts. */
+    stopped() {
+      if (denied) return 'consent-denied' as const;
+      const lost = permissions.some(current => !current());
+      if (selectionCurrent() && startSelection?.() !== false)
+        return lost || withdrawn ? ('consent-denied' as const) : undefined;
+      return lost ? ('unavailable' as const) : undefined;
+    },
+    consent,
+  };
 }

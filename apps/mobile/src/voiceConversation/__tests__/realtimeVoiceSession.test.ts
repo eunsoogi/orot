@@ -31,25 +31,51 @@ it('does not open a changed model or silently fall back', async () => {
   f.session.start();
   await flush();
   expect(f.native.open).not.toHaveBeenCalled();
-  expect(f.session.getState().error).toBe('consent');
+  expect(f.session.getState().error).toBe('provider');
 });
-it('stops when route validity changes while credentials are loading', async () => {
-  const f = realtimeVoiceSessionFixture();
-  let resolve!: (value: { model: string; apiKey: string }) => void;
-  f.credentials.mockImplementation(
-    () =>
-      new Promise(done => {
-        resolve = done;
-      }),
-  );
-  f.session.start();
-  f.invalidate();
-  resolve({ model: 'gpt-realtime-2.1', apiKey: 'synthetic' });
-  await flush();
-  expect(f.native.open).not.toHaveBeenCalled();
-  expect(f.session.getState().phase).toBe('error');
-  expect(f.session.getState().error).toBe('consent');
-});
+it.each([
+  ['provider', 'the route', false],
+  ['consent', 'the consent', true],
+])(
+  'ends with %s when %s is gone while credentials load',
+  async (error, _, withoutConsent) => {
+    const f = realtimeVoiceSessionFixture();
+    let resolve!: (value: { model: string; apiKey: string }) => void;
+    f.credentials.mockImplementation(
+      () =>
+        new Promise(done => {
+          resolve = done;
+        }),
+    );
+    f.session.start();
+    f.invalidate(withoutConsent);
+    resolve({ model: 'gpt-realtime-2.1', apiKey: 'synthetic' });
+    await flush();
+    expect(f.native.open).not.toHaveBeenCalled();
+    expect(f.session.getState().phase).toBe('error');
+    expect(f.session.getState().error).toBe(error);
+  },
+);
+it.each([true, false])(
+  'a call that opens after it lost its screen ends with its state: Live %s',
+  async live => {
+    const f = realtimeVoiceSessionFixture(live);
+    let opened!: () => void;
+    jest
+      .mocked(f.native.open)
+      .mockImplementation(() => new Promise<void>(done => (opened = done)));
+    f.session.start();
+    await flush();
+    f.invalidate();
+    opened();
+    await flush();
+    expect(f.session.getState()).toMatchObject({
+      phase: 'error',
+      error: 'provider',
+    });
+    expect(f.native.stop).toHaveBeenCalledTimes(1);
+  },
+);
 it('closes a late open after end without resurrecting the call', async () => {
   const f = realtimeVoiceSessionFixture();
   let opened!: () => void;
@@ -83,6 +109,30 @@ it('retains failed cleanup ownership and retries rather than reopening', async (
   f.session.stop();
   await flush();
   expect(f.session.getState().phase).toBe('stopped');
+});
+it('retries a failed release behind the error that is shown', async () => {
+  const f = realtimeVoiceSessionFixture();
+  const failure = new Error('synthetic release failure');
+  jest
+    .mocked(f.native.stop)
+    .mockRejectedValueOnce(failure)
+    .mockRejectedValueOnce(failure);
+  f.session.start();
+  await flush();
+  f.session.fail();
+  await flush();
+  f.changed.mockClear();
+  f.session.fail();
+  await flush();
+  // Nothing is published, so a render cannot start another retry by itself.
+  expect(f.changed).not.toHaveBeenCalled();
+  f.session.fail();
+  await flush();
+  expect(f.changed.mock.calls.map(([state]) => state.phase)).toEqual(['error']);
+  expect(f.native.stop).toHaveBeenCalledTimes(3);
+  f.session.start();
+  await flush();
+  expect(f.native.open).toHaveBeenCalledTimes(2);
 });
 it('disposal invalidates credential acquisition and subscriptions', async () => {
   const f = realtimeVoiceSessionFixture();

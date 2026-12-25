@@ -83,6 +83,7 @@ test('each internal step has a reviewed use for its output', () => {
       'choose-next-step',
     [runtime + 'multiAgent/contextualInitialReply.ts']: 'checked-opening',
     [runtime + 'conversationContext/summaryRequest.ts']: 'input-to-later-step',
+    [mobile + 'carriedSummary/writeCarriedSummary.ts']: 'input-to-later-step',
     [integration + 'classifyHealthSummaryMemory.ts']: 'choose-next-step',
     [integration + 'rememberHealthSummarySection.ts']: 'choose-next-step',
     [mobile + 'diet/classifyDayPhotos.ts']: 'confirmed-photo',
