@@ -51,13 +51,6 @@ export function savedMemoryClosures(
       cited:
         "s.record_kind IN ('transcript_segment', '') AND s.record_id = json_extract(NEW.payload_json, '$.supersedesId')",
     },
-    // An AI result that is only kept on display, because its source changed.
-    {
-      name: 'outdated_result',
-      table: 'saved_report_source_edits',
-      event: 'INSERT',
-      cited: 's.record_kind = NEW.report_kind AND s.record_id = NEW.report_id',
-    },
     // The memory store refuses a removed ID whatever its kind.
     {
       name: 'removed_id',

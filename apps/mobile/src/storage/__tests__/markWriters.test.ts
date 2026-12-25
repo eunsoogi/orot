@@ -1,27 +1,29 @@
-import { readdirSync, readFileSync } from 'fs';
-import { basename, join } from 'path';
 import { assertWritableRecordKind } from '../../../../../packages/storage/src/recordPersistence';
+import { maintainedSourceFiles } from '../../../test-support/maintainedSourceFiles';
 import { markTables, markWriters } from '../testSupport/markWriters';
 
+// The mobile tsconfig has no Node types; Jest runs this file in Node.
+declare const __dirname: string;
+const { existsSync, readdirSync, readFileSync } = require('node:fs') as {
+  existsSync(path: string): boolean;
+  readdirSync(path: string): string[];
+  readFileSync(path: string, encoding: 'utf8'): string;
+};
+const { basename, join } = require('node:path') as {
+  basename(path: string): string;
+  join(...paths: string[]): string;
+};
+
 const root = join(__dirname, '../../../../..');
-const packages = join(root, 'packages');
-const product = [
+const files = [
   join(root, 'apps/mobile/src'),
-  ...readdirSync(packages).map(name => join(packages, name, 'src')),
-].flatMap(folder => {
-  try {
-    return (readdirSync(folder, { recursive: true }) as string[]).map(name =>
-      join(folder, name),
-    );
-  } catch {
-    return [];
-  }
-});
-const files = product
-  .filter(
-    file =>
-      /\.tsx?$/.test(file) && !/__tests__|testSupport|\.test\./.test(file),
-  )
+  ...readdirSync(join(root, 'packages')).map(name =>
+    join(root, 'packages', name, 'src'),
+  ),
+]
+  .filter(existsSync)
+  .flatMap(maintainedSourceFiles)
+  .filter(file => !file.includes('testSupport'))
   .map(file => ({ name: basename(file), text: readFileSync(file, 'utf8') }));
 
 const constants = (text: string, declared: string) =>

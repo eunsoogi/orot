@@ -19,7 +19,6 @@ import {
   savedMemoryLinkTriggers,
   savedMemorySources,
 } from './savedMemorySources';
-import { SAVED_REPORT_SOURCE_EDITS } from './savedReportSourceEdits';
 import { tableNames } from './resultsClosedToMemory';
 import { recordMemoriesOverClosedSources } from './savedMemorySourceState';
 import { questionSourcesOutOfUse } from './sourcesOutOfUse';
@@ -74,12 +73,6 @@ async function markSourcesAlreadyGone(tx: SqlExecutor) {
     await tx.execute(
       markSavedMemories(
         "s.record_kind IN ('symptom_entry', '') AND s.record_id IN (SELECT id FROM legacy_symptom_deleted)",
-      ),
-    );
-  if (present.has(SAVED_REPORT_SOURCE_EDITS))
-    await tx.execute(
-      markSavedMemories(
-        `(s.record_kind, s.record_id) IN (SELECT report_kind, report_id FROM ${SAVED_REPORT_SOURCE_EDITS})`,
       ),
     );
   // The person deleted the cited memory, or that memory had lost its source.

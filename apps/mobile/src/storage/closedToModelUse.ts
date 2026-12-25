@@ -1,8 +1,11 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { researchInvalid } from './savedReportDisplayAccess';
 import { usedPeriodRecordChanged } from './periodRecordMarks';
-import { savedMemoryChanges } from './savedMemorySources';
-import { reportSourceEdited } from './savedReportSourceEdits';
+import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
+import {
+  reportSourceEdited,
+  SAVED_REPORT_SOURCE_EDITS,
+} from './savedReportSourceEdits';
 import {
   memoryId,
   memoryNode,
@@ -71,6 +74,13 @@ const deliveredResultEdited = `EXISTS (SELECT 1 FROM conversation_voice_delivery
           )
           .join(' OR ')}))`;
 
+/** A summary or research that this memory was saved from stays on display only,
+ * because its source changed. An answer has a receipt that closes it itself. A
+ * trigger on the receipts would run inside those that write them. */
+const overOutdatedResult = (id: string) =>
+  `EXISTS (SELECT 1 FROM ${savedMemorySources} e JOIN ${SAVED_REPORT_SOURCE_EDITS} receipt
+        ON receipt.report_kind = e.record_kind AND receipt.report_id = e.record_id WHERE e.memory_id = ${id})`;
+
 /** Which optional catalogs this database has. */
 type Catalogs = Readonly<{ research: boolean; memories: boolean }>;
 
@@ -81,7 +91,7 @@ const markedClosed = (
 ) => `CASE
       WHEN l.id GLOB '${memoryNode}*' THEN ${
         memories
-          ? `EXISTS (SELECT 1 FROM ${savedMemoryChanges} m WHERE m.memory_id = ${memoryId})`
+          ? `(EXISTS (SELECT 1 FROM ${savedMemoryChanges} m WHERE m.memory_id = ${memoryId}) OR ${overOutdatedResult(memoryId)})`
           : '0'
       }
       WHEN l.id GLOB '${summaryNode}*' THEN r.id IS NULL

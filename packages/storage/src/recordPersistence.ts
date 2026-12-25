@@ -120,17 +120,16 @@ export async function insertStoredRecord<K extends RecordKind>(
 }
 
 /** One statement, because SQLite prepares the triggers for each. A known ID fails all of it. */
-export async function insertStoredRecords<K extends RecordKind>(
+export const insertStoredRecords = <K extends RecordKind>(
   executor: SqlExecutor,
   kind: K,
   records: readonly RecordMap[K][],
-): Promise<void> {
-  await executor.execute(
+) =>
+  executor.execute(
     `INSERT INTO ${STORAGE_TABLES[kind].table} (id, effective_at, recorded_at, ingested_at, payload_json)
      SELECT ${[0, 1, 2, 3, 4].map((at) => `json_extract(value, '$[${at}]')`).join()} FROM json_each(?) ORDER BY key`,
     [JSON.stringify(records.map((record) => values(kind, record).parameters))],
   );
-}
 
 /** Use the transaction-local original ID predicate for new anchored pages.
  * Inserting without an UPSERT makes a missed conflict fail
