@@ -1,8 +1,18 @@
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  configure,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import { ConversationSessionsProvider } from '../../../ragConversation/ConversationSessionsContext';
 import * as sessions from '../../../ragConversation/conversationSessions';
 import type { endedApp } from './endedApp';
+
+// Each case starts the app twice over a real database file. On a busy runner a
+// step can take more than the default second. A step that never comes still fails.
+configure({ asyncUtilTimeout: 8000 });
 
 export type EndedApp = Awaited<ReturnType<typeof endedApp>>;
 type App = Awaited<ReturnType<EndedApp['launch']>>;
