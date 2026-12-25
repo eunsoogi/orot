@@ -34,7 +34,8 @@ export function useDirectPhotoDraftLifecycle({
   );
   const setState = (next: State) => {
     if (next.picking || next.sending) {
-      owner.clear(sessionId);
+      // An unfinished choice may still end without replacing the photos.
+      if (next.sending) owner.clear(sessionId);
       setInteraction(next);
     } else {
       owner.replace(sessionId, next.images);

@@ -103,7 +103,9 @@ export async function rememberHealthSummarySection(input: {
       return fallback();
     const intent = await classifyHealthSummaryMemory({
       question: input.question,
-      selected,
+      selected: conversationReceiptSelection(selected, {
+        beforeModelRequest: observer.beforeModelRequest,
+      }),
       current,
       confirm: source.confirmProtected,
       signal: controller.signal,

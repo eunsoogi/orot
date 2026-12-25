@@ -80,6 +80,7 @@ export function createConversationDirectPhotoRetention(
           ...(prompt
             ? conversationSessionErrorState.editDraft(session, '')
             : {}),
+          ...(session.errorSurface ? { error: '' } : {}),
           currentDisplayMessages: [
             ...(session.currentDisplayMessages ?? []),
             {
