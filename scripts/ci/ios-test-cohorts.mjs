@@ -37,6 +37,7 @@ const cohorts = {
       'FormScrollGeometryUITests',
       'ChartFoundationUITests',
       'ChartConsumerAcceptanceUITests',
+      'ExternalConsentUITests',
     ],
   },
   'recording-evidence': {

@@ -26,8 +26,8 @@ async function newRequest(database: SqlDatabase) {
 }
 
 /** The text can stay in the work of an answer that read the memory, until that
- * answer ends. It is of no use to anything else. `lateInstructionWrite` covers
- * the ends and a new start for every state. */
+ * answer ends. It is of no use to anything else. `deletionDuringAnswer`
+ * and `lateInstructionWrite` cover the ends and a new start for every state. */
 test.each<State>(['built on a deleted record', 'built on an existing record'])(
   'no other request and no screen gets the text while an answer runs: %s',
   async state => {
