@@ -19,6 +19,16 @@ export async function listRemovedAgentMemorySourceIds(
   );
 }
 
+/** Every stored row, also one that AI may not use. */
+export async function listStoredAgentMemoryIds(
+  executor: SqlExecutor,
+): Promise<string[]> {
+  const { rows } = await executor.execute(
+    'SELECT id FROM agent_memory_records ORDER BY id',
+  );
+  return rows.map(row => String(row.id));
+}
+
 /** Transcript corrections append superseding revisions, so every prior ID is stale memory provenance. */
 export async function listSupersededTranscriptRevisionIds(
   executor: SqlExecutor,

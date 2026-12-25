@@ -39,6 +39,7 @@ import {
   mealPhotoVendorDouble,
   mealPhotoVendors,
 } from './mealPhotoVendorDouble';
+import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 jest.mock(
   'react-native-keychain',
@@ -118,8 +119,12 @@ export async function mealPhotoSettingsFixture() {
     return [...results];
   }
 
-  const sheet = () =>
-    screen.findByTestId('inference-disclosure-scope', undefined, wait);
+  /** The disclosed information with every row opened. */
+  const sheet = async () => {
+    await screen.findByTestId('inference-disclosure-scope', undefined, wait);
+    await openDisclosureRows();
+    return screen.getByTestId('inference-disclosure-scope');
+  };
   const confirmButton = () => screen.getByTestId('provider-selection-confirm');
   /** The menu or day sorting model section of the model settings. */
   const openPanel = (kind: 'menu' | 'diet', option: ProviderSelectionOption) =>

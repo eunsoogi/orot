@@ -22,6 +22,7 @@ import {
 } from '../aiFeatures/integration/overviewStepChangeEvidence';
 import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
+import { openAnswerRecords } from '../aiFeatures/integration/openAnswerSource';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { registerOverviewStepEvidence } from '../aiFeatures/integration/overviewStepEvidence';
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
@@ -49,6 +50,7 @@ export function withOverviewStepView(
   const bodyMass = data.readOverviewBodyMassSource;
   const sleep = data.readOverviewSleepEpisodeSource;
   const duration = data.readOverviewWorkoutDurationSource;
+  const open = openAnswerRecords(data);
   const { properties } = base.inputSchema;
   if (
     base.id !== 'local-personal-records' ||
@@ -169,7 +171,9 @@ export function withOverviewStepView(
           current() &&
           jsonByteLength(overviewWorkoutDurationContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewWorkoutDurationEvidence(registry, result)])
+          ? batch([
+              registerOverviewWorkoutDurationEvidence(registry, result, open),
+            ])
           : batch([]);
       }
       if (readingSleep) {
@@ -178,7 +182,9 @@ export function withOverviewStepView(
           current() &&
           jsonByteLength(overviewSleepEpisodeContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewSleepEpisodeEvidence(registry, result)])
+          ? batch([
+              registerOverviewSleepEpisodeEvidence(registry, result, open),
+            ])
           : batch([]);
       }
       if (readingBodyMass) {
@@ -187,7 +193,7 @@ export function withOverviewStepView(
           current() &&
           jsonByteLength(overviewBodyMassContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewBodyMassEvidence(registry, result)])
+          ? batch([registerOverviewBodyMassEvidence(registry, result, open)])
           : batch([]);
       }
       if (comparing) {
@@ -200,7 +206,7 @@ export function withOverviewStepView(
           current() &&
           jsonByteLength(overviewStepChangeContent(result)) <=
             request.maxPayloadBytes - 1024
-          ? batch([registerOverviewStepChangeEvidence(registry, result)])
+          ? batch([registerOverviewStepChangeEvidence(registry, result, open)])
           : batch([]);
       }
       const result = await source(owner.signal, ownerCurrent);
@@ -210,7 +216,7 @@ export function withOverviewStepView(
         jsonByteLength(result.content) > request.maxPayloadBytes - 1024
       )
         return batch([]);
-      return batch([registerOverviewStepEvidence(registry, result)]);
+      return batch([registerOverviewStepEvidence(registry, result, open)]);
     },
   };
 }

@@ -1,7 +1,9 @@
+import { passThroughRag } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { createDailyReportIdentity } from '@orot/domain';
 import {
   createManualHistoryRepository,
   createRecordRepository,
+  type SqlDatabase,
 } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationDailyReport } from '../../../aiFeatures/integration/conversationDailyReport';
@@ -28,6 +30,35 @@ import { selectedTextProvider } from '../../../providers/testSupport/selectedTex
 
 export const identity = createDailyReportIdentity('2035-01-01', 'UTC');
 
+/** The app's own owner of Daily Report requests over one day's saved reports. */
+export function savedDailyReports(
+  day: typeof identity,
+  owned: () => SqlDatabase,
+  run: ReturnType<typeof reportService>,
+) {
+  const requestOwner = createDailyReportRequests({
+    currentIdentity: () => day,
+    lookup: async (reportIdentity, signal, mode) => {
+      const owner = owned();
+      const result = await createDailyReportStorage(owner).lookup(
+        reportIdentity,
+        signal,
+        mode,
+      );
+      return mode === 'overview-presentation' &&
+        (result.status === 'saved' ||
+          result.status === 'missing' ||
+          result.status === 'deleted')
+        ? { ...result, presentationOwner: () => owned() === owner }
+        : result;
+    },
+    run: (_identity, mode, signal, observer) =>
+      run({ timeZone: day.timeZone, scope: {}, mode, signal, observer }),
+  });
+  // Only the common request/storage subset is exercised; no real native provider.
+  return requestOwner as NonNullable<AiFeatureServices['dailyReport']>;
+}
+
 export async function dailyArtifactFixture(path = ':memory:', day = identity) {
   const connection = openSqliteTestDatabase(path);
   const { database } = connection;
@@ -42,30 +73,11 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
     createRunId: () =>
       ++runSequence === 1 ? 'synthetic-run' : `synthetic-run-${runSequence}`,
   });
-  const requestOwner = createDailyReportRequests({
-    currentIdentity: () => day,
-    lookup: async (reportIdentity, signal, mode) => {
-      const owner = selectedDatabase;
-      const result = await createDailyReportStorage(owner).lookup(
-        reportIdentity,
-        signal,
-        mode,
-      );
-      return mode === 'overview-presentation' &&
-        (result.status === 'saved' ||
-          result.status === 'missing' ||
-          result.status === 'deleted')
-        ? { ...result, presentationOwner: () => selectedDatabase === owner }
-        : result;
-    },
-    run: (_identity, mode, signal, observer) =>
-      run({ timeZone: day.timeZone, scope: {}, mode, signal, observer }),
-  });
-  // Only the common request/storage subset is exercised; no real native provider.
-  const feature = requestOwner as NonNullable<AiFeatureServices['dailyReport']>;
+  const feature = savedDailyReports(day, () => selectedDatabase, run);
   const registry = new LocalEvidenceReferenceRegistry();
   const repository = createRecordRepository(database);
   const data = {
+    rag: passThroughRag,
     repository: {
       readRecord: (kind: 'health_observation', id: string) =>
         repository.get(kind, id),

@@ -26,6 +26,12 @@ export function registerCapabilityTestEntry(
         settings,
       );
       break;
+    case 'external-consent':
+      // The production consent with synthetic names; it stores and sends nothing.
+      require('./externalConsentProbeEntry').registerExternalConsentProbe(
+        settings,
+      );
+      break;
     case 'backup':
       require('./backupProbeEntry');
       break;

@@ -43,6 +43,9 @@ export type BoundPossibilityBookmark = Readonly<{
   createdAt: string;
   lease: BoundReportBookmark['lease'];
   current: () => boolean;
+  /** The displayed original is still the same, even after the request stopped. */
+  sameTarget: () => boolean;
+  /** Says nothing about a stop: each step of a save has its own stop check. */
   confirmProtected: () => Promise<boolean>;
   requiresOriginalProof?: true;
 }>;
@@ -140,10 +143,11 @@ export function captureGeneratedBookmarks(
       ...possibility,
       lease,
       current: () => !signal.aborted && stillVisible(),
+      sameTarget: stillVisible,
       // Keep the asynchronous boundary so a committing writer settles first.
       confirmProtected: async () => {
         await null;
-        return !signal.aborted;
+        return stillVisible();
       },
     } satisfies BoundPossibilityBookmark;
   };

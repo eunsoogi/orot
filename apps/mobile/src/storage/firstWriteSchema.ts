@@ -4,6 +4,7 @@ import { setupMealMenuAutoAnalysis } from '../diet/mealMenuAutoAnalysisSetting';
 import { setupReplyNotificationClaims } from '../replyNotifications/replyNotificationLedger';
 import { setupMemoryPeriodAttestation } from './agentMemoryPeriodAttestation';
 import { setupCalendarAccessRecord } from './calendarAccessRecord';
+import { setupCarriedSummary } from './carriedSummarySchema';
 import { setupConversationActiveModel } from './continuousConversationStorage';
 import { setupConversationActionReceipts } from './conversationActionReceipt';
 import { setupConversationActionRecoveryClaims } from './conversationActionRecoveryClaimSchema';
@@ -101,6 +102,8 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupConversationActionRecovery,
     setupConversationActionRecoveryClaims,
     setupRetiredMemoryRecovery,
+    // Watches conversations, daily reports, recaps and visits.
+    setupCarriedSummary,
   ])
     await setup(tx);
   await tx.execute(voicePairSelectionSchema);

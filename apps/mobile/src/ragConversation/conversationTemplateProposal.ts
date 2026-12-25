@@ -108,6 +108,7 @@ export async function proposeConversationTemplate(input: {
             return stillOwned;
           },
         },
+        beforeModelRequest: observer.beforeModelRequest,
         // Count only actual provider entry after the durable owner recheck.
         // A refused preflight cannot suppress the ordinary reviewed opening.
         onProviderExecution: () => {

@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import { answerFromMemory } from '../testSupport/answerFromMemory';
 import { states, type State } from '../testSupport/deletedMemoryText';
+import { describeDeletionDuring } from '../testSupport/lateInstructionWriteSuite';
 import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
 
 const every = Object.keys(states) as State[];
@@ -22,19 +23,5 @@ test.each([
   240_000,
 );
 
-/** The last check of the evidence and the write of a bound instruction are
- * separate transactions, so the deletion can come between them. */
-describe.each([
-  ['answer', 'result'],
-  ['pause', 'paused'],
-] as const)('no deletion during %s leaves the text', (mode, outcome) => {
-  test.each(every)(
-    '%s',
-    async state => {
-      const swept = await textLeftByDeletionAt(state, answerFromMemory(mode));
-      expect(swept).toMatchObject({ outcome, left: [], written: [] });
-      expect(swept.deletions).toBeGreaterThan(50);
-    },
-    240_000,
-  );
-});
+// `deletionDuringAnswer` covers the other states.
+describeDeletionDuring('answer', 'result', every.slice(3));

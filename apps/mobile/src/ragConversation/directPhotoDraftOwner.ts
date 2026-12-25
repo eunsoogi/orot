@@ -5,7 +5,11 @@ import { conversationExecutionNative } from './conversationExecutionNative';
 
 /** One app session store owns at most one settled, unsent group in memory.
  * A protection change suspends new work without retiring the visible draft. */
-export function createDirectPhotoDraftOwner(activeId: () => number | false) {
+export function createDirectPhotoDraftOwner(
+  activeId: () => number | false,
+  /** The app shows one conversation: unsent photos stay with its composer. */
+  followsActive = false,
+) {
   type Draft = Readonly<{ id: number; images: readonly string[] }>;
   let selectedId = activeId();
   const owns = (id: number) => activeId() === id;
@@ -99,11 +103,23 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
     clear,
     retire,
     paused: () => disposed || paused,
+    /** The device was locked and nothing has confirmed the unlock since then. */
+    locked: () => locked,
     revalidate() {
       const currentId = activeId();
       if (selectedId === currentId) return;
       selectedId = currentId;
-      retire();
+      if (followsActive && draft && currentId !== false) {
+        draft = { ...draft, id: currentId };
+        changes.emit();
+        interruption.emit();
+      } else retire();
+    },
+    /** Puts back photos whose Send a change of conversation stopped. */
+    restore(id: number, images: readonly string[]) {
+      if (disposed || draft || !owns(id)) return;
+      draft = { id, images };
+      changes.emit();
     },
     read(id: number) {
       return draft?.id === id && owns(id) ? draft.images : undefined;

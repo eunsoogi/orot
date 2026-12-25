@@ -7,6 +7,7 @@ jest.mock('../../src/storage/secureDatabase', () => ({
     'openLocalStorage',
     'openLocalAgentMemoryDatabase',
     'isCurrentLocalAgentMemoryDatabase',
+    'openLocalAppointmentRepository',
   ),
   readIsolatedOverview: {},
 }));

@@ -1,7 +1,18 @@
 import type { RecordRepository } from '@orot/storage';
+import { commonObservationRecordId } from '../../../healthkit/commonObservations/mapper';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
+import {
+  one,
+  workoutObservationAt,
+} from '../../../routes/overview/testSupport/overviewWorkoutCardHarness';
 
 const hour = 3_600_000;
+/** A workout that Apple Health measured, for the heart rate during it. */
+export const putMeasuredWorkout = (records: Records) =>
+  records.put(
+    'health_observation',
+    workoutObservationAt(one, viewClock.getTime() - hour),
+  );
 /** The local afternoon of these conversations. */
 export const viewClock = new Date(2035, 0, 21, 16);
 const daysAgo = (days: number, hours: number) =>
@@ -13,15 +24,19 @@ type View = {
   /** One record that the answer uses. A view without one shows an earlier AI
    * result, which these conversations do not have. */
   readonly source?: Source;
+  /** The name the model asks for, when two sources share one view. */
+  readonly view?: string;
+  /** The tool that offers a view of an earlier AI result. */
+  readonly tool?: string;
   /** What the view needs next to its name. */
   readonly arguments?: Readonly<Record<string, unknown>>;
 };
-const heartRate = (days: number) => ({
+const heartRate = (days: number, category = 'ordinary_average') => ({
   window: {
     fromInclusive: daysAgo(days, 0).toISOString(),
     toExclusive: daysAgo(-1, 0).toISOString(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    heartRate: 'ordinary_average',
+    heartRate: category,
   },
 });
 
@@ -38,6 +53,12 @@ export const overviewViews = {
   overview_workout_duration_comparison: { source: { id: 'workout-1' } },
   overview_blood_pressure_comparison: { source: { id: 'systolic-1' } },
 } satisfies Record<string, View>;
+/** Views of an earlier saved AI result (`earlierViewResults.ts`). */
+export const earlierResultViews = {
+  overview_daily_report: { tool: 'local-generated-artifacts' },
+  overview_possibility: { tool: 'local-conversation-artifacts' },
+  prepared_visit_questions: { tool: 'local-conversation-artifacts' },
+} satisfies Record<string, View>;
 export const viewFixtures: Readonly<Record<string, View | undefined>> = {
   ...overviewViews,
   health_overview: { source: { id: 'steps-1' } },
@@ -46,9 +67,25 @@ export const viewFixtures: Readonly<Record<string, View | undefined>> = {
     source: { id: 'heart-1' },
     arguments: heartRate(16),
   },
-  prepared_visit_questions: {},
-  overview_possibility: {},
+  workout_heart_rate: {
+    view: 'overview_heart_rate',
+    source: { id: commonObservationRecordId('workouts', one) },
+    arguments: heartRate(1, 'workout_heart_rate'),
+  },
+  ...earlierResultViews,
 };
+/** Every record source of a turn, with the tool that reads it. */
+export const recordViews = [
+  ...Object.keys(overviewViews).map(view => ({
+    tool: 'local-personal-records',
+    view,
+  })),
+  ...[
+    'overview_heart_rate',
+    'overview_heart_rate_comparison',
+    'workout_heart_rate',
+  ].map(view => ({ tool: 'local-health-context', view })),
+];
 
 /** One value in each of the two compared weeks for every Overview figure. */
 export async function seedViewRecords(records: Records) {

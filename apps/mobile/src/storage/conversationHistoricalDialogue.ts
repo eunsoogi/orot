@@ -1,6 +1,6 @@
 import { reportSourceEdited } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
-import { voiceCallMarkerSql } from './voiceCallPromptTurns';
+import { voiceCallMarkerSql } from './voiceCallLineage';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import type { HistoricalDialogueParent } from '../ragConversation/conversationRetention';
 

@@ -120,18 +120,21 @@ test('rolls a failed period dependency insert back together with replacement of 
     await expect(
       f.save({
         questions: [
-          { ...f.question, rationale: '다른 이유로 기록을 확인해요.' },
+          // A new question: a period that is already saved is not inserted again.
+          { ...f.question, identity: { id: 'synthetic-replacement-question' } },
         ],
       }),
     ).rejects.toThrow('synthetic dependency failure');
-    expect(await f.records.list('visit_question')).toHaveLength(1);
+    expect(await f.records.list('visit_question')).toMatchObject([
+      { id: f.question.identity.id },
+    ]);
     expect(
       (
         await f.database.execute(
           'SELECT question_id FROM visit_question_periods',
         )
       ).rows,
-    ).toHaveLength(1);
+    ).toEqual([{ question_id: f.question.identity.id }]);
   } finally {
     f.close();
   }

@@ -6,33 +6,33 @@ import {
 } from 'react-native-keychain';
 import type { DeviceBinding } from './liveResponsesSettingsBinding';
 import {
-  currentLiveConversationToolsVersion,
+  type LiveCommonPolicy,
   liveResponsesProviderId,
   liveResponsesRecipient,
+  widestLiveCommonPolicy,
 } from './liveResponsesSettingsIdentity';
 import {
   liveAggregateDeviceWitnessMatches,
   stageLiveAggregateDeviceWitness,
 } from './liveAggregateDeviceWitness';
 
-/** v3 is the health-only catalog with the aggregate rule; v4 is the
- * canonical read catalog without it. Each has its own device marker. */
-export type LiveConversationToolsVersion = 'v3' | 'v4' | 'v5';
-export const liveConversationToolsDevicePolicy = (
-  version: LiveConversationToolsVersion,
-) => 'selected-live-conversation-local-tools-' + version;
+/** Each version of the agreement has its own device marker. */
+const versionOf = (policy: LiveCommonPolicy) =>
+  policy.slice('common-tools-'.length);
+export const liveConversationToolsDevicePolicy = (policy: LiveCommonPolicy) =>
+  'selected-live-conversation-local-tools-' + versionOf(policy);
 const account = 'live-conversation-tools-policy';
-const service = (generation: string, version: LiveConversationToolsVersion) =>
+const service = (generation: string, policy: LiveCommonPolicy) =>
   'com.orot.mobile.live-conversation-tools-policy.' +
-  version +
+  versionOf(policy) +
   '.' +
   generation;
 const exact = (
   binding: DeviceBinding,
   voiceGeneration: string,
-  version: LiveConversationToolsVersion,
+  policy: LiveCommonPolicy,
 ) => ({
-  scope: liveConversationToolsDevicePolicy(version),
+  scope: liveConversationToolsDevicePolicy(policy),
   providerId: liveResponsesProviderId,
   recipient: liveResponsesRecipient,
   backendModel: binding.backendModel,
@@ -47,15 +47,15 @@ const exact = (
 export async function liveConversationToolsDeviceWitnessMatches(
   binding: DeviceBinding,
   voiceGeneration: string,
-  version: LiveConversationToolsVersion,
+  policy: LiveCommonPolicy,
 ) {
   try {
     const row = await getGenericPassword({
-      service: service(binding.generation, version),
+      service: service(binding.generation, policy),
     });
     if (!row || row.username !== account) return false;
     const value: unknown = JSON.parse(row.password);
-    const expected = exact(binding, voiceGeneration, version);
+    const expected = exact(binding, voiceGeneration, policy);
     return Boolean(
       value &&
       typeof value === 'object' &&
@@ -92,17 +92,10 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
         const written = await setGenericPassword(
           account,
           JSON.stringify(
-            exact(
-              binding,
-              voiceGeneration,
-              currentLiveConversationToolsVersion,
-            ),
+            exact(binding, voiceGeneration, widestLiveCommonPolicy),
           ),
           {
-            service: service(
-              binding.generation,
-              currentLiveConversationToolsVersion,
-            ),
+            service: service(binding.generation, widestLiveCommonPolicy),
             accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
           },
         );
@@ -121,7 +114,7 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
           ? await liveConversationToolsDeviceWitnessMatches(
               binding,
               voiceGeneration,
-              currentLiveConversationToolsVersion,
+              widestLiveCommonPolicy,
             )
           : await liveAggregateDeviceWitnessMatches(binding)) &&
         current()
@@ -135,15 +128,12 @@ export function createReviewedLivePairDevicePolicy(common: boolean) {
         !(await liveConversationToolsDeviceWitnessMatches(
           value.binding,
           value.voiceGeneration,
-          currentLiveConversationToolsVersion,
+          widestLiveCommonPolicy,
         ))
       )
         return;
       await resetGenericPassword({
-        service: service(
-          value.binding.generation,
-          currentLiveConversationToolsVersion,
-        ),
+        service: service(value.binding.generation, widestLiveCommonPolicy),
       }).catch(() => false);
     },
   };

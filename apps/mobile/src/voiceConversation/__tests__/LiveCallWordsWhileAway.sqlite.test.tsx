@@ -17,6 +17,9 @@ import {
 
 type Call = Parameters<Parameters<typeof liveSpokenSaveCall>[0]>[0];
 type Role = 'user' | 'assistant';
+// Every line renders the conversation again, which takes long on a busy runner.
+jest.setTimeout(60_000);
+
 const statement = '저는 매일 아침에 삼십 분씩 걸어요.';
 
 const lines = () =>

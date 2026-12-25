@@ -74,7 +74,7 @@ describe.each(['local', 'api-0'] as const)('other causes with %s', lane => {
 
 test('a usable remote model without its credential is not reported as unusable', async () => {
   const attempt = await start(9, 'api-0');
-  expect(await attempt.run()).toBe('unavailable');
+  expect(await attempt.run()).toBe('consent-denied');
 });
 
 test('an unreadable credential of an unusable model is reported as the model', async () => {

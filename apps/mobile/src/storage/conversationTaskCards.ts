@@ -1,4 +1,5 @@
 import { createObservedVoiceCaptionReader } from './conversationVoiceObservedCaptionStorage';
+import { createVoiceDeliveryStorage } from './voiceCallDeliveries';
 import { decodeRetainedConversationTaskRow } from './decodeRetainedConversationTaskRow';
 import {
   setupConversationVoiceEndMarkers,
@@ -75,6 +76,7 @@ export function createConversationTaskCardStorage(
   }
   return {
     ...createObservedVoiceCaptionReader(database, ensure, requireSession),
+    ...createVoiceDeliveryStorage(database, ensure),
     async writeTaskCard(input: {
       sessionId: string;
       sessionVersion: number;
@@ -84,6 +86,7 @@ export function createConversationTaskCardStorage(
       task: ConversationTaskCard;
       observedVoiceCaptions?: unknown;
       captionWriteCurrent?: () => boolean;
+      voiceDeliveries?: readonly string[];
       signal?: AbortSignal;
     }) {
       if (
