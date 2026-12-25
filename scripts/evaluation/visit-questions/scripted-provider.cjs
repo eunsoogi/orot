@@ -9,6 +9,7 @@ const {
   isFinalizationRequest,
   resolveFinalizedEvidence,
 } = require('./request-evidence.cjs');
+const { materialKey } = require('../../../apps/mobile/src/aiFeatures/integration/materialWords');
 
 // Both full-batch and reference-only tool results preserve search coverage.
 function searchedKinds(request) {
@@ -146,7 +147,8 @@ function createScriptedProvider(testCase) {
     async generate(request) {
       calls += 1;
       const appointmentContext = appointmentContextFromRequest(request);
-      const query = appointmentContext.note;
+      // The model reads the note under the app's word; an earlier graph sends its stored name.
+      const query = appointmentContext[materialKey(appointmentContext, 'note')];
       if (query !== testCase.query) {
         throw new Error('The model-facing appointment note does not match the fixture query.');
       }
