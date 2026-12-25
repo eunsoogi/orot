@@ -37,6 +37,15 @@ export type VisitQuestionChunkBuilder = (
   },
 ) => Promise<EvidenceChunk[]>;
 
+export type RevalidateVisitEvidence = (
+  citations: readonly VisitQuestionEvidenceItem[],
+  options?: {
+    readonly allowEmpty: boolean;
+    /** The save transaction checks the visit and its records itself. */
+    readonly atSave?: boolean;
+  },
+) => Promise<boolean>;
+
 /** Rechecks Calendar, RAG, transcript revisions, and reviewed memory before display or save. */
 export function createVisitQuestionEvidenceRevalidator(input: {
   readonly appointment: Appointment;
@@ -57,10 +66,7 @@ export function createVisitQuestionEvidenceRevalidator(input: {
   readonly validateConversationSource?: (
     source: NonNullable<VisitQuestionEvidenceMetadata['conversationSource']>,
   ) => Promise<boolean>;
-}): (
-  citations: readonly VisitQuestionEvidenceItem[],
-  options?: { readonly allowEmpty: boolean },
-) => Promise<boolean> {
+}): RevalidateVisitEvidence {
   // The caller's object is not a live authority. Capture exact revision once.
   const revision = localEvidenceFingerprint(input.appointment);
   const appointmentId = input.appointment.id;

@@ -212,22 +212,31 @@ function codedError(code: string, message: string): Error {
 }
 
 /** Keep the verified page projection separate from the SDK callback. */
-export function serializeApplePage(request: LanguageModelRequest) {
-  const wire = serializeAppleRequest(request);
-  if (!wire.nativeToolResults?.length) return wire;
+export function serializeApplePage(
+  request: LanguageModelRequest,
+  session?: AppleRequestSession,
+): AppleNativeRequest {
+  const wire = serializeAppleRequest(request, undefined, session);
   const messages = request.messages.filter(
     m => m.role === 'system' || m.role === 'user',
   );
+  const { nativeToolCalls, nativeToolResults } = serializeAppleRequest(request);
   return {
     ...wire,
     prompt: serializeAppleRequest({ ...request, messages }).prompt,
+    ...(session === 'repeat' && {
+      pageRepeat: { nativeToolCalls, nativeToolResults },
+    }),
   };
 }
 
-export function serializeAppleRecapTurn(request: LanguageModelRequest) {
+export function serializeAppleRecapTurn(
+  request: LanguageModelRequest,
+  session?: AppleRequestSession,
+) {
   return isRecapTransformation(request) &&
     !request.responseFormat &&
     (request.tools?.length || request.messages.some(m => m.role === 'tool'))
-    ? serializeAppleRequest(request)
+    ? serializeAppleRequest(request, undefined, session)
     : serializeAppleRecapRequest(request);
 }

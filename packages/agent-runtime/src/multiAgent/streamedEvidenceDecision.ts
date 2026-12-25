@@ -4,6 +4,7 @@ import {
   type LanguageModelProvider,
 } from '@orot/model-runtime';
 import type { ModelTextObserver } from './modelCall';
+import { isReportRun } from './replyOutputLimit';
 import type { RuntimeContext } from './runtimeContext';
 import { requiredEvidenceDecision } from './verifiedModelReplay';
 
@@ -62,10 +63,14 @@ export function reportObserver<T>(
     photoInput,
     provider,
     replyOutputLimit,
-  }: Pick<RuntimeContext<T>['options'], 'task' | 'photoInput' | 'provider' | 'replyOutputLimit'>,
+    reportReply,
+  }: Pick<
+    RuntimeContext<T>['options'],
+    'task' | 'photoInput' | 'provider' | 'replyOutputLimit' | 'reportReply'
+  >,
   onTextEvent?: ModelTextObserver,
 ): ModelTextObserver | undefined {
-  const report = task?.nativeEvidenceProgress === 'until_unchanged' && !photoInput;
+  const report = isReportRun({ task, reportReply }) && !photoInput;
   const limited =
     replyOutputLimit !== undefined && provider.capabilities.structuredOutputStreaming === false;
   if (!report && !limited) return onTextEvent;

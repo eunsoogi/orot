@@ -64,6 +64,8 @@ test.each(noRelevantQuoteCases)(
       const persisted = await readAtomicReportPersistence(database, runId);
       expect(scopes).toEqual([
         ...finalStages,
+        // A quote step that was cut is asked for once more, like the report itself.
+        ...(mode === 'unfinished quote' ? finalStages.slice(-1) : []),
         ...(expectsWriter ? ['task_response'] : []),
       ]);
       expect(generate).toHaveBeenCalledTimes(scopes.length);
@@ -147,23 +149,18 @@ test('a guidance-only selection cannot substitute the skipped first excerpt', ()
   const selected = { indexes: [1] };
   const guidance = { text: 'Reviewed guidance.', role: 'guidance' as const };
   expect(
-    parseReportModelResponse(
-      selected,
-      [
-        {
-          text: 'Owned excerpt with no usable quote.',
-          unavailableAsEvidence: true,
-        },
-        guidance,
-      ],
-      true,
-    ),
+    parseReportModelResponse(selected, [
+      {
+        text: 'Owned excerpt with no usable quote.',
+        unavailableAsEvidence: true,
+      },
+      guidance,
+    ]),
   ).toBeNull();
   expect(
-    parseReportModelResponse(
-      selected,
-      [{ text: 'An available observation.' }, guidance],
-      true,
-    ),
-  ).toEqual({ indexes: [1], analysis: [] });
+    parseReportModelResponse(selected, [
+      { text: 'An available observation.' },
+      guidance,
+    ]),
+  ).toEqual({ indexes: [1] });
 });

@@ -21,27 +21,24 @@ function isJsonRecord(value: JsonValue): value is JsonObject {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** Null means no optional analysis. Leave selected indexes and every other field
- * untouched for the original protocol and the stock source/membership validator. */
-export function withoutNullDailyReportAnalysis(
+/** The request no longer asks for `analysis`. A model that adds it anyway still gave a
+ * valid selection, so the field is dropped before the strict format check. Every other
+ * field stays untouched for the original protocol and the source validator. */
+export function withoutDailyReportAnalysis(
   request: LanguageModelRequest,
   selection: JsonValue,
 ): JsonValue {
   if (!dailySelections.has(request) || !isJsonRecord(selection))
     return selection;
-  const normalize = (value: JsonValue): JsonValue => {
-    if (
-      !isJsonRecord(value) ||
-      !Object.hasOwn(value, 'analysis') ||
-      value.analysis !== null
-    )
-      return value;
-    const result = { ...value };
-    delete result.analysis;
-    return result;
-  };
-  if (selection.type !== 'result' || !Object.hasOwn(selection, 'value'))
+  const { value } = selection;
+  if (
+    selection.type !== 'result' ||
+    value === undefined ||
+    !isJsonRecord(value) ||
+    !Object.hasOwn(value, 'analysis')
+  )
     return selection;
-  const value = normalize(selection.value!);
-  return value === selection.value ? selection : { ...selection, value };
+  const chosen = { ...value };
+  delete chosen.analysis;
+  return { ...selection, value: chosen };
 }

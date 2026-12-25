@@ -2,13 +2,16 @@ import { t } from '../../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment } from '@orot/domain';
 import type { AiWorkflowObserver } from '../../agent/workflowActivity';
+import { VisitAppointmentChangedError } from '../../agent/visitQuestions/saveRefusal';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 import type {
   AppointmentViewState,
   SaveReviewedQuestionsResult,
+  VisitQuestionGenerationMetadata,
   EvidenceCaveat,
   NextVisitQuestion,
 } from '../../nextVisitQuestions';
+import { evidenceRefused } from '../../nextVisitQuestions/visitSaveNotice';
 import { nextVisitQuestionsCopy as copy } from '../../nextVisitQuestions/copy';
 import type { NextVisitQuestionsRouteProps } from './NextVisitQuestionsRoute.types';
 import { defaultVisitQuestionRouteOperations } from './visitQuestionsRouteOperations';
@@ -195,12 +198,12 @@ export function useNextVisitQuestionsRoute(
         readonly id: string;
         readonly revision: string;
       }[],
-      generationMetadata?: import('../../nextVisitQuestions/types').VisitQuestionGenerationMetadata,
+      generationMetadata?: VisitQuestionGenerationMetadata,
     ): Promise<SaveReviewedQuestionsResult<VisitQuestionEvidenceItem>> => {
       setSaveNotice('');
       const validateEarlier = captureValidator();
       try {
-        const result = await operations.save({
+        const { validateSource, ...saved } = await operations.save({
           appointment: currentAppointment,
           questions,
           caveats,
@@ -212,18 +215,17 @@ export function useNextVisitQuestionsRoute(
         // Saved questions keep the citations that an earlier context registered.
         rememberValidator(
           async (reference, signal) =>
-            (await result.validateSource(reference, signal)) ||
+            (await validateSource(reference, signal)) ||
             (!signal.aborted &&
               Boolean(await validateEarlier?.(reference, signal))),
         );
-        return {
-          questions: result.questions,
-          caveats: result.caveats,
-          memoryStatus: result.memoryStatus,
-        };
+        if (evidenceRefused(saved.refused, generationMetadata))
+          setSaveNotice(t('nextVisit.save.sourceChanged'));
+        return saved;
       } catch (error) {
-        // Leave the draft visible when its appointment or source citation fails save-time validation.
-        setSaveNotice(t('nextVisit.save.sourceChanged'));
+        // A failed write or a changed list is no change of the visit or sources.
+        if (error instanceof VisitAppointmentChangedError)
+          setSaveNotice(t('nextVisit.save.sourceChanged'));
         throw error;
       }
     },

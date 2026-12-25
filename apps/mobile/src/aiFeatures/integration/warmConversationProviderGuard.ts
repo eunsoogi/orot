@@ -4,7 +4,7 @@ import {
 } from '@orot/model-runtime';
 import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 
-const selectionChanged = () =>
+export const selectionChanged = () =>
   providerFailure({
     code: 'invalid_provider',
     message: 'The conversation model selection changed.',

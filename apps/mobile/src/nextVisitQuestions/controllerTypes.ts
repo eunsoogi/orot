@@ -25,6 +25,10 @@ export interface NextVisitQuestionsController<
   readonly saveMessage: string | null;
   readonly sourceReference: TReference | null;
   readonly isReviewValid: boolean;
+  /** Lines under each draft question, in the order of the draft. */
+  readonly questionProblems: readonly (readonly string[])[];
+  /** Saving waits until the person fixes a marked question. */
+  readonly fixBeforeSave: boolean;
   readonly hasUnsavedChanges: NextVisitQuestionsRouteState['hasUnsavedChanges'];
   generate(): Promise<void>;
   cancelGeneration(): void;

@@ -76,7 +76,12 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
     },
     async generate(request, requestId, analysisContextWindow, session) {
       if (isRecapTransformation(request))
-        return appleRecapNativeBridge.generate(request, requestId);
+        return appleRecapNativeBridge.generate(
+          request,
+          requestId,
+          undefined,
+          session,
+        );
       if (!nativeModule) throw bridgeUnavailable();
       const daily = takeDailyAppleRequest(request);
       if (daily === null) throw bridgeUnavailable();
@@ -89,7 +94,7 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
         )
           throw bridgeUnavailable();
         return nativeModule.generateEncounterPage(
-          serializeApplePage(request),
+          serializeApplePage(request, session),
           requestId,
           page.receipt,
           page.index,
@@ -175,10 +180,13 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
 /** This bridge is scoped to Recap and never exposes streaming. */
 export const appleRecapNativeBridge: AppleFoundationModelsNativeBridge = {
   getAvailability: () => appleFoundationModelsNativeBridge.getAvailability(),
-  async generate(request, requestId) {
+  async generate(request, requestId, _window, session) {
     if (!nativeModule || isDailyAppleRequest(request))
       throw bridgeUnavailable();
-    return nativeModule.generate(serializeAppleRecapTurn(request), requestId);
+    return nativeModule.generate(
+      serializeAppleRecapTurn(request, session),
+      requestId,
+    );
   },
   stream() {
     throw new Error('Recap transformation does not stream.');

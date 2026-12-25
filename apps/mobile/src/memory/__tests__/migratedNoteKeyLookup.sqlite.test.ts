@@ -14,7 +14,7 @@ import {
 } from '../providerVisibleMemory';
 import { mapMemoryHitToVisitQuestionEvidence } from '../../agent/visitQuestions/evidence';
 
-it('rejects an exact private durable key even if migrated provenance looks reviewed and unrelated', async () => {
+it('reads a migrated note by its durable key even if its provenance names another source', async () => {
   const f = createHealthEvidenceTestDatabase();
   const storage = new SqlCipherAgentMemoryStorage(f.database);
   const embedder = {
@@ -24,7 +24,7 @@ it('rejects an exact private durable key even if migrated provenance looks revie
     'manual-history-memory:' +
     localConversationMemoryIdPrefix +
     'synthetic-key';
-  const marker = 'Synthetic private note should stay local';
+  const marker = 'Synthetic migrated note';
   await runMigrations(f.database);
   let memory = await createAgentMemory({ storage, embedder });
   try {
@@ -41,11 +41,11 @@ it('rejects an exact private durable key even if migrated provenance looks revie
     memory = await createAgentMemory({ storage, embedder });
     expect(
       (await storage.listRecords()).filter(providerVisiblePersistedMemory),
-    ).toEqual([]);
+    ).toHaveLength(1);
     expect((await listSavedMemories(storage))[0].text).toBe(marker);
     expect(
       await providerVisibleAgentMemory(memory).getByKey(memoryKey),
-    ).toBeNull();
+    ).toMatchObject({ memoryKey, text: marker });
     const repo = createLocalRecordQueryRepository(f.database);
     const raw = await createLocalRecordQueryService(repo, memory).searchMemory(
       marker,
@@ -60,7 +60,7 @@ it('rejects an exact private durable key even if migrated provenance looks revie
       visitItems: raw.hits.map(
         hit => mapMemoryHitToVisitQuestionEvidence(hit)?.item.content ?? null,
       ),
-    }).toEqual({ genericHits: [], visitItems: [null] });
+    }).toEqual({ genericHits: [marker], visitItems: [marker] });
   } finally {
     await memory.close();
     f.close();

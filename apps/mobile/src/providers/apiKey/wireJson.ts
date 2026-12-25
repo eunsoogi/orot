@@ -1,5 +1,5 @@
 import { carryTerminalGenerationLimit } from '@orot/model-runtime';
-import { withoutNullDailyReportAnalysis } from '../dailyReportTerminalSelection';
+import { withoutDailyReportAnalysis } from '../dailyReportTerminalSelection';
 import type {
   JsonObject,
   JsonValue,
@@ -123,7 +123,7 @@ export function completeResponse(
   try {
     const parsed = JSON.parse(response.text) as JsonValue;
     const structuredOutput = !response.toolCalls.length
-      ? withoutNullDailyReportAnalysis(request, parsed)
+      ? withoutDailyReportAnalysis(request, parsed)
       : parsed;
     return providerSuccess({ ...response, structuredOutput });
   } catch {

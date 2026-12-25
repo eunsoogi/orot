@@ -106,19 +106,28 @@ test('rejects fabricated period values and changed originals of a new question w
   try {
     await f.saveRoute();
     const previous = await f.records.list('visit_question');
-    await expect(
-      f.saveRoute(
+    const refused = {
+      questions: [],
+      refused: [{ id: 'new-question', reason: 'unsupported_value' }],
+    };
+    expect(
+      await f.saveRoute(
         '주 평균 심박수 77회/분을 어떻게 확인할까요?',
         'new-question',
       ),
-    ).rejects.toThrow('does not support');
+    ).toMatchObject(refused);
     expect(await f.records.list('visit_question')).toEqual(previous);
+    // The quoted weekly mean moves with this row, so its value is gone.
     await f.records.put('health_observation', {
-      ...f.observation,
-      value: { kind: 'quantity', amount: 81, unit: 'count/min' },
+      ...healthObservation(
+        'synthetic-period-1',
+        'heart_rate',
+        '2026-09-12T01:00:00Z',
+      ),
+      value: { kind: 'quantity', amount: 130, unit: 'count/min' },
     });
-    await expect(f.saveRoute(f.questionText, 'new-question')).rejects.toThrow(
-      'changed',
+    expect(await f.saveRoute(f.questionText, 'new-question')).toMatchObject(
+      refused,
     );
     expect(await f.records.list('visit_question')).toEqual(previous);
   } finally {

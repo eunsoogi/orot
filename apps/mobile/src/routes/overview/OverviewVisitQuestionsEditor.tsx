@@ -1,5 +1,9 @@
 import type { ComponentProps } from 'react';
 import { View } from 'react-native';
+import {
+  VisitAppointmentChangedError,
+  VisitReviewOutdatedError,
+} from '../../agent/visitQuestions/saveRefusal';
 import { ConversationVisitQuestionCard } from '../../aiFeatures/integration/ConversationVisitQuestionCard';
 
 type Props = ComponentProps<typeof ConversationVisitQuestionCard>;
@@ -23,8 +27,11 @@ export function OverviewVisitQuestionsEditor({
       operations={{
         ...operations,
         async save(input) {
-          if (!current() || !(await revalidate()) || !current())
-            throw new Error('The overview visit owner changed.');
+          const outdated = 'The overview visit owner changed.';
+          if (!current()) throw new VisitReviewOutdatedError(outdated);
+          if (!(await revalidate()))
+            throw new VisitAppointmentChangedError(outdated);
+          if (!current()) throw new VisitReviewOutdatedError(outdated);
           return operations.save(input);
         },
       }}

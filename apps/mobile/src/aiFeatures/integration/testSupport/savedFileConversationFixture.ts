@@ -27,11 +27,14 @@ export async function launchFileConversation(
   kind: FileTurnModel,
   database: SqlDatabase,
   hooks: Parameters<typeof selectedFileTurn>[2] = {},
+  /** Local readers of this database that the note itself does not need. */
+  sources: Partial<AiFeatureLocalData> = {},
 ) {
   const storage = createConversationArtifactStorage(database);
-  const registry = new LocalEvidenceReferenceRegistry();
+  const registry = hooks.registry ?? new LocalEvidenceReferenceRegistry();
   const data: AiFeatureLocalData = {
     ...localData([]).data,
+    ...sources,
     openConversationArtifactStorage: async () => storage,
     conversationArtifactDiscovery: async () =>
       createConversationArtifactDiscovery({
