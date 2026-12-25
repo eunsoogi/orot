@@ -213,7 +213,7 @@ export function mapMemoryHitToVisitQuestionEvidence(hit: LocalMemoryHit): {
     !hit.text.trim() ||
     hit.provenance.sourceIds.length === 0 ||
     !isAgentMemoryProvenance(hit.provenance) ||
-    !isProviderVisibleMemory(hit.provenance, hit.memoryKey)
+    !isProviderVisibleMemory(hit.memoryKey)
   ) {
     return null;
   }

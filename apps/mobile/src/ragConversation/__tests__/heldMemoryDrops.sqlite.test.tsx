@@ -105,6 +105,35 @@ describe.each(models)('%s', providerId => {
       expect(f.settlements).toHaveLength(2);
     }));
 
+  test.each([2, 3])(
+    'of %i spoken answers without the person, none loses its memory',
+    answers =>
+      heldMemory(
+        providerId,
+        {
+          spoken: true,
+          marksInAnswer: true,
+          answering: app => app.leave('inactive'),
+        },
+        async f => {
+          const spoken = [
+            preference,
+            // One subject each: a newer memory replaces one on the same subject.
+            '앞으로 답변은 한국어로 받고 싶어요.',
+            '앞으로는 한 번에 한 질문씩 듣고 싶어요.',
+          ].slice(0, answers);
+          for (const words of spoken.slice(1))
+            await f.happens(() => {
+              f.say(words).catch(() => undefined);
+            });
+          expect(await f.savedNotes()).toEqual([]);
+          await f.happens(f.os.comeBack);
+          expect((await f.savedNotes()).sort()).toEqual(spoken.sort());
+          expect(f.settlements).toHaveLength(answers);
+        },
+      ),
+  );
+
   test.each(removals)('nothing is held or saved after $name', ({ remove }) =>
     heldMemory(
       providerId,
@@ -115,7 +144,7 @@ describe.each(models)('%s', providerId => {
       },
       async f => {
         await f.happens(() => {
-          f.say('앞으로 설명은 자세하게 듣고 싶어요.').catch(() => undefined);
+          f.say('앞으로 답변은 한국어로 받고 싶어요.').catch(() => undefined);
         });
         expect(f.session().memoryHeld).toBe(true);
         const held = f.os.waiting();

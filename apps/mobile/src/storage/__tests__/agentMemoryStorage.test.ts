@@ -76,6 +76,8 @@ class TranscriptMemoryDatabase implements SqlDatabase {
     }
     // No stored memory of these fixtures cites a removed source.
     if (query.startsWith('SELECT m.id, m.record_json')) return { rows: [] };
+    // No conversation was ever stored here.
+    if (query.startsWith('SELECT count(*) AS present')) return { rows: [] };
     throw new Error(`Unexpected synthetic SQL: ${query}`);
   }
 }
