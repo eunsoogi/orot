@@ -5,7 +5,7 @@ import {
   TranscriptEvidenceSegmentSchema,
 } from '@orot/domain';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
-import { insertStoredRecord, readStoredRecord } from './recordPersistence';
+import { insertStoredRecord, insertStoredRecords, readStoredRecord } from './recordPersistence';
 import { noteDatabaseEvidenceMutation } from './evidenceChunkCacheState';
 import { STORAGE_TABLES } from './contracts';
 import type { RecordKind } from './contracts';
@@ -158,9 +158,7 @@ export function createTranscriptEvidenceRepository(
         );
         if (existing.rows.length > 0)
           throw new Error('A transcript already exists for this recording.');
-        for (const segment of segments) {
-          await insertStoredRecord(transaction, 'transcript_segment', segment);
-        }
+        await insertStoredRecords(transaction, 'transcript_segment', segments);
       });
       noteDatabaseEvidenceMutation(database);
     },
