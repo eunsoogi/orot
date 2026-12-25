@@ -6,8 +6,9 @@ import {
 } from './evidenceSourceValues';
 import { healthContextMetricLabel } from './healthContextDisplay';
 
-/** The few fields that a person reads by name: a moment, an amount, a severity
- * and what was written. Every other field keeps its stored name, which costs a
+/** The few fields that a person reads by name: a moment, an amount, a severity,
+ * what was written and the counts of doses, whose name stands directly before
+ * a bare number. Every other field keeps its stored name, which costs a
  * model less than half of a translated one. Its value is still in words. */
 const materialFieldWords: Readonly<Record<string, string>> = {
   amount: t('evidenceValue.fieldLabels.amount'),
@@ -15,11 +16,20 @@ const materialFieldWords: Readonly<Record<string, string>> = {
   effectiveAt: t('evidenceValue.fieldLabels.effectiveAt'),
   occurredAt: t('sourceDisplay.measurementAt'),
   severity: t('evidenceValue.fieldLabels.severity'),
+  skipped: t('healthRecords.medicationStatus.skipped'),
+  taken: t('healthRecords.medicationStatus.taken'),
 };
 
 /** The name of one field in the material for a model. */
 export const materialFieldWord = (field: string): string =>
   Object.hasOwn(materialFieldWords, field) ? materialFieldWords[field]! : field;
+
+/** The value of a field in material, by its stored name or by the name that a
+ * model reads. */
+export const materialFieldValue = (
+  row: Readonly<Record<string, unknown>>,
+  field: string,
+): unknown => row[field] ?? row[materialFieldWord(field)];
 
 /** App-authored notes name fields. Name them there as the material does. */
 export const withMaterialFieldWords = (text: string) =>

@@ -1,3 +1,4 @@
+import { materialFieldValue } from '../../aiFeatures/integration/materialWords';
 import { readableMinutes } from '../../aiFeatures/integration/readableHealthMaterial';
 
 type Value = Record<string, unknown>;
@@ -62,7 +63,7 @@ export function periodQuestionQuantityFacts(
   }
   for (const medication of objects(value.medications)) {
     for (const field of ['taken', 'skipped', 'otherDoseRecords'])
-      add(medication[field], '회');
+      add(materialFieldValue(medication, field), '회');
     days(medication.daysWithDoseRecords);
   }
   if (object(value.sleep)) {

@@ -71,6 +71,10 @@ export function repeatedWeightTime(body: string) {
   return `${found[1]}에 잰 체중이 ${earlyMorning.kilograms} kg이에요.`;
 }
 
+/** The stored names of the counts of doses, as a field or as a column. */
+export const expectDoseCountWords = (text: string) =>
+  expect(text).not.toMatch(/"(?:taken|skipped)\\*"/u);
+
 /** A stored instant, a stored unit, minutes with decimals, or a stored name
  * of a field that a person reads by name. */
 export function expectAppWords(text: string) {
@@ -80,4 +84,5 @@ export function expectAppWords(text: string) {
   expect(text).not.toMatch(
     /"(?:amount|description|effectiveAt|occurredAt|severity)\\*":/u,
   );
+  expectDoseCountWords(text);
 }

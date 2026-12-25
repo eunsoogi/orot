@@ -5,6 +5,7 @@ import {
   materialForms,
   materialValues,
 } from '../materialValues';
+import { materialFieldValue } from '../materialWords';
 import { readableHealthMaterial } from '../readableHealthMaterial';
 
 const seoul = (material: Record<string, unknown>) =>
@@ -96,6 +97,16 @@ test('writes a period, a pair and rows of one kind without losing a value', () =
     latest: [{ description: '합성', severity: 3 }],
   });
   expect(seoul(once)).toEqual(once);
+});
+
+test('names the counts of doses in words and reads them by both names', () => {
+  const stored = { taken: 13, skipped: 0, otherDoseRecords: 1 };
+  const worded = seoul(stored);
+  expect(worded).toEqual({ 복용함: 13, 건너뜀: 0, otherDoseRecords: 1 });
+  for (const row of [stored, worded])
+    expect(
+      Object.keys(stored).map(field => materialFieldValue(row, field)),
+    ).toEqual([13, 0, 1]);
 });
 
 test('leaves what a person or another app wrote, and fields without a word', () => {

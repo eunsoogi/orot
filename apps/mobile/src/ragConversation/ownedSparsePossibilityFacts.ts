@@ -1,5 +1,6 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import { materialFieldValue } from '../aiFeatures/integration/materialWords';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 import { t } from '../i18n';
@@ -81,8 +82,8 @@ function classifySparseTopic(
         row.medications.every(
           item =>
             isObject(item) &&
-            item.taken === 0 &&
-            item.skipped === 0 &&
+            materialFieldValue(item, 'taken') === 0 &&
+            materialFieldValue(item, 'skipped') === 0 &&
             item.otherDoseRecords === 0,
         )
         ? undefined

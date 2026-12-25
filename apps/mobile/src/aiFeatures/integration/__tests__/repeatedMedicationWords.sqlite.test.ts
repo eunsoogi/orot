@@ -2,6 +2,7 @@ import '../../../../test-support/mocks/memoryDatabase';
 import { createRecordRepository } from '@orot/storage';
 import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { t } from '../../../i18n';
 import * as civilTime from '../../../i18n/civilTime';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
@@ -11,7 +12,10 @@ import {
 } from '../../../healthEvidence/healthContext/testSupport/coverageRecords';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { runDailySummary } from '../testSupport/dailySummaryRun';
-import { expectAppWords } from '../testSupport/earlyMorningRecords';
+import {
+  expectAppWords,
+  expectDoseCountWords,
+} from '../testSupport/earlyMorningRecords';
 import { visitQuestionRun } from '../testSupport/externalVisitRun';
 import {
   askAboutHealth,
@@ -47,6 +51,13 @@ function expectLocalDoseTimes(text: string) {
     expect(text).not.toContain(time.instant.slice(0, 16));
   }
 }
+/** The counts of the first medication have the names that the app shows. */
+function expectNamedDoseCounts(sent: string) {
+  const plain = sent.replaceAll('\\', '');
+  expect(plain).toContain(`"${t('healthRecords.medicationStatus.taken')}":2`);
+  expect(plain).toContain(`"${t('healthRecords.medicationStatus.skipped')}":1`);
+  expectDoseCountWords(sent);
+}
 /** The state of a schedule is a code for the model. No person reads it. */
 const expectNoScheduleCode = (shown: string) =>
   expect(shown).not.toMatch(/registered|not_available|scheduleStatus/u);
@@ -71,6 +82,7 @@ describe.each(cases)(
           expect(outcome).toMatchObject({ status: 'answer' });
           const sent = bodies.at(-1)!;
           expectLocalDoseTimes(sent);
+          expectNamedDoseCounts(sent);
           expect(sent).toContain('scheduleStatus');
           const { answer } = outcome as { answer: string };
           expectLocalDoseTimes(answer);
@@ -97,6 +109,7 @@ describe.each(sizes)('with medications and a %s record set', size => {
         rationale: repeatedDoseTimes,
       });
       expectLocalDoseTimes(bodies.at(-1)!);
+      expectNamedDoseCounts(bodies.at(-1)!);
       expectLocalDoseTimes(JSON.parse(saved).rationale);
     },
   );
