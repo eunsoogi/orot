@@ -7,6 +7,7 @@ import { carriedSummaryTriggers } from './carriedSummaryTriggers';
 import { citedRecordDeletions, citedRecordEdits } from './citedSourceChanges';
 import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
 import { replaceTriggerDefinition } from './triggerDefinition';
+import { voiceCallPartReadable } from './voiceCallLineage';
 
 /** The one summary that the next Conversation session starts from, and what it
  * was written from. It is working data: no screen lists it and no log holds it. */
@@ -58,7 +59,8 @@ export const carriedSourcesOpen = (eligibleTurn: string) =>
     WHEN 'question' THEN EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id = c.id AND a.session_id = c.session_id)
       AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = c.id)
       AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id = c.id) AND ${openSession}
-    WHEN 'call' THEN EXISTS (SELECT 1 FROM conversation_voice_observed_captions v WHERE v.session_id = c.session_id AND v.marker_id = c.id) AND ${openSession}
+    WHEN 'call' THEN EXISTS (SELECT 1 FROM conversation_voice_observed_captions v WHERE v.session_id = c.session_id AND v.marker_id = c.id)
+      AND ${voiceCallPartReadable('c.revision', 'c.id')} AND ${openSession}
     WHEN 'daily' THEN EXISTS (SELECT 1 FROM symptom_summary_runs r JOIN daily_report_revisions d ON d.run_id = r.id
       JOIN daily_report_heads h ON h.identity_key = d.identity_key AND h.deleted = 0
       WHERE r.id = c.id AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = h.active_run_id))

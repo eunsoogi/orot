@@ -2,14 +2,12 @@ import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localE5Backend';
 import '../../../test-support/mocks/ownedRepositories';
 import '../../../test-support/mocks/typedDeviceKeychain';
+import '../testSupport/mockLookupStorage';
 import { createRecordRepository } from '@orot/storage';
-import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { appDataReads } from '../../conversationTools/appDataReads';
-import { localE5NativeBackend } from '../../rag/localE5NativeBackend';
 import { visitQuestionsLinkMemoryDeviceOwner } from '../../storage/ordinaryConversationMemoryDeviceOwner';
-import * as secureDatabase from '../../storage/secureDatabase';
 import { everySavedMemoryKind } from '../testSupport/everySavedMemoryKind';
 import {
   lookupModels,
@@ -23,6 +21,7 @@ import {
   type SavedMemoryKind,
   type SavedMemoryWord,
 } from '../testSupport/savedMemoryKinds';
+import { ownLookupDatabase } from '../testSupport/ownLookupDatabase';
 import { savedMemoryTexts } from '../testSupport/savedMemoryTexts';
 import { savedMemoryWords as words } from '../testSupport/savedMemoryWords';
 import {
@@ -30,22 +29,6 @@ import {
   type SavedMemory,
 } from '../unifiedSavedMemories';
 
-jest.mock('../../calendar/calendarBridge', () => ({
-  createCalendarBridge: () => ({
-    addEventStoreListener: () => ({ remove() {} }),
-    listEventsInRange: async (fromInclusive: string, toExclusive: string) => ({
-      access: 'fullAccess',
-      events: [],
-      query: {
-        fromInclusive,
-        toExclusive,
-        resultLimit: null,
-        complete: true,
-        omittedEventCount: 0,
-      },
-    }),
-  }),
-}));
 jest.mock('../unifiedSavedMemories', () =>
   require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
     'src/memory/unifiedSavedMemories',
@@ -56,17 +39,6 @@ jest.mock('../openSavedGeneratedReportReferences', () =>
     'src/memory/openSavedGeneratedReportReferences',
   ),
 );
-jest.mock('../../aiFeatures/integration/localData', () =>
-  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
-    'src/aiFeatures/integration/localData',
-  ),
-);
-jest.mock('../../aiFeatures/integration/conversationLocalAccess', () =>
-  require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
-    'src/aiFeatures/integration/conversationLocalAccess',
-  ),
-);
-
 type Model = keyof typeof lookupModels;
 const models = Object.keys(lookupModels) as Model[];
 type Lookups = Awaited<ReturnType<typeof modelLookups>>;
@@ -104,25 +76,9 @@ beforeAll(async () => {
       keychain.set(options!.service!, { username, password });
       return {} as never;
     });
-  // Equal vectors: ranking never hides an item that a tool may return.
-  const vector = Array.from(
-    { length: LOCAL_EMBEDDING_IDENTITY.dimension },
-    () => Math.sqrt(1 / LOCAL_EMBEDDING_IDENTITY.dimension),
-  );
-  jest
-    .mocked(localE5NativeBackend.embedBatch)
-    .mockImplementation(async texts => texts.map(() => vector));
   store = await everySavedMemoryKind();
   const records = createRecordRepository(store.database);
-  const secure = jest.mocked(secureDatabase);
-  secure.openLocalAgentMemoryDatabase.mockResolvedValue(store.database);
-  secure.openLocalStorage.mockResolvedValue(records as never);
-  secure.isCurrentLocalAgentMemoryDatabase.mockImplementation(
-    owner => owner === store.database,
-  );
-  secure.isCurrentLocalRecordRepository.mockImplementation(
-    owner => (owner as unknown) === records,
-  );
+  ownLookupDatabase(store.database, records);
   const look = (model: Model) => modelLookups(lookupModels[model], everyWord);
   await store.saveHistory();
   withoutLinks = await look('on the device');

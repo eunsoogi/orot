@@ -15,7 +15,7 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     var policy = "common-tools-v3"
 
     private static let account = "live-conversation-tools-policy"
-    private static let versions = [("common-tools-v5", "v5"), ("common-tools-v4", "v4"), ("common-tools-v3", "v3")]
+    private static let versions = ["v6", "v5", "v4", "v3"].map { ("common-tools-" + $0, $0) }
     private static func service(_ generation: String, _ version: String) -> String {
         "com.orot.mobile.live-conversation-tools-policy.\(version)." + generation
     }
@@ -63,7 +63,7 @@ struct LiveConversationToolsSettingsWitness: Equatable {
     private static func snapshot(base: LiveResponsesSettingsGrant, key: String,
                                  read: (String, String) -> [String: Any]?, policy: (String, String) -> [String: String]?) -> Self?
     {
-        // Each reviewed scope has a distinct marker. Older grants keep their catalog.
+        // Each reviewed scope has a distinct marker. JS registers tools only for the newest one.
         let found = versions.compactMap { version, suffix in
             policy(service(base.generation, suffix), account).map { (version: version, marker: $0) }
         }.first

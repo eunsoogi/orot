@@ -70,7 +70,14 @@ const turnItem = (database: SqlDatabase, turn: CarriedTurn): Item => ({
           : kind === 'question'
             ? { at, question }
             : { at, question, answer },
-      sources: [{ kind, id: turn.id, revision: '', sessionId: turn.sessionId }],
+      sources: [
+        {
+          kind,
+          id: turn.id,
+          revision: turn.call ?? '',
+          sessionId: turn.sessionId,
+        },
+      ],
     };
   },
 });

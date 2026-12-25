@@ -22,6 +22,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { healthOverviewEvidence } from './healthOverviewEvidence';
 import { scopedEvidenceItems } from './evidenceItemScope';
 import { localEvidenceKey } from './evidenceSnapshot';
+import { LOCAL_SEARCH_FAILURE_GAP } from './observeLocalSearchFailures';
 import { manualHistoryEffectiveDate } from './manualHistoryEvidence';
 import {
   jsonByteLength,
@@ -204,13 +205,7 @@ export function createLocalEvidenceSearchTool(input: {
         const items: EvidenceItem[] = [];
         return {
           items,
-          coverage: [
-            coverageFor(
-              items,
-              true,
-              '로컬 검색을 사용할 수 없어 근거를 찾지 못했어요.',
-            ),
-          ],
+          coverage: [coverageFor(items, true, LOCAL_SEARCH_FAILURE_GAP)],
           conflicts: [],
         } satisfies EvidenceBatch;
       }

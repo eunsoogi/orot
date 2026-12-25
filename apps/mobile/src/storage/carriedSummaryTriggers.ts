@@ -1,5 +1,6 @@
 import {
   builtOnReplacedDaily,
+  callInBasis,
   CARRIED_SUMMARY_SOURCES_TABLE as sources,
   inSummaryBasis,
   replacedDailyVersion,
@@ -16,6 +17,7 @@ const conversation = ['turn', 'question', 'call'];
 const answer = (id: string) => inSummaryBasis("'generated_conversation'", id);
 const report = (id: string) => inSummaryBasis("'generated_summary'", id);
 const web = (id: string) => inSummaryBasis("'generated_research'", id);
+const call = (id: string) => inSummaryBasis(`'${callInBasis}'`, id);
 /** A `question` is a turn whose answer was left out, so only its removal counts. */
 const turn = (id: string) =>
   `(${used(['question'], `c.id = ${id}`)} OR ${answer(id)})`;
@@ -39,7 +41,8 @@ export function carriedSummaryTriggers(
   /** A source, or something it was built on, belongs to the conversation. */
   const inSession = (id: string) =>
     `(${used(conversation, `c.session_id = ${id}`)}
-      OR EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.session_id = ${id} AND ${answer('a.id')})${
+      OR EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.session_id = ${id} AND ${answer('a.id')})
+      OR EXISTS (SELECT 1 FROM conversation_voice_end_markers m WHERE m.session_id = ${id} AND ${call('m.id')})${
         research
           ? `
       OR EXISTS (SELECT 1 FROM research_artifacts r WHERE ${web("'research-' || r.id")}
@@ -102,10 +105,7 @@ export function carriedSummaryTriggers(
         'call_removed',
         'DELETE',
         'conversation_voice_observed_captions',
-        used(
-          ['call'],
-          'c.id = OLD.marker_id AND c.session_id = OLD.session_id',
-        ),
+        `(${used(['call'], 'c.id = OLD.marker_id AND c.session_id = OLD.session_id')} OR ${call('OLD.marker_id')})`,
       ],
       [
         'session_hidden',

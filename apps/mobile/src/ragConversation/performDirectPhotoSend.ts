@@ -11,23 +11,17 @@ import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 import type { conversationDirectPhotoPorts } from './conversationDirectPhotoPorts';
 import type { ConversationSessions } from './conversationSessionTypes';
 import { conversationExecutionNative } from './conversationExecutionNative';
-import { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+import type { openAcceptedPhotoExecution } from './openAcceptedPhotoExecution';
+import { preparePhotoTransfer } from './preparePhotoTransfer';
+import { appReturned } from './conversationAppReturn';
+import type { DirectPhotoSendAction } from './directPhotoSendAction';
+import { appLeft, photoReplySave } from './photoReplySave';
+import type { DirectPhotoComposerState } from './useDirectPhotoDraftLifecycle';
 import { sendReviewedDirectPhotoGroup } from './sendReviewedDirectPhotoGroup';
-export type DirectPhotoComposerState = {
-  images?: readonly string[];
-  picking?: true;
-  sending?: true;
-  message?: string;
-};
 /** The settings/transport contract is unchanged. A positively admitted short
  * lease may own exactly one pending outgoing row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
-  action: {
-    controller: AbortController;
-    owns: () => boolean;
-    /** Ends this Send for a change of its own authority; its message returns. */
-    withdraw: () => void;
-  };
+  action: DirectPhotoSendAction;
   images: readonly string[];
   publish?: PublishDirectPhoto;
   sessionId: number;
@@ -38,24 +32,35 @@ export async function performDirectPhotoSend(input: {
   setState: (state: DirectPhotoComposerState) => void;
   retired: (controller: AbortController) => void;
 }) {
-  const { controller, owns, withdraw } = input.action;
-  const { images, publish, sessionId, ports, store } = input;
+  const { action, images, publish, sessionId, ports, store } = input;
   const { current, visible, setState, retired } = input;
+  const { controller, owns, withdraw } = action;
+  const { signal } = controller;
   const submission = captureDirectPhotoPrompt(store, sessionId);
   const { prompt } = submission;
   const unavailable = t('ragConversation.photo.imageUnavailable');
+  const refuse = (message: string) => setState({ images, message });
   const retain = store.retainDirectPhoto(sessionId);
   if (!retain) {
-    setState({ images, message: unavailable });
-    retired(controller);
-    return;
+    refuse(unavailable);
+    return retired(controller);
   }
   const ownsPrompt = () => owns() && submission.current();
   let committed = false,
     enteredNative = false;
   const owner = acceptedPhotoPresentation(store.directPhotoDrafts);
+  const adapter = conversationExecutionNative();
+  const halt = () => (retain.current() ? action.stop() : controller.abort());
   let transfer: ReturnType<typeof owner.accept>;
   let lease: Awaited<ReturnType<typeof openAcceptedPhotoExecution>>;
+  let stopWaiting: (() => void) | undefined;
+  /** The composer cannot take a failure while the app is away or locked, so the
+   * whole message returns with the text of that failure. */
+  const failed = (message?: string, keepsPhotos = true) => {
+    if ((appLeft() || store.directPhotoDrafts.paused()) && action.fail(message))
+      return;
+    setState({ ...(keepsPhotos && { images }), ...(message && { message }) });
+  };
   let frame: DirectPhotoPresentation | undefined;
   const present: PublishDirectPhoto = event => {
     if (event && 'sessionId' in event && event.pending) frame = event;
@@ -67,113 +72,102 @@ export async function performDirectPhotoSend(input: {
   };
   setState(publish ? { sending: true } : { images, sending: true });
   if (!ownsPrompt() || !submission.accept(retain.start)) {
-    setState({ images, message: unavailable });
-    retired(controller);
-    return;
+    refuse(unavailable);
+    return retired(controller);
   }
   const presentation = beginDirectPhotoPresentation(
     publish ? present : undefined,
-    controller.signal,
+    signal,
     sessionId,
     retain.id,
     images,
   );
   // A locally accepted Send can be interrupted before a UIKit lease exists.
   // Record only its identity; the registry cannot admit or restart transport.
-  const stopObservingUnleased =
-    publish && owner.observeUnleased(sessionId, controller);
+  const stopObservingUnleased = publish && owner.observeUnleased(controller);
   const stop = () => {
-    if (!retain.current() || (!transfer && !ownsPrompt())) controller.abort();
+    if (!retain.current() || (!transfer && !action.answered() && !ownsPrompt()))
+      controller.abort();
   };
   const unsubscribeOwner = store.subscribe(stop);
-  controller.signal.addEventListener('abort', retain.cancel, { once: true });
+  signal.addEventListener('abort', retain.cancel, { once: true });
   try {
     const authorization = await ports.authorization();
-    if (!ownsPrompt()) return;
+    if (!ownsPrompt()) return halt();
     const delivery =
       authorization && conversationPhotoDelivery(authorization.selected);
     if (!authorization || delivery?.status !== 'supported') {
-      setState({
-        images,
-        message:
-          delivery?.status === 'unavailable'
-            ? unavailable
-            : t('ragConversation.photo.imageUnsupported'),
-      });
+      refuse(
+        delivery?.status === 'unavailable'
+          ? unavailable
+          : t('ragConversation.photo.imageUnsupported'),
+      );
       return;
     }
     const grant = await ports.grant(
       authorization.selected,
-      controller.signal,
+      signal,
       images.length,
     );
-    if (!ownsPrompt() || !authorization.current() || !delivery.current())
-      return withdraw();
+    if (!authorization.current() || !delivery.current()) return withdraw();
+    if (!ownsPrompt()) return halt();
     if (!grant || !grant.current()) {
-      setState({
-        images,
-        message: t('ragConversation.photo.imageSettingsRequired'),
-      });
+      refuse(t('ragConversation.photo.imageSettingsRequired'));
       return;
     }
     const authorized = () =>
       authorization.current() && grant.current() && delivery.current();
     const requestOwner = () => retain.current() && authorized();
     // No notification has to come first: the reason is read where it ends.
-    const end = () => (authorized() ? controller.abort() : withdraw());
+    const end = () => (authorized() ? halt() : withdraw());
     const admitted = () =>
+      !signal.aborted &&
       requestOwner() &&
-      (transfer
-        ? transfer.current() && lease?.current() === true
-        : ownsPrompt());
+      (action.answered() ||
+        (transfer
+          ? transfer.current() && lease?.current() === true
+          : ownsPrompt()));
+    // The app switcher does not end a Send. It starts its transfer in front.
+    const untilFront = async () => {
+      if (AppState.currentState === 'inactive' && adapter?.bridgeAvailable)
+        await appReturned(adapter, signal);
+    };
     const result = await sendReviewedDirectPhotoGroup({
       mediaTools: store.mediaTools,
       authorization,
       grant,
       images,
       prompt,
-      controller,
+      signal,
       withdraw,
+      stop: halt,
+      untilFront,
       admitted,
-      backgroundCurrent: () =>
-        transfer?.current() === true && lease?.current() === true,
       async prepare() {
-        const adapter = publish ? conversationExecutionNative() : undefined;
-        if (publish)
-          lease = await openAcceptedPhotoExecution({
+        const ready =
+          !publish ||
+          (await preparePhotoTransfer({
             adapter,
+            single: images.length === 1,
+            untilFront,
+            opened: next => (lease = next),
             requestId: retain.id,
-            signal: controller.signal,
+            signal,
             foregroundOwner: () => ownsPrompt() && requestOwner(),
             requestOwner,
-            interrupt(reason) {
-              if (!committed && reason !== 'protected-data')
-                owner.interrupt(controller);
-              if (!controller.signal.aborted) controller.abort();
-            },
-          });
-        // If a single photo acquired a lease, require fresh native protection proof.
-        if (images.length === 1 && adapter?.bridgeAvailable) {
-          const safe = lease
-            ? await lease.recheck()
-            : await adapter.protectedDataAvailable().catch(() => false);
-          if (
-            safe !== true ||
-            AppState.currentState !== 'active' ||
-            (adapter.currentPhase && adapter.currentPhase() !== 'active')
-          ) {
-            controller.abort();
-            return false;
-          }
-        }
-        return ownsPrompt() && requestOwner() && (!lease || lease.current());
+            handedOver: action.handedOver,
+            interrupt: halt,
+          }));
+        if (!ready) halt();
+        return (
+          ready && ownsPrompt() && requestOwner() && lease?.current() !== false
+        );
       },
       atNativeStart() {
         const sessionCanStart = () =>
           ownsPrompt() &&
           requestOwner() &&
-          AppState.currentState !== 'inactive' &&
-          AppState.currentState !== 'background' &&
+          !appLeft() &&
           (!lease || (AppState.currentState === 'active' && lease.current()));
         if (!sessionCanStart() || !retain.hasPending()) {
           end();
@@ -187,52 +181,58 @@ export async function performDirectPhotoSend(input: {
             publish?.({ retireRequestId: retain.id });
           } else lease.close();
         }
-        if (admitted() && retain.activate()) return admitted();
+        if (admitted() && retain.activate()) {
+          action.sent();
+          return admitted();
+        }
         end();
         return false;
       },
     });
     if (!admitted()) return end();
     if (result.status === 'answer') {
-      if (transfer && !(await lease?.recheck())) return end();
+      action.answer();
+      const save = photoReplySave({ execution: adapter, lease, signal });
+      stopWaiting = save.close;
+      const keepCaption =
+        grant.retainAuthoredCaption === true &&
+        !images.some(image => prompt.includes(image));
       committed =
         !images.some(image => result.text.includes(image)) &&
-        (await retain
-          .commit(
-            result,
-            admitted,
-            grant.retainAuthoredCaption === true &&
-              !images.some(image => prompt.includes(image)),
-            images.length,
-          )
-          .catch(() => false));
-      if (!admitted()) return end();
-      unsubscribeOwner();
-      if (committed) {
-        presentation?.complete();
-        await retain.storeCommittedPhoto(images, admitted).catch(() => {});
-        if (!admitted()) return;
+        (await save.write(allowed =>
+          action.save(() =>
+            retain.commit(
+              result,
+              () => allowed() && admitted(),
+              keepCaption,
+              images.length,
+            ),
+          ),
+        ));
+      if (!committed) {
+        if (!admitted()) return end();
+        return failed(t('ragConversation.photo.imageReplyNotSaved'), false);
       }
-      setState(
-        committed
-          ? {}
-          : { message: t('ragConversation.photo.imageReplyNotSaved') },
-      );
+      unsubscribeOwner();
+      presentation?.complete();
+      if (await save.ready())
+        await retain.storeCommittedPhoto(images, save.allowed).catch(() => {});
+      setState({});
     } else {
-      setState({
-        images,
-        ...(result.status === 'unsupported' ||
-        result.status === 'unavailable' ||
-        (result.status === 'refused' && result.reason === 'provider')
-          ? { message: unavailable }
-          : {}),
-      });
+      failed(
+        result.status === 'unsupported' ||
+          result.status === 'unavailable' ||
+          (result.status === 'refused' && result.reason === 'provider')
+          ? unavailable
+          : undefined,
+      );
     }
   } catch {
-    if (owns()) setState({ images, message: unavailable });
+    if (owns()) failed(unavailable);
   } finally {
     unsubscribeOwner();
-    controller.signal.removeEventListener('abort', retain.cancel);
+    stopWaiting?.();
+    signal.removeEventListener('abort', retain.cancel);
     if (!committed) retain.cancel();
     stopObservingUnleased?.();
     transfer?.close();
@@ -244,7 +244,7 @@ export async function performDirectPhotoSend(input: {
     )
       submission.restore();
     presentation?.dispose(true);
-    if (visible() && (controller.signal.aborted || !current())) setState({});
+    if (visible() && (signal.aborted || !current())) setState({});
     retired(controller);
   }
 }

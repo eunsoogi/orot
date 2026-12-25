@@ -1,7 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
 import { carriedRevision } from './carriedSummaryRevision';
 import type { CarriedSummarySource } from './carriedSummaryStore';
-import { readCarriedTurn } from './carriedSummaryTurns';
+import { readCarriedCall, readCarriedTurn } from './carriedSummaryTurns';
 
 /** Whether a source is still what the request read. A day made again meanwhile
  * is not: its replaced version is only watched once a summary uses it, so an
@@ -19,6 +19,8 @@ export async function carriedSourceUnchanged(
     return rows.length > 0;
   }
   if (source.kind === 'turn') return !!(await readCarriedTurn(tx, source.id));
+  if (source.kind === 'call')
+    return (await readCarriedCall(tx, source.id))?.call === source.revision;
   if (source.kind === 'recap') {
     const { rows } = await tx.execute(
       'SELECT payload_json FROM recap_results WHERE recording_id = ?',
