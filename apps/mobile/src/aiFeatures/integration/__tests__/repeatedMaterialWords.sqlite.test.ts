@@ -19,9 +19,10 @@ import {
   earlyMorning,
   expectAppWords,
   putWeightAt,
+  repeatedSymptomTime,
   repeatedWeightTime,
-  seedEarlyMorningWeight,
-} from '../testSupport/earlyMorningWeight';
+  seedEarlyMorningSymptom,
+} from '../testSupport/earlyMorningRecords';
 import { runDailySummary } from '../testSupport/dailySummaryRun';
 import { visitQuestionRun } from '../testSupport/externalVisitRun';
 import {
@@ -46,22 +47,26 @@ const evidenceOf = (body: string) => {
   const plain = body.replaceAll('\\', '');
   const from = plain.indexOf('health_context: ');
   expect(from).toBeGreaterThan(-1);
-  return plain.slice(from, plain.lastIndexOf('health_context: ') + 2000);
+  return plain.slice(from, plain.indexOf('"coverage":', from) + 1 || undefined);
 };
 
-describe.each(kinds)('%s', kind => {
+const cases = kinds.flatMap(kind =>
+  (['short', 'dense'] as const).map(size => [kind, size] as const),
+);
+
+describe.each(cases)('%s with a %s record set', (kind, size) => {
   test.each(reportRoutes)(
     'shows the local time when %s repeats its material',
     route =>
       withMigratedDatabase(async ({ database }) => {
-        await seedCoverageRecords(database, 'short');
-        await seedEarlyMorningWeight(database);
+        await seedCoverageRecords(database, size);
+        await seedEarlyMorningSymptom(database);
         const { outcome, bodies } = await askAboutHealth(
           database,
           route,
           kind,
-          coverageWindow('short'),
-          repeatedWeightTime,
+          coverageWindow(size),
+          repeatedSymptomTime,
         );
         expect(outcome).toMatchObject({ status: 'answer' });
         const sent = bodies.at(-1)!;
@@ -70,7 +75,7 @@ describe.each(kinds)('%s', kind => {
         expect(sent).not.toContain(earlyMorning.instant);
         expectAppWords(evidenceOf(sent));
         const { answer } = outcome as { answer: string };
-        expect(answer).toContain(`${earlyMorning.shown}에 잰 체중`);
+        expect(answer).toContain(`${earlyMorning.shown}에 기록된 증상`);
         expect(answer).not.toContain('21:19');
       }),
   );

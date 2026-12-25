@@ -20,7 +20,7 @@ import {
   earlyMorning,
   expectAppWords,
   seedEarlyMorningWeight,
-} from '../../aiFeatures/integration/testSupport/earlyMorningWeight';
+} from '../../aiFeatures/integration/testSupport/earlyMorningRecords';
 import {
   HEALTH_CONTEXT_TOPICS,
   type HealthContextTopic,

@@ -115,7 +115,7 @@ test.each([
       current.authorize.mockImplementation(async request =>
         scenario === 'revoked' ||
         (scenario === 'revoked-before-dispatch' &&
-          JSON.stringify(request).includes('meanBpm'))
+          JSON.stringify(request).includes('평균 심박수'))
           ? 'renewal_required'
           : 'authorized',
       );

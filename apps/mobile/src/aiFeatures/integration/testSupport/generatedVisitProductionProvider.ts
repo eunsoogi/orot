@@ -162,12 +162,12 @@ export function prepareGeneratedVisitProductionProvider(
 
 /** A symptom keeps the period small enough for the final request at 4096. */
 export async function seedChosenHealthRead(database: SqlDatabase) {
-  const { effectiveAt, recordedAt, ingestedAt, provenance, reviewState } =
+  const { effectiveAt, ingestedAt, provenance, reviewState } =
     healthObservation('synthetic-read', 'heart_rate', '2026-10-01T01:00:00Z');
   await createRecordRepository(database).put('symptom_entry', {
     id: 'synthetic-read',
     effectiveAt,
-    recordedAt,
+    recordedAt: effectiveAt,
     ingestedAt,
     provenance,
     reviewState,

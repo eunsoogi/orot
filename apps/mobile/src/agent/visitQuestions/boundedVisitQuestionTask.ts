@@ -1,8 +1,4 @@
-import { visitPromptRow } from './visitPromptRow';
-import {
-  readableCoverage,
-  readableVisitContext,
-} from '../../aiFeatures/integration/readablePromptRows';
+import { visitPromptLines } from './visitPromptRow';
 import type { LanguageModelMessage } from '@orot/model-runtime';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
@@ -50,16 +46,11 @@ export function boundedVisitQuestionTask(
     createMessages(
       input: VisitQuestionResponderInput,
     ): readonly LanguageModelMessage[] {
-      const evidence = input.evidence.items.map(visitPromptRow);
       return [
         {
           role: 'user',
           content: [
-            `Request: ${input.request}`,
-            `Appointment and user context: ${JSON.stringify(readableVisitContext(input.context))}`,
-            `Available evidence: ${JSON.stringify(evidence)}`,
-            `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
-            `Search coverage and limits: ${JSON.stringify(readableCoverage(input.evidence.coverage))}`,
+            ...visitPromptLines(input),
             `Offered app clarification IDs: ${JSON.stringify(clarificationIds(input))}`,
           ].join('\n'),
         },
