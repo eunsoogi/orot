@@ -192,5 +192,7 @@ export const coreTests = [
   // Real frames and speech of the page actions, on the production pages with synthetic data.
   'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnAnOrdinaryIPhone',
   'OrotUITests/PageActionDeletePlaceUITests/testVoiceOverReadsPageActionsInOrderAndKeepsFocusOnDelete',
+  // The external transfer consent fits on one page with every group it can name.
+  'OrotUITests/ExternalConsentUITests/testTallestConsentFitsOnePageOnAnOrdinaryIPhone',
   'OrotUITests/FormScrollGeometryUITests/testFormGestureBoundaries',
 ];
