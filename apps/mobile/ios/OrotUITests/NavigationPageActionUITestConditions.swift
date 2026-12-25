@@ -24,7 +24,7 @@ enum NavigationPageActionUITestConditions {
         let direct = app.buttons["navigation-tab-\(tab)"]
         let more = app.buttons["navigation-page-action-overflow"]
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in direct.exists || more.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [direct, more]), .completed, app.debugDescription)
         if direct.exists {
             return false
         }
@@ -95,7 +95,7 @@ enum NavigationPageActionUITestConditions {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             action.exists && action.isEnabled && action.isHittable && app.frame.contains(action.frame) && action.frame.maxY <= keyboard.frame.minY
         }, object: nil)
-        let settled = UITestConditions.wait(for: [ready]) == .completed
+        let settled = UITestConditions.wait(for: [ready], on: [action, keyboard]) == .completed
         guard settled, keyboardActionReady(action, keyboard: keyboard, app: app, testCase: testCase) else {
             XCTFail("The native action must remain directly reachable above the keyboard")
             throw NSError(domain: "NavigationActionReadiness", code: 1)

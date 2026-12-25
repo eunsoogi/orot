@@ -39,7 +39,7 @@ enum LiteratureConsentUITestConditions {
         let dismissal = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             MainActor.assumeIsolated { !sheet.exists }
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [dismissal]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [dismissal], on: [sheet]), .completed)
         XCTAssertTrue(UITestConditions.exists(node("summary-visual-picker")))
         node("summary-visual-literature").tap()
         XCTAssertTrue(UITestConditions.exists(node("external-medical-evidence-screen")))

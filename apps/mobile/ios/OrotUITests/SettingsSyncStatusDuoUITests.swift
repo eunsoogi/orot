@@ -91,7 +91,7 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
             },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [completed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [completed], on: [saved]), .completed, app.debugDescription)
     }
 
     @MainActor
@@ -201,7 +201,7 @@ final class SettingsSyncStatusDuoUITests: OrotFailFastTestCase {
             },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [app.windows.firstMatch]), .completed, app.debugDescription)
     }
 
     @MainActor

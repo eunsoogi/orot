@@ -87,7 +87,7 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
             input.tap()
             input.typeText("complete synthetic\nsecond line\nthird line")
             let grows = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in field.frame.height > baseline + 10 }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [grows]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [grows], on: [field]), .completed)
             RecordingFixtureUITestConditions.capture(app, "conversation-multiline-\(suffix)", testCase: self)
             let initialSend = app.buttons.matching(identifier: "rag-conversation-send").firstMatch
             XCTAssertTrue(UITestConditions.exists(initialSend))
@@ -98,7 +98,7 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
             let clearsHeight = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 abs(field.frame.height - 44) <= 1
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [clearsHeight]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [clearsHeight], on: [field]), .completed)
             let citation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "원문 근거 열기")).firstMatch
             XCTAssertTrue(UITestConditions.exists(citation))
             let conversationPage = node(app, "rag-conversation-history")
@@ -106,7 +106,7 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
             let readable = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 citation.isHittable && citation.frame.maxY <= self.node(app, "rag-conversation-composer").frame.minY
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [readable]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [readable], on: [citation, node(app, "rag-conversation-composer")]), .completed)
             RecordingFixtureUITestConditions.capture(app, "conversation-completed-\(suffix)", testCase: self)
             citation.tap()
             XCTAssertTrue(UITestConditions.exists(node(app, "ai-feature-source-detail")))
@@ -130,7 +130,7 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
                 let previousWidth = app.frame.width
                 XCUIDevice.shared.orientation = .landscapeLeft
                 let expanded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(app.frame.width - previousWidth) > 0.5 }, object: nil)
-                XCTAssertEqual(UITestConditions.wait(for: [expanded]), .completed)
+                XCTAssertEqual(UITestConditions.wait(for: [expanded], on: [app]), .completed)
                 XCTAssertEqual(input.value as? String, "draft while the answer is in progress")
                 ConversationComposerDockUITestConditions.assertReachable(stop, in: app)
                 XCTAssertTrue(stop.isHittable, stop.debugDescription)
@@ -138,7 +138,7 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
                 let expandedWidth = app.frame.width
                 XCUIDevice.shared.orientation = .portrait
                 let compact = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(app.frame.width - expandedWidth) > 0.5 }, object: nil)
-                XCTAssertEqual(UITestConditions.wait(for: [compact]), .completed)
+                XCTAssertEqual(UITestConditions.wait(for: [compact], on: [app]), .completed)
                 XCTAssertEqual(input.value as? String, "draft while the answer is in progress")
                 ConversationComposerDockUITestConditions.assertReachable(stop, in: app)
                 XCTAssertTrue(stop.isHittable, stop.debugDescription)
@@ -155,7 +155,7 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
             let sameAnchor = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 abs(send.frame.maxY - field.frame.maxY) <= 1 && abs(send.frame.height - 44) <= 1
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [sameAnchor]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [sameAnchor], on: [send, field]), .completed)
             RecordingFixtureUITestConditions.capture(app, "conversation-cancelled-\(suffix)", testCase: self)
             NavigationPageActionUITestConditions.tap(app, id: "rag-conversation-sessions-toggle", label: "대화 목록")
             let row = node(app, pendingRowID)
@@ -175,7 +175,7 @@ final class KeyboardSafeAreaUITests: OrotFailFastTestCase {
             let pendingUndoWidth = app.frame.width
             XCUIDevice.shared.orientation = .landscapeLeft
             let pendingUndoReflow = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in abs(app.frame.width - pendingUndoWidth) > 0.5 }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [pendingUndoReflow]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [pendingUndoReflow], on: [app]), .completed)
             let undo = node(app, "conversation-history-undo")
             FormUITestConditions.reveal(undo, in: app, scrollID: "conversation-history-page", keyboardMayBeVisible: false)
             XCTAssertTrue(UITestConditions.exists(undo) && undo.isHittable && app.frame.contains(undo.frame))

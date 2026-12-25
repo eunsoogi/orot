@@ -66,7 +66,7 @@ final class FeatureEntryDuoUITests: OrotFailFastTestCase {
             },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [changedFrame]), .completed, "The active window must report the new orientation")
+        XCTAssertEqual(UITestConditions.wait(for: [changedFrame], on: [app]), .completed, "The active window must report the new orientation")
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try assertConversationFitsContentLane(app)
 

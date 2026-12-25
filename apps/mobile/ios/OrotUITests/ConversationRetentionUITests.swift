@@ -30,7 +30,7 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
             let error = UITestConditions.element(app, "rag-conversation-error")
             // A terminal error prevents a preview from appearing for this request.
             let outcome = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in partial.exists || error.exists || app.state == .notRunning }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [outcome]), .completed)
+            XCTAssertEqual(UITestConditions.wait(for: [outcome], on: [partial, error, app]), .completed)
             guard app.state != .notRunning else {
                 XCTFail("Application terminated before the synthetic preview")
                 return false
@@ -143,7 +143,7 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
         }
         let cancel = app.buttons["rag-conversation-cancel"]
         let terminal = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !cancel.exists }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [terminal]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [terminal], on: [cancel]), .completed)
         if completionCount == 1 {
             XCTAssertTrue(UITestConditions.exists(app.staticTexts["Synthetic committed response"]))
         } else if stop {
@@ -158,7 +158,7 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
         let leaseResult = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .notRunning || statusElement.label.contains("lease:released") || statusElement.label.contains("lease-observation-failed")
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [leaseResult]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [leaseResult], on: [app, statusElement]), .completed)
         guard app.state != .notRunning else {
             XCTFail("Application terminated before lease release")
             return
@@ -216,7 +216,7 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             signal.received || app.state == .notRunning || errorElement.exists || status.label.contains("ready:1") || status.label.contains("background-preflight-or-send-failed")
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [app, errorElement, status]), .completed)
         guard !signal.received, app.state != .notRunning, !errorElement.exists, status.label.contains("ready:1"), app.staticTexts["Synthetic partial response"].exists else {
             XCTFail("Background bridge or lease preflight failed")
             return
@@ -229,7 +229,7 @@ final class ConversationRetentionUITests: OrotFailFastTestCase {
         let terminal = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             signal.received || app.state == .notRunning
         }, object: nil)
-        let outcome = continued ? XCTWaiter.wait(for: [terminal], timeout: 100) : UITestConditions.wait(for: [terminal])
+        let outcome = continued ? XCTWaiter.wait(for: [terminal], timeout: 100) : UITestConditions.wait(for: [terminal], on: [app])
         guard app.state != .notRunning else {
             XCTFail("Application terminated before background completion")
             return

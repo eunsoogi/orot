@@ -28,11 +28,14 @@ enum FixtureSetupUITestConditions {
     }
 
     static func appears(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        wait(in: app) { element.exists }
+        wait(in: app, on: [element]) { element.exists }
     }
 
     /// Completion comes only from `condition`. A failed probe records its label and returns false.
-    static func wait(in app: XCUIApplication, cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }, until condition: @escaping @MainActor () -> Bool) -> Bool {
+    static func wait(
+        in app: XCUIApplication, on elements: @autoclosure () -> [XCUIElement],
+        cancelled: () -> Bool = { withUnsafeCurrentTask { $0?.isCancelled ?? false } }, until condition: @escaping @MainActor () -> Bool,
+    ) -> Bool {
         let failed = NSPredicate(format: "identifier IN %@ AND (label BEGINSWITH 'failed' OR label ENDSWITH 'failed' OR label CONTAINS '=failed;')", markers)
         let marker = app.staticTexts.matching(failed).firstMatch
         var failure: String?
@@ -44,7 +47,7 @@ enum FixtureSetupUITestConditions {
             failure = snapshot.label
             return true
         }, object: nil)
-        let completed = UITestConditions.wait(for: [settled], cancelled: cancelled) == .completed
+        let completed = UITestConditions.wait(for: [settled], on: elements() + [marker], cancelled: cancelled) == .completed
         if let failure {
             XCTFail("Fixture setup failed; last observation \(failure)")
         }

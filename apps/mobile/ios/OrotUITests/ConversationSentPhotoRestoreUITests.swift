@@ -23,7 +23,7 @@ import XCTest
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 failure.exists || (!stop.exists && !tray.exists && draft.exists && draft.value as? String != self.firstCaption)
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [settled], on: [failure, stop, tray, draft]), .completed, app.debugDescription)
             if failure.exists {
                 let message = UITestConditions.text(failure)
                 XCTFail("Stock composer reported a photo send failure: \(message)")
@@ -37,7 +37,7 @@ import XCTest
             let transcript = node(app, "conversation-read-only-transcript")
             let photos = app.buttons.matching(identifier: "conversation-sent-photo-open")
             let restored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in photos.count >= 1 }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [restored]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [restored], on: [photos.firstMatch]), .completed, app.debugDescription)
             XCTAssertEqual(photos.count, 1)
             let thumbnail = photos.firstMatch
             XCTAssertTrue(thumbnail.isHittable && transcript.frame.contains(thumbnail.frame))
@@ -51,7 +51,7 @@ import XCTest
             thumbnail.tap()
             let image = node(app, "conversation-photo-viewer-image")
             let painted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in Color.red.matchesCenter(of: image) }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [painted]), .completed, "The restored pixels must match the generated photo.")
+            XCTAssertEqual(UITestConditions.wait(for: [painted], on: [image]), .completed, "The restored pixels must match the generated photo.")
             tap(app, "conversation-photo-viewer-close")
             XCTAssertFalse(image.exists)
             XCTAssertTrue(thumbnail.exists)
@@ -94,7 +94,7 @@ import XCTest
             let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !app.buttons["inference-disclosure-allow"].exists && !app.buttons["provider-selection-confirm"].exists
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [settled], on: [app.buttons["inference-disclosure-allow"], app.buttons["provider-selection-confirm"]]), .completed, app.debugDescription)
 
             try openOverview(app)
         }
@@ -129,7 +129,7 @@ import XCTest
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 button.exists && button.isEnabled && button.isHittable
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [ready], on: [button]), .completed, app.debugDescription)
             button.tap()
         }
 
@@ -149,7 +149,7 @@ import XCTest
                 return app.frame.contains(bounds) && !input.frame.contains(CGPoint(x: bounds.midX, y: bounds.midY)) &&
                     (!keyboard.exists || bounds.maxY <= keyboard.frame.minY + 1)
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [ready], on: [app, history, input, keyboard]), .completed, app.debugDescription)
             history.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             NavigationUITestConditions.route(app, markers: ["conversation-read-only-transcript"])
             XCTAssertFalse(node(app, "conversation-history-list").exists)
@@ -165,7 +165,7 @@ import XCTest
             let committed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
                 !captions().isEmpty && !receipts().isEmpty
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [committed]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [committed], on: [transcript]), .completed, app.debugDescription)
             XCTAssertEqual(captions().count, 1)
             XCTAssertEqual(receipts().count, 1)
         }

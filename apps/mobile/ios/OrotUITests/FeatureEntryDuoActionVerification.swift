@@ -63,7 +63,7 @@ extension FeatureEntryDuoActionConditions {
                   !screen.frame.isEmpty, screen.frame.intersects(CGRect(x: x, y: y, width: width, height: height)) else { return false }
             return true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "The current source route must finish its own transition")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "ai-feature-source-detail"), UITestConditions.element(app, "navigation-test-observation")]), .completed, "The current source route must finish its own transition")
     }
 
     /// Join accessibility to the native window by its frame, never by route ancestry.

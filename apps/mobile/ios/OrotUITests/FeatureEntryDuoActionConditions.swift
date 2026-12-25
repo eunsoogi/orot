@@ -181,7 +181,7 @@ enum FeatureEntryDuoActionConditions {
             guard let report = currentSnapshot(app), let key = try? geometryKey(report) else { return false }
             return key != originalGeometry
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [changed]), .completed, "A Device Hub action must produce an actual native geometry change")
+        XCTAssertEqual(UITestConditions.wait(for: [changed], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, "A Device Hub action must produce an actual native geometry change")
         let after = try snapshot(app, name: "duo-external-after", testCase: testCase)
         XCTAssertEqual(after["observerID"] as? String, observer)
         XCTAssertNotEqual(try geometryKey(after), originalGeometry, "The retained after sample must show the change")

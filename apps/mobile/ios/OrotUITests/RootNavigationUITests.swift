@@ -70,7 +70,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         let onboarding = UITestConditions.element(app, "assistant-appearance-scroll")
         FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [conversation, onboarding])
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in conversation.exists || onboarding.exists }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else {
+        guard UITestConditions.wait(for: [ready], on: [conversation, onboarding]) == .completed else {
             throw NSError(domain: "RightRailAppearancePreparation", code: 1)
         }
         if !conversation.exists {
@@ -188,7 +188,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         captureNavigationObservation(app, "after-full-edge-back")
         let ai = UITestConditions.element(app, "conversation-history-screen")
         let returned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in ai.exists && ai.isHittable && !scroll.exists }, object: nil)
-        let returnResult = UITestConditions.wait(for: [returned])
+        let returnResult = UITestConditions.wait(for: [returned], on: [ai, scroll])
         // Preserve the failed ordering too: XCTest's assertion exception can bypass Swift defer.
         captureNavigationObservation(app, "after-return-wait")
         XCTAssertEqual(returnResult, .completed, app.debugDescription)

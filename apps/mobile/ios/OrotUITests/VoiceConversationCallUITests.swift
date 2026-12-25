@@ -60,7 +60,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         let opened = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             openReady.exists && UITestConditions.text(openReady) == "ready"
         }, object: nil)
-        guard UITestConditions.wait(for: [opened]) == .completed else {
+        guard UITestConditions.wait(for: [opened], on: [openReady]) == .completed else {
             XCTFail("The synthetic connection did not finish opening")
             return
         }
@@ -83,7 +83,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
             predicate: NSPredicate(format: "exists == false"),
             object: UITestConditions.element(app, "voice-call-screen"),
         )
-        XCTAssertEqual(UITestConditions.wait(for: [dismissed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [dismissed], on: [UITestConditions.element(app, "voice-call-screen")]), .completed)
     }
 
     /// Correlate the fresh, phase-specific UIKit receipt with the real accessible name, status, and controls.
@@ -93,7 +93,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             marker.exists && UITestConditions.text(marker).contains("\"phase\":\"\(phase)\"")
         }, object: nil)
-        guard UITestConditions.wait(for: [ready]) == .completed else {
+        guard UITestConditions.wait(for: [ready], on: [marker]) == .completed else {
             throw LiveVoiceGeometryError.missingReceipt(phase)
         }
         let payload = Data(UITestConditions.text(marker).utf8)
@@ -193,7 +193,7 @@ final class VoiceConversationCallUITests: OrotFailFastTestCase {
         guard tap("음성 대화 종료", in: app, scroll: surface) else { return }
         let closed = UITestConditions.element(app, "voice-fixture-state")
         let ended = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "closed"), object: closed)
-        XCTAssertEqual(UITestConditions.wait(for: [ended]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ended], on: [closed]), .completed, app.debugDescription)
         XCTAssertFalse(surface.exists, "The call modal must leave the native hierarchy after End")
     }
 

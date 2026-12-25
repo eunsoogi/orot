@@ -21,7 +21,7 @@ final class RecordingBackgroundRecoveryUITests: OrotFailFastTestCase {
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [background], on: [app]), .completed)
         app.terminate()
         RecordingFixtureUITestConditions.launch(app, playback: "resume")
         let restored = app.buttons.matching(identifier: identifier).firstMatch
@@ -51,7 +51,7 @@ final class RecordingBackgroundRecoveryUITests: OrotFailFastTestCase {
             }
             return value["phase"] as? String == phase
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [observed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [observed], on: [target]), .completed)
         XCTAssertEqual(receipt["phase"] as? String, phase)
         XCTAssertEqual(receipt["nativePlaying"] as? Bool, true)
         if phase == "completed" {
@@ -136,7 +136,7 @@ extension RecordingBackgroundRecoveryUITests {
         try NavigationPageActionUITestConditions.tap(app, id: "encounter-deny", label: "모두 거절", lookupDiagnostics: self)
         let status = UITestConditions.element(app, "encounter-status")
         let denied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "후보를 거절했어요"), object: status)
-        XCTAssertEqual(UITestConditions.wait(for: [denied]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [denied], on: [status]), .completed)
         try RecordingFixtureUITestConditions.verifyTranscriptAfterReopen(app, fixture: fixture, text: transcriptText, expected: "합성약 5 mg을 논의했어요. 다음 주 기록을 확인해요.", stage: "after-cancel", testCase: self)
         guard FormUITestConditions.reveal(edit, in: app, scrollID: "navigation-route-scroll") != nil else { return }
         edit.tap()

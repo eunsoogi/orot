@@ -23,6 +23,8 @@ struct Snapshot { let label: String; let value: Any? }
   init(_ labels: [String?]) { self.labels = labels }
   var current: String? { labels[min(Host.polls, labels.count - 1)] }
   var exists: Bool { current != nil }
+  var description: String { "\"awaited-element\" Any" }
+  var debugDescription: String { description }
   func snapshot() throws -> Snapshot {
     guard let current else { throw NSError(domain: "missing", code: 1) }
     return Snapshot(label: current, value: nil)
@@ -59,11 +61,12 @@ enum ElementType { case any }
   var handler: (() -> Bool)?
   init(predicate: NSPredicate, object: Any?) { self.predicate = predicate; self.object = object }
 }
-enum XCTWaiter { enum Result { case completed, interrupted } }
-@MainActor func XCTAssertTrue(_ value: Bool, _ message: @autoclosure () -> String = "") {
+enum XCTWaiter { enum Result { case completed, interrupted, timedOut } }
+@MainActor func XCTAssertTrue(_ value: Bool, _ message: @autoclosure () -> String = "", file: StaticString = #filePath, line: UInt = #line) {
   if !value { Host.failures.append(message()) }
 }
-@MainActor func XCTFail(_ message: String) { Host.failures.append(message) }
+@MainActor enum UITestWaitEvidence { static func keep() {}; static func endCaseOnFailure() {} }
+@MainActor func XCTFail(_ message: String, file: StaticString = #filePath, line: UInt = #line) { Host.failures.append(message) }
 @MainActor enum RunLoop {
   static let current = Loop()
   @MainActor struct Loop { func run(until: Date) { Host.polls += 1 } }
@@ -111,7 +114,7 @@ const scenarios = String.raw`
       precondition(FixtureSetupUITestConditions.appears(XCUIElement(["screen"]), in: app))
     }
     check("cancellation is not success", polls: 4, failure: nil) {
-      let completed = FixtureSetupUITestConditions.wait(in: XCUIApplication(), cancelled: { Host.polls >= 4 }) { false }
+      let completed = FixtureSetupUITestConditions.wait(in: XCUIApplication(), on: [], cancelled: { Host.polls >= 4 }) { false }
       precondition(!completed)
     }
     print("fixture-setup-failure-pass")
@@ -122,18 +125,21 @@ const scenarios = String.raw`
 test('failed fixtures end the real waits while unfinished fixtures keep waiting', () => {
   const directory = mkdtempSync(join(tmpdir(), 'orot-fixture-setup-'));
   try {
-    const conditions = read('UITestConditions');
-    // The shipped wait, value and element bodies run unchanged beside the whole shipped helper file.
-    const shared = [
-      between(conditions, '    static func wait(for', '    static func exists('),
-      between(conditions, '    static func value(', '    /// Read the successful create result'),
-    ].join('\n');
+    // The whole shipped wait file and the element lookup run unchanged beside the whole shipped helper file.
+    const element = between(
+      read('UITestConditions'),
+      '    static func element(',
+      '    /// Read the successful create result',
+    );
+    const shipped = [
+      read('UITestConditionWaits'),
+      read('FixtureSetupUITestConditions'),
+      readFileSync('apps/mobile/ios/OrotTestSupport/OrotTestWaitLimit.swift', 'utf8'),
+    ].map((file) => file.replace('import XCTest', ''));
     const source = join(directory, 'regression.swift');
     writeFileSync(
       source,
-      `${doubles}\n@MainActor enum UITestConditions {\n${shared}\n}\n${read(
-        'FixtureSetupUITestConditions',
-      ).replace('import XCTest', '')}\n${scenarios}`,
+      `${doubles}\n@MainActor enum UITestConditions {\n${element}\n}\n${shipped.join('\n')}\n${scenarios}`,
     );
     const binary = join(directory, 'regression');
     execFileSync(

@@ -216,7 +216,7 @@ final class RecordsHubUITests: OrotFailFastTestCase {
             object: nil,
         )
         XCTAssertEqual(
-            UITestConditions.wait(for: [boundsChanged]),
+            UITestConditions.wait(for: [boundsChanged], on: [app]),
             .completed,
             "The Records screen must observe the device's updated UIKit bounds.",
         )

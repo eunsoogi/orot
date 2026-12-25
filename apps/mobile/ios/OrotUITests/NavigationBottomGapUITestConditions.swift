@@ -114,7 +114,7 @@ enum NavigationBottomGapUITestConditions {
             after = report
             return true
         }, object: nil)
-        guard UITestConditions.wait(for: [placed]) == .completed, let after else {
+        guard UITestConditions.wait(for: [placed], on: [marker]) == .completed, let after else {
             XCTFail("Device Hub did not produce a fresh UIKit top indicator with committed bottom navigation")
             return
         }

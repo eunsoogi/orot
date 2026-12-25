@@ -125,7 +125,7 @@ extension RootNavigationUITests {
                 observation.applicationScheme == expected && observation.windowStyle == expectedStyle &&
                 observation.overrideStyle == expectedOverride && observation.originalOverrideStyle == expectedOverride
         }, object: nil)
-        let result = UITestConditions.wait(for: [ready])
+        let result = UITestConditions.wait(for: [ready], on: [marker])
         if observingSystem {
             let attachment = XCTAttachment(string: lastObservation ?? "unavailable")
             attachment.name = "system-window-appearance-\(expected)"

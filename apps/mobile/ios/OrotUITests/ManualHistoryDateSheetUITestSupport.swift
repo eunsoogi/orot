@@ -48,7 +48,7 @@ enum ManualHistorySwipeUITestSupport {
         XCTAssertTrue(UITestConditions.exists(confirmation))
         confirmation.buttons["기록과 수정 이력 삭제"].tap()
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
-        XCTAssertEqual(UITestConditions.wait(for: [removed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [removed], on: [row]), .completed)
     }
 
     private static func verifyHistorySettlement() {

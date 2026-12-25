@@ -24,7 +24,7 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
         let started = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             permission.exists || UITestConditions.text(status) == "녹음 중"
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [started]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [started], on: [permission, status]), .completed, app.debugDescription)
         if permission.exists {
             let allow = permission.buttons.matching(
                 NSPredicate(format: "label IN %@", ["Allow", "허용", "OK", "확인"]),
@@ -41,14 +41,14 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
                 .split(separator: ":").compactMap { Int($0) } ?? []
             return clock.count == 2 && clock[0] * 60 + clock[1] >= 2
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [captured]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [captured], on: [duration]), .completed, app.debugDescription)
         microphone.tap()
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "recording-result")))
         let saved = UITestConditions.element(app, "recording-open-saved")
         let saveOrPermission = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             permission.exists || (saved.exists && saved.isEnabled)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [saveOrPermission]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [saveOrPermission], on: [permission, saved]), .completed, app.debugDescription)
         // First-use Speech authorization can follow save; acknowledge it without awaiting recognition.
         if permission.exists {
             let allow = permission.buttons.matching(
@@ -60,7 +60,7 @@ final class RecordingDeletionRecoveryUITests: OrotFailFastTestCase {
         let savedReady = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == true AND enabled == true"), object: saved,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [savedReady]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [savedReady], on: [saved]), .completed, app.debugDescription)
         // Enter as soon as save releases the screen; do not wait for automatic transcription.
         saved.tap()
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "recording-details-")).firstMatch

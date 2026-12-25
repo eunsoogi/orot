@@ -128,7 +128,7 @@ extension NavigationUITestConditions {
             settled = activeNavigationAction(app, identifier: identifier, query: query)
             return settled != nil || ProcessInfo.processInfo.systemUptime >= deadline
         }, object: nil)
-        _ = UITestConditions.wait(for: [ready])
+        _ = UITestConditions.wait(for: [ready], on: [query.firstMatch])
         if let settled {
             return settled
         }

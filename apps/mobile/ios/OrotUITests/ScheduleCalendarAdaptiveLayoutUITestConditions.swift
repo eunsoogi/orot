@@ -38,7 +38,7 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
             object: nil,
         )
         XCTAssertEqual(
-            UITestConditions.wait(for: [ready]),
+            UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "schedule-continuous-calendar"), UITestConditions.element(app, "calendar-screen")]),
             .completed,
             "The active Schedule columns must report their measured width",
         )
@@ -165,7 +165,7 @@ enum ScheduleCalendarAdaptiveLayoutUITestConditions {
             object: nil,
         )
         XCTAssertEqual(
-            UITestConditions.wait(for: [changed]),
+            UITestConditions.wait(for: [changed], on: [app]),
             .completed,
             "The active window must report the requested orientation",
         )

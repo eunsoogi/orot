@@ -47,7 +47,7 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
             let value = UITestConditions.text(elapsed)
             return !value.isEmpty && value != "00:00"
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [advanced]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [advanced], on: [elapsed]), .completed)
         let stop = app.buttons["recording-playback-stop"]
         XCTAssertTrue(UITestConditions.exists(stop))
         XCTAssertTrue(stop.isHittable)
@@ -171,7 +171,7 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
             retained = value
             return condition(value)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [observed]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [observed], on: [target]), .completed)
         return retained
     }
 
@@ -183,7 +183,7 @@ final class RecordingPlaybackUITests: OrotFailFastTestCase {
     @MainActor
     private func absent(_ element: XCUIElement) {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        XCTAssertEqual(UITestConditions.wait(for: [gone]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [gone], on: [element]), .completed)
     }
 
     @MainActor

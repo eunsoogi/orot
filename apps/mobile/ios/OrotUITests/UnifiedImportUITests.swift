@@ -144,7 +144,7 @@ final class UnifiedImportUITests: OrotFailFastTestCase {
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             target.exists && allowed.contains(UITestConditions.text(target))
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [completed]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [completed], on: [target]), .completed, app.debugDescription)
     }
 
     @MainActor

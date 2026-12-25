@@ -55,7 +55,7 @@ enum ProviderAuthUITestDiagnostics {
         // A fresh Simulator may report unknown; establish a measurable portrait baseline before consent.
         XCUIDevice.shared.orientation = .portrait
         let portrait = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in app.frame.width < app.frame.height }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [portrait]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [portrait], on: [app]), .completed, app.debugDescription)
         let originalFrame = app.frame
         let callbackResult = app.staticTexts["로그인을 확인했어요. 모델 목록을 확인하려면 다시 눌러 주세요."]
         try continueLocalConsent(app, stage: .secondNativeReturn, testCase: testCase) {
@@ -68,7 +68,7 @@ enum ProviderAuthUITestDiagnostics {
                     && frame.width > frame.height
                     && callbackResult.exists
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [returnedDuringReflow]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [returnedDuringReflow], on: [callbackResult]), .completed, app.debugDescription)
 
             XCUIDevice.shared.orientation = .portrait
             let restored = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -76,7 +76,7 @@ enum ProviderAuthUITestDiagnostics {
                 return abs(frame.width - originalFrame.width) <= 0.5
                     && abs(frame.height - originalFrame.height) <= 0.5
             }, object: nil)
-            XCTAssertEqual(UITestConditions.wait(for: [restored]), .completed, app.debugDescription)
+            XCTAssertEqual(UITestConditions.wait(for: [restored], on: [app]), .completed, app.debugDescription)
         }
     }
 
@@ -94,7 +94,7 @@ enum ProviderAuthUITestDiagnostics {
         AuthConsentWait.observe(
             now: { ProcessInfo.processInfo.systemUptime },
             before: { capture(app, springboard, stage: stage + "-before-wait", testCase: testCase) },
-            wait: { UITestConditions.wait(for: [presented]) },
+            wait: { UITestConditions.wait(for: [presented], on: [app.alerts.firstMatch, springboard.alerts.firstMatch]) },
             retain: { receipt in
                 // This attachment performs no accessibility query and survives a later failed or stalled snapshot.
                 attach(["stage": stage + "-wait-result", "waitResult": receipt.result.rawValue,

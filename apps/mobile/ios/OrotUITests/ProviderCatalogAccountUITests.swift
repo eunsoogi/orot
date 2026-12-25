@@ -29,7 +29,7 @@ final class ProviderCatalogAccountUITests: OrotFailFastTestCase {
         let action = UITestConditions.element(app, "chatgpt-account-action")
         XCTAssertTrue(action.waitForAppearance(), app.debugDescription)
         let ready = NSPredicate { _, _ in action.exists && action.isEnabled && !action.frame.isEmpty }
-        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], on: [action]), .completed, app.debugDescription)
         FormUITestConditions.reveal(action, in: app, scroll: screen)
 
         XCTAssertTrue(action.isHittable, app.debugDescription)
@@ -64,7 +64,7 @@ final class ProviderCatalogAccountUITests: OrotFailFastTestCase {
         guard FormUITestConditions.reveal(missingScope, in: app, scrollID: "provider-selection-fixture-controls") != nil else { return }
         let ready = NSPredicate { _, _ in missingScope.exists && missingScope.isHittable }
         XCTAssertEqual(
-            UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)]),
+            UITestConditions.wait(for: [XCTNSPredicateExpectation(predicate: ready, object: nil)], on: [missingScope]),
             .completed,
             app.debugDescription,
         )

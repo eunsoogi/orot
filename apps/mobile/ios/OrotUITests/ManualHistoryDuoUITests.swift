@@ -209,7 +209,7 @@ final class ManualHistoryDuoUITests: OrotFailFastTestCase {
             let axisChanged = landscape ? size.width > size.height : size.height > size.width
             return axisChanged && (abs(size.width - oldSize.width) > 0.5 || abs(size.height - oldSize.height) > 0.5)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [expectation]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [expectation], on: [app]), .completed, app.debugDescription)
     }
 
     @MainActor

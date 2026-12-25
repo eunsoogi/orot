@@ -25,7 +25,7 @@ final class AppleProtectedTranscriptUITests: OrotFailFastTestCase {
             }
             return terminal != nil
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [outcome]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [outcome], on: [status]), .completed)
         XCTAssertEqual(terminal, "apple-protected-read-ready")
         let receipt = XCTAttachment(string: terminal ?? "missing-protected-read-receipt")
         receipt.name = "apple-protected-transcript-fresh-install"
@@ -55,7 +55,7 @@ final class AppleProtectedTranscriptUITests: OrotFailFastTestCase {
             return snapshot.label == "ready" || snapshot.label == "invalid-fixture" ||
                 snapshot.label.hasSuffix("-failed")
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [initialized]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [initialized], on: [setup]), .completed)
         XCTAssertEqual(try setup.snapshot().label, "ready")
 
         let row = app.buttons.matching(identifier: "recording-details-\(source)").firstMatch
@@ -76,12 +76,12 @@ final class AppleProtectedTranscriptUITests: OrotFailFastTestCase {
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningBackground || app.state == .runningBackgroundSuspended
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [background], on: [app]), .completed)
         app.activate()
         let retired = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             app.state == .runningForeground && !candidate.exists && !save.exists
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [retired]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [retired], on: [app, candidate, save]), .completed)
         XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "encounter-review-panel")))
         try assertNoSavedReview(app, sequence: 2)
 
@@ -94,7 +94,7 @@ final class AppleProtectedTranscriptUITests: OrotFailFastTestCase {
         save.tap()
         let status = UITestConditions.element(app, "encounter-status")
         let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "저장했어요"), object: status)
-        XCTAssertEqual(UITestConditions.wait(for: [saved]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [saved], on: [status]), .completed)
         let after = try readReview(app, sequence: 4)
         let records = try XCTUnwrap(after["records"] as? [[String: Any]])
         XCTAssertEqual(records.count, 1)
@@ -138,7 +138,7 @@ final class AppleProtectedTranscriptUITests: OrotFailFastTestCase {
         let updated = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (try? receipt.snapshot().label.hasPrefix(prefix)) == true
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [updated]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [updated], on: [receipt]), .completed)
         let data = try Data(receipt.snapshot().label.dropFirst(prefix.count).utf8)
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
         attachment.name = "apple-protected-review-save-\(sequence)"

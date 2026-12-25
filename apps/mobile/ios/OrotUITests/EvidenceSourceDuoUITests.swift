@@ -99,7 +99,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
             },
             object: nil,
         )
-        XCTAssertEqual(UITestConditions.wait(for: [orientationChanged]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [orientationChanged], on: [app]), .completed)
 
         let primary = node(app, "ai-feature-source-selection")
         let secondary = node(app, "ai-feature-source-content")
@@ -129,13 +129,13 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         let overview = node(app, "overview-title")
         let onboarding = node(app, "assistant-appearance-scroll")
         FirstRunOnboardingUITestConditions.passWelcome(app, untilAnyOf: [overview, onboarding])
-        try waitForSettledRoute("Overview or real appearance onboarding must open") {
+        try waitForSettledRoute("Overview or real appearance onboarding must open", on: [overview, onboarding]) {
             overview.exists || onboarding.exists
         }
         if !overview.exists {
             let star = app.descendants(matching: .any).matching(identifier: "별").firstMatch
             let save = app.buttons["assistant-appearance-save"]
-            try waitForSettledRoute("The real appearance control is actionable") { star.exists && star.isHittable }
+            try waitForSettledRoute("The real appearance control is actionable", on: [star]) { star.exists && star.isHittable }
             star.tap()
             guard FormUITestConditions.reveal(save, in: app, scrollID: "assistant-appearance-scroll") != nil else {
                 throw SettledRouteError.unsatisfied
@@ -148,7 +148,7 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         let keyboard = app.keyboards.firstMatch
         let send = node(app, "rag-conversation-send")
         let history = node(app, "conversation-composer-history")
-        try waitForSettledRoute("Canonical Overview composer is ready") { overview.exists && input.exists && input.isHittable }
+        try waitForSettledRoute("Canonical Overview composer is ready", on: [overview, input]) { overview.exists && input.exists && input.isHittable }
         let selected = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         XCTAssertTrue(selected.control.isSelected)
         XCTAssertGreaterThan(selected.toolbar.frame.midX, app.frame.midX)
@@ -159,14 +159,14 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         input.typeText("source")
         try diagnoseFirstSourceReadiness(input: input, send: send, keyboard: keyboard, app: app)
         send.tap()
-        try waitForSettledRoute("The synthetic source request has completed") {
+        try waitForSettledRoute("The synthetic source request has completed", on: [node(app, "rag-conversation-cancel"), input]) {
             !self.node(app, "rag-conversation-cancel").exists && (input.value as? String)?.lowercased() != "source"
         }
         if !keyboard.exists {
             input.tap()
         }
         input.typeText("draft")
-        try waitForSettledRoute("Draft and History are reachable before dismissal") {
+        try waitForSettledRoute("Draft and History are reachable before dismissal", on: [input, send, history, keyboard]) {
             (input.value as? String)?.lowercased() == "draft" &&
                 self.controlsAboveSettledKeyboard([input, send, history], keyboard: keyboard, app: app)
         }
@@ -178,18 +178,18 @@ final class EvidenceSourceDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         _ = try settledHistoryCitation(app, keyboard: keyboard, name: "source-journey-history-returned-from-source")
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
-        try waitForSettledRoute("Canonical Overview restores the same draft before reopening") {
+        try waitForSettledRoute("Canonical Overview restores the same draft before reopening", on: [overview, input, keyboard]) {
             overview.exists && input.exists && input.isHittable && !keyboard.exists &&
                 (input.value as? String)?.lowercased() == "draft"
         }
         input.tap()
         let q = keyboard.keys.matching(NSPredicate(format: "label ==[c] %@", "q")).firstMatch
-        try waitForSettledRoute("The reopened system key and the actual Send are reachable") {
+        try waitForSettledRoute("The reopened system key and the actual Send are reachable", on: [input, send, keyboard, q]) {
             self.controlsAboveSettledKeyboard([input, send], keyboard: keyboard, app: app) &&
                 q.exists && q.isHittable && keyboard.frame.contains(q.frame)
         }
         q.tap()
-        try waitForSettledRoute("The real keyboard edits the restored draft in the same composer") {
+        try waitForSettledRoute("The real keyboard edits the restored draft in the same composer", on: [input, send, keyboard]) {
             (input.value as? String)?.lowercased() == "draftq" &&
                 send.isEnabled && self.controlsAboveSettledKeyboard([input, send], keyboard: keyboard, app: app)
         }

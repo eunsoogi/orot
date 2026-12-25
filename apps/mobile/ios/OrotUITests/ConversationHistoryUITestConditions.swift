@@ -42,7 +42,7 @@ enum ConversationHistoryUITestConditions {
             ]
             return true
         }, object: nil)
-        let result = UITestConditions.wait(for: [ready])
+        let result = UITestConditions.wait(for: [ready], on: [app, window, viewport, answer, composer])
         let data = try JSONSerialization.data(withJSONObject: [
             "launchRequestedUptimeSeconds": launchRequestedAt, "launchReturnedUptimeSeconds": launchReturnedAt,
             "firstUsableSample": sample.map { $0 as Any } ?? NSNull(),
@@ -177,7 +177,7 @@ enum ConversationHistoryUITestConditions {
         let selection = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             (history.exists && preview.exists) || (!history.exists && conversation.exists)
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [selection]), .completed)
+        XCTAssertEqual(UITestConditions.wait(for: [selection], on: [history, preview, conversation]), .completed)
         if history.exists, preview.exists {
             reveal(preview, in: page)
             XCTAssertTrue(UITestConditions.exists(preview.staticTexts.matching(

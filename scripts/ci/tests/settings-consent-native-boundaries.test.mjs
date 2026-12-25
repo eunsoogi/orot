@@ -57,7 +57,7 @@ test('registered Live bridge journey observes headless consent from the app aler
   assert.match(fixture, /^#if OROT_TESTS && targetEnvironment\(simulator\)/u);
   assert.match(
     xctest,
-    /let runHeadless =[\s\S]*XCTAssertEqual\(app\.alerts\.count, 0\)[\s\S]*self\.tap\(app, "settings-canonical-" \+ scenario\)[\s\S]*self\.wait \{\s*XCTAssertEqual\(app\.alerts\.count, 0\)\s*return UITestConditions\.text\(openStatus\) == scenario \+ "-" \+ outcome/u,
+    /let runHeadless =[\s\S]*XCTAssertEqual\(app\.alerts\.count, 0\)[\s\S]*self\.tap\(app, "settings-canonical-" \+ scenario\)[\s\S]*self\.wait\(on: openStatus\) \{\s*XCTAssertEqual\(app\.alerts\.count, 0\)\s*return UITestConditions\.text\(openStatus\) == scenario \+ "-" \+ outcome/u,
   );
   assert.match(xctest, /runHeadless\(scenario, "passed"\)/u);
   assert.match(

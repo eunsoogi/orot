@@ -91,7 +91,7 @@ enum NavigationUITestConditions {
             return
         }
         let ready = XCTNSPredicateExpectation(predicate: predicate, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, app.debugDescription)
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: markers.map { UITestConditions.element(app, $0) }), .completed, app.debugDescription)
     }
 
     static func openOverviewConversation(_ app: XCUIApplication) throws {
@@ -175,7 +175,7 @@ enum NavigationUITestConditions {
             }
             return abs(y + height - (windowY + windowHeight - (reclaimsSystemBottom ? 0 : bottom))) <= 1
         }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed, "Shared viewport bottom: \(String(describing: lastBottom))")
+        XCTAssertEqual(UITestConditions.wait(for: [ready], on: [UITestConditions.element(app, "navigation-test-observation")]), .completed, "Shared viewport bottom: \(String(describing: lastBottom))")
         _ = observationSnapshot(app, testCase: testCase, attachmentName: keyboard == nil ? "shared-viewport-restored" : "shared-viewport-keyboard")
     }
 
