@@ -1,6 +1,7 @@
 /** Days without a record in more separate ranges than this are not listed. */
 export const maximumCoverageRanges = 8;
 
+export const everyDayWithoutRecord = 'every day of the period';
 export const everyDayRecorded = 'none: every day of the period has a record';
 
 /** An inclusive range of local calendar dates; one day is written once. */
@@ -40,7 +41,7 @@ export function recordCoverage(
   recorded: ReadonlySet<string>,
 ) {
   const days = calendar.filter(date => recorded.has(date));
-  if (!days.length) return { datesWithoutRecords: 'every day of the period' };
+  if (!days.length) return { datesWithoutRecords: everyDayWithoutRecord };
   return {
     firstDate: days[0]!,
     lastDate: days.at(-1)!,
