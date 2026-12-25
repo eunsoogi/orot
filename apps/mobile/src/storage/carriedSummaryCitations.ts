@@ -15,6 +15,9 @@ export const replacedDailyVersion = (id: string) =>
 export const inSummaryBasis = (kind: string, id: string) =>
   `EXISTS (SELECT 1 FROM ${sources} b WHERE b.kind = 'basis' AND b.id = ${kind} || ':' || ${id})`;
 
+/** The kind of a `basis` row for a voice call, by its call-end marker. */
+export const callInBasis = 'voice_call';
+
 /** The stored citations of each kind of saved result. `id` names the result of
  * the citation `s`, and `of` finds the citations of the result `base.id`. */
 const citations = (research: boolean) => [

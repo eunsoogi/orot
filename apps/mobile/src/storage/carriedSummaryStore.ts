@@ -19,7 +19,8 @@ import { createResearchArtifactStorage } from './researchArtifactStorage';
 export type CarriedSummarySource = Readonly<{
   kind: 'turn' | 'question' | 'call' | 'daily' | 'recap' | 'visit';
   id: string;
-  /** Tells versions of one row apart. Empty where the id already does. */
+  /** Tells versions of one row apart. Empty where the id already does. Of a
+   * call it says how far it was read (see `CarriedTurn`). */
   revision: string;
   sessionId?: string;
 }>;

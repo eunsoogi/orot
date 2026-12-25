@@ -1,8 +1,10 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { researchTablesAvailable } from './savedReportDisplayAccess';
+import { voiceCallLinks } from './voiceCallLineage';
 
-/** A result in the line below: an answer by its ID, and a saved summary or
- * research with its kind in front. */
+/** A result in the line below: an answer or a part of a voice call by its ID,
+ * a saved summary or research with its kind in front, and a result that a call
+ * received by the ID of its delivery. */
 export const summaryNode = 'generated_summary:';
 export const researchNode = 'generated_research:';
 const linked = `CASE e.record_kind WHEN 'generated_conversation' THEN e.record_id
@@ -39,6 +41,7 @@ const links = (research: boolean) => [
         },
       ]
     : []),
+  ...voiceCallLinks(linked, kinds),
 ];
 
 const list = (value: unknown) => JSON.parse(String(value)) as string[];

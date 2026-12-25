@@ -5,9 +5,15 @@ import {
 } from './closedToModelUse';
 import type { SqlExecutor, SqlResult } from '@orot/storage';
 import {
-  inConversationOrder,
+  SESSION_VOICE_DELIVERIES_SQL,
+  VOICE_CALL_LEFT_OUT_SQL,
+  VOICE_CALL_READING_SQL,
   voiceCallMarkerSql,
-  voiceCallPromptTurns,
+  voiceCallPartReadable,
+} from './voiceCallLineage';
+import {
+  inConversationOrder,
+  voiceCallPromptRow,
 } from './voiceCallPromptTurns';
 
 export type HistoricalDialogueParent = Readonly<{
@@ -72,8 +78,9 @@ export const closedPromptTurns = async (sql: SqlExecutor, sessionId: string) =>
   JSON.stringify(
     await readClosedIn(
       sql,
-      'SELECT id FROM conversation_artifacts WHERE session_id = ?',
-      [sessionId],
+      `SELECT id FROM conversation_artifacts WHERE session_id = ?
+        UNION ALL ${SESSION_VOICE_DELIVERIES_SQL}`,
+      [sessionId, sessionId],
     ),
   );
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
@@ -136,9 +143,11 @@ export function createProtectedPromptHistory(
             FROM wanted w JOIN conversation_artifacts a ON a.id=w.id AND a.session_id=o.id
             WHERE ${quietlyClosed}) AS quiet_json,
           EXISTS(SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
-            AND NOT (${open}) AND ${committedText}) AS has_closed_turns, NULL AS caption_json FROM owner o
+            AND NOT (${open}) AND ${committedText})
+            OR EXISTS(SELECT 1 FROM ${PROTECTED_PROMPT_CALLS_SQL} WHERE ${VOICE_CALL_LEFT_OUT_SQL}) AS has_closed_turns,
+          NULL AS caption_json, NULL AS recorded, NULL AS cut FROM owner o
         LEFT JOIN text_rows r ON 1
-        UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, 0, NULL, 0, c.caption_json FROM ${PROTECTED_PROMPT_CALLS_SQL}
+        UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, 0, NULL, 0, c.caption_json, ${VOICE_CALL_READING_SQL} FROM ${PROTECTED_PROMPT_CALLS_SQL}
           WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)))`,
         [
           sessionId,
@@ -152,16 +161,14 @@ export function createProtectedPromptHistory(
       );
       if (signal.aborted || !rows.length) return null;
       const turns: PromptTurn[] = [];
+      // The notice on the screen counts the whole call, as before the check.
+      let calls = 0;
       for (const row of rows) {
-        if (
-          typeof row.id === 'string' &&
-          typeof row.created_at === 'string' &&
-          typeof row.caption_json === 'string'
-        )
-          turns.push(
-            ...voiceCallPromptTurns(row.id, row.created_at, row.caption_json),
-          );
-        else if (
+        const call = voiceCallPromptRow(row);
+        if (call) {
+          turns.push(...call.turns);
+          calls += call.parts;
+        } else if (
           typeof row.id === 'string' &&
           typeof row.created_at === 'string' &&
           typeof row.question === 'string' &&
@@ -179,13 +186,12 @@ export function createProtectedPromptHistory(
       const recentShown = Math.max(
         ...rows.map(row => Number(row.recent_shown)),
       );
-      const calls = turns.filter(turn => turn.transcriptPart).length;
       return {
         turns: window,
         hasOlderEligibleTurns:
           window.length < ordered.length ||
           rows.some(row => row.has_older_turns === 1),
-        /** A turn of this conversation is left out because it is closed. */
+        /** A turn of this conversation, or a line of a call, is left out. */
         hasClosedTurns: rows.some(row => row.has_closed_turns === 1),
         /** Named turns that only the check for models leaves out. */
         quietlyClosed: quietTurns(rows),
@@ -222,6 +228,7 @@ export function createProtectedPromptHistory(
             SELECT 1 FROM conversation_voice_end_markers m
             JOIN conversation_voice_observed_captions c ON c.session_id=m.session_id AND c.marker_id=m.id
             WHERE m.session_id=o.id AND m.id=${voiceCallMarkerSql('w.id')} AND m.created_at=w.created_at
+              AND ${voiceCallPartReadable('w.id', 'm.id')}
           )
         ))`,
         [sessionId, version, JSON.stringify(parents)],

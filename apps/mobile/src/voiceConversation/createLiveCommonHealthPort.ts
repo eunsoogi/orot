@@ -165,6 +165,7 @@ export function createLiveCommonHealthPort(input: {
                     call,
                     data,
                     batch: result,
+                    registry,
                     revalidateEvidence: invocation.revalidateEvidence,
                   };
                   evidenceRead?.();
