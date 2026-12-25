@@ -1,4 +1,5 @@
 import { visitPeriodEvidenceAvailable } from '../storage/visitPeriodEvidencePolicy';
+import { keptSymptom } from './usableSourceEvidence';
 import { readSelectedEvidenceRows } from './readSelectedEvidenceRows';
 import type { RecordKind, RecordMap, SqlExecutor } from '@orot/storage';
 import { parseRecord, STORAGE_TABLES } from '@orot/storage';
@@ -58,7 +59,7 @@ export async function queryHealthEvidenceRows<K extends RecordKind>(
   const sql = `SELECT id,
       payload_json,
       length(CAST(payload_json AS BLOB)) AS payload_bytes
-     FROM ${STORAGE_TABLES[kind].table} WHERE ${condition.sql}${kind === 'symptom_entry' ? ' AND NOT EXISTS (SELECT 1 FROM legacy_symptom_deleted deleted WHERE deleted.id = symptom_entries.id)' : ''} ORDER BY id`;
+     FROM ${STORAGE_TABLES[kind].table} WHERE ${condition.sql}${kind === 'symptom_entry' ? ` AND ${keptSymptom('symptom_entries')}` : ''} ORDER BY id`;
   const guarded = kind === 'visit_question' || kind === 'visit_question_record';
   const result =
     limit === null || guarded

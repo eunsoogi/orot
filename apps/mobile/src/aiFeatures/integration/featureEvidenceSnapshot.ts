@@ -112,6 +112,7 @@ export async function loadFeatureEvidenceSnapshot(
     inventory: selection.catalog,
     records,
     candidateRecords: selection.candidates,
+    unloadedSources: selection.unloadedSources,
     // Coverage includes truncation from either independently bounded source.
     hasMoreCandidates:
       selection.hasMoreCandidates || manualHistorySelection.hasMoreCandidates,
