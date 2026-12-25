@@ -24,7 +24,7 @@ extension UITestConditions {
         var pending = conditions
         let limit = waitLimit ?? OrotTestWaitLimit.standard
         let started = ContinuousClock.now
-        /// One line per wait lets a hosted log report how many waits ran and how close the slowest came to the limit.
+        // One line per wait lets a hosted log report how many waits ran and how close the slowest came to the limit.
         func log(_ end: String) {
             print("OROT_UI_WAIT end=\(end) seconds=\(seconds(started.duration(to: .now))) limit=\(seconds(limit)) at=\(place(file, line))")
         }
