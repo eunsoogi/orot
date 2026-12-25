@@ -1,3 +1,4 @@
+import type { SqlDatabase } from '@orot/storage';
 import { act, waitFor } from '@testing-library/react-native';
 import { NativeModules, Platform } from 'react-native';
 import { utf8ByteLength } from '../../aiFeatures/integration/evidenceUtils';
@@ -9,7 +10,15 @@ import {
   coverageWindow,
   seedCoverageRecords,
 } from '../../healthEvidence/healthContext/testSupport/coverageRecords';
-import { HEALTH_CONTEXT_TOPICS } from '../../healthEvidence/healthContext/types';
+import {
+  doseDaysMeaning,
+  seedSkippedDoses,
+  skippedDoseCounts,
+} from '../../healthEvidence/healthContext/testSupport/skippedDoses';
+import {
+  HEALTH_CONTEXT_TOPICS,
+  type HealthContextTopic,
+} from '../../healthEvidence/healthContext/types';
 import {
   canonicalLiveCommonRegistration,
   createLiveCommonHealthPort,
@@ -36,10 +45,14 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
 
 // The tool binding, the read, the payload and the settlement are the ones of
 // the app. Only the native end, the consent service and the records are made up.
-test('a voice read of all topics delivers the same material within the limit', async () => {
-  const storage = await fixture(database =>
-    seedCoverageRecords(database, 'short'),
-  );
+async function voiceRead(
+  topics: readonly HealthContextTopic[],
+  seed?: (database: SqlDatabase) => Promise<void>,
+) {
+  const storage = await fixture(async database => {
+    await seedCoverageRecords(database, 'short');
+    await seed?.(database);
+  });
   const { policy } = witness;
   const registration = canonicalLiveCommonRegistration({ ...witness, policy });
   const bridge = fakeLiveCommonNative();
@@ -72,7 +85,7 @@ test('a voice read of all topics delivers the same material within the limit', a
     await act(async () =>
       emitFakeLiveReadyBatch('coverage-call', registration, 'coverage-turn', {
         name: 'local-health-context',
-        args: JSON.stringify({ topics: HEALTH_CONTEXT_TOPICS }),
+        args: JSON.stringify({ topics }),
       }),
     );
     const settle = bridge.settleLiveCommonConversationResult;
@@ -80,17 +93,30 @@ test('a voice read of all topics delivers the same material within the limit', a
     const bytes = settle.mock.calls[0]![2];
     expect(utf8ByteLength(bytes)).toBeLessThanOrEqual(8192);
     const { items } = JSON.parse(bytes) as { items: { content: string }[] };
-    const { topics } = await readCoverageMaterial('short');
-    expect(items.map(item => parseMaterial(item.content))).toEqual(
-      HEALTH_CONTEXT_TOPICS.map(topic => topics[topic]),
-    );
-    expect(topics.sleep.sleep.recordCoverage.datesWithoutRecords).toBe(
-      'none: every day of the period has a record',
-    );
+    return items.map(item => parseMaterial(item.content));
   } finally {
     run.retire();
     NativeModules.VoiceRealtimeModule = priorNative;
     Object.defineProperty(Platform, 'OS', priorPlatform);
     storage.close();
   }
+}
+
+test('a voice read of all topics delivers the same material within the limit', async () => {
+  const heard = await voiceRead(HEALTH_CONTEXT_TOPICS);
+  const { topics } = await readCoverageMaterial('short');
+  expect(heard).toEqual(HEALTH_CONTEXT_TOPICS.map(topic => topics[topic]));
+  expect(topics.sleep.sleep.recordCoverage.datesWithoutRecords).toBe(
+    'none: every day of the period has a record',
+  );
+});
+
+test('a voice call hears that the days of a medication include skipped doses', async () => {
+  const [heard] = await voiceRead(['medications'], seedSkippedDoses);
+  expect(heard?.medications).toEqual([
+    expect.objectContaining(skippedDoseCounts),
+  ]);
+  expect(heard?.statisticSemantics?.daysWithDoseRecords).toContain(
+    doseDaysMeaning,
+  );
 });

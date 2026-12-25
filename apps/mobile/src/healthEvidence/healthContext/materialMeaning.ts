@@ -22,7 +22,7 @@ const medicationMeaning = {
   useEvidence:
     'Acknowledge user_confirmed_current_use or recorded_doses_in_period as known evidence. The latter confirms observed doses only in this period, not future adherence. catalog_only and prescription_only describe this source, not the absence of use elsewhere. Missing dates remain unknown, not missed doses.',
   daysWithDoseRecords:
-    'Number of local days with a dose record, from firstDoseRecordDate to lastDoseRecordDate, for this medication only.',
+    'Number of local days with a dose record of any status, from firstDoseRecordDate to lastDoseRecordDate, for this medication only. It includes days on which a dose was only recorded as skipped, so it is not the number of days on which the medication was taken.',
 };
 
 const sleepMeaning = {
