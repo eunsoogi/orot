@@ -34,7 +34,7 @@ jest.mock('../generatedMaterialSelection', () => ({
     pick: async (preview: typeof mockRow) => ({
       preview,
       ...(mockSupported ? { read: mockRead, holdRevision: jest.fn() } : {}),
-      recheck: mockRecheck,
+      ...{ retired: () => false, recheck: mockRecheck },
     }),
   }),
 }));

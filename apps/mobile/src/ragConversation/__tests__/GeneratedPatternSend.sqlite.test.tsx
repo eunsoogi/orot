@@ -161,7 +161,9 @@ test.each([
       const pressSend = () =>
         act(() => fireEvent.press(screen.getByTestId('rag-conversation-send')));
       await pressSend();
-      if (mode !== 'ready' && mode !== 'no-meaningful-difference') {
+      // A new recipient does not end the choice: its Send asks for that recipient.
+      const sendable = ['ready', 'no-meaningful-difference', 'recipient'];
+      if (!sendable.includes(mode)) {
         await waitFor(() =>
           expect(store.getSnapshot().sessions[0]?.busy).toBe(false),
         );
@@ -169,13 +171,11 @@ test.each([
         expect(lookup).not.toHaveBeenCalled();
         expect(boundary.confirm).not.toHaveBeenCalled();
         expect(await f.storage.read('pattern-send-2')).toBeNull();
-        if (mode === 'recipient' || mode === 'notified-deletion') {
+        if (mode === 'notified-deletion') {
           await removeGeneratedMaterialAttachment();
           expect(
             screen.getByRole('button', { name: '첨부 항목 선택' }),
           ).toBeEnabled();
-        }
-        if (mode === 'notified-deletion') {
           await pressSend();
           expect(send).toHaveBeenCalledTimes(1);
           expect(send.mock.calls[0]?.[3]).not.toHaveProperty(
@@ -194,7 +194,7 @@ test.each([
         throw Error('Missing saved source target');
       expect(boundary.confirm).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ recipient: fake.selected.recipient }),
+        expect.objectContaining({ recipient }),
         expect.anything(),
       );
       const [first, second] = lookup.mock.calls.map(([request]) =>
@@ -202,7 +202,7 @@ test.each([
       );
       expect(first).not.toContain('분석 기간');
       expect(second).toContain('분석 기간');
-      expect(second).toContain(mode);
+      expect(second).toContain(different ? 'ready' : mode);
       expect(second).not.toMatch(
         /Unrelated synthetic answer|sourceRecordIds|selected-synthetic|test-pattern/,
       );
