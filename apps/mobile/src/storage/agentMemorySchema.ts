@@ -1,5 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
+import { completeSavedMemorySources } from './savedMemorySourceSetup';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 
 const schemaReady = new WeakMap<SqlDatabase, Promise<void>>();
@@ -12,7 +13,10 @@ const schemaReady = new WeakMap<SqlDatabase, Promise<void>>();
 export function ensureAgentMemorySchema(database: SqlDatabase) {
   let ready = schemaReady.get(database);
   if (ready) return ready;
-  ready = installAgentMemorySchema(database);
+  // No later setup follows on a database opened without the app's startup.
+  ready = installAgentMemorySchema(database).then(() =>
+    completeSavedMemorySources(database),
+  );
   const pending = ready;
   schemaReady.set(database, pending);
   pending.catch(() => {
@@ -21,7 +25,9 @@ export function ensureAgentMemorySchema(database: SqlDatabase) {
   return pending;
 }
 
-/** Install the existing memory and deletion schema under the caller's owner. */
+/** Install the existing memory and deletion schema under the caller's owner.
+ * What follows the sources of the memories is not part of it: startup installs
+ * that with the last of its schema, so that a failed start leaves none of it. */
 export async function installAgentMemorySchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',

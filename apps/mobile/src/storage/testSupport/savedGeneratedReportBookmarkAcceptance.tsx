@@ -19,15 +19,10 @@ import { createConversationSessionRetention } from '../../ragConversation/conver
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { SavedMemoryDetail } from '../../memory/SavedMemoryDetail';
-import {
-  exerciseColdDailyReportBookmarkTap,
-  isolatedColdDailyBookmark,
-  expectColdDailyReportOwner,
-} from './coldDailyReportBookmarkTap';
 import type { ConversationArtifact } from '../conversationArtifactTypes';
 import type { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
-type Mode = 'tap' | 'explicit-on-device' | 'explicit-cloud' | 'semantic';
+type Mode = 'explicit-on-device' | 'explicit-cloud' | 'semantic';
 /** The selected model that owns the conversation where the command is typed. */
 export const explicitDailySaveModels: Partial<Record<Mode, string>> = {
   'explicit-on-device': apple.provider.id,
@@ -40,6 +35,7 @@ export async function expectReportBookmarkMounted(
   historical: ConversationArtifact,
   mode: Mode,
 ) {
+  const semantic = mode === 'semantic';
   const opened = withUnownedBookmarkCatalogFixture(conversations);
   jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue(opened);
   const reader = conversationSavedHistoryDisplayOption(
@@ -48,7 +44,7 @@ export async function expectReportBookmarkMounted(
   expect(
     (await reader(historical.sessionId, 0, new AbortController().signal)).rows,
   ).toMatchObject([{ kind: 'answer', dailyReport: historical.dailyReport }]);
-  if (mode === 'tap') {
+  if (semantic) {
     const displayedReport = {
       runId: historical.dailyReport!.runId,
       revision: historical.dailyReport!.revision,
@@ -74,7 +70,6 @@ export async function expectReportBookmarkMounted(
     value: 'active',
   });
   const confirm = jest.fn(async () => true);
-  const semantic = mode === 'semantic';
   const providerId = explicitDailySaveModels[mode];
   const selection = providerId
     ? dailyBookmarkSelectionFixture(conversations, providerId)
@@ -93,19 +88,14 @@ export async function expectReportBookmarkMounted(
     };
   });
   let store!: ReturnType<typeof useConversationSessions>;
-  let showIsolatedTap = false;
   function Capture() {
     store = useConversationSessions();
     return (
-      <>
-        <ConversationScreen
-          onSend={onSend}
-          onBack={jest.fn()}
-          onOpenSource={jest.fn()}
-        />
-        {showIsolatedTap &&
-          isolatedColdDailyBookmark(store.getSnapshot().activeId, historical)}
-      </>
+      <ConversationScreen
+        onSend={onSend}
+        onBack={jest.fn()}
+        onOpenSource={jest.fn()}
+      />
     );
   }
 
@@ -160,33 +150,17 @@ export async function expectReportBookmarkMounted(
     const bookmark = jest.spyOn(opened, 'bookmarkDailyReport');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     try {
-      if (mode === 'tap') {
-        // Exercise the isolated archived lease without reviving the production transcript button.
-        showIsolatedTap = true;
-        await view.rerender(tree());
-        await exerciseColdDailyReportBookmarkTap(
-          conversations,
-          historical,
-          bookmark,
-        );
-        expect(
-          await screen.findByText('보고서 링크를 기억에 보관했어요.'),
-        ).toBeTruthy();
-        showIsolatedTap = false;
-        await view.rerender(tree());
-      } else {
-        await fireEvent.changeText(
-          screen.getByTestId('rag-conversation-input'),
-          semantic
-            ? '방금 본 일일 보고서를 나중에 다시 열 수 있게 보관해 줄래?'
-            : '이 보고서를 기억해줘.',
-        );
-        expectColdDailyReportOwner(store, historical.sessionId);
-        await fireEvent(
-          screen.getByTestId('rag-conversation-send'),
-          'composerPress',
-        );
-      }
+      await fireEvent.changeText(
+        screen.getByTestId('rag-conversation-input'),
+        semantic
+          ? '방금 본 일일 보고서를 나중에 다시 열 수 있게 보관해 줄래?'
+          : '이 보고서를 기억해줘.',
+      );
+      expectColdDailyReportOwner(store, historical.sessionId);
+      await fireEvent(
+        screen.getByTestId('rag-conversation-send'),
+        'composerPress',
+      );
       if (selection) {
         // The app asks once and saves the link itself on every model.
         await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
@@ -203,7 +177,7 @@ export async function expectReportBookmarkMounted(
         expect(
           await screen.findByText('Synthetic committed receipt'),
         ).toBeTruthy();
-      else if (mode !== 'tap')
+      else
         await waitFor(() =>
           expect(alert).toHaveBeenCalledWith(
             '보고서 링크를 기억에 보관했어요.',
@@ -243,4 +217,27 @@ export async function expectReportBookmarkMounted(
     selection?.restore();
     if (appState) Object.defineProperty(AppState, 'currentState', appState);
   }
+}
+
+/** Both existing composer routes run from the real visible cold report and active lease. */
+function expectColdDailyReportOwner(
+  store: ReturnType<typeof useConversationSessions>,
+  sessionId: string,
+) {
+  const { sessions, activeId } = store.getSnapshot();
+  const active = sessions.find(row => row.id === activeId);
+  expect({
+    lease: store.savedReportLease(activeId),
+    archive: active?.savedHistoryDisplay?.map(
+      x => x.row.kind === 'answer' && Boolean(x.row.dailyReport),
+    ),
+    live: active?.messages.map(x => [
+      x.role,
+      Boolean(x.dailyReport),
+      Boolean(x.retainedTurnId),
+    ]),
+  }).toMatchObject({
+    lease: { id: sessionId, version: 0 },
+    archive: [true],
+  });
 }

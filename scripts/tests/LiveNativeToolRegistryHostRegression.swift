@@ -133,8 +133,8 @@ struct LiveNativeToolRegistryHostRegression {
         precondition(RealtimeVoiceCanonicalHealthAdmission.boundedArguments("{}"), "empty arguments are bounded")
         precondition(!RealtimeVoiceCanonicalHealthAdmission.boundedArguments("[]"), "arguments must be an object")
         precondition(!RealtimeVoiceCanonicalHealthAdmission.boundedArguments(
-            "{\"days\":\"" + String(repeating: "1", count: 1100) + "\"}",
-        ), "arguments over 1024 bytes")
+            "{\"days\":\"" + String(repeating: "1", count: 16 * 1024) + "\"}",
+        ), "arguments over the common limit")
 
         let envelope: [String: Any] = ["type": "response.event", "delegation_id": "d1",
                                        "event": ["type": "response.output_item.done", "item": call]]
@@ -194,6 +194,7 @@ struct LiveNativeToolRegistryHostRegression {
         checkReadCatalog()
         checkReadBoundary()
         checkSaveCatalog()
+        checkDeclaredArguments()
         checkSettingsWitness()
         checkDispatch()
         print("live native tool registry: passed")

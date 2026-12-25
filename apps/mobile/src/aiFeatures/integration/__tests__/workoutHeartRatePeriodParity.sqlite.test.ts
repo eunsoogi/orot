@@ -108,7 +108,7 @@ async function fixture() {
     return batch;
   }
   const overview = () =>
-    readOverviewWorkoutChoicePeriod(undefined, period, {
+    readOverviewWorkoutChoicePeriod(period, {
       repository: lane.repository,
       current: () => true,
       confirm: async () => true,

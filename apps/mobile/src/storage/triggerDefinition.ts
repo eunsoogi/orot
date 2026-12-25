@@ -35,6 +35,19 @@ export async function replaceTriggerDefinition(
   await tx.execute(sql);
 }
 
+/** The same for a set of triggers, with one read for all stored definitions. */
+export async function replaceTriggerDefinitions(
+  tx: SqlExecutor,
+  definitions: readonly string[],
+) {
+  const { rows } = await tx.execute(
+    "SELECT sql FROM sqlite_master WHERE type = 'trigger'",
+  );
+  const stored = new Set(rows.map(row => row.sql));
+  for (const sql of definitions)
+    if (!stored.has(sql)) await replaceTriggerDefinition(tx, sql);
+}
+
 /** Remove app-owned triggers that an earlier build installed. Only triggers
  * that exist are dropped, so a database without them keeps its schema
  * cookie, and later openings change nothing. */

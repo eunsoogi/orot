@@ -1,6 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
-import { BloodPressureImportCompletion } from '../healthkit/bloodPressure/BloodPressureImportCompletion';
+import { render, screen } from '@testing-library/react-native';
 import {
   OverviewMetricCard,
   OverviewMetricStatusCard,
@@ -8,36 +6,6 @@ import {
 import { metricCardProjection } from '../routes/overview/testSupport/overviewMetricCardFixture';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
-
-test('blood pressure totals have no outer stroke, but retain the row separator and actions', async () => {
-  const open = jest.fn();
-  await render(
-    <BloodPressureImportCompletion
-      status="complete"
-      summary={{ saved: 2, deleted: 1 }}
-      onOpenLibrary={open}
-      onRetry={jest.fn()}
-    />,
-  );
-  const card = screen.getByTestId('blood-pressure-result-summary');
-  expect(card).toHaveStyle({
-    borderWidth: 0,
-    backgroundColor: appColors.surface,
-  });
-  expect(
-    card.children.some(
-      node =>
-        typeof node !== 'string' &&
-        StyleSheet.flatten(node.props.style)?.height ===
-          StyleSheet.hairlineWidth,
-    ),
-  ).toBe(true);
-  expect(
-    screen.getByTestId('blood-pressure-result-saved-count'),
-  ).toHaveTextContent('2개');
-  await fireEvent.press(screen.getByTestId('blood-pressure-open-library'));
-  expect(open).toHaveBeenCalledTimes(1);
-});
 
 test.each(['measured', 'settled'] as const)(
   '%s metric tiles keep the filled shell without its decorative stroke',

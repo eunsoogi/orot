@@ -24,7 +24,6 @@ export function guardDoseMedicationSource(
       expected.kind,
       expected.record.id,
       signal,
-      { unmarkedOnly: true },
     );
     if (signal.aborted) return { status: 'unavailable' } as const;
     if (!record) return { status: 'missing' } as const;

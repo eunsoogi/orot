@@ -86,19 +86,6 @@ export async function withdrawnAgentMemoryIds(tx: SqlExecutor) {
   return new Set(rows.map(row => row.source_id));
 }
 
-/** Memories whose row outlives their use: the person deleted the memory, or its
- * source was removed. A read may run before the marker schema exists. */
-export async function unusableAgentMemoryIds(tx: SqlExecutor) {
-  const { rows } = await tx.execute(
-    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'typed_deletion_markers'",
-  );
-  if (!rows.length) return new Set<unknown>();
-  return new Set<unknown>([
-    ...(await exactAgentMemoryDeletionRevision(tx)),
-    ...(await withdrawnAgentMemoryIds(tx)),
-  ]);
-}
-
 export async function writeAgentMemoryWithdrawal(tx: SqlExecutor, id: string) {
   await tx.execute(
     "INSERT INTO typed_deletion_markers (marker_table, source_id, kind) VALUES ('withdrawn_agent_memory', ?, 'reviewed_memory')",

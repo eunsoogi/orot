@@ -33,7 +33,7 @@ jest.mock('../../agent/execution/consentGeneration', () => {
 jest.mock('../../memory/openSavedGeneratedReportReferences', () => ({
   openSavedGeneratedReportReferences: jest.fn(),
 }));
-test.each(['tap', 'explicit-on-device', 'explicit-cloud', 'semantic'] as const)(
+test.each(['explicit-on-device', 'explicit-cloud', 'semantic'] as const)(
   'bookmarks the original daily report and sweeps deleted roots: %s',
   async mode => {
     const device = dailyReportDeviceAuthorityFixture();

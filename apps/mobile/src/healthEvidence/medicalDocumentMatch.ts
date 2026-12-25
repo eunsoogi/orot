@@ -1,3 +1,4 @@
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { STORAGE_TABLES } from '@orot/storage';
 import type { SqlValue } from '@orot/storage';
 
@@ -62,7 +63,12 @@ export const EVIDENCE_SPAN_MATCH_TEXT = `lower(coalesce((SELECT CASE
     ELSE r.payload_json END
     || ' ' || coalesce(json_extract(parent.payload_json, '$.title'), '')
   FROM ${STORAGE_TABLES.source_record.table} parent
-  WHERE parent.id = json_extract(r.payload_json, '$.sourceRecordId')), r.payload_json))`;
+  WHERE parent.id = json_extract(r.payload_json, '$.sourceRecordId')
+    AND NOT (${recordMarkedDeleted('parent.id', "'source_record'")})), r.payload_json))`;
+
+/** The sources whose title may name a document: one marked as deleted may not. */
+const keptSources = `(SELECT s.id, s.payload_json FROM ${STORAGE_TABLES.source_record.table} s
+  WHERE NOT (${recordMarkedDeleted('s.id', "'source_record'")}))`;
 
 /** Shortest title (without extension) that may name a document in a query. */
 const MIN_NAMED_TITLE_LENGTH = 4;
@@ -126,7 +132,7 @@ export function medicalDocumentAdmission(
 ): { readonly sql: string; readonly parameters: readonly SqlValue[] } {
   const named = query.normalize('NFKC').toLowerCase();
   const admissionTerms = medicalDocumentAdmissionTerms(terms);
-  const sources = STORAGE_TABLES.source_record.table;
+  const sources = keptSources;
   const owner = `FROM ${sources} owner
     WHERE owner.id = json_extract(r.payload_json, '$.sourceRecordId')`;
   const anyNamed = `EXISTS (SELECT 1 FROM ${sources} doc

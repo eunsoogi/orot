@@ -14,6 +14,7 @@ import type {
 } from './localQueryContracts';
 import { queryTranscriptEvidence } from './localTranscriptQueries';
 import { localQueryTimestampKey, localQueryTimestampKeyExpression } from './localQueryTimestamp';
+import { recordMarkedDeleted } from './deletionMarks';
 import type { SqlDatabase } from './sql';
 
 const effectiveAtKey = localQueryTimestampKeyExpression('effective_at');
@@ -42,7 +43,8 @@ export function createLocalRecordQueryRepository(
       const placeholders = concepts.map(() => '?').join(', ');
       const result = await database.execute(
         `SELECT payload_json FROM health_observations
-         WHERE json_extract(payload_json, '$.provenance.origin') = 'imported'
+         WHERE NOT (${recordMarkedDeleted('health_observations.id', "'health_observation'")})
+           AND json_extract(payload_json, '$.provenance.origin') = 'imported'
            AND json_extract(payload_json, '$.provenance.source.system') = 'healthkit'
            AND json_extract(payload_json, '$.concept') IN (${placeholders})
            AND ((json_extract(payload_json, '$.endedAt') IS NOT NULL
@@ -64,7 +66,8 @@ export function createLocalRecordQueryRepository(
       const window = parseLocalQueryWindow(filter);
       const result = await database.execute(
         `SELECT payload_json FROM medication_definitions
-         WHERE json_extract(payload_json, '$.provenance.origin') = 'imported'
+         WHERE NOT (${recordMarkedDeleted('medication_definitions.id', "'medication_definition'")})
+           AND json_extract(payload_json, '$.provenance.origin') = 'imported'
            AND json_extract(payload_json, '$.provenance.source.system') = 'healthkit'
            AND ${ingestedAtKey} >= ?
            AND ${ingestedAtKey} < ?
@@ -85,7 +88,8 @@ export function createLocalRecordQueryRepository(
       const window = parseLocalQueryWindow(filter);
       const result = await database.execute(
         `SELECT payload_json FROM dose_events
-         WHERE json_extract(payload_json, '$.eventKind') = 'observed'
+         WHERE NOT (${recordMarkedDeleted('dose_events.id', "'dose_event'")})
+           AND json_extract(payload_json, '$.eventKind') = 'observed'
            AND json_extract(payload_json, '$.provenance.origin') = 'imported'
            AND json_extract(payload_json, '$.provenance.source.system') = 'healthkit'
            AND ((json_extract(payload_json, '$.endedAt') IS NOT NULL
@@ -111,7 +115,8 @@ export function createLocalRecordQueryRepository(
       const after = parseLocalQueryTimestamp(afterInclusive);
       const result = await database.execute(
         `SELECT payload_json FROM appointments
-         WHERE json_extract(payload_json, '$.status') IN ('scheduled', 'rescheduled')
+         WHERE NOT (${recordMarkedDeleted('appointments.id', "'appointment'")})
+           AND json_extract(payload_json, '$.status') IN ('scheduled', 'rescheduled')
            AND json_extract(payload_json, '$.provenance.origin') = 'user_reported'
            AND json_extract(payload_json, '$.calendarEventIdentifier') IS NOT NULL
            AND json_extract(payload_json, '$.calendarEventSnapshot') IS NOT NULL

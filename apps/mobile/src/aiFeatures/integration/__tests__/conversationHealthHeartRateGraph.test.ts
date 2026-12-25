@@ -89,3 +89,33 @@ test.each(['authorized', 'consent-absent', 'consent-revoked'] as const)(
     }
   },
 );
+
+test('text graph runs a health read with a computed count', async () => {
+  const { f, data } = await actualSendRetentionFixture('one');
+  const protectedData = createLocalEvidenceData(
+    guardedNativeDatabase(f.database),
+  );
+  data.readHealthContext = jest.fn(protectedData.readHealthContext!);
+  try {
+    await f.repository.put('health_observation', metric);
+    const fake = publicEvidenceFixture();
+    fake.authorize.mockResolvedValue('authorized');
+    const { send, generate } = heartRateTransport(
+      data,
+      fake,
+      window,
+      'count:walking_heart_rate_average,count/min,gt,100',
+    );
+    await send(
+      '10월 1일에서 2일까지 걷기 평균 심박수가 100을 넘은 날을 세어 주세요.',
+      [],
+      new AbortController().signal,
+      { inputOrigin: 'composer', suppressContextualOpening: true },
+    );
+    expect(data.readHealthContext).toHaveBeenCalled();
+    const sent = generate.mock.calls.map(([call]) => JSON.stringify(call));
+    expect(sent.filter(call => call.includes('meanBpm'))).toHaveLength(1);
+  } finally {
+    f.close();
+  }
+});

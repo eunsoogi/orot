@@ -1,8 +1,14 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { researchInvalid } from './savedReportDisplayAccess';
 import { usedPeriodRecordChanged } from './periodRecordMarks';
-import { reportSourceEdited } from './savedReportSourceEdits';
+import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
 import {
+  reportSourceEdited,
+  SAVED_REPORT_SOURCE_EDITS,
+} from './savedReportSourceEdits';
+import {
+  memoryId,
+  memoryNode,
   researchKey,
   researchNode,
   savedResultLine,
@@ -68,8 +74,26 @@ const deliveredResultEdited = `EXISTS (SELECT 1 FROM conversation_voice_delivery
           )
           .join(' OR ')}))`;
 
-/** SQL condition: the result in the row `l` of the line is closed itself. */
-const markedClosed = (research: boolean, editsApart = false) => `CASE
+/** A summary or research that this memory was saved from stays on display only,
+ * because its source changed. An answer has a receipt that closes it itself. A
+ * trigger on the receipts would run inside those that write them. */
+const overOutdatedResult = (id: string) =>
+  `EXISTS (SELECT 1 FROM ${savedMemorySources} e JOIN ${SAVED_REPORT_SOURCE_EDITS} receipt
+        ON receipt.report_kind = e.record_kind AND receipt.report_id = e.record_id WHERE e.memory_id = ${id})`;
+
+/** Which optional catalogs this database has. */
+type Catalogs = Readonly<{ research: boolean; memories: boolean }>;
+
+/** SQL condition: the result or memory in the row `l` is closed itself. */
+const markedClosed = (
+  { research, memories }: Catalogs,
+  editsApart = false,
+) => `CASE
+      WHEN l.id GLOB '${memoryNode}*' THEN ${
+        memories
+          ? `(EXISTS (SELECT 1 FROM ${savedMemoryChanges} m WHERE m.memory_id = ${memoryId}) OR ${overOutdatedResult(memoryId)})`
+          : '0'
+      }
       WHEN l.id GLOB '${summaryNode}*' THEN r.id IS NULL
         OR ${removedResult('generated_summary', 'r.id')}
         OR ${usedPeriodRecordChanged('generated_summary', 'r.id')}
@@ -91,7 +115,7 @@ const markedClosed = (research: boolean, editsApart = false) => `CASE
 /** SQL condition: nothing may be built on this answer or call any more. It is
  * missing or deleted, or its conversation is hidden or removed. */
 const barredAnswer = (editsApart = false) => `CASE
-      WHEN l.id GLOB '${summaryNode}*' OR l.id GLOB '${researchNode}*' OR l.id GLOB '${voiceDeliveryNode}*' THEN 0
+      WHEN ${[summaryNode, researchNode, memoryNode, voiceDeliveryNode].map(node => `l.id GLOB '${node}*'`).join(' OR ')} THEN 0
       WHEN ${voiceCallPartSql('l.id')} THEN ${barredVoiceCall('l.id')}
       ELSE a.id IS NULL OR s.hidden <> 0
         OR EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id = s.id)
@@ -100,8 +124,8 @@ const barredAnswer = (editsApart = false) => `CASE
 /** The same rule with every receipt told apart from the other reasons. A
  * receipt alone does not say whether a Daily Summary was only made again. A
  * delivery to a call has no receipt; the result that it names is in the line. */
-export const closedApartFromEdits = (research: boolean) => ({
-  closed: `${markedClosed(research, true)} OR ${barredAnswer(true)}`,
+export const closedApartFromEdits = (catalogs: Catalogs) => ({
+  closed: `${markedClosed(catalogs, true)} OR ${barredAnswer(true)}`,
   edited: `CASE
       WHEN l.id GLOB '${summaryNode}*' THEN ${reportSourceEdited('generated_summary', summaryId)}
       WHEN l.id GLOB '${researchNode}*' THEN ${reportSourceEdited('generated_research', `substr(l.id, ${researchNode.length + 1})`)}
@@ -112,8 +136,9 @@ export const closedApartFromEdits = (research: boolean) => ({
  * The one rule for what a model may read of saved answers (#4624): an answer
  * is closed when it, one of its sources or any result it was built on is
  * closed, or an answer it was built on is in a hidden or removed conversation.
- * The line of what it was built on also runs through saved summaries and
- * research. A health period counts as edited when a record that was used in it
+ * The line of what it was built on also runs through saved summaries,
+ * research and memories. A memory over a closed result gets its own mark only at
+ * the next read of the memories, so what cites it is found here. A health period counts as edited when a record that was used in it
  * is edited to another value or deleted (see setupPeriodRecordMarks). An answer
  * built on a voice call follows what the call had received up to that part.
  * Display asks less (see suppressExplicitlyRemovedHistory), so an answer can
@@ -138,7 +163,7 @@ export async function readClosedIn(
   const { line, found } = await results.check(
     `SELECT '${node}' || root.id FROM (SELECT NULL AS id WHERE 0 UNION ALL ${roots}) root`,
     bindings,
-    { marked: markedClosed(results.research), barred: barredAnswer() },
+    { marked: markedClosed(results), barred: barredAnswer() },
   );
   const shut = [...found.marked, ...found.barred];
   if (!shut.length) return [];
@@ -152,7 +177,9 @@ export async function readClosedIn(
     (
       node
         ? id.startsWith(node)
-        : !id.startsWith(summaryNode) && !id.startsWith(researchNode)
+        : ![summaryNode, researchNode, memoryNode].some(other =>
+            id.startsWith(other),
+          )
     )
       ? [id.slice(node.length)]
       : [],

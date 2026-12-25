@@ -6,10 +6,7 @@ import { appointment } from '../../agent/visitQuestions/testSupport/persistenceF
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import {
-  GeneratedReportBookmark,
-  GeneratedReportBookmarkContext,
-} from '../../ragConversation/GeneratedReportBookmark';
+import { ArchivedVisitQuestionBookmark } from '../../ragConversation/ArchivedVisitQuestionBookmark';
 import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { savedHistoryTranscript } from '../../ragConversation/conversationSavedHistoryDisplay';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
@@ -126,11 +123,12 @@ test.each([
       const pinCount = async () =>
         (await f.storage.listSavedVisitQuestionReferences()).length;
       const view = await render(
-        <GeneratedReportBookmarkContext.Provider
-          value={{ sessionId: 1, isCurrent: route }}
-        >
-          <GeneratedReportBookmark message={message} />
-        </GeneratedReportBookmarkContext.Provider>,
+        <ArchivedVisitQuestionBookmark
+          marker={message.archivedVisitBookmark!}
+          turn={message.voiceTimelineOrder!}
+          localId={1}
+          visible={route}
+        />,
       );
       try {
         expect(open).not.toHaveBeenCalled();
