@@ -1,6 +1,6 @@
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import type { VisitQuestionCreate } from '@orot/domain';
-import { listAbsentSourceIds, type SqlExecutor } from '@orot/storage';
+import type { SqlExecutor } from '@orot/storage';
 import { visitQuestionMemorySnapshot } from '../agent/visitQuestions/visitQuestionMemorySnapshot';
 import { lacksSourceSpan } from '../aiFeatures/integration/savedVisitQuestionValidation';
 import { unusableAgentMemoryIds } from './savedMemorySourceState';
@@ -20,6 +20,7 @@ import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { deletedSymptomIds } from './agentMemorySymptomQuarantine';
 import { readClosedToModelUse } from './closedToModelUse';
 import { legacyVisitPeriodAvailable } from './legacyVisitPeriodQuarantine';
+import { listSourcesOutOfUse } from './sourcesOutOfUse';
 import { restsOnEditedSource } from './visitGeneratedSourcePolicy';
 
 export const visitReviewMemoryKey = (appointmentId: string) =>
@@ -107,7 +108,7 @@ export async function questionsLeftOutOfMemory(
       })) ||
       (saved.has(question.id) &&
         lacksSourceSpan(question) &&
-        (await listAbsentSourceIds(tx, question.provenance.sourceRecordIds))
+        (await listSourcesOutOfUse(tx, question.provenance.sourceRecordIds))
           .length > 0)
     )
       leftOut.add(question.id);

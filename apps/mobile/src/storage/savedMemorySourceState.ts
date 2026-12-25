@@ -106,7 +106,15 @@ export async function memoriesOverClosedSources(tx: SqlExecutor) {
       add([kind], new Set(unused.rows.map(row => String(row.id))));
     }
   }
-  return [...memories];
+  if (!memories.size) return [];
+  // And the memories over these, which no mark reaches before theirs is written.
+  const { rows: all } = await tx.execute(
+    `SELECT id FROM (WITH RECURSIVE over(id) AS (SELECT value FROM json_each(?)
+        UNION SELECT s.memory_id FROM over JOIN ${savedMemorySources} s ON s.record_id = over.id AND s.record_kind = 'reviewed_memory'
+      ) SELECT id FROM over) WHERE NOT EXISTS (SELECT 1 FROM ${savedMemoryChanges} c WHERE c.memory_id = id) AND NOT ${quarantined('id')}`,
+    [JSON.stringify([...memories])],
+  );
+  return all.map(row => String(row.id));
 }
 
 /** Keep that these memories lost a source. A conversation can be shown again

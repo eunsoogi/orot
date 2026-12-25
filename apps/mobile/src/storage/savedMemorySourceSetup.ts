@@ -1,8 +1,4 @@
-import {
-  listAbsentSourceIds,
-  STORAGE_TABLES,
-  type SqlExecutor,
-} from '@orot/storage';
+import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { setupMemoryParentQuarantine } from './agentMemoryParentQuarantine';
 import { setupPeriodRecordMarks } from './periodRecordMarks';
 import {
@@ -16,10 +12,12 @@ import {
   savedMemoryLinkTriggers,
   savedMemorySources,
 } from './savedMemorySources';
+import { recordMemoriesOverClosedSources } from './savedMemorySourceState';
+import { listSourcesOutOfUse } from './sourcesOutOfUse';
 import { replaceTriggerDefinitions } from './triggerDefinition';
 
-/** Withdraw the memories whose source is already gone at the upgrade. Only a
- * deleted source leaves a trace, an earlier edit does not. Nothing is deleted
+/** Withdraw the memories whose source is already out of use at the upgrade. Only
+ * a deleted or replaced source leaves a trace, an earlier edit does not. Nothing is deleted
  * or brought back. Of a question, only the sources without an excerpt are known
  * to be records of this database, as in lacksSourceSpan. */
 async function markSourcesAlreadyGone(tx: SqlExecutor) {
@@ -43,7 +41,7 @@ async function markSourcesAlreadyGone(tx: SqlExecutor) {
         )
         .join(' AND ')}`,
   );
-  const absent = await listAbsentSourceIds(
+  const gone = await listSourcesOutOfUse(
     tx,
     rows.flatMap(row => (typeof row.id === 'string' ? [row.id] : [])),
   );
@@ -51,7 +49,7 @@ async function markSourcesAlreadyGone(tx: SqlExecutor) {
     markSavedMemories(
       `s.record_kind IN (${kinds}, '') AND s.record_id IN (SELECT value FROM json_each(?))`,
     ),
-    [JSON.stringify(absent)],
+    [JSON.stringify(gone)],
   );
 }
 
@@ -89,6 +87,9 @@ export async function completeSavedMemorySources(tx: SqlExecutor) {
     ...savedMemoryChangeTriggers(await tablesOf(tx)),
     ...savedMemoryLinkTriggers,
   ]);
-  if (!upgraded) await markSourcesAlreadyGone(tx);
   await replaceTriggerDefinitions(tx, [savedMemoryFence]);
+  if (upgraded) return;
+  // After the fence, which carries each mark on to what cites the memory.
+  await markSourcesAlreadyGone(tx);
+  await recordMemoriesOverClosedSources(tx);
 }

@@ -1,6 +1,14 @@
 import '../../../test-support/mocks/conversationExecution';
-import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { audioSource } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import {
+  createManualHistoryRepository,
+  createRecordRepository,
+  type SqlDatabase,
+} from '@orot/storage';
+import {
+  audioSource,
+  healthObservation,
+} from '../../../../../packages/storage/__tests__/localQueryTestSupport';
+import { unusableAgentMemoryIds } from '../savedMemorySourceState';
 import { deleteMemory, launch } from '../testSupport/deletedMemoryText';
 import { starts } from '../testSupport/freshStarts';
 import {
@@ -119,6 +127,11 @@ test('an upgrade keeps every memory, brings none back and runs once', async () =
     },
     async db => {
       await launch(db);
+      // At once, before the first read of the memories.
+      const { rows } = await db.execute(
+        'SELECT memory_id FROM saved_memory_changes ORDER BY memory_id',
+      );
+      expect(rows.map(row => row.memory_id)).toEqual(['gone', 'over-gone']);
       expect(await use(db)).toEqual(expected);
       expect(await storedMemories(db)).toEqual(stored);
       state = await memoryState(db);
@@ -148,6 +161,71 @@ test('an upgrade keeps every memory, brings none back and runs once', async () =
     },
   );
 });
+
+test('an upgrade follows the rule for the cited sources of a question', () =>
+  starts(
+    async db => {
+      await launch(db);
+      await asBefore(db);
+      const repository = createRecordRepository(db);
+      const history = createManualHistoryRepository(db);
+      const note = {
+        ...{ kind: 'note' as const, title: 'Synthetic', details: 'Synthetic' },
+        effectiveDate: { status: 'unknown' as const },
+      };
+      const [kept, replaced] = [
+        await history.create(note),
+        await history.create(note),
+      ];
+      const next = await history.correct(replaced.id, {
+        ...note,
+        details: 'Corrected',
+      });
+      const symptom = (id: string) =>
+        db.execute(
+          'INSERT INTO symptom_entries (id, effective_at, recorded_at, ingested_at, payload_json) VALUES (?, ?, ?, ?, ?)',
+          [
+            ...[id, at, at, at],
+            JSON.stringify({
+              ...{ id, effectiveAt: at, recordedAt: at, ingestedAt: at },
+              provenance: {
+                origin: 'imported',
+                source: { system: 'healthkit' },
+                sourceRecordIds: [`sample-${id}`],
+              },
+            }),
+          ],
+        );
+      await symptom('symptom');
+      await symptom('deleted-symptom');
+      await db.execute(
+        "INSERT INTO legacy_symptom_deleted (id) VALUES ('deleted-symptom')",
+      );
+      await repository.put('health_observation', {
+        ...healthObservation('derived', 'heart_rate', at),
+        provenance: { origin: 'derived', sourceRecordIds: ['deleted-record'] },
+      } as never);
+      for (const [id, source, kind] of [
+        ['kept-note', kept.id, 'manual_history'],
+        ['next-note', next.id, 'manual_history'],
+        ['replaced-note', replaced.id, 'manual_history'],
+        ['symptom-row', 'symptom', 'symptom_entry'],
+        ['symptom-sample', 'sample-symptom', 'symptom_entry'],
+        ['deleted-symptom-row', 'deleted-symptom', 'symptom_entry'],
+        ['deleted-symptom-sample', 'sample-deleted-symptom', 'symptom_entry'],
+        ['derived-only', 'deleted-record', 'source_record'],
+      ] as const)
+        await insertMemory(db, memoryOver(id, [{ id: source, kind }]));
+    },
+    async db => {
+      await launch(db);
+      const unusable = [...(await unusableAgentMemoryIds(db))].sort();
+      expect(unusable).toEqual([
+        ...['deleted-symptom-row', 'deleted-symptom-sample'],
+        ...['derived-only', 'replaced-note'],
+      ]);
+    },
+  ));
 
 test.each([
   'CREATE TRIGGER period_record_deleted_reviewed_memory_',

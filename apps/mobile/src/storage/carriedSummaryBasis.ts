@@ -6,6 +6,7 @@ import {
 } from './carriedSummaryCitations';
 import { closedApartFromEdits } from './closedToModelUse';
 import {
+  memoryNode,
   researchNode,
   savedResultLine,
   summaryId,
@@ -45,7 +46,7 @@ export async function readOpenBasis(
       FROM ${sources} WHERE pending = 0 AND kind IN ('turn', 'call', 'daily')`,
     [],
     {
-      ...closedApartFromEdits(results.research),
+      ...closedApartFromEdits(results),
       replaced: `l.id GLOB '${summaryNode}*' AND ${replacedDailyVersion(summaryId)}`,
     },
   );
@@ -55,5 +56,6 @@ export async function readOpenBasis(
     const explained = new Set(await results.builtOn(line, found.replaced));
     if (found.edited.some(id => !explained.has(id))) return;
   }
-  return line.map(basisRow);
+  // A cited memory closes the results over it by their own marks.
+  return line.filter(id => !id.startsWith(memoryNode)).map(basisRow);
 }
