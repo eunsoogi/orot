@@ -98,13 +98,13 @@ export function conversationVoiceDependencies(input: {
       latest.current.photoPending ||
       latest.current.store.photoDrafts.get(id).status !== 'empty',
     async authorize(identity, signal) {
-      const owned = () => !signal.aborted && current(identity);
-      if (!owned()) throw new Error('Voice call is no longer current');
+      const stillCurrent = () => !signal.aborted && current(identity);
+      if (!stillCurrent()) throw new Error('Voice call is no longer current');
       if (!(await requireLocalVoiceProcessing())) return false;
       const result = await latest.current.resolveSelectedAi();
       const approved = selected.current?.value;
       if (
-        !owned() ||
+        !stillCurrent() ||
         !approved ||
         result.status !== 'ready' ||
         result.provider.id !== approved.provider.id ||

@@ -10,7 +10,7 @@ import {
   releaseFails,
   type Step,
 } from '../testSupport/liveCallEndings';
-import { act, screen } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import { callScreen, endedCall, mutedCall } from '../testSupport/endedCallText';
 import { emitFakeLiveSystemCall } from '../testSupport/fakeLiveCommonEvents';
 
