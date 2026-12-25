@@ -12,6 +12,7 @@ import {
   readCommittedHealthPatternRecommendations,
 } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import {
@@ -31,6 +32,8 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
   const f = openFinalSaveSqlite(true);
   try {
     await prepareReportDatabase(f.database);
+    // The app has its deletion marks before any read.
+    await f.database.transaction(installAgentMemorySchema);
     await initializeMemoryOnlyTempStore(f.database);
     const records = createRecordRepository(f.database);
     for (let i = 0; i < 6; i++) {

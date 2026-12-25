@@ -96,6 +96,16 @@ enum UITestConditionsHostRegression {
             }
             try report(name, passed: passed, expected: ends == nil, actual: appeared, element: element)
         }
+        // On an installation with a person's records the wait still fails and names its element, and keeps no screen.
+        UIObservationHost.reset()
+        UITestConditions.keepsEvidence = false
+        let appeared = UITestConditions.exists(XCUIElement([never]))
+        UITestConditions.keepsEvidence = true
+        if appeared || UIObservationHost.evidence != 0 || UIObservationHost.endedCases != 1 || UIObservationHost.failures.count != 1 ||
+            UIObservationHost.failures.first?.contains("missing: \"awaited-element\" Any") != true
+        {
+            failed += 1
+        }
         // A caller that ends its own wait reports that itself, so the wait adds no failure and no evidence.
         UIObservationHost.reset()
         let ended = UITestConditions.exists(XCUIElement([never]), cancelled: { UIObservationHost.time >= 45 })

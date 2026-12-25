@@ -7,6 +7,10 @@ extension UITestConditions {
     /// A case sets this to end its own waits sooner or later than the default; nil keeps `OrotTestWaitLimit.standard`.
     static var waitLimit: Duration?
 
+    /// A case that runs on an installation with a person's records sets this to false. A wait at its limit then
+    /// still fails and names its element, and keeps no screen and no text of the app.
+    static var keepsEvidence = true
+
     /// Await the condition itself. Polls are paced by the run loop, and `elements` names what the wait looks at.
     /// Cancellation never reports success and is the caller's own end, so only the limit records a failure here.
     /// Synchronous Apple AX IPC cannot be interrupted. One look that starts after the limit therefore still counts,
@@ -40,7 +44,9 @@ extension UITestConditions {
                 log("limit")
                 let waited = started.duration(to: .now)
                 // Keep the screen before any further read, so it shows what the last look saw.
-                UITestWaitEvidence.keep()
+                if keepsEvidence {
+                    UITestWaitEvidence.keep()
+                }
                 UITestWaitEvidence.endCaseOnFailure()
                 XCTFail(failure(waited: waited, limit: limit, elements: elements(), place: place(file, line)), file: file, line: line)
                 return .timedOut

@@ -158,17 +158,18 @@ export const currentJoinedCards = (
     entry.kind === 'card' && !entry.earlier ? [entry.card] : [],
   );
 
-/** Only a request of an earlier conversation that stopped at a checkpoint can
- * continue there. */
+/** A request that stopped at a checkpoint can continue at its own place, in
+ * the current conversation as in an earlier one. */
 function interruptedRequest(
   entry: JoinedHistoryEntry,
   questionId: number,
   answerId: number,
 ): EarlierRequest | undefined {
-  if (entry.kind !== 'turn' || !entry.earlier) return undefined;
+  if (entry.kind !== 'turn') return undefined;
   const { row, conversation } = entry;
   if (
-    !(row.kind === 'interrupted' || (row.kind === 'answer' && row.partial)) ||
+    row.kind === 'authored' ||
+    (row.kind === 'answer' && !row.partial) ||
     !mayHaveConversationCheckpoint(row.interruptionReason)
   )
     return undefined;
@@ -180,5 +181,8 @@ function interruptedRequest(
     createdAt,
     questionId,
     answerId,
+    ...(row.kind !== 'interrupted' && row.initialResponse
+      ? { initialResponse: row.initialResponse }
+      : {}),
   };
 }

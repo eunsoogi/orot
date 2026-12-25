@@ -46,8 +46,8 @@ jest.mock('../useConversationRecordingAttachment', () => {
           setOpen(false);
           setSelected(choice);
         },
-        clear: () => setSelected(null),
-        dispatch: jest.fn(() => false),
+        remove: () => setSelected(null),
+        intercept: jest.fn(() => false),
       };
     },
   };

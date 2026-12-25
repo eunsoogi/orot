@@ -77,7 +77,7 @@ enum ClassificationConsentUITestSupport {
             let matches = scroll.descendants(matching: .any).matching(identifier: identifier)
             let target = matches.firstMatch
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in matches.count == 1 && target.exists && target.isEnabled }, object: nil)
-            guard UITestConditions.wait(for: [ready], on: [matches.firstMatch, target]) == .completed else { XCTFail("Expected one enabled settings control: \(identifier)"); return }
+            guard UITestConditions.wait(for: [ready], on: [target]) == .completed else { XCTFail("Expected one enabled settings control: \(identifier)"); return }
             guard FormUITestConditions.reveal(target, in: app, scroll: scroll, windowResolver: {
                 FormWindowOwnership.resolve(app, scroll: page, target: target)
             }) != nil else { return }

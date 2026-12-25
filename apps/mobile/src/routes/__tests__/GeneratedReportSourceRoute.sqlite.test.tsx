@@ -1,5 +1,6 @@
 import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/safeArea';
+import '../../../test-support/mocks/unlockedDevice';
 import {
   act,
   fireEvent,

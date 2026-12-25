@@ -1,6 +1,7 @@
 import XCTest
 
-/// What a wait leaves behind when it reaches its limit. UI tests show synthetic data only.
+/// What a wait leaves behind when it reaches its limit. Fixture cases show synthetic data only;
+/// a case on an existing installation turns this off with `UITestConditions.keepsEvidence`.
 @MainActor
 enum UITestWaitEvidence {
     /// The attachments belong to the running case, so its result keeps them without a reference to the case.

@@ -21,7 +21,8 @@ type PersonalSourceInput = {
 };
 
 /** `readSource` proves the exact cited row for new use. `openSaved` shows the
- * person who tapped the link the same rows as they are now. */
+ * person who tapped the link the same rows as they are now. For both a record
+ * is gone once it is marked as deleted, before its row goes. */
 export const createPersonalSourceReaders = (input: PersonalSourceInput) => ({
   readSource: createPersonalSourceReader(input, false),
   openSaved: createPersonalSourceReader(input, true),
@@ -38,6 +39,7 @@ function createPersonalSourceReader(
       input.record.kind,
       input.record.record.id,
       signal,
+      { unmarkedOnly: true },
     );
     if (!currentRecord) return { status: 'missing' };
     if (!allowChanged && fingerprint(currentRecord) !== input.recordFingerprint)
@@ -80,6 +82,7 @@ function createPersonalSourceReader(
         expected.kind,
         sourceId,
         signal,
+        { unmarkedOnly: true },
       );
       if (!currentSource && allowChanged) continue;
       if (!currentSource) return { status: 'missing' };
