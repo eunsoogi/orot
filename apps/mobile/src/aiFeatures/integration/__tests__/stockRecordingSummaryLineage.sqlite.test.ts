@@ -10,7 +10,7 @@ import {
 import { createLocalQueryProbeFixtures } from '../../../../e2e/localRecordQueryProbeFixtures';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import { createConversationRecordingDraft } from '../../../ragConversation/conversationRecordingDraft';
+import { sendHeldRecording } from '../../../ragConversation/testSupport/heldRecording';
 import { createSelectedRecordingTranscriptTool } from '../../../conversationTools/selectedRecordingTranscriptTool';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
@@ -86,11 +86,10 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
         }),
     };
     const signal = new AbortController().signal;
-    const recording = createConversationRecordingDraft(jest.fn());
-    expect(recording.select({ key: selectedSourceId })).toBe(true);
-    const lease = recording.claim(() => true);
-    if (!lease?.admit())
-      throw new Error('The synthetic selected turn was not admitted.');
+    const { ticket: lease, answered } = sendHeldRecording(
+      selectedSourceId,
+      () => true,
+    );
     const transcript = new LocalEvidenceReferenceRegistry();
     const read = createSelectedRecordingTranscriptTool(data, transcript, lease);
     const request = {
@@ -231,7 +230,7 @@ test('the stock catalog rejects revised transcript lineage even when the selecte
         admitted: false,
       });
     } finally {
-      lease.release();
+      answered();
     }
   } finally {
     foreign.close();

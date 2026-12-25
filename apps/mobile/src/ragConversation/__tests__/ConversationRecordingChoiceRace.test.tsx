@@ -77,8 +77,7 @@ test.each([
         store,
         id: 1,
         modelRevision: 4,
-        ordinary: true,
-        routeKey: 'root',
+        enabled: true,
       }),
     );
     try {

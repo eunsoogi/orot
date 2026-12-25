@@ -38,10 +38,10 @@ const pickers = [
           },
           openPicker: jest.fn(),
           close,
-          clear: jest.fn(),
+          remove: jest.fn(),
           more: jest.fn(),
           pick: jest.fn(),
-          dispatch: jest.fn(),
+          intercept: jest.fn(),
         }}
       />
     ),
