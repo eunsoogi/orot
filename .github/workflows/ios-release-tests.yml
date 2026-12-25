@@ -27,11 +27,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-core-integration }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: core-integration
@@ -54,11 +50,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-core-ui }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: core-ui
@@ -81,11 +73,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-recording-evidence }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: recording-evidence
@@ -108,11 +96,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-persistence }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: persistence
@@ -135,11 +119,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-isolation }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: isolation
@@ -162,11 +142,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-backup }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: backup
@@ -189,11 +165,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-local-model }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: local-model
@@ -252,11 +224,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-speech }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: speech

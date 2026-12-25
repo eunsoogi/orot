@@ -26,11 +26,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-navigation-features }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: navigation-features
@@ -53,11 +49,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-navigation-routes }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: navigation-routes
@@ -80,11 +72,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-navigation-accessibility }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: navigation-accessibility
@@ -107,11 +95,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-navigation-responsiveness }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: navigation-responsiveness
@@ -134,11 +118,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-navigation-imports }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: navigation-imports
