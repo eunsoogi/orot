@@ -18,6 +18,8 @@ import {
 } from '../../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { appleFoundationModelsProvider } from '../../../providers/apple';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
+import type { runRagConversationTurn } from '../../../ragConversation/service';
+import type { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { apple } from './featureServiceFixtures';
 
 /** The three kinds of model a person can choose in Conversation. */
@@ -50,11 +52,15 @@ export const tooLong = Symbol('context limit');
 type Reply = string | ToolCall | typeof tooLong;
 
 export type FileTurnHooks = {
-  /** Runs as each model request arrives, before its reply. */
-  onRequest?: (index: number) => void;
+  /** Runs as each model request arrives. The model replies once it is done. */
+  onRequest?: (index: number) => void | Promise<void>;
   /** Answer text, a tool call that makes the workflow ask again, or a request
    * the model refuses because it is longer than its context window. */
   reply?: (index: number) => Reply;
+  /** Shares one source registry between the turn and its session options. */
+  registry?: LocalEvidenceReferenceRegistry;
+  /** Observes the workflow of the turn. */
+  ragRunner?: typeof runRagConversationTurn;
 };
 
 /** Records what each model would receive. No network, account or real model. */
@@ -62,10 +68,13 @@ export function syntheticFileModel(kind: FileTurnModel, hooks: FileTurnHooks) {
   /** The serialized request exactly as it would leave this process. */
   const requests: string[] = [];
   const toolNames: string[][] = [];
-  const next = (body: string, tools: readonly { name: string }[] = []) => {
+  const next = async (
+    body: string,
+    tools: readonly { name: string }[] = [],
+  ) => {
     const index = requests.push(body) - 1;
     toolNames.push(tools.map(tool => tool.name).sort());
-    hooks.onRequest?.(index);
+    await hooks.onRequest?.(index);
     return hooks.reply?.(index) ?? fileReply();
   };
   if (kind === 'cloud taking documents') {
@@ -97,13 +106,13 @@ export function syntheticFileModel(kind: FileTurnModel, hooks: FileTurnHooks) {
       modelDisplayName: 'Synthetic',
       requestKey: async () => 'synthetic-key',
       transport: async request => {
-        const reply = received(request);
+        const reply = await received(request);
         return reply === tooLong
           ? { status: 400, json: refusal }
           : { status: 200, json: wire(reply).json };
       },
       async *streamTransport(request) {
-        const reply = received(request);
+        const reply = await received(request);
         if (reply === tooLong) {
           yield {
             type: 'httpError',
@@ -118,10 +127,10 @@ export function syntheticFileModel(kind: FileTurnModel, hooks: FileTurnHooks) {
     });
     return { provider, modelId, requests, toolNames };
   }
-  const respond = (
+  const respond = async (
     request: LanguageModelRequest,
-  ): ProviderResult<LanguageModelResponse> => {
-    const reply = next(JSON.stringify(request), request.tools);
+  ): Promise<ProviderResult<LanguageModelResponse>> => {
+    const reply = await next(JSON.stringify(request), request.tools);
     if (reply === tooLong)
       return providerFailure({
         code: 'context_limit',
@@ -135,9 +144,9 @@ export function syntheticFileModel(kind: FileTurnModel, hooks: FileTurnHooks) {
     );
   };
   const operations: Pick<LanguageModelProvider, 'generate' | 'stream'> = {
-    generate: async request => respond(request),
+    generate: respond,
     async *stream(request) {
-      const result = respond(request);
+      const result = await respond(request);
       yield result.ok
         ? providerSuccess({ type: 'completed', response: result.value })
         : result;

@@ -1,3 +1,4 @@
+import { readTerminalGenerationLimit } from '@orot/model-runtime';
 import { isServiceReply, toProviderError } from '../src/errors';
 
 test('preserves only the explicit offline native category', () => {
@@ -34,4 +35,19 @@ test('tells an error the service replied with from a request that got no reply',
     new Error('cut'),
   ])
     expect(isServiceReply(error)).toBe(false);
+});
+
+test('marks only a reply that the service says ended at its output limit', () => {
+  const limit = (error: unknown) => readTerminalGenerationLimit(toProviderError(error));
+  const cut = { kind: 'incomplete', reason: 'max_output_tokens' };
+  expect(limit(cut)).toBe('generation_length');
+  expect(limit({ userInfo: cut })).toBe('generation_length');
+  // The error itself stays as it was.
+  expect(toProviderError(cut)).toEqual(toProviderError({ kind: 'incomplete' }));
+  for (const error of [
+    { kind: 'incomplete' },
+    { kind: 'incomplete', reason: 'content_filter' },
+    { kind: 'interrupted', reason: 'max_output_tokens' },
+  ])
+    expect(limit(error)).toBeUndefined();
 });

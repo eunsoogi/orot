@@ -1,6 +1,8 @@
 import { createQuestionIdentity } from './questionIdentity';
 import { copyQuestions, isValidReview } from './questionReview';
+import { editedReviewEntry, type ReviewedQuestion } from './questionProblems';
 import { committedReviewNotes } from './inlineReviewNotes';
+import type { RefusedVisitQuestion } from '../agent/visitQuestions/saveRefusal';
 import type { QuestionListNotes } from './questionListNotes';
 import type {
   EvidenceCaveat,
@@ -11,11 +13,9 @@ import type {
 
 export interface InlineVisitReview<T extends NextVisitEvidenceReference> {
   readonly ownerKey: string;
-  readonly items: readonly {
-    readonly question: NextVisitQuestion<T>;
+  readonly items: readonly (ReviewedQuestion<T> & {
     readonly origin: 'saved' | 'candidate';
-    readonly selected: boolean;
-  }[];
+  })[];
   readonly expectedSavedQuestions: readonly {
     readonly id: string;
     readonly revision: string;
@@ -119,15 +119,12 @@ export function inlineReviewUpdate<T extends NextVisitEvidenceReference>(
     ...state,
     items: state.items.map(item =>
       item.question.identity?.id === id
-        ? {
-            ...item,
-            question: {
-              ...item.question,
-              ...(questionText !== undefined ? { questionText } : {}),
-              ...(rationale !== undefined ? { rationale } : {}),
-              ...(priority !== undefined ? { priority } : {}),
-            },
-          }
+        ? editedReviewEntry(item, {
+            ...item.question,
+            ...(questionText !== undefined ? { questionText } : {}),
+            ...(rationale !== undefined ? { rationale } : {}),
+            ...(priority !== undefined ? { priority } : {}),
+          })
         : item,
     ),
   };
@@ -172,7 +169,7 @@ export function inlineReviewSelection<T extends NextVisitEvidenceReference>(
   const questions = state.items
     .filter(item => item.selected)
     .map(item => item.question);
-  return isValidReview(questions)
+  return isValidReview(state.items)
     ? {
         questions: copyQuestions(questions),
         expectedSavedQuestions: state.expectedSavedQuestions,
@@ -184,35 +181,44 @@ export function inlineReviewSelection<T extends NextVisitEvidenceReference>(
     : null;
 }
 
-/** A successful save replaces only the selected rows; unchecked new candidates remain editable. */
+/** A save replaces only the selected rows; unchecked new candidates remain
+ * editable. A refused question stays selected with its reason, as it was typed. */
 export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   ownerKey: string,
   saved: readonly NextVisitQuestion<T>[],
+  refused: readonly RefusedVisitQuestion[] = [],
 ): InlineVisitReview<T> {
   if (state.ownerKey !== ownerKey) return state;
-  const selected = state.items.filter(item => item.selected);
+  const reasons = new Map(refused.map(({ id, reason }) => [id, reason]));
+  const stored = state.items.filter(
+    item => item.selected && !reasons.has(item.question.identity!.id),
+  );
   if (
-    selected.length !== saved.length ||
+    stored.length !== saved.length ||
     saved.some(
       (question, index) =>
-        question.identity?.id !== selected[index]?.question.identity?.id ||
+        question.identity?.id !== stored[index]?.question.identity?.id ||
         !question.identity?.expectedRevision,
     )
   )
     throw new Error('The saved question response does not match this review.');
   let index = 0;
   const items = state.items.flatMap(item => {
+    const refusal = reasons.get(item.question.identity!.id);
+    if (refusal) return [{ ...item, refusal }];
     if (item.selected)
       return [
         { question: saved[index++]!, origin: 'saved' as const, selected: true },
       ];
-    return item.origin === 'candidate' ? [item] : [];
+    // Without a stored question the save changed no list, so none was removed.
+    return item.origin === 'candidate' || !saved.length ? [item] : [];
   });
+  if (!saved.length) return { ...state, items };
   return {
     ...state,
     items,
-    savedNotes: committedReviewNotes(state),
+    savedNotes: committedReviewNotes({ ...state, items: stored }),
     expectedSavedQuestions: saved.map(question => ({
       id: question.identity!.id,
       revision: question.identity!.expectedRevision!,

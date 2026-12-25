@@ -86,6 +86,9 @@ jobs:
             artifacts/ios-focus/DerivedData/Logs/Build/*.xcactivitylog
           if-no-files-found: warn
           retention-days: 7
+      # Last, so that neither the products nor the evidence wait for it.
+      - if: ${{ always() && !cancelled() }}
+        uses: ./.github/actions/ios-test-compile-cache-save
   completeness:
     name: Validate / Complete
     needs: [selection, products, execution, fixture_execution]

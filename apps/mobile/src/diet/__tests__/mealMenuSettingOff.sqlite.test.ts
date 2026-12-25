@@ -1,6 +1,7 @@
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import {
   cleanJpeg,
+  consentTo,
   lookupFixture,
 } from '../testSupport/mealMenuRecognitionTestSupport';
 import { mealPhotoAdapters } from '../testSupport/mealPhotoAdapters';
@@ -30,12 +31,12 @@ async function runWith(
   });
   const gate = await ports.check('manual');
   if (!('input' in gate)) throw new Error(gate.status);
-  await ports.agree(gate.input);
-  if (off === 'before the run') await ports.decline();
+  await consentTo(f.consent, gate.input);
+  if (off === 'before the run') await ports.setAutomatic(false);
   const at = off === 'before the first request' ? 1 : 2;
   f.photoSource.cleanPhotos.mockImplementation(async ids => {
     if (f.photoSource.cleanPhotos.mock.calls.length === at)
-      await ports.decline();
+      await ports.setAutomatic(false);
     return ids.map((_, index) => cleanJpeg(index));
   });
   const { status } = await ports.run({

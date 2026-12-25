@@ -134,6 +134,7 @@ function reviewPhotos() {
 }
 
 test('saving several meals replaces the review with the analysis', async () => {
+  fixture.actions.replace.mockImplementation(name => ({ name, key: name }));
   reviewPhotos();
   await renderWith(passedGate('ready'), 'review');
   await fireEvent.press(await screen.findByTestId('diet-review-save'));

@@ -294,11 +294,17 @@ GitHub가 제공하는 임시 macOS 러너에서는 checkout 직후, 도구 설�
 
 같은 bootstrap이 작업 시작 시각을 기록하고, iOS 테스트 제품 빌드 작업의 컴파일과 패키징은 `scripts/ci/run-ios-stage.mjs`로 실행합니다. 작업의 20분 제한은 그대로이며 각 단계의 마감은 `scripts/ci/ios-job-stages.mjs`에 정의합니다.
 
-- 끝나지 않는 컴파일은 checkout 시작 후 1,160초, 패키징은 1,185초에 멈춥니다. 멈춘 단계는 종료 코드와 관계없이 124로 실패합니다.
+- 끝나지 않는 컴파일은 checkout 시작 후 1,145초, 패키징은 1,170초에 멈춥니다. 멈춘 단계는 종료 코드와 관계없이 124로 실패합니다.
+- 멈출 때는 단계가 시작한 모든 프로세스를 확인합니다. 중단 신호를 보낸 뒤 컴파일은 10초, 패키징과 취소된 작업은 2초를 기다리고, 그래도 남은 `xcodebuild`와 하위 프로세스를 강제로 끝냅니다. 종료 중에 나온 출력도 로그에 남습니다.
 - 시간 초과와 취소는 통과로 처리하지 않습니다. 취소 신호가 명령까지 전달되도록 workflow에서는 `exec`로 실행합니다.
 - 도구 설정과 플랫폼 의존성 준비는 시간만 기록하며 자체 마감은 없습니다.
 - 단계별 시작·종료와 중단을 시작한 시각은 `stages.jsonl`에 바로 기록합니다. `stage-times.json`과 실행 요약은 checkout, 설정, 플랫폼 의존성, 컴파일, 패키징, 제품 업로드 시간을 보여 줍니다.
 - 빌드가 실패해도 로그, 단계별 시간, 자원 기록을 artifact로 올립니다. Xcode가 빌드 기록(`*.xcactivitylog`)을 남겼으면 함께 보존합니다.
+- Release 시험 제품만 Xcode 컴파일 캐시(`scripts/ci/ios-test-compile-cache.mjs`)를 읽습니다. 기기 설치용과 배포용 빌드는 읽지 않습니다. 정확히 맞는 캐시가 없으면 Xcode와 SDK 빌드가 같은 가장 최근 캐시에서 시작합니다. 항목은 컴파일러, 플래그, 파일 내용으로 찾으므로 바뀐 파일은 다시 컴파일됩니다.
+- 새 캐시는 작업의 마지막 단계에서 저장합니다. 마감에 멈춘 빌드도 컴파일한 것을 저장하므로 다음 시도가 이어서 시작합니다. 캐시 저장에 실패해도 빌드 결과는 바뀌지 않습니다.
+- `compile-cache.jsonl`과 실행 요약에 캐시 종류(`exact`, `partial`, `older`, `missing`), 크기, 적중 수, 컴파일 시간을 기록합니다.
+- 실패가 캐시 때문인지 의심되면 같은 실행을 `gh workflow run e2e-test.yml ... -f compile_cache=off`로 시작합니다. 이 실행은 캐시를 읽거나 저장하지 않습니다.
+- 멈춘 빌드의 캐시 파일에는 Xcode가 미리 잡아 둔 빈 공간이 남아 실제보다 훨씬 크게 보입니다. 그래서 저장하기 전에 `llvm-cas --validate`로 캐시를 검사하고 닫습니다. 검사에 실패한 캐시는 저장하지 않습니다.
 - 시험 작업의 명령과 제한은 바꾸지 않습니다. 시험 단계의 마감과 기록은 [#4579](https://github.com/eunsoogi/orot/issues/4579)에서 다룹니다.
 
 로컬 Core 검증은 저장소 루트에서 다음 순서로 실행합니다. 기존 제품이나 소유권 파일과 겹치지 않는 경로를 사용하세요.
@@ -380,7 +386,7 @@ Full E2E의 현재 계획은 29개 cohort에 207개의 고유 XCTest 사례를 �
 
 테스트의 Foundation Models 호출은 `OROT_TESTS`로 컴파일한 Simulator 제품에서만 mock으로 대체합니다. 정해진 원본 문자열·JSON·스트리밍 snapshot·오류를 SDK 호출 경계에 주입하고, 실제 JavaScript 직렬화·React Native 브리지·스키마 처리·응답 정규화·요청 취소와 앱 workflow를 검증합니다. 지정하지 않은 요청, 다른 요청에 속한 응답, 남은 응답은 실패입니다. 생성 결과의 출처 보존, 스트리밍 완료·취소·재작성 거부, 사용 불가·오류 처리, Calendar 분류·중복 없는 저장·근거가 연결된 질문과 RAG 연결을 확인합니다. RAG의 Europe PMC 조회는 테스트 전용 HTTP 전송 함수가 합성 응답을 반환하며, 실제 서비스의 응답 파싱·근거 매핑·동의·인용 검증을 그대로 실행합니다. 예상하지 않은 검색어·endpoint·추가 데이터·중복 요청은 네트워크로 전달하지 않고 테스트를 실패시킵니다. 결과에는 `literatureExecution=mock`을 기록하며, 통과 결과는 Europe PMC의 실제 가용성을 증명하지 않습니다. 운영 앱은 기존 HTTPS endpoint와 동의 흐름을 유지하고 이 테스트 전용 전송 함수를 사용하지 않습니다.
 
-일반 CI는 호스트 Apple Intelligence 지원·활성화·모델 다운로드나 CLI 약관 동의를 요구하지 않습니다. 결과에는 `modelExecution=mock`, `actualModel=not-run`을 남기며 실제 Apple 모델의 응답 품질이나 추론 실행을 검증했다고 해석하지 않습니다. 제품 빌드의 기본 경로는 실제 Apple SDK를 사용합니다. 빌드 후 앱에 연결된 기호를 검사하여 생산용 제품에는 mock 제어 endpoint가 없고 실제 `LanguageModelSession`이 연결되어 있으며, 테스트 제품에는 반대로 mock만 연결되어 있음을 확인합니다. 실행 인자나 환경 변수로 생산용 앱의 mock을 켤 수 없습니다.
+일반 CI는 호스트 Apple Intelligence 지원·활성화·모델 다운로드나 CLI 약관 동의를 요구하지 않습니다. 결과에는 `modelExecution=mock`, `actualModel=not-run`을 남기며 실제 Apple 모델의 응답 품질이나 추론 실행을 검증했다고 해석하지 않습니다. 제품 빌드의 기본 경로는 실제 Apple SDK를 사용합니다. 빌드 후 앱에 연결된 기호를 검사하여 생산용 제품에는 mock 제어 endpoint가 없고 실제 `LanguageModelSession`이 연결되어 있으며, 테스트 제품에는 반대로 mock만 연결되어 있음을 확인합니다. PR의 정책 검사는 Mac 없이 앱 소스를 읽어, 이 제외 조건 밖에서 `LanguageModelSession`을 이름으로 쓰면 실패합니다. 실행 인자나 환경 변수로 생산용 앱의 mock을 켤 수 없습니다.
 
 Full E2E graph는 Debug·Release·Production·OAuth 빌드 작업 4개, 기능별 iOS 실행 cohort 29개, OAuth 실행 1개, 마지막에 직렬 실행하는 Keychain authentication 작업으로 구성됩니다. 모든 실행은 호환되는 빌드 산출물만 사용하며 workflow의 macOS concurrency 설정을 공유합니다.
 

@@ -157,6 +157,10 @@ export function scriptDailyNoRelevantQuote(
           return { ...done, structuredOutput: { ranges: [] } };
         }
         expect(scopes).toHaveLength(3);
+        if (mode === 'unfinished quote') {
+          expect(stage).toBe('DailyDocumentQuoteRanges');
+          return { ...done, finishReason: 'length_limit' };
+        }
         expect(stage).toBe('task_response');
         writerTools = wire.toolNames;
         expect(wire.nativeToolCalls).toEqual([]);

@@ -30,7 +30,6 @@ test('the Daily writer returns existing indexes, and the app attaches exactly th
         evidenceIds: [],
       },
     ],
-    allowAnalysis: () => true,
   });
   const input = {
     request: 'Daily report',
@@ -38,7 +37,7 @@ test('the Daily writer returns existing indexes, and the app attaches exactly th
   };
   expect(task.validateResult({ indexes: [0], analysis: null }, input)).toEqual({
     status: 'valid',
-    value: { indexes: [0], analysis: [] },
+    value: { indexes: [0] },
   });
   expect(
     task.embeddedResultCitationIds?.({ indexes: [0], analysis: null }),
@@ -51,9 +50,7 @@ test('the Daily writer returns existing indexes, and the app attaches exactly th
   expect(task.embeddedResultCitationIds?.({ indexes: [5] })).toBeUndefined();
   expect(JSON.stringify(task.createMessages(input))).toContain('daily-current');
   expect(task.systemPrompt).toContain('Do not echo evidence IDs');
-  expect(task.citationsCoverResult?.({ indexes: [0], analysis: [] }, [])).toBe(
-    false,
-  );
+  expect(task.citationsCoverResult?.({ indexes: [0] }, [])).toBe(false);
 });
 
 test.each(['local', 'mutated', 'remote', 'denied'] as const)(
@@ -136,7 +133,6 @@ test.each(['local', 'mutated', 'remote', 'denied'] as const)(
       includesMeals: remote,
       current: () => true,
       evidence: seed,
-      allowAnalysis: () => true,
       tools: [],
       consent: { authorize },
     });
@@ -167,7 +163,7 @@ test.each(['local', 'mutated', 'remote', 'denied'] as const)(
     } else {
       expect(result).toMatchObject({
         status: 'result',
-        value: { indexes: [0], analysis: [] },
+        value: { indexes: [0] },
         citations: [expect.objectContaining({ evidenceId: selected })],
       });
       expect(seed.sourcesByAlias.get(selected)).toEqual([first]);

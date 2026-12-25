@@ -1,4 +1,9 @@
-import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
+import {
+  readTerminalGenerationLimit,
+  type LanguageModelRequest,
+  type LanguageModelStreamEvent,
+  type ProviderResult,
+} from '@orot/model-runtime';
 import {
   AppleFoundationModelsProvider,
   type AppleNativeResponse,
@@ -160,3 +165,28 @@ describe.each(['on-device', 'private-cloud-compute'] as const)('%s', (route) => 
     for (const args of again.calls) expect(args[3]).toBe('repeat');
   });
 });
+
+describe.each(['generate', 'stream'] as const)(
+  'a reply that the SDK calls incomplete (%s)',
+  (path) => {
+    test('is a cut reply without its text, also without a limit of the app', async () => {
+      const native = new FakeNativeBridge();
+      const error = { code: 'INCOMPLETE_REPLY', message: 'private' };
+      native.generate = async () => {
+        throw Object.assign(new Error(error.message), error);
+      };
+      native.stream = async function* () {
+        yield { type: 'snapshot', text: '{"type":"result"' } as const;
+        yield { type: 'error', ...error } as const;
+      };
+      const provider = new AppleFoundationModelsProvider(native);
+      let last: ProviderResult<unknown> | undefined;
+      if (path === 'generate') last = await provider.generate(request);
+      else for await (const event of provider.stream(request)) last = event;
+      expect(last).toMatchObject({ ok: false, error: { code: 'output_length_limit' } });
+      if (last?.ok !== false) throw new Error('Expected a failure');
+      expect(readTerminalGenerationLimit(last.error)).toBe('generation_length');
+      expect(JSON.stringify(last)).not.toMatch(/private|result/u);
+    });
+  },
+);

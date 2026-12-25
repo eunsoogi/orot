@@ -1,4 +1,5 @@
 import type { BaseChatModelCallOptions } from '@langchain/core/language_models/chat_models';
+import { readTerminalGenerationLimit } from '@orot/model-runtime';
 import type {
   ProviderError,
   ProviderErrorCode,
@@ -19,12 +20,15 @@ export class NativeChatModelError extends Error {
   readonly code: ProviderErrorCode;
   readonly retryable: boolean;
   readonly rejectedToolCall?: ToolCall;
+  /** The provider named its context window as the end of this reply, so the request fit. */
+  readonly filledDuringReply: boolean;
   constructor(error: ProviderError) {
     super(`Native model invocation failed (${error.code}).`);
     this.name = 'NativeChatModelError';
     this.code = error.code;
     this.retryable = error.retryable;
     this.rejectedToolCall = error.rejectedToolCall;
+    this.filledDuringReply = readTerminalGenerationLimit(error) === 'context_window';
   }
 }
 
@@ -40,10 +44,15 @@ export function unsupportedNativeCallOption(): never {
 export function nativeModelFailure(error: unknown): {
   readonly errorCode: ProviderErrorCode;
   readonly rejectedToolCall?: ToolCall;
+  readonly partialStream?: true;
 } {
   if (!(error instanceof NativeChatModelError)) return { errorCode: 'internal_error' };
-  const { code: errorCode, rejectedToolCall } = error;
-  return rejectedToolCall ? { errorCode, rejectedToolCall } : { errorCode };
+  const { code: errorCode, rejectedToolCall, filledDuringReply } = error;
+  return {
+    errorCode,
+    ...(rejectedToolCall && { rejectedToolCall }),
+    ...(filledDuringReply && { partialStream: true as const }),
+  };
 }
 
 /** Expose only the trusted invocation classification to feature workflows. */

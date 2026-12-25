@@ -182,6 +182,11 @@ export function registerConversationArtifactView(
       id: string,
       signal: AbortSignal,
     ) => Promise<FreshConversationView | null | undefined>;
+    /** The same read, but null for an answer that no model may read. */
+    readonly readForModel: (
+      id: string,
+      signal: AbortSignal,
+    ) => Promise<object | null>;
   },
 ) {
   return registry.add(
@@ -189,7 +194,9 @@ export function registerConversationArtifactView(
       metadata,
       view,
       content: prepared.content,
-      validate: prepared.revalidate,
+      validate: async signal =>
+        (await prepared.revalidate(signal)) &&
+        (await discovery.readForModel(metadata.id, signal)) !== null,
       confirm: signal => prepared.revalidate(signal),
       read: (id, signal) => discovery.read(id, signal),
     }),

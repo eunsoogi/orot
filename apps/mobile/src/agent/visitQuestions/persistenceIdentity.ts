@@ -2,6 +2,7 @@ import type { SqlExecutor } from '@orot/storage';
 import { deletePreparedVisitQuestions } from '../../storage/deletePreparedVisitQuestions';
 import type { VisitQuestion } from '@orot/domain';
 import { localEvidenceFingerprint } from './evidence';
+import { VisitReviewOutdatedError } from './saveRefusal';
 import type {
   SavedQuestionRevision,
   VisitQuestionCandidate,
@@ -22,7 +23,9 @@ export function validateQuestionIdentities(
     current.length !== expected.size ||
     current.some(row => expected.get(row.id) !== localEvidenceFingerprint(row))
   )
-    throw new Error('The saved question list changed before saving.');
+    throw new VisitReviewOutdatedError(
+      'The saved question list changed before saving.',
+    );
   const seen = new Set<string>();
   for (const question of questions) {
     const identity = question.identity;
@@ -41,9 +44,13 @@ export function validateQuestionIdentities(
         !identity.expectedRevision ||
         expected.get(identity.id) !== identity.expectedRevision
       )
-        throw new Error('The saved question identity or revision changed.');
+        throw new VisitReviewOutdatedError(
+          'The saved question identity or revision changed.',
+        );
     } else if (identity.expectedRevision || expected.has(identity.id)) {
-      throw new Error('The saved question no longer exists.');
+      throw new VisitReviewOutdatedError(
+        'The saved question no longer exists.',
+      );
     }
     if (question.legacySource && question.legacySource.id !== identity.id)
       throw new Error(

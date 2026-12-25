@@ -94,7 +94,7 @@ export async function classifyDay(
   concurrency = DAY_CLASSIFICATION_CONCURRENCY,
   run: InterruptibleRun = runOnce,
 ) {
-  const valid = captureMealMenuConsentValidity();
+  const valid = captureMealMenuConsentValidity(target);
   if (signal.aborted || !valid()) {
     return { results: new Map<string, Verdict>(), reason: 'cancelled' };
   }

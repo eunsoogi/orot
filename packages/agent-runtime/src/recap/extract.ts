@@ -15,7 +15,8 @@ import { conversationToolDefinitionsForProvider } from '../multiAgent/guidedSche
 import { recapToolTurn, type RecapToolTurn } from './toolTurn';
 import { recapChunkRequest } from './chunkRequest';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
-import { callModel, observeUntilAbort } from '../multiAgent/modelCall';
+import { callModel, observeUntilAbort, type ModelCallOutcome } from '../multiAgent/modelCall';
+import { isCutReply, limitReplyOutput } from '../multiAgent/replyOutputLimit';
 import { createWorkflowRunControl } from '../multiAgent/workflowRunControl';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
 import { mergeRecapQuestions, validateRecapChunk } from './validation';
@@ -153,10 +154,14 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
       requestRef,
       questions,
     });
-    const dispatch = (wire: LanguageModelRequest) => {
+    const dispatch = async (
+      wire: LanguageModelRequest,
+      repeated?: true,
+    ): Promise<ModelCallOutcome> => {
       modelCalls += 1;
-      return callModel(
-        provider,
+      const outcome = await callModel(
+        // A recap is a report. Only the request that is sent again carries the mark.
+        limitReplyOutput(provider, { repeated }),
         wire,
         execution,
         {
@@ -174,6 +179,10 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
         },
         signal,
       );
+      const { executionLimits, maxModelCalls } = execution.budget;
+      const fits = executionLimits === 'unbounded' || modelCalls + remainingChunks < maxModelCalls;
+      const again = isCutReply(outcome) && !repeated && fits && !signal.aborted;
+      return again ? dispatch(wire, true) : outcome;
     };
     let response = await dispatch(turn.offer(request));
     // Run each tool call and continue with its result. A declined read ends
@@ -181,10 +190,8 @@ async function extract(options: RecapExtractionOptions): Promise<RecapExtraction
     for (;;) {
       if (signal.aborted) return { status: 'cancelled' };
       if (!(await current())) return { status: signal.aborted ? 'cancelled' : 'stale_source' };
-      if (response.status !== 'response') {
-        if (response.status === 'cancelled') return { status: 'cancelled' };
-        return response;
-      }
+      if (response.status !== 'response')
+        return response.status === 'cancelled' ? { status: 'cancelled' } : response;
       if (!response.response.toolCalls.length) break;
       const next = await turn.run(request, response.response);
       if (next.status !== 'continue') return next;

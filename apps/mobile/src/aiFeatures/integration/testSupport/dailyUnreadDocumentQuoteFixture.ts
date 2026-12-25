@@ -111,7 +111,7 @@ export const noRelevantQuoteCases = [
     'source_unavailable',
   ],
   ['typed provider refusal', false, false, 'provider_refused'],
-  ['unfinished quote', false, false, 'malformed_output'],
+  ['unfinished quote', false, false, 'provider_output_length'],
   ['invalid range', false, false, 'malformed_output'],
   ['malformed empty reply', false, false, 'malformed_output'],
   ['actual source deletion', false, false, null],

@@ -16,10 +16,12 @@ import {
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import {
   responsesCallItem,
+  responsesCutTurn,
   responsesItemDone,
   responsesTurn,
 } from '../../../providers/openAiResponses/testSupport/responsesToolTurn';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
+import { isCut, type CutReply } from './cutReply';
 import { staySilent, type SilentPoint } from './silentReply';
 
 /** Every outside provider a person can choose for a report. */
@@ -36,7 +38,10 @@ export type ExternalProvider =
   (typeof externalProviders)[number] | typeof steerablePlan;
 
 /** Answers one wire body with text or a tool call. */
-export type ExternalReply = (body: string, index: number) => string | ToolCall;
+export type ExternalReply = (
+  body: string,
+  index: number,
+) => string | ToolCall | CutReply;
 
 /** The real adapter of each outside provider. Only its native or HTTP transport
  * is synthetic, so no account, key, network or paid model is used. `silent`
@@ -88,25 +93,29 @@ export async function createExternalProvider(
         const next = answer(request.body ?? '');
         const id = `synthetic-${bodies.length}`;
         const call =
-          typeof next === 'string' ? undefined : responsesCallItem(next);
-        const packets = call
-          ? responsesTurn(id, [call], [responsesItemDone(call)])
-          : responsesTurn(
-              id,
-              [
-                {
-                  type: 'message',
-                  role: 'assistant',
-                  status: 'completed',
-                  phase: 'final_answer',
-                  content: [{ type: 'output_text', text: next }],
-                },
-              ],
-              halves(String(next)).map(delta => ({
-                type: 'response.output_text.delta',
-                delta,
-              })),
-            );
+          typeof next === 'string' || isCut(next)
+            ? undefined
+            : responsesCallItem(next);
+        const packets = isCut(next)
+          ? responsesCutTurn(id, next.text)
+          : call
+            ? responsesTurn(id, [call], [responsesItemDone(call)])
+            : responsesTurn(
+                id,
+                [
+                  {
+                    type: 'message',
+                    role: 'assistant',
+                    status: 'completed',
+                    phase: 'final_answer',
+                    content: [{ type: 'output_text', text: next }],
+                  },
+                ],
+                halves(String(next)).map(delta => ({
+                  type: 'response.output_text.delta',
+                  delta,
+                })),
+              );
         await staySilent(silent, 'first');
         yield* packets.slice(0, 2);
         await staySilent(silent, 'middle');
@@ -119,6 +128,13 @@ export async function createExternalProvider(
   const modelId = 'selected-model';
   const wire = (body: string) => {
     const next = answer(body);
+    if (isCut(next)) {
+      const finish = next.cut === 'window' ? 'window' : 'limited';
+      return {
+        json: textReply(vendor, next.text, finish),
+        frames: textFrames(vendor, halves(next.text), finish),
+      };
+    }
     return typeof next === 'string'
       ? {
           json: textReply(vendor, next),
@@ -165,7 +181,7 @@ const halves = (text: string) => {
 };
 
 function syntheticPlanBridge(
-  answer: (body: string) => string | ToolCall,
+  answer: (body: string) => ReturnType<ExternalReply>,
   cancel: () => void,
   silent?: SilentPoint,
   steerable = false,
@@ -180,6 +196,15 @@ function syntheticPlanBridge(
     request,
   ) => {
     const next = answer(JSON.stringify(request));
+    if (isCut(next)) {
+      emit({ requestId, type: 'text_delta', text: next.text });
+      emit({
+        requestId,
+        type: 'failed',
+        error: { kind: 'incomplete', reason: 'max_output_tokens' },
+      });
+      return;
+    }
     const text = typeof next === 'string' ? next : '';
     const toolCalls =
       typeof next === 'string'
