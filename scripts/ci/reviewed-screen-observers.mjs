@@ -106,7 +106,6 @@ export const reviewedScreenObservers = {
   'src/calendar/useCalendarAccessRecord.ts': 'phase',
   // Reconcile external OS authorization or retry the initial capability check, not saved values.
   'src/dailyReminders/useDailyReminderSettings.ts': 'phase',
-  'src/routes/SettingsHealthConnectionSection.tsx': 'pending',
   'src/routes/SettingsReplyNotificationSection.tsx': 'phase',
   // Pause a running menu analysis and resume it on return. Cancel only a pending consent tap.
   'src/diet/useDietMenuAnalysisAccess.ts': 'lock phase',
