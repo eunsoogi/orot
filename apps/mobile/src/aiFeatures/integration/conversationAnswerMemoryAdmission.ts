@@ -133,10 +133,12 @@ export function answerSaveSessionHooks(
     execution: guard.execution,
     lease: observer?.onApprovedSave?.(),
     sameOwner: () =>
-      guard.ownerOnly() &&
+      // Without a held save, as in a Live call, a lock also ends the save.
+      (guard.execution ? guard.ownerOnly() : guard.isCurrent()) &&
       observer?.liveSaveCurrent?.() !== false &&
       observer?.expectedConversationModel?.isCurrent?.() !== false,
     watchOwner: guard.watchOwnerLost,
-    recheck: (checkSignal: AbortSignal) => guard.recheckOwner(checkSignal),
+    recheck: (checkSignal: AbortSignal) =>
+      guard.execution ? guard.recheckOwner(checkSignal) : guard.recheck(),
   };
 }

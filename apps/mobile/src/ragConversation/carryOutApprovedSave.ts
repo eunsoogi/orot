@@ -1,5 +1,6 @@
 import { appReturned, protectedDataReadable } from './conversationAppReturn';
 import type { ConversationExecutionAdapter } from './conversationExecutionLease';
+import { UnwrittenSaveError } from '../storage/unwrittenSave';
 
 const inFront = (execution: ConversationExecutionAdapter) =>
   execution.currentPhase?.() === 'active';
@@ -9,11 +10,13 @@ const inFront = (execution: ConversationExecutionAdapter) =>
 export interface ApprovedSaveLeaseHost {
   release(): void;
   renew(): Promise<boolean>;
-  markCommitted(): void;
-  finish(): void;
+  markCommitted?(): void;
+  finish?(): void;
 }
 
 export interface ApprovedSaveInput<T> {
+  /** Without it nothing can be held for a return, as in a Live voice call: one
+   * attempt is made, a stop also ends the confirmation, and errors are kept. */
   readonly execution?: ConversationExecutionAdapter;
   readonly lease?: ApprovedSaveLeaseHost;
   /** Stops or expires the request before the write commits. After commit, only
@@ -41,8 +44,17 @@ export interface ApprovedSaveInput<T> {
 export type ApprovedSaveWriteResult<T> =
   | { readonly status: 'committed'; readonly value: T }
   | { readonly status: 'cancelled' }
+  /** The writer or a check refused, so nothing was stored. */
   | { readonly status: 'refused' }
-  | { readonly status: 'failed' };
+  /** An error came instead of an answer. What is stored could not be proven. */
+  | { readonly status: 'failed'; readonly error: unknown };
+
+/** Keeps "surely not written" apart from "unknown" for the caller of a save. */
+export const approvedSaveError = (
+  outcome: Exclude<ApprovedSaveWriteResult<unknown>, { status: 'committed' }>,
+  message: string,
+) =>
+  outcome.status === 'failed' ? outcome.error : new UnwrittenSaveError(message);
 
 export interface ApprovedSaveSession<T> {
   write(): Promise<ApprovedSaveWriteResult<T>>;
@@ -80,6 +92,18 @@ export function createApprovedSaveSession<T>(
   let released = false;
   let committed = false;
   let finished = false;
+  const confirmSignal = execution ? ownerAbort.signal : preCommitAbort.signal;
+  const releaseLease = () => {
+    if (!released) lease?.release();
+    released = true;
+  };
+  const renewLease = async () => {
+    if (!released || !lease) return true;
+    released = !(await lease.renew());
+    // A lease that arrived after the person left again must not end the request.
+    if (released) lease.release();
+    return !released;
+  };
   const awayOrLocked = async () =>
     Boolean(
       execution &&
@@ -87,121 +111,100 @@ export function createApprovedSaveSession<T>(
         !inFront(execution) ||
         !(await protectedDataReadable(execution))),
     );
+  const fenceFor = (until: AbortSignal) => () =>
+    !left &&
+    !until.aborted &&
+    (!execution || inFront(execution)) &&
+    sameOwner();
   const waitUntilReady = async (
-    waitSignal: AbortSignal,
-    requireRenew: boolean,
-  ): Promise<'ready' | 'stopped' | 'refused'> => {
-    if (!execution)
-      return !sameOwner()
-        ? 'refused'
-        : waitSignal.aborted
-          ? 'stopped'
-          : 'ready';
-    while (!waitSignal.aborted && sameOwner()) {
+    until: AbortSignal,
+    renew: boolean,
+  ): Promise<'ready' | 'cancelled' | 'refused'> => {
+    const ended = () => (sameOwner() ? 'cancelled' : 'refused');
+    while (!until.aborted && sameOwner()) {
       left = false;
-      if (inFront(execution) && (await protectedDataReadable(execution))) {
-        if (!left && inFront(execution)) {
-          if (released && requireRenew && lease) {
-            if (!(await lease.renew()))
-              return sameOwner() ? 'stopped' : 'refused';
-            released = false;
-            if (left || !inFront(execution)) continue;
-          } else {
-            released = false;
-          }
-          return 'ready';
-        }
+      if (!execution) return 'ready';
+      if (!(await awayOrLocked())) {
+        if (renew && !(await renewLease())) {
+          if (until.aborted || !(await awayOrLocked())) return ended();
+        } else if (!left && inFront(execution)) return 'ready';
+        continue;
       }
-      if (!released) {
-        lease?.release();
-        released = true;
-      }
-      if (!(await appReturned(execution, waitSignal, protectedDataReadable)))
-        return sameOwner() ? 'stopped' : 'refused';
+      releaseLease();
+      if (!(await appReturned(execution, until, protectedDataReadable)))
+        return ended();
     }
-    return sameOwner() ? 'stopped' : 'refused';
+    return ended();
   };
   const confirm = async (): Promise<T | undefined> => {
-    while (!ownerAbort.signal.aborted && sameOwner()) {
-      if ((await waitUntilReady(ownerAbort.signal, false)) !== 'ready')
-        return undefined;
-      left = false;
-      const fence = () =>
-        !left &&
-        !ownerAbort.signal.aborted &&
-        (!execution || inFront(execution)) &&
-        sameOwner();
-      if (!fence()) continue;
-      if (recheck && !(await recheck(ownerAbort.signal).catch(() => false))) {
-        if (await awayOrLocked()) continue;
-        return undefined;
-      }
-      if (!fence()) continue;
-      const verified = await readback(fence, ownerAbort.signal).catch(
-        () => undefined,
-      );
-      if (verified !== undefined && fence()) return verified;
-      if (await awayOrLocked()) continue;
-      return undefined;
+    const fence = fenceFor(confirmSignal);
+    while ((await waitUntilReady(confirmSignal, false)) === 'ready') {
+      const owned =
+        !recheck || (await recheck(confirmSignal).catch(() => false));
+      const verified =
+        owned && fence()
+          ? await readback(fence, confirmSignal).catch(() => undefined)
+          : undefined;
+      if (verified !== undefined && fence()) {
+        // What follows the save runs under execution time again.
+        if (signal.aborted || (await renewLease())) return verified;
+        if (signal.aborted || !(await awayOrLocked())) return verified;
+      } else if (!(await awayOrLocked())) return undefined;
     }
     return undefined;
   };
   const commit = (value: T): ApprovedSaveWriteResult<T> => {
     committed = true;
-    lease?.markCommitted();
+    lease?.markCommitted?.();
     return { status: 'committed', value };
   };
   const writeOnce = async (): Promise<ApprovedSaveWriteResult<T>> => {
+    const until = preCommitAbort.signal;
+    const fence = fenceFor(until);
     let attempted = false;
-    while (!preCommitAbort.signal.aborted && sameOwner()) {
-      const ready = await waitUntilReady(preCommitAbort.signal, true);
-      if (ready !== 'ready')
-        return ready === 'refused'
-          ? { status: 'refused' }
-          : { status: 'cancelled' };
-      left = false;
-      const fence = () =>
-        !left &&
-        !preCommitAbort.signal.aborted &&
-        (!execution || inFront(execution)) &&
-        sameOwner();
-      if (!fence()) continue;
-      if (
-        recheck &&
-        !(await recheck(preCommitAbort.signal).catch(() => false))
-      ) {
+    while (!until.aborted && sameOwner()) {
+      const ready = await waitUntilReady(until, true);
+      if (ready === 'refused') return { status: ready };
+      if (ready === 'cancelled') break;
+      if (recheck && !(await recheck(until).catch(() => false))) {
         if (await awayOrLocked()) continue;
         return { status: 'refused' };
       }
-      if (!fence()) continue;
-      // Before writing again after an interruption or error, read the stored entry first.
+      if (execution && !fence()) continue;
+      // Before writing again after an interruption, read the stored entry first.
       if (attempted) {
-        const existing = await readback(fence, preCommitAbort.signal).catch(
-          () => undefined,
-        );
+        const existing = await readback(fence, until).catch(() => undefined);
         if (existing !== undefined && fence()) return commit(existing);
         if (await awayOrLocked()) continue;
       }
       // Release the OS lease across the SQLite write so a lock inside the write
       // rolls back cleanly instead of racing an OS expiry abort.
-      if (execution && !released) {
-        lease?.release();
-        released = true;
-      }
+      if (execution) releaseLease();
       attempted = true;
-      const written = await write(fence, preCommitAbort.signal).catch(
-        () => undefined,
-      );
-      if (written !== undefined) return commit(written);
-      if (preCommitAbort.signal.aborted) break;
-      if (await awayOrLocked()) continue;
-      return sameOwner() ? { status: 'failed' } : { status: 'refused' };
+      let failure: { readonly error: unknown } | undefined;
+      try {
+        const written = await write(fence, until);
+        if (written !== undefined) return commit(written);
+      } catch (error) {
+        failure = { error };
+      }
+      if (execution) {
+        if (until.aborted) break;
+        if (await awayOrLocked()) continue;
+      }
+      if (!failure || failure.error instanceof UnwrittenSaveError)
+        return { status: 'refused' };
+      // The error may have come after the commit; only the stored entry can tell.
+      const stored = execution ? await confirm() : undefined;
+      return stored !== undefined
+        ? commit(stored)
+        : { status: 'failed', ...failure };
     }
     if (attempted && !ownerAbort.signal.aborted && sameOwner()) {
       const verified = await confirm();
       if (verified !== undefined) return commit(verified);
     }
-    return sameOwner() ? { status: 'cancelled' } : { status: 'refused' };
+    return { status: sameOwner() ? 'cancelled' : 'refused' };
   };
   const finish = () => {
     if (finished) return;
@@ -209,10 +212,20 @@ export function createApprovedSaveSession<T>(
     signal.removeEventListener('abort', abortPreCommit);
     unwatchOwner?.();
     unwatchExecution?.();
-    lease?.finish();
+    lease?.finish?.();
     if (!committed) ownerAbort.abort();
   };
-  return { write: writeOnce, confirm, finish };
+  return {
+    async write() {
+      const outcome = await writeOnce();
+      // The request goes on to say that nothing was saved.
+      if (outcome.status === 'refused' || outcome.status === 'failed')
+        await renewLease();
+      return outcome;
+    },
+    confirm,
+    finish,
+  };
 }
 
 /** Runs both the held write and the post-commit readback in one call. */
@@ -226,7 +239,10 @@ export async function carryOutApprovedSave<T>(
     const confirmed = await session.confirm();
     return confirmed !== undefined
       ? { status: 'committed', value: confirmed }
-      : { status: 'failed' };
+      : {
+          status: 'failed',
+          error: new Error('The stored entry could not be confirmed.'),
+        };
   } finally {
     session.finish();
   }

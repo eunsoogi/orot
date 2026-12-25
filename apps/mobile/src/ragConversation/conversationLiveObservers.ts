@@ -173,12 +173,17 @@ export function liveConversationObservers(
         renew: () =>
           host ? host.renew() : Promise.resolve(!controller.signal.aborted),
         markCommitted() {
-          request.committed = true;
-          host?.markCommitted();
+          // The entry is stored, the reply is not yet. Only a stop from here on
+          // must still let the request say what was saved.
+          const keep = () => {
+            request.committed = true;
+          };
+          if (controller.signal.aborted) keep();
+          else
+            controller.signal.addEventListener('abort', keep, { once: true });
         },
         finish() {
           request.saving = false;
-          host?.finish();
         },
       };
     },

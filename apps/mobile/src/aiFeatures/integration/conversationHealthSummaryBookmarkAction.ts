@@ -8,6 +8,7 @@ import type {
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import {
+  approvedSaveError,
   createApprovedSaveSession,
   type ApprovedSaveSession,
 } from '../../ragConversation/carryOutApprovedSave';
@@ -227,7 +228,10 @@ export function conversationHealthSummaryBookmarkAction(
         const outcome = await session.write();
         if (outcome.status !== 'committed') {
           session.finish();
-          throw new UnwrittenSaveError('The original report is unavailable.');
+          throw approvedSaveError(
+            outcome,
+            'The original report is unavailable.',
+          );
         }
         if (grant.operation) {
           pending = { signal, operation: grant.operation, session };

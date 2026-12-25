@@ -15,7 +15,6 @@ export function beginApprovedConversationSave(
     entries.get(entry.id) === entry &&
     !entry.status &&
     !entry.controller.signal.aborted;
-  entry.holdingApprovedSave = true;
   return {
     release() {
       entry.release?.();
@@ -26,20 +25,16 @@ export function beginApprovedConversationSave(
       await renewConversationLifetimeLease(entry, entries, input);
       return current() && execution.currentPhase?.() === 'active';
     },
-    markCommitted() {
-      entry.saveCommitted = true;
-    },
-    finish() {
-      entry.holdingApprovedSave = false;
-    },
   };
 }
 
-/** Shared owner/execution adapter for any save backed by a templateProposalOwner. */
+/** Shared owner/execution adapter for any save backed by a templateProposalOwner.
+ * An owner without an execution bridge, such as a Live voice call, keeps its own
+ * checks around the save and gets no other ones here. */
 export function templateOwnerSaveHooks(
   owner?: import('./conversationTemplateOwner').ConversationTemplateOwner,
 ) {
-  if (!owner) return {};
+  if (!owner?.execution) return {};
   return {
     execution: owner.execution,
     watchOwner: (onLost: () => void) =>

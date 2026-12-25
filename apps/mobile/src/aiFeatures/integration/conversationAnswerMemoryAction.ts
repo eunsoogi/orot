@@ -8,6 +8,7 @@ import type {
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import {
+  approvedSaveError,
   createApprovedSaveSession,
   type ApprovedSaveSession,
 } from '../../ragConversation/carryOutApprovedSave';
@@ -30,6 +31,7 @@ import {
 } from './conversationAnswerMemoryAdmission';
 
 const toolVersion = '1';
+const unavailable = 'The original answer is unavailable.';
 type Confirm = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
 >;
@@ -219,7 +221,7 @@ export function conversationAnswerMemoryAction(input: {
           const outcome = await session.write();
           if (outcome.status !== 'committed') {
             if (outcome.status === 'cancelled') receipt = 'not_attempted';
-            throw new UnwrittenSaveError('The original answer is unavailable.');
+            throw approvedSaveError(outcome, unavailable);
           }
           if (op) pendingConfirmation = { ...approved, session };
           else receipt = 'saved';

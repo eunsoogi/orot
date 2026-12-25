@@ -8,9 +8,11 @@ import {
   generatedSaveDeclaration,
 } from '../../conversationTools/generatedSaveDeclarations';
 import {
+  approvedSaveError,
   createApprovedSaveSession,
   type ApprovedSaveSession,
 } from '../../ragConversation/carryOutApprovedSave';
+import { templateOwnerSaveHooks } from '../../ragConversation/conversationApprovedSaveLease';
 import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { visitQuestionsBookmarkAvailable } from './conversationSaveAvailability';
@@ -175,28 +177,25 @@ export function conversationVisitQuestionsBookmarkAction(
             'The original visit questions are unavailable.',
           );
         let storedReceipt: VisitQuestionsLinkWriteReceipt | undefined;
+        const hooks = templateOwnerSaveHooks(modelOwner);
         const session =
           createApprovedSaveSession<VisitQuestionsLinkWriteReceipt>({
-            execution: modelOwner.execution,
+            ...hooks,
             lease: observer.onApprovedSave?.(),
             signal,
             sameOwner,
-            watchOwner: onLost =>
-              modelOwner.watch(reason => {
-                if (reason !== 'app-left') onLost();
-              }),
             // Fresh device and lock-generation check on every foreground attempt.
-            recheck: async checkSignal => {
-              const protection = bookmark.protection();
-              return (
-                (await (modelOwner.recheckOwner ?? modelOwner.recheck)(
-                  checkSignal,
-                )) &&
-                (await protection.confirm()) &&
-                (await admission.confirmDevice()) === true &&
-                protection.intact()
-              );
-            },
+            recheck:
+              hooks.recheck &&
+              (async checkSignal => {
+                const protection = bookmark.protection();
+                return (
+                  (await hooks.recheck(checkSignal)) &&
+                  (await protection.confirm()) &&
+                  (await admission.confirmDevice()) === true &&
+                  protection.intact()
+                );
+              }),
             write: async fence => {
               const protection = bookmark.protection();
               const storage = await openSavedGeneratedReportReferences();
@@ -230,7 +229,8 @@ export function conversationVisitQuestionsBookmarkAction(
         if (outcome.status !== 'committed') {
           session.finish();
           if (outcome.status !== 'refused') refused = false;
-          throw new UnwrittenSaveError(
+          throw approvedSaveError(
+            outcome,
             'The original visit questions are unavailable.',
           );
         }
