@@ -97,9 +97,6 @@ export function createEncounterReviewService(
         signal,
         admission.selectionCurrent,
         async (executionSignal, confirm) => {
-          executionSignal.addEventListener('abort', admission.release, {
-            once: true,
-          });
           diagnostics?.stage('session_begin');
           const { discovery, storage } =
             await openEncounterReviewSessions(sourceId);
@@ -145,13 +142,14 @@ export function createEncounterReviewService(
           }
           if (!(await confirm()) || !admission.selectionCurrent())
             return { status: 'unavailable' };
-          if (!admission.denied() && !admission.withdrawn()) return result;
+          const stopped = admission.stopped();
+          if (!stopped) return result;
           // The stored answer of a withdrawn permission must not be restored.
           if (result.status === 'pending')
             await storage.deleteThread(
               encounterGraphThreadId(session.threadId),
             );
-          return { status: 'consent-denied' };
+          return { status: stopped };
         },
       );
     },

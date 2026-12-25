@@ -2,6 +2,7 @@ import {
   isExecutionConsentCurrent,
   type ExecutionConsentPort,
 } from '@orot/agent-runtime';
+import { settingsPermissionWitness } from '../agent/execution/settingsConsentAuthorization';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 
 type ReadyModel = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -58,7 +59,9 @@ export function createEncounterStartAdmission(
   };
   let denied = false;
   let withdrawn = false;
-  const watches = new Set<() => void>();
+  // The request releases its listener with its answer. The search still has to
+  // store and show that answer, so it keeps the permission of every request.
+  const permissions: (() => boolean)[] = [];
   const consent: ExecutionConsentPort = {
     isAuthorizationCurrent(request) {
       if (!selectionCurrent()) return false;
@@ -67,40 +70,40 @@ export function createEncounterStartAdmission(
       return current;
     },
     subscribeAuthorizationInvalidation(request, listener) {
-      let notify: (() => void) | undefined = listener;
-      // The request releases its listener with its answer. The search still has to
-      // store and show that answer, so it watches the permission until it ends.
-      const stopWatch = original.subscribeAuthorizationInvalidation?.(
+      const stopConsent = original.subscribeAuthorizationInvalidation?.(
         request,
         () => {
           withdrawn = true;
-          notify?.();
+          listener();
         },
       );
-      if (stopWatch) watches.add(stopWatch);
       const stopSelection = witness?.subscribe(() => {
         if (!selectionCurrent()) listener();
       });
       return () => {
-        notify = undefined;
+        stopConsent?.();
         stopSelection?.();
       };
     },
     async authorize(request) {
       const result = await original.authorize(request);
       if (result !== 'authorized' && selected.remoteProcessing) denied = true;
+      const permission = settingsPermissionWitness(request);
+      if (permission) permissions.push(permission);
       return result;
     },
   };
   return {
     selectionCurrent,
-    denied: () => denied,
-    /** The permission or credential ended during the search of this selection. */
-    withdrawn: () =>
-      withdrawn && selectionCurrent() && startSelection?.() !== false,
-    release() {
-      watches.forEach(stop => stop());
-      watches.clear();
+    /** Why the answer of this search must not be used. The invalidation event does
+     * not tell a lost permission from a changed selection, so with a changed
+     * selection only the permission itself counts. */
+    stopped() {
+      if (denied) return 'consent-denied' as const;
+      const lost = permissions.some(current => !current());
+      if (selectionCurrent() && startSelection?.() !== false)
+        return lost || withdrawn ? ('consent-denied' as const) : undefined;
+      return lost ? ('unavailable' as const) : undefined;
     },
     consent,
   };
