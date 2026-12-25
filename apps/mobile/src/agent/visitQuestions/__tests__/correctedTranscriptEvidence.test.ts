@@ -95,7 +95,13 @@ it.each(['unchanged', 'source_deleted', 'prior_deleted', 'prior_changed'])(
       await saving;
       expect(store.list('visit_question')).toHaveLength(1);
     } else {
-      await expect(saving).rejects.toThrow(/changed/);
+      expect((await saving).refused).toEqual([
+        {
+          id: candidate.identity!.id,
+          reason:
+            state === 'prior_changed' ? 'evidence_changed' : 'source_deleted',
+        },
+      ]);
       expect(store.list('visit_question')).toHaveLength(0);
     }
   },

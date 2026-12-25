@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../agent/visitQuestions/visitAppointmentRevision';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/memoryDatabase';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
@@ -71,8 +72,8 @@ test.each(['source deletion', 'revision changes'] as const)(
         clock.mockReturnValue(current);
         return saveReviewedVisitQuestions({
           appointmentId: appointment.id,
-          expectedAppointmentRevision: localEvidenceFingerprint(
-            await f.repository.get('appointment', appointment.id),
+          expectedAppointmentRevision: visitAppointmentRevision(
+            (await f.repository.get('appointment', appointment.id))!,
           ),
           expectedSavedQuestions: previous
             ? [

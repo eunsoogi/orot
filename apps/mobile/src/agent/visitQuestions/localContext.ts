@@ -10,6 +10,8 @@ import {
 } from '../../memory/localAgentMemory';
 import type { LocalE5EmbeddingProvider } from '../../rag/localE5EmbeddingProvider';
 import { localMemoryProvider } from '../../memory/localMemoryProvider';
+import { providerVisibleAgentMemory } from '../../memory/providerVisibleMemory';
+import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { openLocalE5RagService } from '../../rag/localE5RagService';
 import { openLocalRecordQueryService } from '../localRecordQuery';
 import { prepareVisitQuestionContext } from './evidenceService';
@@ -83,6 +85,15 @@ export async function prepareUpcomingVisitQuestionContext(input: {
     queryService,
     store: memoryStore,
     repository,
+    ...(memory
+      ? {
+          memory: {
+            getById: providerVisibleAgentMemory(memory).getById,
+            listRecords: new SqlCipherAgentMemoryStorage(localDatabase)
+              .listRecords,
+          },
+        }
+      : {}),
     rag,
     readHealthContext: localData.readHealthContext,
     resolveHealthContextWindow: localData.resolveHealthContextWindow,

@@ -7,6 +7,7 @@ import { AutoGrowingQuestionInput } from './AutoGrowingQuestionInput';
 import { QuestionCardSourcePills } from './CitationSourceButton';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { QuestionCardEditDetails } from './QuestionCardEditDetails';
+import { QuestionProblemLines } from './QuestionProblemLines';
 import type {
   NextVisitEvidenceReference,
   NextVisitQuestion,
@@ -20,6 +21,8 @@ export interface VisitQuestionCandidateCardProps<
 > {
   readonly question: NextVisitQuestion<TReference>;
   readonly selected: boolean;
+  /** What the person has to know or change about this question. */
+  readonly problems?: readonly string[];
   readonly index: number;
   readonly count: number;
   readonly disabled: boolean;
@@ -41,6 +44,7 @@ export function VisitQuestionCandidateCard<
 >({
   question,
   selected,
+  problems = [],
   index,
   count,
   disabled,
@@ -141,6 +145,8 @@ export function VisitQuestionCandidateCard<
           ) : null}
         </Pressable>
       )}
+
+      <QuestionProblemLines lines={problems} index={index} theme={theme} />
 
       <View style={styles.footerRow} testID={`visit-question-footer-${index}`}>
         {hasSources ? (

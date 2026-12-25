@@ -6,6 +6,9 @@ import type { RecordRepository, RecordKind } from '@orot/storage';
 import type { EvidenceChunk, HybridEvidenceSearchHit } from '@orot/rag';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 import { readVisitEvidenceSnapshots } from './evidenceSourceSnapshots';
+import { localEvidenceFingerprint } from './localEvidenceFingerprint';
+
+export { localEvidenceFingerprint } from './localEvidenceFingerprint';
 
 export interface VisitQuestionEvidenceMetadata {
   readonly sourceRecordIds: readonly string[];
@@ -39,11 +42,22 @@ export interface VisitQuestionEvidenceMetadata {
   };
   /** Keeps each reviewed-memory citation tied to the bounded local query that found it. */
   readonly memorySearchQuery?: string;
+  /** Other text of this same version that the question was written from. */
+  readonly shownContents?: readonly string[];
+  /** A user-entered history entry; it has no record row. */
+  readonly manualHistory?: { readonly id: string; readonly revision: string };
+  /** The records that one overview or sensor summary was made from. */
+  readonly members?: readonly VisitQuestionEvidence[];
   readonly healthObservationConflict?: {
     readonly conceptKey: string;
     readonly effectiveAt: string;
     readonly valueFingerprint: string;
   };
+}
+
+export interface VisitQuestionEvidence {
+  readonly item: VisitQuestionEvidenceItem;
+  readonly metadata: VisitQuestionEvidenceMetadata;
 }
 
 export const VISIT_QUESTION_RECORD_KINDS: Readonly<
@@ -59,46 +73,6 @@ export const VISIT_QUESTION_RECORD_KINDS: Readonly<
   evidence_span: 'evidence_span',
   transcript_segment: 'transcript_segment',
 };
-
-function stableValue(value: unknown): string {
-  if (value === null) return 'null';
-  if (value === undefined) return 'undefined';
-  if (typeof value === 'string') {
-    const encoded = JSON.stringify(value);
-    return `s${encoded.length}:${encoded}`;
-  }
-  if (typeof value === 'number') {
-    const encoded = Object.is(value, -0) ? '-0' : String(value);
-    return `n${encoded.length}:${encoded}`;
-  }
-  if (typeof value === 'boolean') return value ? 'b1' : 'b0';
-  if (Array.isArray(value)) {
-    return `a${value.length}:${Array.from(value, stableValue).join('')}`;
-  }
-  if (typeof value === 'object') {
-    const prototype = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) {
-      throw new Error('Evidence revisions require plain data objects.');
-    }
-    const entries = Object.keys(value as Record<string, unknown>)
-      .sort()
-      .map(key => {
-        const encodedKey = JSON.stringify(key);
-        const encodedValue = stableValue(
-          (value as Record<string, unknown>)[key],
-        );
-        return `${encodedKey.length}:${encodedKey}${encodedValue.length}:${encodedValue}`;
-      })
-      .join('');
-    return `o${Object.keys(value).length}:${entries}`;
-  }
-  throw new Error('Evidence revisions require serializable record values.');
-}
-
-/** Exact canonical values prevent collisions from bypassing local freshness checks. */
-export function localEvidenceFingerprint(value: unknown): string {
-  return `local-v2-${stableValue(value)}`;
-}
 
 function healthObservationConflictFact(record: unknown) {
   const parsed = HealthObservationSchema.safeParse(record);
@@ -151,10 +125,7 @@ export function visitQuestionCitationKey(
 export async function mapRagHitToVisitQuestionEvidence(
   repository: Pick<RecordRepository, 'get'>,
   hit: HybridEvidenceSearchHit,
-): Promise<{
-  readonly item: VisitQuestionEvidenceItem;
-  readonly metadata: VisitQuestionEvidenceMetadata;
-}> {
+): Promise<VisitQuestionEvidence> {
   const chunk = hit.chunk;
   const recordKind = VISIT_QUESTION_RECORD_KINDS[chunk.metadata.recordType];
   const {
@@ -204,10 +175,9 @@ export async function mapRagHitToVisitQuestionEvidence(
   return { item, metadata };
 }
 
-export function mapMemoryHitToVisitQuestionEvidence(hit: LocalMemoryHit): {
-  readonly item: VisitQuestionEvidenceItem;
-  readonly metadata: VisitQuestionEvidenceMetadata;
-} | null {
+export function mapMemoryHitToVisitQuestionEvidence(
+  hit: Omit<LocalMemoryHit, 'score'> & Partial<Pick<LocalMemoryHit, 'score'>>,
+): VisitQuestionEvidence | null {
   if (
     !hit.id.trim() ||
     !hit.text.trim() ||

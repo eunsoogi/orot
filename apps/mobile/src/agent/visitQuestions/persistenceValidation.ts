@@ -1,9 +1,17 @@
 import { assertGeneratedVisitQuestionSource } from './generatedVisitQuestionValidation';
-import { readVisitEvidenceSnapshots } from './evidenceSourceSnapshots';
+import {
+  readVisitEvidenceSnapshots,
+  VisitEvidenceMissingError,
+} from './evidenceSourceSnapshots';
+import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
+import {
+  comparableQuestionText,
+  visitQuestionTextProblems,
+} from './questionTextRules';
+import { VisitQuestionRefusedError } from './saveRefusal';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import type { RecordWriter, SqlExecutor } from '@orot/storage';
 import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
-import { hasUnsupportedDateOrValue } from './questionFacts';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type {
@@ -13,18 +21,15 @@ import type {
 
 export { isUpcomingConfirmedCalendarAppointment } from './appointmentFreshness';
 
+/** What the questions cite. An AI result that was only read is not a citation,
+ * so a later change of it cannot refuse a question. */
 export function collectVisitQuestionCitations(
   questions: readonly VisitQuestionCandidate[],
 ): VisitQuestionEvidenceItem[] {
   const citations = new Map<string, VisitQuestionEvidenceItem>();
-  for (const question of questions) {
-    for (const citation of [
-      ...question.citations,
-      ...(question.generatedArtifactContext ?? []),
-    ]) {
+  for (const question of questions)
+    for (const citation of question.citations)
       citations.set(visitQuestionCitationKey(citation), citation);
-    }
-  }
   return [...citations.values()];
 }
 
@@ -38,7 +43,7 @@ export function assertVisitQuestionList(
     );
   }
   const texts = questions.map(question =>
-    question.questionText.trim().toLocaleLowerCase('ko-KR'),
+    comparableQuestionText(question.questionText),
   );
   if (new Set(texts).size !== texts.length)
     throw new Error('The reviewed list contains a duplicate question.');
@@ -48,16 +53,8 @@ export function assertVisitQuestionList(
 export function assertVisitQuestionWording(
   question: VisitQuestionCandidate,
 ): void {
-  const text = question.questionText.trim();
-  const rationale = question.rationale.trim();
   if (
-    text.length < 2 ||
-    text.length > 300 ||
-    rationale.length < 2 ||
-    rationale.length > 400 ||
-    !/[\uac00-\ud7a3]/u.test(text) ||
-    !/[\uac00-\ud7a3]/u.test(rationale) ||
-    !text.endsWith('?') ||
+    visitQuestionTextProblems(question).length > 0 ||
     (question.priority !== 'routine' && question.priority !== 'important') ||
     (question.kind === 'clarification'
       ? question.citations.length !== 0
@@ -75,47 +72,26 @@ export function assertVisitQuestionWording(
   }
 }
 
-/** A new question may cite only the current result set, and carries no date or
- * value that its evidence lacks, also when the person edited it before saving. */
+/** A new question may cite only sources that were read for this save. */
 export function assertNewVisitQuestionEvidence(
   question: VisitQuestionCandidate,
   metadataByCitation: VisitQuestionEvidenceCollection['metadataByCitation'],
-  appointmentDate?: string,
 ): void {
   if (question.legacySource)
     throw new Error('Only a saved question can lack its evidence.');
   const citationKeys = question.citations.map(visitQuestionCitationKey);
-  if (
-    (question.generatedArtifactContext ?? []).some(
-      item => item.sourceKind !== 'generated_artifact',
-    )
-  )
+  const context = question.generatedArtifactContext ?? [];
+  if (context.some(item => item.sourceKind !== 'generated_artifact'))
     throw new Error('Generated context must reference retained artifacts.');
   if (new Set(citationKeys).size !== citationKeys.length) {
     throw new Error('A question contains duplicate evidence links.');
   }
-  for (const citation of [
-    ...question.citations,
-    ...(question.generatedArtifactContext ?? []),
-  ]) {
+  for (const citation of [...question.citations, ...context]) {
     if (!metadataByCitation.has(visitQuestionCitationKey(citation))) {
       throw new Error(
         'A reviewed question refers to evidence outside the current result set.',
       );
     }
-  }
-  // The draft may have been edited after model validation, so its exact cited facts are checked again.
-  if (
-    appointmentDate &&
-    hasUnsupportedDateOrValue(
-      `${question.questionText.trim()} ${question.rationale.trim()}`,
-      question.citations,
-      appointmentDate,
-    )
-  ) {
-    throw new Error(
-      'A reviewed question contains a date or value that its evidence does not support.',
-    );
   }
 }
 
@@ -133,6 +109,27 @@ export async function assertCurrentVisitQuestionRecord(
       sql,
       manualHistory,
     );
+  if (metadata.members) {
+    for (const member of metadata.members)
+      await assertCurrentVisitQuestionRecord(
+        writer,
+        member.item,
+        member.metadata,
+        sql,
+        manualHistory,
+      );
+    return;
+  }
+  if (metadata.manualHistory) {
+    const { id, revision } = metadata.manualHistory;
+    const entry = await manualHistory?.getEvidence(id, sql);
+    if (!entry || fingerprint(entry) !== revision)
+      throw new VisitQuestionRefusedError(
+        entry ? 'evidence_changed' : 'source_deleted',
+        'The cited history entry changed or was removed.',
+      );
+    return;
+  }
   if (metadata.recordKind && metadata.evidenceRecordId) {
     const currentEvidence = await writer.get(
       metadata.recordKind,
@@ -142,7 +139,8 @@ export async function assertCurrentVisitQuestionRecord(
       !currentEvidence ||
       localEvidenceFingerprint(currentEvidence) !== item.evidenceRevision
     ) {
-      throw new Error(
+      throw new VisitQuestionRefusedError(
+        currentEvidence ? 'evidence_changed' : 'source_deleted',
         'Cited local evidence changed while the question list was under review.',
       );
     }
@@ -158,7 +156,8 @@ export async function assertCurrentVisitQuestionRecord(
         )
         .reduce((latest, candidate) => Math.max(latest, candidate.revision), 0);
       if (segment.revision !== latestRevision) {
-        throw new Error(
+        throw new VisitQuestionRefusedError(
+          'evidence_changed',
           'A newer transcript revision replaced cited evidence during review.',
         );
       }
@@ -186,7 +185,11 @@ export async function assertCurrentVisitQuestionRecord(
         'kind' in item.locator &&
         item.locator.kind === 'structured_record',
     },
-  );
+  ).catch(error => {
+    throw error instanceof VisitEvidenceMissingError
+      ? new VisitQuestionRefusedError('source_deleted', error.message)
+      : error;
+  });
   const currentSourceRevisions = snapshots.map((snapshot, index) => ({
     sourceId: sourceIds[index]!,
     revision: localEvidenceFingerprint(snapshot),
@@ -194,7 +197,8 @@ export async function assertCurrentVisitQuestionRecord(
   if (
     localEvidenceFingerprint(currentSourceRevisions) !== item.sourceRevision
   ) {
-    throw new Error(
+    throw new VisitQuestionRefusedError(
+      'evidence_changed',
       'A source record changed while the question list was under review.',
     );
   }

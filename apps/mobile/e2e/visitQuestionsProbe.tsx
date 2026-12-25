@@ -99,6 +99,7 @@ export function createPreparedContext(): ReadyContext {
     evidence: collection(initial),
     searchEvidence: async () => collection(supplemental),
     revalidateEvidence: async () => true,
+    loadCitedSource: async item => item,
     reloadPersonalEvidence: async reference =>
       [initial, supplemental].find(
         item => item.evidenceId === reference.evidenceId,
