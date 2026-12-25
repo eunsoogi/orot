@@ -127,11 +127,7 @@ test('a start that fails at a research trigger leaves nothing, and the next one 
   );
   await expect(first.start()).rejects.toThrow('full');
   expect(failed).toBe(1);
-  expect(
-    (await schema(first.db)).filter(({ name }) =>
-      /generated_(research|conversation)/u.test(String(name)),
-    ),
-  ).toEqual([]);
+  expect(await schema(first.db)).toEqual([]);
   first.close();
   const next = await launch();
   try {
