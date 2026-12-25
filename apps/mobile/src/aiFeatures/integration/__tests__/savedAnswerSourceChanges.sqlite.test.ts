@@ -10,6 +10,7 @@ import { unrelatedChanges } from '../testSupport/unrelatedRecordChanges';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
 import {
   earlierResultViews,
+  putMeasuredWorkout,
   recordViews,
   viewFixtures,
 } from '../testSupport/viewAnswerRecords';
@@ -22,6 +23,11 @@ const kinds: readonly FileTurnModel[] = [
   'cloud without documents',
 ];
 
+/** A reopened conversation first shows its newest ten answers. */
+const halves = {
+  'first sources': recordViews.slice(0, 7),
+  'other sources': recordViews.slice(7),
+};
 /** Some views share a record, so each record is changed once. */
 async function changeShownRecords(
   { changeView, database }: Conversation,
@@ -65,15 +71,23 @@ const cases: Record<
 };
 
 test.each(
-  kinds.flatMap(kind => Object.keys(cases).map(name => [name, kind] as const)),
+  kinds.flatMap(kind =>
+    Object.keys(cases).flatMap(name =>
+      (['first sources', 'other sources'] as const).map(
+        half => [half, name, kind] as const,
+      ),
+    ),
+  ),
 )(
-  'the sources of saved answers after a restart when %s: %s',
-  async (name, kind) => {
+  'the %s of saved answers after a restart when %s: %s',
+  async (half, name, kind) => {
     const conversation = await viewConversation(kind);
     try {
+      // Each half changes the records of both.
+      await putMeasuredWorkout(conversation.records);
       const first = await conversation.launch();
       const saved = [];
-      for (const step of recordViews) {
+      for (const step of halves[half]) {
         await first.askView(step);
         const [cited] = first.shown().at(-1)!.citations!;
         saved.push({

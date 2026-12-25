@@ -1,5 +1,4 @@
 import '../testSupport/mockDirectPhotoPorts';
-import '../../../test-support/mocks/unlockedDevice';
 import { removeGeneratedMaterialAttachment } from '../testSupport/expectComposerAttachment';
 import {
   act,

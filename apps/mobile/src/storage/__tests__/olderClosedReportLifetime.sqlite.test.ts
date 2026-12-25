@@ -1,5 +1,4 @@
 import '../../../test-support/mocks/conversationExecution';
-import '../../../test-support/mocks/unlockedDevice';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';

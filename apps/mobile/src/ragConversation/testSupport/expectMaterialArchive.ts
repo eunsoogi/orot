@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import { presentEvidenceSource } from '../../aiFeatures/integration/evidenceSourcePresentation';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import type { SqlDatabase } from '@orot/storage';
