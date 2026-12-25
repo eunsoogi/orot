@@ -8,6 +8,8 @@ import {
   readRecapBinding,
 } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
+import { carriedReportSaved } from '../carriedSummary/carriedSummaryRuns';
+import { carriedRevision } from '../storage/carriedSummaryRevision';
 import { createRecapCompletion } from './recapCompletion';
 import type { RecapCompletionPorts } from './recapCompletion';
 import { createAutomaticRecapWorkflow } from './automaticRecapWorkflow';
@@ -71,6 +73,11 @@ export function createAutomaticRecapService(
         await cacheRecapResult(database, result);
       }
       await markRecapSaved(database, result);
+      await carriedReportSaved(database, {
+        kind: 'recap',
+        id: result.recordingSourceId,
+        revision: carriedRevision.recap(JSON.stringify(result)),
+      });
       publishRecapUpdate();
     },
   });

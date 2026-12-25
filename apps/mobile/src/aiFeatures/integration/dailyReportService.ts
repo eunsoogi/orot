@@ -1,4 +1,5 @@
 import { createDailyReportWarmCheckpoint } from '../../storage/dailyReportPreDispatchCheckpoint';
+import { carriedReportSaved } from '../../carriedSummary/carriedSummaryRuns';
 import { fingerprint } from './evidenceUtils';
 import { dailyReportWarmPause } from './dailyReportWarmPause';
 import { createDailyReportSnapshotRefresh } from './dailyReportSnapshotRefresh';
@@ -83,6 +84,12 @@ export function createDailyReportService(
                   })
               : undefined,
             storage,
+            onReportSaved: runId =>
+              carriedReportSaved(input.database, {
+                kind: 'daily',
+                id: runId,
+                revision: '',
+              }),
             deadlineContext,
             stageRecovery: createDailyReportRecoveryBridge(
               input.database,

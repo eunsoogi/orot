@@ -29,7 +29,8 @@ export function validAuthoredMemoryTerminal(
   );
 }
 
-/** Reads only an exact live durable command and matching uncorrected local note.
+/** Reads only an exact durable command and matching uncorrected local note. A
+ * stop right after the write interrupts the command, but its note is stored.
  * Does not create tables, replay the write, or recover a finished conversation. */
 export async function confirmAuthoredMemoryTerminal(
   database: SqlDatabase,
@@ -71,7 +72,7 @@ export async function confirmAuthoredMemoryTerminal(
        JOIN conversation_artifact_sessions s ON s.id = r.session_id
        WHERE h.request_id = ? AND h.session_id = ? AND h.entry_id = ?
        AND h.source_request_id = h.request_id AND r.session_version = ?
-       AND s.version = r.session_version AND s.hidden = 0 AND r.status = 'active'
+       AND s.version = r.session_version AND s.hidden = 0 AND r.status IN ('active', 'interrupted')
        AND r.question = ?`,
       [
         input.requestId,

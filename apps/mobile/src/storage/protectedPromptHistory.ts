@@ -85,6 +85,9 @@ export const closedPromptTurns = async (sql: SqlExecutor, sessionId: string) =>
   );
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
 export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
+/** The committed text alone, for a reader with a check of its own for closed
+ * answers. */
+export const PROTECTED_PROMPT_COMMITTED_SQL = committedText;
 
 function quietTurns(rows: SqlResult['rows']) {
   const value = rows.find(row => typeof row.quiet_json === 'string');
