@@ -12,7 +12,7 @@ type State = Parameters<typeof captureColdRagConversationState>[0];
 export function liveRagConversationCapture(
   state: Pick<
     State,
-    'registry' | 'tracker' | 'external' | 'signal' | 'sessionId'
+    'registry' | 'tracker' | 'external' | 'signal' | 'sessionId' | 'origin'
   >,
   completion: () => {
     history: FreshConversationHistory;
@@ -93,7 +93,10 @@ export async function prepareLiveRagContinuation(
   observer: Parameters<typeof prepareConversationContinuation>[0],
   selected: Parameters<typeof prepareConversationContinuation>[1],
   selectedAi: Parameters<typeof prepareConversationContinuation>[2],
-  state: Omit<Parameters<typeof liveRagConversationCapture>[0], 'sessionId'>,
+  state: Omit<
+    Parameters<typeof liveRagConversationCapture>[0],
+    'sessionId' | 'origin'
+  >,
   completion: Parameters<typeof liveRagConversationCapture>[1],
 ) {
   const continuation = await prepareConversationContinuation(
@@ -101,7 +104,11 @@ export async function prepareLiveRagContinuation(
     selected,
     selectedAi,
     liveRagConversationCapture(
-      { ...state, sessionId: observer?.retentionSession?.id ?? '' },
+      {
+        ...state,
+        sessionId: observer?.retentionSession?.id ?? '',
+        origin: observer,
+      },
       completion,
     ),
   );
