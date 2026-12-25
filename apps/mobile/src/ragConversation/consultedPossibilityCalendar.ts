@@ -3,6 +3,7 @@ import {
   compactRoutedHealthEvidence,
   shareCanonicalHealthRows,
 } from './compactRoutedHealthEvidence';
+import { materialKey } from '../aiFeatures/integration/materialWords';
 import { isObject } from './taskHistory';
 
 const healthContextPrefix = 'health_context: ';
@@ -55,7 +56,11 @@ export function ownedConsultedCalendarMessage(
       };
     });
     const packed = shareCanonicalHealthRows(rows);
-    if (!packed || !isObject(packed.shared.period)) return original;
+    if (
+      !packed ||
+      !isObject(packed.shared[materialKey(packed.shared, 'period')])
+    )
+      return original;
     const result = {
       ...body,
       evidence: packed.evidence,

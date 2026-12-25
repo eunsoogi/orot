@@ -1,4 +1,6 @@
 import { visibleValue } from '../aiFeatures/integration/evidenceSourceValues';
+import { materialUnitWord } from '../aiFeatures/integration/materialWords';
+import { readableMinutes } from '../aiFeatures/integration/readableHealthMaterial';
 import { formatDate, t } from '../i18n';
 import type { HealthContextScope } from '../healthEvidence/healthContext/scope';
 import { isObject } from './taskHistory';
@@ -37,11 +39,13 @@ export function renderBoundMeasurement(projected: Record<string, unknown>) {
     !readableUnits.has(unit)
   )
     return;
+  // One line of the shared copy, with the unit or the length of time in words.
+  const minutes = unit === 'min' ? amount : unit === 's' ? amount / 60 : null;
   return t('ragConversation.possibilityBoundMeasurement', {
     label,
-    amount,
-    unit,
-  });
+    amount: minutes === null ? amount : readableMinutes(minutes),
+    unit: minutes === null ? materialUnitWord(unit, projected.concept) : '',
+  }).trimEnd();
 }
 
 export function datedEvidence(

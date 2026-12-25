@@ -14,6 +14,12 @@ import {
   registerCanonicalMedicationPromptEvidence,
   registerCanonicalSensorPromptEvidence,
 } from './canonicalMedicationSensorPromptEvidence';
+import { materialFieldWord } from './materialWords';
+import { isEarlierMaterialForm } from './materialValues';
+import {
+  recoverPeriodValues,
+  recoverRecordValues,
+} from './recoverMaterialValues';
 import { presentEvidenceSource } from './evidenceSourcePresentation';
 
 export type RecoveredPeriodObserver = (
@@ -40,9 +46,15 @@ export async function validateColdObservationPolicy(
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
     if (source.status !== 'available')
       throw new Error('Cold source is unavailable.');
-    if (source.document.sourceKind === 'health_context_period')
+    // A later read of this run would add a second form of the same material.
+    if (isEarlierMaterialForm(item.content))
+      throw new Error('The saved health material has an earlier form.');
+    if (source.document.sourceKind === 'health_context_period') {
       recoveredPeriod?.(item, source.document);
+      recoverPeriodValues(item, source.document, registry);
+    }
     if (source.document.sourceKind !== 'personal_record') continue;
+    recoverRecordValues(item, source.document.records, registry);
     registerCanonicalDocumentPromptEvidence(
       registry,
       item,
@@ -75,7 +87,7 @@ export async function validateColdObservationPolicy(
     );
     // Group ordinals are turn-local presentation labels, not measurements. A
     // restored member group can be numbered differently when read in isolation.
-    // Retain only its protected numeric ordinal after checking the fixed label prefix.
+    // Retain only its protected numeric ordinal.
     if (
       item.content.startsWith('sensor_period_summary: ') &&
       summaries.length === 1
@@ -84,17 +96,17 @@ export async function validateColdObservationPolicy(
         const saved = JSON.parse(
           item.content.slice('sensor_period_summary: '.length),
         );
-        const label = saved.sourceLabel;
-        const prefix = summaries[0]!.sourceLabel.replace(/group_\d+$/, '');
-        const expected = registry.redactText(prefix);
-        if (
-          typeof label === 'string' &&
-          label.startsWith(expected) &&
-          /^group_[1-9]\d*$/.test(label.slice(expected.length))
-        )
+        const label = saved[materialFieldWord('sourceLabel')];
+        const ordinal =
+          typeof label === 'string' && /group_[1-9]\d*$/.exec(label)?.[0];
+        // The exact comparison below proves the words before the ordinal.
+        if (ordinal)
           summaries[0] = {
             ...summaries[0]!,
-            sourceLabel: prefix + label.slice(expected.length),
+            sourceLabel: summaries[0]!.sourceLabel.replace(
+              /group_\d+$/,
+              ordinal,
+            ),
           };
       } catch {
         /* Invalid protected content remains ineligible below. */

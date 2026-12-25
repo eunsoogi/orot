@@ -1,3 +1,5 @@
+import { readableMinutes } from '../../aiFeatures/integration/readableHealthMaterial';
+
 type Value = Record<string, unknown>;
 const object = (value: unknown): value is Value =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -79,4 +81,20 @@ export function periodQuestionQuantityFacts(
     days(value.symptoms.recordedDays);
   }
   return facts;
+}
+
+/** The computed amounts of a projection as a question may write them. A length
+ * of time is also supported in the hours and minutes that its writer read. */
+export function projectionNumbers(
+  projection: unknown,
+  numbers: (text: string) => ReadonlySet<string>,
+): ReadonlySet<string> {
+  return new Set(
+    periodQuestionQuantityFacts(projection).flatMap(({ amount, unit }) => [
+      ...numbers(`${amount} ${unit}`),
+      ...(unit === '분' || unit === 'min'
+        ? numbers(readableMinutes(amount))
+        : []),
+    ]),
+  );
 }

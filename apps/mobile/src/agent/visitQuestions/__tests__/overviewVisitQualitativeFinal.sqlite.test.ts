@@ -100,7 +100,7 @@ test.each(['first', 'correction', 'reject'] as const)(
           expect(request.tools ?? []).toEqual([]);
           const wire = textOf(request);
           expect(wire).toContain('심박수');
-          expect(wire).toContain('75 count/min');
+          expect(wire).toContain('75 회/분');
           expect(wire).toContain('체중');
           expect(wire).toContain('72.4567 kg');
           // The validator reads dates on the local calendar, so the model gets

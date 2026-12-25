@@ -1,4 +1,5 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
+import { materialKey } from '../aiFeatures/integration/materialWords';
 import { isObject } from './taskHistory';
 
 /** The selected model sees one exact representation of each day; this does not
@@ -56,11 +57,13 @@ function compactRows(rows: unknown): unknown {
  * ordinary objects when the rows do not share one schema. */
 function narrowTopicRows(value: Record<string, unknown>) {
   if (value.topic === 'medications') {
-    const { medications, doseHistory } = value;
+    const { doseHistory } = value;
+    const key = materialKey(value, 'medications');
+    const medications = value[key];
     return {
       ...value,
       ...(Array.isArray(medications)
-        ? { medications: compactRows(medications) }
+        ? { [key]: compactRows(medications) }
         : {}),
       ...(isObject(doseHistory) && Array.isArray(doseHistory.records)
         ? {
@@ -72,20 +75,19 @@ function narrowTopicRows(value: Record<string, unknown>) {
         : {}),
     };
   }
+  const key = materialKey(value, String(value.topic));
+  const facts = value[key];
   if (
     value.topic === 'symptoms' &&
-    isObject(value.symptoms) &&
-    Array.isArray(value.symptoms.latest)
+    isObject(facts) &&
+    Array.isArray(facts.latest)
   )
     return {
       ...value,
-      symptoms: {
-        ...value.symptoms,
-        latest: compactRows(value.symptoms.latest),
-      },
+      [key]: { ...facts, latest: compactRows(facts.latest) },
     };
-  if (value.topic === 'sleep' && Array.isArray(value.sleep))
-    return { ...value, sleep: compactRows(value.sleep) };
+  if (value.topic === 'sleep' && Array.isArray(facts))
+    return { ...value, [key]: compactRows(facts) };
   return value;
 }
 
@@ -174,8 +176,9 @@ export function shareCanonicalHealthRows(wire: unknown) {
     contexts.push(context);
   }
   const shared = Object.fromEntries(
-    ['period', 'calendarDays', 'partialDates', 'limitations'].flatMap(key => {
+    ['period', 'calendarDays', 'partialDates', 'limitations'].flatMap(field => {
       const first = contexts[0]!;
+      const key = materialKey(first, field);
       return Object.hasOwn(first, key) &&
         contexts.every(
           context =>

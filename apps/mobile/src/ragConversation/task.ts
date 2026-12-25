@@ -18,7 +18,11 @@ import {
   selectConversationResultSchema,
 } from './literatureSchema';
 import type { LiteratureIdentity } from './literatureCitationBinding';
-import { appointmentState, isObject } from './taskHistory';
+import { appointmentState, citedRevisions, isObject } from './taskHistory';
+import {
+  readableCoverage,
+  readableSourceTime,
+} from '../aiFeatures/integration/readablePromptRows';
 import { isEvidenceIndependentConversation } from './literatureIntent';
 import { conversationTaskInput } from './conversationEntryContext';
 import { conversationRequestHistory } from './conversationRequestHistory';
@@ -127,26 +131,13 @@ export const legacyTask: TaskResponderContract<GroundedRagAnswer> = {
           evidence: input.evidence.items.map(item => ({
             evidenceId: item.evidenceId,
             sourceKind: item.sourceKind,
-            ...(item.sourceKind === 'external_medical' ||
-            (item.sourceKind === 'personal_record' &&
-              input.evidence.items.some(
-                source =>
-                  source.sourceKind === 'external_medical' &&
-                  source.sourceId === 'europe-pmc',
-              ))
-              ? {
-                  sourceRevision: item.sourceRevision,
-                  evidenceRevision: item.evidenceRevision,
-                }
-              : {}),
-            effectiveTime: item.effectiveTime,
+            ...citedRevisions(item, input.evidence.items),
+            effectiveTime: readableSourceTime(item.effectiveTime),
             reviewState: item.reviewState,
             content: item.content,
-            ...(appointmentState(item.content)
-              ? { eventState: appointmentState(item.content) }
-              : {}),
+            ...appointmentState(item.content),
           })),
-          coverage: input.evidence.coverage,
+          coverage: readableCoverage(input.evidence.coverage),
           conflicts: input.evidence.conflicts,
         }),
       },

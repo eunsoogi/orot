@@ -65,6 +65,8 @@ export function committedPatternReader(
 export async function runExternalPattern(
   database: SqlDatabase,
   { provider, modelId, remote }: ReportModel,
+  /** What a read of the offered tools can reach. */
+  readable: Partial<ReturnType<typeof localData>['data']> = {},
 ) {
   const selected = {
     ...selectedTextProvider(provider, remote, modelId),
@@ -88,7 +90,7 @@ export async function runExternalPattern(
     const consent = dailyTestConsent();
     markSettingsOnlyExecutionConsent(consent);
     const services = createAiFeatureServices(consent, {
-      loadLocalData: async () => localData([]).data,
+      loadLocalData: async () => ({ ...localData([]).data, ...readable }),
     });
     const storage = createConversationArtifactStorage(database);
     await storage.createSession(

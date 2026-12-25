@@ -1,3 +1,4 @@
+import { recordKindLabels } from './evidenceFieldLabels';
 import { t } from '../../i18n';
 import { recordingRange, recordingRangeSpoken } from './recordingTime';
 import {
@@ -95,21 +96,7 @@ function personalRecordRows(
 }
 
 function recordTitle(entry: LocalHealthEvidenceRecord): string {
-  const labels: Partial<Record<LocalHealthEvidenceRecord['kind'], string>> = {
-    appointment: t('evidenceSource.appointment'),
-    dose_event: t('evidenceSource.dose'),
-    encounter: t('evidenceSource.encounter'),
-    evidence_span: t('evidenceSource.excerpt'),
-    health_observation: t('evidenceSource.observation'),
-    medication_assertion: t('evidenceSource.medicationAssertion'),
-    medication_definition: t('evidenceSource.medicationDefinition'),
-    source_record: t('evidenceSource.sourceRecord'),
-    symptom_entry: t('evidenceSource.symptom'),
-    transcript_segment: t('evidenceSource.transcript'),
-    visit_brief: t('evidenceSource.visitBrief'),
-    visit_question: t('evidenceSource.visitQuestion'),
-  };
-  return labels[entry.kind] ?? entry.kind;
+  return recordKindLabels[entry.kind] ?? entry.kind;
 }
 
 function memoryRows(record: PersistedMemoryRecord): EvidenceSourceDetailRow[] {

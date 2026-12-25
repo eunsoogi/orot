@@ -1,3 +1,4 @@
+import { materialKey } from '../../aiFeatures/integration/materialWords';
 import { tabularHealthFacts } from './tabularHealthFacts';
 
 function object(value: unknown): Record<string, unknown> | undefined {
@@ -38,7 +39,8 @@ function inclusivePeriod(value: unknown) {
 
 function quantityFacts(value: unknown): unknown {
   const quantity = object(value);
-  const comparison = object(quantity?.comparison);
+  const key = materialKey(quantity ?? {}, 'comparison');
+  const comparison = object(quantity?.[key]);
   if (!quantity || !comparison) return value;
   const compacted = { ...comparison };
   for (const name of ['previous', 'recent']) {
@@ -50,7 +52,7 @@ function quantityFacts(value: unknown): unknown {
     delete compacted[dates];
     compacted[period] = range;
   }
-  return { ...quantity, comparison: compacted };
+  return { ...quantity, [key]: compacted };
 }
 
 /** The shared Conversation task uses evidence, while standalone reports use records. */

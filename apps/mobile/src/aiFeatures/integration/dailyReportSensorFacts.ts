@@ -3,6 +3,12 @@ import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEviden
 import { visibleValue } from './evidenceSourceValues';
 import { dailyReportFacts } from './dailyReportFacts';
 import {
+  readableAmount,
+  readableHealthMaterial,
+  readableMinutes,
+  readableMoment,
+} from './readableHealthMaterial';
+import {
   isBulkSensorObservation,
   summarizeProviderObservations,
   type ProviderObservationSummary,
@@ -51,7 +57,7 @@ export function dailyReportSensorFacts(
       const indexes = group.memberIds.map(id => byId.get(id)!);
       facts.push({
         text: sensorSummaryText(group.content),
-        modelText: JSON.stringify(group.content),
+        modelText: JSON.stringify(readableHealthMaterial({ ...group.content })),
         sensorSummary: group.content,
         sourceReferences: indexes.map(member => ({
           source: sources[member]!.source,
@@ -70,25 +76,56 @@ export function dailyReportSensorFacts(
   return { facts, sourceIndexes };
 }
 
-/** Local presentation describes a retrieved subset, never a clinical normal range. */
-export function sensorSummaryText(summary: ProviderObservationSummary): string {
-  const display = (value: number) => Number(value.toFixed(4));
-  const unit = summary.unit === 'count/min' ? '회/분' : (summary.unit ?? '');
+const display = (value: number) => Number(value.toFixed(4));
+
+/** The words of one summary: its period, its statistics and its sleep. */
+type SummaryWords = readonly [
+  period: string,
+  statistics: string | undefined,
+  sleep: string | undefined,
+];
+
+function summaryText(
+  summary: ProviderObservationSummary,
+  [period, statistics, sleep]: SummaryWords,
+) {
   return [
     `${visibleValue(summary.concept, 'concept') ?? summary.concept}: 조회한 기록 ${summary.sampleCount}개`,
-    `${summary.period.fromInclusive} ~ ${summary.period.toInclusive}`,
-    ...(summary.statistics
-      ? [
-          `최솟값 ${display(summary.statistics.minimum)}, 최댓값 ${display(summary.statistics.maximum)}, 평균 ${display(summary.statistics.mean)} ${unit}`,
-        ]
-      : []),
-    ...(summary.sleep
-      ? [
-          `관측 수면 구간 합계 ${summary.sleep.asleepSeconds}초 (단계 중첩 ${summary.sleep.overlappingStageSeconds}초)`,
-        ]
-      : []),
-    ...(summary.limitations.includes('conflicting_values_at_same_instant')
-      ? ['같은 시각의 값이 서로 달라 어느 기록이 정확한지 확인이 필요해요.']
-      : []),
-  ].join(' ');
+    period,
+    statistics,
+    sleep,
+    summary.limitations.includes('conflicting_values_at_same_instant')
+      ? '같은 시각의 값이 서로 달라 어느 기록이 정확한지 확인이 필요해요.'
+      : undefined,
+  ]
+    .filter(part => part !== undefined)
+    .join(' ');
+}
+
+/** Local presentation describes a retrieved subset, never a clinical normal range. */
+export function sensorSummaryText(summary: ProviderObservationSummary): string {
+  const { period, statistics, sleep, concept } = summary;
+  const amount = (value: number) =>
+    readableAmount(display(value), summary.unit ?? '', concept).trimEnd();
+  return summaryText(summary, [
+    `${readableMoment(period.fromInclusive)} ~ ${readableMoment(period.toInclusive)}`,
+    statistics &&
+      `최솟값 ${amount(statistics.minimum)}, 최댓값 ${amount(statistics.maximum)}, 평균 ${amount(statistics.mean)}`,
+    sleep &&
+      `관측 수면 구간 합계 ${readableMinutes(sleep.asleepSeconds / 60)} (단계 중첩 ${readableMinutes(sleep.overlappingStageSeconds / 60)})`,
+  ]);
+}
+
+/** Saved reports keep the text of an earlier app version. It is only compared
+ * with a saved observation to find its records, and is never shown anew. */
+export function earlierSensorSummaryText(summary: ProviderObservationSummary) {
+  const { period, statistics, sleep } = summary;
+  const unit = summary.unit === 'count/min' ? '회/분' : (summary.unit ?? '');
+  return summaryText(summary, [
+    `${period.fromInclusive} ~ ${period.toInclusive}`,
+    statistics &&
+      `최솟값 ${display(statistics.minimum)}, 최댓값 ${display(statistics.maximum)}, 평균 ${display(statistics.mean)} ${unit}`,
+    sleep &&
+      `관측 수면 구간 합계 ${sleep.asleepSeconds}초 (단계 중첩 ${sleep.overlappingStageSeconds}초)`,
+  ]);
 }

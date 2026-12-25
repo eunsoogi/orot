@@ -1,3 +1,4 @@
+import { namesMaterialSeries } from '../../aiFeatures/integration/materialWords';
 import type {
   HealthContextDay,
   HealthQuantityDay,
@@ -96,8 +97,7 @@ export function computeHealthNumericFacts(
   const threshold = request.threshold;
   const thresholdMatches =
     threshold &&
-    threshold.concept === concept &&
-    threshold.unit === unit &&
+    namesMaterialSeries(threshold, concept, unit) &&
     Number.isFinite(threshold.value);
   const exceeds = (value: number) => {
     if (!threshold) return false;

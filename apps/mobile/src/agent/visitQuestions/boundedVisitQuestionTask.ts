@@ -1,3 +1,8 @@
+import { visitPromptRow } from './visitPromptRow';
+import {
+  readableCoverage,
+  readableVisitContext,
+} from '../../aiFeatures/integration/readablePromptRows';
 import type { LanguageModelMessage } from '@orot/model-runtime';
 import type { TaskResponderContract } from '@orot/agent-runtime';
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
@@ -45,23 +50,16 @@ export function boundedVisitQuestionTask(
     createMessages(
       input: VisitQuestionResponderInput,
     ): readonly LanguageModelMessage[] {
-      // Ephemeral aliases preserve exact citation matching without exposing local record IDs.
-      const evidence = input.evidence.items.map(item => ({
-        evidenceId: item.evidenceId,
-        sourceKind: item.sourceKind,
-        effectiveTime: item.effectiveTime,
-        reviewState: item.reviewState,
-        content: item.content,
-      }));
+      const evidence = input.evidence.items.map(visitPromptRow);
       return [
         {
           role: 'user',
           content: [
             `Request: ${input.request}`,
-            `Appointment and user context: ${JSON.stringify(input.context ?? null)}`,
+            `Appointment and user context: ${JSON.stringify(readableVisitContext(input.context))}`,
             `Available evidence: ${JSON.stringify(evidence)}`,
             `Record conflicts: ${JSON.stringify(input.evidence.conflicts)}`,
-            `Search coverage and limits: ${JSON.stringify(input.evidence.coverage)}`,
+            `Search coverage and limits: ${JSON.stringify(readableCoverage(input.evidence.coverage))}`,
             `Offered app clarification IDs: ${JSON.stringify(clarificationIds(input))}`,
           ].join('\n'),
         },

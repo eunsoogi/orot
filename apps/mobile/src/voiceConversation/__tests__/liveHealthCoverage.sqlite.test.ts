@@ -1,6 +1,7 @@
 import type { SqlDatabase } from '@orot/storage';
 import { act, waitFor } from '@testing-library/react-native';
 import { NativeModules, Platform } from 'react-native';
+import * as civilTime from '../../i18n/civilTime';
 import { utf8ByteLength } from '../../aiFeatures/integration/evidenceUtils';
 import {
   parseMaterial,
@@ -15,6 +16,11 @@ import {
   seedSkippedDoses,
   skippedDoseCounts,
 } from '../../healthEvidence/healthContext/testSupport/skippedDoses';
+import {
+  earlyMorning,
+  expectAppWords,
+  seedEarlyMorningWeight,
+} from '../../aiFeatures/integration/testSupport/earlyMorningWeight';
 import {
   HEALTH_CONTEXT_TOPICS,
   type HealthContextTopic,
@@ -93,7 +99,7 @@ async function voiceRead(
     const bytes = settle.mock.calls[0]![2];
     expect(utf8ByteLength(bytes)).toBeLessThanOrEqual(8192);
     const { items } = JSON.parse(bytes) as { items: { content: string }[] };
-    return items.map(item => parseMaterial(item.content));
+    return items.map(item => item.content);
   } finally {
     run.retire();
     NativeModules.VoiceRealtimeModule = priorNative;
@@ -105,18 +111,29 @@ async function voiceRead(
 test('a voice read of all topics delivers the same material within the limit', async () => {
   const heard = await voiceRead(HEALTH_CONTEXT_TOPICS);
   const { topics } = await readCoverageMaterial('short');
-  expect(heard).toEqual(HEALTH_CONTEXT_TOPICS.map(topic => topics[topic]));
+  expect(heard.map(parseMaterial)).toEqual(
+    HEALTH_CONTEXT_TOPICS.map(topic => topics[topic]),
+  );
   expect(topics.sleep.sleep.recordCoverage.datesWithoutRecords).toBe(
     'none: every day of the period has a record',
   );
 });
 
 test('a voice call hears that the days of a medication include skipped doses', async () => {
-  const [heard] = await voiceRead(['medications'], seedSkippedDoses);
-  expect(heard?.medications).toEqual([
+  const [content] = await voiceRead(['medications'], seedSkippedDoses);
+  const heard = parseMaterial(content!);
+  expect(heard.medications).toEqual([
     expect.objectContaining(skippedDoseCounts),
   ]);
-  expect(heard?.statisticSemantics?.daysWithDoseRecords).toContain(
+  expect(heard.statisticSemantics?.daysWithDoseRecords).toContain(
     doseDaysMeaning,
   );
+});
+
+test('a voice call hears the time and the unit in the words of the app', async () => {
+  jest.spyOn(civilTime, 'deviceTimeZone').mockReturnValue('Asia/Seoul');
+  const [heard] = await voiceRead(['measurements'], seedEarlyMorningWeight);
+  expect(heard).toContain(earlyMorning.shown);
+  expect(heard).toContain('회/분');
+  expectAppWords(heard!);
 });
