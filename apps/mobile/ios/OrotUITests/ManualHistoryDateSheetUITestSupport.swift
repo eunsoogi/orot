@@ -4,7 +4,6 @@ import XCTest
 @MainActor
 enum ManualHistorySwipeUITestSupport {
     static func verify() throws {
-        verifyHistorySettlement()
         let app = XCUIApplication()
         ManualHistoryUITestSupport.launch(app, seed: "known")
         defer { app.terminate() }
@@ -49,27 +48,6 @@ enum ManualHistorySwipeUITestSupport {
         confirmation.buttons["기록과 수정 이력 삭제"].tap()
         let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         XCTAssertEqual(UITestConditions.wait(for: [removed], on: [row]), .completed)
-    }
-
-    private static func verifyHistorySettlement() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-OROT_TEST_SCENARIO", "conversation-visual", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
-        defer { app.terminate() }
-        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "rag-conversation-screen")))
-        let input = UITestConditions.element(app, "rag-conversation-input")
-        input.tap()
-        input.typeText("Synthetic swipe comparison")
-        app.buttons["rag-conversation-send"].tap()
-        // The compact composer owns History; its action also dismisses the keyboard.
-        let history = app.buttons["conversation-composer-history"]
-        XCTAssertTrue(UITestConditions.exists(history) && history.isHittable, app.debugDescription)
-        history.tap()
-        let row = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH %@", "conversation-history-session-"),
-        ).firstMatch
-        XCTAssertTrue(UITestConditions.exists(row) && row.isHittable, app.debugDescription)
-        revealAndReverse(row, action: app.buttons["삭제"].firstMatch, in: app)
     }
 
     /// These are separate touches; continuous in-drag reversal still requires native evidence.

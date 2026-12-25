@@ -146,13 +146,6 @@ RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeReveal, RCTDirectEventBlock)
     return [MaterialSwipeSurface new];
 }
 @end
-// React owns history text; the native table emits selection and deletion identities.
-@interface RCT_EXTERN_MODULE (ConversationHistoryViewManager, RCTViewManager)
-RCT_EXPORT_VIEW_PROPERTY(rows, NSArray)
-RCT_EXPORT_VIEW_PROPERTY(onSelectSession, RCTDirectEventBlock)
-RCT_EXPORT_VIEW_PROPERTY(onDeleteSession, RCTDirectEventBlock)
-RCT_EXPORT_VIEW_PROPERTY(onContentHeightChange, RCTDirectEventBlock)
-@end
 // The composer owns input and actions in React; this view supplies only native material.
 @interface RCT_EXTERN_MODULE (ComposerGlassViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)

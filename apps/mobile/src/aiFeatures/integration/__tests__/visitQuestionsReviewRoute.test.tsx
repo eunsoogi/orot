@@ -1,5 +1,10 @@
 import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
+jest.mock('../AiFeatureFlowScreen', () => ({
+  AiFeatureFlowScreen: jest.requireActual<
+    typeof import('../testSupport/RetainedVisitFlowScreen')
+  >('../testSupport/RetainedVisitFlowScreen').RetainedVisitFlowScreen,
+}));
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import { visitQuestionCitationKey } from '../../../agent/visitQuestions/evidence';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';

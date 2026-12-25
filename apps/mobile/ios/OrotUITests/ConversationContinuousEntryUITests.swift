@@ -184,7 +184,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [actionReady], on: [history, keyboard]), .completed)
         history.tap()
-        let page = UITestConditions.element(app, "conversation-history-screen")
+        let page = UITestConditions.element(app, "conversation-read-only-transcript")
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in page.exists && !keyboard.exists }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [settled], on: [page, keyboard]), .completed)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")

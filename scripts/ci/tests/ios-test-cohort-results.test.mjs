@@ -29,9 +29,9 @@ function report(cohort) {
 
 test('Linux aggregation retains all first-attempt observations from each compatible cohort', () => {
   for (const [cohort, count] of [
-    ['release', 299],
-    ['release-core', 240],
-    ['release-ui', 59],
+    ['release', 293],
+    ['release-core', 235],
+    ['release-ui', 58],
     ['speech', 9],
     ['debug', 40],
   ])
@@ -129,7 +129,7 @@ test('CLI rejects a previous attempt and preserves the identity of its own compl
 });
 
 // A standalone job must finalize its sole observation; entry or partial logs cannot certify it.
-for (const cohort of ['questions-summary', 'questions-literature']) {
+for (const cohort of ['questions-literature']) {
   test(`${cohort} requires its own complete successful first-attempt result`, () => {
     assert.equal(verifyIosTestCohortResults(report(cohort), cohort, context).length, 1);
     for (const mutate of [

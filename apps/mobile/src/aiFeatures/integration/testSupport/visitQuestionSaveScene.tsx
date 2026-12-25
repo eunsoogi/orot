@@ -73,6 +73,8 @@ export async function saveGeneratedVisitQuestions(input: {
     readonly save: jest.SpyInstance;
     /** Presses the save button again and waits until the card settled. */
     readonly press: () => Promise<void>;
+    /** Unmounts a card and draws it again over the same conversation. */
+    readonly redraw: () => Promise<void>;
     readonly emit: ReturnType<typeof installExecutionPhases>;
   }) => Promise<unknown>;
 }) {
@@ -208,8 +210,10 @@ export async function saveGeneratedVisitQuestions(input: {
       });
     };
     await press();
-    if (input.afterSave) await input.afterSave({ f, save, press, emit });
-    else expect(save).toHaveBeenCalledTimes(1);
+    if (input.afterSave) {
+      const { redraw } = shown;
+      await input.afterSave({ f, save, press, redraw, emit });
+    } else expect(save).toHaveBeenCalledTimes(1);
     expect(receive).toHaveBeenCalledTimes(modelCalls);
     return {
       rows: await f.records.list('visit_question'),

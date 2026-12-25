@@ -146,6 +146,8 @@ export type PendingTurn = {
     text: string;
     editRevision: number;
     attachedFile?: import('./conversationAttachedFile').ConversationAttachedFile;
+    /** The composer that sent the file ended this Send and tells it itself. */
+    ended?: () => boolean;
   }>;
   readonly question: string;
   readonly userMessageId: number;
