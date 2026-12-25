@@ -7,7 +7,6 @@ import {
   writeAgentMemoryDeletionMarkers,
   writeAgentMemoryWithdrawal,
 } from './agentMemoryDeletionMarkers';
-import { reviewedMemoryRevision } from './agentMemoryPeriodAttestation';
 import {
   decodeAgentMemoryRecord,
   referencesAnySource,
@@ -16,7 +15,10 @@ import {
   deletedSymptomIds,
   referencesDeletedSymptom,
 } from './agentMemorySymptomQuarantine';
-import { setupMemoryParentQuarantine } from './agentMemoryParentQuarantine';
+import {
+  quarantineMemory,
+  setupMemoryParentQuarantine,
+} from './agentMemoryParentQuarantine';
 
 /** Stored memories that cite a removed source or a replaced transcript revision
  * and are not withdrawn yet. `?1` names sources that this transaction removes
@@ -49,11 +51,7 @@ async function withdraw(
   records: readonly PersistedMemoryRecord[],
 ) {
   await setupMemoryParentQuarantine(tx);
-  for (const record of records)
-    await tx.execute(
-      'INSERT OR IGNORE INTO memory_parent_quarantine VALUES (?,?)',
-      [record.id, reviewedMemoryRevision(record)],
-    );
+  for (const record of records) await quarantineMemory(tx, record);
   await writeAgentMemoryDeletionMarkers(
     tx,
     new Set(records.map(record => record.id)),
