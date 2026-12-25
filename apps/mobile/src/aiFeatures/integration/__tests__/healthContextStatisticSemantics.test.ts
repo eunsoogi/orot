@@ -1,4 +1,4 @@
-import { healthContextContent } from '../healthContextEvidence';
+import { healthContextValues } from '../healthContextEvidence';
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
 import type {
   HealthContextReport,
@@ -25,7 +25,7 @@ const report: HealthContextReport = {
 test('carries statistic identity and the limit of sleep aggregation in tool evidence', () => {
   const source = (topic: HealthContextTopic) =>
     JSON.parse(
-      healthContextContent(
+      healthContextValues(
         { kind: 'health_context_period', version: 1, topic, window },
         report,
       ).slice('health_context: '.length),

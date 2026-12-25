@@ -1,3 +1,4 @@
+import { materialValues } from '../materialValues';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthContextContent } from '../healthContextEvidence';
@@ -80,12 +81,12 @@ test('the typed-heart wire keeps the result but explicitly declines calendar cal
     ],
   });
   expect(compactAppleEvidenceMessage(encoded, () => true)).toBe(encoded);
-  expect(JSON.parse(content.replace(/^typed_heart_rate: /u, ''))).toMatchObject(
-    {
-      meanBpm: 72,
-      sampleCount: 2,
-      numericUnavailable: { threshold: 'not_supported_for_typed_heart_rate' },
-    },
-  );
+  expect(
+    JSON.parse(materialValues(content).replace(/^typed_heart_rate: /u, '')),
+  ).toMatchObject({
+    meanBpm: 72,
+    sampleCount: 2,
+    numericUnavailable: { threshold: 'not_supported_for_typed_heart_rate' },
+  });
   expect(content).not.toContain('matchingDays');
 });

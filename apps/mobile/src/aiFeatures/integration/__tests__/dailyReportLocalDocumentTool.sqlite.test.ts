@@ -33,6 +33,7 @@ import {
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
+import { materialConceptWord } from '../materialWords';
 afterEach(() => jest.restoreAllMocks());
 
 test.each(dailyDocumentToolCases)(
@@ -212,7 +213,7 @@ test.each(dailyDocumentToolCases)(
         }[];
         expect(wire.nativeToolResults[0]?.result).toMatchObject({
           evidenceIds: facts.find(fact =>
-            fact.text.includes(reportObservation.concept),
+            fact.text.includes(materialConceptWord(reportObservation.concept)),
           )?.evidenceIds,
         });
         expect(wire.prompt).not.toContain(reportObservation.id);

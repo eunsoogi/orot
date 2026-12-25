@@ -138,13 +138,21 @@ export class LocalEvidenceReferenceRegistry {
   redactText(value: string): string {
     return this.identifiers.redact(value);
   }
-  /** One synchronous admission owns the item and its matching redacted index text. */
+  /** One synchronous admission owns the item and its matching redacted index
+   * text. The index keeps the stored form of an item that a model reads in words. */
   addSearchPair(
-    input: Parameters<LocalEvidenceReferenceRegistry['add']>[0],
+    {
+      indexText,
+      ...input
+    }: Parameters<LocalEvidenceReferenceRegistry['add']>[0] & {
+      readonly indexText?: string;
+    },
     ...options: EvidenceSearchChunkOptions
   ) {
     const item = this.add(input);
-    return { item, chunk: this.buildSearchChunk(item, item.content, options) };
+    const text =
+      indexText === undefined ? item.content : this.redactText(indexText);
+    return { item, chunk: this.buildSearchChunk(item, text, options) };
   }
   toSearchChunk(
     item: EvidenceItem,

@@ -13,8 +13,15 @@ export const GUARDS = {
       'scripts/ci/run-policy-tests.mjs',
     ],
     reviewed: {
-      '.github/actions/ios-test-cohort-run/action.yml': ['artifacts/ios-cohort/tests.log'],
+      // `tests` is the stage name that run-ios-stage.mjs looks up; `tests.log` is an uploaded log.
+      '.github/actions/ios-test-cohort-run/action.yml': [
+        'tests',
+        'artifacts/ios-cohort/tests.log',
+        'tests.log',
+      ],
+      '.github/actions/ios-unfinished-evidence/action.yml': ['tests.log'],
       '.github/workflows/ios-candidate.yml': ['scripts/ci/tests/ios-test-inventory.test.mjs'],
+      '.github/workflows/ios-focused.yml': ['tests', 'tests.log'],
       '.github/workflows/ios-oauth-execution.yml': ['artifacts/ios-oauth/products/tests.log'],
       '.github/workflows/version-pr.yml': ['scripts/version/tests/*.test.mjs'],
       'scripts/ci/audit-policy-inputs.mjs': ['tests;'],
@@ -52,7 +59,7 @@ export const GUARDS = {
         '"$directory/tests.log"',
         '"$directory/tests.log"',
       ],
-      'scripts/ci/run-ios-test-cohort.mjs': ['tests.log', 'tests'],
+      'scripts/ci/run-ios-test-cohort.mjs': ['tests.log', 'tests', 'tests.log'],
       'scripts/ci/run-ios-tests.mjs': ['tests'],
       'scripts/ci/run-mobile-selection.mjs': ['tests:', 'tests:', 'tests:'],
       'scripts/ci/run-mobile-shadow-pilot.mjs': ['Tests'],
