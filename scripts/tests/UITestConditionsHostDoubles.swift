@@ -9,11 +9,16 @@ enum UIObservationHost {
     static var expectationObjects = 0
     static var evidence = 0
     static var endedCases = 0
+    static var waitLines: [String] = []
+    /// XCTest ends the case inside XCTFail, so only what was written before the failure reaches a hosted log.
+    static var waitLinesAtFailure: [String] = []
 
     static func reset() {
         time = 0
         evidence = 0
         endedCases = 0
+        waitLines = []
+        waitLinesAtFailure = []
         failures = []
         expectationObjects = 0
     }
@@ -215,6 +220,7 @@ func XCTAssertTrue(
 
 @MainActor
 func XCTFail(_ message: String, file _: StaticString = #filePath, line _: UInt = #line) {
+    UIObservationHost.waitLinesAtFailure = UIObservationHost.waitLines
     UIObservationHost.failures.append(message)
 }
 
@@ -233,4 +239,10 @@ enum RunLoop {
             }
         }
     }
+}
+
+/// Keeps the lines that the shipped waits write.
+@MainActor
+func print(_ line: String) {
+    UIObservationHost.waitLines.append(line)
 }
