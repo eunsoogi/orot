@@ -14,7 +14,7 @@ import type { AiFeatureLocalData } from './localData';
 import { registerSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
 import { savedConversationCitations } from './savedVisitQuestionConversationSources';
 import { registerSavedVisitPeriod } from './savedVisitQuestionHealthContext';
-import { readSavedGeneratedAccess } from './savedVisitGeneratedAccess';
+import { readSavedGeneratedSessions } from './savedVisitGeneratedAccess';
 import {
   assertCurrentEvidence,
   fenceSavedVisitQuestionRead,
@@ -88,13 +88,12 @@ async function restoreFenced(
   });
   const hasQuestionWithoutSourceSpan = ordered.some(lacksSourceSpan);
   // Saved links register stored identities; link bodies remain unopened.
-  const access = await readSavedGeneratedAccess(
-    input.records,
-    ordered.flatMap(row => row.generatedArtifactSources ?? []),
+  const sessions = new Set(
+    await readSavedGeneratedSessions(
+      input.records,
+      ordered.flatMap(row => row.generatedArtifactSources ?? []),
+    ),
   );
-  if (access.withdrawn)
-    throw new SavedVisitQuestionsReadError('changed_generated_source');
-  const sessions = new Set(access.sessions);
   const citationCache = new Map<string, EvidenceItem>();
   const caveats = new Set<EvidenceCaveat>();
   let allGenerationMetadataRestored = true;

@@ -3,6 +3,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { readManualHistoryEntry } from '@orot/storage';
 import { listNotesWithoutConversation } from '../storage/conversationNoteSources';
 import { decodeConversationArtifact } from '../storage/conversationArtifactCodec';
+import { unusableAgentMemoryIds } from '../storage/savedMemorySourceState';
 import { ensureStatementMemoryJobs } from '../storage/userStatementMemoryJobs';
 import {
   conversationStatementMemory,
@@ -52,7 +53,9 @@ export async function processStatementMemoryJobs(
         // of negation or changed facts. Never rewrite memory supporting this same answer.
         if (row.source_kind === 'conversation_user_statement') {
           const prior = await database.execute(
-            "SELECT record_json FROM agent_memory_records WHERE json_extract(record_json, '$.meta.provenance.reviewState') = 'user_stated' ORDER BY id LIMIT 500",
+            "SELECT record_json FROM agent_memory_records WHERE json_extract(record_json, '$.meta.provenance.reviewState') = 'user_stated' AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 500",
+            // A memory that AI may not use any more does not hold these words for it.
+            [JSON.stringify([...(await unusableAgentMemoryIds(database))])],
           );
           const wording = candidate.text.slice(
             candidate.text.indexOf('\n') + 1,

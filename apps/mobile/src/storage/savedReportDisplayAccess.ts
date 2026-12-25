@@ -51,7 +51,7 @@ export async function savedReportAccessWithdrawn(
 
 /** Whether any of these research results was rewritten under its own ID, or is
  * gone although nothing recorded that what was built on it stays (`kept`). */
-export async function researchDisplayWithdrawn(
+async function researchDisplayWithdrawn(
   tx: SqlExecutor,
   research: readonly string[],
   kept: boolean,

@@ -48,6 +48,15 @@ const owners = {
     result: 'OLD.id',
     through: 'coalesce(p.data_available_through_key, m.saved_key)',
   },
+  // A saved memory cites a period through its visit questions. Here closed
+  // means withdrawn for good (see savedMemorySourceChanges).
+  reviewed_memory: {
+    periods: 'saved_memory_periods',
+    id: (row: string) => `${row}.memory_id`,
+    results: 'agent_memory_records',
+    result: 'OLD.id',
+    through: 'coalesce(p.data_available_through_key, m.saved_key)',
+  },
 } as const;
 type PeriodResultKind = keyof typeof owners;
 
