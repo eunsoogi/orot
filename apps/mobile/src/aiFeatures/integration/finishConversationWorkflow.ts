@@ -18,6 +18,12 @@ export async function finishConversationWorkflow(
     historyIsCurrent(): Promise<boolean>;
   },
 ): ReturnType<typeof finishRagConversation> {
+  const committedSave =
+    input.outcome.status === 'answer' &&
+    (input.outcome.committedAnswerMemory ||
+      input.outcome.alreadySavedAnswerMemory);
+  // A stop or OS expiry after the save committed cannot turn a proven save into cancelled.
+  if (committedSave && input.signal.aborted) return input.outcome;
   if (input.signal.aborted) return { status: 'failure', kind: 'cancelled' };
   const history = await observeConversationFinalHistory(
     () => input.historyIsCurrent(),
@@ -109,6 +115,15 @@ export function answerMemoryOutcome(
       kind: 'generated_report_unavailable',
       discardUnverifiedDraft: true,
     };
+  if (receipt === 'history-saved')
+    return outcome.status === 'answer'
+      ? outcome
+      : {
+          status: 'answer',
+          answer: t('historyDisplay.savedConversationMemory'),
+          citations: [],
+          committedAnswerMemory: true,
+        };
   if (receipt === 'already_saved')
     return {
       status: 'answer',

@@ -19,6 +19,26 @@ const table = 'saved_conversation_answer_terminal_receipts';
 const insertBookmark =
   'INSERT INTO saved_conversation_answer_refs VALUES (?,?) ON CONFLICT(artifact_id) DO NOTHING';
 
+export function isPlainCompleteAnswerArtifact(
+  artifact: ReturnType<
+    typeof import('./conversationArtifactCodec').decodeConversationArtifact
+  >,
+  id: string,
+  sessionId: unknown,
+) {
+  return Boolean(
+    artifact?.id === id &&
+    artifact.sessionId === sessionId &&
+    artifact.status === 'complete' &&
+    artifact.entryIntent === undefined &&
+    !artifact.dailyReport &&
+    !artifact.healthSummary &&
+    !artifact.visitQuestions &&
+    !artifact.treatmentContext &&
+    !artifact.submittedInput,
+  );
+}
+
 export async function writeLegacyAnswerBookmark(tx: SqlExecutor, id: string) {
   await tx.execute(insertBookmark, [id, new Date().toISOString()]);
   return 'saved' as const;
@@ -175,18 +195,19 @@ export async function confirmTerminalAnswerBookmark(
       const found = await readTerminalAnswerBookmark(tx, input, op);
       if (!found || !(await admit(tx)) || !input.current()) return;
       // This terminal acknowledgement is not an ordinary answer artifact.
-      // Close only the exact still-active request whose pin just revalidated.
-      const settled = input.requestless
-        ? undefined
-        : await tx.execute(
-            `UPDATE conversation_requests
+      // Close the still-active request when possible; if a late stop or expiry
+      // already interrupted the request after commit, the stored receipt still holds.
+      if (!input.requestless) {
+        await tx.execute(
+          `UPDATE conversation_requests
          SET status = 'completed'
          WHERE id = ? AND session_id = ? AND session_version = ?
            AND status = 'active' AND input_json IS NULL
            AND interruption_reason IS NULL AND local_outcome_json IS NULL`,
-            [input.currentRequestId, input.owner.id, input.owner.version],
-          );
-      if ((settled && settled.rowsAffected !== 1) || !input.current())
+          [input.currentRequestId, input.owner.id, input.owner.version],
+        );
+      }
+      if (!input.current())
         throw new Error('The answer bookmark request is no longer owned.');
       tx.commit();
       matched = found;

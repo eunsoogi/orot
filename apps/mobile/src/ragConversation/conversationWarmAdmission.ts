@@ -12,7 +12,8 @@ import type {
 
 export interface WarmConversationSelectionProof {
   current(): boolean;
-  recheckOwner(signal: AbortSignal): Promise<boolean>;
+  /** `afterWrite` also accepts the stopped request of a save that is confirmed. */
+  recheckOwner(signal: AbortSignal, afterWrite?: boolean): Promise<boolean>;
 }
 export type WarmConversationPreparation = WarmConversationSelectionProof & {
   readonly kind: 'warm-local';
