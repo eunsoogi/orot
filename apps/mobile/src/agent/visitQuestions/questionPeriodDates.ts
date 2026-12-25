@@ -22,18 +22,25 @@ const rangeFields = new Set([
 ]);
 const namedRange = /^(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/u;
 
-function readPeriod(value: unknown): DayRange[] {
+/** The bounds of the read period, with the formatter of its local days. */
+export function readPeriodBounds(value: unknown) {
   const period = asQuestionObject(value);
   if (
     typeof period?.fromInclusive !== 'string' ||
     typeof period.toExclusive !== 'string' ||
     typeof period.timeZone !== 'string'
   )
-    return [];
+    return;
   const from = Date.parse(period.fromInclusive);
   const to = Date.parse(period.toExclusive);
-  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return [];
-  const formatter = dayFormatter(period.timeZone);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return;
+  return { from, to, formatter: dayFormatter(period.timeZone) };
+}
+
+function readPeriod(value: unknown): DayRange[] {
+  const bounds = readPeriodBounds(value);
+  if (!bounds) return [];
+  const { from, to, formatter } = bounds;
   return [
     { first: dateKey(formatter, from), last: dateKey(formatter, to - 1) },
   ];

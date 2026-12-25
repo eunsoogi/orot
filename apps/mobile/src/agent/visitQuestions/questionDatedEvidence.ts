@@ -1,5 +1,4 @@
 import {
-  dayFormatter,
   dateKey,
   dayStart,
 } from '../../healthEvidence/healthContext/calendarDate';
@@ -7,6 +6,7 @@ import type { VisitQuestionEvidenceItem } from './taskContract';
 import { dateMentions, datesMatch, type DateFact } from './questionFactDates';
 import { periodQuestionQuantityFacts } from './periodQuestionFacts';
 import { explicitlySharedDateAmount } from './questionSharedDateClaims';
+import { readPeriodBounds } from './questionPeriodDates';
 import { asQuestionObject } from './questionShape';
 import { latestObservedVisitDate } from './questionLatestDatedEvidence';
 type Numbers = (text: string) => ReadonlySet<string>;
@@ -104,17 +104,9 @@ function monthAverages(
   payload: Record<string, unknown>,
   numbers: Numbers,
 ): Atom[] {
-  const period = asQuestionObject(payload.period);
-  if (
-    typeof period?.fromInclusive !== 'string' ||
-    typeof period.toExclusive !== 'string' ||
-    typeof period.timeZone !== 'string'
-  )
-    return [];
-  const from = Date.parse(period.fromInclusive);
-  const to = Date.parse(period.toExclusive);
-  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return [];
-  const formatter = dayFormatter(period.timeZone);
+  const bounds = readPeriodBounds(payload.period);
+  if (!bounds) return [];
+  const { from, to, formatter } = bounds;
   const firstDay = dateKey(formatter, from);
   const [date] = dateMentions(firstDay);
   if (date?.year === undefined || date.day !== 1) return [];
