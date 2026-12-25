@@ -12,6 +12,7 @@ import type { LocalE5EmbeddingProvider } from '../../rag/localE5EmbeddingProvide
 import { localMemoryProvider } from '../../memory/localMemoryProvider';
 import { providerVisibleAgentMemory } from '../../memory/providerVisibleMemory';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
+import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 import { openLocalE5RagService } from '../../rag/localE5RagService';
 import { openLocalRecordQueryService } from '../localRecordQuery';
 import { prepareVisitQuestionContext } from './evidenceService';
@@ -126,6 +127,8 @@ export async function prepareUpcomingVisitQuestionContext(input: {
         evidence: prepared.evidence,
         repository,
         memory,
+        onMemoryRetired: () =>
+          notifyCommittedAgentMemoryVisibility(localDatabase),
         now: new Date().toISOString(),
         revalidateEvidence: prepared.revalidateEvidence,
       });
