@@ -1,4 +1,4 @@
-import type { SqlDatabase } from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { act, waitFor } from '@testing-library/react-native';
 import { NativeModules, Platform } from 'react-native';
 import * as civilTime from '../../i18n/civilTime';
@@ -22,6 +22,10 @@ import {
   expectAppWords,
   seedEarlyMorningWeight,
 } from '../../aiFeatures/integration/testSupport/earlyMorningRecords';
+import {
+  doseTimes,
+  putMedicationRecords,
+} from '../../aiFeatures/integration/testSupport/medicationRecords';
 import {
   HEALTH_CONTEXT_TOPICS,
   type HealthContextTopic,
@@ -137,11 +141,17 @@ test.each(['short', 'dense'] as const)(
   async size => {
     jest.spyOn(civilTime, 'deviceTimeZone').mockReturnValue('Asia/Seoul');
     const heard: string[] = [];
+    const seed = async (database: SqlDatabase) => {
+      await seedEarlyMorningWeight(database);
+      await putMedicationRecords(createRecordRepository(database));
+    };
     // One topic for each read, as all of the dense set exceed one voice result.
     for (const topic of HEALTH_CONTEXT_TOPICS)
-      heard.push(...(await voiceRead([topic], seedEarlyMorningWeight, size)));
+      heard.push(...(await voiceRead([topic], seed, size)));
     const all = heard.join('\n');
-    expect(all).toContain(earlyMorning.shown);
+    const { first, last, confirmed } = doseTimes;
+    for (const { shown } of [earlyMorning, first, last, confirmed])
+      expect(all).toContain(shown);
     expect(all).toContain('회/분');
     expect(all).toContain('걸음');
     expectAppWords(all);

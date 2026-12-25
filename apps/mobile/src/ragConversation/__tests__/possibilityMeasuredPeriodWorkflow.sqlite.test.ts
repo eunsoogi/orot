@@ -81,7 +81,7 @@ test.each([false, true])(
         expect(item('medications').content).toContain(
           '"useEvidence":"catalog_only"',
         );
-        expect(item('measurements').content).toContain('측정":{"수치":72');
+        expect(item('measurements').content).toContain('"latest":[72,');
         const citations = [
           item('measurements'),
           item('symptoms'),

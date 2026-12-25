@@ -1,16 +1,25 @@
-import { formatDateTime } from '../../i18n';
 import { formatHealthDurationReading } from '../../i18n/healthMeasurementDisplay';
 import { deviceTimeZone } from '../../i18n/civilTime';
-import { visibleValue } from './evidenceSourceValues';
+import {
+  isFields,
+  isPeriod,
+  periodFields,
+  readableMoment,
+  readablePeriod,
+  type Fields,
+} from './readablePeriod';
+import { compactRows } from '../../ragConversation/packedRows';
 import { recordingRange } from './recordingTime';
 import { stages } from './healthContextDisplay';
 import {
   materialCodeWord,
   materialFieldWord,
-  materialRangeWord,
+  materialSourceLabel,
   materialUnitWord,
   withMaterialFieldWords,
 } from './materialWords';
+
+export { readableMoment };
 
 /** What a person, a document or another app wrote. It is never reworded. */
 const writtenByOthers = new Set([
@@ -29,6 +38,7 @@ const writtenByOthers = new Set([
   'question',
   'questionText',
   'rationale',
+  'answer',
   'clinicLabel',
   'lines',
   'calendarTitle',
@@ -57,25 +67,10 @@ const amountFields = new Set([
   'meanRecordedDailySampleSum',
 ]);
 
-const rangeFields = [
-  ['minimumSample', 'maximumSample'],
-  ['minimum', 'maximum'],
-] as const;
-
 interface Reading {
   readonly timeZone?: string;
   readonly concept?: string;
   readonly unit?: string;
-}
-
-const instant =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/u;
-
-/** One moment as the app shows it. A calendar day and any other text stay. */
-export function readableMoment(value: string, timeZone = deviceTimeZone()) {
-  return instant.test(value) && Number.isFinite(Date.parse(value))
-    ? formatDateTime(new Date(value), timeZone)
-    : value;
 }
 
 /** A length of time in hours and minutes; a negative difference keeps its sign. */
@@ -105,13 +100,35 @@ function readableNumber(field: string, value: number, reading: Reading) {
   return scale === undefined ? value : readableMinutes(value * scale);
 }
 
-function readableRange(low: unknown, high: unknown, reading: Reading) {
-  if (typeof low !== 'number' || typeof high !== 'number') return null;
-  const scale = minutesPerUnit(reading);
-  const [from, to] = [low, high].map(value =>
-    scale === undefined ? value : readableMinutes(value * scale),
+/** Rows of one kind. Each name stands once for all rows, and no row, value or
+ * day is left out. */
+const rowFields = new Set(['days', 'latest', 'medications', 'weeks']);
+
+/** Each group of samples under the word for its context. */
+function readableContexts(groups: readonly unknown[], reading: Reading) {
+  return Object.fromEntries(
+    groups
+      .filter(isFields)
+      .map(({ context, ...facts }) => [
+        materialCodeWord('context', String(context)),
+        readableObject(facts, reading),
+      ]),
   );
-  return from === to ? from : `${from}~${to}`;
+}
+
+/** A value with the day or the moment that belongs to it. */
+function readablePair(source: Fields, field: string, reading: Reading) {
+  const value = source[field];
+  if (field === 'latest')
+    return isFields(value) && Object.keys(value).join() === 'amount,occurredAt'
+      ? ['amount', 'occurredAt'].map(name =>
+          readableField(name, value[name], reading),
+        )
+      : undefined;
+  const date = source[`${field}Date`];
+  return typeof date === 'string'
+    ? [readableField(field, value, reading), date]
+    : undefined;
 }
 
 /** Stage totals name the stage, and the field that holds them names the unit. */
@@ -124,16 +141,6 @@ function readableStages(field: string, value: object) {
         : amount,
     ]),
   );
-}
-
-/** `system:origin:group_1`; the group only tells two sources apart. */
-function readableSourceLabel(label: string) {
-  const [system, origin, ...group] = label.split(':');
-  return [
-    materialCodeWord('system', system ?? ''),
-    ...(origin === undefined ? [] : [materialCodeWord('origin', origin)]),
-    ...group,
-  ].join(':');
 }
 
 function readableRecordingSpan(value: object) {
@@ -151,15 +158,24 @@ function readableField(
   if (writtenByOthers.has(field)) return value;
   if (typeof value === 'string') {
     if (field === 'unit') return materialUnitWord(value, reading.concept);
-    if (field === 'sourceLabel') return readableSourceLabel(value);
+    if (field === 'sourceLabel') return materialSourceLabel(value);
     return materialCodeWord(field, readableMoment(value, reading.timeZone));
   }
   if (typeof value === 'number') return readableNumber(field, value, reading);
-  if (typeof value === 'boolean')
-    return materialFieldWord(field) === field ? value : visibleValue(value);
-  if (Array.isArray(value))
-    return value.map(item => readableField(field, item, reading));
-  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    if (field === 'activityContext') return readableContexts(value, reading);
+    const rows = value.map(item => readableField(field, item, reading));
+    return rowFields.has(field) ? compactRows(rows, true) : rows;
+  }
+  if (!isFields(value)) return value;
+  // A table is already in words.
+  if (Array.isArray(value.columns) && Array.isArray(value.rows)) return value;
+  if (isPeriod(value)) return readablePeriod(value, reading.timeZone);
+  if (field === 'doseHistory' && Array.isArray(value.records))
+    return {
+      ...value,
+      records: compactRows(readableField('records', value.records, reading)),
+    };
   if (field === 'audioRange') return readableRecordingSpan(value);
   if (field === 'stageMinutes' || field === 'stages')
     return readableStages(field, value);
@@ -173,7 +189,7 @@ function readableField(
       ]),
     );
   return readableObject(
-    value as Record<string, unknown>,
+    value,
     // The unit of a dose is what its source recorded, whatever it is.
     field === 'dose'
       ? { timeZone: reading.timeZone }
@@ -184,7 +200,7 @@ function readableField(
 }
 
 function readableObject(
-  source: Readonly<Record<string, unknown>>,
+  source: Fields,
   outer: Reading,
 ): Record<string, unknown> {
   const reading: Reading = {
@@ -194,30 +210,27 @@ function readableObject(
     unit: typeof source.unit === 'string' ? source.unit : outer.unit,
   };
   const result: Record<string, unknown> = {};
-  const put = (field: string, word: string, value: unknown) => {
-    // Two stored fields never share one word in the same place.
-    result[Object.hasOwn(result, word) ? field : word] = value;
-  };
   for (const [field, value] of Object.entries(source)) {
     if (value === undefined) continue;
-    const pair = rangeFields.find(names => names.includes(field as never));
-    if (pair && pair.every(name => Object.hasOwn(source, name))) {
-      if (field === pair[0])
-        put(
-          field,
-          materialRangeWord,
-          readableRange(source[pair[0]], source[pair[1]], reading),
-        );
+    // The bounds of a period without a name of their own.
+    if (field === 'fromInclusive') {
+      result.period = readablePeriod(source, reading.timeZone);
       continue;
     }
+    if (field.startsWith('to') && periodFields.has(field)) continue;
     // The text of a length of time already says hours and minutes.
     if (field === 'unit' && minutesPerUnit(reading) !== undefined) continue;
-    // Only a single latest measurement has this word, not a list of entries.
-    const word =
-      field === 'latest' && Array.isArray(value)
-        ? field
-        : materialFieldWord(field);
-    put(field, word, readableField(field, value, reading));
+    // The day stands next to its value.
+    if (field.endsWith('SampleDate') && typeof value === 'string') continue;
+    result[materialFieldWord(field)] =
+      readablePair(source, field, reading) ??
+      readableField(field, value, reading);
+    const held = isFields(value) && isPeriod(value) && value;
+    if (held && typeof held.dataAvailableThrough === 'string')
+      result.dataAvailableThrough = readableMoment(
+        held.dataAvailableThrough,
+        typeof held.timeZone === 'string' ? held.timeZone : reading.timeZone,
+      );
   }
   return result;
 }

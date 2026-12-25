@@ -160,7 +160,7 @@ export async function visitQuestionRun(
           questionText: '이 기간의 기록을 진료에서 어떻게 확인할까요?',
           healthContextSources: [
             expect.objectContaining({
-              scope: expect.objectContaining({ topic: 'measurements' }),
+              scope: expect.objectContaining({ topic: topics[0] }),
             }),
           ],
         }),

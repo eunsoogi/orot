@@ -32,14 +32,12 @@ test('writes steps, heart rates and lengths of time in words', () => {
       { concept: 'workout_duration', unit: 'min', amount: 95 },
     ].map(seoul),
   ).toEqual([
-    { 항목: expect.any(String), 단위: '걸음', 수치: 5400 },
-    { 항목: '심박수', 단위: '회/분', 수치: 78 },
-    { 항목: expect.any(String), 수치: '1시간 35분' },
+    { concept: '걸음 수', unit: '걸음', 수치: 5400 },
+    { concept: '심박수', unit: '회/분', 수치: 78 },
+    { concept: '기록된 운동 시간', 수치: '1시간 35분' },
   ]);
   expect(seoul({ sleep: { asleepSeconds: 25_920 } })).toEqual({
-    [Object.keys(seoul({ sleep: 1 }))[0]!]: {
-      [Object.keys(seoul({ asleepSeconds: 1 }))[0]!]: '7시간 12분',
-    },
+    sleep: { asleepSeconds: '7시간 12분' },
   });
 });
 
@@ -50,10 +48,54 @@ test('names the severity and keeps units that a source recorded', () => {
     ['blood_pressure_systolic', 'mmHg'],
     ['synthetic unknown measure', 'count'],
   ])
-    expect(seoul({ concept, unit })).toHaveProperty('단위', unit);
+    expect(seoul({ concept, unit })).toHaveProperty('unit', unit);
   expect(seoul({ dose: { amount: 1, unit: 'count' } })).toEqual({
-    '기록된 복용량': { 수치: 1, 단위: 'count' },
+    dose: { 수치: 1, unit: 'count' },
   });
+});
+
+test('writes a period, a pair and rows of one kind without losing a value', () => {
+  const period = {
+    fromInclusive: '2026-12-10T14:06:00.000Z',
+    toExclusive: '2026-12-22T23:58:00.000Z',
+    timeZone: 'Asia/Seoul',
+    dataAvailableThrough: '2026-12-22T23:58:00.000Z',
+  };
+  expect(seoul({ period })).toEqual({
+    period: '2026년 12월 10일 23:06 ~ 2026년 12월 23일 08:58 (Asia/Seoul)',
+    dataAvailableThrough: '2026년 12월 23일 08:58',
+  });
+  expect(
+    seoul({
+      minimumSample: 58,
+      minimumSampleDate: '2026-12-11',
+      latest: { amount: 78, occurredAt: '2026-12-22T21:19:00.000Z' },
+      days: [1, 2, 3].map(day => ({
+        date: `2026-12-1${day}`,
+        minimum: day,
+        maximum: 9,
+        sampleCount: 1,
+      })),
+    }),
+  ).toEqual({
+    minimumSample: [58, '2026-12-11'],
+    latest: [78, '2026년 12월 23일 06:19'],
+    days: {
+      shared: { maximum: 9, sampleCount: 1 },
+      columns: ['date', 'minimum'],
+      rows: [
+        ['2026-12-11', 1],
+        ['2026-12-12', 2],
+        ['2026-12-13', 3],
+      ],
+    },
+  });
+  // A second reading of worded material changes nothing.
+  const once = seoul({
+    period,
+    latest: [{ description: '합성', severity: 3 }],
+  });
+  expect(seoul(once)).toEqual(once);
 });
 
 test('leaves what a person or another app wrote, and fields without a word', () => {

@@ -14,7 +14,6 @@ import {
   registerCanonicalMedicationPromptEvidence,
   registerCanonicalSensorPromptEvidence,
 } from './canonicalMedicationSensorPromptEvidence';
-import { materialFieldWord } from './materialWords';
 import { isEarlierMaterialForm } from './materialValues';
 import {
   recoverPeriodValues,
@@ -98,7 +97,7 @@ export async function validateColdObservationPolicy(
         const saved = JSON.parse(
           item.content.slice('sensor_period_summary: '.length),
         );
-        const label = saved[materialFieldWord('sourceLabel')];
+        const label = saved.sourceLabel;
         const ordinal =
           typeof label === 'string' && /group_[1-9]\d*$/.exec(label)?.[0];
         // The exact comparison below proves the words before the ordinal.

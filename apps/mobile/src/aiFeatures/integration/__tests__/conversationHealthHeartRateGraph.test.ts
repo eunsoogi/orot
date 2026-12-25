@@ -5,11 +5,6 @@ import { heartRateTransport } from '../testSupport/heartRateTransport';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { confirmDialog } from '../../../ui/confirmDialog';
-import { materialFieldWord } from '../materialWords';
-
-/** Whether a payload holds the mean of the material, at any quoting depth. */
-const hasMean = (payload: string) =>
-  payload.replaceAll('\\', '').includes(`"${materialFieldWord('meanBpm')}":`);
 
 jest.mock('../../../ui/confirmDialog', () => ({
   confirmDialog: jest.fn(async () => true),
@@ -59,7 +54,8 @@ test.each(['authorized', 'consent-absent', 'consent-revoked'] as const)(
       // stops the first request; revoked consent stops the tool result.
       fake.authorize.mockImplementation(async request =>
         mode === 'consent-absent' ||
-        (mode === 'consent-revoked' && hasMean(JSON.stringify(request)))
+        (mode === 'consent-revoked' &&
+          JSON.stringify(request).includes('meanBpm'))
           ? 'renewal_required'
           : 'authorized',
       );
@@ -82,7 +78,7 @@ test.each(['authorized', 'consent-absent', 'consent-revoked'] as const)(
       if (mode === 'consent-absent') expect(typedReads).toHaveLength(0);
       else expect(typedReads.length).toBeGreaterThan(0);
       const calls = generate.mock.calls.map(([call]) => JSON.stringify(call));
-      const scoped = calls.filter(hasMean);
+      const scoped = calls.filter(call => call.includes('meanBpm'));
       expect(scoped.length).toBe(mode === 'authorized' ? 1 : 0);
       if (mode === 'consent-absent') expect(generate).not.toHaveBeenCalled();
       expect(scoped.join()).not.toContain('private-fixture');

@@ -116,7 +116,7 @@ test.each(['first', 'correction', 'reject'] as const)(
             request.messages.some(message => message.role === 'assistant'),
           ).toBe(false);
           expect(wire).not.toMatch(
-            /minimumSample|maximumSample|개별 측정 범위|"severity":|"정도":|recordedDays|기록 일수|searchedSourceIds|2026-11-01T09:00|999회|heart_rate|body_mass/u,
+            /minimumSample|maximumSample|"severity":|"정도":|recordedDays|searchedSourceIds|2026-11-01T09:00|999회|heart_rate|body_mass/u,
           );
         }
         expect(await fixture.records.list('visit_question')).toEqual([]);

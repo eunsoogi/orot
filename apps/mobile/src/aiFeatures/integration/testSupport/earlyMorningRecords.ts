@@ -45,34 +45,39 @@ const moment =
   /\d{4}-\d{2}-\d{2}T[\d:.]+Z|\d{4}년 \d{1,2}월 \d{1,2}일 \d{2}:\d{2}/gu;
 
 /** What a model that copies its material writes about the symptom: the moment
- * that stands nearest to it, in whatever form the material has. */
+ * that its entry holds, in whatever form the material has. */
 export function repeatedSymptomTime(body: string) {
   const plain = body.replaceAll('\\', '');
   const at = plain.lastIndexOf(earlyMorning.symptom);
-  const distance = ({ index }: RegExpMatchArray) => Math.abs(index! - at);
-  const [nearest] = [...plain.matchAll(moment)].sort(
-    (left, right) => distance(left) - distance(right),
+  const opens = Math.max(
+    plain.lastIndexOf('[', at),
+    plain.lastIndexOf('{', at),
   );
-  if (at < 0 || !nearest) throw new Error('The material has no symptom time.');
-  return `${nearest[0]}에 기록된 증상이 있어요.`;
+  const length = plain.slice(at).search(/[\]}]/u);
+  const [time] = plain.slice(opens, at + length).match(moment) ?? [];
+  if (at < 0 || !time) throw new Error('The material has no symptom time.');
+  return `${time}에 기록된 증상이 있어요.`;
 }
 
 /** What a model that copies its material writes about the time of the weight. */
 export function repeatedWeightTime(body: string) {
   const plain = body.replaceAll('\\', '');
   const found = new RegExp(
-    `"(?:수치|amount)":${earlyMorning.kilograms},"[^"]+":"([^"]+)"`,
+    // Only a moment with a clock: the day of the largest value stands alone.
+    `${earlyMorning.kilograms},"(?:occurredAt":")?([^"]+:[^"]+)"`,
     'u',
   ).exec(plain);
   if (!found) throw new Error('The material has no time for the weight.');
   return `${found[1]}에 잰 체중이 ${earlyMorning.kilograms} kg이에요.`;
 }
 
-/** A stored instant, a stored rate unit, or a field name that has a word. */
+/** A stored instant, a stored unit, minutes with decimals, or a stored name
+ * of a field that a person reads by name. */
 export function expectAppWords(text: string) {
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/u);
   expect(text).not.toMatch(/count\/min|\d count\b|"count"|\bBPM\b/u);
+  expect(text).not.toMatch(/inutes\\*":-?\d|econds\\*":-?\d/u);
   expect(text).not.toMatch(
-    /"(?:occurredAt|effectiveAt|sampleCount|recordedDays|minimumSample|maximumSample|severity|asleepSeconds)\\*":/u,
+    /"(?:amount|description|effectiveAt|occurredAt|severity)\\*":/u,
   );
 }

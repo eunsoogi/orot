@@ -167,9 +167,7 @@ export async function reopenHeartRateAnswer(mode: 'earlier' | 'current') {
           batch = result;
         }
         expect(batch.items).toHaveLength(1);
-        expect(batch.items[0]!.content).toContain(
-          '"평균 심박수":' + fixtureBpm,
-        );
+        expect(batch.items[0]!.content).toContain('"meanBpm":' + fixtureBpm);
         acceptedSnapshot = registry.snapshot();
         options.onValidatedEvidence?.(batch.items);
         return { status: 'answer', answer, citations: batch.items };

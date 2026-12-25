@@ -130,8 +130,8 @@ test('summaries replace raw points, preserve narrative/dose facts, and cite ever
     );
     expect(summarized).toHaveLength(1);
     expect(JSON.parse(summarized[0].text)).toMatchObject({
-      '측정 건수': 120,
-      statistics: { '개별 측정 범위': '1000~1119', mean: 1059.5 },
+      sampleCount: 120,
+      statistics: { minimum: 1000, maximum: 1119, mean: 1059.5 },
     });
     const exactSources = new Set(
       Array.from({ length: 120 }, (_, index) =>
@@ -188,7 +188,7 @@ test('a deleted summarized member is excluded before renewed consent and dispatc
     const summary = payload.facts.find((fact: { text: string }) =>
       fact.text.includes('sensor_period_summary'),
     );
-    expect(JSON.parse(summary.text)).toMatchObject({ '측정 건수': 119 });
+    expect(JSON.parse(summary.text)).toMatchObject({ sampleCount: 119 });
     if (result.status === 'completed')
       expect(
         result.context.sourceSnapshot.records.map(record => record.recordId),

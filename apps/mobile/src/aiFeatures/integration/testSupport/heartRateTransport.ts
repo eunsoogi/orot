@@ -18,7 +18,7 @@ export function heartRateTransport(
 ) {
   const generate = jest.fn(async (request: LanguageModelRequest) => {
     if (generate.mock.calls.length === 1) {
-      expect(JSON.stringify(request)).not.toContain('typed_heart_rate');
+      expect(JSON.stringify(request)).not.toContain('meanBpm');
       return providerSuccess({
         text: '',
         finishReason: 'tool_calls' as const,

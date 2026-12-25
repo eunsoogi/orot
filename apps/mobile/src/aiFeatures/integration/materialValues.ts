@@ -38,6 +38,9 @@ const wordedKinds = new Set([
   'medication_assertion',
   'medication_definition',
   'symptom_entry',
+  'visit_brief',
+  'visit_question',
+  'visit_question_record',
 ]);
 const semanticsLine = '\nsourceSemantics: ';
 

@@ -115,7 +115,7 @@ test.each([
       expect(item).toEqual(removed);
       expect(registry.resolve(item!)).toEqual(removedRegistry.resolve(removed));
       expect(registry.resolve(item!)?.locator).toEqual(scope);
-      expect(item!.content).toContain('"단위":"회/분"');
+      expect(item!.content).toContain('"unit":"회/분"');
       expect(materialValues(item!.content)).toBe(
         'typed_heart_rate: ' +
           JSON.stringify({

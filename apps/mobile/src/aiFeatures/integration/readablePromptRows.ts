@@ -17,15 +17,11 @@ export function readableCoverage<Row extends object>(
   return coverage.map(row => {
     const { requestedTimeRange, coveredTimeRange } =
       row as Partial<EvidenceCoverage>;
-    return {
-      ...row,
-      ...(requestedTimeRange && {
-        requestedTimeRange: readableHealthMaterial({ ...requestedTimeRange }),
-      }),
-      ...(coveredTimeRange && {
-        coveredTimeRange: readableHealthMaterial({ ...coveredTimeRange }),
-      }),
-    };
+    return Object.assign(
+      { ...row },
+      requestedTimeRange && readableHealthMaterial({ requestedTimeRange }),
+      coveredTimeRange && readableHealthMaterial({ coveredTimeRange }),
+    );
   });
 }
 

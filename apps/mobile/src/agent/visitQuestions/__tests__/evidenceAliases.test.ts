@@ -105,9 +105,7 @@ describe('visit-question evidence aliases', () => {
     });
     const providerItem = aliases.batch.items[0]!;
 
-    expect(providerItem.content).toContain(
-      '"기록된 복용량":{"수치":5,"단위":"mg"}',
-    );
+    expect(providerItem.content).toContain('"dose":{"수치":5,"unit":"mg"}');
     expect(providerItem.content).not.toContain('medicationAssertionId');
     expect(providerItem.content).not.toContain(
       'private-medication-assertion-id',

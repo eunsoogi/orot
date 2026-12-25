@@ -1,69 +1,17 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
-import { materialKey } from '../aiFeatures/integration/materialWords';
+import { compactRows, dailyColumns } from './packedRows';
 import { isObject } from './taskHistory';
-
-/** The selected model sees one exact representation of each day; this does not
- * rewrite source content, revisions, argument receipts or citation validation. */
-function dailyColumns(value: unknown, shareTimes = false): unknown {
-  if (!Array.isArray(value) || value.length < 2 || !isObject(value[0]))
-    return value;
-  const keys = Object.keys(value[0]);
-  if (
-    !keys.length ||
-    value.some(
-      row =>
-        !isObject(row) ||
-        JSON.stringify(Object.keys(row)) !== JSON.stringify(keys),
-    )
-  )
-    return value;
-  const rows = value as Array<Record<string, unknown>>;
-  const shared = Object.fromEntries(
-    keys
-      .filter(key =>
-        rows.every(
-          row => JSON.stringify(row[key]) === JSON.stringify(rows[0]![key]),
-        ),
-      )
-      .map(key => [key, rows[0]![key]]),
-  );
-  // Keep every first/last timestamp, omitting only a duplicate column.
-  const sameTime =
-    shareTimes &&
-    !Object.hasOwn(shared, 'lastAt') &&
-    rows.every(
-      row => typeof row.firstAt === 'string' && row.firstAt === row.lastAt,
-    );
-  const columns = keys.filter(
-    key => !Object.hasOwn(shared, key) && !(sameTime && key === 'lastAt'),
-  );
-  return {
-    shared,
-    ...(sameTime ? { sameColumns: { lastAt: 'firstAt' } } : {}),
-    columns,
-    rows: rows.map(row => columns.map(key => row[key])),
-  };
-}
-
-function compactRows(rows: unknown): unknown {
-  const table = dailyColumns(rows);
-  return JSON.stringify(table).length < JSON.stringify(rows).length
-    ? table
-    : rows;
-}
 
 /** Narrow output can reuse exact row packing on non-measurement topics too.
  * All values stay in their source and row order. Optional fields remain
  * ordinary objects when the rows do not share one schema. */
 function narrowTopicRows(value: Record<string, unknown>) {
   if (value.topic === 'medications') {
-    const { doseHistory } = value;
-    const key = materialKey(value, 'medications');
-    const medications = value[key];
+    const { medications, doseHistory } = value;
     return {
       ...value,
       ...(Array.isArray(medications)
-        ? { [key]: compactRows(medications) }
+        ? { medications: compactRows(medications) }
         : {}),
       ...(isObject(doseHistory) && Array.isArray(doseHistory.records)
         ? {
@@ -75,19 +23,20 @@ function narrowTopicRows(value: Record<string, unknown>) {
         : {}),
     };
   }
-  const key = materialKey(value, String(value.topic));
-  const facts = value[key];
   if (
     value.topic === 'symptoms' &&
-    isObject(facts) &&
-    Array.isArray(facts.latest)
+    isObject(value.symptoms) &&
+    Array.isArray(value.symptoms.latest)
   )
     return {
       ...value,
-      [key]: { ...facts, latest: compactRows(facts.latest) },
+      symptoms: {
+        ...value.symptoms,
+        latest: compactRows(value.symptoms.latest),
+      },
     };
-  if (value.topic === 'sleep' && Array.isArray(facts))
-    return { ...value, [key]: compactRows(facts) };
+  if (value.topic === 'sleep' && Array.isArray(value.sleep))
+    return { ...value, sleep: compactRows(value.sleep) };
   return value;
 }
 
@@ -176,9 +125,14 @@ export function shareCanonicalHealthRows(wire: unknown) {
     contexts.push(context);
   }
   const shared = Object.fromEntries(
-    ['period', 'calendarDays', 'partialDates', 'limitations'].flatMap(field => {
+    [
+      'period',
+      'dataAvailableThrough',
+      'calendarDays',
+      'partialDates',
+      'limitations',
+    ].flatMap(key => {
       const first = contexts[0]!;
-      const key = materialKey(first, field);
       return Object.hasOwn(first, key) &&
         contexts.every(
           context =>

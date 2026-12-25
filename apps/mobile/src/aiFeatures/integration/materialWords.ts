@@ -1,63 +1,25 @@
 import { t } from '../../i18n';
-import { fieldLabels, recordKindLabels } from './evidenceFieldLabels';
+import { recordKindLabels } from './evidenceFieldLabels';
 import {
   knownEvidenceConceptLabel,
   visibleValue,
 } from './evidenceSourceValues';
 import { healthContextMetricLabel } from './healthContextDisplay';
 
-/** Smallest and largest sample are one reading for a person, so one word. */
-export const materialRangeWord = t('healthContextCopy.sampleRange');
-
-/** Words that the app already shows for a field of the material. A field without
- * a word is absent here and keeps its name; no word is made up for a model. */
+/** The few fields that a person reads by name: a moment, an amount, a severity
+ * and what was written. Every other field keeps its stored name, which costs a
+ * model less than half of a translated one. Its value is still in words. */
 const materialFieldWords: Readonly<Record<string, string>> = {
-  ...fieldLabels,
-  period: t('healthContextCopy.period'),
-  timeZone: t('healthContextCopy.timeZone'),
-  fromInclusive: t('evidenceValue.fieldLabels.startedAt'),
-  toExclusive: t('evidenceValue.fieldLabels.endedAt'),
-  toInclusive: t('evidenceValue.fieldLabels.endedAt'),
+  amount: t('evidenceValue.fieldLabels.amount'),
+  description: t('evidenceValue.fieldLabels.description'),
+  effectiveAt: t('evidenceValue.fieldLabels.effectiveAt'),
   occurredAt: t('sourceDisplay.measurementAt'),
-  medications: t('healthRecords.category.medications'),
-  sleep: t('healthContextCopy.sleepRecords'),
-  symptoms: t('healthContextCopy.symptomRecords'),
-  recordedDays: t('healthContextCopy.recordedDays'),
-  sampleCount: t('healthContextCopy.sampleCount'),
-  samples: t('healthContextCopy.sampleCount'),
-  meanOfRecordedDailyMeans: t('healthContextCopy.meanDailyMeans'),
-  meanRecordedDailySampleSum: t('healthContextCopy.meanDailySampleSum'),
-  meanRecordedDailyMinutes: t('healthContextCopy.meanSleepMinutes'),
-  meanBpm: t('overview.metricHeartRate'),
-  comparison: t('healthContextCopy.comparisonWeek'),
-  entryCount: t('healthContextCopy.periodRecords'),
-  daysWithDoseRecords: t('healthContextCopy.daysWithDoseRecords'),
-  taken: t('evidenceValue.enumLabels.eventKind.taken'),
-  skipped: t('evidenceValue.enumLabels.observationStatus.skipped'),
-  otherDoseRecords: t('evidenceValue.enumLabels.observationKind.other'),
-  source: t('healthContextCopy.informationKind'),
-  category: t('evidenceValue.fieldLabels.concept'),
-  latest: t('healthContextCopy.latestMeasurement'),
-  scheduleRegistered: t('evidenceValue.fieldLabels.hasSchedule'),
-  archived: t('evidenceValue.fieldLabels.isArchived'),
-  asleepSeconds: t('healthPatterns.metric.asleep'),
-  minutes: t('healthPatterns.metric.asleep'),
-  sourceLabel: t('evidenceValue.fieldLabels.sourceName'),
+  severity: t('evidenceValue.fieldLabels.severity'),
 };
 
 /** The name of one field in the material for a model. */
 export const materialFieldWord = (field: string): string =>
   Object.hasOwn(materialFieldWords, field) ? materialFieldWords[field]! : field;
-
-/** The name under which this material holds a stored field: a word of the app,
- * or the stored name in material that an earlier app version saved. */
-export function materialKey(
-  material: Readonly<Record<string, unknown>>,
-  field: string,
-): string {
-  const word = materialFieldWord(field);
-  return Object.hasOwn(material, word) ? word : field;
-}
 
 /** App-authored notes name fields. Name them there as the material does. */
 export const withMaterialFieldWords = (text: string) =>
@@ -99,6 +61,16 @@ export function materialCodeWord(field: string, code: string): string {
   return own && Object.hasOwn(own, code)
     ? own[code]!
     : (visibleValue(code, field) ?? code);
+}
+
+/** `system:origin:group_1`; the group only tells two sources apart. */
+export function materialSourceLabel(label: string) {
+  const [system, origin, ...group] = label.split(':');
+  return [
+    materialCodeWord('system', system ?? ''),
+    ...(origin === undefined ? [] : [materialCodeWord('origin', origin)]),
+    ...group,
+  ].join(':');
 }
 
 /** The unit of a known measurement. A count is steps only for the step count,

@@ -83,11 +83,11 @@ test('sends and cites both types under their names in the app', async () => {
   ] as const)
     expect(wire()).toMatch(
       new RegExp(
-        `"항목":"${concept}","값":\\{"종류":"수량","수치":${amount},`,
+        `"concept":"${concept}","value":\\{"kind":"수량","수치":${amount},`,
         'u',
       ),
     );
-  expect(wire()).not.toMatch(/"항목":"심박수"/u);
+  expect(wire()).not.toMatch(/"concept":"심박수"/u);
 
   const signal = new AbortController().signal;
   const archive = createArchivedCitationService(async () => fixture.data);
@@ -152,7 +152,7 @@ test('general evidence search in a Conversation still withholds both types', asy
   await send('심박수 기록을 찾아 주세요.', [], signal, {
     inputOrigin: 'composer',
   });
-  expect(found).toMatch(/"항목":"심박수"/u);
+  expect(found).toMatch(/"concept":"심박수"/u);
   expect(found).toMatch(/\b71\b/u);
   expect(found).not.toMatch(
     /resting_heart_rate|walking_heart_rate|안정 시 심박수|걷기 평균 심박수|\b(57|93)\b/u,

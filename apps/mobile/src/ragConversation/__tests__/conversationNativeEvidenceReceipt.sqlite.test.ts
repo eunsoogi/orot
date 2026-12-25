@@ -119,7 +119,7 @@ test.each(['current', 'foreign', 'stale', 'cancelled'] as const)(
         },
       });
       expect(
-        JSON.stringify(resumed).match(/기록된 날짜의 일평균 평균/g),
+        JSON.stringify(resumed).match(/meanOfRecordedDailyMeans/g),
       ).toHaveLength(1);
       if (mode === 'foreign') {
         expect(result.status).toBe('invalid_output');

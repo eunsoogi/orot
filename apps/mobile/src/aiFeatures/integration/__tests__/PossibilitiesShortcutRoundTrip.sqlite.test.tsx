@@ -1,6 +1,5 @@
 import '../../../../test-support/mocks/safeArea';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
-import * as appleContext from '../../../providers/reportNativeContext';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
 import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
@@ -60,14 +59,6 @@ test.each(['local', 'pcc-denied'] as const)(
       },
       'on-device',
     );
-    // The app lets the Apple SDK decide what fits only for its own instance.
-    if (!pcc)
-      jest.spyOn(appleContext, 'reportNativeContext').mockReturnValue({
-        capabilities: provider.capabilities,
-        providerId: provider.id,
-        modelId: apple.modelId,
-        route: 'on-device',
-      });
     const consent = {
       authorize: jest.fn(async () => 'renewal_required' as const),
     };

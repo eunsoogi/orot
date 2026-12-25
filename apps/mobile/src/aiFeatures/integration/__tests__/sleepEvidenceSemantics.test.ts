@@ -34,7 +34,7 @@ test('all personal evidence payloads explain step units without changing the sou
   });
   const { content } = snapshot.items[0]!;
   expect(materialValues(content)).toContain(persisted.text);
-  expect(content).toContain('"단위":"걸음"');
+  expect(content).toContain('"unit":"걸음"');
   expect(snapshot.items[0]?.content).toContain('steps_not_occurrences');
   expect(snapshot.items[0]?.effectiveTime).toBe('2035-01-01T00:00:00Z');
   expect(content).toContain('2035년 1월 1일 00:05');

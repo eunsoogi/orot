@@ -115,7 +115,7 @@ test.each([
       current.authorize.mockImplementation(async request =>
         scenario === 'revoked' ||
         (scenario === 'revoked-before-dispatch' &&
-          JSON.stringify(request).includes('평균 심박수'))
+          JSON.stringify(request).includes('meanBpm'))
           ? 'renewal_required'
           : 'authorized',
       );
@@ -149,7 +149,7 @@ test.each([
       expect(external).not.toHaveBeenCalled();
       const reads = read.mock.calls.filter(([w]) => w.typedHeartRateCategory);
       const payloads = calls
-        .filter(call => call.includes('평균 심박수'))
+        .filter(call => call.includes('meanBpm'))
         .map(call => {
           const fact = call
             .replaceAll('\\', '')
@@ -172,19 +172,20 @@ test.each([
       if (scenario === 'corrected' || scenario === 'different-period') {
         expect(payloads).toEqual([
           {
-            항목: '휴식기 심박수',
-            '시작 시각': formatDateTime(new Date(window.fromInclusive)),
-            '종료 시각': formatDateTime(new Date(window.toExclusive)),
-            '평균 심박수': 81,
-            '측정 건수': 1,
-            단위: '회/분',
+            category: '휴식기 심박수',
+            period: [window.fromInclusive, window.toExclusive]
+              .map(at => formatDateTime(new Date(at)))
+              .join(' ~ '),
+            meanBpm: 81,
+            sampleCount: 1,
+            unit: '회/분',
           },
         ]);
       } else {
         expect(payloads).toHaveLength(0);
         if (scenario === 'revoked-before-dispatch')
           expect(JSON.stringify(current.authorize.mock.calls)).toContain(
-            '평균 심박수',
+            'meanBpm',
           );
         else if (scenario !== 'revoked' && scenario !== 'over-limit')
           expect(calls.join()).toContain('typed_heart_rate_proof_unavailable');

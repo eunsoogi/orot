@@ -1,3 +1,4 @@
+import { readableMoment } from '../readableHealthMaterial';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
@@ -109,7 +110,7 @@ export function prepareGeneratedVisitProductionProvider(
                   toExclusive: '2026-10-05T00:00:00Z',
                   timeZone: 'UTC',
                 },
-                topics: ['symptoms'],
+                topics: ['measurements'],
               },
             },
           ],
@@ -160,21 +161,11 @@ export function prepareGeneratedVisitProductionProvider(
   return { healthRead, prepared, provider, requests };
 }
 
-/** A symptom keeps the period small enough for the final request at 4096. */
 export async function seedChosenHealthRead(database: SqlDatabase) {
-  const { effectiveAt, ingestedAt, provenance, reviewState } =
-    healthObservation('synthetic-read', 'heart_rate', '2026-10-01T01:00:00Z');
-  await createRecordRepository(database).put('symptom_entry', {
-    id: 'synthetic-read',
-    effectiveAt,
-    recordedAt: effectiveAt,
-    ingestedAt,
-    provenance,
-    reviewState,
-    status: 'active',
-    description: '합성 증상',
-    severity: 3,
-  });
+  await createRecordRepository(database).put(
+    'health_observation',
+    healthObservation('synthetic-read', 'heart_rate', '2026-10-01T01:00:00Z'),
+  );
 }
 
 export function expectChosenHealthRead(
@@ -190,9 +181,9 @@ export function expectChosenHealthRead(
   expect(requests.map(request => request.maxOutputTokens)).toEqual([
     1024, 1024, 1024, 1024, 1024,
   ]);
-  expect(JSON.stringify(requests[4]?.messages)).toContain('합성 증상');
+  expect(JSON.stringify(requests[4]?.messages)).toContain('회/분');
   expect(JSON.stringify(requests[4]?.messages)).toContain(
-    '2026년 10월 1일 01:00',
+    readableMoment('2026-10-01T01:00:00Z'),
   );
 }
 
