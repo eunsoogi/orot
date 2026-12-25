@@ -9,7 +9,7 @@ const focusedPath = './.github/workflows/ios-focused.yml';
 test('nightly and manual main Full runs execute the serialized Keychain suite', () => {
   const nightly = workflow(`${workflowDirectory}/e2e-test.yml`);
   assert.deepEqual(Object.keys(nightly.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(nightly.on.schedule, [{ cron: '0 18 * * *' }]);
+  assert.deepEqual(nightly.on.schedule, [{ cron: '0 4 * * *' }]);
   assert.equal(nightly.on.workflow_dispatch.inputs.mode.default, 'full');
   assert.match(nightly.jobs.candidate.if, /workflow_dispatch.*candidate/);
   assert.match(nightly.jobs.selection.if, /schedule.*full/);

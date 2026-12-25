@@ -1,6 +1,6 @@
 name: E2E Test
 on: # Run the complete inventory nightly or by explicit dispatch from main.
-  schedule: [{ cron: '0 18 * * *' }]
+  schedule: [{ cron: '0 4 * * *' }]
   workflow_dispatch:
     inputs:
       mode: { type: choice, options: [full, candidate, report], default: full }

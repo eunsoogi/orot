@@ -23,7 +23,7 @@ test('only successful Full selection on main schedule or manual dispatch can all
   const selection = read('ios-full-selection.yml').jobs.selection;
 
   assert.deepEqual(Object.keys(e2e.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(e2e.on.schedule, [{ cron: '0 18 * * *' }]);
+  assert.deepEqual(e2e.on.schedule, [{ cron: '0 4 * * *' }]);
   assert.equal(e2e.on.workflow_dispatch.inputs.mode.default, 'full');
   assert.equal(e2e.jobs.selection.uses, './.github/workflows/ios-full-selection.yml');
   const selectionCheckout = selection.steps.find((step) =>
