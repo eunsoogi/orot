@@ -19,6 +19,9 @@ import {
 import type { FileTurnModel } from '../testSupport/selectedFileTurnModels';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
 
+const { DatabaseSync } = jest.requireActual<{
+  DatabaseSync: { prototype: { prepare: (sql: string) => unknown } };
+}>('node:sqlite');
 afterEach(() => jest.restoreAllMocks());
 
 const kinds: readonly FileTurnModel[] = [
@@ -81,11 +84,15 @@ test.each(kinds)(
       const retry = () =>
         fireEvent.press(screen.getByTestId('ai-feature-source-retry'));
       expect(await screen.findByText(notRead)).toBeTruthy();
+      const read = jest.spyOn(DatabaseSync.prototype, 'prepare');
       await retry();
       expect(await screen.findByText(notRead)).toBeTruthy();
+      expect(read).not.toHaveBeenCalled();
       await act(async () => device.unlock());
       await retry();
       await screen.findByTestId('ai-feature-source-content');
+      expect(read).toHaveBeenCalled();
+      read.mockRestore();
       expect(screen.queryByText(notRead)).toBeNull();
       const opened = tree();
       expect(opened).toContain('Synthetic clinic');

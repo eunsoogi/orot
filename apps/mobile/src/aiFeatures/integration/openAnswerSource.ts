@@ -64,6 +64,7 @@ export const openUsedRecords = (
         kind as LocalHealthEvidenceRecord['kind'],
         id,
         signal,
+        { unmarkedOnly: true },
       );
       if (!record) return { status: 'missing' };
       if (fingerprint(record) !== revision) return { status: 'changed' };

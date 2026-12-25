@@ -7,6 +7,17 @@ export function markerMatchesKind(table: string, id: string, kind: string) {
   return `(NOT EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${rows}) OR EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${rows} AND (kind = '*' OR kind = ${kind})))`;
 }
 
+/** SQL condition: the record `id` of this kind is marked as deleted. The mark
+ * comes first and the row goes later, so a row alone does not say it is kept. */
+export const recordMarkedDeleted = (id: string, kind: string) =>
+  `(${['source_deletion_tombstones', 'agent_memory_removed_sources']
+    .map(
+      table =>
+        `EXISTS (SELECT 1 FROM ${table} m WHERE m.source_id = ${id}
+     AND (${kind} IS NULL OR ${markerMatchesKind(table, 'm.source_id', kind)}))`,
+    )
+    .join(' OR ')})`;
+
 /** Resolve aliases through records in the same artifact; unknown aliases remain conservative. */
 export function markerMatchesArtifactSource(
   table: string,

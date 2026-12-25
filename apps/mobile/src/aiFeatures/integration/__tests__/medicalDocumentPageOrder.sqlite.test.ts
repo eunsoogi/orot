@@ -3,6 +3,7 @@
 // request ties every excerpt's score, and a real import gives each page a
 // random UUID, so pages must be taken in page-number order (1, 2, …, 10), not
 // in ID order. All titles and values are synthetic.
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import type { StagedMedicalDocument } from '../../../medicalDocuments/medicalDocumentNativeBridge';
@@ -61,6 +62,8 @@ async function readReportPages(
   return withMigratedConnection(
     createHealthEvidenceTestDatabase(),
     async ({ database }) => {
+      // The app has its deletion marks before any read.
+      await database.transaction(installAgentMemorySchema);
       // No exam date is confirmed for any document.
       for (const document of documents)
         await saveSyntheticDocument(database, document);
