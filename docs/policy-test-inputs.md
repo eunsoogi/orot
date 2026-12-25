@@ -133,6 +133,7 @@
 | `scripts/ci/tests/ios-production-retention-workflow.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-production-retention.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-production-signing-inputs.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-progress-workflow.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-progress.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-questions-cohort-budget.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-react-native-bundle-outputs.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/react-native-bundle-Debug-outputs.xcfilelist`, `apps/mobile/ios/react-native-bundle-Release-outputs.xcfilelist` |
@@ -214,6 +215,7 @@
 | `scripts/ci/tests/ios-test-scoped-reset.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-simulator.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-stateful-guards.test.mjs` | `tools` |
+| `scripts/ci/tests/ios-test-time-limit.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-ui-preparation-policy.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-ui-preparation-selection.test.mjs` | `tools` |
 | `scripts/ci/tests/ios-test-ui-preparation.test.mjs` | `tools` |

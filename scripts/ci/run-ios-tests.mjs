@@ -1,13 +1,13 @@
 import { environmentForRunner } from './ios-test-reminder-diagnostic.mjs';
 import { notificationPermissionProbeLogPredicate } from './ios-test-trigger-class-diagnostic.mjs';
-import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { resolveIosTestRunProfile, speechJourneyTests } from './ios-test-config.mjs';
 import { backupTests, iosTestInventory } from './ios-test-inventory.mjs';
 import { resolveIosTestProfileSelection } from './ios-test-profile-selection.mjs';
 import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
+import { collectIosTestAppLog } from './ios-test-app-log.mjs';
 import { iosTestResourceSampler } from './ios-test-resources.mjs';
 import { startIosSpeechDiagnostics } from './ios-speech-diagnostics.mjs';
 import { startIosSimulatorLifecycleDiagnosticsForUiTests } from './ios-simulator-lifecycle-runner.mjs';
@@ -211,37 +211,12 @@ try {
   await stopAuthDiagnostics();
   const permissionProbe = notificationPermissionProbeLogPredicate(profile, tests, process.env);
   if (status !== 0 || permissionProbe) {
-    const diagnostic = spawnSync(
-      'xcrun',
-      [
-        'simctl',
-        'spawn',
-        owner.udid,
-        'log',
-        'show',
-        '--style',
-        'compact',
-        '--last',
-        permissionProbe ? `${Math.ceil((Date.now() - started) / 1000) + 15}s` : '5m',
-        '--predicate',
-        permissionProbe ??
-          'process == "Orot" AND (subsystem == "com.facebook.react.log" OR eventMessage CONTAINS "OROT_SPEECH")',
-      ],
-      {
-        encoding: 'utf8',
-        // After a stop the remaining job time belongs to the upload.
-        timeout: status === timedOutStatus ? 10000 : 30000,
-        maxBuffer: 16 * 1024 * 1024,
-      },
-    );
-    writeFileSync(
-      resolve(results) + '.app.log',
-      [
-        diagnostic.stdout ?? '',
-        diagnostic.stderr ?? '',
-        diagnostic.error ? 'Diagnostic unavailable: ' + String(diagnostic.error) : '',
-      ].join('\n'),
-    );
+    collectIosTestAppLog(owner.udid, resolve(results) + '.app.log', {
+      elapsedMs: Date.now() - started,
+      permissionProbe,
+      // After a stop the remaining job time belongs to the upload.
+      timeout: status === timedOutStatus ? 10000 : 30000,
+    });
   }
   console.log(`IOS_TEST_STAGE elapsed_ms=${Date.now() - started} exit=${status}`);
   process.exitCode = status;

@@ -4,9 +4,6 @@ description: >-
   every upload that waited for the test to stop. Run this as a background step. It observes only, never
   decides the result, and ends after `ios-progress.mjs finish` or its last checkpoint.
 inputs:
-  name:
-    description: Artifact name without the checkpoint, run and attempt.
-    required: true
   directory:
     description: Evidence directory of this job.
     default: artifacts/ios-cohort
@@ -25,7 +22,7 @@ runs:
       continue-on-error: true
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: ${{ inputs.name }}-minute-5-${{ github.run_id }}-${{ github.run_attempt }}
+        name: ios-progress-${{ github.job }}-minute-5-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-5
         if-no-files-found: warn
         retention-days: 7
@@ -41,7 +38,7 @@ runs:
       continue-on-error: true
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: ${{ inputs.name }}-minute-10-${{ github.run_id }}-${{ github.run_attempt }}
+        name: ios-progress-${{ github.job }}-minute-10-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-10
         if-no-files-found: warn
         retention-days: 7
@@ -57,7 +54,7 @@ runs:
       continue-on-error: true
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: ${{ inputs.name }}-minute-15-${{ github.run_id }}-${{ github.run_attempt }}
+        name: ios-progress-${{ github.job }}-minute-15-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-15
         if-no-files-found: warn
         retention-days: 7
@@ -73,7 +70,7 @@ runs:
       continue-on-error: true
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: ${{ inputs.name }}-minute-19-${{ github.run_id }}-${{ github.run_attempt }}
+        name: ios-progress-${{ github.job }}-minute-19-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-19
         if-no-files-found: warn
         retention-days: 7
