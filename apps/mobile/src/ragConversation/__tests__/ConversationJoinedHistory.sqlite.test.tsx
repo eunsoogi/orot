@@ -184,8 +184,8 @@ test('a change of model keeps every entry and puts one divider above the new tur
     );
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     await screen.findByText('Answer 3-0');
-    // The divider of the choices marks the new start, without a second one.
-    expect(transcript(true)).toMatch(/1-5 \| 2-0 .* 2-5 = 3-0$/u);
+    // One divider marks the new start, and the choices keep their plain rule.
+    expect(transcript(true)).toMatch(/1-5 \| 2-0 .* 2-5 \| = 3-0$/u);
     expect(await ownerOf(database, 'conversation_requests')).toBe(current);
   });
 });

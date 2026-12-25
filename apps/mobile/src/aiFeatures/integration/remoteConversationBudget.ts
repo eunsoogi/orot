@@ -6,17 +6,20 @@ import {
 import { declaredContextWindow } from '../../providers/selection/contextWindow';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 
-// Planning limits for remote history only. Neither value describes a vendor
-// capacity, and the separate analysis window and output reserve do not apply.
+// Planning limits for history only. Neither value describes a vendor capacity,
+// and the separate analysis window and output reserve do not apply.
 const MAX_REMOTE_HISTORY_TOKENS = 100_000;
 const DEFAULT_REMOTE_HISTORY_TOKENS = 50_000;
 
-export function remoteConversationHistoryBudget(
-  option: Pick<
-    ProviderSelectionOption,
-    'contextWindowTokens' | 'defaultConversationHistoryBudget'
-  >,
-) {
+type BudgetOption = Pick<
+  ProviderSelectionOption,
+  | 'contextWindowTokens'
+  | 'defaultConversationHistoryBudget'
+  | 'nativeContextAdmission'
+>;
+
+/** The share of a request that earlier turns may use, for every model. */
+export function remoteConversationHistoryBudget(option: BudgetOption) {
   const { contextWindowTokens } = declaredContextWindow(
     option.contextWindowTokens,
   );
@@ -25,25 +28,52 @@ export function remoteConversationHistoryBudget(
     : Math.min(Math.floor(contextWindowTokens / 2), MAX_REMOTE_HISTORY_TOKENS);
 }
 
-/** Response ceiling for one on-device summary. A quarter of a large window
+/** From this history budget up, one request holds everything a summary needs. */
+export const UNBOUNDED_SUMMARY_BUDGET = 32_000;
+
+/** Response ceiling for one bounded summary. A quarter of a larger window
  * would reach the whole 8,192 request ceiling of one summary request, so no
  * summary request could ever fit; this keeps room for the turns. */
-const MAX_ON_DEVICE_SUMMARY_RESPONSE_TOKENS = 2048;
+const MAX_BOUNDED_SUMMARY_RESPONSE_TOKENS = 2048;
 
-/** The on-device model's own window bounds history and every summary call.
- * History keeps the same share of the window as a remote route (half); the
- * vendor ceiling and remote default do not apply. A summary may use half of
- * the history budget, at most the response ceiling, so it can travel with a
- * verbatim tail. One summary request also stays within the smaller of the
- * window and the shared 8,192 analysis ceiling (`conversationSummaryFits`). */
-export function onDeviceConversationHistory(
+/** The window that also bounds each summary request, for a budget below the
+ * limit above. Only the declared window decides, never where the model runs. */
+export function boundedSummaryWindow(option: BudgetOption) {
+  return remoteConversationHistoryBudget(option) < UNBOUNDED_SUMMARY_BUDGET
+    ? declaredContextWindow(option.contextWindowTokens).contextWindowTokens
+    : undefined;
+}
+
+/** Earlier turns may use the history budget less `reserved`, the block that
+ * carries earlier sessions. In a small window a summary may use half of that,
+ * at most the response ceiling, so it can travel with a verbatim tail. One
+ * summary request also stays within the smaller of the window and the shared
+ * 8,192 analysis ceiling (`conversationSummaryFits`). */
+export function conversationHistorySizes(option: BudgetOption, reserved = 0) {
+  const budget = remoteConversationHistoryBudget(option) - reserved;
+  const window = boundedSummaryWindow(option);
+  return {
+    budget,
+    bounded:
+      window === undefined
+        ? undefined
+        : boundedSummary(
+            budget,
+            window,
+            option.nativeContextAdmission === true,
+          ),
+  };
+}
+export type BoundedSummary = ReturnType<typeof boundedSummary>;
+
+function boundedSummary(
+  budget: number,
   contextWindowTokens: number,
-  nativeContextAdmission = false,
+  nativeContextAdmission: boolean,
 ) {
-  const budget = Math.floor(contextWindowTokens / 2);
   const maxOutputTokens = Math.max(
     1,
-    Math.min(Math.floor(budget / 2), MAX_ON_DEVICE_SUMMARY_RESPONSE_TOKENS),
+    Math.min(Math.floor(budget / 2), MAX_BOUNDED_SUMMARY_RESPONSE_TOKENS),
   );
   return {
     budget,

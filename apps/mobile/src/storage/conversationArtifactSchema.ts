@@ -42,6 +42,7 @@ import { setupConversationRequests } from './conversationRequestSchema';
 import { setupOrdinaryConversationMemoryNotes } from './ordinaryConversationMemoryNoteSchema';
 import { setupDirectPhotoReplies } from './conversationDirectPhotoReplies';
 import { setupConversationPreviewSchema } from './conversationPreviewSchema';
+import { setupConversationSessionStarts } from './conversationSessionStarts';
 import { setupConversationPromptCheckpoints } from './conversationPromptCheckpointSchema';
 
 /** Install dependency cleanup in the same encrypted store as records and retained output. */
@@ -237,6 +238,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupPeriodRecordMarks(tx, 'generated_research');
   await setupConversationPreviewSchema(tx);
   await setupReportDocumentNotices(tx);
+  await setupConversationSessionStarts(tx);
   // Derived prompt checkpoints depend on the owner, request, and withdrawal tables above.
   await setupConversationPromptCheckpoints(tx);
   await setupConversationDerivedIndexes(tx);

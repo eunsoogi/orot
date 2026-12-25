@@ -16,15 +16,16 @@ const markMessage = (
 
 /** The loader numbers its rows from -1 down and never reaches this id. */
 const LIVE_START_ID = Number.MIN_SAFE_INTEGER;
-/** The divider directly above the first live turn of a new conversation. */
+/** The divider directly above the first live turn of a new session. */
 export const startsLiveTurns = (message: DisplayMessage) =>
   message.id === LIVE_START_ID;
 
-/** The live turns are the first ones of their conversation: every stored entry
+/** The live turns are the first ones of their session: every stored entry
  * above them belongs to an earlier one. */
 function liveTurnsBegin(items: readonly JoinedHistoryItem[]) {
   for (const { entry } of [...items].reverse()) {
-    if (entry.kind !== 'unreadable') return entry.earlier;
+    if (entry.kind !== 'unreadable')
+      return entry.earlier || entry.pastSession === true;
     if (entry.begins) return false;
   }
   return false;
@@ -43,7 +44,12 @@ export function joinedHistoryTranscript(
   for (const { entry, markId, questionId, answerId, request } of items) {
     // The first loaded entry has nothing above it to be divided from.
     if (entry.begins && history.length)
-      history.push(markMessage(markId, { kind: 'session-start' }));
+      history.push(
+        markMessage(markId, {
+          kind: 'session-start',
+          ...(entry.begins === 'session' ? { words: true } : {}),
+        }),
+      );
     if (entry.kind === 'unreadable') {
       history.push(markMessage(answerId, { kind: 'unreadable' }));
       continue;
@@ -77,6 +83,8 @@ export function joinedHistoryTranscript(
       });
   }
   if (live.length && liveTurnsBegin(items))
-    history.push(markMessage(LIVE_START_ID, { kind: 'session-start' }));
+    history.push(
+      markMessage(LIVE_START_ID, { kind: 'session-start', words: true }),
+    );
   return [...history, ...live];
 }

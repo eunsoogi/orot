@@ -12,8 +12,12 @@ import { voiceCallPartReadable } from './voiceCallLineage';
 /** The one summary that the next Conversation session starts from, and what it
  * was written from. It is working data: no screen lists it and no log holds it. */
 export const CARRIED_SUMMARY_TABLE = 'carried_summary';
+/** The copies that the newest sessions started with, see `summarySlot`. */
+export const SESSION_SUMMARY_COPIES = 4;
+export const CARRIED_SESSION_SUMMARIES_TABLE = 'carried_session_summaries';
 
 const summary = CARRIED_SUMMARY_TABLE;
+const copies = CARRIED_SESSION_SUMMARIES_TABLE;
 const sources = CARRIED_SUMMARY_SOURCES_TABLE;
 
 /** Bytes of the one stored body: JSON, then spaces up to this size. A summary at
@@ -32,17 +36,22 @@ export const CARRIED_SUMMARY_BODY_BYTES = 16 * 1024;
  *
  * A pending source is a report that still waits for its summary. It holds no
  * text and stays, because the next summary is written from what is left.
+ *
+ * A copy goes at the same time. The sources of an earlier summary stay in the
+ * list while a later one is built on it, so they cover every copy too.
  */
-const emptyBody = `printf('%${CARRIED_SUMMARY_BODY_BYTES}s', '')`;
+export const emptyCarriedBody = `printf('%${CARRIED_SUMMARY_BODY_BYTES}s', '')`;
 export const eraseCarriedSummaryStatements = [
-  `UPDATE ${summary} SET body = ${emptyBody}`,
+  `UPDATE ${summary} SET body = ${emptyCarriedBody}`,
+  `UPDATE ${copies} SET body = ${emptyCarriedBody}`,
   `DELETE FROM ${sources} WHERE pending = 0`,
 ] as const;
 const erase = `BEGIN ${eraseCarriedSummaryStatements.join('; ')}; END`;
 
 const eraseWhen = (condition: string) =>
-  `UPDATE ${summary} SET body = ${emptyBody} WHERE ${condition};
-    DELETE FROM ${sources} WHERE pending = 0 AND EXISTS (SELECT 1 FROM ${summary} WHERE body = ${emptyBody});`;
+  `UPDATE ${copies} SET body = ${emptyCarriedBody} WHERE ${condition};
+    UPDATE ${summary} SET body = ${emptyCarriedBody} WHERE ${condition};
+    DELETE FROM ${sources} WHERE pending = 0 AND EXISTS (SELECT 1 FROM ${summary} WHERE body = ${emptyCarriedBody});`;
 
 const openSession = `EXISTS (SELECT 1 FROM conversation_artifact_sessions s
       JOIN conversation_artifact_generation g ON g.singleton = 1 AND g.generation = s.generation
@@ -78,6 +87,10 @@ export async function setupCarriedSummary(tx: SqlExecutor) {
   if (!present.has(summary))
     await tx.execute(`CREATE TABLE IF NOT EXISTS ${summary} (
       singleton INTEGER PRIMARY KEY NOT NULL CHECK (singleton = 1),
+      body TEXT NOT NULL CHECK (length(CAST(body AS BLOB)) = ${CARRIED_SUMMARY_BODY_BYTES}))`);
+  if (!present.has(copies))
+    await tx.execute(`CREATE TABLE IF NOT EXISTS ${copies} (
+      slot INTEGER PRIMARY KEY NOT NULL CHECK (slot BETWEEN 0 AND ${SESSION_SUMMARY_COPIES - 1}),
       body TEXT NOT NULL CHECK (length(CAST(body AS BLOB)) = ${CARRIED_SUMMARY_BODY_BYTES}))`);
   if (!present.has(sources))
     await tx.execute(`CREATE TABLE IF NOT EXISTS ${sources} (

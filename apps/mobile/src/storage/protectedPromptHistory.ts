@@ -4,6 +4,7 @@ import {
   readClosedToModelUse,
 } from './closedToModelUse';
 import type { SqlExecutor, SqlResult } from '@orot/storage';
+import { inNewestSession } from './conversationSessionStarts';
 import {
   SESSION_VOICE_DELIVERIES_SQL,
   VOICE_CALL_LEFT_OUT_SQL,
@@ -85,8 +86,7 @@ export const closedPromptTurns = async (sql: SqlExecutor, sessionId: string) =>
   );
 export const PROTECTED_PROMPT_DOCUMENT_SQL = document;
 export const PROTECTED_PROMPT_ELIGIBLE_SQL = eligibleText;
-/** The committed text alone, for a reader with a check of its own for closed
- * answers. */
+/** The committed text alone, for a reader that checks closed answers itself. */
 export const PROTECTED_PROMPT_COMMITTED_SQL = committedText;
 
 function quietTurns(rows: SqlResult['rows']) {
@@ -104,7 +104,7 @@ export function createProtectedPromptHistory(
   const reader = {
     /** Detect an older eligible turn in the same snapshot without returning its text.
      * `expectedIds` may also name call-end markers, which return every saved
-     * part of that call. The implicit window counts call parts like turns. */
+     * part of that call. The implicit window counts call parts like turns, in the newest session. */
     async readProtectedPromptHistoryWindow(
       sessionId: string,
       version: number,
@@ -120,7 +120,7 @@ export function createProtectedPromptHistory(
       const { rows } = await database.execute(
         `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}, wanted(id) AS (SELECT value FROM json_each(?)), lookahead AS (
           SELECT a.id, a.created_at FROM conversation_artifacts a JOIN owner o ON o.id=a.session_id
-          WHERE ${eligibleText} AND ? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)
+          WHERE ${eligibleText} AND ${inNewestSession('a')} AND ? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)
           ORDER BY a.created_at DESC, a.id DESC LIMIT 5
         ), recent AS (
           SELECT id FROM lookahead ORDER BY created_at DESC, id DESC LIMIT 4
@@ -138,17 +138,17 @@ export function createProtectedPromptHistory(
           EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns,
           (SELECT count(*) FROM (SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
             AND NOT EXISTS (SELECT 1 FROM wanted) AND ? = 1
-            AND NOT ${answerMarkedClosed('a.id')} AND ${committedText} LIMIT 5)) AS recent_shown,
+            AND NOT ${answerMarkedClosed('a.id')} AND ${committedText} AND ${inNewestSession('a')} LIMIT 5)) AS recent_shown,
           (SELECT json_group_array(json_object('id', a.id, 'question', json_extract(${document}, '$.question')))
             FROM wanted w JOIN conversation_artifacts a ON a.id=w.id AND a.session_id=o.id
             WHERE ${quietlyClosed}) AS quiet_json,
           EXISTS(SELECT 1 FROM conversation_artifacts a WHERE a.session_id=o.id
-            AND NOT (${open}) AND ${committedText})
-            OR EXISTS(SELECT 1 FROM ${PROTECTED_PROMPT_CALLS_SQL} WHERE ${VOICE_CALL_LEFT_OUT_SQL}) AS has_closed_turns,
+            AND NOT (${open}) AND ${committedText} AND ${inNewestSession('a')})
+            OR EXISTS(SELECT 1 FROM ${PROTECTED_PROMPT_CALLS_SQL} WHERE ${inNewestSession('m')} AND ${VOICE_CALL_LEFT_OUT_SQL}) AS has_closed_turns,
           NULL AS caption_json, NULL AS recorded, NULL AS cut FROM owner o
         LEFT JOIN text_rows r ON 1
         UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, 0, NULL, 0, c.caption_json, ${VOICE_CALL_READING_SQL} FROM ${PROTECTED_PROMPT_CALLS_SQL}
-          WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)))`,
+          WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted) AND ${inNewestSession('m')}))`,
         [
           sessionId,
           version,

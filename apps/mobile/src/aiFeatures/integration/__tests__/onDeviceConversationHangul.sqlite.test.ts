@@ -7,7 +7,7 @@ import {
   checkpointCount,
   withPromptCheckpointFile,
 } from '../../../storage/testSupport/promptCheckpointSessions';
-import { onDeviceConversationHistory } from '../remoteConversationBudget';
+import { conversationHistorySizes } from '../remoteConversationBudget';
 import {
   askedSummaryCharacters,
   conversation,
@@ -108,7 +108,9 @@ test('an old Hangul turn too large for one summary request is never sent and is 
 });
 
 test('a single old turn above about 750 Hangul characters does not fit one 4,096 summary request', () => {
-  const { bound, summaryRoom } = onDeviceConversationHistory(4096);
+  const { bound, summaryRoom } = conversationHistorySizes({
+    contextWindowTokens: 4096,
+  }).bounded!;
   const room = summaryRoom([1, 2, 3, 4].map(n => shortTurn(n))).summaryTokens;
   const fits = (chars: number) =>
     conversationSummaryFits(
@@ -126,7 +128,9 @@ test.each([
 ])(
   'a %i window: history %i, summary response %i, and a short summary request fits',
   (window, budget, response) => {
-    const local = onDeviceConversationHistory(window);
+    const local = conversationHistorySizes({
+      contextWindowTokens: window,
+    }).bounded!;
     expect(local.budget).toBe(budget);
     expect(local.bound).toEqual({
       contextWindowTokens: window,

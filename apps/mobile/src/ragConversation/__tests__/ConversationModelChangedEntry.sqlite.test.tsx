@@ -230,7 +230,10 @@ test.each(models)(
         await screen.findByText('Answer 0-2');
         await send('Synthetic first question');
         const live = dividers();
-        expect(live).toMatchObject({ starts: 0, choices: 1 });
+        expect(live).toMatchObject({ starts: 1, choices: 1 });
+        expect(screen.getByText(/^여기부터 새 세션이에요/u)).toBeTruthy();
+        // The choices no longer name the earlier conversation a second time.
+        expect(screen.queryByText('이전 대화')).toBeNull();
         expect(live.old).toBeGreaterThan(0);
         expect(live.choicesAt).toBeGreaterThan(live.old);
         expect(live.choicesAt).toBeLessThan(live.new);

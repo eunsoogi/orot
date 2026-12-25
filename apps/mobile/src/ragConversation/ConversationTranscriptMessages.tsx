@@ -92,9 +92,11 @@ export function ConversationTranscriptMessages({
     entryChoices == null ? null : (
       <ConversationChoiceBoundary.Provider
         key="conversation-entry-choices"
+        // The divider of the new session already says where it begins.
         value={Boolean(
-          (availableMessages ?? messages)[0]?.restoredHistory ||
-          voiceEndCards?.some(card => card.liveAfterMessageId === undefined),
+          !messages.some(startsLiveTurns) &&
+          ((availableMessages ?? messages)[0]?.restoredHistory ||
+            voiceEndCards?.some(card => card.liveAfterMessageId === undefined)),
         )}
       >
         {entryChoices}
@@ -104,8 +106,6 @@ export function ConversationTranscriptMessages({
   messages.forEach((message, position) => {
     rows.push(...(markerRows(message.id, 'restored') ?? []));
     if (choices && position === firstLive) rows.push(choices);
-    // The choices bring their own divider to this very place.
-    if (choices && startsLiveTurns(message)) return;
     rows.push(...(markerRows(message.id, 'current') ?? []));
     const ownInstructions =
       message === target ? instructions : message.steeringInstructions;

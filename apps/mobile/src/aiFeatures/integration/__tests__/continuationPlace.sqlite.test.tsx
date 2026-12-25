@@ -56,10 +56,8 @@ test.each(
       const all = [viewQuestion, 'answer', later, 'answer', last, 'answer'];
       expect(transcript()).toEqual(all);
       const prompt = app.requests.at(-1)!;
-      if (place === 'current')
-        expect(prompt.indexOf(viewQuestion)).toBeLessThan(
-          prompt.indexOf(later),
-        );
+      // It was asked before this start, so it stays in the session before.
+      expect(prompt).not.toContain(viewQuestion);
       expect(prompt.split(later)).toHaveLength(2);
       await view.unmount();
       // The next start shows the same.
@@ -67,6 +65,39 @@ test.each(
       await endedAppScreen(next.app);
       await waitFor(() => expect(transcript()).toEqual(all));
       expect(continueButton()).toBeNull();
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test.each(fileTurnModels)(
+  'a continued question keeps the turns it was asked with, and the next one starts a new session: %s',
+  async kind => {
+    const before = 'What came before?';
+    const f = await endedApp(kind);
+    try {
+      const { app, view } = await restartedScreen(f, async (_, first) => {
+        await first.askText(before);
+        return askedBeforeFirstRequest()(f, first);
+      });
+      await act(() => app.askText(later));
+      expect(app.requests.at(-1)).not.toContain(before);
+      await shown();
+      await fireEvent.press(continueButton()!);
+      await waitFor(() => expect(app.requests.at(-1)).toContain(viewQuestion));
+      const continued = app.requests.at(-1)!;
+      expect(continued).toContain(before);
+      expect(continued).not.toContain(later);
+      await waitFor(async () =>
+        expect((await f.usablePoints()).length).toBe(0),
+      );
+      await act(() => app.askText(last));
+      const next = app.requests.at(-1)!;
+      expect(next).toContain(later);
+      expect(next).not.toContain(before);
+      expect(next).not.toContain(viewQuestion);
+      await view.unmount();
     } finally {
       await f.close();
     }

@@ -6,6 +6,7 @@ import { ordinaryMemoryEnrollmentFixture } from '../../../ragConversation/testSu
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import * as fence from '../../../storage/conversationRequestFence';
 import { installFirstWriteSchema } from '../../../storage/firstWriteSchema';
+import * as starts from '../../../storage/conversationSessionStarts';
 import { aliasProtectedReadEpoch } from '../../../storage/protectedReadEpoch';
 import { createColdConversationServices } from '../coldConversationServices';
 import type { AiFeatureLocalData } from '../localData';
@@ -207,6 +208,16 @@ export async function endedApp(
         transaction: (...args) => database.transaction(...args),
       }).interruptRecoveredRequests();
       jest.setSystemTime(Date.now() + 1000);
+      // A new process uses the conversation of the last question again.
+      starts.conversationProcess.id += '+';
+      const { rows } = await database.execute(
+        'SELECT session_id FROM conversation_requests ORDER BY rowid DESC LIMIT 1',
+      );
+      const last = rows[0]?.session_id;
+      if (typeof last === 'string')
+        await database.transaction(tx =>
+          starts.startConversationSession(tx, last),
+        );
       await between();
       const app = await launch();
       return { app, cold: app.options.coldResume! };

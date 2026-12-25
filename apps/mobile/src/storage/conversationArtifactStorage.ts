@@ -16,6 +16,7 @@ import { createConversationStoredPhotoLinks } from './conversationStoredPhotoLin
 import { createDirectPhotoReplyWriter } from './conversationDirectPhotoReplies';
 import { conversationTimelinePages } from './conversationTimelinePages';
 import { createConversationDisplayReads } from './conversationDisplayReads';
+import { carriedSessionSummaryReader } from './carriedSessionSummary';
 import { continuousConversationStorage } from './continuousConversationStorage';
 import { conversationSteeringHistory } from './conversationSteeringHistory';
 import { conversationWorkflowContinuationOpener } from './conversationWorkflowContinuationOpener';
@@ -30,6 +31,7 @@ import { createConversationSessionVisibility } from './conversationSessionVisibi
 import { createConversationToolEventStorage } from './conversationToolEventStorage';
 import { createFilteredToolPeriodStorage } from './conversationToolFilteredStorage';
 import { createConversationPreviewStorage } from './conversationPreviewStorage';
+import { turnsBeforeSessionReader } from './conversationSessionStarts';
 import { createConversationPromptCheckpoints } from './conversationPromptSession';
 import { createConversationRequestStorage } from './conversationRequestStorage';
 import { createConversationTaskCardStorage } from './conversationTaskCards';
@@ -134,6 +136,8 @@ export function createConversationArtifactStorage(
       conversationTimelinePages(database, ensure),
     ),
     continuousSession: continuousConversationStorage(database, ensure),
+    readSessionSummary: carriedSessionSummaryReader(database, ensure),
+    turnsBeforeSession: turnsBeforeSessionReader(database, ensure),
     readConversationDisplayPredecessor,
     watchStoredConversations: createStoredConversationWatch(
       database,
