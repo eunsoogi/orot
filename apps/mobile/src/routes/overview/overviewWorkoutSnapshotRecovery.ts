@@ -1,16 +1,9 @@
-import type { OverviewWorkoutReadOwner } from './overviewWorkoutForeground';
-import type { SqlDatabase } from '@orot/storage';
+import type { OverviewWorkoutReadOwner } from './overviewWorkoutReadTypes';
 import type {
   PeriodWorkout,
   WorkoutPeriod,
 } from '../../healthkit/workoutPeriodCohort';
 import { deviceTimeZone } from '../../i18n/civilTime';
-
-export type OverviewWorkoutRecovery = {
-  readonly database: SqlDatabase;
-  readonly period: WorkoutPeriod;
-  readonly cohort?: readonly PeriodWorkout[];
-};
 
 /** When a cohort was observed, require its precise membership again. A guarded reimport
  * must not silently authorize a different workout in this request. */
@@ -81,7 +74,6 @@ export function overviewWorkoutReadWindow(
       fromInclusive: from.toISOString(),
       toExclusive: now.toISOString(),
     },
-    delay: Math.max(1, midnight - now.getTime()),
     currentWindow: () => Date.now() < midnight && zone === deviceTimeZone(),
   };
 }
@@ -94,35 +86,9 @@ export function bindOverviewWorkoutReadScope(
   awaitWriter: () => Promise<boolean>,
 ) {
   const current = () => scopeCurrent() && target.epoch?.current() === true;
-  target.usable = current;
   target.waitForOwner = () =>
     scopeCurrent() && target.epoch?.temporarilyBlocked()
       ? awaitWriter().then(settled => settled && current())
       : undefined;
   return current;
-}
-
-/** Unknown/in-flight generations keep the original replacement rules. */
-export async function recoverOverviewWorkoutSnapshot(
-  owner: OverviewWorkoutReadOwner,
-  input: {
-    scope: () => boolean;
-    awaitWriter: () => Promise<boolean>;
-    confirm: () => Promise<boolean>;
-    pending: () => void;
-    replace: () => void;
-  },
-) {
-  if (owner.recovering || !input.scope()) return;
-  owner.recovering = true;
-  input.pending();
-  if (
-    await canReacquireOverviewWorkoutSnapshot(
-      owner.epoch?.current(),
-      input.scope,
-      input.awaitWriter,
-      input.confirm,
-    )
-  )
-    input.replace();
 }
