@@ -7,6 +7,7 @@ import {
 } from './liveStockHealthDescriptor';
 import {
   createStockLiveToolCatalog,
+  liveArgumentLimit,
   type StockLiveToolDescriptor,
 } from './stockLiveToolCatalog';
 
@@ -93,7 +94,7 @@ const readDescriptors: StockLiveToolDescriptor[] =
       parameters: declaration.parameters,
     },
     arguments: {
-      maxCodeUnits: 1024,
+      maxCodeUnits: liveArgumentLimit,
       acceptsExact: acceptsReadArguments(declaration),
     },
     result: {
@@ -116,7 +117,7 @@ const searchDescriptors = searchGatedLiveConversationTools.map(id => {
   return {
     declaration: { name, description, parameters: inputSchema },
     arguments: {
-      maxCodeUnits: 1024,
+      maxCodeUnits: liveArgumentLimit,
       acceptsExact: (raw: string) =>
         Boolean(publicMedicalTopicLabels(JSON.parse(raw))),
     },
