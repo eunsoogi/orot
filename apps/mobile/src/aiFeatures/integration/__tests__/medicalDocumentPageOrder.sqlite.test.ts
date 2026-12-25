@@ -62,7 +62,6 @@ async function readReportPages(
   return withMigratedConnection(
     createHealthEvidenceTestDatabase(),
     async ({ database }) => {
-      // The app has its deletion marks before any read.
       await database.transaction(installAgentMemorySchema);
       // No exam date is confirmed for any document.
       for (const document of documents)
