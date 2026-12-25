@@ -12,6 +12,8 @@ export type ConversationLifetimeEntry = {
   leasePrefix?: string;
   waitingForDecision?: boolean;
   resumableApproval?: boolean;
+  holdingApprovedSave?: boolean;
+  saveCommitted?: boolean;
   requestPause?: () => void;
   pendingPause?: boolean;
   controller: AbortController;

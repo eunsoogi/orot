@@ -6,7 +6,7 @@ import {
   type OutboundProcessingRequest,
 } from '@orot/agent-runtime';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import { createConversationDurableIdentity } from '../../ragConversation/conversationDurableIdentity';
+import { saveApprovedHealthSummarySection } from './saveHealthSummarySection';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import { t } from '../../i18n';
@@ -204,28 +204,24 @@ export async function rememberHealthSummarySection(input: {
         !admitted())
     )
       return denied();
-    const authorizedSource = { ...source, current: admitted };
-    const saved = await storage.bookmarkHealthSummarySection(
-      authorizedSource,
-      section.ordinal,
-      createConversationDurableIdentity(),
-    );
-    if (!saved || !admitted()) return denied();
-    const proof = await storage.readBookmarkedHealthSummarySection(
-      saved,
-      authorizedSource,
-    );
-    if (
-      !proof ||
-      proof.ordinal !== section.ordinal ||
-      proof.title !== section.title ||
-      proof.summary !== section.summary ||
-      proof.uncertainty !== section.uncertainty ||
-      JSON.stringify(proof.missingData) !==
-        JSON.stringify(section.missingData) ||
-      !admitted()
-    )
-      return denied();
+    const resultSave = await saveApprovedHealthSummarySection({
+      storage,
+      observer,
+      owner,
+      signal,
+      sameOwner: () =>
+        !nativeSignal.aborted &&
+        (owner.ownerOnly?.() ?? owner.sameOwner?.() ?? owner.current()) &&
+        scope.current() &&
+        expected.isCurrent?.() !== false &&
+        grant.isCurrent() &&
+        consent.isAuthorizationCurrent?.(request) !== false,
+      source,
+      section,
+    });
+    if (resultSave.status === 'cancelled')
+      return { status: 'failure', kind: 'cancelled' };
+    if (resultSave.status !== 'committed') return denied();
     return {
       status: 'answer',
       answer: t('savedMemory.generatedReportHealthSummarySectionSaved'),

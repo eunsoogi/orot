@@ -7,6 +7,10 @@ import {
   acceptsGeneratedSaveTarget,
   generatedSaveDeclaration,
 } from '../../conversationTools/generatedSaveDeclarations';
+import {
+  createApprovedSaveSession,
+  type ApprovedSaveSession,
+} from '../../ragConversation/carryOutApprovedSave';
 import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { visitQuestionsBookmarkAvailable } from './conversationSaveAvailability';
@@ -47,7 +51,7 @@ export function conversationVisitQuestionsBookmarkAction(
     | {
         signal: AbortSignal;
         operation: Operation;
-        receipt: VisitQuestionsLinkWriteReceipt;
+        session: ApprovedSaveSession<VisitQuestionsLinkWriteReceipt>;
       }
     | undefined;
   if (
@@ -64,13 +68,16 @@ export function conversationVisitQuestionsBookmarkAction(
       refused: () => false,
       confirmTerminal: undefined,
     };
-  const current = (signal: AbortSignal) =>
-    !signal.aborted &&
+  const sameOwner = () =>
     observer.liveSaveCurrent?.() !== false &&
     bookmark.current() &&
     admission.isCurrent() &&
-    modelOwner.current() &&
+    (modelOwner.ownerOnly?.() ??
+      modelOwner.sameOwner?.() ??
+      modelOwner.current()) &&
     observer.expectedConversationModel?.isCurrent?.() !== false;
+  const current = (signal: AbortSignal) =>
+    !signal.aborted && modelOwner.current() && sameOwner();
   const refuse = () => {
     refused = admission.isCurrent();
     return false;
@@ -84,29 +91,26 @@ export function conversationVisitQuestionsBookmarkAction(
       offer.operationKey !== staged.operation.operationKey ||
       offer.toolId !== toolId ||
       offer.toolVersion !== version ||
-      !exactTarget(offer.input) ||
-      !current(offer.signal)
+      !exactTarget(offer.input)
     )
       return;
     pending = undefined;
-    const protection = bookmark.protection();
     try {
-      return await staged.receipt.confirmTerminalReadback({
-        current: () => current(offer.signal) && protection.intact(),
-        confirmProtected: protection.confirm,
-        accept: () => {
-          committed = true;
-          return {
-            committed: true,
-            value: {
-              answer: t('savedMemory.generatedReportSaved'),
-              answerKind: 'conversation',
-            },
-          };
+      const verified = await staged.session.confirm();
+      if (!verified) return undefined;
+      committed = true;
+      refused = false;
+      return {
+        committed: true,
+        value: {
+          answer: t('savedMemory.generatedReportSaved'),
+          answerKind: 'conversation',
         },
-      });
+      };
     } catch {
       return undefined;
+    } finally {
+      staged.session.finish();
     }
   };
   const actions: LocalActionTool[] = [
@@ -161,7 +165,8 @@ export function conversationVisitQuestionsBookmarkAction(
         refuse();
         if (
           grant?.signal !== signal ||
-          !current(signal) ||
+          signal.aborted ||
+          !sameOwner() ||
           !exactTarget(input) ||
           grant.operation.operationRunId !== operationRunId ||
           grant.operation.operationKey !== operationKey
@@ -169,36 +174,68 @@ export function conversationVisitQuestionsBookmarkAction(
           throw new UnwrittenSaveError(
             'The original visit questions are unavailable.',
           );
-        const protection = bookmark.protection();
-        const ready = () => current(signal) && protection.intact();
-        const storage = await openSavedGeneratedReportReferences();
-        if (!ready())
-          throw new UnwrittenSaveError(
-            'The original visit questions are unavailable.',
-          );
-        let written = false;
-        const receipt = await storage
-          .bookmarkAutomaticVisitQuestions({
-            artifactId: bookmark.artifactId,
-            displayed: bookmark.displayed,
-            lease: bookmark.lease,
-            // A lock after the write cannot undo it; the readback proves the device again.
-            current: () => (written ? current(signal) : ready()),
-            admission,
-            confirmProtected: protection.confirm,
-          })
-          .catch(error => {
-            refused = false; // The storage failed, so the result is not known.
-            throw error;
+        let storedReceipt: VisitQuestionsLinkWriteReceipt | undefined;
+        const session =
+          createApprovedSaveSession<VisitQuestionsLinkWriteReceipt>({
+            execution: modelOwner.execution,
+            lease: observer.onApprovedSave?.(),
+            signal,
+            sameOwner,
+            watchOwner: onLost =>
+              modelOwner.watch(reason => {
+                if (reason !== 'app-left') onLost();
+              }),
+            // Fresh device and lock-generation check on every foreground attempt.
+            recheck: async checkSignal => {
+              const protection = bookmark.protection();
+              return (
+                (await (modelOwner.recheckOwner ?? modelOwner.recheck)(
+                  checkSignal,
+                )) &&
+                (await protection.confirm()) &&
+                (await admission.confirmDevice()) === true &&
+                protection.intact()
+              );
+            },
+            write: async fence => {
+              const protection = bookmark.protection();
+              const storage = await openSavedGeneratedReportReferences();
+              if (!fence() || !protection.intact()) return undefined;
+              let written = false;
+              const receipt = await storage.bookmarkAutomaticVisitQuestions({
+                artifactId: bookmark.artifactId,
+                displayed: bookmark.displayed,
+                lease: bookmark.lease,
+                current: () =>
+                  written ? sameOwner() : fence() && protection.intact(),
+                admission,
+                confirmProtected: protection.confirm,
+              });
+              if (!receipt) return undefined;
+              written = true;
+              storedReceipt = receipt;
+              return receipt;
+            },
+            readback: async fence => {
+              if (!storedReceipt) return undefined;
+              const protection = bookmark.protection();
+              return storedReceipt.confirmTerminalReadback({
+                current: () => fence() && protection.intact(),
+                confirmProtected: protection.confirm,
+                accept: () => storedReceipt!,
+              });
+            },
           });
-        if (!receipt)
+        const outcome = await session.write();
+        if (outcome.status !== 'committed') {
+          session.finish();
+          if (outcome.status !== 'refused') refused = false;
           throw new UnwrittenSaveError(
             'The original visit questions are unavailable.',
           );
-        written = true;
+        }
         refused = false;
-        // The link is committed here. A lost owner still gets no receipt below.
-        pending = { signal, operation: grant.operation, receipt };
+        pending = { signal, operation: grant.operation, session };
         return { items: [], coverage: [], conflicts: [] };
       },
     },

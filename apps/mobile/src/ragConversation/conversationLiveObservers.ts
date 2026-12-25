@@ -165,6 +165,23 @@ export function liveConversationObservers(
         }
       : {}),
     ...execution,
+    onApprovedSave() {
+      const host = execution.onApprovedSave?.();
+      request.saving = true;
+      return {
+        release: () => host?.release(),
+        renew: () =>
+          host ? host.renew() : Promise.resolve(!controller.signal.aborted),
+        markCommitted() {
+          request.committed = true;
+          host?.markCommitted();
+        },
+        finish() {
+          request.saving = false;
+          host?.finish();
+        },
+      };
+    },
     onSteeringReady: store => owner.steering.bind(id, store, current),
     conversationScope: owner.conversationScope(id),
     ...(photoInput ? { photoInput } : {}),
