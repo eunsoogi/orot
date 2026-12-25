@@ -2,6 +2,7 @@ import { t, type TranslationKey } from '../../i18n';
 import type {
   DisclosureKind,
   DisclosureParagraph,
+  DisclosureTarget,
 } from './settingsDisclosureSummary';
 
 /** The rows of a consent in reading order. */
@@ -43,6 +44,7 @@ function groupLine(
   id: DisclosureGroupId,
   has: (kind: DisclosureKind) => boolean,
   texts: readonly string[],
+  target: DisclosureTarget | undefined,
 ): string {
   const kinds = groupKinds[id]
     .filter(has)
@@ -80,7 +82,9 @@ function groupLine(
     case 'search':
       return t('disclosureGroup.searchLine', { kinds });
     case 'calendar':
-      return t('disclosureGroup.calendarLine');
+      return target
+        ? t('disclosureGroup.calendarTargetLine', { ...target })
+        : t('disclosureGroup.calendarLine');
   }
 }
 
@@ -97,6 +101,7 @@ export function groupDisclosure(
       id,
       kind => held.some(paragraph => paragraph.kind === kind),
       texts,
+      held.find(({ target }) => target)?.target,
     );
     return [
       {

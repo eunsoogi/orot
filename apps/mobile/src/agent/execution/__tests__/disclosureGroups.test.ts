@@ -34,7 +34,10 @@ test('a consent with everything has the six confirmed rows in order', () => {
       '선택한 PDF, TXT 파일에서 뽑은 본문과 질문 (원본은 보내지 않아요)',
     ],
     ['검색', '검색어만 보내요: 공개 웹, Europe PMC 의학 문헌'],
-    ['캘린더', '일정 제목과 시간만 보내요 (진료 일정 분류용)'],
+    [
+      '캘린더',
+      '일정 제목과 시간만 OpenAI API(GPT-6-Luna)에 보내요 (진료 일정 분류용)',
+    ],
   ]);
 });
 

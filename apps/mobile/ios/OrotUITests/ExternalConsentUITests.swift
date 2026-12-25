@@ -58,6 +58,11 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             XCTAssertTrue(window.contains(row.frame), "\(id) at \(row.frame) leaves \(window)")
             XCTAssertLessThanOrEqual(row.frame.maxY, allow.frame.minY, "\(id) must end above the buttons")
         }
+        // Another model handles the calendar here, so its row names who receives it without being opened.
+        if rows.contains("group-calendar") {
+            let calendar = UITestConditions.element(app, "inference-disclosure-group-calendar")
+            XCTAssertTrue(calendar.label.contains("OpenAI API(GPT-6-Luna)에 보내요"), calendar.label)
+        }
         // Cancel leads and the consent trails, on one line.
         XCTAssertEqual(cancel.frame.midY, allow.frame.midY, accuracy: 1)
         XCTAssertLessThan(cancel.frame.maxX, allow.frame.minX)

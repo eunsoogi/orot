@@ -14,7 +14,10 @@ import {
 } from '../../layout/MeasuredModalRail';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import type { RailPreservingFullscreenPresentation } from '../../layout/useRailPreservingModal';
-import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
+import {
+  disclosedModelName,
+  type SettingsDisclosureSummary,
+} from './settingsDisclosureSummary';
 import { groupDisclosure } from './disclosureGroups';
 import { inferenceConsentCopy } from './inferenceConsentCopy';
 import { InferenceDisclosureFooter } from './InferenceDisclosureFooter';
@@ -91,7 +94,6 @@ export default function InferenceDisclosureModalPanel({
     );
   const { providerId, modelId } = summary ?? request!;
   const chatGPT = providerId.startsWith('chatgpt-plan:');
-  const model = modelId === 'gpt-6-luna' ? 'GPT-6-Luna' : modelId;
   const copy = summary
     ? {
         ...summary,
@@ -161,7 +163,9 @@ export default function InferenceDisclosureModalPanel({
                         'medicalAppointments.inferenceDisclosure.selectedModel',
                       )}
                     </Text>
-                    <Text style={styles.value}>{model}</Text>
+                    <Text style={styles.value}>
+                      {disclosedModelName(modelId)}
+                    </Text>
                   </View>
                 ) : null}
               </View>

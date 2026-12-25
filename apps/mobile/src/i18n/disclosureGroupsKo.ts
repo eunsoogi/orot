@@ -30,6 +30,9 @@ export const disclosureGroupsKo = {
   'disclosureGroup.calendar': '캘린더',
   'disclosureGroup.calendarLine':
     '일정 제목과 시간만 보내요 (진료 일정 분류용)',
+  // When the calendar model is not the recipient and model at the top of the consent.
+  'disclosureGroup.calendarTargetLine':
+    '일정 제목과 시간만 {recipient}({model})에 보내요 (진료 일정 분류용)',
   'disclosureGroup.continuingLine':
     '계속 적용돼요. 모델 설정에서 철회할 수 있어요.',
   'disclosureGroup.callFeeLine':

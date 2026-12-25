@@ -15,8 +15,20 @@ export type DisclosureKind =
   | 'medical'
   | 'calendar';
 
+/** A recipient and its model, written as the consent writes them at its top. */
+export interface DisclosureTarget {
+  readonly recipient: string;
+  readonly model: string;
+}
+
+/** The model as the consent names it, at its top and in a row. */
+export const disclosedModelName = (modelId: string) =>
+  modelId === 'gpt-6-luna' ? 'GPT-6-Luna' : modelId;
+
 export interface DisclosureParagraph {
   readonly kind: DisclosureKind;
+  /** Set only when this goes to another recipient or model than the top names. */
+  readonly target?: DisclosureTarget;
   /** The full text, shown word for word when its row is opened. */
   readonly text: string;
 }

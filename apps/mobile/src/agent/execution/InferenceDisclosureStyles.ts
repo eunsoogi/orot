@@ -8,7 +8,7 @@ import { appFontSizes, appLineHeights } from '../../layout/appTypography';
  * parts, so the styles below and that sum must keep reading the same values. */
 export const disclosurePageSpacing = {
   top: appSpacing.sm,
-  gap: appSpacing.tight,
+  gap: appSpacing.xs,
   /** Smallest space under the buttons when the window has no bottom safe area. */
   bottom: appSpacing.lg,
 } as const;
@@ -59,7 +59,6 @@ export const disclosureStyles = StyleSheet.create({
   },
   foldHeader: {
     minHeight: 44,
-    paddingVertical: appSpacing.micro,
     justifyContent: 'center',
   },
   foldLine: {

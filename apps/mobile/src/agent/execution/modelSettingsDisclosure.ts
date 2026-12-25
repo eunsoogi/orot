@@ -9,6 +9,7 @@ import type { JointCalendarReview } from './prepareJointCalendarReview';
 import type { MealPhotoReview } from '../../diet/mealPhotoSettingsConsent';
 import {
   disclosedInformation,
+  disclosedModelName,
   type DisclosureParagraph,
   type SettingsDisclosureSummary,
 } from './settingsDisclosureSummary';
@@ -82,6 +83,13 @@ export function disclosureFor(
   if (calendar)
     copy.push({
       kind: 'calendar',
+      ...((calendar.calendarRecipient !== recipient ||
+        calendar.calendarModel !== option.modelId) && {
+        target: {
+          recipient: apiKeyRecipientDisplayName(calendar.calendarRecipient),
+          model: disclosedModelName(calendar.calendarModel),
+        },
+      }),
       text: t('modelSettings.consentJointCalendar', {
         recipient: apiKeyRecipientDisplayName(calendar.calendarRecipient),
         model: calendar.calendarModel,
