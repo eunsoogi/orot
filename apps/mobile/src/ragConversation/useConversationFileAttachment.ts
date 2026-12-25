@@ -176,14 +176,12 @@ export function useConversationFileAttachment({
           documents.take(document);
         },
       });
-      if (ownsSend()) setError(fileSendErrorCopy(result));
-      // Something other than the person ended this Send after the single-use read.
-      else if (
-        consumed &&
-        result.status !== 'answer' &&
-        !cancelled.current.has(controller)
-      )
-        tellLost();
+      // The person's own stop needs no words. Any other end after the single-use
+      // read has to say that the file is gone.
+      const lost = consumed && !cancelled.current.has(controller);
+      if (ownsSend() && !(lost && result.status === 'cancelled'))
+        setError(fileSendErrorCopy(result));
+      else if (lost && result.status !== 'answer') tellLost();
     } finally {
       documents.settle(document, controller, false);
       release();

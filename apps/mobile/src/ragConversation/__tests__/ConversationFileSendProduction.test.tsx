@@ -177,9 +177,9 @@ test('one Settings consent lets later files go without another question', async 
     await stageFile(view);
     await act(async () => store.setDraft(id, 'And this one?'));
     await view.rerender(composer());
-    send.mockResolvedValueOnce({
-      status: 'failure',
-      kind: 'validation_failed',
+    send.mockImplementationOnce(async (_question, _history, _signal, ports) => {
+      ports?.beforeModelRequest?.();
+      return { status: 'failure', kind: 'validation_failed' };
     });
     await pressSend();
     // The read succeeded; the user needs the ordinary answer recovery, not

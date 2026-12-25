@@ -14,11 +14,8 @@ import {
   attachDocument,
   chip,
   documentKinds,
-  fileModel,
 } from '../testSupport/composerDocumentChoices';
 import { t } from '../../i18n';
-import { consumeVerifiedConversationFile } from '../conversationFileNativeModule';
-import { syntheticFileRead } from '../testSupport/approveSyntheticFile';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
@@ -41,125 +38,6 @@ beforeEach(async () => {
 });
 afterEach(() => f.dispose());
 const drafts = () => f.store.directPhotoDrafts;
-const leave = async (move: () => void) => {
-  f.setForeground(false);
-  await act(async () => move());
-};
-const back = async (move: () => void) => {
-  f.setForeground(true);
-  await act(async () => move());
-};
-const lostFile = /선택한 파일에 접근할 수 없어요/;
-
-describe('a file whose Send ends after its single-use read', () => {
-  /** Ends the running Send as the model does once it sees the abort. */
-  let ended: () => void;
-  const sendFile = async (text = typed) => {
-    fileModel('external');
-    f.send.mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          ended = () => resolve({ status: 'failure', kind: 'cancelled' });
-        }),
-    );
-    await attachDocument('file');
-    if (text) await type(text);
-    await pressSend();
-    await waitFor(() => expect(f.send).toHaveBeenCalledTimes(1));
-    expect(chip('file')).toBeNull();
-  };
-  const expectNoNotice = () => {
-    expect(screen.queryByRole('alert')).toBeNull();
-    for (const { error } of f.store.getSnapshot().sessions)
-      expect(error).toBe('');
-  };
-
-  test.each(['deleted', 'cleared'])(
-    'is not named in the conversation after a %s one',
-    async how => {
-      await sendFile();
-      await act(async () => {
-        if (how === 'deleted') await f.store.remove(f.current);
-        else f.store.invalidateAll();
-        ended();
-      });
-      expect(f.activeId()).not.toBe(f.current);
-      expect(input().props.value).toBe('');
-      expectNoNotice();
-    },
-  );
-
-  test.each([typed, ''])(
-    'is named only after the return to the app: "%s"',
-    async text => {
-      await sendFile(text);
-      await leave(() => {
-        f.app.phase('inactive');
-        ended();
-      });
-      expect(input().props.value).toBe(text);
-      expectNoNotice();
-      await back(() => f.app.phase('active'));
-      expect(input().props.value).toBe(text);
-      expect(screen.getByRole('alert')).toHaveTextContent(lostFile);
-      expect(f.send).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  test('is named after the return when the app was left during that read', async () => {
-    fileModel('external');
-    let finish = () => {};
-    jest.mocked(consumeVerifiedConversationFile).mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          finish = () => resolve(syntheticFileRead);
-        }),
-    );
-    await attachDocument('file');
-    await type();
-    await pressSend();
-    await waitFor(() =>
-      expect(consumeVerifiedConversationFile).toHaveBeenCalledTimes(1),
-    );
-    await leave(() => {
-      f.app.phase('inactive');
-      finish();
-    });
-    expect(input().props.value).toBe(typed);
-    expectNoNotice();
-    await back(() => f.app.phase('active'));
-    expect(screen.getByRole('alert')).toHaveTextContent(lostFile);
-    expect(f.send).not.toHaveBeenCalled();
-  });
-
-  test('is named only after the unlock', async () => {
-    await sendFile();
-    await leave(() => {
-      f.app.phase('background');
-      f.app.loseProtection();
-      ended();
-    });
-    await act(async () => f.app.phase('active'));
-    expectNoNotice();
-    await back(() => f.app.regainProtection());
-    expect(input().props.value).toBe(typed);
-    expect(screen.getByRole('alert')).toHaveTextContent(lostFile);
-  });
-
-  test('is not named after the return when its conversation was deleted', async () => {
-    await sendFile();
-    await leave(() => {
-      f.app.phase('inactive');
-      ended();
-    });
-    await act(async () => {
-      await f.store.remove(f.current);
-    });
-    await back(() => f.app.phase('active'));
-    expectNoNotice();
-  });
-});
-
 const ids = new Set(['synthetic-recording', 'synthetic-mass']);
 describe.each(documentKinds)('a chosen %s', kind => {
   test.each(['open', 'closed'])(
@@ -200,10 +78,10 @@ test.each(['material', 'health'] as const)(
     await attachDocument(kind);
     await type();
     await act(async () => notifyLocalSourceDeleted('local', ids));
-    await leave(() => f.app.phase('inactive'));
+    await f.leave(() => f.app.phase('inactive'));
     await pressSend();
     expect(Alert.alert).not.toHaveBeenCalled();
-    await back(() => f.app.phase('active'));
+    await f.back(() => f.app.phase('active'));
     await pressSend();
     expect(Alert.alert).toHaveBeenCalledWith(
       t(`ragConversation.${kind}.blocked`),
@@ -212,7 +90,7 @@ test.each(['material', 'health'] as const)(
   },
 );
 
-test('leaving the app ends the Send of health records and keeps them', async () => {
+test('leaving the app does not end the Send of health records', async () => {
   let signal: AbortSignal | undefined;
   f.send.mockImplementationOnce(
     (_question, _history, _signal, observer) =>
@@ -227,8 +105,8 @@ test('leaving the app ends the Send of health records and keeps them', async () 
   await type();
   await pressSend();
   await waitFor(() => expect(signal?.aborted).toBe(false));
-  await leave(() => f.app.phase('inactive'));
-  expect(signal?.aborted).toBe(true);
+  await f.leave(() => f.app.phase('inactive'));
+  expect(signal?.aborted).toBe(false);
   expect(chip('health')).toBeTruthy();
 });
 

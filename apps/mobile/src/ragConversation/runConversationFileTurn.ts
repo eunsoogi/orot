@@ -65,7 +65,7 @@ export async function runConversationFileTurn(input: {
   const owned = () => !signal.aborted && input.isCurrent();
   const current = () => owned() && permitted();
   let consumed = false;
-  let readCompleted = false;
+  let requested = false;
   // A person's own stop stays silent. Losing the model or the consent is told
   // to them, and after the single-use read the file has to be chosen again.
   const interrupted = (): ConversationFileTurnResult => ({
@@ -132,7 +132,6 @@ export async function runConversationFileTurn(input: {
         result = extracted;
         return { status: 'unavailable' };
       }
-      readCompleted = true;
       const save = observer?.onRetentionCandidate;
       const answer = await input.send(
         draft.trim() ? submitted : t('ragConversation.file.readSelected'),
@@ -141,6 +140,11 @@ export async function runConversationFileTurn(input: {
         {
           ...observer,
           inputOrigin: 'composer',
+          beforeModelRequest() {
+            if (observer?.beforeModelRequest?.() === false) return false;
+            requested = true;
+            return true;
+          },
           onRetentionCandidate:
             save &&
             (async (candidate, saveSignal) => {
@@ -190,16 +194,19 @@ export async function runConversationFileTurn(input: {
           ? { status: 'answer', text: answer.answer }
           : answer.status === 'no_evidence' || answer.status === 'insufficient'
             ? { status: answer.status }
-            : answer.status === 'failure'
-              ? answer.kind === 'cancelled'
-                ? { status: 'cancelled' }
-                : { status: 'failure', kind: answer.kind }
-              : { status: 'failure', kind: 'unavailable' };
+            : !requested
+              ? // Nothing went out, but the single-use read is spent.
+                { status: 'unavailable' }
+              : answer.status === 'failure'
+                ? answer.kind === 'cancelled'
+                  ? { status: 'cancelled' }
+                  : { status: 'failure', kind: answer.kind }
+                : { status: 'failure', kind: 'unavailable' };
       return answer;
     } catch (error) {
-      // A successful read and a downstream answer failure have different recovery.
+      // A file that never went out and a failed answer have different recovery.
       if (live())
-        result = readCompleted
+        result = requested
           ? { status: 'failure', kind: 'unavailable' }
           : { status: 'unavailable' };
       throw error;

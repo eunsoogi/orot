@@ -46,13 +46,13 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
   }, []);
   // An open list belongs to the model it was opened for.
   useLayoutEffect(() => close, [modelRevision, close]);
+  // Leaving the app pauses the list. It is no reason to end a running Send.
   const suspend = useCallback(() => {
-    stop();
     const ticket = active.current;
     ticket?.browser?.suspend();
     if (ticket) ticket.attaching = false;
     setAttaching(false);
-  }, [stop]);
+  }, []);
   const deleted = useCallback((ids?: ReadonlySet<string>) => {
     active.current?.browser?.removed(ids);
   }, []);

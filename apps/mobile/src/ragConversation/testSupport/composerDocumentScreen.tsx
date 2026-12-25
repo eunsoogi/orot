@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react-native';
+import { act, cleanup } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { fileModel, mockSourceReady } from './composerDocumentChoices';
 import { mockDirectPhotoAppState } from './mockDirectPhotoAppState';
@@ -17,6 +17,14 @@ export async function composerDocumentScreen(
   return {
     ...f,
     app,
+    async leave(move: () => void) {
+      f.setForeground(false);
+      await act(async () => move());
+    },
+    async back(move: () => void) {
+      f.setForeground(true);
+      await act(async () => move());
+    },
     async change(model: string) {
       f.chooseModel(model);
       fileModel(model);
