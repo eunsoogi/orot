@@ -71,14 +71,14 @@ test('only a release of this muted call opens it again', async () => {
   expect(native.pause).toHaveBeenCalledTimes(2);
 });
 
-test('a release ends a call whose consent or selection is gone', async () => {
+test('a release ends a call whose route or selection is gone', async () => {
   const { session, native, emit, invalidate } = await liveCall();
   session.mute();
   await flush();
   invalidate();
   emit('resumed');
   await flush();
-  expect(session.getState()).toMatchObject({ error: 'consent' });
+  expect(session.getState()).toMatchObject({ error: 'provider' });
   expect(native.stop).toHaveBeenCalledTimes(1);
 });
 

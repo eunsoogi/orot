@@ -95,3 +95,31 @@ it('cleans synchronous invalidation during subscription and denies without a liv
   expect(await permission.authorize(liveVoiceModelId, jest.fn())).toBe(false);
   expect(permission.current()).toBe(false);
 });
+
+it('names a missing consent only when the consent itself is gone', async () => {
+  const permission = livePermission();
+  expect(permission.denied()).toBe(false);
+  await permission.authorize(liveVoiceModelId, jest.fn());
+  // Leaving the app and ending the call leave the consent as it is.
+  permission.park();
+  expect([permission.current(), permission.denied()]).toEqual([false, false]);
+  permission.stop();
+  expect(permission.denied()).toBe(false);
+
+  let answer!: (value: 'authorized') => void;
+  jest
+    .mocked(consent.authorize)
+    .mockImplementationOnce(() => new Promise(done => (answer = done)));
+  const cancelled = permission.authorize(liveVoiceModelId, jest.fn());
+  permission.park();
+  answer('authorized');
+  expect([await cancelled, permission.denied()]).toEqual([false, false]);
+
+  await permission.authorize(liveVoiceModelId, jest.fn());
+  jest.mocked(consent.isAuthorizationCurrent!).mockReturnValue(false);
+  expect(permission.denied()).toBe(true);
+  permission.stop();
+  jest.mocked(consent.authorize).mockResolvedValueOnce('renewal_required');
+  expect(await permission.authorize(liveVoiceModelId, jest.fn())).toBe(false);
+  expect(permission.denied()).toBe(true);
+});

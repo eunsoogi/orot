@@ -63,6 +63,7 @@ export async function launchFileConversation(
   return {
     ...turn,
     storage,
+    data,
     /** The app's own session options, for a second store over this launch. */
     options,
     session,

@@ -96,6 +96,8 @@ export type DailyReportRunInput = Omit<DailyReportServiceInput, 'database'> & {
     typeof import('./dailyReportSnapshotRefresh').createDailyReportSnapshotRefresh
   >;
   readonly storage: ReturnType<typeof createDailyReportStorage>;
+  /** Told once about each report that was newly saved. It never rejects. */
+  readonly onReportSaved?: (runId: string) => Promise<void>;
   readonly deadlineContext: DailyReportDeadlineContext;
   readonly stageRecovery?: ReturnType<
     typeof import('./dailyReportRecoveryBridge').createDailyReportRecoveryBridge
