@@ -73,8 +73,13 @@ export function createConversationWarmAdmission(
         !hasOwner()
       )
         return select(id, signal);
+      const unchanged = options.captureWarmExecution?.(lease);
+      // The model or account changed, or is being checked again. Only the full
+      // check can tell, and it moves on to the conversation of a new model.
+      const superseded = () => activeOwner() && unchanged?.() === false;
       try {
         const proof = await options.prepareWarmSend(lease, signal);
+        if (superseded()) return select(id, signal);
         if (!hasOwner()) return false;
         if (!proof) return select(id, signal);
         if (!proof.current()) return false;
@@ -85,6 +90,7 @@ export function createConversationWarmAdmission(
           recheckOwner: proof.recheckOwner,
         };
       } catch (error) {
+        if (superseded()) return select(id, signal);
         if (hasOwner()) update(id, { modelSelectionFailed: true });
         throw error;
       }

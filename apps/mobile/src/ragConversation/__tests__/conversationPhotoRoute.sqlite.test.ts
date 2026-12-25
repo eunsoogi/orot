@@ -122,7 +122,11 @@ test.each([
       const current = () => !controller.signal.aborted;
       const setState = jest.fn();
       await performDirectPhotoSend({
-        action: { controller, owns: current },
+        action: {
+          controller,
+          owns: current,
+          withdraw: () => controller.abort(),
+        },
         sessionId,
         ports,
         store: f.store,

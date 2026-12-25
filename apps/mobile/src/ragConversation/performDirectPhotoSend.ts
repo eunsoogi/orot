@@ -22,7 +22,12 @@ export type DirectPhotoComposerState = {
 /** The settings/transport contract is unchanged. A positively admitted short
  * lease may own exactly one pending outgoing row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
-  action: { controller: AbortController; owns: () => boolean };
+  action: {
+    controller: AbortController;
+    owns: () => boolean;
+    /** Ends this Send for a change of its own authority; its message returns. */
+    withdraw: () => void;
+  };
   images: readonly string[];
   publish?: PublishDirectPhoto;
   sessionId: number;
@@ -33,7 +38,7 @@ export async function performDirectPhotoSend(input: {
   setState: (state: DirectPhotoComposerState) => void;
   retired: (controller: AbortController) => void;
 }) {
-  const { controller, owns } = input.action;
+  const { controller, owns, withdraw } = input.action;
   const { images, publish, sessionId, ports, store } = input;
   const { current, visible, setState, retired } = input;
   const submission = captureDirectPhotoPrompt(store, sessionId);
@@ -81,8 +86,7 @@ export async function performDirectPhotoSend(input: {
     if (!retain.current() || (!transfer && !ownsPrompt())) controller.abort();
   };
   const unsubscribeOwner = store.subscribe(stop);
-  const removePending = () => retain.cancel();
-  controller.signal.addEventListener('abort', removePending, { once: true });
+  controller.signal.addEventListener('abort', retain.cancel, { once: true });
   try {
     const authorization = await ports.authorization();
     if (!ownsPrompt()) return;
@@ -103,10 +107,8 @@ export async function performDirectPhotoSend(input: {
       controller.signal,
       images.length,
     );
-    if (!ownsPrompt() || !authorization.current() || !delivery.current()) {
-      controller.abort();
-      return;
-    }
+    if (!ownsPrompt() || !authorization.current() || !delivery.current())
+      return withdraw();
     if (!grant || !grant.current()) {
       setState({
         images,
@@ -114,11 +116,11 @@ export async function performDirectPhotoSend(input: {
       });
       return;
     }
-    const requestOwner = () =>
-      retain.current() &&
-      authorization.current() &&
-      grant.current() &&
-      delivery.current();
+    const authorized = () =>
+      authorization.current() && grant.current() && delivery.current();
+    const requestOwner = () => retain.current() && authorized();
+    // No notification has to come first: the reason is read where it ends.
+    const end = () => (authorized() ? controller.abort() : withdraw());
     const admitted = () =>
       requestOwner() &&
       (transfer
@@ -131,6 +133,7 @@ export async function performDirectPhotoSend(input: {
       images,
       prompt,
       controller,
+      withdraw,
       admitted,
       backgroundCurrent: () =>
         transfer?.current() === true && lease?.current() === true,
@@ -173,7 +176,7 @@ export async function performDirectPhotoSend(input: {
           AppState.currentState !== 'background' &&
           (!lease || (AppState.currentState === 'active' && lease.current()));
         if (!sessionCanStart() || !retain.hasPending()) {
-          controller.abort();
+          end();
           return false;
         }
         enteredNative = true;
@@ -185,16 +188,13 @@ export async function performDirectPhotoSend(input: {
           } else lease.close();
         }
         if (admitted() && retain.activate()) return admitted();
-        controller.abort();
+        end();
         return false;
       },
     });
-    if (!admitted()) {
-      controller.abort();
-      return;
-    }
+    if (!admitted()) return end();
     if (result.status === 'answer') {
-      if (transfer && !(await lease?.recheck())) return controller.abort();
+      if (transfer && !(await lease?.recheck())) return end();
       committed =
         !images.some(image => result.text.includes(image)) &&
         (await retain
@@ -206,7 +206,7 @@ export async function performDirectPhotoSend(input: {
             images.length,
           )
           .catch(() => false));
-      if (!admitted()) return controller.abort();
+      if (!admitted()) return end();
       unsubscribeOwner();
       if (committed) {
         presentation?.complete();
@@ -232,8 +232,8 @@ export async function performDirectPhotoSend(input: {
     if (owns()) setState({ images, message: unavailable });
   } finally {
     unsubscribeOwner();
-    controller.signal.removeEventListener('abort', removePending);
-    if (!committed) removePending();
+    controller.signal.removeEventListener('abort', retain.cancel);
+    if (!committed) retain.cancel();
     stopObservingUnleased?.();
     transfer?.close();
     lease?.close();
