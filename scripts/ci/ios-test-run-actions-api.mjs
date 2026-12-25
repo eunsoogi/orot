@@ -102,3 +102,22 @@ export function iosWorkflowExecutionResults(
     production_validation: resultForName('Build / Production'),
   };
 }
+
+/**
+ * After a rerun of single jobs, name the earlier attempt that holds the report of each job which was
+ * not repeated. A job that was repeated without a new report gets none, so its old one stays stale.
+ */
+export function carriedReportAttempts(reports, jobs, selectedCohorts, context) {
+  const results = iosWorkflowExecutionResults(jobs, selectedCohorts);
+  const passed = (cohort) =>
+    (cohort === 'authentication' ? results.authentication : results.cohorts[cohort])?.result ===
+    'success';
+  const carried = {};
+  for (const { report } of reports) {
+    const cohort = report?.cohort ?? 'authentication';
+    const attempt = Number(report?.attempt);
+    if (attempt > 0 && attempt <= Number(context.attempt) && passed(cohort))
+      carried[cohort] = String(Math.max(attempt, Number(carried[cohort] ?? 0)));
+  }
+  return carried;
+}

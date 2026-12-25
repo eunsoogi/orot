@@ -64,7 +64,10 @@ test('selected fixture groups use the same independent leaves instead of one agg
   const { jobs } = workflow('.github/workflows/ios-focused.yml');
   assert.equal(jobs.fixture_execution?.uses, './.github/workflows/ios-release-tests.yml');
   assert.equal(jobs.fixture_execution.with.cohorts, '${{ needs.products.outputs.cohorts }}');
-  assert.equal(jobs.fixture_execution.with.artifact_name, 'ios-focused-products');
+  assert.equal(
+    jobs.fixture_execution.with.artifact_name,
+    '${{ needs.products.outputs.artifact_name }}',
+  );
   assert.equal(jobs.execution.if, "${{ needs.products.outputs.cohorts == '[]' }}");
 });
 

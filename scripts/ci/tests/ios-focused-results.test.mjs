@@ -176,7 +176,7 @@ test('partitioned focus rejects a missing partition or an unexpected cohort arti
       else rmSync(join(reports, 'ios-cohort-report-navigation-routes-1234-1'), { recursive: true });
     });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /omit a selected partition|unexpected report/);
+    assert.match(result.stderr, /omit a selected cohort|unexpected report/);
   }
 });
 

@@ -133,6 +133,7 @@ jobs:
     if: ${{ needs.plan.outputs.oauth_required == 'true' }}
     uses: ./.github/workflows/ios-oauth-execution.yml
     with:
+      artifact_name: ${{ needs.oauth_products.outputs.artifact_name }}
       archive_digest: ${{ needs.oauth_products.outputs.archive_digest }}
       manifest_digest: ${{ needs.oauth_products.outputs.manifest_digest }}
   debug_products:
@@ -140,27 +141,20 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.has_debug == 'true' }}
     uses: ./.github/workflows/ios-test-products-build.yml
-    with:
-      name: Debug
-      profile: provider-data
-      artifact_name: ios-test-debug-products
-      timeout_minutes: 20
+    with: { name: Debug, profile: provider-data, artifact_name: ios-test-debug-products }
   release_products:
     name: Build
     needs: plan
     if: ${{ needs.plan.outputs.has_release == 'true' }}
     uses: ./.github/workflows/ios-test-products-build.yml
-    with:
-      name: Release
-      profile: core
-      artifact_name: ios-test-release-products
-      timeout_minutes: 20
+    with: { name: Release, profile: core, artifact_name: ios-test-release-products }
   debug_execution:
     name: Test
     needs: [plan, debug_products]
     if: ${{ needs.plan.outputs.has_debug == 'true' }}
     uses: ./.github/workflows/ios-debug-tests.yml
     with:
+      artifact_name: ${{ needs.debug_products.outputs.artifact_name }}
       archive_digest: ${{ needs.debug_products.outputs.archive_digest }}
       manifest_digest: ${{ needs.debug_products.outputs.manifest_digest }}
       cohorts: ${{ needs.plan.outputs.debug_cohorts }}
@@ -170,6 +164,7 @@ jobs:
     if: ${{ needs.plan.outputs.has_release == 'true' }}
     uses: ./.github/workflows/ios-release-tests.yml
     with:
+      artifact_name: ${{ needs.release_products.outputs.artifact_name }}
       archive_digest: ${{ needs.release_products.outputs.archive_digest }}
       manifest_digest: ${{ needs.release_products.outputs.manifest_digest }}
       cohorts: ${{ needs.plan.outputs.release_cohorts }}
@@ -218,7 +213,8 @@ jobs:
       source_attempt: ${{ inputs.source_attempt }}
   ios_simulator_build:
     name: Validate / Build
-    needs: [selection, plan, completeness, reuse_ready_evidence]
+    needs:
+      [selection, plan, production_validation, oauth_execution, completeness, reuse_ready_evidence]
     if: ${{ always() && needs.selection.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -234,6 +230,9 @@ jobs:
           metadata_only_edit: ${{ needs.selection.outputs.metadata_only_edit }}
           reuse_result: ${{ needs.reuse_ready_evidence.result }}
           oauth_required: ${{ needs.plan.outputs.oauth_required }}
+          production_artifact: ${{ needs.production_validation.outputs.receipt_artifact }}
+          oauth_artifact: ${{ needs.oauth_execution.outputs.receipt_artifact }}
+          oauth_product_artifact: ${{ needs.oauth_execution.outputs.products_artifact }}
   required_statuses:
     # Keep the scheduled Full run's validation name stable for release evidence.
     name: Validate

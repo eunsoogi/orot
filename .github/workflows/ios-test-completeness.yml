@@ -34,14 +34,15 @@ jobs:
         if: always()
         continue-on-error: true
         with:
-          pattern: ios-cohort-report-*-${{ github.run_id }}-${{ github.run_attempt }}
+          # Finished jobs of earlier attempts keep their reports; the verifier uses the newest of each.
+          pattern: ios-cohort-report-*-${{ github.run_id }}-*
           path: artifacts/ios-reports
-      - name: Download this attempt's Keychain authentication evidence
+      - name: Download this run's Keychain authentication evidence
         if: ${{ always() && (inputs.validation_tier == 'full' || inputs.validation_tier == 'candidate') }}
         continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: ./.github/actions/ios-run-artifact
         with:
-          name: ios-focused-execution-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ fromJSON(inputs.execution_results).authentication.outputs.evidence_artifact }}
           path: artifacts/ios-authentication
       - name: Publish the non-gating coverage and timing report
         if: always()
@@ -64,6 +65,7 @@ jobs:
           retention-days: 7
       - name: Verify every planned first attempt and authentic Speech and Keychain evidence
         env:
+          OROT_IOS_EXECUTION_RESULTS: ${{ inputs.execution_results }}
           OROT_IOS_TEST_COHORTS: ${{ inputs.selected_cohorts }}
           OROT_IOS_OAUTH_TESTS: ${{ inputs.oauth_required }}
           OROT_IOS_VALIDATION_TIER: ${{ inputs.validation_tier }}

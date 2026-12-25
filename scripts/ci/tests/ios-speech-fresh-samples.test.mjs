@@ -25,7 +25,7 @@ test('each full CI schedules every cohort once after verified products are avail
   const speech = cohorts.find(([, job]) => job.inputs.cohort === 'speech')[1];
   assert.deepEqual(speech.caller.needs, ['plan', 'release_products']);
   assert.equal(speech.leaf.if, "${{ contains(fromJSON(inputs.cohorts), 'speech') }}");
-  assert.equal(speech.inputs.artifact_name, 'ios-test-release-products');
+  assert.equal(speech.inputs.artifact_name, '${{ needs.release_products.outputs.artifact_name }}');
   assert.equal(
     speech.inputs.archive_digest,
     '${{ needs.release_products.outputs.archive_digest }}',
