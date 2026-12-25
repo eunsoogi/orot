@@ -61,6 +61,16 @@ test('two runs of a flow are equal, although the clock moved on', () => {
   );
 });
 
+test('two checkpoints can be saved in one millisecond or not', () => {
+  const later = changed(rows => {
+    rows.langgraph_checkpoints[1]!.checkpoint = hex({
+      id: checkpointId(2),
+      ts: '2026-12-26T01:02:03.005Z',
+    });
+  });
+  expect(comparableContent(later)).toBe(comparableContent(saved()));
+});
+
 test.each<[string, (rows: Saved) => void]>([
   ['a status', rows => (rows.conversation_requests[0]!.status = 'active')],
   ['a missing row', rows => rows.langgraph_checkpoints.pop()],

@@ -23,7 +23,9 @@ declare const process: { env: Record<string, string | undefined> };
  * Checkpoint IDs and times come from the clock, and a task ID is derived from
  * the checkpoint ID. The checks only ask which of them are equal and which is
  * the latest. So each value is replaced by its position among the values of its
- * kind, everywhere in the file, which keeps both answers. */
+ * kind, everywhere in the file, which keeps both answers. Only the times of the
+ * checkpoints get one name together: two of them can fall in one millisecond,
+ * nothing reads them, and the ID beside each time keeps the order. */
 const varying = {
   'checkpoint ID': [
     ['langgraph_checkpoints', 'checkpoint_id'],
@@ -77,7 +79,12 @@ export function comparableContent({
     );
     // The order of task IDs is random. Their rows are in the order of saving.
     if (kind !== 'task ID') distinct.sort();
-    distinct.forEach((value, index) => names.set(value, `${kind} ${index}`));
+    distinct.forEach((value, index) =>
+      names.set(
+        value,
+        kind === 'time of a checkpoint' ? kind : `${kind} ${index}`,
+      ),
+    );
   }
   const text = readable(rows).replace(
     varyingForm,
