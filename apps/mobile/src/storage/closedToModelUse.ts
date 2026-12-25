@@ -5,12 +5,19 @@ import {
 } from './savedReportDisplayAccess';
 import { usedPeriodRecordChanged } from './periodRecordMarks';
 import { reportSourceEdited } from './savedReportSourceEdits';
+import {
+  barredVoiceCall,
+  voiceCallLinks,
+  voiceCallPartSql,
+  voiceDeliveryNode,
+} from './voiceCallLineage';
 
 type SavedResultKind =
   'generated_conversation' | 'generated_summary' | 'generated_research';
 
-/** A result in the line below: an answer by its ID, and a saved summary or
- * research with its kind in front. */
+/** A result in the line below: an answer or a part of a voice call by its ID,
+ * a saved summary or research with its kind in front, and a result that a call
+ * received by the ID of its delivery. */
 const summaryNode = 'generated_summary:';
 const researchNode = 'generated_research:';
 const linked = `CASE e.record_kind WHEN 'generated_conversation' THEN e.record_id
@@ -47,6 +54,7 @@ const links = (research: boolean) => [
         },
       ]
     : []),
+  ...voiceCallLinks(linked, kinds),
 ];
 
 /** The marks of an answer itself: it was deleted or closed, or a source it
@@ -78,6 +86,19 @@ const removedResult = (kind: SavedResultKind, id: string) =>
             : ` AND NOT ${reportSourceEdited(kind, id)}`
         }`;
 
+/** What a voice call received names a summary or research that was closed after
+ * an edit. An answer gets a receipt of its own from that edit, a delivery has
+ * none, so the receipt of the cited result is read here. */
+const deliveredResultEdited = `EXISTS (SELECT 1 FROM conversation_voice_delivery_sources e
+        WHERE e.artifact_id = l.id AND (${(
+          ['generated_summary', 'generated_research'] as const
+        )
+          .map(
+            kind =>
+              `(e.record_kind = '${kind}' AND ${reportSourceEdited(kind, 'e.record_id', true)})`,
+          )
+          .join(' OR ')}))`;
+
 /** SQL condition: the result in the row `l` of the line is closed itself. */
 const markedClosed = (research: boolean) => `CASE
       WHEN l.id GLOB '${summaryNode}*' THEN r.id IS NULL
@@ -93,14 +114,17 @@ const markedClosed = (research: boolean) => `CASE
           FROM (SELECT 1) LEFT JOIN research_artifacts r ON r.id = ${researchKey})`
           : '1'
       }
+      WHEN l.id GLOB '${voiceDeliveryNode}*' THEN ${usedPeriodRecordChanged('voice_delivery', 'l.id')} OR ${deliveredResultEdited}
       ELSE ${answerMarkedClosed('l.id')} OR ${answerSourceGone('l.id')} END`;
 
-/** SQL condition: nothing may be built on this answer any more. It is missing
- * or deleted, or its conversation is hidden or removed. */
-const barredAnswer = `(NOT (l.id GLOB '${summaryNode}*' OR l.id GLOB '${researchNode}*')
-      AND (a.id IS NULL OR s.hidden <> 0
+/** SQL condition: nothing may be built on this answer or call any more. It is
+ * missing or deleted, or its conversation is hidden or removed. */
+const barredAnswer = `CASE
+      WHEN l.id GLOB '${summaryNode}*' OR l.id GLOB '${researchNode}*' OR l.id GLOB '${voiceDeliveryNode}*' THEN 0
+      WHEN ${voiceCallPartSql('l.id')} THEN ${barredVoiceCall('l.id')}
+      ELSE a.id IS NULL OR s.hidden <> 0
         OR EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id = s.id)
-        OR ${removedResult('generated_conversation', 'l.id')}))`;
+        OR ${removedResult('generated_conversation', 'l.id')} END`;
 
 const list = (value: unknown) => JSON.parse(String(value)) as string[];
 
@@ -110,7 +134,8 @@ const list = (value: unknown) => JSON.parse(String(value)) as string[];
  * closed, or an answer it was built on is in a hidden or removed conversation.
  * The line of what it was built on also runs through saved summaries and
  * research. A health period counts as edited when a record that was used in it
- * is edited to another value or deleted (see setupPeriodRecordMarks).
+ * is edited to another value or deleted (see setupPeriodRecordMarks). An answer
+ * built on a voice call follows what the call had received up to that part.
  * Display asks less (see suppressExplicitlyRemovedHistory), so an answer can
  * stay on the screen and still be closed here.
  *

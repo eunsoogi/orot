@@ -160,6 +160,7 @@ export function createConversationTaskState(input: {
                     ? {
                         observedVoiceCaptions: voice.observedVoiceCaptions,
                         captionWriteCurrent: voice.captionWriteCurrent,
+                        voiceDeliveries: voice.voiceDeliveries,
                       }
                     : {}),
                 },

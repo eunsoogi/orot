@@ -32,6 +32,13 @@ test('opening a database from the earlier build keeps its captions and accepts a
     );
     const row = [early.session.id, `voice-end:${id}`, JSON.stringify(saved)];
     await database.execute(`INSERT INTO ${table} VALUES (?, ?, ?)`, row);
+    for (const added of [
+      'call_origins',
+      'deliveries',
+      'delivery_sources',
+      'delivery_periods',
+    ])
+      await database.execute(`DROP TABLE conversation_voice_${added}`);
     early.fixture.close();
 
     const reopened = createHealthEvidenceTestDatabase(path);
@@ -46,10 +53,9 @@ test('opening a database from the earlier build keeps its captions and accepts a
           0,
           signal,
         ))!;
-      expect(spoken(await read())).toEqual([
-        ['user', '예전에 저장한 자막'],
-        ['assistant', '그대로'],
-      ]);
+      // The earlier build did not save what the assistant's words came from,
+      // so a model reads only the person's own words. The row stays whole.
+      expect(spoken(await read())).toEqual([['user', '예전에 저장한 자막']]);
       expect(
         (await reopened.database.execute(`SELECT * FROM ${table}`)).rows,
       ).toEqual([
