@@ -68,7 +68,6 @@ export const reviewedScreenObservers = {
   'src/recording/useRecordingTitleEligibility.ts': 'lock phase',
   'src/routes/overview/OverviewOwnedAnalysisRoute.tsx': 'phase',
   'src/routes/overview/useOverviewProtectedParentActivity.ts': 'execution phase',
-  'src/routes/overview/useOverviewWorkoutPeriodHeartRate.ts': 'execution',
   'src/routes/useOverviewPreparationData.ts': 'pending',
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
@@ -107,7 +106,6 @@ export const reviewedScreenObservers = {
   'src/calendar/useCalendarAccessRecord.ts': 'phase',
   // Reconcile external OS authorization or retry the initial capability check, not saved values.
   'src/dailyReminders/useDailyReminderSettings.ts': 'phase',
-  'src/routes/SettingsHealthConnectionSection.tsx': 'pending',
   'src/routes/SettingsReplyNotificationSection.tsx': 'phase',
   // Pause a running menu analysis and resume it on return. Cancel only a pending consent tap.
   'src/diet/useDietMenuAnalysisAccess.ts': 'lock phase',

@@ -14,14 +14,10 @@ import {
 } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import App from '../App';
-import { importLocalBloodPressure } from '../src/healthkit/bloodPressure/importLocal';
 import { mapBloodPressureCorrelation } from '../src/healthkit/bloodPressure/mapper';
 import { correlationAt } from '../src/healthkit/bloodPressure/testSupport';
 import { createAppointmentStore } from '../test-support/appointmentStore';
 
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-}));
 jest.mock('../src/healthkit/healthObservationLibrary', () => ({
   listLocalHealthObservations: jest.fn(async () => []),
 }));
@@ -76,7 +72,6 @@ test('opens the chart-first health library without a manual blood-pressure impor
       .accessibilityLabel,
   ).toContain('80 mmHg');
   expect(loadHealthObservations).toHaveBeenCalledTimes(1);
-  expect(importLocalBloodPressure).not.toHaveBeenCalled();
 
   await fireEvent.press(
     screen.getByTestId('health-record-open-detail-blood_pressure'),
@@ -121,5 +116,4 @@ test('keeps the health library in its own scroller beside shared navigation', as
   expect(screen.queryByTestId('navigation-back')).toBeNull();
   expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('navigation-home')).toBeNull();
-  expect(screen.queryByTestId('blood-pressure-import')).toBeNull();
 });
