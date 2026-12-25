@@ -60,9 +60,17 @@ export function createVoiceSession(
     const identity = controller.getState().identity;
     if (identity) controller.dispatch({ type: 'stop', identity });
   };
+  /** The call ends, but not because the person muted or ended it. */
+  const fail = () => {
+    continuous = false;
+    generation++;
+    const identity = controller.getState().identity;
+    if (identity)
+      controller.dispatch({ type: 'failure', identity, error: 'capture' });
+  };
   const unsubscribe = dependencies.native.onInterrupted(turnId => {
     const identity = controller.getState().identity;
-    if (identity?.turnId === turnId) stop();
+    if (identity?.turnId === turnId) fail();
   });
   const untrack = trackLocalActivity('voice', () => {
     const { phase, error } = controller.getState();
@@ -98,6 +106,7 @@ export function createVoiceSession(
         dependencies.native.finishCapture(state.identity.turnId);
     },
     stop,
+    fail,
     /** Call on visibility, session, selection, consent or photo changes, not only at send time. */
     revalidate() {
       const identity = controller.getState().identity;
@@ -106,7 +115,7 @@ export function createVoiceSession(
         (!dependencies.isCurrent(identity) ||
           dependencies.photoPending(identity.sessionId))
       )
-        stop();
+        fail();
     },
     dismissError() {
       const state = controller.getState();

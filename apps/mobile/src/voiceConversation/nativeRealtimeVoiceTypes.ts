@@ -54,6 +54,8 @@ export interface RealtimeVoiceSessionInput {
     preferences?: Preferences;
   }>;
   isCurrent: () => boolean;
+  /** Why `isCurrent` is false: the consent itself is missing or was withdrawn. */
+  consentMissing?: () => boolean;
   changed: (state: VoiceState, paused?: boolean) => void;
   transcript: (event: RealtimeTranscript) => void;
 }

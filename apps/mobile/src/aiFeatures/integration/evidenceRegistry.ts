@@ -37,7 +37,7 @@ type ReferenceValidator = (
   signal: AbortSignal,
   context: EvidenceValidationContext,
 ) => Promise<boolean>;
-type SourceReader = (
+export type SourceReader = (
   signal: AbortSignal,
   mode?: 'saved-source',
 ) => Promise<EvidenceSourceReadResult>;

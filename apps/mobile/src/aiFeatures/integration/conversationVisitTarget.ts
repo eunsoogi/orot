@@ -4,6 +4,7 @@ import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEviden
 import { localEvidenceFingerprint } from '../../agent/visitQuestions/evidence';
 import { isEligibleNextVisit } from '../../routes/nextAppointment';
 import type { AiFeatureLocalData } from './localData';
+import { openAnswerRecords } from './openAnswerSource';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { fingerprint } from './evidenceUtils';
 import { addReadableMaterial } from './materialValues';
@@ -142,6 +143,12 @@ export async function prepareConversationVisitTarget(input: {
     validate: async readSignal =>
       (await readCurrent(readSignal)).status === 'available',
     readSource: readCurrent,
+    ...(confirmsSelection && {
+      openSaved: openAnswerRecords(data)([
+        { kind: 'appointment', record: appointment },
+        ...dependencies,
+      ]),
+    }),
   });
 }
 

@@ -1,10 +1,7 @@
 import { storedRows } from './savedFileConversationFixture';
 import type { FileTurnModel } from './selectedFileTurnModels';
-import {
-  viewAnswer,
-  viewConversation,
-  type ChangePoint,
-} from './viewAnswerFixture';
+import { viewConversation, type ChangePoint } from './viewAnswerFixture';
+import { viewAnswer } from './viewAnswerReplies';
 import { overviewViews } from './viewAnswerRecords';
 
 const changed = '기록이 변경되어 답변을 확인하지 못했어요. 다시 시도해 주세요.';
