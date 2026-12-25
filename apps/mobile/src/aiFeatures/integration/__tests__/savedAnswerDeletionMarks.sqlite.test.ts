@@ -11,6 +11,7 @@ import {
   newestTurn,
   reopenedConversation,
 } from '../testSupport/reopenedConversation';
+import { saveQuestionOnAnswer } from '../testSupport/savedQuestionOnAnswer';
 import type { FileTurnModel } from '../testSupport/selectedFileTurnModels';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
 import {
@@ -195,6 +196,37 @@ test.each(
         expect(await after).toBe('missing');
       // The answer built on a removed result is out of view itself.
       else await expect(after).rejects.toThrow('The link did not open.');
+      answers.close();
+    } finally {
+      await conversation.close();
+    }
+  },
+);
+
+test.each(kinds)(
+  'an earlier AI result that a saved visit question uses still opens before and after a restart once only its source was edited: %s',
+  async kind => {
+    const view = 'prepared_visit_questions';
+    const conversation = await viewConversation(kind, { earlierResults: true });
+    const { database, records } = conversation;
+    try {
+      const answers = await savedAnswers(conversation, [
+        { tool: earlierResultViews[view].tool, view },
+      ]);
+      const [{ cited }] = answers.saved as [(typeof answers.saved)[number]];
+      const { evidenceId } = answers.first.registry.resolve(cited)!;
+      await saveQuestionOnAnswer(records, evidenceId);
+      const opened = await answers.pressAll();
+      expect(opened[0]!.before).toContain('"sourceKind":"generated_artifact"');
+      await conversation.changeView(view, 'edit');
+      // The edit stops the memory of the answer. Nothing was deleted.
+      const { rows } = await database.execute(
+        `SELECT (SELECT count(*) FROM agent_memory_removed_sources WHERE source_id = ?1) AS memory,
+           (SELECT count(*) FROM source_deletion_tombstones WHERE source_id = ?1) AS deleted`,
+        ['generated-artifact:generated_conversation:' + evidenceId],
+      );
+      expect(rows).toEqual([{ memory: 1, deleted: 0 }]);
+      expect(await answers.pressAll()).toEqual(opened);
       answers.close();
     } finally {
       await conversation.close();

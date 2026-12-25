@@ -48,7 +48,7 @@ export async function readSelectedHealthRecords(
          FROM ${STORAGE_TABLES[kind].table} r
          WHERE r.id IN (${ids.map(() => '?').join(', ')})
            AND ${currentEvidenceCondition(kind)}
-           AND NOT ${recordMarkedDeleted('r.id', `'${kind}'`)}`,
+           AND NOT (${recordMarkedDeleted('r.id', `'${kind}'`)})`,
         ids,
       );
       for (const row of rows) {

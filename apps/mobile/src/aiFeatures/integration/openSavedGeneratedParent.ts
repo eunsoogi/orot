@@ -61,7 +61,8 @@ export async function openSavedConversationParent(
         (await savedReportAccessWithdrawn(tx, id)) ||
         (
           await tx.execute(
-            `SELECT 1 WHERE ${removedResult('generated_conversation', '?1')}`,
+            // An edited source also stops the memory of the answer, not its text.
+            `SELECT 1 WHERE ${removedResult('generated_conversation', '?1', true)}`,
             [id],
           )
         ).rows.length > 0,

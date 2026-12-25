@@ -62,7 +62,7 @@ export async function queryHealthEvidenceRows<K extends RecordKind>(
   const condition = filterCondition(kind, filter);
   const { table } = STORAGE_TABLES[kind];
   const unmarked = unmarkedOnly
-    ? ` AND NOT ${recordMarkedDeleted(`${table}.id`, `'${kind}'`)}`
+    ? ` AND NOT (${recordMarkedDeleted(`${table}.id`, `'${kind}'`)})`
     : '';
   const sql = `SELECT id,
       payload_json,
