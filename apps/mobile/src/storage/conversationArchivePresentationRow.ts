@@ -149,10 +149,8 @@ export function decodeOwnedArchiveRow(
         question: row.checkpoint_question,
         ...(reviewed
           ? { status: 'opening' as const, initialResponse: reviewed }
-          : {
-              status: 'interrupted' as const,
-              ...(interruptionReason ? { interruptionReason } : {}),
-            }),
+          : { status: 'interrupted' as const }),
+        ...(interruptionReason ? { interruptionReason } : {}),
       },
     };
   }

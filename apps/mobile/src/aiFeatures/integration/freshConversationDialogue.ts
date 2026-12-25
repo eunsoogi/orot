@@ -156,7 +156,7 @@ function withinTranscriptBudget(
 
 /** Project only committed verbatim turns. Keep source identities local. */
 export function projectPromptTurns(
-  input: Input,
+  input: Pick<Input, 'registry'>,
   turns: readonly (HistoricalDialogueParent & {
     question: string;
     answer: string;
