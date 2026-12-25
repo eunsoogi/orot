@@ -62,11 +62,15 @@ export async function endDuringPause(
   const look = async () => {
     if (deleted && ended) left.push(...(await tablesWithText(database)));
   };
-  const remove = async () => {
-    await withdraw(database, state);
-    deleted = (await deleteMemory(database)) === true;
-    await look();
-  };
+  // The answer does not wait for every check that it starts, so the deletion can
+  // still run when the answer has ended.
+  let removal: Promise<void> | undefined;
+  const remove = () =>
+    (removal ??= (async () => {
+      await withdraw(database, state);
+      deleted = (await deleteMemory(database)) === true;
+      await look();
+    })());
   const stop = async () => {
     controller.abort();
     const [status, reason] = ends[end];
@@ -119,7 +123,7 @@ export async function endDuringPause(
     snapshot,
     signal: controller.signal,
   })(watched, () => {});
-  if (deleteAt && !deleted) await remove();
+  if (deleteAt) await remove();
   await look();
   return { outcome, holding, saving, left, raced: deleted && ended };
 }

@@ -7,8 +7,8 @@ import {
 } from './retiredMemoryRecovery';
 
 /** Memory keys that the app derives from a record ID. They hold no words of the
- * memory, and `enqueueExistingHistoryMemories` and the visit-question cleanup
- * trigger look rows up by them. Any other key can be written by a model. */
+ * memory, and `enqueueExistingHistoryMemories` and the save of reviewed visit
+ * questions look rows up by them. Any other key can be written by a model. */
 const recordKeys = [
   'manual-history-memory:',
   'conversation-statement:',
