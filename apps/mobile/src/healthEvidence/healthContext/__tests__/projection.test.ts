@@ -126,8 +126,8 @@ test('keeps metric identity and counts, factors comparison dates and discloses o
   const compact = compactReportToolFacts('measurements', projected);
   expect(compact).toMatchObject({
     comparisonDates: {
-      previousDates: projected.quantities[0]!.comparison.previousDates,
-      recentDates: projected.quantities[0]!.comparison.recentDates,
+      previousPeriod: '2026-10-01~2026-10-07',
+      recentPeriod: '2026-10-08~2026-10-14',
     },
     quantities: [
       { sensorSeries: 2, sampleCount: 102, comparison: { difference: 40 } },
@@ -136,7 +136,7 @@ test('keeps metric identity and counts, factors comparison dates and discloses o
     ],
     omittedSensorSeriesByConcept: [{ concept: 'heart_rate', count: 1 }],
   });
-  expect(JSON.stringify(compact).match(/"previousDates"/g)).toHaveLength(1);
+  expect(JSON.stringify(compact).match(/"previousPeriod"/g)).toHaveLength(1);
   expect(JSON.stringify(compact).length).toBeLessThan(
     JSON.stringify(projected.quantities).length,
   );

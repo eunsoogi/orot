@@ -6,6 +6,8 @@ const periodKeys: ReadonlySet<string> = new Set([
   'calendarDays',
   'partialDates',
   'missingCalendarDays',
+  'recordCoverage',
+  'meanCovers',
   'comparison',
   'comparisonDates',
   'limitations',
