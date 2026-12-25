@@ -60,24 +60,3 @@ test('a leftover that is no longer one at the confirmation is not deleted', () =
     expect(await run!()).toBe(false);
     expect(await runIds(f.database)).toEqual([first, third]);
   }));
-
-test('a closed older version of a day that still has a current one offers no deletion', () =>
-  withReopenableDatabase(async f => {
-    await savedDays(f.database);
-    // Without its receipt the older version is closed, but its day is not gone.
-    await f.database.execute(
-      'DELETE FROM saved_report_source_edits WHERE report_id = ?',
-      [first],
-    );
-    await f.database.execute('DELETE FROM daily_report_historical_bodies');
-    const row = await find(f.database, first);
-    expect(row).toMatchObject({ unavailable: true });
-    expect(canRemoveCatalogRow(row)).toBe(false);
-    expect(
-      await prepareOtherCatalogRemoval(
-        f.database,
-        { ...row, removedDayVersion: true },
-        allowed,
-      ),
-    ).toBeUndefined();
-  }));

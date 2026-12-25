@@ -143,6 +143,7 @@ export function liveCommonConversationStartup() {
  * session is about to open; late credentials can never revive a stopped call. */
 export function bindLiveCommonConversationStartup(input: {
   readonly confirm?: typeof import('../ragConversation/confirmHistorySave').confirmHistorySave;
+  readonly reportUnsaved?: () => void;
   readonly injected?: LiveCommonConversationPort;
   readonly conversation?: import('./liveGeneratedTargets').LiveConversation;
   readonly readState: () => VoiceState | undefined;
@@ -173,9 +174,10 @@ export function bindLiveCommonConversationStartup(input: {
     },
     input.confirm,
     input.conversation,
+    input.reportUnsaved,
   );
   return {
-    cancelCurrent: run.cancelCurrent,
+    mute: run.mute,
     registration: startup.registration,
     observeTranscript: startup.observeTranscript,
     async credentials(id: string) {

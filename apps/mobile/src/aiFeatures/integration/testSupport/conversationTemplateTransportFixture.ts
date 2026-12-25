@@ -2,6 +2,7 @@ import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import {
   createChatGPTPlanProvider,
+  type ChatGPTPlanNativeBridge,
   type ChatGPTPlanNativeEvent,
   type ChatGPTPlanRequest,
 } from '@orot/provider-openai';
@@ -53,30 +54,34 @@ export function syntheticTemplateTransport(
     );
     const review = jest.fn();
     const cancel = jest.fn();
-    const provider = new AppleFoundationModelsProvider(
-      {
-        getAvailability: async () => ({ status: 'available' }),
-        generate,
-        async *stream(request) {
-          if (!prepared || request.tools?.length)
-            throw new Error('Unexpected routed review.');
-          review(request);
-          await prepared.beforeVerdict?.();
-          yield {
-            type: 'completed',
-            response: {
-              text: prepared.review,
-              finishReason: 'complete',
-              toolCalls: [],
-            },
-          };
-        },
-        cancel,
+    const bridge: ConstructorParameters<
+      typeof AppleFoundationModelsProvider
+    >[0] = {
+      getAvailability: async () => ({ status: 'available' }),
+      generate,
+      async *stream(request) {
+        if (!prepared || request.tools?.length)
+          throw new Error('Unexpected routed review.');
+        review(request);
+        await prepared.beforeVerdict?.();
+        yield {
+          type: 'completed',
+          response: {
+            text: prepared.review,
+            finishReason: 'complete',
+            toolCalls: [],
+          },
+        };
       },
+      cancel,
+    };
+    const provider = new AppleFoundationModelsProvider(
+      bridge,
       route === 'pcc' ? 'private-cloud-compute' : 'on-device',
     );
     return {
       provider,
+      bridge,
       calls: () => generate.mock.calls.length - finalCalls,
       reviews: () => review.mock.calls.length,
       assertRequest(question: string, expectedGuidance?: string, index = 0) {
@@ -146,21 +151,23 @@ export function syntheticTemplateTransport(
       after();
     },
   );
+  const bridge: ChatGPTPlanNativeBridge = {
+    listModels: async () => [],
+    subscribe(callback) {
+      receive = callback;
+      return () => {};
+    },
+    startResponse: start,
+    cancelResponse: jest.fn(),
+  };
   const provider = createChatGPTPlanProvider({
     issuedClientID: 'synthetic',
     model: { slug: 'selected-model', displayName: 'Selected Model' },
-    bridge: {
-      listModels: async () => [],
-      subscribe(callback) {
-        receive = callback;
-        return () => {};
-      },
-      startResponse: start,
-      cancelResponse: jest.fn(),
-    },
+    bridge,
   });
   return {
     provider,
+    bridge,
     calls: () =>
       start.mock.calls.filter(([, , request]) => Boolean(request.tools?.length))
         .length,

@@ -10,7 +10,7 @@ import {
   reportOpening,
   type OpeningDiagnosticAttribution,
 } from './openingObservation';
-import { evidenceConsentScope } from './evidenceConsentScope';
+import { conversationEntryScope } from './evidenceConsentScope';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateContextualInitialReply,
@@ -199,7 +199,6 @@ export function startRagConversationOpening(
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     !observer.expectedVoiceSelection &&
-    !observer.protectedLocalInput &&
     !isEvidenceCurrent
       ? {
           input: request,
@@ -224,11 +223,6 @@ export function startRagConversationOpening(
     allowA2UIPresentation,
     authoredContext,
     ...(reportOutput ? { reportOutput } : {}),
-    consentScope: evidenceConsentScope({
-      purpose: 'record_conversation',
-      generatedArtifacts: false,
-      external: false,
-      publicWeb: false,
-    }),
+    ...conversationEntryScope(),
   });
 }

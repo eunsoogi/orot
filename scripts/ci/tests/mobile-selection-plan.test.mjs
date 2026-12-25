@@ -13,6 +13,7 @@ import {
   inputsFixture,
   mapFixture,
   MERGE,
+  NAMES,
   pullRequest,
   sourcePath,
   testPath,
@@ -50,7 +51,7 @@ test('a mapped edit runs its tests in one job and reports a disposition for ever
   const result = plan([change(sourcePath('alpha')), change('docs/guide.md')]);
   assert.equal(result.mode, 'selected');
   assert.deepEqual(Object.keys(result.tests).sort(), TESTS);
-  assert.deepEqual(countDispositions(result), { run: 1, reuse: 0, skip: 9 });
+  assert.deepEqual(countDispositions(result), { run: 1, reuse: 0, skip: 19 });
   assert.equal(result.tests[ALPHA].action, 'run');
 });
 
@@ -142,8 +143,10 @@ test('a stale, mismatched or empty map and an oversized selection run the comple
     mapFixture({ tests: {} }),
   ])
     assert.equal(plan(edit, { map }).mode, 'full');
-  const wide = ['alpha', 'beta', 'gamma', 'delta'].map((name) => change(sourcePath(name)));
-  assert.equal(plan(wide).reason, 'selection-exceeds-one-job');
+  // One of five shards runs four of these twenty tests, so a fifth test needs the complete suite.
+  const edits = (count) => NAMES.slice(0, count).map((name) => change(sourcePath(name)));
+  assert.equal(plan(edits(4)).mode, 'selected');
+  assert.equal(plan(edits(5)).reason, 'selection-exceeds-one-job');
   assert.equal(plan([change('docs/guide.md')]).reason, 'no-selected-tests');
 });
 

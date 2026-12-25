@@ -110,6 +110,13 @@ public extension HealthKitModule {
                 reject(scope.anchorRejectionCode(feature: request.feature), "Health record cursor is invalid.", nil)
                 return
             }
+            if scope.isEmpty {
+                // The skipped query cannot advance, even during a frozen recovery.
+                resolve(HealthKitBoundary.sampleChangesResult(
+                    availability: "available", addedSamples: [], cursor: request.cursor,
+                ))
+                return
+            }
             let query = HKAnchoredObjectQuery(
                 type: sampleType,
                 predicate: scope.predicate,

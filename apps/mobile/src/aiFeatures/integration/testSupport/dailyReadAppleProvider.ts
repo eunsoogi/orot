@@ -148,10 +148,11 @@ export function dailyReadAppleProvider(
   };
 }
 
+/** Without a size this is a small reported window without native admission. */
 export function selectDailyAppleProvider(nativeContextWindow?: number) {
   const option = createAppleSelectionOption(
     'available',
-    nativeContextWindow,
+    nativeContextWindow ?? 4096,
     nativeContextWindow !== undefined,
   );
   const { provider, modelId } = option;

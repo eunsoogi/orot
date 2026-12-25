@@ -11,6 +11,7 @@ import { conversationToolIds as ids } from '../conversationTools/conversationToo
 import type { confirmHistorySave } from '../ragConversation/confirmHistorySave';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
 import type { GroundedRagAnswer } from '../ragConversation/task';
+import { UnwrittenSaveError } from '../storage/unwrittenSave';
 import {
   liveGeneratedTargets,
   type LiveConversation,
@@ -102,6 +103,7 @@ export async function runLiveStoredSave(input: {
   let prepared:
     Awaited<ReturnType<typeof prepareConversationMutation>> | undefined;
   let dispatched = false;
+  let committed = false;
   let original: string | undefined;
   try {
     if (!(await approval.reprove())) return settled('not_saved');
@@ -118,8 +120,9 @@ export async function runLiveStoredSave(input: {
           current: approval.current,
           recheck: async check => !check.aborted && (await approval.reprove()),
           watch(retire) {
-            signal.addEventListener('abort', retire, { once: true });
-            return () => signal.removeEventListener('abort', retire);
+            const aborted = () => retire();
+            signal.addEventListener('abort', aborted, { once: true });
+            return () => signal.removeEventListener('abort', aborted);
           },
         },
       },
@@ -189,9 +192,16 @@ export async function runLiveStoredSave(input: {
         actions: [
           {
             ...action,
-            execute(operation) {
+            async execute(operation) {
               dispatched = true;
-              return action.execute(operation);
+              try {
+                const batch = await action.execute(operation);
+                committed = true;
+                return batch;
+              } catch (error) {
+                if (error instanceof UnwrittenSaveError) dispatched = false;
+                throw error;
+              }
             },
           },
         ],
@@ -206,6 +216,9 @@ export async function runLiveStoredSave(input: {
     approval.dispose();
   }
   if (prepared && receipts.has(prepared.memorySaved())) return settled('saved');
+  // An interruption skips the final readback, but the writer returned only
+  // after its commit, so the original is stored.
+  if (committed && signal.aborted) return settled('saved');
   if (!dispatched || !original) return settled('not_saved');
   uncertain.add(original);
   return settled('unknown');

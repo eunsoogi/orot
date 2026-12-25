@@ -10,6 +10,7 @@ import type {
 import type { GroundedRagAnswer } from '../../ragConversation/task';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
+import { UnwrittenSaveError } from '../../storage/unwrittenSave';
 import { t } from '../../i18n';
 import { reportBookmarkAvailable } from './conversationSaveAvailability';
 
@@ -146,10 +147,12 @@ export function conversationHealthSummaryBookmarkAction(
               grant.operation.operationRunId !== operationRunId ||
               grant.operation.operationKey !== operationKey))
         )
-          throw new Error('The original report has not been confirmed.');
+          throw new UnwrittenSaveError(
+            'The original report has not been confirmed.',
+          );
         const storage = await openSavedGeneratedReportReferences();
         if (!current(signal))
-          throw new Error('The original report is unavailable.');
+          throw new UnwrittenSaveError('The original report is unavailable.');
         const parameters = {
           artifactId: bookmark.artifactId,
           lease: bookmark.lease,
@@ -162,17 +165,11 @@ export function conversationHealthSummaryBookmarkAction(
               confirmProtected: possibility.confirmProtected,
             })
           : daily
-            ? await storage.bookmarkDailyReport({
-                ...parameters,
-                ...(ordinary?.confirmProtection && ordinary?.displayedReport
-                  ? {
-                      displayedReport: ordinary?.displayedReport,
-                      confirmArchivedProtection: ordinary?.confirmProtection,
-                    }
-                  : {}),
-              })
+            ? await storage.bookmarkDailyReport(parameters)
             : await storage.bookmarkHealthSummary(parameters);
-        if (!saved) throw new Error('The original report is unavailable.');
+        // Every bookmark writer reports false only for a refusal without a commit.
+        if (!saved)
+          throw new UnwrittenSaveError('The original report is unavailable.');
         if (grant.operation) {
           pending = {
             signal,
@@ -192,18 +189,9 @@ export function conversationHealthSummaryBookmarkAction(
                   bookmark.artifactId,
                   parameters.current,
                 );
-              const original = await storage.readSavedGeneratedReportReference(
+              return storage.readSavedGeneratedReportReference(
                 bookmark.artifactId,
                 parameters.current,
-              );
-              const displayed =
-                ordinary?.confirmProtection && ordinary?.displayedReport;
-              return (
-                original &&
-                (!displayed ||
-                  (original.runId === displayed.runId &&
-                    original.revision === displayed.revision &&
-                    original.context.identity.key === displayed.identityKey))
               );
             },
           };

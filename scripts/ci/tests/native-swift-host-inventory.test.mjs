@@ -126,6 +126,7 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
     ['NavigationActionToneHostRegression', 'navigation-action-tone'],
     ['NavigationPageIconShapeHostRegression', 'navigation-page-icon-shape'],
     ['NavigationDisabledActionHostRegression', 'navigation-disabled-action'],
+    ['NavigationBlockedLeaveHostRegression', 'navigation-blocked-leave'],
   ]) {
     assert.ok(actionHost.includes(`scripts/tests/${suite}.swift`), `Host must compile ${suite}`);
     assert.ok(actionHost.includes(`\n"$orot_test_root/${product}"\n`), `Host must run ${product}`);

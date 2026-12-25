@@ -11,7 +11,7 @@ import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localE
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import { readDailyReportPresentation } from '../dailyReportPresentation';
-import { prepareOwnedDailyBookmarkFixtureSession } from './dailyBookmarkDeviceSelectionFixture';
+import { prepareOwnedDailyBookmarkFixtureSession } from './dailyBookmarkSelectionFixture';
 import { visitQuestionCiting } from './savedCalendarCitations';
 import { withoutSavedReportChecks } from './withoutSavedReportChecks';
 
@@ -158,7 +158,7 @@ export async function seedCalendarDailyReport(
   });
   if (stored.status !== 'saved') throw new Error('Unsaved calendar fixture');
   const conversations = createConversationArtifactStorage(database);
-  await prepareOwnedDailyBookmarkFixtureSession(conversations, false);
+  await prepareOwnedDailyBookmarkFixtureSession(conversations);
   const turn = {
     id: 'calendar-turn',
     sessionId: 'follow-up-session',

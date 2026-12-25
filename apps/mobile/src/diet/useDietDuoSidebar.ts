@@ -53,9 +53,10 @@ export function useDietHomeSidebar({
   };
   const exports = homeExportActions(exportRail);
   const undo = dietUndoNavigationAction(onUndo);
-  // The shared dock shows a prefix and moves the rest to More. During selection
-  // a late undo joins the end without bottom-row priority, so it cannot move
-  // Close, Share or Delete; the undo bar in the page stays available for it.
+  // The shared dock keeps Close and Delete in place and moves the rest to More.
+  // During selection a late undo joins without bottom-row priority: after Delete
+  // on the rail, which starts with Close, and before it in a row, which ends with
+  // Delete. The undo bar in the page stays available for it.
   const lateUndo = { ...undo, navigationPriority: 'secondary' } as const;
   const actions = exportRail.selecting
     ? [...exports, ...(pendingUndo ? [lateUndo] : [])]
@@ -70,6 +71,9 @@ export function useDietHomeSidebar({
   const headerSelection = exportRail.selecting && !hasDock ? exports : [];
   return {
     hasDock,
+    // Without a dock, a published undo opens a strip above the page. During
+    // selection that would push Close, Share and Delete in the header down.
+    undoBarPublishes: !hasDock && !exportRail.selecting,
     showsHeaderAdd: !exportRail.selecting && !hasDock,
     showsHeaderExport: !exportRail.selecting && !hasDock,
     showsSelectionActions: headerSelection.length > 0,

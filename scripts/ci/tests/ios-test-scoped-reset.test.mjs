@@ -106,6 +106,7 @@ test('fresh creation, visit preparation, migration, document import, backup and 
     'OrotUITests/OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
     'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
     'OrotUITests/OverviewDuoUITests/testOverviewContentClearsBottomNavigation',
+    'OrotUITests/OverviewWidgetDragUITests/testThreeWidgetDragsKeepMiddleSlotEdgeScrollAndCancellation',
     'OrotUITests/WindowGeometryUITests/testIPhoneGeometryEventsMatchUIKitAndRetainQuestionDraftAcrossSourceNavigation',
     'OrotUITests/OrientationPresentationAnchorUITests/testLandscapeTransitionRetainsQuestionDraftAndSourceRoute',
     'OrotUITests/RecordingDeletionLatencyUITests/testSyntheticRecordingDeletionTimingDistribution',

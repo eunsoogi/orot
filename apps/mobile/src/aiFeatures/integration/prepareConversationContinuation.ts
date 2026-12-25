@@ -40,6 +40,7 @@ export async function prepareConversationContinuation(
         );
     },
     bindPause: observer.onWorkflowPauseController,
+    keepDecisionOpen: observer.onDecisionKeptOpen,
     waitForContinue: observer.onWorkflowPaused,
     persisted: lazyConversationContinuationStore(
       () =>

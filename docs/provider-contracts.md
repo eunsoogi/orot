@@ -71,10 +71,8 @@ unchanged:
 | Saving memory from a conversation, including the local note and archived answer memory | Apple on-device                                      |
 | Remote answer memory proven by the native plan owner                                   | ChatGPT plan                                         |
 | Bookmarking Visit Questions                                                            | Apple on-device                                      |
-| Remembering a Health Summary section and classifying that request                      | Apple on-device                                      |
 | Generating a recording title on the device                                             | Apple on-device                                      |
-| Local Daily document and its report bookmark                                           | Apple on-device, exact app instance for the document |
-| Protected local input when a conversation resolves its voice selection                 | Apple on-device                                      |
+| Local Daily document                                                                   | Apple on-device, exact app instance for the document |
 
 A test-only adapter that declares `processing: 'on-device'` and every text
 capability is refused on the on-device paths with no model dispatch, no
@@ -177,6 +175,19 @@ return reuses a settled answer once protection is confirmed. Losing an owner
 retires the answer immediately, including while a return check is pending.
 Acquisition failure and teardown release the listeners. The ownership tests
 also cover a replacement with the same public model ID.
+
+Every selectable model can propose a template and its opening in one request.
+`captureNativeConversationSelectionWitness` proves the saved choice, and an
+API-key model also needs the key that resolved it (`selectedApiKeyCurrent`).
+Replacing or removing that key ends the proof, so the turn shows no opening
+and the next send resolves a new one. The opening shows only after its review,
+and a review that takes longer than four seconds ends without it.
+`conversationEntryScope` is the scope that the template request, the opening and
+the review declare to the consent check. A saved permission names source kinds,
+so a request that names none is refused for every remote model.
+`ComposerOpeningAllProviders.test.tsx` and `ComposerOpeningKeyChange.test.tsx`
+cover each adapter through the app's own selection, session options and saved
+permission. `ComposerOpeningPermission.test.tsx` covers a missing permission.
 
 `providers/recording/nativeHandoffFence.ts` retains the native adapter class
 check for both Apple IDs. An independently constructed
@@ -344,12 +355,12 @@ Closed diagnostics keep `unsupported_capability`, `provider_unavailable` and
 `safety_refusal` separate. Cancellation and the context budget keep their own
 outcomes.
 
-| Feature entry                          | Adapter boundary                                                                                                                                                                                                                    | Controls retained by the feature                                                                                                                                       |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createDailyReportService`             | Selected text model through `invokeProductionRequest`, including a synthetic remote provider with no tools.                                                                                                                         | Snapshot, recipient, consent, deadline, output checks and atomic publication.                                                                                          |
-| Local Daily document                   | `providers/dailyDocumentHandoff.ts` binds the original on-device instance before observers wrap it. `providers/apple/dailyHandoff.ts` attaches the one-use run and protection proof to the exact LangChain wire after availability. | Existing allowlist, selected option, foreground and database ownership, source reproof and cancellation. An ID copy cannot open the native owner.                      |
-| `createRecapCompletion`                | `providers/transcriptRecap.ts` binds the selected adapter. The original local instance uses a request-scoped, text-only transformation with opaque references. Other models retain their own selected request and consent.          | The existing `extractTranscriptRecap` calls the LangChain bridge. Visit association, current transcript, chunk validation and the downstream save owner stay in place. |
-| `createConversationSummaryIntegration` | Health Record Summary creation was removed; saved summaries are read only. `rememberHealthSummarySection` sends its authorized tool request through `invokeProductionRequest`.                                                      | The section operation requires the existing on-device permission, current selection and source, one approved section and readback of the saved text.                   |
+| Feature entry                          | Adapter boundary                                                                                                                                                                                                                    | Controls retained by the feature                                                                                                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDailyReportService`             | Selected text model through `invokeProductionRequest`, including a synthetic remote provider with no tools.                                                                                                                         | Snapshot, recipient, consent, deadline, output checks and atomic publication.                                                                                                                   |
+| Local Daily document                   | `providers/dailyDocumentHandoff.ts` binds the original on-device instance before observers wrap it. `providers/apple/dailyHandoff.ts` attaches the one-use run and protection proof to the exact LangChain wire after availability. | Existing allowlist, selected option, foreground and database ownership, source reproof and cancellation. An ID copy cannot open the native owner.                                               |
+| `createRecapCompletion`                | `providers/transcriptRecap.ts` binds the selected adapter. The original local instance uses a request-scoped, text-only transformation with opaque references. Other models retain their own selected request and consent.          | The existing `extractTranscriptRecap` calls the LangChain bridge. Visit association, current transcript, chunk validation and the downstream save owner stay in place.                          |
+| `createConversationSummaryIntegration` | Health Record Summary creation was removed; saved summaries are read only. `rememberHealthSummarySection` sends its authorized tool request through `invokeProductionRequest`.                                                      | With every selected model, the section operation requires the Conversation consent for saved AI results, the current selection and source, one approved section and readback of the saved text. |
 
 ### Context and transport guidance
 

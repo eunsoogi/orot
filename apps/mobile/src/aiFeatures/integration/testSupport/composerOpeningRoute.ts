@@ -1,9 +1,15 @@
-import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
-import type { ProviderSelectionOption } from '../../../providers/selection/types';
+import type { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { PREPARED_REVIEW_GRACE_MS } from '../preparedOpeningConsent';
 import { combinedPreludeApiFixture } from './combinedPreludeApiFixture';
+import { composerResponsesTransport } from './composerOpeningResponses';
 import { syntheticTemplateTransport } from './conversationTemplateTransportFixture';
-import { apple } from './featureServiceFixtures';
+
+type SyntheticTransport = ReturnType<typeof syntheticTemplateTransport>;
+type AppleTransport = Extract<
+  SyntheticTransport,
+  { provider: AppleFoundationModelsProvider }
+>;
+type PlanTransport = Exclude<SyntheticTransport, AppleTransport>;
 
 export const composerOpeningRoutes = [
   'chatgpt',
@@ -13,7 +19,14 @@ export const composerOpeningRoutes = [
   'pcc',
 ] as const;
 
-export const composerOpeningCases = composerOpeningRoutes.flatMap(route =>
+/** Also the API-key OpenAI model, with its own adapter and key owner. */
+export type ComposerOpeningRoute =
+  (typeof composerOpeningRoutes)[number] | 'openai';
+
+export const composerOpeningCases = [
+  ...composerOpeningRoutes,
+  'openai' as const,
+].flatMap(route =>
   (['ALLOW', 'DENY', 'urgent', 'late'] as const).map(
     outcome => [route, outcome] as const,
   ),
@@ -37,50 +50,65 @@ export function holdReviewLimit() {
   };
 }
 
-/** One selectable model per shipping adapter, over a synthetic transport. */
+export type ComposerOpeningReply = Readonly<{
+  opening: string;
+  review: 'ALLOW' | 'DENY';
+  finalText: string;
+  urgency: 'urgent' | 'not-urgent';
+  beforeVerdict?: () => Promise<void>;
+  /** Runs while the combined request is in flight. */
+  duringChoice?: () => Promise<void>;
+}>;
+export type ComposerOpeningTurn = ReturnType<typeof composerOpeningRoute>;
+
+/** The synthetic endpoint of one turn for a model that a person can select. */
 export function composerOpeningRoute(
-  route: (typeof composerOpeningRoutes)[number],
-  reply: Readonly<{
-    opening: string;
-    review: 'ALLOW' | 'DENY';
-    finalText: string;
-    urgency: 'urgent' | 'not-urgent';
-    beforeVerdict?: () => Promise<void>;
-  }>,
+  route: ComposerOpeningRoute,
+  reply: ComposerOpeningReply,
 ) {
-  const native = route === 'apple' || route === 'pcc';
-  const transport =
-    native || route === 'chatgpt'
-      ? syntheticTemplateTransport(
-          route,
-          'ordinary',
-          () => {},
-          undefined,
-          reply,
-        )
-      : combinedPreludeApiFixture(
+  let choosing = true;
+  const beforeReply = async () => {
+    if (choosing) await reply.duringChoice?.();
+    choosing = false;
+  };
+  const synthetic = <T extends 'apple' | 'pcc' | 'chatgpt'>(adapter: T) =>
+    syntheticTemplateTransport(
+      adapter,
+      'ordinary',
+      () => {},
+      beforeReply,
+      reply,
+    );
+  switch (route) {
+    case 'apple':
+    case 'pcc':
+      return {
+        kind: 'apple' as const,
+        pcc: route === 'pcc',
+        transport: synthetic(route) as AppleTransport,
+      };
+    case 'chatgpt':
+      return {
+        kind: 'plan' as const,
+        transport: synthetic(route) as PlanTransport,
+      };
+    case 'openai':
+      return {
+        kind: 'responses' as const,
+        transport: composerResponsesTransport(reply, beforeReply),
+      };
+    default:
+      return {
+        kind: 'api-key' as const,
+        transport: combinedPreludeApiFixture(
           route,
           reply.opening,
           reply.review,
           reply.finalText,
           reply.urgency,
           reply.beforeVerdict,
-        );
-  const { provider } = transport;
-  const modelId =
-    route === 'apple'
-      ? apple.modelId
-      : route === 'pcc'
-        ? APPLE_PCC_MODEL_ID
-        : 'selected-model';
-  const option: ProviderSelectionOption = {
-    ...(native ? apple : {}),
-    provider,
-    modelId,
-    displayName: provider.displayName,
-    privacyBoundary:
-      route === 'apple' ? 'on-device' : 'selected-context-remote',
-    availability: { status: 'available' },
-  };
-  return { transport, option, modelId };
+          beforeReply,
+        ),
+      };
+  }
 }

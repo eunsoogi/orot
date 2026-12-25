@@ -1,3 +1,7 @@
+import type {
+  ApiHttpStreamTransport,
+  ApiHttpTransport,
+} from '../../../providers/apiKey/apiKeyProviderTypes';
 import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import {
@@ -16,6 +20,7 @@ export function combinedPreludeApiFixture(
   finalText?: string,
   urgency: 'urgent' | 'not-urgent' = 'not-urgent',
   beforeVerdict?: () => Promise<void>,
+  beforeReply?: () => Promise<void>,
 ) {
   const claude = route === 'claude';
   const descriptor = apiKeyProviderDescriptor(
@@ -72,50 +77,57 @@ export function combinedPreludeApiFixture(
     },
     ...final,
   );
+  const send: ApiHttpTransport = async request => {
+    await beforeReply?.();
+    return http.transport(request);
+  };
   const review = jest.fn();
+  const stream: ApiHttpStreamTransport = async function* (request) {
+    review(jsonBody(request));
+    yield { type: 'open' };
+    await beforeVerdict?.();
+    const frames = claude
+      ? [
+          { type: 'message_start', message: { type: 'message' } },
+          {
+            type: 'content_block_start',
+            index: 0,
+            content_block: { type: 'text', text: '' },
+          },
+          {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'text_delta', text: verdict },
+          },
+          { type: 'content_block_stop', index: 0 },
+          { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
+          { type: 'message_stop' },
+        ]
+      : [
+          {
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: { parts: [{ text: verdict }] },
+              },
+            ],
+          },
+        ];
+    for (const frame of frames) yield streamFrame(frame);
+    yield { type: 'end' };
+  };
   const provider = createApiKeyLanguageModelProvider({
     descriptor,
     modelId: 'selected-model',
     modelDisplayName: 'Synthetic selected model',
     requestKey: async () => streamKey,
-    transport: http.transport,
-    async *streamTransport(request) {
-      review(jsonBody(request));
-      yield { type: 'open' };
-      await beforeVerdict?.();
-      const frames = claude
-        ? [
-            { type: 'message_start', message: { type: 'message' } },
-            {
-              type: 'content_block_start',
-              index: 0,
-              content_block: { type: 'text', text: '' },
-            },
-            {
-              type: 'content_block_delta',
-              index: 0,
-              delta: { type: 'text_delta', text: verdict },
-            },
-            { type: 'content_block_stop', index: 0 },
-            { type: 'message_delta', delta: { stop_reason: 'end_turn' } },
-            { type: 'message_stop' },
-          ]
-        : [
-            {
-              candidates: [
-                {
-                  finishReason: 'STOP',
-                  content: { parts: [{ text: verdict }] },
-                },
-              ],
-            },
-          ];
-      for (const frame of frames) yield streamFrame(frame);
-      yield { type: 'end' };
-    },
+    transport: send,
+    streamTransport: stream,
   });
   return {
     provider,
+    http: send,
+    stream,
     calls: () => http.requests.length,
     reviews: () => review.mock.calls.length,
     assertRequest(question: string) {

@@ -10,7 +10,7 @@ import type { LocalHealthEvidenceInventory } from '../../../healthEvidence/local
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../localData';
 
-export const apple = createAppleSelectionOption('available');
+export const apple = createAppleSelectionOption('available', 4096);
 export const consent = {
   authorize: jest.fn(async () => 'authorized' as const),
 } as MultiAgentWorkflowOptions['consent'];

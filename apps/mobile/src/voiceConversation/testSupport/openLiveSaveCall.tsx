@@ -35,7 +35,11 @@ export interface LiveSaveCall {
   ask(tool: string, args: object, challenge: string): Promise<void>;
   replaceChallenge(challenge: string): void;
   results(): unknown[];
+  /** The challenge and status of each save the call could not settle. */
+  reports(): (readonly [challenge: string, status: string])[];
   transition: ReturnType<typeof mockOwnedToolVisibility>['transition'];
+  /** The device locks and its protected data closes. */
+  lock(): void;
 }
 
 /** Start a call on the shipping entry, port, native wrapper and on-screen
@@ -140,7 +144,15 @@ export async function openLiveSaveCall(
           native.settleLiveCommonConversationResult.mock.calls.map(
             ([, , bytes]) => JSON.parse(bytes),
           ),
+        reports: () =>
+          native.reportLiveCommonConversationSave.mock.calls.map(
+            ([id, challenge, status]) => {
+              expect(id).toBe(callId);
+              return [challenge, status] as const;
+            },
+          ),
         transition: visibility.transition,
+        lock: visibility.lock,
       });
       // A save on a call never becomes a typed request.
       expect(onSend).not.toHaveBeenCalled();

@@ -23,7 +23,7 @@ export function ragConversationFailure(
           ? 'provider_configuration'
           : error.status === 'apple-model-not-ready'
             ? 'apple_model_not_ready'
-            : (providerFailureKind(error.providerErrorCode, 'report') ??
+            : (providerFailureKind(error.providerErrorCode) ??
               'provider_unavailable'),
     };
   return {

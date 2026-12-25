@@ -62,6 +62,8 @@ export function conversationAnswerMemoryAdmission(
       (!provider || provider.isCurrent()) &&
       (!target ||
         Boolean(native && !native.signal.aborted && target.current())),
+    ask: (question: () => Promise<boolean>) =>
+      provider ? provider.ask(question) : question(),
     async recheck() {
       return (
         (!provider || (await provider.recheck())) &&

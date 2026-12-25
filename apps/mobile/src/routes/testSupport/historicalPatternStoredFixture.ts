@@ -72,3 +72,37 @@ export async function withCheckpointWriterHeld<T>(
     await writer;
   }
 }
+
+/** Hold a real exclusive SQLite lock only during a selected read. Observe
+ * the native failure even if an application verification catches it. */
+export async function withExclusiveReadLock<T>(
+  database: SqlDatabase,
+  peer: SqlDatabase,
+  read: () => Promise<T>,
+  failures: unknown[],
+) {
+  await peer.execute('BEGIN EXCLUSIVE');
+  const execute = database.execute.bind(database);
+  const transaction = database.transaction.bind(database);
+  const observe = async <R>(work: () => Promise<R>) => {
+    try {
+      return await work();
+    } catch (error) {
+      failures.push(error);
+      throw error;
+    }
+  };
+  const readSpy = jest
+    .spyOn(database, 'execute')
+    .mockImplementation((...args) => observe(() => execute(...args)));
+  const transactionSpy = jest
+    .spyOn(database, 'transaction')
+    .mockImplementation(operation => observe(() => transaction(operation)));
+  try {
+    return await read();
+  } finally {
+    readSpy.mockRestore();
+    transactionSpy.mockRestore();
+    await peer.execute('ROLLBACK');
+  }
+}
