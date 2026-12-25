@@ -87,7 +87,7 @@ test.each(cases)(
           const content = topicItem!.content;
           const topic = JSON.parse(content.slice('health_overview: '.length));
           expect(
-            topic.records.map((record: { text: string }) => record.text),
+            topic.records.map((record: { 원문: string }) => record.원문),
           ).toEqual(included);
           for (const label of excluded) expect(content).not.toContain(label);
           expect(content).not.toContain('transcript-a:r1');

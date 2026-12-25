@@ -53,7 +53,7 @@ test('every shorter form keeps the number and its meaning', async () => {
     // A form can escape the material once more.
     const sent = form.replaceAll('\\', '');
     expect([name, sent.includes(doseDaysMeaning)]).toEqual([name, true]);
-    expect([name, sent.includes('"daysWithDoseRecords":4')]).toEqual([
+    expect([name, sent.includes('"복용 기록이 있는 날":4')]).toEqual([
       name,
       true,
     ]);

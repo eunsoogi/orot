@@ -28,7 +28,7 @@ export const seedEarlyMorningWeight = (database: SqlDatabase) =>
 export function repeatedWeightTime(body: string) {
   const plain = body.replaceAll('\\', '');
   const found = new RegExp(
-    `:${earlyMorning.kilograms},"[^"]+":"([^"]+)"`,
+    `"(?:수치|amount)":${earlyMorning.kilograms},"[^"]+":"([^"]+)"`,
     'u',
   ).exec(plain);
   if (!found) throw new Error('The material has no time for the weight.');

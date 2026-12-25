@@ -1,3 +1,4 @@
+import { materialValues } from '../../../aiFeatures/integration/materialValues';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import {
   medicationDefinition,
@@ -61,7 +62,9 @@ test('delivers selected dose events, their times and amounts from SQLite to mode
       window,
     };
     const content = JSON.parse(
-      healthContextContent(scope, report).slice('health_context: '.length),
+      materialValues(healthContextContent(scope, report)).slice(
+        'health_context: '.length,
+      ),
     );
     expect(content.doseHistory).toMatchObject({
       records: [
@@ -105,7 +108,9 @@ test('delivers selected dose events, their times and amounts from SQLite to mode
       signal: new AbortController().signal,
     });
     if ('status' in result) throw new Error('Expected evidence batch.');
-    expect(result.items[0]?.content).toContain('2026-10-01T14:30:00Z');
+    expect(materialValues(result.items[0]!.content)).toContain(
+      '2026-10-01T14:30:00Z',
+    );
     expect(result.items[0]?.content).not.toContain('medication-1');
     expect(result.items[0]?.content).not.toContain('Example B');
     expect(

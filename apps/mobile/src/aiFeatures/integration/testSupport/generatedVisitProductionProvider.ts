@@ -187,7 +187,8 @@ export function expectChosenHealthRead(
 }
 
 export const generatedVisitModes = [
-  ['selected-context-remote', 4096, false, true, 'selected_health'],
+  // Room for one chosen period in its final request, and for nothing more.
+  ['selected-context-remote', 4352, false, true, 'selected_health'],
   ['on-device', undefined, false, true, undefined],
   ['selected-context-remote', undefined, false, true, undefined],
   ['selected-context-remote', 8192, false, true, undefined],

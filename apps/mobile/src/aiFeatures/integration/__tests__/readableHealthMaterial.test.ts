@@ -82,6 +82,7 @@ test('keeps the typed values of the item and reads material saved earlier', () =
     },
     content: stored,
     validate: async () => true,
+    readSource: async () => ({ status: 'unavailable' }),
   });
   expect(item.content).toContain('2026년 12월 22일 00:00');
   expect(item.content).toContain('회/분');

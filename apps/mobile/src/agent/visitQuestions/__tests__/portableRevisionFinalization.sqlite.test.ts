@@ -92,7 +92,8 @@ test.each([
                 mode === 'next-lookup'
                   ? 'second-period-' + 'r'.repeat(16_384)
                   : 'second-period',
-                'sleep',
+                // Two full periods no longer fit 8K by the shared estimate.
+                mode === 'next-lookup' ? 'sleep' : 'symptoms',
               );
             return complete({ decision: 'ready_to_finalize' });
           }

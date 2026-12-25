@@ -46,26 +46,30 @@ export async function validateColdObservationPolicy(
     if (signal.aborted) throw new Error('Cold sensor validation cancelled.');
     if (source.status !== 'available')
       throw new Error('Cold source is unavailable.');
+    const { document } = source;
     // A later read of this run would add a second form of the same material.
-    if (isEarlierMaterialForm(item.content))
+    // Sensor rows have their own exact comparison below.
+    if (
+      isEarlierMaterialForm(item.content) &&
+      !(
+        document.sourceKind === 'personal_record' &&
+        document.records.some(isBulkSensorObservation)
+      )
+    )
       throw new Error('The saved health material has an earlier form.');
-    if (source.document.sourceKind === 'health_context_period') {
-      recoveredPeriod?.(item, source.document);
-      recoverPeriodValues(item, source.document, registry);
+    if (document.sourceKind === 'health_context_period') {
+      recoveredPeriod?.(item, document);
+      recoverPeriodValues(item, document, registry);
     }
-    if (source.document.sourceKind !== 'personal_record') continue;
-    recoverRecordValues(item, source.document.records, registry);
-    registerCanonicalDocumentPromptEvidence(
-      registry,
-      item,
-      source.document.records,
-    );
-    for (const row of source.document.records)
+    if (document.sourceKind !== 'personal_record') continue;
+    recoverRecordValues(item, document.records, registry);
+    registerCanonicalDocumentPromptEvidence(registry, item, document.records);
+    for (const row of document.records)
       if (row.kind === 'medication_definition')
         registerCanonicalMedicationPromptEvidence(registry, item, row);
     // Original-source views can include linked sensor rows even when the chosen
     // primary record is narrative. Inspect the complete local document first.
-    if (!source.document.records.some(isBulkSensorObservation)) continue;
+    if (!document.records.some(isBulkSensorObservation)) continue;
     const original = registry.resolve(item);
     const locator = original?.locator as
       { references?: { evidenceId: string }[] } | undefined;
@@ -73,15 +77,13 @@ export async function validateColdObservationPolicy(
       locator?.references?.map(reference => reference.evidenceId) ??
         (original ? [original.evidenceId] : []),
     );
-    const selected = source.document.records.filter(record =>
+    const selected = document.records.filter(record =>
       memberIds.has(record.record.id),
     );
     // Source documents also contain local provenance dependencies. They are not
     // extra members of the provider-visible statistic.
     const records =
-      locator?.references && selected.length
-        ? selected
-        : source.document.records;
+      locator?.references && selected.length ? selected : document.records;
     const summaries = summarizeProviderObservations(records).map(
       group => group.content,
     );
@@ -155,7 +157,7 @@ export async function validateColdObservationPolicy(
     safe.add(
       providerJsonContent(registry, {
         source: presentEvidenceSource({
-          ...source.document,
+          ...document,
           records: records.filter(row => !isBulkSensorObservation(row)),
         }),
         sensorSummaries: summaries,

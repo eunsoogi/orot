@@ -1,3 +1,4 @@
+import { materialValues } from '../../aiFeatures/integration/materialValues';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import type { EvidenceChunk } from '@orot/rag';
 import { createRecordRepository } from '@orot/storage';
@@ -80,7 +81,9 @@ test.each([false, true])(
         expect(item('medications').content).toContain(
           '"useEvidence":"catalog_only"',
         );
-        expect(item('measurements').content).toContain('"latest":{"amount":72');
+        expect(item('measurements').content).toContain(
+          '"최근 측정":{"수치":72',
+        );
         const citations = [
           item('measurements'),
           item('symptoms'),
@@ -109,7 +112,7 @@ test.each([false, true])(
         ).toBeUndefined();
         const measured = item('measurements');
         const projection = JSON.parse(
-          measured.content.slice('health_context: '.length),
+          materialValues(measured.content).slice('health_context: '.length),
         );
         const mixed = (unit: string, occurredAt: string) => ({
           ...measured,

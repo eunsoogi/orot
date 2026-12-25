@@ -61,9 +61,9 @@ test('the Health Record Summary overview includes a recording transcript topic',
     selection: 'bounded_recent_samples_not_exhaustive',
     records: [
       expect.objectContaining({
-        kind: 'transcript_segment',
-        text: '예시 녹음 전사 문장',
-        audioRange: { startMs: 5_000, endMs: 12_000 },
+        종류: '녹음 전사',
+        원문: '예시 녹음 전사 문장',
+        '녹음 구간': '0:05–0:12',
       }),
     ],
     sensorSummaries: [],
@@ -78,7 +78,7 @@ test('the Conversation overview includes the same transcript topic', async () =>
   if ('status' in result) throw new Error('Expected local records');
   expect(result.items).toHaveLength(7);
   expect(transcriptTopic(result.items)?.records).toEqual([
-    expect.objectContaining({ text: '예시 녹음 전사 문장' }),
+    expect.objectContaining({ 원문: '예시 녹음 전사 문장' }),
   ]);
 });
 

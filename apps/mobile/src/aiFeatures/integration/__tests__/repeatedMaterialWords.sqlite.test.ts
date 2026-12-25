@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/memoryDatabase';
+import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import * as civilTime from '../../../i18n/civilTime';
@@ -13,7 +15,6 @@ import {
   runExternalPattern,
   seedPatternDays,
 } from '../testSupport/externalPatternRun';
-import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
 import {
   earlyMorning,
   expectAppWords,

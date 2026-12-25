@@ -1,3 +1,4 @@
+import { materialValues } from '../materialValues';
 import { healthContextContent } from '../healthContextEvidence';
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
 import type {
@@ -25,9 +26,11 @@ const report: HealthContextReport = {
 test('carries statistic identity and the limit of sleep aggregation in tool evidence', () => {
   const source = (topic: HealthContextTopic) =>
     JSON.parse(
-      healthContextContent(
-        { kind: 'health_context_period', version: 1, topic, window },
-        report,
+      materialValues(
+        healthContextContent(
+          { kind: 'health_context_period', version: 1, topic, window },
+          report,
+        ),
       ).slice('health_context: '.length),
     );
   expect(source('activity').statisticSemantics.sampleCount).toContain(

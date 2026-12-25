@@ -1,3 +1,4 @@
+import { materialValues } from '../materialValues';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import {
@@ -65,7 +66,7 @@ test('bulk projection binds every source while keeping sample arrays local and o
   const f = fixture();
   const items = providerObservationEvidence(f.items, f.rows, f.registry);
   expect(items).toHaveLength(1);
-  expect(items[0]!.content).toContain('"sampleCount":3');
+  expect(items[0]!.content).toContain('"측정 건수":3');
   expect(items[0]!.content).toContain('"mean":85');
   expect(items[0]!.content).not.toContain('raw sample');
   expect(items[0]!.content).not.toContain('11:00:00');
@@ -121,11 +122,13 @@ test('typed provider serialization preserves statistics equal to numeric local i
   const registry = new LocalEvidenceReferenceRegistry();
   registry.registerSensitiveIdentifier('85');
   const projected = JSON.parse(
-    providerJsonContent(registry, {
-      mean: 85,
-      sampleCount: 85,
-      description: 'identifier 85',
-    }),
+    materialValues(
+      providerJsonContent(registry, {
+        mean: 85,
+        sampleCount: 85,
+        description: 'identifier 85',
+      }),
+    ),
   );
   expect(projected.mean).toBe(85);
   expect(projected.sampleCount).toBe(85);

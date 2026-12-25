@@ -110,7 +110,7 @@ test.each(['registered', 'not-permitted'] as const)(
         ),
       ).toBe(true);
       expect(read?.items).toHaveLength(1);
-      expect(read?.items[0]?.content).toContain('"meanBpm":72');
+      expect(read?.items[0]?.content).toContain('"평균 심박수":72');
       // The model sees an alias; the registry keeps the health-context scope.
       expect(registry.resolve(read!.items[0]!)?.locator).toMatchObject({
         kind: 'health_context_period',
@@ -119,7 +119,7 @@ test.each(['registered', 'not-permitted'] as const)(
       // The canonical Live result carries the typed evidence content.
       const projected = canonicalLiveHealthPayload(read!);
       expect(projected?.serialized).toContain('typed_heart_rate');
-      expect(projected?.serialized).toContain('ordinary_average');
+      expect(projected?.serialized).toContain('평균 심박수');
       expect(chat.generate).not.toHaveBeenCalled();
     } finally {
       local.close();

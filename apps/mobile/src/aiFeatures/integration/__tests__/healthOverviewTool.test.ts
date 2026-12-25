@@ -29,10 +29,10 @@ test('one selected overview returns bounded diverse facts with exact, revalidate
   for (const expected of [
     '예시약0',
     '예시약3',
-    'blood pressure systolic',
-    'heart_rate',
-    'body_mass',
-    'step_count',
+    '수축기 혈압',
+    '심박수',
+    '체중',
+    '걸음 수',
     'asleepDeep',
     '기록된 예시 증상',
   ])
