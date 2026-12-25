@@ -117,6 +117,9 @@ const linksChanged = ['sourceIds', 'sourceReferences']
   )
   .join(' OR ');
 
+/** The last trigger below. It is there once an upgrade was completed. */
+export const savedMemoryLinksReady = 'saved_memory_links_saved';
+
 /** Keep the links of each memory with its row, in the same write. */
 export const savedMemoryLinkTriggers = [
   `CREATE TRIGGER saved_memory_links_replaced AFTER UPDATE OF record_json ON agent_memory_records
@@ -127,7 +130,7 @@ export const savedMemoryLinkTriggers = [
   `CREATE TRIGGER saved_memory_links_removed AFTER DELETE ON agent_memory_records BEGIN
     ${dropLinks('OLD.id')}
     DELETE FROM ${savedMemoryChanges} WHERE memory_id = OLD.id; END`,
-  `CREATE TRIGGER saved_memory_links_saved AFTER INSERT ON agent_memory_records BEGIN
+  `CREATE TRIGGER ${savedMemoryLinksReady} AFTER INSERT ON agent_memory_records BEGIN
     ${saveLinks(writtenMemory)}
     ${savePeriods(writtenMemory)} END`,
 ];

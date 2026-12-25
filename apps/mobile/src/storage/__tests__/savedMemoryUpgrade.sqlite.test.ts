@@ -229,9 +229,9 @@ test('an upgrade follows the rule for the cited sources of a question', () =>
 
 test.each([
   'CREATE TRIGGER period_record_deleted_reviewed_memory_',
-  'CREATE TRIGGER saved_memory_links_saved',
-  'INSERT INTO saved_memory_changes',
   'CREATE TRIGGER saved_memory_change_fenced',
+  'INSERT INTO saved_memory_changes',
+  'CREATE TRIGGER saved_memory_links_saved',
 ])(
   'an upgrade that fails at %s leaves nothing, and the next one works',
   async step => {

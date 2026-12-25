@@ -15,7 +15,7 @@ export function ensureAgentMemorySchema(database: SqlDatabase) {
   if (ready) return ready;
   // No later setup follows on a database opened without the app's startup.
   ready = installAgentMemorySchema(database).then(() =>
-    database.transaction(completeSavedMemorySources),
+    completeSavedMemorySources(database),
   );
   const pending = ready;
   schemaReady.set(database, pending);

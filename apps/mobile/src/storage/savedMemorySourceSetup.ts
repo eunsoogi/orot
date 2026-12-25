@@ -9,6 +9,7 @@ import {
 import {
   createSavedMemorySourceTables,
   saveLinksOfStoredMemories,
+  savedMemoryLinksReady,
   savedMemoryLinkTriggers,
   savedMemorySources,
 } from './savedMemorySources';
@@ -79,17 +80,19 @@ export async function completeSavedMemorySources(tx: SqlExecutor) {
     return;
   await setupMemoryParentQuarantine(tx);
   await createSavedMemorySourceTables(tx);
-  const upgraded = await installed(tx, 'saved_memory_change_fenced');
+  const upgraded = await installed(tx, savedMemoryLinksReady);
   if (!upgraded) await saveLinksOfStoredMemories(tx);
   // After the fill: the periods of earlier memories have no known save time.
   await setupPeriodRecordMarks(tx, 'reviewed_memory');
   await replaceTriggerDefinitions(tx, [
     ...savedMemoryChangeTriggers(await tablesOf(tx)),
-    ...savedMemoryLinkTriggers,
+    savedMemoryFence,
   ]);
-  await replaceTriggerDefinitions(tx, [savedMemoryFence]);
-  if (upgraded) return;
-  // After the fence, which carries each mark on to what cites the memory.
-  await markSourcesAlreadyGone(tx);
-  await recordMemoriesOverClosedSources(tx);
+  if (!upgraded) {
+    // After the fence, which carries each mark on to what cites the memory.
+    await markSourcesAlreadyGone(tx);
+    await recordMemoriesOverClosedSources(tx);
+  }
+  // Last, because their presence says that all of the above was done.
+  await replaceTriggerDefinitions(tx, savedMemoryLinkTriggers);
 }
