@@ -241,8 +241,8 @@ test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
         );
       expect(await staged?.recheck()).toBe(false);
       live = true;
-      expect(await staged?.read()).toBeUndefined();
-      expect(await staged?.recheck()).toBe(false);
+      const next = state === 'lock' || state === 'owner' ? body : undefined;
+      expect((await staged?.read())?.content).toBe(next);
     } finally {
       f.close();
     }
