@@ -27,7 +27,7 @@ export function useModelSettingsReview(
   store: ProviderSelectionStore,
   settingsPhotoReview = false,
 ) {
-  const { reuseApproval, prepareJointCalendarReview } =
+  const { reuseApproval, prepareJointCalendarReview, reviewMealPhotos } =
     useModelSettingsServices();
   const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
@@ -117,6 +117,10 @@ export function useModelSettingsReview(
           ? offered.mealGeneration
           : undefined;
       const mealRecords = mealGeneration !== undefined;
+      const mealPhotos = settings
+        ? ((await reviewMealPhotos?.(option, store)) ?? null)
+        : null;
+      if (!current()) return false;
       const disclosure =
         enabled &&
         disclosureFor(
@@ -126,6 +130,7 @@ export function useModelSettingsReview(
           calendar ?? undefined,
           photoDisclosed,
           reviewed,
+          mealPhotos,
         );
       if (
         disclosure &&
@@ -142,7 +147,8 @@ export function useModelSettingsReview(
           },
           store,
         )) &&
-        (!calendar || (await calendar.alreadyApproved()))
+        (!calendar || (await calendar.alreadyApproved())) &&
+        !(await mealPhotos?.needed())
       )
         return current() && (!calendar || calendar.isCurrent());
       const saveLocal =
@@ -180,6 +186,9 @@ export function useModelSettingsReview(
         : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
+      // The same tap, after the choice it belongs to was saved.
+      if (mealPhotos && !(await mealPhotos.grant(current)))
+        throw new Error('Meal photo consent was not saved');
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.
       return current();
     } finally {

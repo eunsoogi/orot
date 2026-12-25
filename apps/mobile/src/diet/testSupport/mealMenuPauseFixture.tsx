@@ -14,16 +14,14 @@ import {
   type DietMenuAnalysisRequest,
 } from '../dietSession';
 import { runMealMenuRecognition } from '../mealMenuRecognition';
-import {
-  recognitionTarget,
-  type SupportedPhotoInput,
-} from '../mealMenuRecognitionGate';
+import type { SupportedPhotoInput } from '../mealMenuRecognitionGate';
 import { fakeDietMenuAnalysis } from './dietMenuAnalysisSupport';
 import { DietProviders } from './dietScreenSupport';
 import { fakeNative } from './dietTestSupport';
 import type { MealPhotoAdapter } from './mealPhotoAdapters';
 import {
   cleanJpeg,
+  consentTo,
   fakePhotoInput,
   lookupFixture,
 } from './mealMenuRecognitionTestSupport';
@@ -51,9 +49,10 @@ export async function mealMenuPauseFixture() {
     onHome: jest.fn(async () => true),
   };
   const session = createDietSession('2026-12-07');
+  const camera = fakeNative();
   const repository = createDietRepository(
     async () => f.database,
-    fakeNative().native,
+    camera.native,
   );
 
   async function open(
@@ -97,7 +96,7 @@ export async function mealMenuPauseFixture() {
     });
     const gate = await ports.check('manual');
     if (!('input' in gate)) throw new Error(gate.status);
-    await ports.agree(gate.input);
+    await consentTo(f.consent, gate.input);
     return {
       ports,
       input: gate.input,
@@ -112,7 +111,7 @@ export async function mealMenuPauseFixture() {
     const photo = fakePhotoInput(
       () => new Promise(resolve => answers.push(resolve)),
     );
-    await f.consent.grant(recognitionTarget(photo.input));
+    await consentTo(f.consent, photo.input);
     const analysis = fakeDietMenuAnalysis();
     analysis.run.mockImplementation(input =>
       runMealMenuRecognition({
@@ -146,6 +145,9 @@ export async function mealMenuPauseFixture() {
 
   return {
     ...f,
+    camera,
+    /** Whether protected files can be read now, as while the device is unlocked. */
+    readable: () => readable,
     actions,
     repository,
     session,
