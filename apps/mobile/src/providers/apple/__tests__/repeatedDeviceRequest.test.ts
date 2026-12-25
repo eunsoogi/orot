@@ -28,7 +28,7 @@ const none = { nativeToolCalls: [], nativeToolResults: [] };
 
 /** Runs against a synthetic native module and returns what each call received. */
 async function sent(
-  use: (modules: {
+  run: (modules: {
     bridge: typeof import('../nativeBridge').appleFoundationModelsNativeBridge;
     bind: typeof import('../encounterPageBinding').bindAppleEncounterPage;
     recap: typeof import('../recapRequest').recapTransformation;
@@ -52,7 +52,7 @@ async function sent(
         require('../encounterPageBinding') as typeof import('../encounterPageBinding');
       const profile =
         require('../recapRequest') as typeof import('../recapRequest');
-      await use({
+      await run({
         bridge: native.appleFoundationModelsNativeBridge,
         bind: binding.bindAppleEncounterPage,
         recap: profile.recapTransformation,
