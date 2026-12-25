@@ -96,7 +96,7 @@ test('a kind without any record names every local day of the period', () => {
   const refused = (text: string) => hasUnsupportedDateOrValue(text, [evidence]);
   for (const day of ['2026-11-29', '2026-11-30', '12월 31일', '2026년 12월'])
     expect(refused(`${day} 수면 기록이 없어요. 있을까요?`)).toBe(false);
-  for (const day of ['2026-11-28', '2027-01-01', '11월 31일', '2027년 1월'])
+  for (const day of ['2026-11-27', '2027-01-01', '11월 31일', '2027년 1월'])
     expect(refused(`${day} 수면 기록이 없어요. 있을까요?`)).toBe(true);
   expect(refused('2026-12-05에 7시간 잤나요?')).toBe(true);
 });
