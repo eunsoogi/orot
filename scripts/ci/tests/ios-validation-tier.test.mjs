@@ -112,7 +112,7 @@ test('the E2E workflow supports daily and manual Full selection and threads tier
 
   assert.deepEqual(Object.keys(workflow.on), ['schedule', 'workflow_dispatch']);
   assert.equal(workflow.on.schedule.length, 1);
-  assert.equal(workflow.on.schedule[0].cron, '0 4 * * *');
+  assert.equal(workflow.on.schedule[0].cron, '47 0 * * *');
   assert.equal(workflow.on.workflow_dispatch.inputs.mode.default, 'full');
   assert.equal(workflow.jobs.selection.uses, './.github/workflows/ios-full-selection.yml');
   const selection = yaml.load(readFileSync('.github/workflows/ios-full-selection.yml', 'utf8'));

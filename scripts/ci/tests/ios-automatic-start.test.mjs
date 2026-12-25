@@ -22,7 +22,7 @@ for (const name of ['code-quality.yml', 'unit-test.yml', 'policy-check.yml']) {
 test('full E2E supports the daily main schedule and manual dispatch', () => {
   const e2e = read('e2e-test.yml');
   assert.deepEqual(Object.keys(e2e.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(e2e.on.schedule, [{ cron: '0 4 * * *' }]);
+  assert.deepEqual(e2e.on.schedule, [{ cron: '47 0 * * *' }]);
   assert.equal(e2e.permissions['pull-requests'], undefined);
   assert.deepEqual(e2e.concurrency, {
     group:

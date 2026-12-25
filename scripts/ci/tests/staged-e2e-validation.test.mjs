@@ -42,7 +42,7 @@ test('nightly and manual E2E require a complete Full selection before allocating
   const fullSelection = read('.github/workflows/ios-full-selection.yml');
   const e2e = yaml.load(source);
   assert.deepEqual(Object.keys(e2e.on), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(e2e.on.schedule, [{ cron: '0 4 * * *' }]);
+  assert.deepEqual(e2e.on.schedule, [{ cron: '47 0 * * *' }]);
   assert.equal(
     existsSync(fileURLToPath(new URL('.github/workflows/e2e-selected.yml', root))),
     false,
