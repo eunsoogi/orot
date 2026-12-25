@@ -175,6 +175,28 @@ The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed 
 
 A job that the deadline stops names it as the reason: an error annotation, the job summary, `stage-times.json` and the cohort `results.json` say which stage was stopped and which test case was running. The job still fails, and cases that finished before the stop keep their results.
 
+### App preparation stop (#4671)
+
+App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
+
+The limit counts the whole stage. These numbers are engineering's count from 192 job logs with a finished preparation, October to December 2026. The logs were chosen because their jobs ended late, so this is not a random sample, and only 2 of the 116 passing jobs are from December.
+
+| Whole preparation | Jobs | Seconds |
+| --- | ---: | --- |
+| Jobs that passed | 116 | Median 152, 90th percentile 220, slowest 303, 345 and 355 |
+| Did not pass, up to 480 s | 73 | Slowest 358, 384 and 400 |
+| Did not pass, above 480 s | 3 | 532, 551 and 651 |
+
+Preparations that never finished are not in this table. The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
+
+In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
+
+The stop cannot be guaranteed on a Mac that stops completely. In one of six stalls a timer fired 106 seconds late. A preparation that finishes before a late timer fires keeps its own result.
+
+One process reader starts before the boot and stays until the job ends, because `ps` often did not answer during a stall. Every 20 seconds it records the short process name and its accumulated CPU time for the 40 names that used the most since the last list. A process that ends between two lists loses its last seconds. The checkpoint `app-preparation` is uploaded about 3 minutes after the stage began, and `busiestSincePreparation` in its `timeline.json` adds the lists up.
+
+After the merge, hosted runs must show how many jobs this stop ended, the longest preparation of a passing job, and which processes the record named in a stall. If it ends more than about 1 of 50 preparations that would have passed, planning decides again.
+
 ## Shared change detection and affected-file checks (#4279)
 
 `Code Quality`, `Unit Test`, `Policy Check` and `iOS Compile` share one change record per event, base and head. On an eligible pull request, formatting, four lint surfaces and policy tests check only affected inputs. The rules and their limits are in [code-quality.md](code-quality.md#변경-범위-선택).
