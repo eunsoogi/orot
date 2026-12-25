@@ -26,11 +26,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-encounter-review-persistence }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: encounter-review-persistence
@@ -53,11 +49,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-recordings-controls }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: recordings-controls
@@ -80,11 +72,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-recordings-review }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: recordings-review
@@ -107,11 +95,7 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
-      - name: Record progress while the job runs
-        uses: ./.github/actions/ios-progress-evidence
-        background: true
-        continue-on-error: true
-        with: { name: ios-cohort-progress-recordings-playback }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: recordings-playback
