@@ -171,7 +171,9 @@ The time of the stop is a trade-off. Of 1,149 test jobs that passed between 2026
 | 1,100 s | 13 (1.1%) |
 | 1,120 s | 10 (0.9%) |
 
-The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed later than 1,008 seconds, but only 30 passed in that period. The stop is at 1,100 seconds because the result bundle, its upload and cleanup need most of the remaining 100 seconds. A healthy but very slow job can still reach it.
+The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed later than 1,008 seconds, but only 30 passed in that period. The stop is at 1,100 seconds because the result bundle, its upload and cleanup need most of the remaining 100 seconds. A healthy but very slow job can still reach it. Planning accepted this stop in #4579. These numbers are engineering's count, not yet checked by QA.
+
+A job that the deadline stops names it as the reason: an error annotation, the job summary, `stage-times.json` and the cohort `results.json` say which stage was stopped and which test case was running. The job still fails, and cases that finished before the stop keep their results.
 
 ## Shared change detection and affected-file checks (#4279)
 

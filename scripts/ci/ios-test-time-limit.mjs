@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { basename } from 'node:path';
 import { recordStage, remainingStageMs } from './ios-job-stages.mjs';
+import { deadlineMarker } from './ios-stage-report.mjs';
 import { timedOutStatus } from './run-ios-stage.mjs';
 
 // Xcode 27 waited 30 seconds for an unresponsive test process before it saved the interrupted bundle.
@@ -37,7 +38,7 @@ export async function runLimitedTestInvocation(
       : setTimeout(() => {
           timedOut = true;
           recordStage({ ...entry, event: 'stopping', startedAt, at: Date.now() }, env);
-          console.error('IOS_TEST_TIME_LIMIT stopping the unfinished test before the job limit');
+          console.error(`${deadlineMarker} stopping the unfinished test before the job limit`);
           child.kill('SIGINT');
           killTimer = setTimeout(() => child.kill('SIGKILL'), graceMs);
         }, remaining);
