@@ -29,11 +29,12 @@ export const viewReply = (citations: readonly string[], view?: string) =>
     citations,
   });
 
-/** A cloud model that takes documents names its period in another form. */
+/** A model names no view for a plain search. A cloud model that takes documents names its period in another form. */
 export function forModel(
   kind: FileTurnModel,
-  { window, ...rest }: Record<string, unknown>,
+  { window, view, ...named }: Record<string, unknown>,
 ) {
+  const rest = view === undefined ? named : { ...named, view };
   if (!window) return rest;
   return kind === 'cloud taking documents'
     ? { ...rest, period: { mode: 'dates', fixedDates: window } }

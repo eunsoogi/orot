@@ -4,6 +4,10 @@ import type {
   LocalHealthEvidenceRecord,
   LocalHealthEvidenceRepository,
 } from '../../healthEvidence/localEvidenceRepository';
+import {
+  citesNamedSources,
+  type UnloadedSources,
+} from '../../healthEvidence/unloadedSources';
 import { currentPersonalEvidenceRecord } from './currentPersonalEvidenceRecord';
 import { guardDoseMedicationSource } from './doseSourceGuard';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -47,6 +51,8 @@ export interface PersonalEvidenceSources {
     readonly StaleEvidenceArtifact[]
   >;
   readonly repository: LocalHealthEvidenceRepository;
+  /** Without it, a source that has no row here refuses its record. */
+  readonly unloadedSources?: UnloadedSources;
 }
 
 /** Index one record and hide its identifiers before any record is cited. */
@@ -81,6 +87,12 @@ export function personalEvidenceSource(
     (sourceCandidates.length === 1 ? sourceCandidates[0] : undefined);
   // Recheck the citation's selected source even when it is not in the row's provenance list.
   const sourceIdsToValidate = [...new Set([...linkedIds, sourceId])];
+  // HealthKit sample and concept IDs are external identities, not SQLCipher row IDs.
+  const ownSample = record.provenance?.source?.system === 'healthkit';
+  const unloadedSources = citesNamedSources(entry)
+    ? input.unloadedSources
+    : undefined;
+  const isUnloaded = (id: string) => !ownSample && !recordsById.has(id);
   const recordFingerprint = fingerprint(entry.record);
   const reference: EvidenceReference = {
     sourceKind: 'personal_record',
@@ -105,7 +117,8 @@ export function personalEvidenceSource(
     sourceIds: sourceIdsToValidate,
     recordsById,
     repository: input.repository,
-    externalHealthKitIds: record.provenance?.source?.system === 'healthkit',
+    externalHealthKitIds: ownSample,
+    unloadedSources,
   });
   const doseSource = guardDoseMedicationSource(
     entry,
@@ -116,6 +129,12 @@ export function personalEvidenceSource(
   );
   return {
     sourceEntry,
+    /** The read already knew that a source is deleted, replaced or kept from AI. */
+    sourceGone:
+      input.unloadedSources !== undefined &&
+      sourceIdsToValidate.some(
+        id => isUnloaded(id) && !unloadedSources?.present.has(id),
+      ),
     source: {
       reference,
       readSource: doseSource.readSource,
@@ -152,12 +171,18 @@ export function personalEvidenceSource(
               );
               if (isSelfReference) continue;
             }
-            // HealthKit sample and concept IDs are external identities, not SQLCipher row IDs.
             if (
               dependencies.length === 0 &&
               candidates.length === 0 &&
-              record.provenance?.source?.system === 'healthkit'
+              ownSample
             ) {
+              continue;
+            }
+            if (unloadedSources && isUnloaded(sourceRecordId)) {
+              const present = await context.once(unloadedSources, () =>
+                unloadedSources.readPresent(),
+              );
+              if (!present.has(sourceRecordId)) return false;
               continue;
             }
             if (dependencies.length !== 1) return false;
