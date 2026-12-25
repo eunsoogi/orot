@@ -1,5 +1,7 @@
 import type { SqlExecutor } from '@orot/storage';
+import { readClosedIn, readClosedToModelUse } from './closedToModelUse';
 import {
+  CLOSED_PROMPT_TURNS_SQL,
   PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
@@ -81,20 +83,30 @@ export async function readCarriedTurnPage(
   after: CarriedTurnPosition | undefined,
   before: CarriedTurnPosition | undefined,
 ) {
+  const bounds = [
+    after?.createdAt ?? null,
+    after?.id ?? null,
+    before?.createdAt ?? null,
+    before?.id ?? null,
+  ];
+  const closed = JSON.stringify(
+    await readClosedIn(
+      sql,
+      `SELECT a.id FROM (${owner}) o JOIN conversation_artifacts a ON a.session_id=o.id
+        WHERE (?1 IS NULL OR (a.created_at, a.id) > (?1, ?2))
+          AND (?3 IS NULL OR (a.created_at, a.id) < (?3, ?4))`,
+      bounds,
+    ),
+  );
   const { rows } = await sql.execute(
-    `SELECT * FROM (WITH owner AS (${owner})
+    `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
       SELECT a.id, a.session_id, a.created_at, json_extract(${document}, '$.question') AS question,
         json_extract(${document}, '$.answer') AS answer, ${kinds} AS kinds, NULL AS caption
       FROM owner o JOIN conversation_artifacts a ON a.session_id=o.id WHERE ${eligible}
       UNION ALL SELECT m.id, o.id, m.created_at, NULL, NULL, NULL, c.caption_json FROM ${calls})
-     WHERE (?1 IS NULL OR (created_at, id) > (?1, ?2)) AND (?3 IS NULL OR (created_at, id) < (?3, ?4))
+     WHERE (?2 IS NULL OR (created_at, id) > (?2, ?3)) AND (?4 IS NULL OR (created_at, id) < (?4, ?5))
      ORDER BY created_at DESC, id DESC LIMIT ${PAGE}`,
-    [
-      after?.createdAt ?? null,
-      after?.id ?? null,
-      before?.createdAt ?? null,
-      before?.id ?? null,
-    ],
+    [closed, ...bounds],
   );
   const last = rows.length === PAGE ? rows[PAGE - 1] : undefined;
   return {
@@ -107,12 +119,13 @@ export async function readCarriedTurnPage(
 
 /** One turn that Conversation may reuse today, or undefined. */
 export async function readCarriedTurn(sql: SqlExecutor, id: string) {
+  const closed = JSON.stringify([...(await readClosedToModelUse(sql, [id]))]);
   const { rows } = await sql.execute(
-    `SELECT * FROM (WITH owner AS (${owner})
+    `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
       SELECT a.id, a.session_id, a.created_at, json_extract(${document}, '$.question') AS question,
         json_extract(${document}, '$.answer') AS answer, ${kinds} AS kinds
       FROM owner o JOIN conversation_artifacts a ON a.session_id=o.id WHERE a.id=? AND ${eligible})`,
-    [id],
+    [closed, id],
   );
   return rows[0] ? decode(rows[0]) : undefined;
 }

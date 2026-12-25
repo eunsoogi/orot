@@ -12,10 +12,14 @@ import {
 } from './carriedSummarySchema';
 import { carriedSourceUnchanged } from './carriedSummarySourceCheck';
 import type { CarriedTurnPosition } from './carriedSummaryTurns';
+import { readClosedIn } from './closedToModelUse';
 import { createConversationArtifactStorage } from './conversationArtifactStorage';
 import { utf8Length } from './conversationPromptTurns';
 import { ensureDailyReportSchema } from './dailyReportSchema';
-import { promptEligibleUnlessClosed } from './protectedPromptHistory';
+import {
+  CLOSED_PROMPT_TURNS_SQL,
+  promptEligibleUnlessClosed,
+} from './protectedPromptHistory';
 
 export type CarriedSummarySource = Readonly<{
   kind: 'turn' | 'question' | 'call' | 'daily' | 'recap' | 'visit';
@@ -119,14 +123,28 @@ function encodeBody(body: Body) {
   return padding < 0 ? undefined : json + ' '.repeat(padding);
 }
 
+async function allSourcesOpen(tx: SqlExecutor) {
+  const closed = JSON.stringify(
+    await readClosedIn(
+      tx,
+      `SELECT id FROM ${sources} WHERE pending = 0 AND kind = 'turn'`,
+      [],
+    ),
+  );
+  const { rows } = await tx.execute(
+    `SELECT * FROM (WITH ${CLOSED_PROMPT_TURNS_SQL} SELECT ${open} AS open)`,
+    [closed],
+  );
+  return rows[0]?.open === 1;
+}
+
 async function readOpenSummary(
   tx: SqlExecutor,
 ): Promise<CarriedSummary | undefined> {
-  const row = (await tx.execute(`SELECT body, ${open} AS open FROM ${summary}`))
-    .rows[0];
+  const row = (await tx.execute(`SELECT body FROM ${summary}`)).rows[0];
   const body = decodeBody(row?.body);
   if (!body) return;
-  if (row!.open !== 1) {
+  if (!(await allSourcesOpen(tx))) {
     await erase(tx);
     return;
   }
@@ -193,8 +211,7 @@ export async function publishCarriedSummary(
           ],
         );
       }
-      const checked = await tx.execute(`SELECT ${open} AS open`);
-      if (checked.rows[0]?.open !== 1) throw changed;
+      if (!(await allSourcesOpen(tx))) throw changed;
       // One write over the earlier body, which keeps nothing of it. The
       // earlier sources stay, because the new summary was written from it too.
       await tx.execute(

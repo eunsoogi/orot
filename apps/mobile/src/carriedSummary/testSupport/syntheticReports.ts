@@ -61,15 +61,15 @@ export function syntheticReports(
         throw new Error(`Daily Summary ${JSON.stringify(result)}`);
       return { result, reportRequests: generate.mock.calls.length };
     },
-    async source() {
+    async source(recordId = reportObservation.id) {
       const revision = fingerprint(
-        await f.records.get('health_observation', reportObservation.id),
+        await f.records.get('health_observation', recordId),
       );
       return {
         reference: {
           sourceKind: 'personal_record' as const,
-          sourceId: reportObservation.id,
-          evidenceId: reportObservation.id,
+          sourceId: recordId,
+          evidenceId: recordId,
           sourceRevision: revision,
           evidenceRevision: revision,
           reviewState: 'unreviewed' as const,
@@ -79,7 +79,7 @@ export function syntheticReports(
         records: [
           {
             kind: 'health_observation' as const,
-            id: reportObservation.id,
+            id: recordId,
             revision,
           },
         ],
