@@ -24,7 +24,8 @@ export const stages = [
   'the model is checked',
   'device data is read',
 ] as const;
-export type Stage = (typeof stages)[number] | 'the model answers';
+export type Stage =
+  (typeof stages)[number] | 'consent is checked' | 'the model answers';
 
 const answer = JSON.stringify({
   type: 'result',
@@ -44,6 +45,8 @@ export async function appTextSend(first: Model, stage?: Stage) {
   let holding = false;
   let arrived = false;
   let dataFails = false;
+  let consentDenied = false;
+  let selectionGate: (() => Promise<void>) | undefined;
   let release = () => {};
   const gate = new Promise<void>(resolve => (release = resolve));
   const pause = async (at: Stage) => {
@@ -68,6 +71,7 @@ export async function appTextSend(first: Model, stage?: Stage) {
   /** Each request that reaches a model, by the model that got it. */
   const requests: Model[] = [];
   const selected = async () => {
+    await selectionGate?.();
     const model = chosen;
     const { id, modelId } = models[model];
     const provider = {
@@ -95,7 +99,12 @@ export async function appTextSend(first: Model, stage?: Stage) {
     } as never;
   };
   const service = createRagConversationService({
-    consent: { authorize: async () => 'authorized' },
+    consent: {
+      authorize: async () => {
+        await pause('consent is checked');
+        return consentDenied ? 'renewal_required' : 'authorized';
+      },
+    },
     queryConsent: { authorize: async () => 'denied' },
     externalEvidence: { search: async () => ({ status: 'empty' }) } as never,
     registry: new LocalEvidenceReferenceRegistry(),
@@ -150,6 +159,13 @@ export async function appTextSend(first: Model, stage?: Stage) {
     arrived: () => arrived,
     failData(value: boolean) {
       dataFails = value;
+    },
+    denyConsent(value: boolean) {
+      consentDenied = value;
+    },
+    /** Controls the next selection lookup inside continuousSessionOption. */
+    onSelectionLookup(hook?: () => Promise<void>) {
+      selectionGate = hook;
     },
     /** The person saves another model. */
     save(model: Model) {
