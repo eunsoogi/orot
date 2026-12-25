@@ -1,6 +1,5 @@
 import {
   createLocalRecordQueryRepository,
-  createManualHistoryRepository,
   createRecordRepository,
   type RecordKind,
   type SqlDatabase,
@@ -21,30 +20,20 @@ import {
   deletionMarkTables,
   markDeleted,
 } from '../../aiFeatures/integration/testSupport/deletionMarks';
-import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { readMedicalDocumentReportContext } from '../../generatedReports/medicalDocumentReportContext';
 import {
   saveSyntheticDocument,
   syntheticCheckupDocument,
 } from '../../medicalDocuments/testSupport/syntheticCheckupDocument';
-import { loadOverviewMetrics } from '../../routes/overview/metricLoader';
 import { installAgentMemorySchema } from '../../storage/agentMemorySchema';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import { assertRetainedRecordsCurrent } from '../../storage/retainedRecordFreshness';
 import { listTreatmentSourceChoices } from '../../treatmentContext/treatmentSourceChoices';
 import { classifyDailyParentSources } from '../healthContext/dailyReportParentSources';
 import { fillHealthQuantityDayTotals } from '../healthContext/quantityDayFill';
 import { createHealthContextReader } from '../healthContext/reader';
-import { createLocalEvidenceData } from '../localEvidenceData';
-import { createLocalHealthEvidenceRepository } from '../localEvidenceRepository';
+import { found, signal, window } from '../testSupport/readsOfOneId';
 
 const at = '2026-10-01T06:00:00.000Z';
-const window = {
-  fromInclusive: '2026-10-01T00:00:00Z',
-  toExclusive: '2026-10-05T00:00:00Z',
-  timeZone: 'UTC',
-};
-const signal = () => new AbortController().signal;
 
 const withMarks = (run: (database: SqlDatabase) => Promise<void>) =>
   withMigratedDatabase(async ({ database }) => {
@@ -53,54 +42,6 @@ const withMarks = (run: (database: SqlDatabase) => Promise<void>) =>
     await createConversationArtifactStorage(database).currentGeneration();
     await run(database);
   });
-
-/** What each read finds of one ID that a document and a measurement share. */
-async function found(database: SqlDatabase, id: string) {
-  const evidence = createLocalHealthEvidenceRepository(database);
-  const data = createLocalEvidenceData(database);
-  const { candidates } = await data.readCandidates('심박수', signal());
-  return {
-    document: {
-      read: (await evidence.readRecord('source_record', id)) !== null,
-      source: (await evidence.querySource(id)).status === 'available',
-      retained: await retained(database, 'source_record', id),
-    },
-    measurement: {
-      read: (await evidence.readRecord('health_observation', id)) !== null,
-      search: candidates.some(row => row.record.id === id),
-      chunk:
-        (await data.loadCurrentChunks([{ kind: 'health_observation', id }]))
-          .length > 0,
-      period: (await period(database)).includes('72'),
-      atAGlance: Boolean(
-        (await loadOverviewMetrics(database, new Date('2026-10-01T12:00:00Z')))
-          .metrics.heartRate,
-      ),
-      retained: await retained(database, 'health_observation', id),
-    },
-  };
-}
-
-const period = async (database: SqlDatabase) =>
-  JSON.stringify(
-    await createHealthContextReader(database)(window, ['measurements']),
-  );
-
-async function retained(
-  database: SqlDatabase,
-  kind: 'source_record' | 'health_observation',
-  id: string,
-) {
-  const row = await createRecordRepository(database).get(kind, id);
-  return assertRetainedRecordsCurrent(
-    database,
-    [{ kind, id, revision: fingerprint(row) }],
-    createManualHistoryRepository(database),
-  ).then(
-    () => true,
-    () => false,
-  );
-}
 
 const all = <T extends object>(reads: T, value: boolean) =>
   Object.fromEntries(Object.keys(reads).map(key => [key, value]));
