@@ -74,12 +74,14 @@ export function buildPersonalEvidence(
     );
     // Persisted chunk generation is the stale-artifact filter for records with RAG support.
     if (CHUNKED_KINDS.has(entry.kind) && !persisted) continue;
-    const { source, sourceEntry } = personalEvidenceSource(
+    const { source, sourceEntry, sourceGone } = personalEvidenceSource(
       input,
       recordsById,
       entry,
       persisted,
     );
+    // It could never pass its own proof, and would refuse the whole result with it.
+    if (sourceGone) continue;
     const semantics = healthSourceSemantics(entry);
     // Preserve the payload and revision; share quantity, medication and sleep meanings across AI features.
     const content =

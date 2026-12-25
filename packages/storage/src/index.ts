@@ -7,7 +7,7 @@ export type { AutomaticVisitSnapshot } from './automaticRecapBinding';
 export { STORAGE_TABLES, isRecordKind, parseRecord } from './contracts';
 export { bindRecordingToVisit, readRecapBinding, unbindRecordingFromVisit } from './recapBinding';
 export { loadCurrentRecapInput } from './recapInput';
-export { listAbsentSourceIds } from './recordSourcePresence';
+export { listAbsentSourceIds, listUnusableSourceIds } from './recordSourcePresence';
 export { visitRecordOutlivedSource } from './visitAnswerSourceDeletion';
 export { cacheRecapResult, markRecapSaved, readCurrentRecapResult } from './recapResults';
 export type { RecordKind, RecordMap, SyncCheckpoint } from './contracts';
