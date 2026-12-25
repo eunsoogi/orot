@@ -226,6 +226,9 @@ test('a routed page keeps its one Add action reachable through the narrow rail e
         height: keyboard.height,
       }),
     );
+    expect(screen.getByTestId('navigation-keyboard-avoiding-root')).toHaveStyle(
+      { paddingBottom: keyboard.height },
+    );
     const escape = screen.getByTestId(escapeID);
     expect(screen.getByTestId(railID)).toHaveProp('layoutMode', 'right');
     expect(screen.queryByTestId(topID)).toBeNull();
