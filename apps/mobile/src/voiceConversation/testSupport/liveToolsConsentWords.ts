@@ -2,11 +2,12 @@ import type { RecordKind } from '@orot/storage';
 import { modelSettingsKo } from '../../i18n/modelSettings';
 import type { SavedMemoryKind } from '../../memory/testSupport/savedMemoryKinds';
 
-/** The sentence of the voice tools agreement that lists what a call sends. */
-export const liveToolsConsentSentence =
+/** The sentence of the voice tools agreement that lists what a call sends,
+ * and the lines after it that say what it never sends or does. */
+export const [liveToolsConsentSentence = '', ...liveToolsConsentLimits] =
   modelSettingsKo['modelSettings.liveConversationToolsTransmission'].split(
     '\n',
-  )[0]!;
+  );
 
 const healthRecord = '선택한 건강 기록';
 const documentText = '가져온 의료 문서에서 읽은 텍스트';

@@ -41,8 +41,26 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
 jest.mock('../../ragConversation/conversationExecutionNative', () => ({
   conversationExecutionNative: () => ({
     bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
+    protectedDataAvailable: async () => mockProtection.available,
+    subscribe(listener: ProtectionListener) {
+      mockProtection.listeners.add(listener);
+      return () => mockProtection.listeners.delete(listener);
+    },
   }),
 }));
-export {};
+
+type ProtectionListener = (event: {
+  readonly kind: 'protectedData';
+  readonly available: boolean;
+}) => void;
+const mockProtection = {
+  available: true,
+  listeners: new Set<ProtectionListener>(),
+};
+
+/** Lock or unlock the synthetic device while a call is open. */
+export function setDeviceLocked(locked: boolean) {
+  mockProtection.available = !locked;
+  for (const listener of [...mockProtection.listeners])
+    listener({ kind: 'protectedData', available: !locked });
+}

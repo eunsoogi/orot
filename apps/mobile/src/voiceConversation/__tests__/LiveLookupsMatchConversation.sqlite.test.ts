@@ -21,6 +21,7 @@ import {
   researchMarker,
 } from '../testSupport/everyLookupKind';
 import {
+  liveToolsConsentLimits,
   liveToolsConsentSentence,
   memoryConsentWords,
   recordConsentWords,
@@ -141,4 +142,11 @@ test('the voice tools agreement has the reviewed first sentence', () => {
   expect(liveToolsConsentSentence).toBe(
     '음성 대화에서 같은 대화 도구를 쓸 때, 이 통화에 필요한 질문과 대화 내용, 선택한 건강 기록, 가져온 의료 문서에서 읽은 텍스트, 녹음 전사문, 검토한 기억, 이전 대화, 생성 결과, 저장해 둔 연구 자료, 진료 예약과 캘린더 일정 제목, 진료 기록과 요약, 진료에서 받은 답 및 통화 중 새로 찾은 검색 결과를 전송합니다.',
   );
+});
+
+test('the voice tools agreement keeps the reviewed text after its first sentence', () => {
+  expect(liveToolsConsentLimits).toEqual([
+    '원본 사진과 파일은 전송하지 않습니다. 검색어는 모델 설정의 별도 공개 검색 동의에 따라 전송합니다. 공개 웹검색에 동의하면 해당 제공자의 검색 서비스로, 의학 문헌 검색에 동의하면 Europe PMC로 해당 검색어를 전송합니다.',
+    '기록의 저장, 수정, 삭제는 별도 행동 승인 없이 실행하지 않습니다.',
+  ]);
 });

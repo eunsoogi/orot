@@ -83,6 +83,8 @@ export async function openLookupCall() {
       ).toBe(true);
       return JSON.parse(bytes);
     },
+    /** What the app does when the person stops the request. */
+    cancel: () => call.cancelCurrent(),
     close() {
       call.retire();
       startup.retire();
