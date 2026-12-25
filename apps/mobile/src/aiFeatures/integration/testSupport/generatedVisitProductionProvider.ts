@@ -109,7 +109,7 @@ export function prepareGeneratedVisitProductionProvider(
                   toExclusive: '2026-10-05T00:00:00Z',
                   timeZone: 'UTC',
                 },
-                topics: ['measurements'],
+                topics: ['symptoms'],
               },
             },
           ],
@@ -160,11 +160,21 @@ export function prepareGeneratedVisitProductionProvider(
   return { healthRead, prepared, provider, requests };
 }
 
+/** A symptom keeps the period small enough for the final request at 4096. */
 export async function seedChosenHealthRead(database: SqlDatabase) {
-  await createRecordRepository(database).put(
-    'health_observation',
-    healthObservation('synthetic-read', 'heart_rate', '2026-10-01T01:00:00Z'),
-  );
+  const { effectiveAt, recordedAt, ingestedAt, provenance, reviewState } =
+    healthObservation('synthetic-read', 'heart_rate', '2026-10-01T01:00:00Z');
+  await createRecordRepository(database).put('symptom_entry', {
+    id: 'synthetic-read',
+    effectiveAt,
+    recordedAt,
+    ingestedAt,
+    provenance,
+    reviewState,
+    status: 'active',
+    description: '합성 증상',
+    severity: 3,
+  });
 }
 
 export function expectChosenHealthRead(
@@ -180,15 +190,14 @@ export function expectChosenHealthRead(
   expect(requests.map(request => request.maxOutputTokens)).toEqual([
     1024, 1024, 1024, 1024, 1024,
   ]);
-  expect(JSON.stringify(requests[4]?.messages)).toContain('count/min');
+  expect(JSON.stringify(requests[4]?.messages)).toContain('합성 증상');
   expect(JSON.stringify(requests[4]?.messages)).toContain(
-    '2026-10-01T01:00:00Z',
+    '2026년 10월 1일 01:00',
   );
 }
 
 export const generatedVisitModes = [
-  // Room for one chosen period in its final request, and for nothing more.
-  ['selected-context-remote', 4352, false, true, 'selected_health'],
+  ['selected-context-remote', 4096, false, true, 'selected_health'],
   ['on-device', undefined, false, true, undefined],
   ['selected-context-remote', undefined, false, true, undefined],
   ['selected-context-remote', 8192, false, true, undefined],

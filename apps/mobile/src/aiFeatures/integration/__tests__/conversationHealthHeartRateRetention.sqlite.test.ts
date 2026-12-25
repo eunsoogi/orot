@@ -1,3 +1,4 @@
+import { formatDateTime } from '../../../i18n';
 import { heartRateTransport } from '../testSupport/heartRateTransport';
 import {
   answer,
@@ -148,7 +149,7 @@ test.each([
       expect(external).not.toHaveBeenCalled();
       const reads = read.mock.calls.filter(([w]) => w.typedHeartRateCategory);
       const payloads = calls
-        .filter(call => call.includes('meanBpm'))
+        .filter(call => call.includes('평균 심박수'))
         .map(call => {
           const fact = call
             .replaceAll('\\', '')
@@ -171,19 +172,19 @@ test.each([
       if (scenario === 'corrected' || scenario === 'different-period') {
         expect(payloads).toEqual([
           {
-            category: window.heartRate,
-            fromInclusive: window.fromInclusive,
-            toExclusive: window.toExclusive,
-            meanBpm: 81,
-            sampleCount: 1,
-            unit: 'BPM',
+            항목: '휴식기 심박수',
+            '시작 시각': formatDateTime(new Date(window.fromInclusive)),
+            '종료 시각': formatDateTime(new Date(window.toExclusive)),
+            '평균 심박수': 81,
+            '측정 건수': 1,
+            단위: '회/분',
           },
         ]);
       } else {
         expect(payloads).toHaveLength(0);
         if (scenario === 'revoked-before-dispatch')
           expect(JSON.stringify(current.authorize.mock.calls)).toContain(
-            'meanBpm',
+            '평균 심박수',
           );
         else if (scenario !== 'revoked' && scenario !== 'over-limit')
           expect(calls.join()).toContain('typed_heart_rate_proof_unavailable');

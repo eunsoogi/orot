@@ -33,7 +33,7 @@ test('one selected overview returns bounded diverse facts with exact, revalidate
     '심박수',
     '체중',
     '걸음 수',
-    'asleepDeep',
+    '깊은 수면',
     '기록된 예시 증상',
   ])
     expect(content).toContain(expected);

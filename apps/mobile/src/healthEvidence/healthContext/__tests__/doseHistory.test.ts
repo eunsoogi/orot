@@ -6,7 +6,7 @@ import {
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { createHealthContextReader } from '../reader';
-import { healthContextContent } from '../../../aiFeatures/integration/healthContextEvidence';
+import { healthContextValues } from '../../../aiFeatures/integration/healthContextEvidence';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { readDoseHistory } from '../doseHistoryQuery';
@@ -62,9 +62,7 @@ test('delivers selected dose events, their times and amounts from SQLite to mode
       window,
     };
     const content = JSON.parse(
-      materialValues(healthContextContent(scope, report)).slice(
-        'health_context: '.length,
-      ),
+      healthContextValues(scope, report).slice('health_context: '.length),
     );
     expect(content.doseHistory).toMatchObject({
       records: [

@@ -1,4 +1,3 @@
-import { materialValues } from '../../aiFeatures/integration/materialValues';
 import {
   window,
   fromInclusive,
@@ -16,7 +15,7 @@ import {
   healthContextRevision,
 } from '../healthContext/scope';
 import {
-  healthContextContent,
+  healthContextValues,
   registerHealthContextEvidence,
 } from '../../aiFeatures/integration/healthContextEvidence';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -65,7 +64,7 @@ test('reproves exact typed period in an existing transaction even when the mean 
       meanBpm: 60,
       sampleCount: 2,
     };
-    expect(materialValues(healthContextContent(scope, first))).toBe(
+    expect(healthContextValues(scope, first)).toBe(
       'typed_heart_rate: ' + JSON.stringify(typedFacts),
     );
     const registry = new LocalEvidenceReferenceRegistry();
@@ -89,7 +88,7 @@ test('reproves exact typed period in an existing transaction even when the mean 
     await put('one', 55);
     await put('two', 65);
     const second = await read(scope.window, [scope.topic]);
-    expect(materialValues(healthContextContent(scope, second))).toBe(
+    expect(healthContextValues(scope, second)).toBe(
       'typed_heart_rate: ' + JSON.stringify(typedFacts),
     );
     expect(healthContextRevision(scope, second)).not.toBe(savedRevision);
