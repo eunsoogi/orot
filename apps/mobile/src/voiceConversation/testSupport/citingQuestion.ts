@@ -1,4 +1,4 @@
-import { HealthObservationSchema } from '@orot/domain';
+import { HealthObservationSchema, SymptomEntrySchema } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
 import {
   createVisitQuestionRecordRepository,
@@ -36,16 +36,29 @@ export type Cited =
   | 'a blood pressure from Apple Health'
   | 'a medication from Apple Health'
   | 'a dose from Apple Health'
-  | 'a typed measurement';
-type Kind = 'health_observation' | 'medication_definition' | 'dose_event';
+  | 'a resting heart rate kept from AI'
+  | 'a typed measurement'
+  | 'a typed symptom';
+type Kind =
+  | 'health_observation'
+  | 'medication_definition'
+  | 'dose_event'
+  | 'symptom_entry';
 type Row = { [K in Kind]: { kind: K; record: RecordMap[K] } }[Kind];
 
 const at = '2026-10-02T00:00:00Z';
-const heartRate = (sample: string | undefined, amount = 72): Row => ({
+const heartRate = (
+  sample: string | undefined,
+  amount = 72,
+  resting = false,
+): Row => ({
   kind: 'health_observation',
   record: HealthObservationSchema.parse({
     id: sample
-      ? commonObservationRecordId('heartRate', sample)
+      ? commonObservationRecordId(
+          resting ? 'restingHeartRate' : 'heartRate',
+          sample,
+        )
       : 'typed-measurement',
     effectiveAt: at,
     ingestedAt: at,
@@ -59,14 +72,50 @@ const heartRate = (sample: string | undefined, amount = 72): Row => ({
       : { origin: 'user_reported', sourceRecordIds: [] },
     reviewState: { status: 'unreviewed' },
     observationKind: 'measurement',
-    concept: 'heart_rate',
+    concept: resting ? 'resting_heart_rate' : 'heart_rate',
     value: { kind: 'quantity', amount, unit: 'count/min' },
   }),
 });
+const symptom = (id: string, sources: string[] = []): Row => ({
+  kind: 'symptom_entry',
+  record: SymptomEntrySchema.parse({
+    id,
+    effectiveAt: at,
+    recordedAt: at,
+    ingestedAt: at,
+    provenance: {
+      origin: sources.length ? 'derived' : 'user_reported',
+      sourceRecordIds: sources,
+    },
+    reviewState: { status: 'unreviewed' },
+    description: 'Citedsymptom',
+    status: 'active',
+  }),
+});
+const bloodPressure = (id?: string): Row[] =>
+  mapBloodPressureCorrelation(correlation(id), at).observations.map(record => ({
+    kind: 'health_observation',
+    record,
+  }));
 const concept = 'cited-concept';
+const simple: { [cited in Cited]?: () => Row[] } = {
+  'a heart rate from Apple Health': () => [heartRate('cited-sample')],
+  'a blood pressure from Apple Health': () => bloodPressure(),
+  'a dose from Apple Health': () => [
+    {
+      kind: 'dose_event',
+      record: mapDoseEvent(doseSample('taken', 'Health'), at),
+    },
+  ],
+  'a resting heart rate kept from AI': () => [
+    heartRate('resting-sample', 58, true),
+  ],
+  'a typed measurement': () => [heartRate(undefined)],
+  'a typed symptom': () => [symptom('typed-symptom')],
+};
 
 /** The rows that an import or the person stored. The last one is cited. */
-async function putCited(records: RecordRepository, cited: Cited): Promise<Row> {
+async function putCited(records: RecordRepository, cited: Cited) {
   if (cited === 'a medication from Apple Health') {
     await applyDefinitionSnapshot(
       records,
@@ -80,27 +129,11 @@ async function putCited(records: RecordRepository, cited: Cited): Promise<Row> {
     );
     const id = medicationDefinitionId(concept);
     const record = (await records.get('medication_definition', id))!;
-    return { kind: 'medication_definition', record };
+    return [{ kind: 'medication_definition', record }] satisfies Row[];
   }
-  const rows: Row[] =
-    cited === 'a blood pressure from Apple Health'
-      ? mapBloodPressureCorrelation(correlation(), at).observations.map(
-          record => ({ kind: 'health_observation', record }),
-        )
-      : cited === 'a dose from Apple Health'
-        ? [
-            {
-              kind: 'dose_event',
-              record: mapDoseEvent(doseSample('taken', 'Health'), at),
-            },
-          ]
-        : [
-            heartRate(
-              cited === 'a typed measurement' ? undefined : 'cited-sample',
-            ),
-          ];
+  const rows = simple[cited]!();
   for (const row of rows) await records.put(row.kind, row.record as never);
-  return rows.at(-1)!;
+  return rows;
 }
 
 export const citingQuestion = {
@@ -116,7 +149,8 @@ export async function saveCitingQuestion(
   cited: Cited,
   appointmentId: string,
 ) {
-  const row = await putCited(records, cited);
+  const rows: Row[] = await putCited(records, cited);
+  const row = rows.at(-1)!;
   const { item, metadata } = await mapRagHitToVisitQuestionEvidence(records, {
     chunk: chunkStructuredRecord(row.kind, row.record as never),
     score: 1,
@@ -145,7 +179,7 @@ export async function saveCitingQuestion(
       memoryStatus: 'not_searched',
     },
   } as never);
-  return row;
+  return { ...row, rows };
 }
 
 /** The person's own answer to it, which copies the sources of the question. */
@@ -166,19 +200,37 @@ export async function answerCitingQuestion(
   });
 }
 
+export type Removal =
+  'deleted' | 'deleted with its whole reading' | 'replaced by a new sample';
+
 /** What a sync writes when Apple Health no longer has the cited sample. A
  * changed sample arrives as a new one with an ID of its own. */
 export async function removeCited(
   records: RecordRepository,
-  row: Row,
-  replacement = false,
+  row: Row & { readonly rows?: readonly Row[] },
+  how: Removal = 'deleted',
 ) {
+  const { rows = [row] } = row;
+  const removed = how === 'deleted' ? [row] : rows;
+  const added = how !== 'replaced by a new sample' ? [] : replacement(rows);
   await commitHealthKitChanges(records, async writer => {
-    await writer.delete(row.kind, row.record.id);
-    if (replacement) {
-      const next = heartRate('replacing-sample', 99);
-      await writer.put(next.kind, next.record as never);
-    }
-    return 1;
+    for (const { kind, record } of removed)
+      await writer.delete(kind, record.id);
+    for (const { kind, record } of added)
+      await writer.put(kind, record as never);
+    return removed.length;
   });
+}
+const replacement = (rows: readonly Row[]) =>
+  rows.length > 1
+    ? bloodPressure('new-correlation')
+    : [heartRate('new-sample', 99)];
+
+/** A record that AI made from a source and that still names it. */
+export async function putDerivedFrom(
+  records: RecordRepository,
+  sourceId: string,
+) {
+  const row = symptom('derived-symptom', [sourceId]);
+  await records.put(row.kind, row.record as never);
 }

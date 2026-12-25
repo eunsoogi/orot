@@ -1,14 +1,16 @@
 import {
-  listAbsentSourceIds,
+  listUnusableSourceIds,
   type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
 import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
+import { usableSourceEvidence } from './usableSourceEvidence';
 
-/** Cited sources that a read has no row of, such as an Apple Health sample,
- * which an imported row names under an ID of its own. */
+/** Cited sources that a read has no row of. Such a source is an Apple Health
+ * sample, which an imported row names under an ID of its own, or an entered
+ * history entry. Any other is gone: deleted, replaced, or kept from AI. */
 export interface UnloadedSources {
-  /** The IDs that something on this device still stood for at the read. */
+  /** The IDs that a reader could still use at the read. */
   readonly present: ReadonlySet<string>;
   /** Asks again, before the records are used. */
   readPresent(): Promise<ReadonlySet<string>>;
@@ -30,24 +32,24 @@ export function dependencyIds(
 }
 
 /** A question, and the answer that copies its sources, stores the IDs that the
- * cited row names. No other kind may ask: a row that names a deleted source
- * itself would make that source look present. */
+ * cited row names. */
 export const citesNamedSources = ({ kind }: LocalHealthEvidenceRecord) =>
   kind === 'visit_question' || kind === 'visit_question_record';
 
 async function presentIds(sql: SqlExecutor, ids: readonly string[]) {
-  const absent = new Set(await listAbsentSourceIds(sql, ids));
-  return new Set(ids.filter(id => !absent.has(id)));
+  const gone = new Set(
+    await listUnusableSourceIds(sql, ids, usableSourceEvidence),
+  );
+  return new Set(ids.filter(id => !gone.has(id)));
 }
 
 /** Reads IDs only, from this device only, and nothing when every source has its
- * row. A withheld source is not present: no record may use it. */
+ * row. */
 export async function readUnloadedSources(
   database: SqlDatabase,
   transaction: SqlExecutor,
   candidates: readonly LocalHealthEvidenceRecord[],
   dependencies: readonly LocalHealthEvidenceRecord[],
-  withheld: ReadonlySet<string>,
 ): Promise<UnloadedSources> {
   const rows = new Set(
     [...candidates, ...dependencies].map(entry => entry.record.id),
@@ -55,12 +57,13 @@ export async function readUnloadedSources(
   const present = await presentIds(
     transaction,
     dependencyIds(candidates.filter(citesNamedSources)).filter(
-      id => !rows.has(id) && !withheld.has(id),
+      id => !rows.has(id),
     ),
   );
   return {
     present,
     async readPresent() {
+      if (!present.size) return present;
       let current: ReadonlySet<string> = new Set();
       await database.transaction(async tx => {
         current = await presentIds(tx, [...present]);

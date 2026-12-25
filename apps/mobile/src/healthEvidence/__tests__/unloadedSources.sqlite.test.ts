@@ -5,13 +5,21 @@ import type { LocalHealthEvidenceRecord } from '../localEvidenceQueries';
 import { readUnloadedSources } from '../unloadedSources';
 
 const at = '2026-10-02T00:00:00Z';
-const row = (id: string, sources: string[]) => {
+const row = (
+  id: string,
+  sources: string[],
+  origin: 'imported' | 'derived' = 'derived',
+) => {
   const record = HealthObservationSchema.parse({
     id,
     effectiveAt: at,
     recordedAt: at,
     ingestedAt: at,
-    provenance: { origin: 'derived', sourceRecordIds: sources },
+    provenance: {
+      origin,
+      sourceRecordIds: sources,
+      ...(origin === 'imported' && { source: { system: 'healthkit' } }),
+    },
     reviewState: { status: 'unreviewed' },
     observationKind: 'measurement',
     concept: 'heart_rate',
@@ -26,29 +34,33 @@ const question = (...sources: string[]) =>
     record: { id: 'question', provenance: { sourceRecordIds: sources } },
   }) as unknown as LocalHealthEvidenceRecord;
 
-async function read(
-  candidates: readonly LocalHealthEvidenceRecord[],
-  withheld: string[] = [],
-) {
+async function read(candidates: readonly LocalHealthEvidenceRecord[]) {
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(database);
     const records = createRecordRepository(database);
-    await records.put('health_observation', row('derived', ['named']).record);
+    for (const { kind, record } of [
+      row('import', ['named'], 'imported'),
+      row('derived', ['deleted']),
+    ])
+      await records.put(kind, record);
     const execute = jest.spyOn(database, 'execute');
     const { present, readPresent } = await readUnloadedSources(
       database,
       database,
       candidates,
       [],
-      new Set(withheld),
     );
     const statements = execute.mock.calls.length;
-    await records.delete('health_observation', 'derived');
+    const transaction = jest.spyOn(database, 'transaction');
+    await records.delete('health_observation', 'import');
+    transaction.mockClear();
+    const later = [...(await readPresent())];
     return {
       present: [...present],
       statements,
-      later: [...(await readPresent())],
+      later,
+      transactions: transaction.mock.calls.length,
     };
   } finally {
     close();
@@ -56,25 +68,19 @@ async function read(
 }
 
 test('one statement tells the named sources of a question from the absent ones', async () => {
-  expect(await read([question('named', 'absent')])).toEqual({
+  expect(await read([question('named', 'deleted', 'absent')])).toEqual({
     present: ['named'],
     statements: 1,
     later: [],
+    transactions: 1,
   });
 });
 
-test('nothing is read when every source has its row', async () => {
+test('nothing is read, at the lookup or later, when every source has its row', async () => {
   const source = row('loaded', ['loaded']);
   expect(await read([question('loaded'), source])).toMatchObject({
     present: [],
     statements: 0,
+    transactions: 0,
   });
-});
-
-test('a row cannot vouch for a source that only it names', async () => {
-  expect((await read([row('derived', ['named'])])).present).toEqual([]);
-});
-
-test('a source that is stored but withheld is not present', async () => {
-  expect((await read([question('derived')], ['derived'])).present).toEqual([]);
 });

@@ -129,7 +129,7 @@ export function personalEvidenceSource(
   );
   return {
     sourceEntry,
-    /** The read already knew that a source is deleted, replaced or withheld. */
+    /** The read already knew that a source is deleted, replaced or kept from AI. */
     sourceGone:
       input.unloadedSources !== undefined &&
       sourceIdsToValidate.some(
