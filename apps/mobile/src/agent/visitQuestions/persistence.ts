@@ -45,6 +45,7 @@ import {
 import { visitAppointmentRevision } from './visitAppointmentRevision';
 import { notifyReviewedQuestionCommit } from './reviewedQuestionCommits';
 import { appendVisitQuestionPeriod } from '../../storage/visitQuestionPeriods';
+import { beginReviewMemory } from '../../storage/visitReviewMemory';
 
 export interface SaveReviewedVisitQuestionsInput {
   readonly appointmentId: string;
@@ -62,6 +63,9 @@ export interface SaveReviewedVisitQuestionsInput {
   readonly generationNotices?: readonly string[];
   /** Rechecks what the transaction cannot read, immediately before the write. */
   readonly revalidateEvidence: RevalidateVisitEvidence;
+  /** The save took an earlier memory out of AI use. Its row changed without a
+   * memory write, so open lists of saved memories learn it only from here. */
+  readonly onMemoryRetired?: () => void;
 }
 
 export interface SaveReviewedVisitQuestionsResult {
@@ -71,7 +75,9 @@ export interface SaveReviewedVisitQuestionsResult {
   readonly memoryStatus: 'saved' | 'retry_required';
 }
 
-/** Replaces only this appointment's reviewed list, then upserts its source-linked memory.
+/** Replaces only this appointment's reviewed list, then writes its source-linked memory.
+ * The same transaction takes the memory of the list before out of AI use, whether
+ * or not the new one can be written afterwards.
  * Only new questions are checked against the records. A saved question belongs
  * to the person: later record changes neither block it nor rewrite its sources.
  * A new question whose evidence fails is refused alone; the others are saved. */
@@ -191,6 +197,9 @@ export async function saveReviewedVisitQuestions(
           });
       }
     }
+    const review = await beginReviewMemory(
+      ...([sql, input.appointmentId, reviewed, existing] as const),
+    );
     const deletion = await beginVisitNotice(sql, input, reviewed);
     for (const question of changed) {
       await writer.put('visit_question', question);
@@ -205,6 +214,7 @@ export async function saveReviewedVisitQuestions(
     const deleted = await deletion.finish();
     return {
       ...{ appointment, accepted, deleted, savedSourceDates },
+      memory: await review.finish(),
       questions: reviewed,
       refused: refusedNow,
     };
@@ -214,15 +224,15 @@ export async function saveReviewedVisitQuestions(
   notifyVisitNotice(saved.deleted);
   notifyReviewedQuestionCommit(input.appointmentId);
 
-  // A restored legacy row has no verifiable source location; do not promote it
-  // into freshly reviewed memory as though its original evidence were current.
-  const memoryStatus = saved.accepted.some(question => question.legacySource)
-    ? ('retry_required' as const)
+  if (saved.memory.retired) input.onMemoryRetired?.();
+
+  const memoryStatus = saved.memory.current
+    ? ('saved' as const)
     : await saveReviewedVisitQuestionMemory(
         input.memory,
         saved.appointment,
         input.appointmentId,
-        saved.questions,
+        saved.memory.questions,
         collectVisitQuestionCitations(saved.accepted.filter(isNew)),
         metadataByCitation,
         saved.savedSourceDates,

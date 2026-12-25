@@ -16,6 +16,14 @@ import * as extraction from '../../agent/encounter/extraction';
 import { installSelectedPlanPageBridge } from '../testSupport/selectedPlanPageBridge';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 
+jest.mock('../../agent/execution/settingsConsentCredential', () => ({
+  settingsConsentCredential: async () => ({
+    epoch: 'synthetic-credential',
+    isCurrent: () => true,
+    subscribe: () => () => {},
+  }),
+}));
+
 test('a stock nine-segment start cannot adopt a later selection after the first local read', async () => {
   const f = await harness(9);
   let epoch = 0;
@@ -63,7 +71,7 @@ test('a stock nine-segment start cannot adopt a later selection after the first 
 
 // Both native readiness failures must stop before consent or submission.
 test.each([false, true])(
-  'stock Plan reports unavailable without an issuer (bridge installed: %s)',
+  'stock Plan reports a failed request without an issuer (bridge installed: %s)',
   async bridgeInstalled => {
     const f = await harness(9, 'plan');
     const authorize = jest.fn(async () => 'authorized' as const);
@@ -77,7 +85,7 @@ test.each([false, true])(
     );
     try {
       await controller.start({ authorize });
-      expect(controller.state.status).toBe('unavailable');
+      expect(controller.state.status).toBe('request-failed');
       expect(authorize).not.toHaveBeenCalled();
       expect(f.calls()).toBe(0);
       expect(f.prepare).not.toHaveBeenCalled();
@@ -138,7 +146,7 @@ test.each([
   // An unknown saved pair cannot be used; the resolver is not needed for that.
   ['unsupported', 'model-unavailable', 0],
   // A usable model without its native page owner is not a model problem.
-  ['plan-no-owner', 'unavailable', 1],
+  ['plan-no-owner', 'request-failed', 1],
 ] as const)(
   'long review rejects %s before remote execution',
   async (lane, expectedStatus, resolved) => {

@@ -215,6 +215,7 @@ export async function resolveSettingsConsentTarget(
         c();
       };
     },
+    permissionCurrent: () => credential.isCurrent() && authorityCurrent(),
     isCurrent: () =>
       !target.signal.aborted &&
       selectionCurrent() &&
