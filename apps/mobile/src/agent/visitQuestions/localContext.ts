@@ -34,6 +34,7 @@ import {
 import { runVisitQuestionWorkflow } from './workflow';
 import { createBoundedVisitQuestionChunkBuilder } from './boundedEvidenceChunks';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
+import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import type { VisitQuestionEvidenceItem } from './taskContract';
 import type { VisitQuestionEvidenceMetadata } from './evidence';
 
@@ -86,7 +87,10 @@ export async function prepareUpcomingVisitQuestionContext(input: {
     ...input,
     queryService,
     store: memoryStore,
-    repository,
+    repository: {
+      ...repository,
+      get: createLocalHealthEvidenceRepository(localDatabase).readRecord,
+    },
     ...(memory
       ? {
           memory: {
