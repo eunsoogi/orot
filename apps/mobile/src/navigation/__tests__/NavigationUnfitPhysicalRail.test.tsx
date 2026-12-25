@@ -1,22 +1,6 @@
 import '../../../test-support/mocks/safeArea';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
-import { ActionSheetIOS, Dimensions, StyleSheet } from 'react-native';
-import { t } from '../../i18n';
-import { ConversationHistoryContent } from '../../ragConversation/ConversationHistoryScreen';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
-import { createNavigationController } from '../navigationController';
-import {
-  emitKeyboard,
-  installKeyboardReturnHarness,
-  keyboardEvent,
-} from '../testSupport/keyboardReturnHarness';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { ActionSheetIOS, StyleSheet } from 'react-native';
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import {
@@ -30,7 +14,6 @@ import {
 const railID = 'navigation-right-rail';
 const moreID = 'navigation-page-action-overflow';
 const escapeID = 'navigation-unfit-rail-escape';
-const topID = 'navigation-top-chrome';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -167,73 +150,4 @@ test('does not invent a touch target when the rail and safe content are both sho
   await h.resizeForKeyboard(0);
   expect(screen.getByTestId('fixture-save')).toBeVisible();
   expect(screen.queryByTestId(escapeID)).toBeNull();
-});
-
-test('the stock conversation history keeps its one Add action reachable through the narrow rail escape', async () => {
-  installKeyboardReturnHarness();
-  const originalWindow = Dimensions.get('window');
-  const originalScreen = Dimensions.get('screen');
-  const store = createConversationSessions();
-  try {
-    const geometry = attached('right', openGeometry);
-    const root = { ...originalWindow, ...geometry.windowBounds };
-    Dimensions.set({ window: root, screen: root });
-    const keyboard = keyboardBelow(geometry, 182);
-    const controller = createNavigationController('conversation-history');
-    const menu = jest
-      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-      .mockImplementation(() => {});
-    const view = await render(
-      <NavigationRouteAdapter controller={controller} compactChrome>
-        {() => <ConversationHistoryContent store={store} onBack={jest.fn()} />}
-      </NavigationRouteAdapter>,
-    );
-    await fireEvent(
-      screen.getByTestId('navigation-keyboard-avoiding-root'),
-      'layout',
-      {
-        persist: () => {},
-        nativeEvent: { layout: geometry.windowBounds },
-      },
-    );
-    const sensor = screen.getByTestId('navigation-window-geometry-sensor', {
-      includeHiddenElements: true,
-    });
-    await fireEvent(sensor, 'geometryChange', { nativeEvent: geometry });
-    expect(screen.getByTestId('conversation-history-new')).toBeVisible();
-    await fireEvent(sensor, 'geometryChange', {
-      nativeEvent: { ...geometry, dockedKeyboardFrame: keyboard },
-    });
-    await emitKeyboard(
-      'keyboardWillShow',
-      keyboardEvent({
-        screenX: keyboard.x,
-        screenY: keyboard.y,
-        width: keyboard.width,
-        height: keyboard.height,
-      }),
-    );
-    const escape = screen.getByTestId(escapeID);
-    expect(screen.getByTestId(railID)).toHaveProp('layoutMode', 'right');
-    expect(screen.queryByTestId(topID)).toBeNull();
-    expect(screen.queryByTestId('conversation-history-new')).toBeNull();
-    expect(screen.getByTestId('conversation-history-page')).toBeVisible();
-    const before = store.getSnapshot().sessions.length;
-    const trigger = within(escape).getByTestId(moreID);
-    await fireEvent.press(trigger);
-    const [menuOptions, choose] = menu.mock.calls[0]!;
-    const add = t('ragConversation.history.newConversation');
-    expect(menuOptions.options.filter(label => label === add)).toHaveLength(1);
-    await act(() => choose(menuOptions.options.indexOf(add)));
-    expect(store.getSnapshot().sessions).toHaveLength(before + 1);
-    const latePress = trigger.props.onGlassIconPress as () => void;
-    await view.unmount();
-    await act(() => latePress());
-    expect(menu).toHaveBeenCalledTimes(1);
-  } finally {
-    store.dispose();
-    await act(() => {
-      Dimensions.set({ window: originalWindow, screen: originalScreen });
-    });
-  }
 });

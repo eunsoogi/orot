@@ -16,10 +16,8 @@ import type {
   VisitQuestionCandidate,
   SavedQuestionRevision,
 } from './taskContract';
-import {
-  editsSavedQuestion,
-  validateQuestionIdentities,
-} from './persistenceIdentity';
+import { validateQuestionIdentities } from './persistenceIdentity';
+import { editsSavedQuestion } from './savedQuestionEdits';
 import {
   assertNewVisitQuestionEvidence,
   assertVisitQuestionList,

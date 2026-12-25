@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { formatDateTime } from '../../../i18n';
 import { heartRateTransport } from '../testSupport/heartRateTransport';
 import {

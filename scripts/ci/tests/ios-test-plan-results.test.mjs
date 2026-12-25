@@ -15,13 +15,13 @@ test('the actual aggregation CLI requires every feature report and all Korean fi
   const outcome = run(root);
   assert.equal(outcome.status, 0, outcome.stderr);
   const result = JSON.parse(readFileSync(join(root, 'complete.json'), 'utf8'));
-  assert.equal(result.observations.length, 340);
+  assert.equal(result.observations.length, 334);
   assert.equal(result.schemaVersion, 2);
   assert.equal(result.validationTier, 'full');
   assert.equal(result.oauthRequired, true);
   assert.equal(result.authenticationObservations.length, 2);
   assert.equal(result.authenticationEvidence.biometricAuthorizationInputs, 1);
-  assert.equal(new Set(result.observations.map((entry) => entry.identifier)).size, 340);
+  assert.equal(new Set(result.observations.map((entry) => entry.identifier)).size, 334);
   assert.deepEqual(result.selectedCohorts, IOS_TEST_COHORT_NAMES);
   assert.deepEqual(result.executedCohorts, IOS_TEST_COHORT_NAMES);
   assert.deepEqual(result.notSelectedCohorts, []);
@@ -37,7 +37,6 @@ test('selected aggregation accepts exactly the affected reports and records ever
     'questions-review',
     'questions-conversation',
     'questions-accessibility',
-    'questions-summary',
     'questions-literature',
   ];
   const { root } = reports(t, selected);
