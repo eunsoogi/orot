@@ -86,6 +86,9 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
     generations: readonly HostGeneration[];
     packing: ReturnType<typeof native.counting>;
   }[] = [];
+  // A finished turn can't be repeated, so a failed count check waits until its
+  // times and SDK usage are written.
+  const countFailures: string[] = [];
   try {
     const availability = await transport.availability();
     expect(availability.status).toBe('available');
@@ -118,11 +121,13 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
             },
           });
         }
+      const noteCountFailure = (error: unknown) => {
+        countFailures.push(String(error));
+      };
       const counted = new Map(
-        (await transport.countInputs()).map(({ index, nativeTokens }) => [
-          index,
-          nativeTokens,
-        ]),
+        ((await transport.countInputs().catch(noteCountFailure)) ?? []).map(
+          ({ index, nativeTokens }) => [index, nativeTokens],
+        ),
       );
       for (const { turn, packing, ...rest } of measured) {
         const generations = rest.generations.map(generation => ({
@@ -134,18 +139,26 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
           appleContextTokenCounter,
           generations,
           packing,
+        ).catch(noteCountFailure);
+        turns.push(
+          measureTurn({
+            ...turn,
+            generations,
+            nativeCounting: nativeCounting || undefined,
+          }),
         );
-        turns.push(measureTurn({ ...turn, generations, nativeCounting }));
       }
       // A count must never start an SDK session.
-      expect(await transport.drain()).toEqual([]);
+      const started = await transport.drain().catch(noteCountFailure);
+      if (started?.length) countFailures.push('A count started a session.');
     });
   } finally {
     restoreClock();
     await transport.close();
   }
-  expect(native.rejected()).toEqual([]);
   writeAppleTurnReport(turns, scenarios, rounds, env.OROT_APPLE_TURN_OUT);
+  expect(native.rejected()).toEqual([]);
+  expect(countFailures).toEqual([]);
   expect(turns).toHaveLength(rounds * scenarios.length);
   for (const turn of turns) expect(turn.nativeCounting?.packing.failed).toBe(0);
 });

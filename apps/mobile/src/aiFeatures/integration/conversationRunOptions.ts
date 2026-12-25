@@ -22,8 +22,7 @@ export { modelCheckpointScope } from './conversationModelCheckpointScope';
 export { liveConversationTurn } from './liveConversationTurn';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import type { DefaultPublicSearchResult } from './defaultPublicSearch';
-import type { PublicSearchCharge } from './defaultPublicSearch';
+import type * as PublicSearch from './defaultPublicSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
 import { inLiveTurn, type LiveTurn } from '../../providers/liveConversation';
 import { guardHistory } from './conversationHistoryProviderGuard';
@@ -42,7 +41,7 @@ export function conversationRunWorkflow<
   execution: T,
   current: () => Promise<boolean>,
   hasHistory: boolean,
-  search: PublicSearchCharge & LiveTurn,
+  search: PublicSearch.PublicSearchCharge & LiveTurn,
 ) {
   return {
     ...guardHistory(inLiveTurn(execution, search), current, hasHistory),
@@ -107,7 +106,7 @@ export function conversationRunRequest(input: {
   readonly history: Parameters<typeof admittedDialogueSummary>[0];
   readonly retention: ReturnType<typeof createConversationRetentionBridge>;
   readonly rag: Rag.RagConversationRunOptions['rag'];
-  readonly search: DefaultPublicSearchResult;
+  readonly search: PublicSearch.DefaultPublicSearchResult;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly workflow: Rag.RagConversationRunOptions['workflow'];
 }): Rag.RagConversationRunOptions {

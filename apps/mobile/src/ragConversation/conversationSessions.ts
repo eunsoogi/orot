@@ -49,7 +49,6 @@ export function createConversationSessions(
     const opened = next.activeId !== snapshot.activeId;
     if (opened) {
       epoch.selection++;
-      options.releaseLiveContext?.();
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
     snapshot = files.keep(carryUnsentText(options, snapshot, next));

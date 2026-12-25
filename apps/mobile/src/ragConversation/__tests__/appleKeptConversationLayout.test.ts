@@ -49,7 +49,8 @@ async function onDevice(response: LanguageModelResponse) {
   };
   const generate = async (wire: AppleNativeRequest) => {
     wires.push(wire);
-    return response;
+    // The native session counts every reply, which shows that this one is not cut.
+    return { ...response, outputTokenCount: 40 };
   };
   const provider = new AppleOnDeviceFoundationModelsProvider(
     keepAppleConversation(
@@ -111,7 +112,7 @@ async function shown(provider: LanguageModelProvider) {
 test.each([
   ['a valid layout', [layout], true],
   ['an unfinished layout', ['☐ 천만에요.', '{'], false],
-  ['a second try, which has no layout', undefined, false],
+  ['a reply without a layout', undefined, false],
 ] as const)(
   'a kept session and a cloud model show the same for %s',
   async (_name, frames, presented) => {

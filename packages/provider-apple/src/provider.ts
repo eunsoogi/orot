@@ -12,7 +12,6 @@ import type {
   AppleFoundationModelsNativeBridge,
   AppleGenerationOptions,
   AppleModelAvailability,
-  AppleRequestSession,
 } from './types';
 import {
   abortError,
@@ -20,9 +19,8 @@ import {
   nativeBridgeFailure,
   nativeStreamPacket,
   appleAvailabilityFailure,
-  analysisArguments,
-  appleConversation,
   generateArguments,
+  streamArguments,
   validateRequest,
 } from './helpers';
 import {
@@ -125,25 +123,11 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       // Only the local model starts a fresh session for the answer after a lookup.
       const fresh = lookupAnswer && this.capabilities.processing === 'on-device';
       const session = repeated ? 'repeat' : fresh ? 'fresh' : undefined;
-      const args: [number?, AppleRequestSession?, (() => void)?] =
-        this.capabilities.orderedStructuredStream || lookupAnswer
-          ? [options.analysisContextWindow, session, cancel]
-          : analysisArguments(options);
-      const conversation = appleConversation(options);
+      const owned = this.capabilities.orderedStructuredStream || lookupAnswer;
+      const args = streamArguments(options, session, cancel, owned);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
-        return beganAppleNativeStream(
-          conversation
-            ? this.native.stream(
-                wire,
-                requestId,
-                options.analysisContextWindow,
-                session,
-                cancel,
-                conversation,
-              )
-            : this.native.stream(wire, requestId, ...args),
-        );
+        return beganAppleNativeStream(this.native.stream(wire, requestId, ...args));
       });
       if (!started) {
         yield refusedAppleHandoff();

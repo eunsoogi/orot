@@ -11,6 +11,7 @@ import type {
   AppleGenerationOptions,
   AppleModelAvailability,
   AppleNativeStreamPacket,
+  AppleRequestSession,
 } from './types';
 
 export function validateRequest(request: LanguageModelRequest): ProviderError | undefined {
@@ -55,6 +56,19 @@ export function generateArguments(
   const conversation = appleConversation(options);
   const [window, session] = analysisArguments(options);
   return conversation ? [window, session, conversation] : analysisArguments(options);
+}
+
+/** `owned` streams end their native request through `cancel`; so does a live conversation. */
+export function streamArguments(
+  options: AppleGenerationOptions,
+  session: AppleRequestSession | undefined,
+  cancel: () => void,
+  owned?: boolean,
+): [number?, AppleRequestSession?, (() => void)?, AppleConversationInvocation?] {
+  const conversation = appleConversation(options);
+  const { analysisContextWindow } = options;
+  if (conversation) return [analysisContextWindow, session, cancel, conversation];
+  return owned ? [analysisContextWindow, session, cancel] : analysisArguments(options);
 }
 
 export function appleAvailabilityFailure(

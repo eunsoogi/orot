@@ -28,3 +28,12 @@ export function takeAcceptedAnswerKind() {
   accepted = undefined;
   return kind;
 }
+
+/** The app's result, with the kind of an answer it accepted. */
+export const answerStatus = (turn: {
+  readonly status: string;
+  readonly validatedAnswerKind?: AcceptedAnswerKind;
+}) =>
+  turn.validatedAnswerKind
+    ? `${turn.status} (${turn.validatedAnswerKind})`
+    : turn.status;

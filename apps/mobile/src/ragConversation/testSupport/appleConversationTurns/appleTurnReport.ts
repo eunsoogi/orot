@@ -5,6 +5,7 @@ import type {
   BridgeRequestRecord,
 } from './appleTurnNativeModule';
 import type { HostGeneration, MeasuredGeneration } from './appleTurnTransport';
+import { answerStatus } from './appleTurnAcceptedAnswer';
 import { median } from './appleTurnMedian';
 
 export interface MachineLoad {
@@ -228,11 +229,7 @@ export function summarize(
       scenario: id,
       title: titles[id] ?? id,
       rounds: own.length,
-      statuses: own.map(turn =>
-        turn.validatedAnswerKind
-          ? `${turn.status} (${turn.validatedAnswerKind})`
-          : turn.status,
-      ),
+      statuses: own.map(answerStatus),
       firstVisibleKinds: own.map(turn => turn.firstVisibleKind ?? 'none'),
       paths,
       median: {
