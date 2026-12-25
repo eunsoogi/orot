@@ -177,6 +177,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
   'src/ragConversation/useConversationReadingPosition.ts': 'phase',
   'src/ragConversation/useReplyScroll.ts': 'phase',
+  // Check a saved question again after a return, only while it has no button. Hides nothing.
+  'src/ragConversation/EarlierInterruptedRequest.tsx': 'phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
   // Authorize memory operations, protect settings, recover only pending reads or writes.

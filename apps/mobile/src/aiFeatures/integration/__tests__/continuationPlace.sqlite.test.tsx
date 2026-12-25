@@ -139,6 +139,32 @@ test.each(places)(
 );
 
 test.each(places)(
+  'an app that starts behind the lock screen shows the button once it is open, in the %s conversation',
+  async place => {
+    const f = await endedApp('on-device');
+    try {
+      const { app, view } = await restartedScreen(
+        f,
+        askedBeforeFirstRequest(),
+        place,
+        async () => {
+          f.device.lock();
+        },
+      );
+      expect(continueButton()).toBeNull();
+      await act(async () => {
+        f.device.unlock();
+      });
+      await shown();
+      expect(app.requests).toEqual([]);
+      await view.unmount();
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test.each(places)(
   'a first reply that was already shown stays with the continued question, in the %s conversation',
   async place => {
     const f = await endedApp('on-device');
