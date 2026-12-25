@@ -9,6 +9,7 @@ import {
 } from '../testSupport/personalEvidenceTestSupport';
 import { HealthObservationSchema } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
+import { materialValues } from '../materialValues';
 
 test('all personal evidence payloads explain step units without changing the source quantity', async () => {
   const record = HealthObservationSchema.parse({
@@ -31,10 +32,13 @@ test('all personal evidence payloads explain step units without changing the sou
     memoryStorage: { listRecords: async () => [] },
     registry: new LocalEvidenceReferenceRegistry(),
   });
-  expect(snapshot.items[0]?.content).toContain(persisted.text);
+  const { content } = snapshot.items[0]!;
+  expect(materialValues(content)).toContain(persisted.text);
+  expect(content).toContain('"단위":"걸음"');
   expect(snapshot.items[0]?.content).toContain('steps_not_occurrences');
   expect(snapshot.items[0]?.effectiveTime).toBe('2035-01-01T00:00:00Z');
-  expect(snapshot.items[0]?.content).toContain('2035-01-01T00:05:00Z');
+  expect(content).toContain('2035년 1월 1일 00:05');
+  expect(materialValues(content)).toContain('2035-01-01T00:05:00Z');
   expect(record.value).toEqual({
     kind: 'quantity',
     amount: 233,
@@ -69,7 +73,8 @@ test('explains a saved HealthKit sleep category and interval without inventing a
     registry: new LocalEvidenceReferenceRegistry(),
   });
   expect(snapshot.items[0]?.content).toContain('코어 수면');
-  expect(snapshot.items[0]?.content).toContain('1800');
+  expect(snapshot.items[0]?.content).toContain('30분');
+  expect(materialValues(snapshot.items[0]!.content)).toContain('1800');
   expect(snapshot.items[0]?.content).toContain(
     'single_sample_not_nightly_total',
   );

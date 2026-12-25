@@ -71,23 +71,23 @@ const wire = () =>
     .join('\n')
     .replaceAll('\\', '');
 
-test('sends and cites both types under their exact names', async () => {
+test('sends and cites both types under their names in the app', async () => {
   await attachBoth();
   await fixture.pressSend();
   await waitFor(() => expect(fixture.generate).toHaveBeenCalledTimes(1));
   const outcome = await fixture.send.mock.results[0]?.value;
   expect(outcome.status).toBe('answer');
   for (const [concept, amount] of [
-    ['resting_heart_rate', 57],
-    ['walking_heart_rate_average', 93],
+    ['안정 시 심박수', 57],
+    ['걷기 평균 심박수', 93],
   ] as const)
     expect(wire()).toMatch(
       new RegExp(
-        `"concept":"${concept}","value":\\{"kind":"quantity","amount":${amount},`,
+        `"항목":"${concept}","값":\\{"종류":"수량","수치":${amount},`,
         'u',
       ),
     );
-  expect(wire()).not.toMatch(/"concept":"heart_rate"/u);
+  expect(wire()).not.toMatch(/"항목":"심박수"/u);
 
   const signal = new AbortController().signal;
   const archive = createArchivedCitationService(async () => fixture.data);
@@ -152,9 +152,9 @@ test('general evidence search in a Conversation still withholds both types', asy
   await send('심박수 기록을 찾아 주세요.', [], signal, {
     inputOrigin: 'composer',
   });
-  expect(found).toMatch(/heart_rate/u);
+  expect(found).toMatch(/"항목":"심박수"/u);
   expect(found).toMatch(/\b71\b/u);
   expect(found).not.toMatch(
-    /resting_heart_rate|walking_heart_rate|\b(57|93)\b/u,
+    /resting_heart_rate|walking_heart_rate|안정 시 심박수|걷기 평균 심박수|\b(57|93)\b/u,
   );
 });

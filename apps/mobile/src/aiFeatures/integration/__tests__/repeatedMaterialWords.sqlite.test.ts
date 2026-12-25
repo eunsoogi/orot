@@ -1,20 +1,18 @@
 import '../../../../test-support/mocks/memoryDatabase';
 import { connectResponsesAccount } from '../../../providers/openAiResponses/testSupport/connectedResponsesAccount';
-import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import * as civilTime from '../../../i18n/civilTime';
 import {
   coverageWindow,
+  putCoverageRecords,
   seedCoverageRecords,
 } from '../../../healthEvidence/healthContext/testSupport/coverageRecords';
 import { appDataReads } from '../../../conversationTools/appDataReads';
+import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { prepareReportDatabase } from '../testSupport/dailyReportFailureStageFixtures';
-import {
-  runExternalPattern,
-  seedPatternDays,
-} from '../testSupport/externalPatternRun';
+import { runExternalPattern } from '../testSupport/externalPatternRun';
 import {
   earlyMorning,
   expectAppWords,
@@ -22,6 +20,7 @@ import {
   repeatedSymptomTime,
   repeatedWeightTime,
   seedEarlyMorningSymptom,
+  seedEarlyMorningWeight,
 } from '../testSupport/earlyMorningRecords';
 import { runDailySummary } from '../testSupport/dailySummaryRun';
 import { visitQuestionRun } from '../testSupport/externalVisitRun';
@@ -42,9 +41,12 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 const kinds = Object.keys(healthQuestions) as (keyof typeof healthQuestions)[];
-/** Tool results and questions; the declared tools name ISO arguments. */
+/** Tool results and questions. The declared tools name ISO arguments, so the
+ * call that the model itself made repeats them. */
 const evidenceOf = (body: string) => {
-  const plain = body.replaceAll('\\', '');
+  const plain = body
+    .replaceAll('\\', '')
+    .replace(/"window":\{"fromInclusive":"[^}]*\}/gu, '');
   const from = plain.indexOf('health_context: ');
   expect(from).toBeGreaterThan(-1);
   return plain.slice(from, plain.indexOf('"coverage":', from) + 1 || undefined);
@@ -81,80 +83,112 @@ describe.each(cases)('%s with a %s record set', (kind, size) => {
   );
 });
 
-test.each(reportRoutes)(
-  'a visit question of %s shows the local time it repeats',
-  async route => {
-    const { bodies, saved } = await visitQuestionRun(route, {
-      window: {
-        fromInclusive: '2026-09-30T15:00:00Z',
-        toExclusive: '2026-10-04T15:00:00Z',
-        timeZone: 'Asia/Seoul',
-      },
-      seed: records => putWeightAt(records, '2026-10-02T21:19:00.000Z'),
-      rationale: body => `${repeatedWeightTime(body)} 함께 확인해요.`,
-    });
-    expect(bodies.at(-1)).toContain('2026년 10월 3일 06:19');
-    expect(bodies.at(-1)).not.toContain('T21:19');
-    expect(saved).toContain('2026년 10월 3일 06:19에 잰 체중');
-    expect(saved).not.toContain('21:19에');
-  },
-);
+describe.each(['short', 'dense'] as const)('with a %s record set', size => {
+  const { fromInclusive, toExclusive, timeZone } = coverageWindow(size);
 
-test.each(reportRoutes)(
-  'a Daily Summary of %s gives and keeps the local time',
-  async route => {
-    let given = '';
-    const { report, reopened } = await runDailySummary(route, {
-      seed: database =>
-        putWeightAt(
-          createRecordRepository(database),
-          '2035-01-01T10:19:00.000Z',
-        ),
-      value: facts => {
-        const weight = facts.find(({ text }) =>
-          text.includes(String(earlyMorning.kilograms)),
-        )!;
-        given = weight.text;
-        return { indexes: [weight.index] };
-      },
-    });
-    expect(given).toContain('2035년 1월 1일 19:19');
-    expectAppWords(given);
-    const shown = report.observations.map(({ text }) => text).join('\n');
-    expect(shown).toContain('2035년 1월 1일 19:19');
-    expectAppWords(shown);
-    expect(reopened).toEqual(report);
-  },
-);
-
-test.each(reportRoutes)(
-  'Health Pattern Finder of %s reads the local time and shows no stored time',
-  async route => {
-    const model = await createReportModel(route, (_body, index) =>
-      index
-        ? JSON.stringify({
-            type: 'result',
-            value: { presentation: 'difference-first' },
-          })
-        : {
-            id: 'pattern-read',
-            name: appDataReads.health,
-            arguments: { topics: ['measurements'] },
-          },
-    );
-    const f = openFinalSaveSqlite(true);
-    try {
-      await prepareReportDatabase(f.database);
-      await seedPatternDays(f.database, 10);
-      const { result } = await runExternalPattern(f.database, model, {
-        readHealthContext: createHealthContextReader(f.database),
+  test.each(reportRoutes)(
+    'a visit question of %s shows the local time it repeats',
+    async route => {
+      const { bodies, saved } = await visitQuestionRun(route, {
+        window: { fromInclusive, toExclusive, timeZone },
+        seed: async records => {
+          await putCoverageRecords(records, size);
+          await putWeightAt(records, earlyMorning.instant);
+        },
+        rationale: body => `${repeatedWeightTime(body)} 함께 확인해요.`,
       });
-      expect(result).toMatchObject({ status: 'ready' });
-      expect(model.bodies).toHaveLength(2);
-      expectAppWords(evidenceOf(model.bodies[1]!));
-      expect(JSON.stringify(result)).not.toMatch(/count\/min/u);
-    } finally {
-      f.close();
-    }
-  },
-);
+      expect(bodies.at(-1)).toContain(earlyMorning.shown);
+      expect(bodies.at(-1)).toContain('회/분');
+      expectAppWords(evidenceOf(bodies.at(-1)!));
+      expect(saved).toContain(`${earlyMorning.shown}에 잰 체중`);
+      expect(saved).not.toContain('21:19에');
+    },
+  );
+
+  test.each(reportRoutes)(
+    'a Daily Summary of %s gives and keeps the local time',
+    async route => {
+      let given = '';
+      const { report, reopened } = await runDailySummary(route, {
+        day: { localDate: '2026-12-23', timeZone, now: toExclusive },
+        seed: async database => {
+          await seedCoverageRecords(database, size);
+          await seedEarlyMorningWeight(database);
+        },
+        value: facts => {
+          given = facts.map(({ text }) => text).join('\n');
+          const weight = facts.find(({ text }) =>
+            text.includes(String(earlyMorning.kilograms)),
+          )!;
+          return { indexes: [weight.index] };
+        },
+      });
+      expect(given).toContain(earlyMorning.shown);
+      expectAppWords(given);
+      const shown = report.observations.map(({ text }) => text).join('\n');
+      expect(shown).toContain(earlyMorning.shown);
+      expectAppWords(shown);
+      expect(reopened).toEqual(report);
+    },
+  );
+
+  test.each(reportRoutes)(
+    'Health Pattern Finder of %s reads the local time and shows no stored time',
+    async route => {
+      const model = await createReportModel(route, (_body, index) =>
+        index
+          ? JSON.stringify({
+              type: 'result',
+              value: { presentation: 'no-meaningful-difference' },
+            })
+          : {
+              id: 'pattern-read',
+              name: appDataReads.health,
+              arguments: { topics: ['measurements', 'activity', 'sleep'] },
+            },
+      );
+      const f = openFinalSaveSqlite(true);
+      try {
+        await prepareReportDatabase(f.database);
+        await seedCoverageRecords(f.database, size);
+        const { result } = await runExternalPattern(
+          f.database,
+          model,
+          { readHealthContext: createHealthContextReader(f.database) },
+          {
+            window: {
+              fromInclusive: '2026-11-24T15:00:00.000Z',
+              toExclusive: '2026-12-22T15:00:00.000Z',
+              timeZone,
+            },
+            plan: healthPatternPlanFor(
+              'asleep-duration',
+              'asleep-duration',
+              'same_civil_day',
+              'weekday_vs_weekend_observed',
+            )!,
+          },
+        );
+        expect(result).toMatchObject({ status: 'no-meaningful-difference' });
+        expect(model.bodies).toHaveLength(2);
+        // Its answer is only the name of a layout, so the times in the source
+        // references of this request reach no person. The material is worded.
+        const evidence = evidenceOf(model.bodies[1]!).replace(
+          /"effectiveTime":"[^"]*"/gu,
+          '',
+        );
+        expect(evidence).toContain('2026년 12월 23일 00:00');
+        expect(evidence).toContain('걸음');
+        expectAppWords(evidence);
+        // The sentences on the screen, without the references to the sources.
+        const shown = Object.values(result).filter(
+          value => typeof value === 'string',
+        );
+        expect(shown.length).toBeGreaterThan(3);
+        expectAppWords(shown.join('\n'));
+      } finally {
+        f.close();
+      }
+    },
+  );
+});

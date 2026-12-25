@@ -7,6 +7,7 @@ import {
 } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../../../agent/visitQuestions/workflow';
+import type { HealthContextTopic } from '../../../healthEvidence/healthContext/types';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { reportObservation } from './dailyReportFailureStageFixtures';
 import {
@@ -71,6 +72,7 @@ export async function visitQuestionRun(
     silent,
     seed,
     window = periodWindow,
+    topics = ['measurements'],
     rationale = () => '기간별 기록을 의료진과 함께 확인할 수 있어요.',
   }: {
     readonly silent?: SilentPoint;
@@ -78,6 +80,7 @@ export async function visitQuestionRun(
       records: ReturnType<typeof createRecordRepository>,
     ) => Promise<void>;
     readonly window?: typeof periodWindow;
+    readonly topics?: readonly HealthContextTopic[];
     readonly rationale?: (body: string) => string;
   },
 ) {
@@ -89,7 +92,7 @@ export async function visitQuestionRun(
       ...(isAppleRoute(route)
         ? { period: { mode: 'explicit', window } }
         : { window }),
-      topics: ['measurements'],
+      topics,
       detail: 'weekly',
     },
   };

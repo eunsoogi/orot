@@ -9,6 +9,7 @@ import {
 } from '../../healthEvidence/healthContext/testSupport/coverageMaterial';
 import {
   coverageWindow,
+  type CoverageSize,
   seedCoverageRecords,
 } from '../../healthEvidence/healthContext/testSupport/coverageRecords';
 import {
@@ -54,9 +55,10 @@ jest.mock('../../voiceSettings/liveConversationToolsAuthorization', () => ({
 async function voiceRead(
   topics: readonly HealthContextTopic[],
   seed?: (database: SqlDatabase) => Promise<void>,
+  size: CoverageSize = 'short',
 ) {
   const storage = await fixture(async database => {
-    await seedCoverageRecords(database, 'short');
+    await seedCoverageRecords(database, size);
     await seed?.(database);
   });
   const { policy } = witness;
@@ -81,7 +83,7 @@ async function voiceRead(
         protectedDataAvailable: async () => true,
         openData: async () => ({
           ...(await storage.openData()),
-          resolveHealthContextWindow: async () => coverageWindow('short'),
+          resolveHealthContextWindow: async () => coverageWindow(size),
         }),
       }),
     () => true,
@@ -130,10 +132,18 @@ test('a voice call hears that the days of a medication include skipped doses', a
   );
 });
 
-test('a voice call hears the time and the unit in the words of the app', async () => {
-  jest.spyOn(civilTime, 'deviceTimeZone').mockReturnValue('Asia/Seoul');
-  const [heard] = await voiceRead(['measurements'], seedEarlyMorningWeight);
-  expect(heard).toContain(earlyMorning.shown);
-  expect(heard).toContain('회/분');
-  expectAppWords(heard!);
-});
+test.each(['short', 'dense'] as const)(
+  'a voice call hears the time and the unit in the words of the app from a %s record set',
+  async size => {
+    jest.spyOn(civilTime, 'deviceTimeZone').mockReturnValue('Asia/Seoul');
+    const heard: string[] = [];
+    // One topic for each read, as all of the dense set exceed one voice result.
+    for (const topic of HEALTH_CONTEXT_TOPICS)
+      heard.push(...(await voiceRead([topic], seedEarlyMorningWeight, size)));
+    const all = heard.join('\n');
+    expect(all).toContain(earlyMorning.shown);
+    expect(all).toContain('회/분');
+    expect(all).toContain('걸음');
+    expectAppWords(all);
+  },
+);
