@@ -14,6 +14,8 @@ export function sendReviewedDirectPhotoGroup(input: {
   readonly images: readonly string[];
   readonly prompt: string;
   readonly controller: AbortController;
+  /** Ends the transfer because the selection, account or consent changed. */
+  readonly withdraw: () => void;
   readonly admitted: () => boolean;
   readonly prepare: () => boolean | Promise<boolean>;
   readonly atNativeStart: () => boolean;
@@ -27,6 +29,7 @@ export function sendReviewedDirectPhotoGroup(input: {
     images,
     prompt,
     controller,
+    withdraw,
     admitted,
     prepare,
     atNativeStart,
@@ -71,7 +74,7 @@ export function sendReviewedDirectPhotoGroup(input: {
       active() && admitted() && atNativeStart() && active() && admitted(),
     subscribeInvalidation(listener) {
       const revoke = () => {
-        controller.abort();
+        withdraw();
         listener();
       };
       const stopOwner = authorization.subscribe(revoke);

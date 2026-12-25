@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { conversationDirectPhotoPorts as native } from './conversationDirectPhotoPorts';
 import { useDirectPhotoDraftLifecycle } from './useDirectPhotoDraftLifecycle';
 import { useDirectPhotoPublisher } from './DirectPhotoPresentationScope';
+import { returnStoppedPhoto } from './unsentComposer';
 import type {
   ConversationSession,
   ConversationSessions,
@@ -20,6 +21,8 @@ export function useConversationDirectPhoto(
 ) {
   const publish = useDirectPhotoPublisher();
   const active = useRef<AbortController | null>(null);
+  const composerLeft = useRef(false);
+  const { continuous } = store;
   const owner = useRef(isEntryCurrent);
   owner.current = isEntryCurrent;
   const { id: sessionId } = session;
@@ -40,19 +43,20 @@ export function useConversationDirectPhoto(
       // request is cancelled and may expose an interruption, never a pending row.
       if (accepted.getSnapshot()?.sessionId !== sessionId) {
         const controller = active.current;
-        if (
-          controller &&
-          (sceneLeaving ||
-            AppState.currentState === 'inactive' ||
-            AppState.currentState === 'background')
-        )
+        const appLeft =
+          AppState.currentState === 'inactive' ||
+          AppState.currentState === 'background';
+        // A new selection number replaces the composer: its message returns.
+        composerLeft.current = sceneLeaving && !appLeft && continuous;
+        if (controller && (sceneLeaving || appLeft) && !composerLeft.current)
           accepted.interruptUnleased(controller);
         controller?.abort();
+        composerLeft.current = false;
         active.current = null;
       }
       publish?.(null);
     },
-    [accepted, publish, sessionId],
+    [accepted, continuous, publish, sessionId],
   );
   const {
     state,
@@ -93,7 +97,16 @@ export function useConversationDirectPhoto(
     active.current = controller;
     const owns = () =>
       active.current === controller && !controller.signal.aborted && current();
-    return { controller, owns };
+    const action = {
+      controller,
+      owns,
+      withdrawn: false,
+      withdraw() {
+        action.withdrawn = true;
+        controller.abort();
+      },
+    };
+    return action;
   };
   const pick = async () => {
     const action = begin();
@@ -115,12 +128,33 @@ export function useConversationDirectPhoto(
     }
   };
   const send = async () => {
-    if (!state.images) return;
+    if (!state.images || active.current) return;
+    if (owner.current && !owner.current()) return;
+    // A failed check of the model or the history is tried again by this Send.
+    if (
+      !paused.current &&
+      !current() &&
+      !(await store.confirmPhotoSend(sessionId))
+    )
+      return;
+    const images = store.directPhotoDrafts.read(sessionId);
+    if (!images) return;
     const action = begin();
-    if (!action) return;
+    if (!action) return store.refuseSend(sessionId);
+    action.controller.signal.addEventListener(
+      'abort',
+      () => {
+        const returns = composerLeft.current || action.withdrawn;
+        if (!returnStoppedPhoto(store, sessionId, images, returns)) return;
+        // The composer owns the photos again; the ended Send must not clear them.
+        active.current = null;
+        setState({ images });
+      },
+      { once: true },
+    );
     await performDirectPhotoSend({
       action,
-      images: state.images,
+      images,
       publish,
       sessionId,
       ports,

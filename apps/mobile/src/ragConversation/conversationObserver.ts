@@ -48,6 +48,9 @@ export type RagConversationObserver = Pick<
   ) => Promise<
     import('./conversationWorkflowContinuation').ConversationWorkflowContinuation['persisted']
   >;
+  /** Asked right before each request to the model, on every route. False: the
+   * chosen model changed, so the first request must not leave. */
+  readonly beforeModelRequest?: () => boolean;
   /** Status-only provider observation starts inside authorized, current model invocation. */
   readonly onProviderExecution?: (
     signal?: AbortSignal,

@@ -39,7 +39,10 @@ export function continuousSessionOption(
     report = false,
   ) => {
     previous = undefined;
-    templateSelection = null;
+    // Keep the prior templateSelection witness until the next lookup finishes
+    // so selectionUnchanged() still reports a saved-model change while a
+    // lookup is running or after it fails. captureTemplateSelection stays
+    // guarded by `previous = undefined`.
     const witness = captureSelectionWitness?.();
     const selected = await select(signal);
     const metadata = report ? apiOptionOwner(selected.option) : undefined;

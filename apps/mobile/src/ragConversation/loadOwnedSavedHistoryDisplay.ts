@@ -108,7 +108,8 @@ async function loadOwnedSavedHistoryDisplay(input: {
       ? {
           restoring: false,
           restoreFailed: false,
-          error: '',
+          // The notice about an unsent message outlives the first read.
+          ...(input.find(id)?.errorSurface ? {} : { error: '' }),
         }
       : {}),
   });
