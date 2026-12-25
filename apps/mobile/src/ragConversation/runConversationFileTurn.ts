@@ -174,7 +174,11 @@ export async function runConversationFileTurn(input: {
             signal: controller.signal,
             isCurrent: live,
             protectedCurrent: () => canRead(live),
-            citationProtection: canRead,
+            // The source outlives the turn. `canRead` ends for good at the first
+            // lock, so each press binds its own check and opens after an unlock.
+            citationProtection: async viewCurrent =>
+              (await bindLocalProtectedDataGeneration()?.(viewCurrent)) ===
+              true,
           },
         },
       );
