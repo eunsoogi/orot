@@ -1,6 +1,10 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import {
+  answerFigureReaders,
+  type OpenAnswerRecords,
+} from './openAnswerSource';
 import type { EvidenceSourceDocument } from './evidenceSourceDocument';
 import { fingerprint, stableJson } from './evidenceUtils';
 
@@ -92,6 +96,7 @@ export function createOverviewMetricEvidence<
   function register(
     registry: LocalEvidenceReferenceRegistry,
     prepared: P,
+    open?: OpenAnswerRecords,
     original?: EvidenceReference,
   ) {
     const { retained } = prepared;
@@ -109,18 +114,7 @@ export function createOverviewMetricEvidence<
         reviewState: 'unknown',
       },
       content: content(prepared),
-      validate: prepared.revalidate,
-      async readSource(signal) {
-        return (await prepared.revalidate(signal))
-          ? {
-              status: 'available',
-              document: {
-                sourceKind: 'personal_record',
-                records: prepared.observations,
-              },
-            }
-          : { status: 'changed' };
-      },
+      ...answerFigureReaders(prepared.observations, prepared.revalidate, open),
     });
   }
 
@@ -147,7 +141,7 @@ export function createOverviewMetricEvidence<
         )
       )
         return;
-      return register(registry, prepared, source.reference);
+      return register(registry, prepared, undefined, source.reference);
     } catch {
       // A restored source is unavailable when exact current membership fails.
     }

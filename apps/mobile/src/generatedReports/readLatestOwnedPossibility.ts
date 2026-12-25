@@ -64,16 +64,18 @@ export async function readLatestOwnedPossibility(
 ) {
   const continuity = admission.overviewContinuity;
   // At a Glance reads one committed transaction under its display owner.
-  // Strict callers keep the epoch proof and the two-pass comparison.
+  // Strict callers keep the two-pass comparison. One that repeats it before
+  // every use needs no epoch proof, which would end at a write of other rows.
   const display = presentation === 'overview' && continuity !== undefined;
   // The global Overview winner needs its own retained display owner.
   const shouldFindNewest = newestOverview && display;
-  const proof = display
-    ? holdOverviewPossibilityDisplayOwner(database, signal, {
-        ...admission,
-        overviewContinuity: continuity,
-      })
-    : holdSelectedPossibilityAdmission(database, signal, admission);
+  const proof =
+    continuity && (display || admission.comparesOnEveryUse)
+      ? holdOverviewPossibilityDisplayOwner(database, signal, {
+          ...admission,
+          overviewContinuity: continuity,
+        })
+      : holdSelectedPossibilityAdmission(database, signal, admission);
   if (!proof) throw new Error('Report owner is unavailable.');
   const selected = async () => {
     const result: {

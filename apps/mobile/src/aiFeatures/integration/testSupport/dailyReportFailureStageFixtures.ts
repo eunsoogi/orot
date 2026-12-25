@@ -73,12 +73,13 @@ export function reportService(
   options: {
     remoteProcessing?: boolean;
     createRunId?: () => string;
+    now?: () => string;
     authorize?: () => Promise<'authorized' | 'renewal_required'>;
   } = {},
 ) {
   return createDailyReportService({
     database,
-    now: () => '2035-01-01T12:00:00Z',
+    now: options.now ?? (() => '2035-01-01T12:00:00Z'),
     createRunId: options.createRunId ?? (() => 'synthetic-run'),
     resolveSelected: async () =>
       selectedReportProvider(model, options.remoteProcessing),
