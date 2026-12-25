@@ -204,16 +204,19 @@ export async function restart(filename: string) {
 
 type StopAt = 'step 2 fails' | 'closed between the steps';
 /** Delete as the person does, and stop after the marks. Closing the app is a
- * copy of the database and the files at that moment. */
+ * copy of the database and the files at that moment. `saveOver` stores first what
+ * was made from the source. */
 export async function stopDeletion(
   f: { database: SqlDatabase; filename: string },
   kind: Kind,
   at: StopAt,
   from: 'list' | 'detail' = 'list',
+  saveOver?: (id: string, kept: string) => Promise<unknown>,
 ) {
   await launch(f.database);
   const id = await save(f.database, kind);
   const kept = await save(f.database, kind);
+  await saveOver?.(id, kept);
   const files: Files = { [id]: 'original', [kept]: 'original' };
   const copy = `${f.filename}.closed`;
   let closedFiles: Files = {};
