@@ -131,9 +131,13 @@ test.each(['source deletion', 'revision changes'] as const)(
       const replacement = await save(1);
       expect(replacement.memoryStatus).toBe('saved');
       expect(replacement.questions[0]?.healthContextSources).toBeUndefined();
-      const { rows } = await f.database.execute(
-        'SELECT id,record_json FROM agent_memory_records',
-      );
+      const memoryRows = async () =>
+        (
+          await f.database.execute(
+            'SELECT id,record_json FROM agent_memory_records',
+          )
+        ).rows;
+      const rows = await memoryRows();
       expect(rows).toHaveLength(1);
       const saved = decodeAgentMemoryRecord(rows[0]!.record_json);
       expect(saved.id).not.toBe(old.id);
@@ -158,13 +162,7 @@ test.each(['source deletion', 'revision changes'] as const)(
        BEGIN SELECT RAISE(ABORT,'synthetic receipt rejection'); END`,
       );
       expect((await save(2)).memoryStatus).toBe('retry_required');
-      expect(
-        (
-          await f.database.execute(
-            'SELECT id,record_json FROM agent_memory_records',
-          )
-        ).rows,
-      ).toEqual(rows);
+      expect(await memoryRows()).toEqual(rows);
       expect(
         (await f.database.execute(`SELECT * FROM ${witnessTable}`)).rows,
       ).toEqual(receipts);
@@ -177,14 +175,7 @@ test.each(['source deletion', 'revision changes'] as const)(
       expect(written.id).not.toBe(saved.id);
       // An edited text is a new memory. The one before it keeps its own row.
       expect(written.createdAt).toBeGreaterThan(saved.createdAt);
-      expect(
-        (
-          await f.database.execute(
-            'SELECT id,record_json FROM agent_memory_records WHERE id=?',
-            [saved.id],
-          )
-        ).rows,
-      ).toEqual(rows);
+      expect(await memoryRows()).toContainEqual(rows[0]);
       await memory.close();
       const next = { ...written, createdAt: saved.createdAt };
       await storeAsReplacement(f.database, next.id, next.createdAt);

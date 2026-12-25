@@ -132,12 +132,12 @@ async function retireEarlierReviewMemories(
     async isCurrent() {
       let current = 0;
       for (const record of kept) {
-        const { rows } = await tx.execute(
+        const stillStored = await tx.execute(
           'SELECT 1 FROM agent_memory_records WHERE id = ?',
           [record.id],
         );
         // Removing a question deletes the memories of its visit.
-        if (!rows.length) continue;
+        if (!stillStored.rows.length) continue;
         if (memoryPeriodIds(record).length)
           await renewMemoryPeriodAttestation(tx, record);
         const { sourceIds: stored } = record.meta.provenance as {
