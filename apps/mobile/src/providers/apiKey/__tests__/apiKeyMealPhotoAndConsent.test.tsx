@@ -1,13 +1,10 @@
-import { render } from '@testing-library/react-native';
 import { conversationModelPhotoInput } from '../../../aiFeatures/integration/conversationModelPhotoInput';
 import { syntheticDirectJPEG } from '../../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createMealMenuRecognitionConsent } from '../../../diet/mealMenuRecognitionConsent';
-import { DietMenuAnalysisConsent } from '../../../diet/DietMenuAnalysisConsent';
 import {
   lookupFixture,
   sha256,
 } from '../../../diet/testSupport/mealMenuRecognitionTestSupport';
-import { t } from '../../../i18n';
 import type { ApiHttpResponse } from '../apiKeyProviderTypes';
 import { photoSelection } from '../testSupport/apiKeyPhotoSelection';
 
@@ -139,44 +136,5 @@ test('meal consent binds API-key receipts to the active credential epoch', async
     expect(await consent.has(planTarget)).toBe(true);
   } finally {
     fixture.close();
-  }
-});
-
-test('meal consent screen displays Gemini free-tier caution with accessible label only for Gemini', async () => {
-  const renderConsent = (providerId: string, recipient: string) =>
-    render(
-      <DietMenuAnalysisConsent
-        input={{
-          status: 'supported',
-          providerId,
-          modelId: 'synthetic-model',
-          recipient,
-          providerName: providerId,
-          modelName: 'Synthetic model',
-          send: jest.fn(),
-        }}
-        agreeing={false}
-        failed={false}
-        onAgree={jest.fn()}
-        onSkip={jest.fn()}
-      />,
-    );
-  const geminiView = await renderConsent('gemini-api', 'Google Gemini API');
-  const box = geminiView.getByTestId('diet-analysis-consent-vendor-notice');
-  expect(box).toHaveTextContent(t('apiKeyProvider.selectionFreeTier'));
-  expect(box.props.accessibilityLabel).toBe(
-    `${t('apiKeyProvider.noticeLabel')}, ${t('apiKeyProvider.selectionFreeTier')}`,
-  );
-  await geminiView.unmount();
-
-  for (const [id, recipient] of [
-    ['anthropic-api', 'Anthropic Claude API'],
-    ['chatgpt-plan:acct:gpt-6.2-sol', t('nextVisit.recipient.chatgpt')],
-  ] as const) {
-    const view = await renderConsent(id, recipient);
-    expect(
-      view.queryByTestId('diet-analysis-consent-vendor-notice'),
-    ).toBeNull();
-    await view.unmount();
   }
 });

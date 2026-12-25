@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { deferred } from '../../../test-support/deferred';
-import * as classifier from '../../diet/classifyDayPhotos';
 import * as steps from '../../diet/dayClassificationSteps';
 import type {
   DayPhoto,
@@ -18,7 +17,7 @@ export const preparing = '선택한 사진을 준비하고 있어요.';
 
 /** The retained Diet tab with a held scan and classification and a real copy of
  * every synthetic food photo, so a test can interrupt each step on its own. */
-export async function dayPhotoHarness(count: number, hasConsent = true) {
+export async function dayPhotoHarness(count: number) {
   const f = await createHarness();
   const grants = await lookupFixture();
   jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(grants.database);
@@ -45,11 +44,8 @@ export async function dayPhotoHarness(count: number, hasConsent = true) {
     .spyOn(steps, 'prepareDayClassification')
     .mockImplementation(async () => {
       await scan.promise;
-      return { status: 'ready', model: {} as never, info, hasConsent };
+      return { status: 'ready', model: {} as never, info };
     });
-  jest.spyOn(classifier, 'dayConsent').mockReturnValue({
-    grant: async () => 'digest',
-  } as never);
   const classify = jest
     .spyOn(steps, 'runDayPhotoBatches')
     .mockImplementation(async () => {

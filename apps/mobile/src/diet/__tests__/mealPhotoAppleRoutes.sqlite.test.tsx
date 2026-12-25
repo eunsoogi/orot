@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { render } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { readMeal } from '@orot/storage';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
@@ -6,9 +6,7 @@ import {
   setupPhotoSend,
   syntheticDirectJPEG,
 } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
-import { t } from '../../i18n';
 import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
-import { DietMenuAnalysisConsent } from '../DietMenuAnalysisConsent';
 import { DietMenuAnalysisProgress } from '../DietMenuAnalysisProgress';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import {
@@ -20,7 +18,7 @@ import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
 /**
  * Apple Intelligence routes in the shared meal photo flow: support is read from the
  * exact route at runtime, a model limitation stays distinct from an unusable route,
- * the on-device and Private Cloud Compute destinations keep separate consent, and a
+ * only Private Cloud Compute needs a transfer consent, and a
  * failed on-device analysis never falls back to the cloud.
  */
 type Fixture = Awaited<ReturnType<typeof lookupFixture>>;
@@ -102,23 +100,23 @@ test('a text-only model takes the same entry path and stays unsupported', async 
 test('on-device needs no connection; Private Cloud Compute stops offline', async () => {
   const apple = appleImageInputFixture();
   const offline = async () => true;
-  expect((await check(apple.onDevice, offline)).status).toBe(
-    'consent_required',
-  );
+  expect((await check(apple.onDevice, offline)).status).toBe('ready');
   expect(await check(apple.privateCloud, offline)).toEqual({
     status: 'offline',
   });
 });
 
-test('on-device and Private Cloud Compute keep separate consent', async () => {
+test('photos on the device need no consent, which never covers Private Cloud Compute', async () => {
   const apple = appleImageInputFixture();
   const local = await check(apple.onDevice);
   const cloud = await check(apple.privateCloud);
   if (!('input' in local) || !('input' in cloud)) throw new Error('gate');
   expect(local.input.destination).toBe('on-device');
   expect(cloud.input.destination).toBe('remote');
-  await f.consent.grant(recognitionTarget(local.input));
-  expect((await check(apple.onDevice)).status).toBe('ready');
+  expect(local.status).toBe('ready');
+  // There is nothing to agree to, so nothing is stored that another route could use.
+  expect(await f.consent.grant(recognitionTarget(local.input))).toBeNull();
+  expect(f.receipts.digests.size).toBe(0);
   expect((await check(apple.privateCloud)).status).toBe('consent_required');
 });
 
@@ -141,12 +139,11 @@ test('a failed on-device analysis never falls back to the cloud', async () => {
     fence: () => () => true,
     subscribeModel: () => () => undefined,
   });
-  const asked = await ports.check('manual');
-  if (asked.status !== 'consent_required') throw new Error(asked.status);
-  await ports.agree(asked.input);
+  const gate = await ports.check('manual');
+  if (gate.status !== 'ready') throw new Error(gate.status);
   const run = await ports.run({
     mealIds: ['meal-1'],
-    photoInput: asked.input,
+    photoInput: gate.input,
     signal: new AbortController().signal,
   });
   expect(run.outcomes).toEqual([
@@ -159,82 +156,26 @@ test('a failed on-device analysis never falls back to the cloud', async () => {
 });
 
 test.each(['onDevice', 'privateCloud'] as const)(
-  'consent and progress for %s name the destination and its transfer wording',
+  'progress for %s names the destination and its transfer wording',
   async route => {
     const apple = appleImageInputFixture();
     const gate = await check(apple[route]);
     if (!('input' in gate)) throw new Error(gate.status);
     const view = await render(
-      <>
-        <DietMenuAnalysisConsent
-          input={gate.input}
-          agreeing={false}
-          failed={false}
-          onAgree={jest.fn()}
-          onSkip={jest.fn()}
-        />
-        <DietMenuAnalysisProgress
-          total={1}
-          finished={0}
-          photoCount={4}
-          onSkip={jest.fn()}
-        />
-      </>,
+      <DietMenuAnalysisProgress
+        total={1}
+        finished={0}
+        photoCount={4}
+        onSkip={jest.fn()}
+      />,
     );
-    expect(view.getByText(gate.input.recipient)).toBeTruthy();
     if (route === 'onDevice') {
-      expect(view.getByText(t('diet.consent.titleOnDevice'))).toBeTruthy();
-      expect(view.getByText(t('diet.consent.cautionOnDevice'))).toBeTruthy();
       // No visible text, announcement or label implies a send off the iPhone.
       expect(view.queryAllByText(/보내|전송|받는 곳/)).toEqual([]);
-      expect(view.queryByTestId('diet-analysis-recipient')).toBeNull();
       expect(
         AccessibilityInfo.announceForAccessibility,
       ).not.toHaveBeenCalledWith(expect.stringMatching(/보내/));
-    } else {
-      expect(view.getByText(t('diet.consent.title'))).toBeTruthy();
-      expect(view.queryByText(t('diet.consent.titleOnDevice'))).toBeNull();
     }
     await view.unmount();
   },
 );
-
-test('local consent opens without scrolling and permits only concealed overflow when it no longer fits', async () => {
-  const gate = await check(appleImageInputFixture().onDevice);
-  if (!('input' in gate)) throw new Error(gate.status);
-  const onAgree = jest.fn();
-  const onSkip = jest.fn();
-  const view = await render(
-    <DietMenuAnalysisConsent
-      input={gate.input}
-      agreeing={false}
-      failed={false}
-      onAgree={onAgree}
-      onSkip={onSkip}
-    />,
-  );
-  const scroll = () => view.getByTestId('diet-analysis-consent-scroll');
-  const page = view.getByTestId('diet-analysis-consent-page');
-  const layout = (height: number) => ({
-    nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
-  });
-  await fireEvent(scroll(), 'layout', layout(640));
-  await fireEvent(page, 'layout', layout(620));
-  expect(scroll().props.scrollEnabled).toBe(false);
-  expect(scroll().props.showsVerticalScrollIndicator).toBe(false);
-  expect(view.getByText(t('diet.consent.titleOnDevice'))).toBeTruthy();
-  expect(view.getByText(t('diet.consent.cautionOnDevice'))).toBeTruthy();
-  expect(view.getByText(t('diet.consent.futureOnDevice'))).toBeTruthy();
-
-  // Growth models larger text or error disclosure; a larger window fits again.
-  await fireEvent(page, 'layout', layout(710));
-  expect(scroll().props.scrollEnabled).toBe(true);
-  expect(scroll().props.showsVerticalScrollIndicator).toBe(false);
-  await fireEvent.press(view.getByTestId('diet-analysis-consent-accept'));
-  await fireEvent.press(view.getByTestId('diet-analysis-consent-skip'));
-  expect(onAgree).toHaveBeenCalledTimes(1);
-  expect(onSkip).toHaveBeenCalledTimes(1);
-  await fireEvent(scroll(), 'layout', layout(730));
-  expect(scroll().props.scrollEnabled).toBe(false);
-  await view.unmount();
-});
