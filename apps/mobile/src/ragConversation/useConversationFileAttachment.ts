@@ -9,6 +9,7 @@ import {
   pickConversationFile,
   removeConversationFile,
 } from './conversationFileNativeModule';
+import { tellLostFile } from './lostConversationFile';
 import { shouldBlockTextOnlySendForFileDraft } from './conversationFileTransferPolicy';
 import { dispatchConversationFileSend } from './dispatchConversationFileSend';
 import {
@@ -22,8 +23,8 @@ import {
 } from './useComposerDocument';
 import { useReferencePickerLifecycle } from './useReferencePickerLifecycle';
 
-/** A chosen file is no record of this app; deleting one does not touch it. */
-const keepFile = () => {};
+/** The open picker lists files outside this app, so no deletion touches it. */
+const keepPicker = () => {};
 
 /**
  * Picks and sends one file. The chosen file belongs to the app and stays in the
@@ -83,7 +84,7 @@ export function useConversationFileAttachment({
     close: closePicker,
     stop,
     suspend: pause,
-    deleted: keepFile,
+    deleted: keepPicker,
   });
 
   const pick = async () => {
@@ -159,6 +160,7 @@ export function useConversationFileAttachment({
     const ownsSend = () =>
       !controller.signal.aborted && current({ sending: true });
     let consumed = false;
+    const tellLost = tellLostFile(store, id);
     try {
       const result = await dispatchConversationFileSend({
         store,
@@ -175,17 +177,13 @@ export function useConversationFileAttachment({
         },
       });
       if (ownsSend()) setError(fileSendErrorCopy(result));
-      // The app or another conversation ended this Send after the single-use
-      // read: the text is back in the composer, but the file is gone.
+      // Something other than the person ended this Send after the single-use read.
       else if (
         consumed &&
         result.status !== 'answer' &&
         !cancelled.current.has(controller)
       )
-        store.refuseSend(
-          store.getSnapshot().activeId,
-          t('ragConversation.file.unavailable'),
-        );
+        tellLost();
     } finally {
       documents.settle(document, controller, false);
       release();

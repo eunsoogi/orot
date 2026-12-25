@@ -74,6 +74,7 @@ jest.mock('../generatedMaterialSelection', () => ({
       identity: () => ({}),
       read: async () => 'Synthetic result',
       holdRevision: mockHold(current),
+      retired: () => false,
       recheck: async () => current() && mockSourceReady(),
     }),
   }),

@@ -8,7 +8,7 @@ import type { ConversationSessions } from './conversationSessionTypes';
 
 /** Every event that can end or pause an open picker, in one place. The callbacks
  * must be stable; unmounting or disabling the picker closes it. A choice that is
- * already in the composer stays through all of them but a clear of the data. */
+ * already in the composer is not touched here: its holder follows its source. */
 export function useReferencePickerLifecycle({
   store,
   enabled,
@@ -30,6 +30,7 @@ export function useReferencePickerLifecycle({
   readonly stop: () => void;
   /** App switch or lock: stop new work without removing displayed content. */
   readonly suspend: () => void;
+  /** A source is gone, so the open picker may show a removed row. */
   readonly deleted: (ids?: ReadonlySet<string>) => void;
 }) {
   const root = useRootConversationVisibilitySubscription();
@@ -48,10 +49,7 @@ export function useReferencePickerLifecycle({
       store.directPhotoDrafts.interrupt(leave, suspend),
       store.directPhotoDrafts.subscribe(changed),
       store.photoDrafts.subscribe(changed),
-      subscribeLocalDataClear(() => {
-        leave();
-        store.directPhotoDrafts.documents.clear();
-      }),
+      subscribeLocalDataClear(leave),
       subscribeLocalSourceDeletion((_origin, ids) => deleted(ids)),
       root?.(visible => {
         if (!visible) leave();

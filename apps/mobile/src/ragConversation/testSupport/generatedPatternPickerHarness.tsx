@@ -94,6 +94,9 @@ export function protectGeneratedPatternSelection(db: SqlDatabase) {
     lock() {
       protectedData = false;
     },
+    unlock() {
+      protectedData = true;
+    },
     restore() {
       open.mockRestore();
       gate.mockRestore();

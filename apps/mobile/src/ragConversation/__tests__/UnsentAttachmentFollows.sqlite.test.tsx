@@ -2,7 +2,7 @@ import '../testSupport/hideConversationSavedRecaps';
 import '../testSupport/mockSessionsContext';
 import '../testSupport/mockDirectPhotoPorts';
 import '../../../test-support/mocks/conversationExecution';
-import { act, cleanup, screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import {
   attachDocument,
   chip,
@@ -11,42 +11,26 @@ import {
   mockSourceReady,
   sentDocument,
 } from '../testSupport/composerDocumentChoices';
-import { Alert } from 'react-native';
-import { t } from '../../i18n';
 import { conversationSelectedFilePorts } from '../conversationSelectedFileAuthorization';
-import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
+import { composerDocumentScreen } from '../testSupport/composerDocumentScreen';
 import {
   input,
   pressSend,
   type,
   typed,
-  unsentMessageScreen,
 } from '../testSupport/unsentMessageScreen';
 
 jest.mock('react-native-keychain', () =>
   require('../../../test-support/keychainMock').emptyWritableKeychainMock(),
 );
-let f: Awaited<ReturnType<typeof unsentMessageScreen>>;
-let app: ReturnType<typeof mockDirectPhotoAppState>;
-const open = async (...models: Parameters<typeof unsentMessageScreen>) => {
-  f = await unsentMessageScreen(...models);
-  app = mockDirectPhotoAppState();
-  f.store.directPhotoDrafts.connect();
-  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  mockSourceReady.mockReset().mockResolvedValue(true);
+let f: Awaited<ReturnType<typeof composerDocumentScreen>>;
+let app: typeof f.app;
+const open = async (...models: Parameters<typeof composerDocumentScreen>) => {
+  f = await composerDocumentScreen(...models);
+  ({ app } = f);
 };
-afterEach(async () => {
-  // Subscriptions of the screen end before the phone they listen to is gone.
-  await cleanup();
-  f.close();
-  app.restore();
-});
-const change = async (model: string) => {
-  f.chooseModel(model);
-  fileModel(model);
-  await f.changeRevision();
-  await f.synchronize();
-};
+afterEach(() => f.dispose());
+const change = (model: string) => f.change(model);
 const stored = () => Promise.all([f.earlier, f.current].map(f.stored));
 
 describe.each(documentKinds)('a chosen %s', kind => {
@@ -108,15 +92,6 @@ describe.each(documentKinds)('a chosen %s', kind => {
     expect(f.send).not.toHaveBeenCalled();
 
     await pressSend();
-    if (kind === 'material') {
-      // This result changed since it was chosen: it is refused until removed.
-      expect(Alert.alert).toHaveBeenCalledWith(
-        t('ragConversation.material.blocked'),
-      );
-      expectWaiting();
-      expect(f.send).not.toHaveBeenCalled();
-      return;
-    }
     await waitFor(() => expect(f.send).toHaveBeenCalledTimes(1));
     expect(sentDocument(kind, f.send.mock.calls[0]![3])).toBeTruthy();
   });

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Keyboard } from 'react-native';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { t } from '../i18n';
@@ -28,7 +28,7 @@ type Ticket = {
 
 /** One composer owns the open picker; the attached rows belong to the app. */
 export function useHealthRecordPicker(scope: ComposerDocumentScope) {
-  const { store, enabled } = scope;
+  const { store, enabled, modelRevision } = scope;
   const held = useComposerDocument('health', scope);
   const { current, documents, stop } = held;
   const [view, setView] = useState<{
@@ -44,33 +44,18 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
     setView(undefined);
     setAttaching(false);
   }, []);
+  // An open list belongs to the model it was opened for.
+  useLayoutEffect(() => close, [modelRevision, close]);
   const suspend = useCallback(() => {
+    stop();
     const ticket = active.current;
     ticket?.browser?.suspend();
     if (ticket) ticket.attaching = false;
     setAttaching(false);
+  }, [stop]);
+  const deleted = useCallback((ids?: ReadonlySet<string>) => {
+    active.current?.browser?.removed(ids);
   }, []);
-  const deleted = useCallback(
-    (ids?: ReadonlySet<string>) => {
-      active.current?.browser?.removed(ids);
-      const document = documents.find('health');
-      if (!document) return;
-      const { pin, sources } = document;
-      if (ids) {
-        if ([...ids].some(item => sources.has(item)))
-          documents.retire(document);
-        return;
-      }
-      pin
-        .hold()
-        .then(witness => {
-          witness?.dispose();
-          if (pin.retired()) documents.retire(document);
-        })
-        .catch(() => {});
-    },
-    [documents],
-  );
   useReferencePickerLifecycle({
     store,
     enabled,
@@ -144,6 +129,11 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
     documents.add(document);
   };
 
+  /** A locked or inactive app shows nothing new; the next Send says it. */
+  const tellBlocked = () => {
+    if (!store.directPhotoDrafts.paused())
+      Alert.alert(t('ragConversation.health.blocked'));
+  };
   const dispatch = async (
     document: ComposerDocument<'health'>,
     onSend: ConversationScreenProps['onSend'],
@@ -168,7 +158,7 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
     });
     if (!documents.holds(document) || !pin.retired()) return;
     documents.retire(document);
-    Alert.alert(t('ragConversation.health.blocked'));
+    tellBlocked();
   };
 
   const { document } = held;
@@ -181,7 +171,7 @@ export function useHealthRecordPicker(scope: ComposerDocumentScope) {
     intercept(onSend: ConversationScreenProps['onSend']) {
       if (!document) return !!view;
       if (documents.running(document)) return true;
-      if (document.retired) Alert.alert(t('ragConversation.health.blocked'));
+      if (document.retired) tellBlocked();
       else if (!current()) held.refuse();
       else dispatch(document, onSend).catch(() => {});
       return true;

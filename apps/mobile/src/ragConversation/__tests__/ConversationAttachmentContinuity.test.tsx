@@ -70,7 +70,11 @@ jest.mock('../generatedMaterialSelection', () => ({
     return {
       rows: [row],
       remove: jest.fn(),
-      pick: async () => ({ preview: row, recheck: async () => true }),
+      pick: async () => ({
+        preview: row,
+        retired: () => false,
+        recheck: async () => true,
+      }),
     };
   },
 }));

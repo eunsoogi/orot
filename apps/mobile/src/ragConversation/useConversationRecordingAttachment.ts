@@ -50,15 +50,6 @@ export function useConversationRecordingAttachment(
     stop();
     pauseRecordingPicker(picker, setPage);
   }, [stop]);
-  const deleted = useCallback(
-    (ids?: ReadonlySet<string>) => {
-      close();
-      const document = documents.find('recording');
-      if (document && (!ids || ids.has(document.row.key)))
-        documents.remove(document);
-    },
-    [close, documents],
-  );
   // An open list belongs to the model it was opened for.
   useLayoutEffect(() => close, [modelRevision, close]);
   useReferencePickerLifecycle({
@@ -69,7 +60,7 @@ export function useConversationRecordingAttachment(
     close,
     stop,
     suspend,
-    deleted,
+    deleted: close,
   });
 
   const request = async () => {

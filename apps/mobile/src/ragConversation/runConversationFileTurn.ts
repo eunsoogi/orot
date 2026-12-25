@@ -210,6 +210,7 @@ export async function runConversationFileTurn(input: {
   try {
     const fileSender = currentFileConversationSender(sender, {
       ...input.draft,
+      ended: () => !owned(),
       attachedFile: {
         ...attachedName,
         mediaType: receipt.mediaType,

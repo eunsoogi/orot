@@ -51,12 +51,6 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
       setPage(ticket.catalog);
     }
   }, [close, stop]);
-  const deleted = useCallback(() => {
-    close();
-    // Keep only the removable card; the next Send says why it cannot go.
-    const document = documents.find('material');
-    if (document) documents.retire(document);
-  }, [close, documents]);
   useReferencePickerLifecycle({
     store,
     enabled,
@@ -65,7 +59,7 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
     close,
     stop,
     suspend,
-    deleted,
+    deleted: close,
   });
   const open = async () => {
     if (!current() || active.current || held.document) return;
@@ -124,16 +118,11 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
     setPage(undefined);
     documents.add(document);
   }
-  /** A result that changed since it was chosen is never sent. A lock during the
-   * check refuses this Send only. */
+  /** A result that changed since it was chosen is never sent. A lock or a failed
+   * read during the check refuses this Send only. */
   const recheck = async (document: ComposerDocument<'material'>) => {
     const same = await document.choice.recheck().catch(() => false);
-    if (
-      !same &&
-      !store.directPhotoDrafts.paused() &&
-      (await currentRecordingProtection())
-    )
-      documents.retire(document);
+    if (document.choice.retired()) documents.retire(document);
     return same;
   };
   const dispatch = (
@@ -172,7 +161,8 @@ export function useGeneratedMaterialPicker(scope: ComposerDocumentScope) {
       const { choice, retired } = document;
       // Report a blocked selection only on Send; the draft stays thumbnail-only.
       if (retired || !choice.read) {
-        Alert.alert(t('ragConversation.material.blocked'));
+        if (!store.directPhotoDrafts.paused())
+          Alert.alert(t('ragConversation.material.blocked'));
         if (!retired) recheck(document).catch(() => {});
       } else if (!current()) held.refuse();
       else dispatch(document, onSend).catch(() => {});

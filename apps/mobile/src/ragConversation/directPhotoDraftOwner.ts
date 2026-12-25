@@ -25,6 +25,14 @@ export function createDirectPhotoDraftOwner(
   const interruption = createConversationListeners();
   const suspension = createConversationListeners();
   const documents = createComposerDocuments();
+  const returning = new Set<() => void>();
+  const resume = () => {
+    paused = false;
+    for (const run of returning) {
+      returning.delete(run);
+      run();
+    }
+  };
 
   const clear = (id?: number) => {
     if (!draft || (id !== undefined && draft.id !== id)) return;
@@ -57,7 +65,7 @@ export function createDirectPhotoDraftOwner(
       }
       if (!paused) return;
       if (!draft && !locked) {
-        paused = false;
+        resume();
         return;
       }
       const expected = ++epoch;
@@ -73,7 +81,7 @@ export function createDirectPhotoDraftOwner(
           return;
         }
         locked = false;
-        paused = false;
+        resume();
       };
       // Keep the existing mounted preview through benign app switcher phases,
       // but never allow another action until the native protection recheck.
@@ -108,6 +116,12 @@ export function createDirectPhotoDraftOwner(
     clear,
     retire,
     paused: () => disposed || paused,
+    /** Runs now, or once the person is back in the unlocked app. */
+    whenActive(run: () => void) {
+      if (disposed) return;
+      if (paused) returning.add(run);
+      else run();
+    },
     /** The device was locked and nothing has confirmed the unlock since then. */
     locked: () => locked,
     revalidate() {
@@ -157,6 +171,7 @@ export function createDirectPhotoDraftOwner(
       // The app owner is unmounting; forget bytes before releasing its observers.
       draft = undefined;
       documents.clear();
+      returning.clear();
       changes.dispose();
       interruption.dispose();
       suspension.dispose();

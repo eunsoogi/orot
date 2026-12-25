@@ -1,3 +1,7 @@
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
 import { createConversationListeners } from './conversationListeners';
 import type { ConversationFileReceipt } from './conversationFileNativeModule';
 import type { RecentMediaRow } from '../routes/recentSourceReader';
@@ -55,14 +59,22 @@ export type ComposerDocument<
 
 /** The files, recordings, saved results and health records of the one composer.
  * Like its text and photos they belong to the app and not to a mounted screen,
- * so they stay when the current conversation or the selected model changes.
- * Holding one never reads, stores or sends anything. */
+ * so they stay when the current conversation or the selected model changes, and
+ * this holder alone follows their sources, also while no composer is mounted.
+ * Holding one never stores or sends anything. */
 export function createComposerDocuments() {
   let held: readonly ComposerDocument[] = [];
   let version = 0;
+  let cleared = 0;
+  let unfollow: (() => void) | undefined;
   const changes = createConversationListeners();
   const publish = () => {
     version++;
+    if (held.length) unfollow ??= follow();
+    else {
+      unfollow?.();
+      unfollow = undefined;
+    }
     changes.emit();
   };
   const holds = (document: ComposerDocument) => held.includes(document);
@@ -75,8 +87,56 @@ export function createComposerDocuments() {
     }
     publish();
   };
+  const clear = () => {
+    cleared++;
+    drop(held);
+  };
   const running = (document: ComposerDocument) =>
     document.sending?.signal.aborted === false;
+  const retire = (document: ComposerDocument) => {
+    if (!holds(document) || document.retired) return;
+    document.retired = true;
+    document.sending?.abort();
+    publish();
+  };
+  /** A deletion without IDs may concern every source. */
+  const deleted = (document: ComposerDocument, ids?: ReadonlySet<string>) => {
+    switch (document.kind) {
+      case 'recording':
+        if (!ids || ids.has(document.row.key)) drop([document]);
+        return;
+      case 'material':
+        // It may cite what is gone; the next Send says why it cannot go.
+        retire(document);
+        return;
+      case 'health': {
+        const { pin, sources } = document;
+        if (ids) {
+          if ([...ids].some(id => sources.has(id))) retire(document);
+          return;
+        }
+        pin
+          .hold()
+          .then(witness => {
+            witness?.dispose();
+            if (pin.retired()) retire(document);
+          })
+          .catch(() => {});
+        return;
+      }
+      default:
+      // A chosen file is no record of this app; deleting one does not touch it.
+    }
+  };
+  const follow = () => {
+    const stops = [
+      subscribeLocalDataClear(clear),
+      subscribeLocalSourceDeletion((_origin, ids) => {
+        for (const document of held) deleted(document, ids);
+      }),
+    ];
+    return () => stops.forEach(stop => stop());
+  };
   return {
     subscribe: changes.subscribe,
     version: () => version,
@@ -92,19 +152,17 @@ export function createComposerDocuments() {
     remove(document: ComposerDocument) {
       if (holds(document)) drop([document]);
     },
-    clear: () => drop(held),
+    clear,
+    /** Changes when the composer was emptied as a whole: its conversation or all
+     * data was deleted, or the person stopped it. */
+    cleared: () => cleared,
     /** The running Send used the choice up; nothing is left to release. */
     take(document: ComposerDocument) {
       if (!holds(document)) return;
       held = held.filter(item => item !== document);
       publish();
     },
-    retire(document: ComposerDocument) {
-      if (!holds(document) || document.retired) return;
-      document.retired = true;
-      document.sending?.abort();
-      publish();
-    },
+    retire,
     running,
     /** Starts one Send of a held choice, unless one is already running. */
     begin(document: ComposerDocument) {
