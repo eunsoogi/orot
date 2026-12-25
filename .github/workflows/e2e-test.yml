@@ -1,6 +1,5 @@
 name: E2E Test
-on:
-  # Run the complete inventory nightly or by explicit dispatch from main.
+on: # Run the complete inventory nightly or by explicit dispatch from main.
   schedule: [{ cron: '0 18 * * *' }]
   workflow_dispatch:
     inputs:
@@ -12,6 +11,7 @@ on:
       scenario_name: { type: string, required: false }
       source_run_id: { type: string, required: false }
       source_attempt: { type: string, required: false }
+      compile_cache: { type: choice, options: ['on', 'off'], default: 'on' }
 permissions:
   contents: read
 concurrency:
