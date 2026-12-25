@@ -156,10 +156,10 @@ test.each([
   { granted: ['europe-pmc-publication-search'] },
   { granted: [...searchGatedLiveConversationTools] },
 ])(
-  'common-tools-v5 registers granted searches and every save: $granted',
+  'common-tools-v6 registers granted searches and every save: $granted',
   ({ granted }) => {
     const registration = canonicalLiveCommonRegistration(
-      { policy: 'common-tools-v5' } as never,
+      { policy: 'common-tools-v6' } as never,
       granted,
     );
     const names = registration.tools.map(tool => tool.name);

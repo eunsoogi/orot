@@ -43,20 +43,26 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
   await retireHealthPeriodMarkerGuards(tx, 'visit_question_period_logical');
 }
 
-/** Save normalized dependencies atomically with the question; fixed descriptors remain in its backup payload too. */
+/** Save normalized dependencies atomically with the question; fixed descriptors remain in its backup payload too.
+ * A period already saved is only read, so checking a question again writes nothing. */
 export async function appendVisitQuestionPeriod(
   tx: SqlExecutor,
   questionId: string,
   source: VisitQuestionHealthContextSource,
 ) {
+  const period = [
+    questionId,
+    source.scope.topic,
+    localQueryTimestampKey(source.scope.window.fromInclusive),
+    localQueryTimestampKey(source.scope.window.toExclusive),
+  ];
+  const saved = await tx.execute(
+    'SELECT 1 FROM visit_question_periods WHERE question_id = ? AND topic = ? AND from_key = ? AND to_key = ?',
+    period,
+  );
+  if (saved.rows.length) return;
   await tx.execute(
     'INSERT OR IGNORE INTO visit_question_periods (question_id, topic, from_key, to_key, dependency_id) VALUES (?, ?, ?, ?, ?)',
-    [
-      questionId,
-      source.scope.topic,
-      localQueryTimestampKey(source.scope.window.fromInclusive),
-      localQueryTimestampKey(source.scope.window.toExclusive),
-      healthPeriodDependencyId(source),
-    ],
+    [...period, healthPeriodDependencyId(source)],
   );
 }

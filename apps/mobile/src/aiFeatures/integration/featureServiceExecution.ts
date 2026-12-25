@@ -16,6 +16,7 @@ import type { AiFeatureLocalData } from './localData';
 import { createLocalEvidenceSearchTool } from './evidenceSearchTool';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { LocalEvidenceSnapshot } from './evidenceSnapshot';
+import { privateEvidenceRagForTurn } from './privateEvidenceRag';
 import { requireSelectedAi } from './provider';
 import { withNativeHealthDayMinimum } from '../../conversationTools/healthContextToolDefinition';
 import { bindHealthContextTool } from './bindHealthContextTool';
@@ -36,6 +37,8 @@ export function toolsFor(
   healthOverview = false,
   feature: 'disease' | 'rag' = 'disease',
 ) {
+  // Every feature that offers these lookups gets the private index from here.
+  const rag = privateEvidenceRagForTurn(data.rag, registry);
   const healthContext = bindHealthContextTool(data, registry, feature);
   return [
     ...(healthContext ? [healthContext] : []),
@@ -47,9 +50,9 @@ export function toolsFor(
       registry,
       allowHealthOverview: healthOverview,
       observeRankedSearch: feature === 'rag',
-      rag: data.rag,
+      rag,
       prepareChunks: (chunks, signal) =>
-        indexChangedFeatureEvidence(data, { chunks }, signal),
+        indexChangedFeatureEvidence(rag, { chunks }, signal),
       async loadSnapshot(query, request) {
         const scope = request.allowedScope;
         const next = await loadFeatureEvidenceSnapshot(
@@ -82,9 +85,9 @@ export function toolsFor(
       sourceKind: 'reviewed_memory',
       maxResults: localResultLimit,
       snapshot,
-      rag: data.rag,
+      rag,
       prepareChunks: (chunks, signal) =>
-        indexChangedFeatureEvidence(data, { chunks }, signal),
+        indexChangedFeatureEvidence(rag, { chunks }, signal),
       async loadSnapshot(_query, request) {
         const next = await loadFeatureMemorySnapshot(
           data,
