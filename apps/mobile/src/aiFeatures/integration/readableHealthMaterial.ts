@@ -60,6 +60,10 @@ const amountFields = new Set([
   'mean',
   'sum',
   'latest',
+  'minimum',
+  'maximum',
+  'minimumSample',
+  'maximumSample',
   'difference',
   'previousMean',
   'recentMean',
@@ -84,11 +88,17 @@ function minutesPerUnit({ concept, unit }: Reading) {
   return unit === 'min' ? 1 : unit === 's' ? 1 / 60 : undefined;
 }
 
-/** One amount with its unit in words, or the length of time it says. */
-export function readableAmount(amount: number, unit: string, concept: string) {
+/** One amount with its unit in words, or the length of time it says. `written`
+ * is the number as its reader writes it. */
+export function readableAmount(
+  amount: number,
+  unit: string,
+  concept: string,
+  written = String(amount),
+) {
   const scale = minutesPerUnit({ concept, unit });
   return scale === undefined
-    ? `${amount} ${materialUnitWord(unit, concept)}`
+    ? `${written} ${materialUnitWord(unit, concept)}`
     : readableMinutes(amount * scale);
 }
 

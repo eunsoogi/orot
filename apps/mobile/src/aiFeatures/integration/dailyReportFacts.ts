@@ -4,11 +4,7 @@ import { compareTimestamps } from '@orot/domain';
 import { stableJson } from './evidenceUtils';
 import { t } from '../../i18n';
 import { visibleValue } from './evidenceSourceValues';
-import {
-  materialCodeWord,
-  materialConceptWord,
-  materialUnitWord,
-} from './materialWords';
+import { materialCodeWord, materialConceptWord } from './materialWords';
 import { readableAmount, readableMoment } from './readableHealthMaterial';
 import {
   dailyReportDocumentFact,
@@ -133,7 +129,7 @@ export function dailyReportFacts(
             : String(value.value);
       const label = materialConceptWord(item.record.concept);
       detail = `${label}: ${rendered}`;
-      displayDetail = `${label}: ${value.kind === 'quantity' ? `${value.amount.toLocaleString('ko-KR')} ${materialUnitWord(value.unit, item.record.concept)}` : rendered}`;
+      displayDetail = `${label}: ${value.kind === 'quantity' ? readableAmount(value.amount, value.unit, item.record.concept, value.amount.toLocaleString('ko-KR')) : rendered}`;
     } else if (item.kind === 'symptom_entry') {
       detail = displayDetail = t('dailyReport.symptom', {
         description: item.record.description,

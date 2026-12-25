@@ -2,6 +2,7 @@ import type { DailyReportSourceRecord } from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
 import { visibleValue } from './evidenceSourceValues';
 import { dailyReportFacts } from './dailyReportFacts';
+import { materialConceptWord } from './materialWords';
 import {
   readableAmount,
   readableHealthMaterial,
@@ -87,10 +88,11 @@ type SummaryWords = readonly [
 
 function summaryText(
   summary: ProviderObservationSummary,
+  label: string,
   [period, statistics, sleep]: SummaryWords,
 ) {
   return [
-    `${visibleValue(summary.concept, 'concept') ?? summary.concept}: 조회한 기록 ${summary.sampleCount}개`,
+    `${label}: 조회한 기록 ${summary.sampleCount}개`,
     period,
     statistics,
     sleep,
@@ -107,7 +109,7 @@ export function sensorSummaryText(summary: ProviderObservationSummary): string {
   const { period, statistics, sleep, concept } = summary;
   const amount = (value: number) =>
     readableAmount(display(value), summary.unit ?? '', concept).trimEnd();
-  return summaryText(summary, [
+  return summaryText(summary, materialConceptWord(concept), [
     `${readableMoment(period.fromInclusive)} ~ ${readableMoment(period.toInclusive)}`,
     statistics &&
       `최솟값 ${amount(statistics.minimum)}, 최댓값 ${amount(statistics.maximum)}, 평균 ${amount(statistics.mean)}`,
@@ -119,9 +121,10 @@ export function sensorSummaryText(summary: ProviderObservationSummary): string {
 /** Saved reports keep the text of an earlier app version. It is only compared
  * with a saved observation to find its records, and is never shown anew. */
 export function earlierSensorSummaryText(summary: ProviderObservationSummary) {
-  const { period, statistics, sleep } = summary;
+  const { period, statistics, sleep, concept } = summary;
+  const label = visibleValue(concept, 'concept') ?? concept;
   const unit = summary.unit === 'count/min' ? '회/분' : (summary.unit ?? '');
-  return summaryText(summary, [
+  return summaryText(summary, label, [
     `${period.fromInclusive} ~ ${period.toInclusive}`,
     statistics &&
       `최솟값 ${display(statistics.minimum)}, 최댓값 ${display(statistics.maximum)}, 평균 ${display(statistics.mean)} ${unit}`,

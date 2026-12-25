@@ -81,6 +81,7 @@ export function expectAppWords(text: string) {
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/u);
   expect(text).not.toMatch(/count\/min|\d count\b|"count"|\bBPM\b/u);
   expect(text).not.toMatch(/inutes\\*":-?\d|econds\\*":-?\d/u);
+  expect(text).not.toMatch(/\d (?:min|s)\b|\bworkout_duration\b/u);
   expect(text).not.toMatch(
     /"(?:amount|description|effectiveAt|occurredAt|severity)\\*":/u,
   );
