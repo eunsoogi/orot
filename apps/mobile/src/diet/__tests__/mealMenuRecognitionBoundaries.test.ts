@@ -22,6 +22,14 @@ const nativeSource = readFileSync(
   ),
   'utf8',
 );
+/** The shared steps every photo request passes through on its way to the model. */
+const imageWorkflow = path.resolve(
+  __dirname,
+  '../../../../../packages/agent-runtime/src/imageInput',
+);
+const imageWorkflowFiles = readdirSync(imageWorkflow)
+  .filter(name => /\.ts$/.test(name))
+  .map(name => path.join(imageWorkflow, name));
 const code = (text: string) =>
   text
     .split('\n')
@@ -39,7 +47,7 @@ test('the native photo source re-encodes only the clean copy, never the stamped 
 
 test('meal lookup code never branches on a provider name', () => {
   const files = readdirSync(dietDirectory).filter(name =>
-    /^mealMenu.*\.ts$/.test(name),
+    /^(mealMenu.*|mealPhotoSettingsConsent)\.ts$/.test(name),
   );
   expect(files.length).toBeGreaterThanOrEqual(7);
   for (const name of files) {
@@ -57,6 +65,7 @@ test('meal lookup code never branches on a provider name', () => {
 });
 
 test('nothing between the search button and the model ends a request by the clock', () => {
+  expect(imageWorkflowFiles.length).toBeGreaterThan(0);
   const timers = [
     ...readdirSync(dietDirectory)
       .filter(name =>
@@ -70,6 +79,7 @@ test('nothing between the search button and the model ends a request by the cloc
       'providers/apiKey/nativeApiHttpStream.ts',
       'providers/apple/imageInput.ts',
     ].map(name => path.join(dietDirectory, '..', name)),
+    ...imageWorkflowFiles,
   ].flatMap(file =>
     [
       ...code(readFileSync(file, 'utf8')).matchAll(

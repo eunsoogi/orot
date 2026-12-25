@@ -1,85 +1,72 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import type {
-  MealMenuRecognitionConsent,
-  MealMenuRecognitionTarget,
-} from './mealMenuRecognitionConsent';
+import type { MealMenuRecognitionConsent } from './mealMenuRecognitionConsent';
 
 /**
- * "식사를 등록할 때 메뉴 자동 분석" setting.
+ * "식사를 등록할 때 메뉴 자동 분석" setting: a plain preference that never authorizes a
+ * send. Photos leave at registration only when it is not off and a consent exists.
  *
- * - `unasked`: first state. Registration shows the consent step once.
- * - `on`: the person agreed; each new meal is analyzed after it is saved.
- * - `off`: never analyzed or asked on registration (skipped consent, switched off in
- *   Settings, or revoked consent). The meal detail button still works.
- *
- * One row in the encrypted database stores `on` with the receipt digest it was granted
- * for, or `off`; no row means `unasked`. The consent itself stays in the existing
- * consent receipts, so this setting never authorizes a send on its own.
+ * One row in the encrypted database stores `off`. No row acts as on. Before the consent
+ * moved to the model settings the row also stored `on` with the receipt digest it was
+ * agreed with; such a row stays on until that receipt is withdrawn.
  */
-export type MealMenuAutoAnalysis = 'unasked' | 'on' | 'off';
-
 export type StoredMealMenuAutoAnalysis =
-  | { readonly state: 'unasked' }
+  | { readonly state: 'unset' }
   | { readonly state: 'on'; readonly grantedDigest: string }
   | { readonly state: 'off' };
 
 export interface MealMenuAutoAnalysisStore {
   read(): Promise<StoredMealMenuAutoAnalysis>;
-  write(
-    value: Exclude<StoredMealMenuAutoAnalysis, { state: 'unasked' }>,
-    current?: () => boolean,
-  ): Promise<void>;
+  /** The person's choice, or `false` for a withdrawn consent. */
+  write(on: boolean): Promise<void>;
+  /** Turns off only the choice stored with this withdrawn receipt. */
+  retire(grantedDigest: string): Promise<void>;
+}
+
+interface MealMenuAutoAnalysisInput {
+  readonly store: MealMenuAutoAnalysisStore;
+  readonly consent: Pick<MealMenuRecognitionConsent, 'digestState'>;
 }
 
 /**
- * The state registration acts on, for the current account and model:
- * - stored `on` and this target has a receipt: `on`;
- * - stored `on`, and this target was agreed only under the earlier text that promised
- *   three photos: `earlier_text` until registration has asked about it once;
- * - stored `on`, no receipt for this target, but the granted one still exists: the
- *   account or model changed, so `unasked` (the consent step names the new recipient);
- * - stored `on` and the granted receipt is gone: consent was revoked in
- *   "외부 전송 동의 내역", so `off` is written and returned. Revoking never leads to
- *   being asked again on the next registration.
+ * The switch as it is now. A stored `on` whose receipt is gone was withdrawn in "외부
+ * 전송 동의 내역", so it becomes `off`. A receipt that could not be read, such as while
+ * the device is locked, says nothing and changes nothing.
  */
-export async function resolveMealMenuAutoAnalysis(input: {
-  readonly store: MealMenuAutoAnalysisStore;
-  readonly consent: MealMenuRecognitionConsent;
-  readonly target: MealMenuRecognitionTarget;
-}): Promise<MealMenuAutoAnalysis | 'earlier_text'> {
+async function resolve(
+  input: MealMenuAutoAnalysisInput,
+): Promise<'on' | 'off' | 'unreadable'> {
   const stored = await input.store.read();
-  if (stored.state === 'off') return 'off';
-  if (await input.consent.has(input.target)) return 'on';
-  if (stored.state === 'unasked') return 'unasked';
-  if (await input.consent.hasDigest(stored.grantedDigest))
-    return (await input.consent.earlierQuestionOpen(input.target))
-      ? 'earlier_text'
-      : 'unasked';
-  await input.store.write({ state: 'off' });
+  if (stored.state !== 'on') return stored.state === 'off' ? 'off' : 'on';
+  const receipt = await input.consent.digestState(stored.grantedDigest);
+  if (receipt === 'granted') return 'on';
+  if (receipt === 'unreadable') return 'unreadable';
+  await input.store.retire(stored.grantedDigest);
   return 'off';
 }
 
-/** "동의하고 메뉴 찾기": records the receipt for this target and turns the setting on. */
-export async function agreeToMealMenuAutoAnalysis(input: {
-  readonly store: MealMenuAutoAnalysisStore;
-  readonly consent: MealMenuRecognitionConsent;
-  readonly target: MealMenuRecognitionTarget;
-  readonly current?: () => boolean;
-}): Promise<boolean> {
-  const current = input.current ?? (() => true);
-  if (!current()) return false;
-  const digest = await input.consent.grant(input.target, current);
-  if (!digest || !current()) return false;
-  await input.store.write({ state: 'on', grantedDigest: digest }, current);
-  return current();
+/** Whether registration analyzes by itself. */
+export async function isMealMenuAutoAnalysisOn(
+  input: MealMenuAutoAnalysisInput,
+): Promise<boolean> {
+  return (await resolve(input)) !== 'off';
 }
 
-/** "건너뛰기" on the consent step, or switching off in Settings. No receipt is written. */
-export function declineMealMenuAutoAnalysis(store: MealMenuAutoAnalysisStore) {
-  return store.write({ state: 'off' });
+/**
+ * Before a menu consent is recorded. The code before the change left the switch `on` at
+ * a withdrawal until its next read, and agreeing again to the same model brings back the
+ * same receipt. The withdrawn `on` must be `off` first, or the new consent would start
+ * the automatic sending by itself. `false` when this could not be decided.
+ */
+export async function retireWithdrawnMealMenuAutoAnalysis(
+  input: MealMenuAutoAnalysisInput,
+): Promise<boolean> {
+  return resolve(input).then(
+    state => state !== 'unreadable',
+    () => false,
+  );
 }
 
-/** Installed at startup; no row still reads as `unasked`. */
+/** Installed at startup; no row still reads as `unset`. */
 export async function setupMealMenuAutoAnalysis(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS meal_menu_auto_analysis (' +
@@ -102,7 +89,7 @@ export function createMealMenuAutoAnalysisStore(
   return {
     async read() {
       await ensure();
-      let stored: StoredMealMenuAutoAnalysis = { state: 'unasked' };
+      let stored: StoredMealMenuAutoAnalysis = { state: 'unset' };
       // Reads are queued with writes, like the consent receipts.
       await database.transaction(async tx => {
         const row = (
@@ -120,23 +107,25 @@ export function createMealMenuAutoAnalysisStore(
       });
       return stored;
     },
-    async write(value, current = () => true) {
-      const requireCurrent = () => {
-        if (!current())
-          throw new Error('Menu automatic-analysis owner changed.');
-      };
-      requireCurrent();
-      if (value.state === 'on' && !/^[a-f0-9]{64}$/.test(value.grantedDigest))
-        throw new Error('Invalid consent digest');
+    async write(on) {
       await ensure();
       await database.transaction(async tx => {
-        requireCurrent();
         await tx.execute(
-          'INSERT INTO meal_menu_auto_analysis (singleton, state, granted_digest) VALUES (1, ?, ?) ' +
-            'ON CONFLICT(singleton) DO UPDATE SET state = excluded.state, granted_digest = excluded.granted_digest',
-          [value.state, value.state === 'on' ? value.grantedDigest : null],
+          on
+            ? 'DELETE FROM meal_menu_auto_analysis WHERE singleton = 1'
+            : "INSERT INTO meal_menu_auto_analysis (singleton, state) VALUES (1, 'off') " +
+                "ON CONFLICT(singleton) DO UPDATE SET state = 'off', granted_digest = NULL",
         );
-        requireCurrent();
+      });
+    },
+    async retire(grantedDigest) {
+      await ensure();
+      await database.transaction(async tx => {
+        await tx.execute(
+          "UPDATE meal_menu_auto_analysis SET state = 'off', granted_digest = NULL " +
+            'WHERE singleton = 1 AND granted_digest = ?',
+          [grantedDigest],
+        );
       });
     },
   };
@@ -155,5 +144,6 @@ const load = () =>
 /** The setting bound to the app's encrypted database. */
 export const mealMenuAutoAnalysisStore: MealMenuAutoAnalysisStore = {
   read: async () => (await load()).read(),
-  write: async (value, current) => (await load()).write(value, current),
+  write: async on => (await load()).write(on),
+  retire: async grantedDigest => (await load()).retire(grantedDigest),
 };

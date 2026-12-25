@@ -16,6 +16,16 @@ export const ConversationFooterFocus = createContext<
   | undefined
 >(undefined);
 
+/** The cards that a notification opened while this transcript is mounted. An
+ * opened card stays drawn after its focus is used up, also when a live answer
+ * already shows a summary of the same day. */
+export function useOpenedFooterCards(): ReadonlySet<string> {
+  const focusId = useContext(ConversationFooterFocus)?.focusId;
+  const opened = useRef(new Set<string>());
+  if (focusId) opened.current.add(focusId);
+  return opened.current;
+}
+
 /** Always reports its place, so a later focus needs no new layout and never
  * mounts the card again. */
 export function ConversationFooterCard({

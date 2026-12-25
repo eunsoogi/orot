@@ -1,13 +1,11 @@
 import { t } from '../i18n';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
-import { dayConsent } from './classifyDayPhotos';
 import {
   cancelledInline,
   idleUi,
   phaseUi,
   resolveDayBatchOutcome,
-  unavailableInline,
   type DayInlineOutcome,
   type DayScanInfo,
   type DayUiState,
@@ -24,11 +22,6 @@ import { useDayLifecycle } from './useDayLifecycle';
 
 export type { DayPhotoVerdict } from './dayClassificationState';
 
-type PendingSend = {
-  model: SupportedPhotoInput;
-  info: DayScanInfo;
-  again: boolean;
-};
 type FlowData = {
   scan?: DayScanInfo;
   target?: SupportedPhotoInput;
@@ -37,7 +30,7 @@ const emptyData: FlowData = {};
 
 /**
  * Manages inline day-photo classification on Diet home: immediate scan and batched
- * send with live progress, first-time consent gating, inline outcomes, and
+ * send with live progress, inline outcomes, and
  * conditional candidate selection or download-retry sheets.
  */
 export function useDayClassification(day: string, actions: DietRouteActions) {
@@ -46,7 +39,6 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const [data, setData] = useState<FlowData>(emptyData);
   const [ui, setUi] = useState<DayUiState>(idleUi);
   const [progress, setProgress] = useState({ count: 0, total: 0 });
-  const pendingSend = useRef<PendingSend | null>(null);
   // A transition that has not left this screen yet is not an exit.
   const active = () =>
     (actions.ownership?.isRouteActive?.() ?? actions.ownership?.isCurrent()) !==
@@ -58,7 +50,6 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
     actions,
     active,
     () => {
-      pendingSend.current = null;
       discardRef.current();
       setData(emptyData);
       setUi(idleUi);
@@ -142,7 +133,6 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
   const run = (again = false, extend = false) =>
     withJob(
       async job => {
-        pendingSend.current = null;
         imports.discard();
         setProgress({ count: 0, total: 0 });
         setData(emptyData);
@@ -169,15 +159,6 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
           target: prepared.model,
         });
         setProgress({ count: 0, total: prepared.info.fresh.length });
-        if (!prepared.hasConsent) {
-          pendingSend.current = {
-            model: prepared.model,
-            info: prepared.info,
-            again,
-          };
-          setUi(phaseUi('consent'));
-          return;
-        }
         await executeSend(prepared.model, prepared.info, again, job);
       },
       job =>
@@ -192,38 +173,10 @@ export function useDayClassification(day: string, actions: DietRouteActions) {
         ),
     );
 
-  const acceptConsent = () => {
-    const pending = pendingSend.current;
-    if (!pending) return;
-    return withJob(
-      async job => {
-        pendingSend.current = null;
-        const digest = await access.run(
-          job.signal,
-          () => dayConsent().grant(pending.model),
-          Boolean,
-        );
-        if (!digest || job.signal.aborted || !active()) {
-          if (active()) finishInline(unavailableInline);
-          return;
-        }
-        await executeSend(pending.model, pending.info, pending.again, job);
-      },
-      () => finishInline(unavailableInline),
-    );
-  };
-
-  const declineConsent = () => {
-    pendingSend.current = null;
-    setUi(idleUi);
-  };
   return {
     run,
-    acceptConsent,
-    declineConsent,
     closeSheet,
     cancel: () => {
-      if (ui.phase === 'consent') return declineConsent();
       if (locked.current && !controller.current.signal.aborted)
         controller.current.abort();
     },

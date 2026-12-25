@@ -2,7 +2,7 @@ import ObjectiveC
 import UIKit
 
 /// The app and system around one synthetic call. Its system call activates at once, starts no
-/// CallKit call, and lets a test mute from the system's own call screen.
+/// CallKit call, and lets a test use the system's own call screen.
 final class HostVoiceApp: VoiceSystemCallPort {
     var state = UIApplication.State.active {
         didSet { Self.provideProtectedData }
@@ -10,18 +10,50 @@ final class HostVoiceApp: VoiceSystemCallPort {
 
     /// The person's grant for the tool model, as the shipping witness reads it.
     var consented = true
-    private(set) var systemMute: (() -> Void)?
+    private var mute = VoiceSystemCallMute()
+    private var muted: (() -> Void)?
+    private(set) var end: (() -> Void)?
+    private(set) var owner: UUID?
+    /// How many system calls were started.
+    private(set) var starts = 0
 
-    func start(owner _: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
-               ended _: @escaping () -> Void, muted: @escaping () -> Void) throws
+    /// Whether the system's own call screen shows the call as muted.
+    var screenShowsMuted: Bool {
+        mute.isMuted
+    }
+
+    /// What the system got for each press on the mute button of its call screen, in order.
+    private(set) var answers: [Bool] = []
+
+    /// Press that button, under the shipping rule. A release is answered once the service confirms it.
+    func pressSystemMute(_ isMuted: Bool = true) {
+        mute.perform(UUID(), muted: isMuted, mute: { muted?() }, answer: { self.answers.append($0) })
+    }
+
+    func onRelease(owner: UUID, _ release: @escaping () -> Bool) {
+        if owner == self.owner {
+            mute.release = release
+        }
+    }
+
+    func start(owner: UUID, prepare: @escaping () throws -> Void, activated: @escaping () -> Void,
+               ended: @escaping () -> Void, muted: @escaping () -> Void) throws
     {
-        systemMute = muted
+        starts += 1
+        self.owner = owner; self.muted = muted; end = ended
+        mute = VoiceSystemCallMute()
         try prepare()
         activated()
     }
 
-    func end(owner _: UUID) {
-        systemMute = nil
+    func setMuted(_ isMuted: Bool, owner: UUID) {
+        guard owner == self.owner, let action = mute.change(to: isMuted) else { return }
+        mute.perform(action, muted: isMuted, mute: {}, answer: { _ in })
+    }
+
+    func end(owner: UUID) {
+        guard owner == self.owner else { return }
+        self.owner = nil; muted = nil; end = nil; mute.end()
     }
 
     /// A host tool has no application object. Shipping code reads only this one property of it.

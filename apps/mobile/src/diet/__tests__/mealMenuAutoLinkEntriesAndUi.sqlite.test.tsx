@@ -10,7 +10,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
 import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createDietRepository } from '../dietRepository';
@@ -19,9 +18,7 @@ import { DietMenuAnalysisRoute } from '../DietMenuAnalysisRoute';
 import { MealCardMenuPills } from '../MealCardMenuPills';
 import { MealDetailRoute } from '../MealDetailRoute';
 import { MealReviewRoute } from '../MealReviewRoute';
-import { agreeToMealMenuAutoAnalysis } from '../mealMenuAutoAnalysisSetting';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
-import { recognitionTarget } from '../mealMenuRecognitionGate';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { suggestMealDrafts } from '../mealRegistration';
 import {
@@ -50,19 +47,13 @@ const rows = [
 async function createHarness() {
   const ui = await dietScreenFixture('2026-12-07');
   ui.actions.push.mockImplementation(name => ({ name, key: name }));
+  ui.actions.replace.mockImplementation(name => ({ name, key: name }));
   const meals = await lookupFixture();
   const catalog = localPackagedFoodReference(undefined, rows);
   jest.mocked(mealPhotoNative).mockReturnValue(ui.native);
   const reply = `${ramenName}\n${nullName}\n미연결 합성 라벨`;
   const photo = appleImageInputFixture({
     reply: async () => ({ text: reply }),
-  });
-  const input = await resolveFeaturePhotoInput(photo.onDevice);
-  if (input.status !== 'supported') throw new Error(input.status);
-  await agreeToMealMenuAutoAnalysis({
-    store: meals.setting,
-    consent: meals.consent,
-    target: recognitionTarget(input),
   });
   const analysis = createDietMenuAnalysisPorts({
     resolveSelected: async () => photo.onDevice,

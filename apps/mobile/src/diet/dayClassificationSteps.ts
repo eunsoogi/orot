@@ -2,6 +2,7 @@ import { classifyDay, dayConsent, dayModel } from './classifyDayPhotos';
 import {
   dayProblems,
   inlineOutcomeForScan,
+  unavailableInline,
   type DayErrorReason,
   type DayScanInfo,
 } from './dayClassificationState';
@@ -72,8 +73,8 @@ export async function runDayPhotoBatches(input: {
 
 /**
  * Resolves the classification model, scans the requested day's library photos,
- * and checks remembered consent before sending. Returns either an inline stop
- * outcome or the ready-to-send model, scan, and consent status.
+ * and checks the transfer consent given in the model settings. Returns either an
+ * inline stop outcome or the ready-to-send model and scan.
  */
 export async function prepareDayClassification(input: {
   readonly day: string;
@@ -107,7 +108,9 @@ export async function prepareDayClassification(input: {
   if (input.signal.aborted) return { status: 'aborted' as const };
   const stop = inlineOutcomeForScan(info, input.isToday);
   if (stop) return { status: 'stop' as const, model, info, stop };
-  const hasConsent = await run(() => dayConsent().has(model), Boolean);
+  const consented = await run(() => dayConsent().has(model), Boolean);
   if (input.signal.aborted) return { status: 'aborted' as const };
-  return { status: 'ready' as const, model, info, hasConsent };
+  if (!consented)
+    return { status: 'stop' as const, model, info, stop: unavailableInline };
+  return { status: 'ready' as const, model, info };
 }

@@ -29,7 +29,7 @@ export function DayClassification({ day, actions, disabled }: Props) {
 
   const baseLabel =
     day === localDateKey() ? t('diet.day.today') : t('diet.day.chosenDate');
-  const showSheet = phase === 'consent' || flow.sheetOpen;
+  const showSheet = flow.sheetOpen;
   const outcome =
     !running && !saving && !showSheet ? message || undefined : undefined;
   const idleLabel = outcome ?? baseLabel;
