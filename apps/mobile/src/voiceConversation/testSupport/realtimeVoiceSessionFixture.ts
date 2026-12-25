@@ -53,6 +53,7 @@ export function realtimeVoiceSessionFixture(liveAudioOnly = false) {
       : {}),
   }));
   let current = true;
+  let consentMissing = false;
   const changed = jest.fn();
   const transcript = jest.fn();
   const session = createRealtimeVoiceSession({
@@ -62,6 +63,7 @@ export function realtimeVoiceSessionFixture(liveAudioOnly = false) {
     liveAudioOnly,
     credentials,
     isCurrent: () => current,
+    consentMissing: () => consentMissing,
     changed,
     transcript,
   });
@@ -75,8 +77,9 @@ export function realtimeVoiceSessionFixture(liveAudioOnly = false) {
     words: (event: RealtimeTranscript) => words(event),
     state: (id: string, phase: VoicePhase) => stateEvent(id, phase),
     interrupt: (id: string) => interrupted(id),
-    invalidate: () => {
+    invalidate: (withoutConsent = false) => {
       current = false;
+      consentMissing = withoutConsent;
     },
   };
 }
