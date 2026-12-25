@@ -44,6 +44,16 @@ function evaluate(tokens) {
   return i === tokens.length ? value : undefined;
 }
 
+/** True when a token or any nested string interpolation expression names `LanguageModelSession`. */
+function tokenNamesSession(token) {
+  if (token.type === 'word') return token.value === 'LanguageModelSession';
+  if (token.type === 'string' && Array.isArray(token.parts))
+    return token.parts.some(
+      (part) => typeof part === 'object' && part.expr?.some(tokenNamesSession),
+    );
+  return false;
+}
+
 /** Lines that name `LanguageModelSession` where the Simulator test product can compile them. */
 export function unguardedModelSessions(source) {
   const tokens = tokenize(source);
@@ -63,24 +73,23 @@ export function unguardedModelSessions(source) {
         block.remaining = both(block.remaining, not(value));
       }
       i = end - 1;
-    } else if (
-      tokens[i].type === 'word' &&
-      tokens[i].value === 'LanguageModelSession' &&
-      blocks.every(({ compiled }) => compiled !== false)
-    )
+    } else if (tokenNamesSession(tokens[i]) && blocks.every(({ compiled }) => compiled !== false))
       lines.add(tokens[i].line);
   }
   return [...lines];
 }
 
-/** Every use in the app target that would put the real session into the Simulator test product. */
-export function unguardedModelSessionUses(root) {
-  return readdirSync(root, { recursive: true })
-    .filter((name) => name.endsWith('.swift'))
-    .sort()
-    .flatMap((name) =>
-      unguardedModelSessions(readFileSync(join(root, name), 'utf8')).map(
-        (line) => `${name}:${line}`,
+/** Every use across the given app-target source roots that would enter the Simulator test product. */
+export function unguardedModelSessionUses(roots) {
+  const list = Array.isArray(roots) ? roots : [roots];
+  return list.flatMap((root) =>
+    readdirSync(root, { recursive: true })
+      .filter((name) => name.endsWith('.swift'))
+      .sort()
+      .flatMap((name) =>
+        unguardedModelSessions(readFileSync(join(root, name), 'utf8')).map(
+          (line) => `${join(root, name)}:${line}`,
+        ),
       ),
-    );
+  );
 }
