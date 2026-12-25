@@ -192,6 +192,8 @@ A job that the deadline stops names it as the reason: an error annotation, the j
 
 App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
 
+The stop alone does not free the Mac. In [run 51798831098](https://github.com/eunsoogi/orot/actions/runs/51798831098/attempts/4) the services of the Simulator went on using every processor, the evidence upload reached the job limit, and the job ended without naming the stall. The stalled step now names the stall itself and shuts down the Simulator of the job before the evidence is saved. It waits up to 20 seconds for the shutdown.
+
 The limit counts the whole stage. These numbers are engineering's count from 192 job logs with a finished preparation, October to December 2026. The logs were chosen because their jobs ended late, so this is not a random sample, and only 2 of the 116 passing jobs are from December.
 
 | Whole preparation | Jobs | Seconds |

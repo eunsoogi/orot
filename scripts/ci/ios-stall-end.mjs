@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readStages } from './ios-job-stages.mjs';
-import { stageTestLogs, writeStageReport } from './ios-stage-report.mjs';
+import { writeStageReport } from './ios-stage-report.mjs';
 
 /** Longest wait for the shutdown. It goes on without this step, so a slow answer must not cost the evidence. */
 export const shutdownWaitMs = 20_000;
@@ -34,7 +34,8 @@ export async function endStall(directory) {
   const startedAt = Date.now();
   const shutdown = shutDownOwnedSimulator(directory).catch((error) => error.message);
   try {
-    writeStageReport(directory, stageTestLogs);
+    // Only app preparation has a stall limit, and no later command has written a log yet.
+    writeStageReport(directory, ['ui-preparation.log']);
   } catch (error) {
     console.error(error);
   }

@@ -131,9 +131,6 @@ export function stageMarkdown({ stages, tests, deadline }) {
   ].join('\n');
 }
 
-/** Logs of the commands that can run an XCTest case in one job. */
-export const stageTestLogs = ['ui-preparation.log', 'speech-assets.log', 'tests.log'];
-
 export function writeStageReport(directory, logs, env = process.env) {
   const output = resolve(directory, 'stage-times.json');
   const times = {
