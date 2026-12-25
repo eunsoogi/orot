@@ -1,8 +1,11 @@
+import { disclosureGroupsKo } from './disclosureGroupsKo';
+
 const mealRecords =
   '하루 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요.';
 
 /** App-owned model settings copy; privacy and billing notices retain their original meaning. */
 export const modelSettingsKo = {
+  ...disclosureGroupsKo,
   'settings.externalProviders': '외부 제공자',
   'settings.featureModels': '기능별 모델',
   'settings.assistantTools': '도구',

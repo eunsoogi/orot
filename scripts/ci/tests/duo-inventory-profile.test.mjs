@@ -129,6 +129,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     providerSelectionReflow,
     settingsBackup,
     privacySettingsReflow,
+    'OrotUITests/ExternalConsentUITests/testTallestConsentFitsOnePageOnAClosedDuo',
     aiFeatureEntry,
     'OrotUITests/FeatureEntryDuoUITests/testPortraitConversationActionsOpenHistoryAndStartNewSession',
     'OrotUITests/WindowGeometryUITests/testDuoGeometryEventsMatchUIKitAndRetainQuestionDraftAcrossSourceNavigation',

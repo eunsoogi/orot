@@ -1,4 +1,7 @@
-import type { SettingsDisclosureSummary } from '../agent/execution/settingsDisclosureSummary';
+import {
+  disclosedInformation,
+  type SettingsDisclosureSummary,
+} from '../agent/execution/settingsDisclosureSummary';
 import { t } from '../i18n';
 import { conversationTransmissionCopy } from '../agent/execution/conversationTransmissionDisclosure';
 import {
@@ -45,15 +48,20 @@ export async function reviewLiveResponsesAggregate(input: {
       subtitle: common
         ? shared.subtitle
         : t('modelSettings.liveResponsesConsentTitle'),
-      information: common
-        ? [
-            t('modelSettings.liveConversationAudioTransmission', {
-              recipient: liveVoiceRecipient,
-              model: liveVoiceModelId,
-            }),
-            shared.information,
-          ].join('\n')
-        : shared.information,
+      ...disclosedInformation([
+        ...(common
+          ? [
+              {
+                kind: 'call-audio' as const,
+                text: t('modelSettings.liveConversationAudioTransmission', {
+                  recipient: liveVoiceRecipient,
+                  model: liveVoiceModelId,
+                }),
+              },
+            ]
+          : []),
+        shared.paragraph,
+      ]),
       notice: common
         ? shared.notice
         : t('modelSettings.liveResponsesConsentNotice'),

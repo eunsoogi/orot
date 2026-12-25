@@ -1,26 +1,35 @@
-import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
-import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
-import { InferenceDisclosureScopeText } from './InferenceDisclosureScopeText';
-import { inferenceConsentCopy } from './inferenceConsentCopy';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useEffect, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
-import { AppText as Text } from '../../layout/AppText';
-import { AppButton } from '../../layout/AppButton';
-import { NavigationSheetGrabber } from '../../navigation/NavigationSheetGrabber';
-import { AppSymbol } from '../../layout/AppSymbol';
-import { appColors } from '../../layout/appColors';
+import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { t } from '../../i18n';
-import { ApiKeyVendorNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
+import { navigationText } from '../../i18n/navigation';
+import { appColors } from '../../layout/appColors';
+import { AppSymbol } from '../../layout/AppSymbol';
+import { AppText as Text } from '../../layout/AppText';
+import {
+  MeasuredModalCloseButton,
+  useMeasuredModalClosePlacement,
+} from '../../layout/MeasuredModalRail';
+import SafeAreaLayout from '../../layout/SafeAreaLayout';
+import type { RailPreservingFullscreenPresentation } from '../../layout/useRailPreservingModal';
+import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
+import { groupDisclosure } from './disclosureGroups';
+import { inferenceConsentCopy } from './inferenceConsentCopy';
+import { InferenceDisclosureFooter } from './InferenceDisclosureFooter';
+import {
+  InferenceDisclosureGroups,
+  InferenceDisclosureNotices,
+  InferenceDisclosureVendorNotices,
+} from './InferenceDisclosureRows';
+import { InferenceDisclosureRequestNotice } from './InferenceDisclosureRequestNotice';
 import {
   InferenceDisclosurePreview,
   previewMessage,
 } from './InferenceDisclosurePreview';
-import {
-  disclosureStyles as styles,
-  isCompactDisclosureWindow,
-} from './InferenceDisclosureStyles';
+import { disclosureStyles as styles } from './InferenceDisclosureStyles';
+import { useDisclosureFit, useOpenDisclosures } from './useDisclosureFit';
 
 interface InferenceDisclosureModalPanelProps {
   readonly request?: OutboundProcessingRequest;
@@ -29,9 +38,15 @@ interface InferenceDisclosureModalPanelProps {
   readonly calendar: boolean;
   readonly summary?: SettingsDisclosureSummary;
   readonly localSaveAction?: ReactNode;
+  /** How the full window was opened; it decides who owns the rail's close button. */
+  readonly presentation?: RailPreservingFullscreenPresentation;
 }
 
-/** Measures and lays out disclosure content within the native Modal window. */
+/**
+ * Lays out the consent on one page of the full window. `SafeAreaLayout` is the only
+ * scroll owner and scrolls only while the page does not fit, with its indicator at the
+ * outer edge past the rail.
+ */
 export default function InferenceDisclosureModalPanel({
   request,
   onDecision,
@@ -39,27 +54,35 @@ export default function InferenceDisclosureModalPanel({
   calendar,
   summary,
   localSaveAction,
+  presentation,
 }: InferenceDisclosureModalPanelProps) {
   const realtimeResult =
     request?.providerId === 'openai-realtime' && !request.consentScope;
-  const [expanded, setExpanded] = useState(realtimeResult);
   // Exact Realtime results are one-shot disclosures, never remembered permissions.
   const remember = canRemember && !realtimeResult;
-  const [modalBounds, setModalBounds] = useState({ width: 0, height: 0 });
-  const compact = isCompactDisclosureWindow(
-    modalBounds.width,
-    modalBounds.height,
-  );
+  const fit = useDisclosureFit();
+  const { fold, set } = useOpenDisclosures(fit.overflow);
+  const preview = fold('preview');
+  // Leaving in any way other than the consent button is the same denied decision.
+  const deny = () => onDecision(false);
+  const insets = useSafeAreaInsets();
+  const { rail } = useMeasuredModalClosePlacement(0, deny, presentation);
+  // The safe area already keeps the column off its own inset; add only what the
+  // measured rail needs beyond it, so the scroll view itself still reaches the edge.
+  const railGap = rail
+    ? Math.max(rail.rail.laneWidth - insets[rail.rail.side], 0)
+    : 0;
   // Unclassified web queries need an immediate exact review; they never inherit
   // the app-controlled topic permission or create a reusable approval receipt.
   useEffect(
     () =>
-      setExpanded(
+      set(
+        'preview',
         realtimeResult ||
           (request?.consentScope?.purpose === 'public_web_search' &&
             !canRemember),
       ),
-    [request, canRemember, realtimeResult],
+    [request, canRemember, realtimeResult, set],
   );
   const complete =
     summary !== undefined ||
@@ -70,177 +93,152 @@ export default function InferenceDisclosureModalPanel({
   const chatGPT = providerId.startsWith('chatgpt-plan:');
   const model = modelId === 'gpt-6-luna' ? 'GPT-6-Luna' : modelId;
   const copy = summary
-    ? { ...summary, publicSearch: false }
+    ? {
+        ...summary,
+        publicSearch: false,
+        groups: groupDisclosure(summary.paragraphs),
+      }
     : inferenceConsentCopy(request!);
 
   return (
     <View
       accessibilityViewIsModal
-      onLayout={event => {
-        const { width, height } = event.nativeEvent.layout;
-        setModalBounds(current =>
-          current.width === width && current.height === height
-            ? current
-            : { width, height },
-        );
-      }}
-      style={styles.panel}
+      onAccessibilityEscape={deny}
+      onLayout={fit.onWindowLayout}
+      style={styles.window}
       testID="inference-disclosure-sheet"
     >
-      <NavigationSheetGrabber
-        compact={compact}
-        testID="inference-disclosure-grabber"
-      />
-      {/* Consent details and decisions share one scroll owner at large text sizes. */}
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          compact && styles.compactContent,
-        ]}
-        keyboardShouldPersistTaps="handled"
-        testID="inference-disclosure-content"
+      <SafeAreaLayout
+        outerScrollIndicator
+        scrollable={fit.overflow}
+        scrollContentStyle={styles.scrollEnd}
+        scrollTestID="inference-disclosure-content"
       >
-        <View style={[styles.header, compact && styles.compactHeader]}>
-          <View style={styles.icon}>
-            <AppSymbol name="paperplane" color={appColors.text} />
-          </View>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t('medicalAppointments.inferenceDisclosure.title')}
-          </Text>
-          <Text style={styles.subtitle}>{copy.subtitle}</Text>
-        </View>
         <View
-          style={[styles.summary, compact && styles.compactSummary]}
-          testID="inference-disclosure-summary"
+          style={[
+            styles.page,
+            rail?.rail.side === 'left'
+              ? { paddingLeft: railGap }
+              : { paddingRight: railGap },
+          ]}
         >
           <View
-            style={[styles.card, compact && styles.compactCard]}
-            testID="inference-disclosure-recipient-card"
+            style={[styles.column, { paddingBottom: fit.paddingBottom }]}
+            testID="inference-disclosure-column"
           >
-            <View style={styles.row}>
-              <Text style={styles.label}>
-                {t('medicalAppointments.inferenceDisclosure.recipient')}
-              </Text>
-              <Text
-                style={styles.value}
-                testID="inference-disclosure-recipient"
-              >
-                {chatGPT && !summary
-                  ? t('medicalAppointments.inferenceDisclosure.account')
-                  : apiKeyRecipientDisplayName(copy.recipient)}
-              </Text>
-              {!summary && !chatGPT && !copy.publicSearch ? (
-                <Text style={styles.label}>{providerId}</Text>
+            <View
+              onLayout={fit.onBodyLayout}
+              style={styles.body}
+              testID="inference-disclosure-body"
+            >
+              <View>
+                <Text accessibilityRole="header" style={styles.title}>
+                  {t('medicalAppointments.inferenceDisclosure.title')}
+                </Text>
+                <Text style={styles.subtitle}>{copy.subtitle}</Text>
+              </View>
+              <View style={[styles.card, styles.facts]}>
+                <View style={styles.fact}>
+                  <Text style={styles.label}>
+                    {t('medicalAppointments.inferenceDisclosure.recipient')}
+                  </Text>
+                  <Text
+                    style={styles.value}
+                    testID="inference-disclosure-recipient"
+                  >
+                    {chatGPT && !summary
+                      ? t('medicalAppointments.inferenceDisclosure.account')
+                      : apiKeyRecipientDisplayName(copy.recipient)}
+                  </Text>
+                  {!summary && !chatGPT && !copy.publicSearch ? (
+                    <Text style={styles.label}>{providerId}</Text>
+                  ) : null}
+                </View>
+                {!copy.publicSearch ? (
+                  <View style={styles.fact}>
+                    <Text style={styles.label}>
+                      {t(
+                        'medicalAppointments.inferenceDisclosure.selectedModel',
+                      )}
+                    </Text>
+                    <Text style={styles.value}>{model}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <InferenceDisclosureGroups groups={copy.groups} fold={fold} />
+              <InferenceDisclosureVendorNotices
+                notices={summary?.vendorNotices}
+                fold={fold}
+              />
+              {summary ? (
+                <View>
+                  <InferenceDisclosureNotices
+                    notice={summary.notice}
+                    fold={fold}
+                  />
+                </View>
+              ) : (
+                <>
+                  <Text style={styles.noticeBody}>
+                    {calendar && !realtimeResult
+                      ? t(
+                          'medicalAppointments.inferenceDisclosure.calendarPurpose',
+                        )
+                      : t('medicalAppointments.inferenceDisclosure.reviewHint')}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: preview.expanded }}
+                    onPress={preview.onToggle}
+                    ref={preview.ref}
+                    style={styles.expand}
+                    testID="inference-disclosure-expand"
+                  >
+                    <Text style={styles.expandText}>
+                      {t('medicalAppointments.inferenceDisclosure.expand')}
+                    </Text>
+                    <AppSymbol
+                      name={preview.expanded ? 'chevron.down' : 'chevron.right'}
+                      size={16}
+                      color={appColors.secondary}
+                    />
+                  </Pressable>
+                  {request && preview.expanded ? (
+                    <InferenceDisclosurePreview request={request} />
+                  ) : null}
+                  <InferenceDisclosureRequestNotice
+                    remember={remember}
+                    withdrawable={!realtimeResult}
+                  />
+                </>
+              )}
+              {!complete ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {t(
+                    'medicalAppointments.inferenceDisclosure.blockedAttachment',
+                  )}
+                </Text>
               ) : null}
             </View>
-            {!copy.publicSearch ? (
-              <View style={styles.row}>
-                <Text style={styles.label}>
-                  {t('medicalAppointments.inferenceDisclosure.selectedModel')}
-                </Text>
-                <Text style={styles.value}>{model}</Text>
-              </View>
-            ) : null}
-          </View>
-          <View
-            style={[styles.card, compact && styles.compactCard]}
-            testID="inference-disclosure-scope-card"
-          >
-            <Text style={styles.label}>
-              {t('medicalAppointments.inferenceDisclosure.information')}
-            </Text>
-            <InferenceDisclosureScopeText information={copy.information} />
-            {!summary ? (
-              <Text style={styles.noticeBody}>
-                {calendar && !realtimeResult
-                  ? t('medicalAppointments.inferenceDisclosure.calendarPurpose')
-                  : t('medicalAppointments.inferenceDisclosure.reviewHint')}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-        <ApiKeyVendorNotices
-          notices={summary?.vendorNotices}
-          testID="inference-disclosure-vendor-notice"
-        />
-        {!summary ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded }}
-            onPress={() => setExpanded(value => !value)}
-            style={styles.expand}
-            testID="inference-disclosure-expand"
-          >
-            <Text style={styles.expandText}>
-              {t('medicalAppointments.inferenceDisclosure.expand')}
-            </Text>
-            <AppSymbol
-              name={expanded ? 'chevron.down' : 'chevron.right'}
-              size={16}
-              color={appColors.secondary}
+            <InferenceDisclosureFooter
+              complete={complete}
+              settings={summary !== undefined}
+              onDecision={onDecision}
+              localSaveAction={localSaveAction}
+              columnWidth={fit.columnWidth}
+              onLayout={fit.onFooterLayout}
             />
-          </Pressable>
-        ) : null}
-        {request && expanded ? (
-          <InferenceDisclosurePreview request={request} />
-        ) : null}
-        <View style={styles.notice}>
-          {!summary ? (
-            <Text style={styles.noticeTitle}>
-              {remember
-                ? t('medicalAppointments.inferenceDisclosure.remember')
-                : t('medicalAppointments.inferenceDisclosure.oneTime')}
-            </Text>
-          ) : null}
-          <Text style={styles.noticeBody}>
-            {summary
-              ? summary.notice
-              : remember
-                ? t('medicalAppointments.inferenceDisclosure.changes')
-                : t('medicalAppointments.inferenceDisclosure.unavailable')}
-          </Text>
-          {!summary && !realtimeResult ? (
-            <Text style={styles.footerNote}>
-              {t('medicalAppointments.inferenceDisclosure.settingsHint')}
-            </Text>
-          ) : null}
+          </View>
         </View>
-        {!complete ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {t('medicalAppointments.inferenceDisclosure.blockedAttachment')}
-          </Text>
-        ) : null}
-        <SafeAreaInsetsContext.Consumer>
-          {modalInsets => (
-            <View
-              style={[
-                styles.footer,
-                compact && styles.compactFooter,
-                { paddingBottom: Math.max(modalInsets?.bottom ?? 0, 16) },
-              ]}
-              testID="inference-disclosure-footer"
-            >
-              <AppButton
-                disabled={!complete}
-                title={t(
-                  summary
-                    ? 'medicalAppointments.inferenceDisclosure.settingsAgree'
-                    : 'medicalAppointments.inferenceDisclosure.allow',
-                )}
-                onPress={() => onDecision(true)}
-                testID="inference-disclosure-allow"
-              />
-              {localSaveAction}
-              <AppButton
-                variant="neutral"
-                title={t('medicalAppointments.inferenceDisclosure.cancel')}
-                onPress={() => onDecision(false)}
-                testID="inference-disclosure-cancel"
-              />
-            </View>
-          )}
-        </SafeAreaInsetsContext.Consumer>
-      </ScrollView>
+      </SafeAreaLayout>
+      {rail ? (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={deny}
+          label={navigationText.close.accessibilityLabel}
+          testID="inference-disclosure-close"
+        />
+      ) : null}
     </View>
   );
 }

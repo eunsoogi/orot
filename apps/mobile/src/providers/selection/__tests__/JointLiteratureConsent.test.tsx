@@ -8,6 +8,7 @@ import { publicMedicalQueryConsent } from '../../../agent/execution/publicMedica
 import { resolveSettingsConsentOwner } from '../../../agent/execution/settingsConsentOwner';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { providerSelectionStore } from '../keychainSelectionStore';
+import { openDisclosureRows } from '../../../agent/execution/testSupport/openDisclosureRows';
 
 test('one explicit model settings approval grants literature search for its separate recipient', async () => {
   const fixture = openSavedWebSettingsFixture();
@@ -68,10 +69,10 @@ test('one explicit model settings approval grants literature search for its sepa
         expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
       await press('provider-selection-confirm');
-      expect(
-        await view.findByTestId('inference-disclosure-scope'),
-      ).toHaveTextContent(
-        /건강 기록[\s\S]+공개 웹검색[\s\S]+캘린더 일정 제목과 시간[\s\S]+Europe PMC[\s\S]+의학 문헌/,
+      await view.findByTestId('inference-disclosure-scope');
+      await openDisclosureRows();
+      expect(view.getByTestId('inference-disclosure-scope')).toHaveTextContent(
+        /건강 기록[\s\S]+공개 웹검색[\s\S]+Europe PMC[\s\S]+의학 문헌[\s\S]+캘린더 일정 제목과 시간/,
       );
       expect(await reloaded.read('conversation', 'medical-search')).toBeNull();
       expect(view.queryByTestId('inference-disclosure-save-local')).toBeNull();
