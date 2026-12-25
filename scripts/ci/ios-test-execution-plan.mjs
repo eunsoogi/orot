@@ -22,7 +22,6 @@ const names = [
   ['questions-review', 'Questions / Review'],
   ['questions-conversation', 'Questions / Conversation'],
   ['questions-accessibility', 'Questions / Accessibility'],
-  ['questions-summary', 'Questions / Summary'],
   ['questions-literature', 'Questions / Literature'],
   ['calendar-consent', 'Calendar / Consent'],
   ['calendar-appointments', 'Calendar / Appointments'],

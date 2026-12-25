@@ -130,7 +130,10 @@ jobs:
           name: ios-focused-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focused-result.json
           if-no-files-found: error
-
+      - if: always()
+        continue-on-error: true
+        uses: ./.github/actions/ios-test-attempts
+        with: { candidate: '${{ inputs.candidate }}', needs: '${{ toJSON(needs) }}' }
   fixture_execution:
     name: Test
     needs: products
@@ -141,7 +144,6 @@ jobs:
       archive_digest: ${{ needs.products.outputs.archive_digest }}
       manifest_digest: ${{ needs.products.outputs.manifest_digest }}
       cohorts: ${{ needs.products.outputs.cohorts }}
-
   execution:
     name: Test / Selection
     needs: products

@@ -6,6 +6,7 @@ import type {
   LocalEvidenceReferenceRegistry,
   EvidenceSourceReadResult,
 } from './evidenceRegistry';
+import { readForDisplay } from './openAnswerSource';
 import type { ToolCallScope } from './toolReferenceIndex';
 
 export interface ColdConversationSourceOwner {
@@ -115,11 +116,15 @@ export function createColdConversationSourceResolvers() {
       signal: AbortSignal,
     ): Promise<EvidenceSourceReadResult> {
       const alias = copy(reference);
-      return (
-        (await guarded(owner, signal, entry =>
-          entry.registry.readSource(alias, signal),
-        )) ?? { status: 'unavailable' }
-      );
+      const read = async (current: AbortSignal) =>
+        (await guarded(owner, current, entry =>
+          entry.registry.readSource(alias, current, 'saved-source'),
+        )) ?? ({ status: 'unavailable' } as const);
+      // A press opens it as before the restart, and reads no personal data
+      // while the device protects it.
+      return alias.sourceKind === 'external_medical'
+        ? read(signal)
+        : readForDisplay(read)(signal);
     },
     /** Identity resolution is asynchronous too; never expose stale original identifiers from a cache. */
     async resolveSource(

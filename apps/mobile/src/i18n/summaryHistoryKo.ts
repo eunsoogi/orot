@@ -19,13 +19,6 @@ export const summaryHistoryKo = {
   'summaryHistory.empty': '저장된 요약이 없어요.',
   'summaryHistory.unknownLineage':
     '원본은 보관되어 있어요. 생성에 사용된 자료를 확인할 수 없어 내용을 표시하지 않아요.',
-  'summaryHistory.conversationTitle': '대화 기록',
-  'summaryHistory.savedPossibilities': '저장된 요약과 가능성',
-  'summaryHistory.legacyDescription':
-    '대화 연결 정보 없이 저장된 요약이에요. 원래 기록과 근거를 그대로 보여드려요.',
-  'summaryHistory.unavailable':
-    '저장된 요약을 불러올 수 없어요. 이전 화면으로 돌아가 다시 열어 주세요.',
-  'summaryHistory.selected': '선택한 저장 기록',
   'summaryHistory.title': '저장된 요약',
   'summaryHistory.saved': '날짜: {date}, 모델: {model}',
 } as const;

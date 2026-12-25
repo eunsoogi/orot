@@ -74,9 +74,14 @@ export async function showGeneratedVisitQuestion(
       </AppointmentReminderProvider>,
     );
     await pressWhenEnabled('next-visit-generate');
-    return { saveButton: 'next-visit-review-save', unmount: view.unmount };
+    const redraw = () =>
+      Promise.reject(new Error('The question screen is not drawn anew here.'));
+    return {
+      ...{ saveButton: 'next-visit-review-save', unmount: view.unmount },
+      redraw,
+    };
   }
-  let view = await visitReplyCard(f, {
+  const drawOverview = visitReplyCard(f, {
     services,
     loadSaved: input.loadSaved,
     prepare: (question, _history, signal, observer, context) => {
@@ -86,16 +91,31 @@ export async function showGeneratedVisitQuestion(
         ...{ question, signal: signal!, observer, context: typed, ...access },
       });
     },
-  })(store);
+  });
+  const draw = {
+    'At a Glance': () => drawOverview(store),
+    Conversation: () => render(<ConversationCard {...{ store, services }} />),
+  };
+  let view = await draw['At a Glance']();
   await pressWhenEnabled('overview-artifact-visit-questions-create');
   await screen.findByTestId(`inline-visit-select-${input.select[0]}`);
   if (surface === 'Conversation') {
     await view.unmount();
-    view = await render(<ConversationCard {...{ store, services }} />);
+    view = await draw.Conversation();
   }
   for (const index of input.select)
     await pressWhenEnabled(`inline-visit-select-${index}`);
-  return { saveButton: 'inline-visit-save', unmount: view.unmount };
+  return {
+    saveButton: 'inline-visit-save',
+    unmount: () => view.unmount(),
+    /** Mounts the card again over the same conversation, as a return to its
+     * tab does. Nothing that only the mounted card held is left. */
+    async redraw() {
+      await view.unmount();
+      view = await draw[surface]();
+      await screen.findByTestId('inline-visit-save');
+    },
+  };
 }
 
 /** The card of the same kept answer, as Conversation shows it. */

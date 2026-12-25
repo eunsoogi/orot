@@ -10,10 +10,12 @@ import { createAiFeatureServices } from '../featureServices';
 import type { AiFeatureServiceDependencies } from '../featureServices';
 import type { AiFeatureRouteName } from '../aiFeatureNavigation';
 import type { VisitQuestionsRenderInput } from '../AiFeatureFlowScreen';
+import { RetainedVisitModule } from './RetainedVisitFlowScreen';
 import type { ReactElement } from 'react';
 
 /** Exercises the retained editable module with the shipping adapter and overlay flow.
- * This test mount control is not a product entry; production saved-result entry is read-only.
+ * This test mount control is not a product entry. The test file mocks
+ * `AiFeatureFlowScreen` with `RetainedVisitFlowScreen`, which draws the module.
  */
 export function RetainedVisitModuleHarness({
   dependencies,
@@ -57,17 +59,18 @@ export function RetainedVisitModuleHarness({
             <Button
               testID="retained-visit-module-open"
               title="Mount retained visit module"
-              onPress={() => navigation.push('saved-visit-questions')}
+              onPress={() => navigation.push('visit-questions')}
             />
           ) : (
-            <AiFeatureFlow
-              navigation={navigation}
-              consent={consent}
-              services={services}
-              serviceDependencies={dependencies}
-              onOpenArticle={async () => undefined}
-              renderVisitQuestions={renderModule}
-            />
+            <RetainedVisitModule.Provider value={renderModule}>
+              <AiFeatureFlow
+                navigation={navigation}
+                consent={consent}
+                services={services}
+                serviceDependencies={dependencies}
+                onOpenArticle={async () => undefined}
+              />
+            </RetainedVisitModule.Provider>
           )
         }
       </NavigationRouteAdapter>

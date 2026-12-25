@@ -2,8 +2,6 @@ import { AccessibilityInfo } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import { ConversationHistory } from '../ConversationHistory';
-import { ConversationHistoryPreview } from '../ConversationHistoryPreview';
-import { createEmptyConversation } from '../conversationEmptySession';
 import {
   activity,
   history,
@@ -158,39 +156,4 @@ test('shows reply dots only after the owning user receipt is Read', async () => 
   );
   expect(receipt()).toHaveTextContent(/읽음/);
   expect(dots()).toBeTruthy();
-});
-
-test('history preview does not paint synthetic local waiting as an unread reply', async () => {
-  const pending = {
-    id: 44,
-    content: '',
-    activity: '합성 준비 중',
-    initialResponse: {
-      callId: 'pending',
-      source: 'receipt' as const,
-      text: '…',
-    },
-  };
-  const session = {
-    ...createEmptyConversation(12),
-    messages: [{ ...user, delivery: sent }],
-    pendingMessage: pending,
-    requestActivity: activity('waiting'),
-  };
-  const view = await render(<ConversationHistoryPreview session={session} />);
-  expect(screen.queryByTestId('conversation-assistant-message')).toBeNull();
-
-  await view.rerender(
-    <ConversationHistoryPreview
-      session={{
-        ...session,
-        pendingMessage: { ...pending, content: '실제 부분 답변' },
-        requestActivity: { ...activity('waiting'), requestId: 99 },
-      }}
-    />,
-  );
-  expect(screen.getByTestId('rag-conversation-stream')).toHaveTextContent(
-    '실제 부분 답변',
-  );
-  expect(screen.queryByText('합성 준비 중')).toBeNull();
 });

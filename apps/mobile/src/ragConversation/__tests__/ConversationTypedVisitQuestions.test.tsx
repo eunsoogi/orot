@@ -24,6 +24,7 @@ import {
   renderMountedVisitTemplate,
   submitVisitFixturePrompt,
 } from '../testSupport/mountedVisitTemplateFixture';
+import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 
 const focused = '다음 진료에서 물어볼 질문을 만들어 줘. 검사 결과 위주로.';
 const splitRequest =
@@ -74,12 +75,7 @@ test.each([
           citations: [],
           visitQuestions: {
             appointment,
-            review: {
-              ownerKey: 'synthetic',
-              items: [],
-              caveats: [],
-              expectedSavedQuestions: [],
-            },
+            review: createInlineVisitReview('synthetic', [], [], []),
             validateSource: async () => true,
           },
         };
