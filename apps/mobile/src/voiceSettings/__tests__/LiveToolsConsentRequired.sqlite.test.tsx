@@ -15,6 +15,7 @@ import { initialPreferences } from '../liveVoicePreferences';
 import type { OpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
 import { createLiveConversationToolsSettingsFixture } from '../testSupport/liveConversationToolsSettingsFixture';
+import { openDisclosureRows } from '../../agent/execution/testSupport/openDisclosureRows';
 
 const pair: OpenAiVoicePair = {
   speechModel: liveVoiceModelId,
@@ -62,6 +63,7 @@ test('a declined review keeps voice settings and says nothing was saved', async 
     await render(<Route commonTools />);
     await fireEvent.press(screen.getByText('Save fixture'));
     const cancel = await screen.findByTestId('inference-disclosure-cancel');
+    await openDisclosureRows();
     // Audio, then the three tools paragraphs; no empty paragraph between.
     const paragraphs = screen.getAllByTestId('inference-disclosure-paragraph');
     expect(paragraphs.map(p => p.props.children !== '')).toEqual([
