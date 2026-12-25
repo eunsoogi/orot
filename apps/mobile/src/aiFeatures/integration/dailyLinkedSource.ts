@@ -11,7 +11,7 @@ import { appDataReads as r } from '../../conversationTools/appDataReads';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { decodeAgentMemoryRecord } from '../../storage/agentMemoryStorageRecords';
-import { unusableAgentMemoryIds } from '../../storage/agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from '../../storage/savedMemorySourceState';
 import { assertRetainedRecordsCurrent } from '../../storage/retainedRecordFreshness';
 import { readCurrentRetainedSummary } from '../../storage/summaryArtifactRevalidation';
 import { decodeSavedSymptomSummary } from '../../storage/symptomSummaryStorageCodec';

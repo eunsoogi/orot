@@ -34,6 +34,7 @@ import {
   installRagEmbeddingTables,
 } from './ragEmbeddingDeletionStorage';
 import { prepareVectorRevisions } from './ragVectorStoreRevision';
+import { completeSavedMemorySources } from './savedMemorySourceSetup';
 import { setupSavedConversationPossibilities } from './savedConversationPossibilityReference';
 import { setupSavedVisitQuestionReferences } from './savedVisitQuestionReferences';
 import { setupSettingsConsentGrants } from './settingsConsentCommitReceipt';
@@ -104,6 +105,8 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     setupRetiredMemoryRecovery,
     // Watches conversations, daily reports, recaps and visits.
     setupCarriedSummary,
+    // Closes the results that cite a memory, so their triggers come first.
+    completeSavedMemorySources,
   ])
     await setup(tx);
   await tx.execute(voicePairSelectionSchema);

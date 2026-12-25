@@ -131,10 +131,12 @@ test.each(['source deletion', 'revision changes'] as const)(
       const replacement = await save(1);
       expect(replacement.memoryStatus).toBe('saved');
       expect(replacement.questions[0]?.healthContextSources).toBeUndefined();
+      // The memory of the question that was replaced stays as a past record.
       const memoryRows = async () =>
         (
           await f.database.execute(
-            'SELECT id,record_json FROM agent_memory_records',
+            'SELECT id,record_json FROM agent_memory_records WHERE id <> ?',
+            [old.id],
           )
         ).rows;
       const rows = await memoryRows();

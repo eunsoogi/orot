@@ -1,4 +1,4 @@
-import { unusableAgentMemoryIds } from './agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from './savedMemorySourceState';
 import { validAuxiliaryReviewIdentity } from './conversationReviewIdentity';
 import { createConversationSteeringStorage } from './conversationSteeringStorage';
 import type {

@@ -1,5 +1,9 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
+import {
+  completeSavedMemorySources,
+  setupSavedMemorySources,
+} from './savedMemorySourceSetup';
 import { ensureTypedDeletionMarkers } from './typedDeletionMarkers';
 
 const schemaReady = new WeakMap<SqlDatabase, Promise<void>>();
@@ -12,7 +16,10 @@ const schemaReady = new WeakMap<SqlDatabase, Promise<void>>();
 export function ensureAgentMemorySchema(database: SqlDatabase) {
   let ready = schemaReady.get(database);
   if (ready) return ready;
-  ready = installAgentMemorySchema(database);
+  // No later setup follows on a database opened without the app's startup.
+  ready = installAgentMemorySchema(database).then(() =>
+    completeSavedMemorySources(database),
+  );
   const pending = ready;
   schemaReady.set(database, pending);
   pending.catch(() => {
@@ -30,6 +37,7 @@ export async function installAgentMemorySchema(tx: SqlExecutor) {
     'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
   );
   await ensureTypedDeletionMarkers(tx);
+  await setupSavedMemorySources(tx);
 }
 
 /** Called after committed canonical setup so the first model read can use the

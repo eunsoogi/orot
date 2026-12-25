@@ -3,7 +3,7 @@ import type { VisitQuestionCreate } from '@orot/domain';
 import { listAbsentSourceIds, type SqlExecutor } from '@orot/storage';
 import { visitQuestionMemorySnapshot } from '../agent/visitQuestions/visitQuestionMemorySnapshot';
 import { lacksSourceSpan } from '../aiFeatures/integration/savedVisitQuestionValidation';
-import { unusableAgentMemoryIds } from './agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from './savedMemorySourceState';
 import { directMemoryParentsAvailable } from './agentMemoryDirectParents';
 import { listInvalidatedMemorySources } from './agentMemoryInvalidatedSources';
 import {
@@ -60,10 +60,20 @@ async function restsOnClosedResult(
   return false;
 }
 
+/** The saved memories that this question cites. A question of an earlier build
+ * names them only in the metadata of its generation. */
+const citedMemories = (question: VisitQuestionCreate) => [
+  ...(question.citedMemoryIds ?? []),
+  ...(question.generation?.sources ?? []).flatMap(source =>
+    source.sourceKind === 'reviewed_memory' ? [source.sourceId] : [],
+  ),
+];
+
 /** The questions of a visit that its review memory leaves out: AI may not read
- * what belongs to a deleted source or rests on an AI result that is out of use,
- * and the memory store refuses a memory over a replaced or closed reference. Left in, one such question would keep all the others
- * out of the memory, and saving again would give the same result.
+ * what belongs to a deleted source or rests on an AI result or a memory that is
+ * out of use, and the memory store refuses a memory over a replaced or closed
+ * reference. Left in, one such question would keep all the others out of the
+ * memory, and saving again would give the same result.
  * `saved` names the questions that were stored before this save. Their sources
  * were not looked up for it, so a question without an excerpt, whose sources are
  * known by ID only, stays in while those sources are still stored. */
@@ -84,11 +94,13 @@ export async function questionsLeftOutOfMemory(
     ...(await deletedSymptomIds(tx)),
     ...(await memoryParentQuarantineSources(tx)).ids,
   ]);
+  const unusable = await unusableAgentMemoryIds(tx);
   const leftOut = new Set<string>();
   for (const question of questions) {
     const sourceIds = cited.get(question.id)!;
     if (
       sourceIds.some(id => refused.has(id)) ||
+      citedMemories(question).some(id => unusable.has(id)) ||
       (await restsOnClosedResult(tx, question.generatedArtifactSources)) ||
       !(await directMemoryParentsAvailable(tx, {
         meta: { provenance: { sourceIds } },
@@ -153,13 +165,14 @@ async function retireEarlierReviewMemories(
      * that of the saved questions, so that none has to be written. */
     async isCurrent() {
       let current = 0;
+      const closed = await unusableAgentMemoryIds(tx);
       for (const record of kept) {
         const stillStored = await tx.execute(
           'SELECT 1 FROM agent_memory_records WHERE id = ?',
           [record.id],
         );
-        // Removing a question deletes the memories of its visit.
-        if (!stillStored.rows.length) continue;
+        // A write of this save can change a source of the memory.
+        if (!stillStored.rows.length || closed.has(record.id)) continue;
         if (memoryPeriodIds(record).length)
           await renewMemoryPeriodAttestation(tx, record);
         const { sourceIds: stored } = record.meta.provenance as {

@@ -7,7 +7,6 @@ import {
 } from '../testSupport/memoryMadeFromRecord';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
-import { setupUserStatementMemoryGuards } from '../userStatementMemoryGuards';
 import {
   savedAnswer,
   withSavedReports,
@@ -151,8 +150,6 @@ test('reports that cite a typed note and its memory outlive the deleted note', (
         f.repository,
         'manual_history',
       );
-      // The app installs this cleanup with the first memory made from a note.
-      await setupUserStatementMemoryGuards(f.db);
       await cite(f, made, 'manual_history');
       await f.db.execute('DELETE FROM manual_history_entries WHERE id = ?', [
         made.recordId,
@@ -160,7 +157,9 @@ test('reports that cite a typed note and its memory outlive the deleted note', (
     },
     async opened => {
       await expectKept(opened);
-      expect(await memories(opened)).toEqual([]);
+      // The memory stays for the person, and no result or tool reads it.
+      expect(await memories(opened)).toHaveLength(1);
+      expect(await opened.data.loadMemoryRecords!()).toEqual([]);
     },
   ));
 

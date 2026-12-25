@@ -1,0 +1,152 @@
+import type { SqlExecutor } from '@orot/storage';
+import {
+  exactAgentMemoryDeletionRevision,
+  exactMemoryMarker,
+  withdrawnAgentMemoryIds,
+  withdrawnMemoryMarker,
+} from './agentMemoryDeletionMarkers';
+import { memoryParentAvailable } from './agentMemoryParentQuarantine';
+import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
+import { readClosedToModelUse } from './closedToModelUse';
+import { listNotesWithoutConversation } from './conversationNoteSources';
+import { savedResultInUse } from './savedResultInUse';
+import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
+
+const marked = (marker: string, id: string) =>
+  `EXISTS (SELECT 1 FROM typed_deletion_markers WHERE ${marker} AND source_id = ${id})`;
+const quarantined = (id: string) =>
+  `EXISTS (SELECT 1 FROM memory_parent_quarantine held WHERE held.memory_id = ${id})`;
+
+/** SQL condition: a source of this memory was edited, deleted or closed, and the
+ * memory is not out of use yet. */
+export const savedMemoryClosed = (id: string) =>
+  `(EXISTS (SELECT 1 FROM ${savedMemoryChanges} c WHERE c.memory_id = ${id})
+    AND NOT ${marked(exactMemoryMarker, id)} AND NOT ${marked(withdrawnMemoryMarker, id)} AND NOT ${quarantined(id)})`;
+
+/** Whether the links of saved memories are stored here. An older database that
+ * a read opens before the app's own setup has none. */
+export async function hasSavedMemorySources(tx: SqlExecutor) {
+  const names = [
+    savedMemorySources,
+    savedMemoryChanges,
+    'typed_deletion_markers',
+    'memory_parent_quarantine',
+    'agent_memory_records',
+  ];
+  const { rows } = await tx.execute(
+    `SELECT count(*) AS present FROM sqlite_master WHERE type = 'table' AND name IN (${names.map(() => '?').join()})`,
+    names,
+  );
+  return rows[0]?.present === names.length;
+}
+
+const closable = {
+  generated_conversation: true,
+  generated_summary: true,
+  generated_research: true,
+} as const;
+const resultKinds = Object.keys(closable) as (keyof typeof closable)[];
+
+/** Memories over an AI result that no model may read any more, or over a note
+ * whose conversation was deleted. No row of theirs says so. Only those that
+ * nothing else has taken out of use yet. */
+export async function memoriesOverClosedSources(tx: SqlExecutor) {
+  if (!(await hasSavedMemorySources(tx))) return [];
+  const { rows } = await tx.execute(
+    `SELECT s.record_kind AS kind, s.record_id AS id, s.memory_id AS memory FROM ${savedMemorySources} s
+      WHERE s.record_kind IN (${resultKinds.map(kind => `'${kind}'`).join()}, 'manual_history', '')
+        AND NOT EXISTS (SELECT 1 FROM ${savedMemoryChanges} c WHERE c.memory_id = s.memory_id)
+        AND NOT ${marked(exactMemoryMarker, 's.memory_id')} AND NOT ${marked(withdrawnMemoryMarker, 's.memory_id')}
+        AND NOT ${quarantined('s.memory_id')}`,
+  );
+  const memories = new Set<string>();
+  const add = (kinds: readonly string[], closed: ReadonlySet<string>) => {
+    for (const row of rows)
+      if (kinds.includes(String(row.kind)) && closed.has(String(row.id)))
+        memories.add(String(row.memory));
+  };
+  if (rows.some(row => row.kind === 'manual_history' || row.kind === ''))
+    add(
+      ['manual_history', ''],
+      new Set(await listNotesWithoutConversation(tx)),
+    );
+  const results = resultKinds.filter(kind =>
+    rows.some(row => row.kind === kind),
+  );
+  // That rule follows links in the catalog of saved answers. Without it no
+  // answer was ever stored here.
+  const { rows: catalog } = results.length
+    ? await tx.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_artifacts'",
+      )
+    : { rows: [] };
+  if (catalog.length) {
+    const inUse = await savedResultInUse(tx);
+    for (const kind of results) {
+      const ids = [
+        ...new Set(
+          rows.flatMap(row => (row.kind === kind ? [String(row.id)] : [])),
+        ),
+      ];
+      add([kind], await readClosedToModelUse(tx, ids, kind));
+      // That rule does not know the deletion of a conversation, which the person
+      // can still undo.
+      const unused = await tx.execute(
+        `SELECT cited.value AS id FROM json_each(?) cited WHERE NOT ${inUse(kind, 'cited.value')}`,
+        [JSON.stringify(ids)],
+      );
+      add([kind], new Set(unused.rows.map(row => String(row.id))));
+    }
+  }
+  return [...memories];
+}
+
+/** Keep that these memories lost a source. A conversation can be shown again
+ * after its deletion, and the memory must not return with it. A memory whose
+ * own parent cannot be verified has a mark of its own, which asks for a new
+ * review. */
+export async function recordMemoriesOverClosedSources(tx: SqlExecutor) {
+  const ids: string[] = [];
+  for (const id of await memoriesOverClosedSources(tx)) {
+    const { rows } = await tx.execute(
+      'SELECT record_json FROM agent_memory_records WHERE id = ?',
+      [id],
+    );
+    // An unreadable row must not keep the person from deleting a conversation.
+    const verifiable = await Promise.resolve()
+      .then(() =>
+        memoryParentAvailable(
+          tx,
+          decodeAgentMemoryRecord(rows[0]?.record_json),
+        ),
+      )
+      .catch(() => true);
+    if (verifiable) ids.push(id);
+  }
+  if (ids.length)
+    await tx.execute(
+      `INSERT INTO ${savedMemoryChanges} (memory_id) SELECT value FROM json_each(?) WHERE true ON CONFLICT (memory_id) DO NOTHING`,
+      [JSON.stringify(ids)],
+    );
+}
+
+/** Memories whose row outlives their use: the person deleted the memory, or a
+ * source of it was edited, deleted or closed, also before a read of the memories
+ * has written that down. A read may run before the marker schema exists. */
+export async function unusableAgentMemoryIds(tx: SqlExecutor) {
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'typed_deletion_markers'",
+  );
+  if (!rows.length) return new Set<unknown>();
+  const unusable = new Set<unknown>([
+    ...(await exactAgentMemoryDeletionRevision(tx)),
+    ...(await withdrawnAgentMemoryIds(tx)),
+  ]);
+  if (!(await hasSavedMemorySources(tx))) return unusable;
+  const closed = await tx.execute(
+    `SELECT id FROM agent_memory_records WHERE ${savedMemoryClosed('agent_memory_records.id')}`,
+  );
+  for (const row of closed.rows) unusable.add(row.id);
+  for (const id of await memoriesOverClosedSources(tx)) unusable.add(id);
+  return unusable;
+}

@@ -72,5 +72,24 @@ async function outOfUse(
     `SELECT 1 WHERE ${reportSourceEdited(kind, '?1')} OR NOT ${inUse(kind, '?1')}`,
     [id],
   );
-  return rows.length > 0;
+  return rows.length > 0 || (await rewritten(tx, kind, id));
+}
+
+/** The earlier summary or research was written again under its ID. The question
+ * stays as it was saved. (`savedResultInUse` knows this of an answer.) */
+async function rewritten(tx: SqlExecutor, kind: string, id: string) {
+  if (kind === 'generated_conversation') return false;
+  const [table, key] =
+    kind === 'generated_summary'
+      ? ['conversation_invalid_summaries', 'id']
+      : ['research_artifact_invalid', "'research-' || id"];
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+    [table!],
+  );
+  if (!rows.length) return false;
+  const marks = await tx.execute(`SELECT 1 FROM ${table} WHERE ${key} = ?`, [
+    id,
+  ]);
+  return marks.rows.length > 0;
 }

@@ -1,5 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { unusableAgentMemoryIds } from './agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from './savedMemorySourceState';
 import { memoryParentAvailable } from './agentMemoryParentQuarantine';
 import {
   visitRecordOutlivedSource,

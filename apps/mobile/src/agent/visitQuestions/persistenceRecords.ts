@@ -117,6 +117,12 @@ export function createReviewedVisitQuestionRecord(input: {
         ) === index,
     );
 
+  const citedMemoryIds = uniqueValues(
+    input.question.citations.flatMap(citation =>
+      citation.sourceKind === 'reviewed_memory' ? [citation.sourceId] : [],
+    ),
+  );
+
   return VisitQuestionCreateSchema.parse({
     id: input.question.identity!.id,
     effectiveAt: input.appointment.effectiveAt,
@@ -131,6 +137,7 @@ export function createReviewedVisitQuestionRecord(input: {
     ...(healthContextSources.length ? { healthContextSources } : {}),
     ...(generatedArtifactSources.length ? { generatedArtifactSources } : {}),
     ...(conversationSources.length ? { conversationSources } : {}),
+    ...(citedMemoryIds.length ? { citedMemoryIds } : {}),
     appointmentId: input.appointmentId,
     position: input.position,
   });
