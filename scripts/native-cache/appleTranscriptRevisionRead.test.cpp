@@ -42,18 +42,22 @@ int main() {
     assert(!pages.didRead(1, 1) && !pages.authorize(0, PageUse::first, "page 0"));
     assert(pages.didRead(0, pageWidth + 1) && !pages.done);
     assert(pages.authorize(0, PageUse::first, "page 0") && pages.authorize(0, PageUse::check, ""));
-    assert(!pages.authorize(0, PageUse::first, "page 0") && !pages.authorize(1, PageUse::first, "page 1"));
+    assert(!pages.authorize(0, PageUse::first, "page 0") &&
+           !pages.authorize(1, PageUse::first, "page 1"));
     assert(pages.didRead(1, 1) && pages.done);
     assert(!pages.didRead(2, 0) && !pages.authorize(2, PageUse::first, "page 2"));
-    assert(pages.authorize(1, PageUse::first, "page 1") && !pages.authorize(1, PageUse::first, "page 1"));
+    assert(pages.authorize(1, PageUse::first, "page 1") &&
+           !pages.authorize(1, PageUse::first, "page 1"));
 
     // A full page without a lookahead row is terminal. Neither replaying it
     // nor requesting the next page may issue another permit, before or after consumption.
     PagePermits fullTerminal;
     assert(fullTerminal.didRead(0, pageWidth) && fullTerminal.done);
     assert(!fullTerminal.didRead(0, pageWidth) && !fullTerminal.didRead(1, 1));
-    assert(!fullTerminal.authorize(0, PageUse::check, "") && !fullTerminal.authorize(1, PageUse::first, "page 1"));
-    assert(fullTerminal.authorize(0, PageUse::first, "page 0") && fullTerminal.authorize(0, PageUse::check, ""));
+    assert(!fullTerminal.authorize(0, PageUse::check, "") &&
+           !fullTerminal.authorize(1, PageUse::first, "page 1"));
+    assert(fullTerminal.authorize(0, PageUse::first, "page 0") &&
+           fullTerminal.authorize(0, PageUse::check, ""));
     assert(!fullTerminal.didRead(1, 1) && !fullTerminal.authorize(0, PageUse::first, "page 0") &&
            !fullTerminal.authorize(1, PageUse::first, "page 1"));
 
