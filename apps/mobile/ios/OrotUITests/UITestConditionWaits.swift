@@ -20,22 +20,24 @@ extension UITestConditions {
         var pending = conditions
         let limit = waitLimit ?? OrotTestWaitLimit.standard
         let started = ContinuousClock.now
-        var end = "cancelled"
-        // One line per wait lets a hosted log report how many waits ran and how close the slowest came to the limit.
-        defer { print("OROT_UI_WAIT end=\(end) seconds=\(seconds(started.duration(to: .now))) limit=\(seconds(limit)) at=\(place(file, line))") }
+        /// One line per wait lets a hosted log report how many waits ran and how close the slowest came to the limit.
+        func log(_ end: String) {
+            print("OROT_UI_WAIT end=\(end) seconds=\(seconds(started.duration(to: .now))) limit=\(seconds(limit)) at=\(place(file, line))")
+        }
         while !cancelled() {
             let look = started.duration(to: .now)
             pending.removeAll { condition in
                 condition.predicate.evaluate(with: condition.object) && (condition.handler?() ?? true)
             }
             // A synchronous AX read or handler may return after cancellation has arrived.
-            guard !cancelled() else { return .interrupted }
+            guard !cancelled() else { break }
             if pending.isEmpty {
-                end = "met"
+                log("met")
                 return .completed
             }
             if look >= limit {
-                end = "limit"
+                // The failure ends the case at once and nothing after it runs, so the line comes first.
+                log("limit")
                 let waited = started.duration(to: .now)
                 // Keep the screen before any further read, so it shows what the last look saw.
                 UITestWaitEvidence.keep()
@@ -45,6 +47,7 @@ extension UITestConditions {
             }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
         }
+        log("cancelled")
         return .interrupted
     }
 

@@ -84,6 +84,8 @@ enum UITestConditionsHostRegression {
             let failures = UIObservationHost.failures
             var passed = appeared == (ends == nil) && failures.count == (ends == nil ? 0 : 1) &&
                 UIObservationHost.evidence == failures.count && UIObservationHost.endedCases == failures.count
+            let lines = ends == nil ? UIObservationHost.waitLines : UIObservationHost.waitLinesAtFailure
+            passed = passed && lines.count == 1 && lines[0].hasPrefix("OROT_UI_WAIT end=\(ends == nil ? "met" : "limit") ")
             if let ends, let message = failures.first {
                 // The failure names the element and says how long the wait really ran.
                 let waited = message.components(separatedBy: "ended after ").last.flatMap { Double($0.prefix { $0 != " " }) }
@@ -97,7 +99,9 @@ enum UITestConditionsHostRegression {
         // A caller that ends its own wait reports that itself, so the wait adds no failure and no evidence.
         UIObservationHost.reset()
         let ended = UITestConditions.exists(XCUIElement([never]), cancelled: { UIObservationHost.time >= 45 })
-        if ended || !UIObservationHost.failures.isEmpty || UIObservationHost.evidence > 0 {
+        if ended || !UIObservationHost.failures.isEmpty || UIObservationHost.evidence > 0 ||
+            UIObservationHost.waitLines.map({ $0.hasPrefix("OROT_UI_WAIT end=cancelled ") }) != [true]
+        {
             failed += 1
         }
     }
@@ -111,6 +115,6 @@ enum UITestConditionsHostRegression {
             "assertionFailures": UIObservationHost.failures.count,
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
-        print(String(decoding: data, as: UTF8.self))
+        Swift.print(String(decoding: data, as: UTF8.self))
     }
 }
