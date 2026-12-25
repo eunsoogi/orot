@@ -60,6 +60,23 @@ left out, and a stored summary that covers such a turn is dropped or written aga
 from the remaining turns. This check alone never adds the notice about left-out
 turns to the screen.
 
+A saved voice call follows the same rule (#4639). Each result that a Live call
+receives is recorded with its sources and with the caption line at which it was
+given. Once one of those sources is closed, no model reads the call from that
+line on: neither the assistant's line that was open then, nor any later line of
+the assistant or the person. What was said before stays, and an answer that was
+built on a part that is left out is closed too. A call without such a record (a
+call of an earlier build, or one where a result could not be recorded) gives a
+model only the person's own words. The saved transcript is divided into parts
+first and lines are left out afterwards, so the stored links of later answers
+keep naming the same text. The transcript itself is never changed, and the
+screen shows all of it.
+
+The carried summary reads calls under this rule as well. It keeps how far it read
+each call. When a result that was given in that part is closed, the stored summary
+is erased in the same step, and the next one is written from the lines that are
+left. A Daily Summary that was only made again does not erase it.
+
 A saved result that cites a health period stores the period, not the records in
 it. `periodRecordMarks` therefore closes the result when a record that it can have
 used is deleted or gets another value. A record that was imported after the save,

@@ -4,15 +4,14 @@ export const disclosureGroupsKo = {
   'disclosureGroup.conversation': '대화와 기록',
   'disclosureGroup.conversationLine':
     '질문과 대화, 선택한 건강 기록, 기억, 진료 예약, 녹음 전사문 등',
-  // The call lines name no visit data: the tools of a call do not send any.
   'disclosureGroup.callLine':
-    '통화 중 질문과 대화, 선택한 건강 기록, 기억, 녹음 전사문 등',
+    '통화 중 질문과 대화, 선택한 건강 기록, 진료 예약과 기록, 기억 등',
   // The call audio goes to another recipient than the top names, so each sentence
   // names its own and starts on its own line.
   'disclosureGroup.callAudioLine':
     '통화 음성과 대화는 {recipient}({model})에 보내요',
   'disclosureGroup.callRecordsLine':
-    '통화 중 질문과 대화, 선택한 건강 기록, 기억, 녹음 전사문 등은 {toolModel}에 보내요',
+    '통화 중 질문과 대화, 선택한 건강 기록, 진료 예약과 기록, 기억 등은 {toolModel}에 보내요',
   'disclosureGroup.meals': '식단 기록',
   'disclosureGroup.mealsLine': '식사 시각, 끼니, 메뉴 이름을 글로만 보내요',
   'disclosureGroup.photos': '사진',

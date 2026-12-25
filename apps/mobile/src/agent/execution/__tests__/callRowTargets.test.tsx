@@ -9,7 +9,8 @@ jest.mock('react-native-safe-area-context', () =>
 );
 
 const audio = '통화 음성과 대화는 OpenAI Live API(gpt-live-1.1)에 보내요';
-const kinds = '통화 중 질문과 대화, 선택한 건강 기록, 기억, 녹음 전사문 등';
+const kinds =
+  '통화 중 질문과 대화, 선택한 건강 기록, 진료 예약과 기록, 기억 등';
 /** The windows that must fit, without the lane of the Duo rail. */
 const windows = [
   [393, 852],

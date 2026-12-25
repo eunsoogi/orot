@@ -1,71 +1,17 @@
 import '../testSupport/remoteConversationKeychain';
 import {
-  answersBefore,
   places,
   shownAnswers,
   storedRows,
   turnText,
-  type ClosingReason,
 } from '../../../storage/testSupport/closedAnswers';
+import { turnsIn } from '../testSupport/closedAnswerRoutes';
 import {
-  conversationAnswer,
-  conversationServices,
-  selectSyntheticModel,
-  selectableModels,
-  turnsIn,
-  type SelectableModel,
-} from '../testSupport/closedAnswerRoutes';
-
-const isSummaryRequest = (body: string) =>
-  body.includes('You condense the earlier');
-/** Private Cloud Compute gets the latest turns and no stored summary. */
-const withSummary = selectableModels.filter(model => model !== 'pcc');
-const later = [1, 2, 3, 4, 5].map(n => `later${n}`);
-
-/** A conversation that is too long to send in full: the older turns go out as
- * one stored summary. */
-async function longConversation(reason: ClosingReason, model: SelectableModel) {
-  const f = await answersBefore(reason, 'near', {
-    padding: model === 'apple' ? 700 : 20_000,
-    later: later.length,
-  });
-  let summaries = 0;
-  const { bodies, restore } = await selectSyntheticModel(model, body =>
-    isSummaryRequest(body)
-      ? `SUMMARY-${++summaries}-TEXT ${turnsIn(body, places).join(' ')}`
-      : conversationAnswer,
-  );
-  const { sendRagMessage } = conversationServices(f);
-  return {
-    ...f,
-    async send() {
-      const from = bodies.length;
-      await sendRagMessage('고마워요.', [], new AbortController().signal, {
-        inputOrigin: 'composer',
-        suppressContextualOpening: true,
-        retentionSession: { id: 'selected', version: 0 },
-      });
-      return bodies.slice(from);
-    },
-    async stored() {
-      const { rows } = await f.db.execute(
-        'SELECT * FROM conversation_prompt_checkpoints',
-      );
-      return rows.map(row => ({
-        row: JSON.stringify(row),
-        payload: String(row.payload),
-        covers: (JSON.parse(String(row.covered_json)) as { id: string }[]).map(
-          ({ id }) => id,
-        ),
-      }));
-    },
-    end() {
-      restore();
-      jest.restoreAllMocks();
-      f.close();
-    },
-  };
-}
+  isSummaryRequest,
+  laterTurns,
+  longConversation,
+  modelsWithSummary as withSummary,
+} from '../testSupport/longClosedConversation';
 
 test.each(withSummary)(
   '%s: the stored summary holds no original question or answer',
@@ -94,7 +40,7 @@ test.each(withSummary)(
         'session_id',
         'session_version',
       ]);
-      const all = [...places, ...later];
+      const all = [...places, ...laterTurns];
       expect(turnsIn(JSON.stringify(rows), all)).toEqual([]);
     } finally {
       f.end();

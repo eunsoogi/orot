@@ -51,7 +51,7 @@ test('a consent with everything has the six confirmed rows in order', () => {
 test.each<[PlainKind[], string]>([
   [
     ['call-tools'],
-    '통화 중 질문과 대화, 선택한 건강 기록, 기억, 녹음 전사문 등',
+    '통화 중 질문과 대화, 선택한 건강 기록, 진료 예약과 기록, 기억 등',
   ],
   [
     ['sent-photos'],
@@ -76,12 +76,12 @@ test.each<[PlainKind[], string]>([
   expect(lines(...kinds).map(([, text]) => text)).toEqual([line]);
 });
 
-test('a call line names no visit data, which its tools do not send', async () => {
+test('both call lines name the visit data that the full text names', async () => {
   const call = groupDisclosure(await voiceToolsConsent())[0]!.line;
-  expect(call).not.toMatch(/진료/);
-  expect(conversationTransmissionCopy('live-local-tools').paragraph.kind).toBe(
-    'call-tools',
-  );
+  const { text } = conversationTransmissionCopy('live-local-tools').paragraph;
+  expect(text).toMatch(/진료 예약.*진료 기록/);
+  for (const line of [call, lines('call-tools').flat().join(' ')])
+    expect(line).toContain('진료 예약과 기록');
 });
 
 test('every combination keeps every full text exactly once', () => {

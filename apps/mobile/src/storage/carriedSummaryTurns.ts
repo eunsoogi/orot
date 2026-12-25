@@ -1,4 +1,4 @@
-import type { SqlExecutor } from '@orot/storage';
+import type { SqlExecutor, SqlResult } from '@orot/storage';
 import { readClosedIn, readClosedToModelUse } from './closedToModelUse';
 import {
   CLOSED_PROMPT_TURNS_SQL,
@@ -7,7 +7,8 @@ import {
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
 } from './protectedPromptHistory';
 import { treatmentSessionPrefix } from './treatmentSessionIdentity';
-import { voiceCallPromptTurns } from './voiceCallPromptTurns';
+import { VOICE_CALL_READING_SQL } from './voiceCallLineage';
+import { voiceCallPromptRow } from './voiceCallPromptTurns';
 
 /** Position of a turn among all turns of the conversation. */
 export type CarriedTurnPosition = Readonly<{ createdAt: string; id: string }>;
@@ -16,8 +17,10 @@ export type CarriedTurn = CarriedTurnPosition &
     sessionId: string;
     question: string;
     answer: string;
-    /** A saved voice call. `question` is empty and `answer` holds its text. */
-    call?: true;
+    /** A saved voice call. `question` is empty and `answer` holds the text that
+     * a model may read of it. This says how far that goes: the end of the ID of
+     * the last part that was read (see `VoiceCallPromptTurn`). */
+    call?: string;
     dailyReport?: true;
     entryIntent?: unknown;
     possibilityConversationOnly?: true;
@@ -39,8 +42,12 @@ const kinds = `json_object('dailyReport', json_type(${document}, '$.dailyReport'
  'healthPattern', json_extract(${document}, '$.healthPattern'),
  'visitQuestions', json_extract(${document}, '$.visitQuestions'))`;
 
-function decode(row: Record<string, unknown>): CarriedTurn | undefined {
-  const { id, session_id, created_at, question, answer, caption } = row;
+/** One saved call of the owner `o`, with how much of it a model may read. */
+const callColumns = `m.id, o.id AS session_id, m.created_at, NULL AS question, NULL AS answer,
+ NULL AS kinds, c.caption_json, ${VOICE_CALL_READING_SQL}`;
+
+function decode(row: SqlResult['rows'][number]): CarriedTurn | undefined {
+  const { id, session_id, created_at, question, answer } = row;
   if (
     typeof id !== 'string' ||
     typeof session_id !== 'string' ||
@@ -48,14 +55,18 @@ function decode(row: Record<string, unknown>): CarriedTurn | undefined {
   )
     throw new Error('Eligible conversation turn is unreadable.');
   const position = { id, sessionId: session_id, createdAt: created_at };
-  if (typeof caption === 'string') {
-    // The parts hold the same text as the saved-caption view. One call is one
+  const call = voiceCallPromptRow(row);
+  if (call) {
+    // The parts hold what Conversation may read of the call. One call is one
     // whole turn here, so it is never read in pieces.
-    const text = voiceCallPromptTurns(id, created_at, caption)
-      .map(part => part.answer)
-      .join('\n');
-    return text
-      ? { ...position, question: '', answer: text, call: true }
+    const last = call.turns.at(-1);
+    return last
+      ? {
+          ...position,
+          question: '',
+          answer: call.turns.map(part => part.answer).join('\n'),
+          call: last.id.slice(id.length),
+        }
       : undefined;
   }
   if (typeof question !== 'string' || typeof answer !== 'string')
@@ -89,21 +100,26 @@ export async function readCarriedTurnPage(
     before?.createdAt ?? null,
     before?.id ?? null,
   ];
+  const inside = (row: string) =>
+    `(?1 IS NULL OR (${row}.created_at, ${row}.id) > (?1, ?2))
+          AND (?3 IS NULL OR (${row}.created_at, ${row}.id) < (?3, ?4))`;
   const closed = JSON.stringify(
     await readClosedIn(
       sql,
       `SELECT a.id FROM (${owner}) o JOIN conversation_artifacts a ON a.session_id=o.id
-        WHERE (?1 IS NULL OR (a.created_at, a.id) > (?1, ?2))
-          AND (?3 IS NULL OR (a.created_at, a.id) < (?3, ?4))`,
+        WHERE ${inside('a')}
+        UNION ALL SELECT d.id FROM (${owner}) o JOIN conversation_voice_end_markers m ON m.session_id=o.id
+        JOIN conversation_voice_deliveries d ON d.marker_id=m.id WHERE ${inside('m')}`,
       bounds,
     ),
   );
   const { rows } = await sql.execute(
     `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
       SELECT a.id, a.session_id, a.created_at, json_extract(${document}, '$.question') AS question,
-        json_extract(${document}, '$.answer') AS answer, ${kinds} AS kinds, NULL AS caption
+        json_extract(${document}, '$.answer') AS answer, ${kinds} AS kinds,
+        NULL AS caption_json, NULL AS recorded, NULL AS cut
       FROM owner o JOIN conversation_artifacts a ON a.session_id=o.id WHERE ${eligible}
-      UNION ALL SELECT m.id, o.id, m.created_at, NULL, NULL, NULL, c.caption_json FROM ${calls})
+      UNION ALL SELECT ${callColumns} FROM ${calls})
      WHERE (?2 IS NULL OR (created_at, id) > (?2, ?3)) AND (?4 IS NULL OR (created_at, id) < (?4, ?5))
      ORDER BY created_at DESC, id DESC LIMIT ${PAGE}`,
     [closed, ...bounds],
@@ -125,6 +141,23 @@ export async function readCarriedTurn(sql: SqlExecutor, id: string) {
       SELECT a.id, a.session_id, a.created_at, json_extract(${document}, '$.question') AS question,
         json_extract(${document}, '$.answer') AS answer, ${kinds} AS kinds
       FROM owner o JOIN conversation_artifacts a ON a.session_id=o.id WHERE a.id=? AND ${eligible})`,
+    [closed, id],
+  );
+  return rows[0] ? decode(rows[0]) : undefined;
+}
+
+/** One saved call as Conversation may read it today, or undefined. */
+export async function readCarriedCall(sql: SqlExecutor, id: string) {
+  const closed = JSON.stringify(
+    await readClosedIn(
+      sql,
+      'SELECT id FROM conversation_voice_deliveries WHERE marker_id = ?',
+      [id],
+    ),
+  );
+  const { rows } = await sql.execute(
+    `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
+      SELECT ${callColumns} FROM ${calls} WHERE m.id=?)`,
     [closed, id],
   );
   return rows[0] ? decode(rows[0]) : undefined;

@@ -155,8 +155,9 @@ test.each(['v4', 'v3', 'denied', 'retired'] as const)(
       await waitFor(() => expect(settle).toHaveBeenCalledTimes(1));
       expect(readMemory).toHaveBeenCalledTimes(1);
       expect(eventOrder).toEqual(['index', 'search']);
-      // The reviewed memory and the note are each checked again before use.
-      expect(reproveMemory).toHaveBeenCalledTimes(3 * records.length);
+      // The reviewed memory and the note are each checked again before use, and
+      // twice while the sources of the result are stored.
+      expect(reproveMemory).toHaveBeenCalledTimes(5 * records.length);
       const [callId, settledChallenge, bytes] = settle.mock.calls[0]!;
       expect([callId, settledChallenge]).toEqual([owner.callId, challengeId]);
       expect(claim).toHaveBeenCalledTimes(1);

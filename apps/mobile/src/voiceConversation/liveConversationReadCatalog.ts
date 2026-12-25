@@ -138,6 +138,8 @@ const catalogs = Object.freeze({
   'common-tools-v3': liveStockHealthCatalog,
   'common-tools-v4': liveConversationReadCatalog,
   'common-tools-v5': liveSearchCatalog,
+  // The newer agreement names more kinds of records; the tools are the same.
+  'common-tools-v6': liveSearchCatalog,
 } satisfies Record<LiveCommonPolicy, unknown>);
 
 /** One catalog per consent version. v3 keeps only the health tool until the

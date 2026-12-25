@@ -1,6 +1,5 @@
-import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
+import { settledTestConnection } from '../testSupport/settledTestConnection';
 
 /* A failed encrypted open whose native connection cannot confirm closure
  * keeps rethrowing its original failure by design. The opt-in diagnostic
@@ -29,31 +28,7 @@ test('an unconfirmed canonical closure is attributed by the settings load diagno
         isSQLCipher: () => true,
         open: jest.fn(),
         openAppCanonicalDatabase: jest.fn(async () => {
-          const connection = {
-            ...sql.database,
-            closeOwnedPhysical: jest.fn(async () => {}),
-            selectOwnedTransactions() {},
-            async transactionWithSettlement(
-              operation: Parameters<NativeSettledTransaction>[0],
-              observe: Parameters<NativeSettledTransaction>[1],
-            ) {
-              await sql.database.transaction(tx =>
-                operation({
-                  ...tx,
-                  async execute(query, params) {
-                    const result = await tx.execute(query, params);
-                    if (
-                      query.includes('RETURNING 1 AS advanced') &&
-                      result.rowsAffected === 1
-                    )
-                      return { ...result, rows: [{ advanced: 1 }] };
-                    return result;
-                  },
-                }),
-              );
-              observe('committed');
-            },
-          } as unknown as DB;
+          const connection = settledTestConnection(sql.database);
           return {
             connection,
             isCurrent: () => true,

@@ -65,7 +65,7 @@ export function voiceCallToolRequest(
 
 /** Registered on every Live call that carries Conversation tools. */
 type Registered = 'registered';
-/** Registered on a common-tools-v5 call only while the Conversation tab's
+/** Registered since common-tools-v5 only while the Conversation tab's
  * own search consent for that recipient is on. The query goes to the search
  * recipient under that consent; the Live grant covers only the results. */
 type SearchGated = 'registered-with-search-consent';
