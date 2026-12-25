@@ -4,6 +4,7 @@ import {
 } from './triggerDefinition';
 import type { HealthContextReport } from '../healthEvidence/healthContext/types';
 import { retireHealthPeriodMarkerGuards } from './healthPeriodMarkerGuards';
+import { setupPeriodRecordMarks } from './periodRecordMarks';
 import { localQueryTimestampKey, type SqlExecutor } from '@orot/storage';
 import type { SavedPeriodSummarySource } from '../diseaseHypotheses/savedSummaries';
 import { ensureHealthContextGeneration } from '../healthEvidence/healthContext/generation';
@@ -28,6 +29,7 @@ export async function setupSummaryPeriods(tx: SqlExecutor) {
     ...healthPeriodTriggerNames('summary_period_moved_', ['']),
   ]);
   await retireHealthPeriodMarkerGuards(tx, 'summary_period_logical');
+  await setupPeriodRecordMarks(tx, 'generated_summary');
 }
 
 /** Recalculate within the caller's write transaction; deletion/replacement cannot race the derived result insert. */

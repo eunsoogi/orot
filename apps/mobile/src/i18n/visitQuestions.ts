@@ -78,6 +78,33 @@ export const visitQuestionsKo = {
     '질문은 저장됐지만 검색 반영은 다시 시도해야 해요.',
   'visitQuestions.conversation.save.failed':
     '질문을 저장하지 못했어요. 예약과 근거를 확인하고 다시 시도해 주세요.',
+  'visitQuestions.save.refusedCount':
+    '질문 {count}개를 저장하지 못했어요. 각 질문의 안내를 확인해 주세요.',
+  'visitQuestions.save.appointmentChanged':
+    '진료 일정이 바뀌었어요. 일정을 확인하고 질문을 다시 준비해 주세요.',
+  'visitQuestions.save.storageFailed':
+    '질문을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  'visitQuestions.save.fixFirst': '표시된 질문을 고치면 저장할 수 있어요.',
+  'visitQuestions.refused.sourceDeleted':
+    '근거로 쓴 기록이 삭제됐어요. 질문을 다시 준비해 주세요.',
+  'visitQuestions.refused.evidenceChanged':
+    '근거로 쓴 기록이 바뀌었어요. 질문을 다시 준비해 주세요.',
+  'visitQuestions.refused.unsupportedValue':
+    '근거 기록에 없는 날짜나 수치가 들어 있어요. 기록에 있는 값으로 고쳐 주세요.',
+  'visitQuestions.rule.questionTooLong':
+    '질문이 300자를 넘었어요. 줄여 주세요.',
+  'visitQuestions.rule.questionTooShort':
+    '질문이 비어 있거나 너무 짧아요. 내용을 써 주세요.',
+  'visitQuestions.rule.questionWithoutMark':
+    '질문 끝에 물음표(?)를 넣어 주세요.',
+  'visitQuestions.rule.questionNotKorean': '질문은 한국어로 써 주세요.',
+  'visitQuestions.rule.questionRepeated':
+    '다른 질문과 내용이 같아요. 한쪽을 고쳐 주세요.',
+  'visitQuestions.rule.rationaleTooLong':
+    '이유가 400자를 넘었어요. 줄여 주세요.',
+  'visitQuestions.rule.rationaleTooShort':
+    '이유가 비어 있거나 너무 짧아요. 내용을 써 주세요.',
+  'visitQuestions.rule.rationaleNotKorean': '이유는 한국어로 써 주세요.',
   'visitQuestions.conversation.actions.regenerate': '질문 다시 만들기',
   'visitQuestions.conversation.actions.prepare': '진료 질문 준비하기',
   'visitQuestions.conversation.regenerate.pendingMessage':

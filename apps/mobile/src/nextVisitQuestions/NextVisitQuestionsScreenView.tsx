@@ -144,15 +144,9 @@ export function NextVisitQuestionsScreenView<
       ) : null}
       {isReviewing ? (
         <QuestionReviewSection
-          caveats={controller.caveats}
-          localNotices={controller.localNotices}
+          controller={controller}
           isSaving={isSaving}
-          onMove={controller.moveQuestion}
           onOpenSource={openSource}
-          onRemove={controller.removeQuestion}
-          onUpdate={controller.updateQuestion}
-          questions={controller.draftQuestions}
-          saveMessage={controller.saveMessage}
           theme={props.theme}
         />
       ) : null}

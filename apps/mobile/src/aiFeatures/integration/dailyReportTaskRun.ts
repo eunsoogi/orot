@@ -34,7 +34,6 @@ export async function runDailyReportTask(
     selected: Extract<SelectedAiResolution, { status: 'ready' }>;
     runId: string;
     reportContext: ReportModelContext;
-    allowAnalysis(): boolean;
     includesSystemCalendar?: boolean;
     includesMeals?: boolean;
     evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>;
@@ -104,7 +103,6 @@ export async function runDailyReportTask(
       task: createDailyReportTask({
         reportContext: input.reportContext,
         facts: task => input.evidence.factsForTask(task),
-        allowAnalysis: input.allowAnalysis,
         ownsAutomaticNativeCallback: Boolean(nativeProvider),
       }),
       provider,

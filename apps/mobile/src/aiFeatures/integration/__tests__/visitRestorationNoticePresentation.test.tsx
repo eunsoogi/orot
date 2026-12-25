@@ -136,7 +136,7 @@ test('a real save failure remains a separate error while historical information 
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   const failure = await screen.findByText(
-    t('visitQuestions.conversation.save.failed'),
+    t('visitQuestions.save.storageFailed'),
   );
   expect(failure.props.accessibilityRole).toBe('alert');
   expect(StyleSheet.flatten(failure.props.style).color).toBe(

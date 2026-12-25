@@ -95,9 +95,10 @@ describe('saving reviewed visit questions', () => {
       visit_question: [oldQuestion('old-a', 'appointment-1')],
     });
 
-    await expect(saveReviewedVisitQuestions(input(store))).rejects.toThrow(
-      /evidence changed/i,
-    );
+    expect(await saveReviewedVisitQuestions(input(store))).toMatchObject({
+      questions: [],
+      refused: [{ id: candidate.identity!.id, reason: 'evidence_changed' }],
+    });
     expect(store.list('visit_question')).toEqual([
       oldQuestion('old-a', 'appointment-1'),
     ]);
@@ -117,9 +118,14 @@ describe('saving reviewed visit questions', () => {
       rationale: '진료 때 이 내용을 의료진과 확인할 수 있어요.',
     };
 
-    await expect(
-      saveReviewedVisitQuestions(input(store, { questions: [editedQuestion] })),
-    ).rejects.toThrow(/date or value/i);
+    expect(
+      await saveReviewedVisitQuestions(
+        input(store, { questions: [editedQuestion] }),
+      ),
+    ).toMatchObject({
+      questions: [],
+      refused: [{ reason: 'unsupported_value' }],
+    });
     expect(store.list('visit_question')).toEqual([old]);
   });
 
@@ -149,9 +155,10 @@ describe('saving reviewed visit questions', () => {
       visit_question: [oldQuestion('old-a', 'appointment-1')],
     });
 
-    await expect(saveReviewedVisitQuestions(input(store))).rejects.toThrow(
-      /source records changed/i,
-    );
+    expect(await saveReviewedVisitQuestions(input(store))).toMatchObject({
+      questions: [],
+      refused: [{ id: candidate.identity!.id, reason: 'source_deleted' }],
+    });
     expect(store.list('visit_question')).toEqual([
       oldQuestion('old-a', 'appointment-1'),
     ]);
@@ -167,10 +174,14 @@ describe('saving reviewed visit questions', () => {
     const verify = async (citations: readonly VisitQuestionEvidenceItem[]) =>
       citations.length === 0;
 
-    await expect(
-      saveReviewedVisitQuestions(input(store, { revalidateEvidence: verify })),
-    ).rejects.toThrow(/no longer current/i);
-    expect(store.transactionCount).toBe(0);
+    expect(
+      await saveReviewedVisitQuestions(
+        input(store, { revalidateEvidence: verify }),
+      ),
+    ).toMatchObject({
+      questions: [],
+      refused: [{ reason: 'evidence_changed' }],
+    });
     expect(store.list('visit_question')).toEqual([
       oldQuestion('old-a', 'appointment-1'),
     ]);

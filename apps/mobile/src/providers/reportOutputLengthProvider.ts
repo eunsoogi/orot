@@ -1,4 +1,5 @@
 import {
+  carryTerminalGenerationLimit,
   providerFailure,
   readTerminalGenerationLimit,
   type LanguageModelProvider,
@@ -18,14 +19,20 @@ function classify<T>(
 ) {
   const limit = readTerminalGenerationLimit(terminal);
   if (!limit) return outcome;
-  return providerFailure<T>({
-    code: limit === 'context_window' ? contextLimitCode : 'output_length_limit',
-    message:
-      limit === 'context_window'
-        ? 'The selected model reached its context window during generation.'
-        : 'The selected model reached its generation length limit.',
-    retryable: false,
-  });
+  return providerFailure<T>(
+    carryTerminalGenerationLimit(
+      {
+        code:
+          limit === 'context_window' ? contextLimitCode : 'output_length_limit',
+        message:
+          limit === 'context_window'
+            ? 'The selected model reached its context window during generation.'
+            : 'The selected model reached its generation length limit.',
+        retryable: false,
+      },
+      limit,
+    ),
+  );
 }
 
 /** Only an admitted external report interprets exact terminal provenance.

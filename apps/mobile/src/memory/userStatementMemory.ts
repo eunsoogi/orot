@@ -4,7 +4,7 @@ import type { ConversationArtifact } from '../storage/conversationArtifactTypes'
 import type { ManualHistoryEntry } from '@orot/domain';
 
 /** Recognize only a single authored statement, not an open-ended memory command. */
-function statementFromExplicitRequest(text: string): string | undefined {
+export function statementFromExplicitRequest(text: string): string | undefined {
   const authored =
     /^(?:please\s+)?remember that\s+(.+)$/i.exec(text)?.[1] ??
     /^기억해\s*(?:주세요|줘)\s*:\s*(.+)$/.exec(text)?.[1] ??

@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../../agent/visitQuestions/visitAppointmentRevision';
 import type { AgentMemoryHit } from '@orot/agent-memory';
 import { VisitQuestionCreateSchema } from '@orot/domain';
 import type { VisitQuestion } from '@orot/domain';
@@ -74,7 +75,7 @@ test('restores a producer-saved reviewed-memory question without inventing a spa
   await saveReviewedVisitQuestions({
     appointmentId: appointment.id,
     expectedSavedQuestions: [],
-    expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+    expectedAppointmentRevision: visitAppointmentRevision(appointment),
     questions: [candidate],
     evidence,
     repository: records,

@@ -1,10 +1,7 @@
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { SqlDatabase } from '@orot/storage';
-import {
-  autoLocalConversationMemoryIdPrefix,
-  isAutoLocalConversationMemoryId,
-  readManualHistoryEntry,
-} from '@orot/storage';
+import { readManualHistoryEntry } from '@orot/storage';
+import { listNotesWithoutConversation } from '../storage/conversationNoteSources';
 import { decodeConversationArtifact } from '../storage/conversationArtifactCodec';
 import { ensureStatementMemoryJobs } from '../storage/userStatementMemoryJobs';
 import {
@@ -23,17 +20,15 @@ export async function processStatementMemoryJobs(
   const jobs = await database.execute(
     'SELECT source_kind, source_id FROM user_statement_memory_jobs ORDER BY rowid LIMIT 10',
   );
+  // A note that no lookup may return is not embedded either.
+  const orphans = new Set(await listNotesWithoutConversation(database));
   let failed = 0;
   for (const row of jobs.rows) {
     try {
       if (!active()) return { failed };
       const id = String(row.source_id);
       let candidate;
-      // An older queued job must be consumed without reading or embedding automatic notes.
-      if (
-        row.source_kind === 'manual_history' &&
-        !isAutoLocalConversationMemoryId(id)
-      ) {
+      if (row.source_kind === 'manual_history' && !orphans.has(id)) {
         const source = await readManualHistoryEntry(database, id);
         const newer = await database.execute(
           'SELECT id FROM manual_history_entries WHERE supersedes_id = ? LIMIT 1',
@@ -103,14 +98,13 @@ export async function processStatementMemoryJobs(
   return { failed };
 }
 
-/** Migration is additive: enqueue current originals, retaining unknown dates and full lineage. */
+/** Migration is additive: enqueue current originals, retaining unknown dates and full lineage.
+ * It includes automatic notes saved before they were readable; the bounded worker
+ * takes them step by step. */
 export async function enqueueExistingHistoryMemories(database: SqlDatabase) {
   await ensureStatementMemoryJobs(database);
   await database.execute(
-    "INSERT OR IGNORE INTO user_statement_memory_jobs (source_kind, source_id) SELECT 'manual_history', h.id FROM manual_history_entries h WHERE substr(h.id, 1, ?) <> ? AND NOT EXISTS (SELECT 1 FROM manual_history_entries newer WHERE newer.supersedes_id = h.id) AND NOT EXISTS (SELECT 1 FROM agent_memory_records m WHERE json_extract(m.record_json, '$.meta.memoryKey') = 'manual-history-memory:' || h.id)",
-    [
-      autoLocalConversationMemoryIdPrefix.length,
-      autoLocalConversationMemoryIdPrefix,
-    ],
+    "INSERT OR IGNORE INTO user_statement_memory_jobs (source_kind, source_id) SELECT 'manual_history', h.id FROM manual_history_entries h WHERE NOT EXISTS (SELECT 1 FROM manual_history_entries newer WHERE newer.supersedes_id = h.id) AND NOT EXISTS (SELECT 1 FROM agent_memory_records m WHERE json_extract(m.record_json, '$.meta.memoryKey') = 'manual-history-memory:' || h.id) AND h.id NOT IN (SELECT value FROM json_each(?))",
+    [JSON.stringify(await listNotesWithoutConversation(database))],
   );
 }

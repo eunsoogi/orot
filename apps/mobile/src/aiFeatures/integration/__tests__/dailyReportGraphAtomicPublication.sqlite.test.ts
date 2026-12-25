@@ -185,7 +185,6 @@ test.each(['equivalent', 'revoked', 'edited source'] as const)(
         },
         current: () => true,
         evidence: seed,
-        allowAnalysis: () => true,
         tools: [],
         consent,
         publishValidatedResult: publish,

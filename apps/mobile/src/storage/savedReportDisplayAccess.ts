@@ -123,7 +123,7 @@ async function researchAccessWithdrawn(
   return rows.length > 0;
 }
 
-async function researchTablesAvailable(tx: SqlExecutor) {
+export async function researchTablesAvailable(tx: SqlExecutor) {
   return (
     (
       await tx.execute(
@@ -133,8 +133,9 @@ async function researchTablesAvailable(tx: SqlExecutor) {
   );
 }
 
-// Research results retain their origin conversation's visibility.
-const researchInvalid = `r.id IS NULL
+/** SQL condition on `research_artifacts r`. Research results retain their
+ * origin conversation's visibility. */
+export const researchInvalid = `r.id IS NULL
        OR EXISTS (SELECT 1 FROM research_artifact_invalid i WHERE i.id = r.id)
        OR (json_extract(r.snapshot_json, '$.originSession') IS NOT NULL
          AND NOT EXISTS (

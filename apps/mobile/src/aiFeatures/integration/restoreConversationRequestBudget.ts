@@ -3,7 +3,7 @@ import {
   type AnalysisBudgetOption,
 } from './routedPossibilityBudget';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
-import { conversationReplyLimit } from '../../ragConversation/conversationReplyLimit';
+import { conversationReplyRules } from '../../ragConversation/conversationReplyLimit';
 import { continuationInput } from '../../storage/conversationWorkflowContinuationIdentity';
 
 /** Older protected invocations predate optional aggregate request/evidence limits.
@@ -18,7 +18,7 @@ export function restoreConversationRequestBudget<T>(
   // of the saved identity, so an answer saved before it existed still continues.
   const options = {
     ...original,
-    replyOutputLimit: conversationReplyLimit(
+    ...conversationReplyRules(
       original.context,
       analysisOption?.contextWindowTokens,
     ),

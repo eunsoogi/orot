@@ -41,6 +41,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'fs-read',
   },
   {
+    path: 'apps/mobile/src/conversationTools/__tests__/closedAnswerViews.test.ts',
+    kind: 'helper',
+  },
+  {
     path: 'apps/mobile/src/conversationTools/__tests__/recordingReviewWire.sqlite.test.ts',
     kind: 'helper',
   },

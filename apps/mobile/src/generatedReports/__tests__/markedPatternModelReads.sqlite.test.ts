@@ -14,8 +14,8 @@ import {
 const otherAnswer = 'Synthetic text of a second reply';
 const signal = new AbortController().signal;
 
-/** Every read of earlier conversations that a model or a voice call can reach,
- * through the tool that the app offers and the discovery behind it. */
+/** The tool that the app offers a model or a voice call, and the discovery
+ * reads behind it, which also open an answer on the screen. */
 async function modelReads(db: SqlDatabase) {
   const registry = new LocalEvidenceReferenceRegistry();
   const { data } = materialArchiveData(db);
@@ -66,17 +66,19 @@ test.each([
   },
 );
 
-test('a mark on an answer of another kind does not change what a model reads', async () => {
+test('a mark on an answer of another kind keeps it on the screen and from a model', async () => {
   const f = await setup();
   try {
     await f.save('other', { answer: otherAnswer });
     const before = await modelReads(f.db);
+    expect(before.tool).toContain(otherAnswer);
     await f.db.execute(
       "INSERT INTO conversation_invalid_parents VALUES ('other')",
     );
-    const after = await modelReads(f.db);
-    expect(after).toEqual(before);
-    expect(after.tool).toContain(otherAnswer);
+    const { tool, ...screen } = await modelReads(f.db);
+    expect(before).toMatchObject(screen);
+    // The lookup tool applies the one rule for model use (#4624).
+    expect(tool).not.toContain(otherAnswer);
   } finally {
     f.close();
   }

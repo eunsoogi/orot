@@ -95,7 +95,7 @@ extension RealtimeVoiceLifecycleTests {
             default:
                 try call.stop("live-1-1", graceful: true, observedClose: { closed = $0 })
             }
-            // An app switch limits only the live display, never the saved text. A mute limits neither.
+            // While away the display waits for the return, but never the saved text. A mute limits neither.
             XCTAssertEqual(shown, ending == "muted" ? 2 : 1, ending)
             XCTAssertNil(call.observedCaptions.observed("live-1-1"), ending)
             XCTAssertNil(call.observedCaptions.take("live-1-2"), ending)

@@ -120,24 +120,8 @@ extension LiveVoiceInterruptedWhileInactive {
     private static func shownAnswer() {
         for ownScreen in [true, false] {
             let voice = HostVoiceCall()
-            var parts = 0
-            func say(_ text: String, _ speaker: String = "output") {
-                parts += 1
-                voice.wire.deliver(["type": "session.\(speaker)_transcript.delta", "event_id": "caption-\(parts)", "delta": text])
-            }
-            /// The screen keeps the newest text of each line.
-            func shown() -> [String] {
-                var ids: [String] = [], lines: [String: String] = [:]
-                for (name, caption) in voice.bodies where name == "VoiceRealtimeTranscript" {
-                    guard let id = caption["itemId"] as? String, let text = caption["text"] as? String else { continue }
-                    if lines.updateValue(text, forKey: id) == nil {
-                        ids.append(id)
-                    }
-                }
-                return ids.compactMap { lines[$0] }
-            }
-            say("약을 먹어도 될까요?", "input")
-            say("먼저 ")
+            voice.caption("약을 먹어도 될까요?", "1", user: true)
+            voice.caption("먼저 ", "2")
             if ownScreen {
                 voice.mute()
             } else {
@@ -145,13 +129,12 @@ extension LiveVoiceInterruptedWhileInactive {
                 HostVoiceWire.drain()
             }
             expect(voice.call.paused, "the call is muted", voice)
-            say("드시지 마세요. ")
-            expect(shown().last == "먼저 드시지 마세요. ", "the words show while the call is muted, not \(shown())", voice)
+            voice.caption("드시지 마세요. ", "3")
+            expect(voice.shownCaptions.last == "assistant: 먼저 드시지 마세요. ", "the words show while the call is muted, not \(voice.shownCaptions)", voice)
             voice.unmute()
-            say("확인하세요.")
-            let stored = (voice.call.observedCaptions.observed("call")?["lines"] as? [[String: Any]])?.compactMap { $0["text"] as? String }
-            expect(shown() == ["약을 먹어도 될까요?", "먼저 드시지 마세요. 확인하세요."], "every part shows once and in order, not \(shown())", voice)
-            expect(stored == shown(), "the screen equals the stored text", voice)
+            voice.caption("확인하세요.", "4")
+            expect(voice.shownCaptions == ["user: 약을 먹어도 될까요?", "assistant: 먼저 드시지 마세요. 확인하세요."], "every part shows once and in order, not \(voice.shownCaptions)", voice)
+            expect(voice.storedCaptions == voice.shownCaptions, "the screen equals the stored text", voice)
             voice.stop()
         }
     }

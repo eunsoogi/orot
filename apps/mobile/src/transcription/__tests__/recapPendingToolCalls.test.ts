@@ -41,12 +41,16 @@ const completion = (
 async function recap(
   first: 'answer' | ((offered: string[]) => { name: string; args: object }),
   changed = false,
+  /** The first reply ends at its output limit. */
+  cut = false,
 ) {
   const input = recapInput();
   const answer = JSON.stringify(wireOutput(input));
   const model = await createReportModel(
     'private-cloud-compute',
-    (body, index) => {
+    (body, sent) => {
+      if (cut && sent === 0) return { cut: 'output', text: '{' };
+      const index = cut ? sent - 1 : sent;
       if (index > 0 || first === 'answer') return answer;
       const tools: { name: string }[] = JSON.parse(body).tools;
       const { name, args } = first(tools.map(tool => tool.name));
@@ -77,6 +81,15 @@ async function recap(
     pending: model.pendingCalls(),
   };
 }
+
+test('a recap that was cut and then reads its transcript leaves no native tool call behind', async () => {
+  const read = () => ({ name: transcript, args: query });
+  expect(await recap(read, false, true)).toEqual({
+    status: 'result',
+    requests: 3,
+    pending: 0,
+  });
+});
 
 // The native store refuses every Apple request once 16 calls wait in it.
 describe('Private Cloud Compute', () => {
