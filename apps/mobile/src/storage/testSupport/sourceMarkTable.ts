@@ -1,30 +1,19 @@
-import { STORAGE_TABLES } from '@orot/storage';
+import { ofConversation, writtenKinds } from './markWriters';
+import {
+  conversation,
+  memory,
+  period,
+  records,
+  results,
+  sample,
+  sources,
+} from './sourceKinds';
 
 /** When a change of a source has to reach what was saved over it. */
 export const stages = ['the upgrade', 'the change', 'another save'] as const;
 export type Stage = (typeof stages)[number];
 
-/** Everything that a saved memory or question can name as its source. */
-export const rows = Object.keys(STORAGE_TABLES).filter(
-  kind => kind !== 'transcript_segment',
-);
-const conversation = ['conversation_photo', 'conversation_user_statement'];
-export const results = [
-  ...['generated_conversation', 'generated_summary', 'generated_research'],
-];
-/** A record from Apple Health is named by its sample, not by its row. */
-export const sample = 'apple_health_sample';
-const others = ['transcript_segment', sample, 'manual_history', 'meal_record'];
-export const sources = [
-  ...[...rows, ...others, ...conversation, ...results],
-  ...['reviewed_memory', 'health_period'],
-];
-
-const records = [...rows, ...others];
 const [photo, statement] = conversation as [string, string];
-const [answer, summary, research] = results as [string, string, string];
-const memory = 'reviewed_memory';
-const period = 'health_period';
 
 type Mark = Readonly<{
   /** The sources that this change or mark can name. */
@@ -44,6 +33,7 @@ type Mark = Readonly<{
 }>;
 const [upgrade, change, save] = stages;
 const own = 'only that source has it';
+const unwritten = 'no code writes it for this kind (see markWriters)';
 const noTrace = 'an edit before the upgrade left no trace (decision 10)';
 const words =
   "it is about the AI's answer, not the person's words (decision 9)";
@@ -53,7 +43,8 @@ const noRow =
   'a memory or a period version has marks of its own; a bare missing row is a new save under the same key';
 const deletionMark = {
   on: [...records, ...conversation, ...results],
-  otherwise: 'the ID of a memory or a period version is marked in other ways',
+  otherwise:
+    'a memory gets this mark only beside one of its own, a period version only without a kind',
   never: [
     [
       [photo],
@@ -98,77 +89,101 @@ export const marks = {
     kept: [[ownIds, [upgrade, change], 'another record was deleted']],
   },
   'agent_memory_removed_sources, its kind': deletionMark,
-  'agent_memory_removed_sources, no kind': deletionMark,
+  'agent_memory_removed_sources, no kind': {
+    ...deletionMark,
+    on: [...deletionMark.on, period],
+  },
   'agent_memory_removed_sources, another kind': otherKind,
   conversation_deleted_artifacts: {
-    on: [...conversation, answer],
-    otherwise: 'it names messages only',
+    on: writtenKinds('conversation_deleted_artifacts'),
+    otherwise: unwritten,
   },
   conversation_artifact_removed_sessions: {
-    on: [...conversation, answer],
-    otherwise: 'no conversation holds it, or its row goes with the session',
+    on: writtenKinds('conversation_artifact_removed_sessions'),
+    otherwise: 'no conversation holds it',
   },
   'hidden conversation': {
-    on: [...conversation, answer, research, 'manual_history'],
+    on: writtenKinds('conversation_artifact_sessions'),
     otherwise: 'no conversation holds it',
   },
   conversation_artifact_generation: {
-    on: [...conversation, answer, research],
+    on: writtenKinds('conversation_artifact_generation'),
     otherwise: 'no conversation holds it',
     never: [
       [
-        [...conversation, answer, research],
+        [...ofConversation, 'manual_history'],
         [change],
         'the app raises no generation, only a copied database can hold one',
       ],
     ],
   },
-  legacy_symptom_deleted: { on: ['symptom_entry'], otherwise: own },
+  legacy_symptom_deleted: {
+    on: writtenKinds('legacy_symptom_deleted'),
+    otherwise: unwritten,
+  },
   transcript_artifact_staleness: {
-    on: rows,
-    otherwise: 'it names derived records only',
+    on: writtenKinds('transcript_artifact_staleness'),
+    otherwise: unwritten,
   },
   'newer transcript revision': { on: ['transcript_segment'], otherwise: own },
   'corrected note': { on: ['manual_history'], otherwise: own },
   'meal_entries.deleted_at': { on: ['meal_record'], otherwise: own },
   conversation_invalid_parents: {
-    on: [statement, answer],
-    otherwise: 'it names answers only',
+    on: writtenKinds('conversation_invalid_parents'),
+    otherwise: unwritten,
     kept: [[[statement], stages, words]],
   },
   conversation_artifact_withdrawn_sources: {
-    on: [statement, answer],
-    otherwise: 'it names answers only',
+    on: writtenKinds('conversation_artifact_withdrawn_sources'),
+    otherwise: unwritten,
     kept: [[[statement], stages, words]],
   },
   conversation_request_removed_sources: {
-    on: [statement, answer],
-    otherwise: 'it names requests only',
+    on: writtenKinds('conversation_request_removed_sources'),
+    otherwise: unwritten,
     kept: [[[statement], stages, words]],
   },
-  conversation_invalid_summaries: { on: [summary], otherwise: own },
-  research_artifact_invalid: { on: [research], otherwise: own },
+  conversation_invalid_summaries: {
+    on: writtenKinds('conversation_invalid_summaries'),
+    otherwise: unwritten,
+  },
+  research_artifact_invalid: {
+    on: writtenKinds('research_artifact_invalid'),
+    otherwise: unwritten,
+  },
   saved_report_source_edits: {
-    on: results,
-    otherwise: 'it names saved results only',
+    on: writtenKinds('saved_report_source_edits'),
+    otherwise: unwritten,
   },
   'memory deleted by the person': { on: [memory], otherwise: own },
   'memory withdrawn': { on: [memory], otherwise: own },
   saved_memory_changes: {
-    on: [memory],
-    otherwise: own,
+    on: writtenKinds('saved_memory_changes'),
+    otherwise: unwritten,
     never: [[[memory], [upgrade], 'the table comes with the upgrade']],
   },
   saved_period_record_marks: {
-    on: [period],
-    otherwise: 'it names the memory over a period',
+    on: writtenKinds('saved_period_record_marks'),
+    otherwise: unwritten,
     never: [
-      [[period], [upgrade], 'its rows for memories come with the upgrade'],
+      [
+        [memory, period],
+        [upgrade],
+        'its rows for memories come with the upgrade',
+      ],
       [[period], [save], 'issue #4730'],
     ],
   },
 } as const satisfies Record<string, Mark>;
 export type MarkName = keyof typeof marks;
+
+/** A note that the person wrote belongs to no Conversation. One that a
+ * Conversation kept goes with it. */
+export const ofWholeConversation: readonly string[] = [
+  'hidden conversation',
+  'conversation_artifact_removed_sessions',
+  'conversation_artifact_generation',
+];
 
 export type Cell = Readonly<{ outcome: 'out' | 'kept' | 'never'; why: string }>;
 /** What must happen to a memory over this source, and why. */

@@ -14,6 +14,10 @@ const tableOf: Readonly<Record<string, string>> = {
   generated_research: 'research_artifacts',
   reviewed_memory: 'agent_memory_records',
 };
+/** Every table that holds a source. */
+export const sourceTables = [
+  ...new Set([...Object.values(tableOf), 'transcript_segments']),
+];
 const remove = (db: SqlDatabase, { kind, row }: Marked) =>
   db.execute(
     `DELETE FROM ${kind === 'transcript_segment' ? 'source_records' : tableOf[stored(kind)]} WHERE id = ?`,
@@ -147,6 +151,8 @@ async function leaveMark(
       });
       return insert(db, mark, { id: `file-${row}` });
     case 'saved_report_source_edits':
+      return insert(db, mark, { report_kind: kind, report_id: id, closed: 1 });
+    case 'saved_period_record_marks':
       return insert(db, mark, { report_kind: kind, report_id: id, closed: 1 });
     case 'memory deleted by the person':
       return memoryMark('saved_agent_memory');

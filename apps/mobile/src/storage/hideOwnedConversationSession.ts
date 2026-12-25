@@ -2,10 +2,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { readConversationGeneration } from './conversationGeneration';
 import { notifyConversationVisibilityChanged } from './conversationVisibilityEvents';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
-import {
-  hasSavedMemorySources,
-  recordMemoriesOverClosedSources,
-} from './savedMemorySourceState';
+import { closeMemoriesOfConversation } from './savedMemorySourceState';
 import { fenceConversationRequest } from './conversationRequestFence';
 import { rememberConversationHideRollback } from './conversationHideRollback';
 import {
@@ -108,8 +105,7 @@ export function createHideOwnedConversationSession(
             [version, id],
           );
           // The person can undo this. What AI remembers from it stays out.
-          if (await hasSavedMemorySources(tx))
-            await recordMemoriesOverClosedSources(tx);
+          await closeMemoriesOfConversation(tx);
           if (accepted && !accepted.isCurrent())
             throw new Error('Conversation request owner changed.');
           changed = true;

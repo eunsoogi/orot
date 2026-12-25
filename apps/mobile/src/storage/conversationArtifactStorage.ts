@@ -36,6 +36,7 @@ import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
 import { readCommittedScreen } from './committedScreenRead';
+import { closeMemoriesOfConversation } from './savedMemorySourceState';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -210,6 +211,7 @@ export function createConversationArtifactStorage(
           'DELETE FROM conversation_artifact_sessions WHERE id = ?',
           [id],
         );
+        await closeMemoriesOfConversation(tx);
       });
       notifyConversationVisibilityChanged(id);
     },

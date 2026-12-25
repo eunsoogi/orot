@@ -34,6 +34,13 @@ const pairs = (from: string, path: string) =>
   `SELECT json_extract(c.value, '$.id'), json_extract(c.value, '$.kind'), m.id
     FROM ${questions(from)}, json_each(q.payload_json, '${path}') c`;
 
+/** SQL condition on a link `s`: the memory itself names this ID, not only a
+ * question that it was saved from. The memory store refuses such an ID once it is
+ * marked as removed, whatever its kind. */
+export const namedByMemory = (id: string) =>
+  `EXISTS (SELECT 1 FROM ${storedMemories} m, json_each(m.record, '${provenance}.sourceIds') named
+      WHERE m.id = s.memory_id AND named.value = ${id})`;
+
 /** Trigger or setup statement: store the links of these memories. A visit
  * question names more than the memory does: excerpts, meals, photos, earlier AI
  * results and cited memories. */
@@ -42,8 +49,8 @@ const saveLinks = (from: string) =>
     SELECT * FROM (
     SELECT json_extract(r.value, '$.id') AS record_id, json_extract(r.value, '$.kind') AS record_kind, m.id AS memory_id
       FROM ${from} m, json_each(m.record, '${provenance}.sourceReferences') r WHERE r.type = 'object'
-    UNION SELECT s.value, '', m.id FROM ${sourceIds(from)}
-      WHERE s.type = 'text' AND s.value NOT GLOB '${generated}*' AND s.value NOT GLOB 'health-period-version-*'
+    UNION SELECT s.value, CASE WHEN s.value GLOB 'health-period-version-*' THEN 'health_period' ELSE '' END, m.id
+      FROM ${sourceIds(from)} WHERE s.type = 'text' AND s.value NOT GLOB '${generated}*'
         AND NOT EXISTS (SELECT 1 FROM json_each(m.record, '${provenance}.sourceReferences') r
           WHERE r.type = 'object' AND json_extract(r.value, '$.id') = s.value)
     UNION SELECT substr(s.value, ${generated.length + 1} + instr(substr(s.value, ${generated.length + 1}), ':')),

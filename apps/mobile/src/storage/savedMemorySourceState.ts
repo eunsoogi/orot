@@ -5,11 +5,6 @@ import {
   withdrawnAgentMemoryIds,
   withdrawnMemoryMarker,
 } from './agentMemoryDeletionMarkers';
-import {
-  memoryParentAvailable,
-  memoryParentQuarantineSources,
-} from './agentMemoryParentQuarantine';
-import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { listNotesWithoutConversation } from './conversationNoteSources';
 import { resultsClosedToMemory } from './resultsClosedToMemory';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
@@ -62,8 +57,9 @@ export const maybeOverClosedSource = (id: string) =>
 
 /** Memories over an AI result that no model may read any more, over a note whose
  * conversation was deleted, or over a transcript revision that a correction
- * replaced. No row of theirs says so, and a trigger for the last would slow down
- * every saved transcript. Only those that nothing else has taken out of use yet.
+ * replaced. A trigger writes down the last two while the app runs (see
+ * savedMemoryClosures), so here they matter for the upgrade. Only those that
+ * nothing else has taken out of use yet.
  * The caller has checked hasSavedMemorySources. */
 export async function memoriesOverClosedSources(tx: SqlExecutor) {
   const { rows } = await tx.execute(
@@ -116,36 +112,23 @@ export async function memoriesOverClosedSources(tx: SqlExecutor) {
 }
 
 /** Keep that these memories lost a source. A conversation can be shown again
- * after its deletion, and the memory must not return with it. A memory whose
- * own parent cannot be verified has a mark of its own, which asks for a new
- * review. The caller has checked hasSavedMemorySources. */
+ * after its deletion, and the memory must not return with it. This also closes
+ * the saved results over a memory whose own parent cannot be verified. That one
+ * still asks for a new review: see settleRemovedMemorySources. The caller has
+ * checked hasSavedMemorySources. */
 export async function recordMemoriesOverClosedSources(tx: SqlExecutor) {
   const closed = await memoriesOverClosedSources(tx);
-  if (!closed.length) return;
-  const parents = await memoryParentQuarantineSources(tx);
-  const ids: string[] = [];
-  for (const id of closed) {
-    const { rows } = await tx.execute(
-      'SELECT record_json FROM agent_memory_records WHERE id = ?',
-      [id],
-    );
-    // An unreadable row must not keep the person from deleting a conversation.
-    const verifiable = await Promise.resolve()
-      .then(() =>
-        memoryParentAvailable(
-          tx,
-          decodeAgentMemoryRecord(rows[0]?.record_json),
-          parents,
-        ),
-      )
-      .catch(() => true);
-    if (verifiable) ids.push(id);
-  }
-  if (ids.length)
+  if (closed.length)
     await tx.execute(
       `INSERT INTO ${savedMemoryChanges} (memory_id) SELECT value FROM json_each(?) WHERE true ON CONFLICT (memory_id) DO NOTHING`,
-      [JSON.stringify(ids)],
+      [JSON.stringify(closed)],
     );
+}
+
+/** The same in the transaction that takes a conversation away. */
+export async function closeMemoriesOfConversation(tx: SqlExecutor) {
+  if (await hasSavedMemorySources(tx))
+    await recordMemoriesOverClosedSources(tx);
 }
 
 /** Memories whose row outlives their use: the person deleted the memory, or a
@@ -162,9 +145,9 @@ export async function unusableAgentMemoryIds(tx: SqlExecutor) {
   ]);
   if (!(await hasSavedMemorySources(tx))) return unusable;
   const closed = await tx.execute(
-    `SELECT id FROM agent_memory_records WHERE ${savedMemoryClosed('agent_memory_records.id')}`,
+    `SELECT memory_id FROM ${savedMemoryChanges}`,
   );
-  for (const row of closed.rows) unusable.add(row.id);
+  for (const row of closed.rows) unusable.add(row.memory_id);
   for (const id of await memoriesOverClosedSources(tx)) unusable.add(id);
   return unusable;
 }

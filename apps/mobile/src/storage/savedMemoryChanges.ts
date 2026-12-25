@@ -4,6 +4,7 @@ import {
   memoryContentChangedPredicate,
 } from './memoryContentChange';
 import { periodRecordKinds } from './periodRemovalIndexes';
+import { savedMemoryClosures } from './savedMemoryClosures';
 import { markedDeleted } from './savedMemoryDeletionMarks';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
 
@@ -33,7 +34,7 @@ export const savedMemoryFence = `CREATE TRIGGER saved_memory_change_fenced AFTER
       WHERE NOT EXISTS (SELECT 1 FROM agent_memory_removed_sources known WHERE known.source_id = c.memory_id)
       ON CONFLICT (source_id) DO NOTHING; END`;
 
-type SourceChange = Readonly<{
+export type SourceChange = Readonly<{
   name: string;
   /** The table that the trigger watches. */
   table: string;
@@ -106,8 +107,8 @@ const photoOf = (reply: string) =>
   `s.record_kind IN ('conversation_photo', '') AND substr(s.record_id, 1, length(${reply}) + 1) = ${reply} || '#'`;
 const statement = 'conversation_user_statement';
 
-/** Every change of a source that takes a saved memory out of use by AI, except
- * the closing of an AI result: see memoriesOverClosedSources. */
+/** Every write to a source that takes a saved memory out of use by AI. See also
+ * savedMemoryClosures and, for AI results, memoriesOverClosedSources. */
 export const savedMemorySourceChanges: readonly SourceChange[] = [
   ...records,
   { name: 'deleted_note', event: 'DELETE', ...note, cited: cites(note.kind) },
@@ -229,7 +230,7 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
 ];
 
 export const savedMemoryChangeTriggers = (present: ReadonlySet<unknown>) =>
-  savedMemorySourceChanges
+  [...savedMemorySourceChanges, ...savedMemoryClosures(present)]
     .filter(
       ({ table, reads }) =>
         present.has(table) && (!reads || present.has(reads)),

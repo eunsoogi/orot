@@ -3,20 +3,18 @@ import type { Results } from '../../agent/visitQuestions/testSupport/refusedRefe
 import type { ReviewMemoryScene } from '../../agent/visitQuestions/testSupport/reviewMemoryScene';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { setupConversationHistoryReceipts } from '../conversationHistoryReceipts';
-import { unusableAgentMemoryIds } from '../savedMemorySourceState';
 import { questionsLeftOutOfMemory } from '../visitReviewMemory';
+import { closedToEachUse, storeAnswersOver } from './closedMemoryReaders';
 import { launch } from './deletedMemoryText';
 import { asBefore } from './earlierMemoryBuild';
 import { leaveMarks } from './leftMarks';
 import { nameOfSource, storeSource, type Marked } from './markedSources';
 import { at, memoryOver } from './memoriesOverSources';
+import { results, rows, sample, sources } from './sourceKinds';
 import {
   cell,
   marks,
-  results,
-  rows,
-  sample,
-  sources,
+  ofWholeConversation,
   type MarkName,
   type Stage,
 } from './sourceMarkTable';
@@ -78,7 +76,7 @@ export const questionForms = {
 export const memoryForms = ['memory, by its kind', 'memory, without a kind'];
 export const forms = [...memoryForms, ...Object.keys(questionForms)];
 
-type Case = Readonly<{
+export type Case = Readonly<{
   mark: MarkName;
   source: Marked;
   form: string;
@@ -91,7 +89,7 @@ const caseName = ({ mark, source, form }: Case) =>
 const foundWithoutKind = (mark: string, kind: string) =>
   (kind !== 'conversation_photo' && mark.startsWith('agent_memory_removed')) ||
   /^(newer|legacy_symptom)/.test(mark) ||
-  (kind === 'manual_history' && mark === 'hidden conversation');
+  (kind === 'manual_history' && ofWholeConversation.includes(mark));
 /** The memory store refuses an ID in a mark of another kind. Such a citation is
  * not in its list, and its kind is known. */
 const knowsItsKind = (form: string) =>
@@ -105,13 +103,15 @@ export const expected = ({ mark, source, form }: Case, stage: Stage) =>
     stage !== 'the upgrade' ||
     foundWithoutKind(mark, source.kind));
 
+/** By each use that AI can make of what was saved, the cases that it leaves out. */
+type Uses = Readonly<Record<string, ReadonlySet<string>>>;
 const namesByQuestion = (kind: string) =>
   kind === 'reviewed_memory'
     ? ['question, by its kind', 'question, in its generation']
     : Object.keys(questionForms);
 
 /** Store every possible cell of one stage in one database, leave the marks, and
- * return which of the cases AI may not use. */
+ * return which of the cases each use by AI leaves out. */
 export async function runStage(s: ReviewMemoryScene, f: Results, stage: Stage) {
   const db = s.database;
   // Thousands of small writes to a file that nobody opens again.
@@ -125,7 +125,9 @@ export async function runStage(s: ReviewMemoryScene, f: Results, stage: Stage) {
     id: 'recording',
     contentHash: `sha256:${'e'.repeat(64)}`,
   });
+  // The app has these tables before the triggers of the saved memories.
   await db.transaction(setupConversationHistoryReceipts);
+  await launch(db);
   if (stage === 'the upgrade') await asBefore(db);
   const cases: Case[] = [];
   const marked: { mark: MarkName; source: Marked }[] = [];
@@ -135,8 +137,8 @@ export async function runStage(s: ReviewMemoryScene, f: Results, stage: Stage) {
       if (kind === 'health_period') continue;
       if (cell(mark, kind, stage).outcome === 'never') continue;
       const store = async (key: string) => {
-        const ofConversation = mark === 'hidden conversation';
-        const source = await storeSource(f, kind, key, ofConversation);
+        const kept = ofWholeConversation.includes(mark);
+        const source = await storeSource(f, kind, key, kept);
         marked.push({ mark, source });
         return source;
       };
@@ -181,10 +183,15 @@ export async function runStage(s: ReviewMemoryScene, f: Results, stage: Stage) {
       .map(row =>
         VisitQuestionCreateSchema.parse(JSON.parse(String(row.payload_json))),
       );
-    const out = await questionsLeftOutOfMemory(
-      ...([db, saved, new Set(saved.map(({ id }) => id))] as const),
-    );
-    return { cases, out };
+    const leftOut = () =>
+      questionsLeftOutOfMemory(db, saved, new Set(saved.map(({ id }) => id)));
+    const before = await leftOut();
+    await new SqlCipherAgentMemoryStorage(db).listRecords();
+    const uses: Uses = {
+      'before the list was read': before,
+      'after the list was read': await leftOut(),
+    };
+    return { cases, uses };
   }
   const { rows: held } = await db.execute(
     "SELECT id, json_extract(payload_json, '$.provenance.sourceRecordIds') AS ids FROM visit_questions",
@@ -211,19 +218,12 @@ export async function runStage(s: ReviewMemoryScene, f: Results, stage: Stage) {
     "INSERT INTO agent_memory_records (id, record_json) SELECT json_extract(value, '$.id'), value FROM json_each(?)",
     [JSON.stringify(memories)],
   );
+  const ids = cases.map(({ id }) => id);
+  await storeAnswersOver(s, ids);
   if (stage === 'the change') await leave();
   else await launch(db);
-  // Every use of a memory by AI leaves these out. The first list also withdraws
-  // them one by one, so it gets only the others.
-  const out = await unusableAgentMemoryIds(db);
-  await db.execute(
-    'DELETE FROM agent_memory_records WHERE id IN (SELECT value FROM json_each(?))',
-    [JSON.stringify(cases.flatMap(({ id }) => (out.has(id) ? [id] : [])))],
-  );
-  const read = await new SqlCipherAgentMemoryStorage(db).listRecords();
-  const listed = new Set(read.map(({ id }) => id));
-  for (const { id } of cases) if (!listed.has(id)) out.add(id);
-  return { cases, out };
+  const uses: Uses = await closedToEachUse(s, ids);
+  return { cases, uses };
 }
 
 /** The cells of a mark that this stage left out. The memory over a health period

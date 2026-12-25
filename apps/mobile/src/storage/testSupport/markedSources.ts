@@ -11,7 +11,7 @@ import {
 import type { Results } from '../../agent/visitQuestions/testSupport/refusedReferences';
 import { createResearchArtifactStorage } from '../researchArtifactStorage';
 import { at, insertMemory, memoryOver } from './memoriesOverSources';
-import { results, sample } from './sourceMarkTable';
+import { results, sample } from './sourceKinds';
 import { result } from './savedResearchOverOneRecord';
 import { saveRow, tables } from './syntheticRecordRows';
 
