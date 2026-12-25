@@ -235,6 +235,9 @@ final class LiveResponsesToolBridge {
                 progress += 1
                 cancel = nil
                 guard let result, !result.isEmpty, result.utf8.count <= 8192 else { retire(); return }
+                if result == LiveCommonToolCatalog.argumentsNotRun, !mayCorrectArguments() {
+                    return
+                }
                 runBatch(results + [(request, result)], current: current, send: send)
             }
         }

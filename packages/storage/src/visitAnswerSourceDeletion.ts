@@ -1,5 +1,6 @@
 import type { SqlExecutor } from './sql';
 import { STORAGE_TABLES } from './contracts';
+import { everyRecordMarkedDeleted, recordMarkedDeleted } from './deletionMarks';
 import {
   removedRecordReferencePredicate,
   SOURCE_DELETION_TOMBSTONES_TABLE,
@@ -90,6 +91,15 @@ export function removeRecordingFromAnswers() {
 export const questionOutlivedSource = (alias: string) =>
   removedRecordReferencePredicate('visit_question', `${alias}.payload_json`, `${alias}.id`);
 
+/** SQL condition: the stored row `alias`, or a source it names, is marked as
+ * deleted while its row is still there. */
+const restsOnMarkedSource = (kind: 'visit_question' | 'visit_question_record', alias: string) =>
+  `(${recordMarkedDeleted(`${alias}.id`, `'${kind}'`)}
+    OR EXISTS (SELECT 1 FROM json_each(${alias}.payload_json, '$.evidenceSpanIds') span
+      WHERE ${recordMarkedDeleted('span.value', "'evidence_span'")})
+    OR EXISTS (SELECT 1 FROM json_each(${alias}.payload_json, '$.provenance.sourceRecordIds') source
+      WHERE ${everyRecordMarkedDeleted('source.value')}))`;
+
 /** Whether a stored question or visit answer is kept for display only, because
  * it, or the question it answers, rests on a deleted source. Such a row used to
  * be deleted, so no model, tool or new result may read it. */
@@ -98,12 +108,13 @@ export async function visitRecordOutlivedSource(
   kind: 'visit_question' | 'visit_question_record',
   id: string,
 ): Promise<boolean> {
-  const question = questionOutlivedSource('question');
+  const question = `(${questionOutlivedSource('question')} OR ${restsOnMarkedSource('visit_question', 'question')})`;
   const kept =
     kind === 'visit_question'
       ? `SELECT 1 FROM visit_questions question WHERE question.id = ? AND ${question}`
       : `SELECT 1 FROM ${STORAGE_TABLES[kind].table} answer WHERE answer.id = ? AND (
           ${removedRecordReferencePredicate(kind, 'answer.payload_json', 'answer.id')}
+          OR ${restsOnMarkedSource(kind, 'answer')}
           OR EXISTS (SELECT 1 FROM visit_questions question
             WHERE question.id = json_extract(answer.payload_json, '$.questionId') AND ${question}))`;
   return (await sql.execute(kept, [id])).rows.length > 0;
