@@ -84,16 +84,8 @@ export async function selectCurrentDailyReportFacts<
       currentOwner,
     );
     if (execution.status !== 'ready') return fail(execution.code);
-    const {
-      graph,
-      native,
-      nativeCurrent,
-      links,
-      documents,
-      tools,
-      owns,
-      allowAnalysis,
-    } = execution;
+    const { graph, native, nativeCurrent, links, documents, tools, owns } =
+      execution;
     let committed: T | undefined;
     let result: Awaited<ReturnType<typeof runDailyReportTask>>;
     try {
@@ -107,7 +99,6 @@ export async function selectCurrentDailyReportFacts<
         },
         includesSystemCalendar: !!external?.facts.length,
         includesMeals: input.conversationSupplement?.includesMeals,
-        allowAnalysis: () => allowAnalysis && !links?.consulted(),
         evidence: graph.evidence,
         consent: reportConsent(input.consent, input.deadlineContext),
         onConsent: () => {

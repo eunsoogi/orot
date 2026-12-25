@@ -5,9 +5,8 @@ import type { prepareReportCalendar } from './dailyReportSystemCalendar';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { prepareDailyReportFacts } from './dailyReportPreparedFacts';
 import type { createDailyReportSnapshotRefresh } from './dailyReportSnapshotRefresh';
-import type { ReportModelAnalysis } from './dailyReportModelAnalysis';
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
-import { reportModelClaims } from './dailyReportModelAnalysis';
+import { heartDuringWorkoutClaim } from './heartDuringWorkoutClaim';
 import {
   dailyReportMealCitations,
   dailyReportRevision,
@@ -20,7 +19,6 @@ export type DailyReportSelectedFacts = {
   selection: {
     status: 'selected';
     indexes: number[];
-    analysis: ReportModelAnalysis[];
   };
   snapshot: DailyReportSnapshotResult;
   prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
@@ -65,6 +63,10 @@ export function dailyReportResult(
   external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
   supplement?: DailyReportSupplement,
 ) {
+  const sources = snapshot.sourceSnapshot.records.slice(
+    0,
+    snapshot.values.length,
+  );
   const { required, factSourceIndexes, facts, baselineFacts, sleepFacts } =
     prepared;
   return {
@@ -81,11 +83,21 @@ export function dailyReportResult(
     supportedContext: withDailyReportSupplement(
       dailyReportAnalysis(
         snapshot.values,
-        snapshot.sourceSnapshot.records.slice(0, snapshot.values.length),
+        sources,
         selection.indexes.flatMap(index => factSourceIndexes[index] ?? []),
         baselineFacts,
         external?.facts ?? [],
-        reportModelClaims(selection.analysis, facts),
+        heartDuringWorkoutClaim(
+          snapshot.values,
+          sources,
+          // A fact that sums up several samples is no single measurement.
+          selection.indexes.flatMap(index =>
+            factSourceIndexes[index]?.length === 1
+              ? factSourceIndexes[index]
+              : [],
+          ),
+          calendar.dataWindow,
+        ),
         sleepFacts,
         calendar,
       ),

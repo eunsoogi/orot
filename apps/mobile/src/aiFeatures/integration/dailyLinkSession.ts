@@ -86,8 +86,7 @@ export function dailyLinkSession(
       LINK_DOMAINS.has(name as DailyLinkName),
     isEligible,
     recheck,
-    // True only after an approved lookup began, so skipping or prompt failure
-    // does not strip model analysis when zero linked records were consulted.
+    // True only after an approved lookup began, not after a skipped or failed prompt.
     consulted: () => access.consulted === true,
     close() {
       closed = true;

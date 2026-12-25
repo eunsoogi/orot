@@ -10,6 +10,7 @@ import { createAppleSelectionOption } from '../../../providers/selection/options
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { createRecapCompletion } from '../../../transcription/recapCompletion';
 import { readySelection } from '../selectedAiProviderResolution';
+import { isCut, orCut } from './cutReply';
 import { createReportModel, type ReportRoute } from './reportRoutes';
 import { staySilent, stopControl, type SilentPoint } from './silentReply';
 
@@ -25,8 +26,9 @@ function deviceRecap(silent?: SilentPoint) {
       const [, asked] = request.messages;
       if (asked?.role !== 'user') throw new Error('Missing recap input');
       const { requestRef } = JSON.parse(String(asked.content));
-      return {
-        text: JSON.stringify({
+      const reply = orCut(
+        JSON.stringify(request),
+        JSON.stringify({
           requestRef,
           items: [
             {
@@ -37,9 +39,10 @@ function deviceRecap(silent?: SilentPoint) {
             },
           ],
         }),
-        toolCalls: [],
-        finishReason: 'complete',
-      };
+      );
+      if (isCut(reply))
+        throw Object.assign(new Error('private'), { code: 'INCOMPLETE_REPLY' });
+      return { text: reply, toolCalls: [], finishReason: 'complete' };
     });
   const option = createAppleSelectionOption('available', 4096);
   return {

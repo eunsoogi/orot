@@ -2,7 +2,7 @@ import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import { providerReportOutput, usesProviderReportOutput } from './providerReportOutput';
 import { nativeReportRequest } from './nativeReportContext';
-import { cutReplyRecord, limitReplyOutput } from './replyOutputLimit';
+import { cutReplyRecord, limitReplyOutput, replyEnding } from './replyOutputLimit';
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
@@ -37,8 +37,7 @@ export async function journaledModelCall<TResult>(
   decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
   const { options, signal, activeModelOperation: operation } = context;
-  // An auxiliary check of a preview is not a reply to the person.
-  const replyLimit = context.modelCallPurpose ? undefined : options.replyOutputLimit;
+  const ending = replyEnding(context);
   const prior = context.nativeLocalReadAuthority;
   const priorCurrent = () => prior?.current() !== false;
   if (!priorCurrent())
@@ -80,7 +79,7 @@ export async function journaledModelCall<TResult>(
     if (prepared !== 'ready') return prepared;
     return checked(
       await callModel(
-        limitReplyOutput(options.provider, replyLimit, context.repeatingReply),
+        limitReplyOutput(options.provider, ending),
         request,
         options.execution,
         consent,
@@ -188,7 +187,7 @@ export async function journaledModelCall<TResult>(
     let outcome: ModelCallOutcome;
     try {
       outcome = await dispatchAuthorizedModelCall(
-        limitReplyOutput(live.provider, replyLimit, context.repeatingReply),
+        limitReplyOutput(live.provider, ending),
         request,
         options.execution,
         grant,
@@ -236,7 +235,7 @@ export async function journaledModelCall<TResult>(
     }
     // Close the record of a cut reply without its text. The second request is a new
     // operation, which an open record would refuse, also after the app was closed.
-    const cut = replyLimit === undefined ? undefined : cutReplyRecord(outcome);
+    const cut = ending && cutReplyRecord(outcome);
     if (cut) await journal.complete({ ...identity, claim: claimed.claim, result: cut });
     // Any other unconfirmed failure leaves the durable intent untouched and cannot be replayed.
     return outcome;

@@ -14,7 +14,6 @@ export async function runDailyGraphFixture(input: {
   signal: AbortSignal;
   consent: ExecutionConsentPort;
   revalidate?(): Promise<boolean>;
-  allowAnalysis?: boolean;
   tools?(
     evidence: NonNullable<ReturnType<typeof prepareDailyReportTaskEvidence>>,
   ): readonly EvidenceSearchTool[];
@@ -50,7 +49,6 @@ export async function runDailyGraphFixture(input: {
     tools: input.tools?.(evidence) ?? [],
     consent: input.consent,
     signal: input.signal,
-    allowAnalysis: () => input.allowAnalysis ?? true,
     current: () => !input.signal.aborted,
   });
 }

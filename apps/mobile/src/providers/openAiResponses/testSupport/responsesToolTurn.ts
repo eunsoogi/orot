@@ -48,6 +48,28 @@ export function responsesTurn(
   ];
 }
 
+/** A turn that the service ended at its output limit after some text. */
+export function responsesCutTurn(
+  id: string,
+  text: string,
+): ApiHttpStreamPacket[] {
+  return [
+    { type: 'open' },
+    streamFrame({ type: 'response.created', response: { id } }),
+    streamFrame({ type: 'response.output_text.delta', delta: text }),
+    streamFrame({
+      type: 'response.incomplete',
+      response: {
+        id,
+        status: 'incomplete',
+        incomplete_details: { reason: 'max_output_tokens' },
+        output: [],
+      },
+    }),
+    { type: 'end' },
+  ];
+}
+
 /** A tool request whose terminal omits only the optional item status. */
 export function responsesOmittedStatusTurn(id: string, call: ToolCall) {
   const item = responsesCallItem(call);
