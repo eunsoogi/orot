@@ -64,6 +64,9 @@ export type RagConversationObserver = Pick<
   readonly onWorkflowPauseController?: (requestPause: () => void) => void;
   /** Resolves to true when the app is back and an open, unsaved decision may go on. */
   readonly onDecisionKeptOpen?: () => Promise<boolean>;
+  /** Holds the request lease across an approved save's departure/lock wait and commit proof. */
+  readonly onApprovedSave?: () =>
+    import('./carryOutApprovedSave').ApprovedSaveLeaseHost | undefined;
   readonly onWorkflowPaused?: (
     reason?: ConversationCheckpointPauseReason,
   ) => Promise<boolean>;

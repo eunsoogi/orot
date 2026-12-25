@@ -125,12 +125,18 @@ export function continuousSessionOption(
       return {
         current,
         sameChoice: selected,
-        recheckOwner: async signal =>
+        recheckOwner: async (signal, afterWrite) =>
           current() &&
           !signal.aborted &&
           (await (
             await openStorage()
-          ).validateWarmLease(target.model, lease, signal, requestId)) &&
+          ).validateWarmLease(
+            target.model,
+            lease,
+            signal,
+            requestId,
+            afterWrite,
+          )) &&
           current() &&
           !signal.aborted,
       };

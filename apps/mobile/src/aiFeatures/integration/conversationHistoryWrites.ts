@@ -25,9 +25,11 @@ export interface ConversationHistoryWrites {
     input: ConversationHistorySave,
     signal: AbortSignal,
   ): Promise<string | undefined>;
+  /** `stoppedAfterWrite` also confirms the entry of a save that was stopped. */
   recoverConversationHistoryResult(
     input: ConversationHistorySave,
     signal: AbortSignal,
+    stoppedAfterWrite?: boolean,
   ): Promise<{ id: string; evidence: ManualHistoryEvidence } | undefined>;
 }
 
@@ -89,7 +91,7 @@ export function createConversationHistoryWrites(
         await import('../../storage/recoverConversationHealthHistory');
       return recoverConversationHealthHistory(database, input, signal);
     },
-    async recoverConversationHistoryResult(input, signal) {
+    async recoverConversationHistoryResult(input, signal, stoppedAfterWrite) {
       const { recoverConversationHealthHistoryResult } =
         await import('../../storage/recoverConversationHealthHistory');
       if (
@@ -101,6 +103,7 @@ export function createConversationHistoryWrites(
         database,
         input,
         signal,
+        stoppedAfterWrite,
       );
       return !input.approvedSource?.protectedPrior ||
         isCurrentLocalAgentMemoryDatabase(database)
