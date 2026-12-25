@@ -1,9 +1,12 @@
 import type { ConversationDispatchPreflight } from './conversationSendPreflight';
+import { conversationSessionErrorState } from './conversationSessionErrorState';
 import type {
   ConversationSender,
   ConversationSession,
+  ConversationSessionOptions,
 } from './conversationSessionTypes';
-import { messageNotSent } from './unsentComposer';
+import type { RagConversationOutcome } from './outcome';
+import { joined, messageNotSent } from './unsentComposer';
 
 /** At most one Send per conversation is being checked. Stop, a change of the
  * current conversation, or disposal ends it. */
@@ -84,44 +87,103 @@ export function photoSendConfirmation(input: {
   };
 }
 
-/** Typed questions that are stored but not handed to the model yet. */
+/** Typed questions that are stored, but whose request has not left yet. */
 export function unsentQuestions(input: {
+  options?: Pick<ConversationSessionOptions, 'selectionUnchanged'>;
+  beforeSend?: ConversationDispatchPreflight;
   current: (id: number) => boolean;
   find: (id: number) => ConversationSession | undefined;
   update: (id: number, change: Partial<ConversationSession>) => void;
 }) {
-  const waiting = new Map<number, symbol>();
+  const waiting = new Map<number, { question: string }>();
+  /** The question is back in the composer. Say why, and keep what was typed
+   * since then on a new line after it. */
+  const returnUnsent = (id: number) => {
+    const own = waiting.get(id);
+    const session = input.find(id);
+    waiting.delete(id);
+    // An answer that is being saved without a model still belongs to it.
+    if (!own || !session || session.busy) return false;
+    const { draft } = session;
+    const text =
+      draft.trim() === own.question ? draft : joined(own.question, draft);
+    input.update(id, {
+      ...conversationSessionErrorState.editDraft(session, text),
+      ...messageNotSent(),
+    });
+    return true;
+  };
   return {
-    has: (id: number) => waiting.has(id),
+    returnUnsent,
     track(id: number, sender: ConversationSender) {
-      const own = Symbol();
+      const own = { question: input.find(id)?.draft.trim() ?? '' };
       const owns = () => waiting.get(id) === own;
-      waiting.set(id, own);
-      let refused = false;
-      const tracked: ConversationSender = (...args) => {
+      const left = () => {
         if (owns()) waiting.delete(id);
-        return sender(...args);
+      };
+      waiting.set(id, own);
+      let handed = false;
+      let checked = false;
+      let refused = false;
+      const changed = () => input.options?.selectionUnchanged?.() === false;
+      // This finds a model that changed unseen, and moves on to its conversation.
+      const check = async (signal = new AbortController().signal) => {
+        checked = true;
+        return Boolean(await input.beforeSend?.(id, signal).catch(() => false));
+      };
+      const tracked: ConversationSender = (
+        question,
+        history,
+        signal,
+        ports,
+      ) => {
+        handed = true;
+        return sender(question, history, signal, {
+          ...ports,
+          beforeModelRequest() {
+            if (owns() && changed()) return false;
+            left();
+            return true;
+          },
+          onProviderExecution(execution) {
+            left();
+            return ports?.onProviderExecution?.(execution);
+          },
+        });
       };
       return {
         sender: tracked,
-        /** Notices when the last check before the request refuses it. */
+        /** Checks the model again when the Send ends without a request. */
         checked:
           (bound: ConversationSender): ConversationSender =>
           async (...args) => {
             const outcome = await bound(...args);
-            refused = owns() && outcome.status === 'failure';
+            const signal = args[2];
+            const ended = endedUnsent(outcome) && !signal?.aborted;
+            // The person may have opened another conversation; do not leave it.
+            if (!ended || !owns() || !input.current(id)) return outcome;
+            // Other failures have a text of their own, such as a missing consent.
+            const unsent = !handed || refusedSelection(outcome);
+            if (!unsent && !changed()) return outcome;
+            const ready = await check(signal);
+            refused = !signal?.aborted && (unsent || !ready);
             return outcome;
           },
         settle() {
-          if (!owns()) return false;
-          waiting.delete(id);
+          if (!owns()) return;
           // A stopped Send has no error, and needs no notice.
-          if (!refused || !input.current(id) || !input.find(id)?.error)
-            return false;
-          input.update(id, messageNotSent());
-          return true;
+          const failed = refused || (!handed && input.find(id)?.error);
+          if (!failed || !input.current(id)) left();
+          else if (returnUnsent(id) && !checked) check().catch(() => {});
         },
       };
     },
   };
 }
+
+const endedUnsent = ({ status }: RagConversationOutcome) =>
+  status === 'failure' || status === 'unavailable';
+
+const refusedSelection = (outcome: RagConversationOutcome) =>
+  outcome.status === 'failure' &&
+  (outcome.kind === 'provider_configuration' || outcome.kind === 'cancelled');

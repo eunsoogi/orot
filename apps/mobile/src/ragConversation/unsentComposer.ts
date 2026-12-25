@@ -15,7 +15,7 @@ export const messageNotSent = (
 });
 
 /** Text that already waits stays first; what comes along starts a new line. */
-const joined = (waiting: string, carried: string) =>
+export const joined = (waiting: string, carried: string) =>
   waiting && carried ? `${waiting}\n${carried}` : waiting || carried;
 
 /** The app shows one conversation with one composer. When another conversation

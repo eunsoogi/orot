@@ -11,6 +11,7 @@ import { t } from '../../i18n';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import { appPhotoAuthority } from '../testSupport/appPhotoAuthority';
+import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { photoTransport } from '../testSupport/earlierConversationFixture';
 import { mockDirectPhotoAppState } from '../testSupport/mockDirectPhotoAppState';
 import {
@@ -56,7 +57,7 @@ const moments = [
 type Moment = (typeof moments)[number];
 
 /** A photo with text that waits at one moment of its Send. */
-async function sendUntil(moment: Moment) {
+async function sendUntil(moment: Moment, images?: readonly string[]) {
   f = await unsentMessageScreen();
   const native = conversationExecutionNative()!;
   const leased = moment !== 'transfer' && moment !== 'consent check';
@@ -98,7 +99,11 @@ async function sendUntil(moment: Moment) {
       return granted;
     });
   }
-  await attachPhoto();
+  if (images)
+    await act(async () =>
+      f.store.directPhotoDrafts.replace(f.activeId(), images),
+    );
+  else await attachPhoto();
   await type();
   await pressSend();
   await waitFor(() =>
@@ -181,6 +186,25 @@ test.each(
       : undefined;
   await isBack(sent, reason);
   expect(start).toHaveBeenCalledTimes(sent);
+});
+
+test.each([2, 3])('all %i photos of a message return in order', async count => {
+  // The same small picture with another density value is another photo.
+  const images = ['AQAB', 'AgAC', 'AwAD']
+    .slice(0, count)
+    .map(density => syntheticDirectJPEG.replace('AQAB', density));
+  const { app } = await sendUntil(
+    'transfer with background permission',
+    images,
+  );
+  f.chooseModel('cloud');
+  await f.changeRevision();
+  await f.synchronize();
+  await act(() => app.save(cloud));
+  expect(f.activeId()).not.toBe(f.current);
+  expect(await screen.findByText(interrupted)).toBeTruthy();
+  expect(input().props.value).toBe(typed);
+  expect(f.store.directPhotoDrafts.read(f.activeId())).toEqual(images);
 });
 
 test('an account that is signed out while the app is away returns the message', async () => {

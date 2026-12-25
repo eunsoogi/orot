@@ -34,7 +34,7 @@ export function conversationDispatch(input: {
   retention?: ConversationSessionOptions['retention'];
   options?: Pick<
     ConversationSessionOptions,
-    'retention' | 'captureWarmExecution' | 'execution'
+    'retention' | 'captureWarmExecution' | 'execution' | 'selectionUnchanged'
   >;
   disposed: () => boolean;
   find: (id: number) => ConversationSession | undefined;
@@ -191,11 +191,7 @@ export function conversationDispatch(input: {
         file,
       );
       preparing.clear(id, controller);
-      await sending.finally(() => {
-        // Find the model of the next Send now, so that it is not refused too.
-        if (handOver?.settle())
-          input.beforeSend?.(id, new AbortController().signal).catch(() => {});
-      });
+      await sending.finally(() => handOver?.settle());
     } catch (error) {
       if (dispatched) throw error;
       if (current()) input.update(id, messageNotSent());
@@ -208,7 +204,7 @@ export function conversationDispatch(input: {
     }
   };
   return {
-    requestNotMade: unsent.has,
+    returnUnsent: unsent.returnUnsent,
     cancelBeforeSend: preparing.cancel,
     disposeBeforeSend: preparing.dispose,
     ...photoSendConfirmation({ ...input, preparations: preparing }),
