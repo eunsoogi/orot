@@ -3,7 +3,7 @@ import type { runDayPhotoBatches } from './dayClassificationSteps';
 import type { scanDay } from './dayPhotoLibrary';
 export type DayPhotoVerdict = 'food' | 'other' | 'unsure' | 'notSent';
 export type DayClassificationPhase =
-  'idle' | 'loading' | 'consent' | 'sending' | 'result' | 'saving';
+  'idle' | 'loading' | 'sending' | 'result' | 'saving';
 export type DayInlineKind =
   | 'none'
   | 'model'

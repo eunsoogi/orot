@@ -172,32 +172,6 @@ test('a route transition that does not leave the screen keeps the copied photos'
   }
 });
 
-test('photos found after a new consent survive an inactive phase in the sheet and during the copy', async () => {
-  const f = await dayPhotoHarness(2, false);
-  const copy = f.holdCopy(1);
-  const view = await render(f.root('diet'));
-  try {
-    await f.start();
-    await f.release(f.scan);
-    await screen.findByTestId('diet-day-consent-accept');
-    await f.move('inactive', 'active');
-    expect(f.classify).not.toHaveBeenCalled();
-    await f.release(f.classification);
-    // The press resolves with its whole job, so interrupt it from the copy.
-    const pressed = fireEvent.press(
-      screen.getByTestId('diet-day-consent-accept'),
-    );
-    f.phase('inactive');
-    copy.resolve();
-    f.phase('active');
-    await pressed;
-    await f.expectReview();
-  } finally {
-    await view.unmount();
-    f.close();
-  }
-});
-
 test.each(['tab', 'screen', 'date', 'local data', 'repository'] as const)(
   'leaving by %s while photos wait discards them once and never opens the review',
   async exit => {

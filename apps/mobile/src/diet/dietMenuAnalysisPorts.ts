@@ -1,8 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import {
-  agreeToMealMenuAutoAnalysis,
-  declineMealMenuAutoAnalysis,
+  isMealMenuAutoAnalysisOn,
   type MealMenuAutoAnalysisStore,
 } from './mealMenuAutoAnalysisSetting';
 import type { MealMenuAnalysisAccess } from './mealMenuAnalysisAccess';
@@ -18,7 +17,6 @@ import {
 import type { MealMenuRecognitionConsent } from './mealMenuRecognitionConsent';
 import {
   checkMealMenuRecognition,
-  recognitionTarget,
   type MealMenuRecognitionGate,
   type MealMenuRecognitionTrigger,
   type SupportedPhotoInput,
@@ -41,18 +39,11 @@ export interface DietMenuAnalysisRunInput {
 /** What the 식단 screens need from the menu analysis engine (PR 5a), as one seam for tests. */
 export interface DietMenuAnalysisPorts {
   check(trigger: MealMenuRecognitionTrigger): Promise<MealMenuRecognitionGate>;
-  /** "동의하고 메뉴 찾기": records the receipt and turns automatic analysis on. */
-  agree(
-    input: SupportedPhotoInput,
-    routeCurrent?: () => boolean,
-  ): Promise<boolean>;
-  /** "건너뛰기" on the consent step, or switching off in Settings. */
-  decline(): Promise<void>;
-  /** The consent step opened during registration for the changed text; it never will again. */
-  earlierTextAsked(): Promise<void>;
   run(input: DietMenuAnalysisRunInput): Promise<MealMenuRecognitionRun>;
-  /** The stored automatic analysis switch for Settings; `unasked` reads as off. */
+  /** The automatic analysis switch for Settings; nothing stored reads as on. */
   automatic(): Promise<boolean>;
+  /** The person's choice. It neither asks for nor changes any consent. */
+  setAutomatic(on: boolean): Promise<void>;
   /** Calls back when the effective menu model changes; returns the unsubscribe. */
   subscribeModel(listener: () => void): () => void;
 }
@@ -95,15 +86,6 @@ export function createDietMenuAnalysisPorts(
       }
       return gate;
     },
-    agree: (input, routeCurrent = () => true) =>
-      agreeToMealMenuAutoAnalysis({
-        store: deps.setting,
-        consent: deps.consent,
-        target: recognitionTarget(input),
-        current: () => routeCurrent() && fences.get(input)?.() === true,
-      }).catch(() => false),
-    decline: () => declineMealMenuAutoAnalysis(deps.setting),
-    earlierTextAsked: () => deps.consent.closeEarlierQuestion(),
     run: ({ photoInput, trigger, ...run }) => {
       const switchedOff = async () =>
         (await deps.setting.read()).state === 'off';
@@ -125,13 +107,9 @@ export function createDietMenuAnalysisPorts(
         allowed: async () => (await startedOff) || !(await switchedOff()),
       });
     },
-    automatic: async () => {
-      const stored = await deps.setting.read();
-      return (
-        stored.state === 'on' &&
-        (await deps.consent.hasDigest(stored.grantedDigest))
-      );
-    },
+    automatic: () =>
+      isMealMenuAutoAnalysisOn({ store: deps.setting, consent: deps.consent }),
+    setAutomatic: on => deps.setting.write(on),
     subscribeModel: deps.subscribeModel,
   };
 }

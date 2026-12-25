@@ -108,7 +108,7 @@ test('saved menus keep the stored AI name without displaying its source', async 
 });
 
 test('the find button opens the analysis above the detail', async () => {
-  const analysis = await renderDetail(passedGate('consent_required'));
+  const analysis = await renderDetail(passedGate('ready'));
   const button = await screen.findByRole('button', {
     name: '별이 분석',
   });
@@ -123,7 +123,7 @@ test('the find button opens the analysis above the detail', async () => {
     mealIds: [mealId],
     trigger: 'manual',
     next: 'detail',
-    gate: { status: 'consent_required' },
+    gate: { status: 'ready' },
   });
 });
 

@@ -86,7 +86,7 @@ export function SettingsDetailsRoute({
     case 'settings-diet':
       return (
         <SettingsDietRoute
-          onOpenMenuAnalysis={() => actions.push('diet-menu-analysis')}
+          onOpenModelSettings={() => actions.push('settings-provider')}
           onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
         />
       );
