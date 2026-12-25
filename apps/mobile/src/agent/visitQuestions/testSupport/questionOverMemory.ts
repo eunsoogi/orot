@@ -67,7 +67,7 @@ async function remember(
   input: Omit<AgentMemoryInput, 'importance'>,
 ) {
   const id = await s.memory.remember({ ...input, importance: 0.6 });
-  return (await s.stored()).find(record => record.id === id)!;
+  return (await s.stored()).find(memory => memory.id === id)!;
 }
 /** The review memory of the earlier visit, over one question. */
 async function review(s: ReviewMemoryScene, sources: object) {
