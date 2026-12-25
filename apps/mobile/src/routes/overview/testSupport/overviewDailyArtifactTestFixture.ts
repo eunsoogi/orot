@@ -1,3 +1,4 @@
+import { passThroughRag } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { createDailyReportIdentity } from '@orot/domain';
 import {
   createManualHistoryRepository,
@@ -66,6 +67,7 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
   const registry = new LocalEvidenceReferenceRegistry();
   const repository = createRecordRepository(database);
   const data = {
+    rag: passThroughRag,
     repository: {
       readRecord: (kind: 'health_observation', id: string) =>
         repository.get(kind, id),

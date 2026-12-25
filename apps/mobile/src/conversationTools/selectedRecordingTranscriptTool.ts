@@ -5,6 +5,7 @@ import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/e
 import { createLocalEvidenceSearchTool } from '../aiFeatures/integration/evidenceSearchTool';
 import { createLocalEvidenceSnapshot } from '../aiFeatures/integration/evidenceSnapshot';
 import { indexChangedFeatureEvidence } from '../aiFeatures/integration/featureEvidenceSnapshot';
+import { privateEvidenceRagForTurn } from '../aiFeatures/integration/privateEvidenceRag';
 
 type SelectedRecording = Readonly<{
   sourceId: string;
@@ -19,14 +20,15 @@ export function createSelectedRecordingTranscriptTool(
   protectedCurrent: () => Promise<boolean> = async () => selected.isCurrent(),
 ): EvidenceSearchTool {
   const { sourceId, isCurrent } = selected;
+  const rag = privateEvidenceRagForTurn(data.rag, registry);
   const tool = createLocalEvidenceSearchTool({
     id: conversationToolIds.recordingTranscript,
     sourceKind: 'personal_record',
     maxResults: 6,
-    rag: data.rag,
+    rag,
     registry,
     prepareChunks: (chunks, signal) =>
-      indexChangedFeatureEvidence(data, { chunks }, signal),
+      indexChangedFeatureEvidence(rag, { chunks }, signal),
     async loadSnapshot(query, request) {
       const { signal, allowedScope } = request;
       const current = () => !signal.aborted && isCurrent();
