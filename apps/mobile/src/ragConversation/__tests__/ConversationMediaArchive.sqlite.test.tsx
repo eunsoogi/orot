@@ -1,6 +1,7 @@
 import '../testSupport/mockDirectPhotoPorts';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
+import { installConversationExecution } from '../../../test-support/installConversationExecution';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -20,7 +21,11 @@ import {
 } from '../conversationSavedHistoryDisplay';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
 
-afterEach(() => jest.restoreAllMocks());
+let removeDevice: (() => void) | undefined;
+afterEach(() => {
+  removeDevice?.();
+  jest.restoreAllMocks();
+});
 const prompt = 'Compare my lab results.';
 const answer = 'Synthetic comparison.';
 const sourceButton = /^rag-conversation-message-\d+-citation-/;
@@ -106,6 +111,11 @@ test.each([false, true])(
         repository: createLocalHealthEvidenceRepository(db.database),
         openConversationArtifactStorage: async () => storage,
       }));
+      // The saved source opens only when the device says that it is unlocked.
+      removeDevice = installConversationExecution(undefined, {
+        encounterProtectedDataGeneration: async () =>
+          '00000000-0000-4000-8000-000000000000',
+      });
       const open = jest.fn();
       const view = await render(
         <ResolveArchivedCitationContext.Provider value={archive.resolve}>

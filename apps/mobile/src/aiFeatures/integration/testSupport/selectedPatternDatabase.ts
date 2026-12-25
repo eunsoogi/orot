@@ -1,4 +1,5 @@
 import { createRecordRepository } from '@orot/storage';
+import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
 import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import { prepareReportDatabase } from './dailyReportFailureStageFixtures';
@@ -17,6 +18,8 @@ export async function openSelectedPatternDatabase() {
   const sqlite = openFinalSaveSqlite(true);
   try {
     await prepareReportDatabase(sqlite.database);
+    // The app has its deletion marks before any read.
+    await sqlite.database.transaction(installAgentMemorySchema);
     await initializeMemoryOnlyTempStore(sqlite.database);
     return { sqlite, repository: createRecordRepository(sqlite.database) };
   } catch (error) {

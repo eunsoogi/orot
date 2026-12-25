@@ -11,6 +11,9 @@ import type {
   NextVisitQuestionUpdate,
 } from './types';
 
+/** A save that stored every selected question. */
+export type StoredSaveOutcome = 'saved' | 'memory_pending';
+
 export interface InlineVisitReview<T extends NextVisitEvidenceReference> {
   readonly ownerKey: string;
   readonly items: readonly (ReviewedQuestion<T> & {
@@ -20,6 +23,13 @@ export interface InlineVisitReview<T extends NextVisitEvidenceReference> {
     readonly id: string;
     readonly revision: string;
   }[];
+  /** The stored list in its order, which tells what another save would change. */
+  readonly savedQuestions: readonly NextVisitQuestion<T>[];
+  /** How the last save ended, until the person changes the card. It belongs to
+   * the review and not to a mounted card, so drawing the card again keeps it.
+   * `memory_pending`: the questions are stored and only another save can still
+   * write their review memory. */
+  readonly lastSave?: StoredSaveOutcome;
   readonly caveats: readonly EvidenceCaveat[];
   /** Only a live generation supplies this provenance; cold candidates must not borrow saved-list caveats. */
   readonly generationMetadata?: import('./types').VisitQuestionGenerationMetadata;
@@ -78,6 +88,7 @@ export function createInlineVisitReview<T extends NextVisitEvidenceReference>(
     ownerKey,
     items,
     expectedSavedQuestions,
+    savedQuestions: copyQuestions(saved),
     caveats: [...caveats],
     ...(generationCaveats === undefined
       ? {}
@@ -95,18 +106,26 @@ export function createInlineVisitReview<T extends NextVisitEvidenceReference>(
   };
 }
 
+/** The review after a change by the person, which ends the report of the last save. */
+function changedReview<T extends NextVisitEvidenceReference>(
+  { lastSave: _ended, ...state }: InlineVisitReview<T>,
+  items: InlineVisitReview<T>['items'],
+): InlineVisitReview<T> {
+  return { ...state, items };
+}
+
 export function inlineReviewToggle<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   id: string,
 ): InlineVisitReview<T> {
-  return {
-    ...state,
-    items: state.items.map(item =>
+  return changedReview(
+    state,
+    state.items.map(item =>
       item.question.identity?.id === id
         ? { ...item, selected: !item.selected }
         : item,
     ),
-  };
+  );
 }
 
 export function inlineReviewUpdate<T extends NextVisitEvidenceReference>(
@@ -115,9 +134,9 @@ export function inlineReviewUpdate<T extends NextVisitEvidenceReference>(
   update: NextVisitQuestionUpdate<T>,
 ): InlineVisitReview<T> {
   const { questionText, rationale, priority } = update;
-  return {
-    ...state,
-    items: state.items.map(item =>
+  return changedReview(
+    state,
+    state.items.map(item =>
       item.question.identity?.id === id
         ? editedReviewEntry(item, {
             ...item.question,
@@ -127,7 +146,7 @@ export function inlineReviewUpdate<T extends NextVisitEvidenceReference>(
           })
         : item,
     ),
-  };
+  );
 }
 
 export function inlineReviewMove<T extends NextVisitEvidenceReference>(
@@ -142,7 +161,7 @@ export function inlineReviewMove<T extends NextVisitEvidenceReference>(
   if (index < 0 || target < 0 || target >= state.items.length) return state;
   const items = [...state.items];
   [items[index], items[target]] = [items[target]!, items[index]!];
-  return { ...state, items };
+  return changedReview(state, items);
 }
 
 /** Removing a saved row is explicit; an unselected saved row can still be restored before saving. */
@@ -150,16 +169,16 @@ export function inlineReviewRemove<T extends NextVisitEvidenceReference>(
   state: InlineVisitReview<T>,
   id: string,
 ): InlineVisitReview<T> {
-  return {
-    ...state,
-    items: state.items.flatMap(item =>
+  return changedReview(
+    state,
+    state.items.flatMap(item =>
       item.question.identity?.id !== id
         ? [item]
         : item.origin === 'saved'
           ? [{ ...item, selected: false }]
           : [],
     ),
-  };
+  );
 }
 
 /** The empty selection never calls persistence and cannot be presented as saved. */
@@ -188,6 +207,7 @@ export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
   ownerKey: string,
   saved: readonly NextVisitQuestion<T>[],
   refused: readonly RefusedVisitQuestion[] = [],
+  outcome: StoredSaveOutcome = 'saved',
 ): InlineVisitReview<T> {
   if (state.ownerKey !== ownerKey) return state;
   const reasons = new Map(refused.map(({ id, reason }) => [id, reason]));
@@ -214,10 +234,13 @@ export function inlineReviewCommitted<T extends NextVisitEvidenceReference>(
     // Without a stored question the save changed no list, so none was removed.
     return item.origin === 'candidate' || !saved.length ? [item] : [];
   });
-  if (!saved.length) return { ...state, items };
+  // A refusal has its own line, which is the only one shown for that save.
+  const next = changedReview(state, items);
+  if (!saved.length) return next;
   return {
-    ...state,
-    items,
+    ...next,
+    ...(refused.length ? {} : { lastSave: outcome }),
+    savedQuestions: copyQuestions(saved),
     savedNotes: committedReviewNotes({ ...state, items: stored }),
     expectedSavedQuestions: saved.map(question => ({
       id: question.identity!.id,

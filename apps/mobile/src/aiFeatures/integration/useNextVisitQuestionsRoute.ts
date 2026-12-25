@@ -53,11 +53,8 @@ export function useNextVisitQuestionsRoute(
   const appointmentRequest = useRef(0);
   const generationRequest = useRef(0);
   const resolveVisitProvider = useCallback(
-    () =>
-      props.readOnly
-        ? resolveSelectedAi()
-        : resolveSelectedAi(undefined, { kind: 'report' }),
-    [props.readOnly, resolveSelectedAi],
+    () => resolveSelectedAi(undefined, { kind: 'report' }),
+    [resolveSelectedAi],
   );
   const {
     provider,

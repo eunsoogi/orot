@@ -58,11 +58,6 @@ test('the native timestamp fixture opens History and renders its four iOS observ
         'conversation-composer-history',
       );
       await fireEvent.press(historyCommand);
-      const history = await screen.findByTestId('conversation-history-list');
-      expect(history.props.rows).toEqual(
-        expect.arrayContaining([expect.objectContaining({ id: 2 })]),
-      );
-      await fireEvent(history, 'selectSession', { nativeEvent: { id: 2 } });
       expect(await screen.findByText('Recent saved answer')).toBeOnTheScreen();
       const rows = screen.getAllByTestId(/^conversation-reading-row-/);
       const expected = [

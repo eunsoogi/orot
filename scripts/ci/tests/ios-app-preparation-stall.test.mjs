@@ -7,6 +7,7 @@ import test, { describe } from 'node:test';
 import { iosTestCohort } from '../ios-test-cohorts.mjs';
 import { readStages, stageDeadlineSeconds, stageLimitSeconds } from '../ios-job-stages.mjs';
 import { markStalledCase } from '../ios-stage-report.mjs';
+import { shutdownWaitMs } from '../ios-stall-end.mjs';
 import { hostConnectionTest } from '../ios-test-preparation-contract.mjs';
 import { workflow } from './fixtures/ios-workflow.mjs';
 
@@ -32,13 +33,16 @@ const [target, suite, name] = hostConnectionTest.split('/');
 const hostCase = `Test Case '-[${target}.${suite} ${name}]'`;
 
 // Only Apple's commands are replaced. The first test starts, never ends, and is reported as failed when interrupted.
-const appleCommand = (directory) => `#!${process.execPath}
+// The focused job also gets a shutdown that never answers, as on a Mac without a free processor.
+const appleCommand = (directory, kind) => `#!${process.execPath}
 const name = require('node:path').basename(process.argv[1]);
-require('node:fs').appendFileSync(${JSON.stringify(join(directory, 'calls'))}, name + '\\n');
+require('node:fs').appendFileSync(${JSON.stringify(join(directory, 'calls'))}, [name, ...process.argv.slice(2)].join(' ') + '\\n');
 if (name === 'xcodebuild') {
   console.log(${JSON.stringify(hostCase + ' started.')});
   process.on('SIGINT', () => { console.log(${JSON.stringify(hostCase + ' failed (400.000 seconds).')}); process.exit(65); });
   setInterval(() => {}, 1000);
+} else if (process.argv.includes('shutdown')) {
+  if (${kind === 'focused'}) setInterval(() => {}, 1000);
 } else if (process.argv.includes('list')) console.log(${JSON.stringify(JSON.stringify(inventory))});
 `;
 const lists = {
@@ -54,7 +58,7 @@ const lists = {
   ],
 };
 
-/** Run the exact workflow step. Waiting 480 seconds is replaced by a short wait for that exact delay only. */
+/** Run the exact workflow step. Only the 480 seconds and the wait for the shutdown are replaced by short waits. */
 function runPreparation(kind) {
   const [steps, command, evidence] = lists[kind];
   const directory = mkdtempSync(join(tmpdir(), 'orot-preparation-stall-'));
@@ -62,14 +66,18 @@ function runPreparation(kind) {
   mkdirSync(paths.bin);
   mkdirSync(paths.evidence, { recursive: true });
   for (const tool of ['xcrun', 'xcodebuild', 'vm_stat', 'sysctl', 'open'])
-    writeFileSync(join(paths.bin, tool), appleCommand(directory), { mode: 0o755 });
+    writeFileSync(join(paths.bin, tool), appleCommand(directory, kind), { mode: 0o755 });
   writeFileSync(join(paths.evidence, 'simulator-owner.json'), JSON.stringify(owner));
   writeFileSync(join(directory, 'products.xctestrun'), 'synthetic products');
   const clock = join(directory, 'clock.cjs');
   writeFileSync(
     clock,
     `const wait = globalThis.setTimeout;
-globalThis.setTimeout = Object.assign((run, ms, ...rest) => wait(run, ms === 480000 ? 4000 : ms, ...rest), wait);`,
+globalThis.setTimeout = Object.assign((run, ms, ...rest) => wait(run, { 480000: 4000 }[ms] ?? ms, ...rest), wait);
+const timers = require('node:timers/promises');
+const pause = timers.setTimeout;
+timers.setTimeout = (ms, ...rest) => pause(ms === ${shutdownWaitMs} ? 1500 : ms, ...rest);
+require('node:module').syncBuiltinESMExports();`,
   );
   const { run } = steps().find((step) => step.run?.includes(command));
   const env = {
@@ -81,6 +89,7 @@ globalThis.setTimeout = Object.assign((run, ms, ...rest) => wait(run, ms === 480
     TEST_RUN: join(directory, 'products.xctestrun'),
     DEVELOPER_DIR: '/Applications/Xcode_27.2.app/Contents/Developer',
     GITHUB_ACTIONS: 'true',
+    GITHUB_STEP_SUMMARY: join(directory, 'summary.md'),
     OROT_JOB_STARTED_AT_MS: String(Date.now() - 300_000),
     OROT_JOB_STAGES: join(paths.evidence, 'stages.jsonl'),
   };
@@ -92,18 +101,16 @@ globalThis.setTimeout = Object.assign((run, ms, ...rest) => wait(run, ms === 480
       env: { ...env, ...extra },
     });
   const outcome = shell(run.replaceAll('artifacts/', directory + '/artifacts/'));
+  const calls = readFileSync(join(directory, 'calls'), 'utf8').split('\n');
   const reportStep = workflow('.github/actions/ios-unfinished-evidence/action.yml').runs.steps[0];
-  const report = shell(reportStep.run, {
-    EVIDENCE_DIRECTORY: paths.evidence,
-    GITHUB_STEP_SUMMARY: join(directory, 'summary.md'),
-  });
-  return { ...paths, outcome, report };
+  const report = shell(reportStep.run, { EVIDENCE_DIRECTORY: paths.evidence });
+  return { ...paths, outcome, calls, report };
 }
 
 describe('app preparation that never finishes', () => {
   for (const kind of Object.keys(lists))
     test(`a ${kind} job fails once, names the stall and starts no planned test`, () => {
-      const { directory, evidence, outcome, report } = runPreparation(kind);
+      const { directory, evidence, outcome, calls, report } = runPreparation(kind);
       try {
         assert.ok(outcome.status > 0, `${outcome.status} ${outcome.signal} ${outcome.stderr}`);
         const stages = readStages(join(evidence, 'stages.jsonl'));
@@ -118,14 +125,22 @@ describe('app preparation that never finishes', () => {
           ],
         );
         // One start of Xcode: the stall is neither retried nor followed by a planned test.
-        const calls = readFileSync(join(directory, 'calls'), 'utf8').split('\n');
-        assert.equal(calls.filter((call) => call === 'xcodebuild').length, 1);
+        assert.equal(calls.filter((call) => call.startsWith('xcodebuild')).length, 1);
         assert.equal(existsSync(join(evidence, 'results/results.json')), false);
 
-        assert.equal(report.status, 0, report.stderr);
+        // The Simulator stops using the Mac before the evidence step, also when the shutdown never answers.
+        assert.deepEqual(
+          calls.filter((call) => call.includes('shutdown')),
+          ['xcrun simctl shutdown ' + owner.udid],
+        );
+        const ended = kind === 'focused' ? 'still running' : 'status 0';
+        assert.ok(outcome.stdout.includes('IOS_STALL_SHUTDOWN outcome=' + ended), outcome.stdout);
+        // The stalled step itself names the stall, because the next one may never end. It is named once.
         const annotation = /^::error title=Stalled in app-preparation::(.+)$/m.exec(
-          report.stdout,
+          outcome.stdout,
         )?.[1];
+        assert.equal(report.status, 0, report.stderr);
+        assert.doesNotMatch(report.stdout, /^::error/m);
         assert.match(annotation, /did not finish within 480 s/);
         assert.match(annotation, /not a failed assertion/);
         assert.ok(annotation.includes(hostConnectionTest + ' was running'), annotation);

@@ -2,7 +2,7 @@
 // signals only the step's main process and a shell would keep a cancellation from reaching this command.
 import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
@@ -11,6 +11,7 @@ import {
   stageLimitSeconds,
   stageStopGraceMs,
 } from './ios-job-stages.mjs';
+import { endStall, lastOutcome } from './ios-stall-end.mjs';
 import { readProcessSnapshotAsync } from './ios-test-owned-process-supervisor.mjs';
 
 /** Same status as `timeout(1)`, so a stopped stage never looks like a test result. */
@@ -181,6 +182,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (separator !== '--' || !command.length)
     throw new Error('Usage: run-ios-stage.mjs <stage> -- <command> [args...]');
   process.exitCode = await runStage(stage, command);
+  if (process.env.OROT_JOB_STAGES && lastOutcome(process.env.OROT_JOB_STAGES) === 'stalled')
+    await endStall(dirname(process.env.OROT_JOB_STAGES));
   // A killed process that the host has not reaped would otherwise keep this one alive.
   setTimeout(() => process.exit(), 1_000).unref();
 }

@@ -101,7 +101,6 @@ test('fresh creation, visit preparation, migration, document import, backup and 
   );
   // Stateful journeys, including symptom recovery and appointment input replacement, require a fresh local store.
   assert.deepEqual(full, [
-    'OrotUITests/SummaryAndLiteratureUITests/testSavedSummaryRestoresAfterRelaunchAndHistoryReadRecoversAcrossAppearances',
     'OrotUITests/SummaryAndLiteratureUITests/testLiteratureConsentSearchRecoveryAndCancelledReadAcrossAppearances',
     'OrotUITests/OverviewDuoUITests/testOverviewSummariesReflowAndVisitPreparationRemainsReachable',
     'OrotUITests/OverviewDuoUITests/testLargeTextOverviewActionsStayWithinContentWidth',
@@ -116,12 +115,10 @@ test('fresh creation, visit preparation, migration, document import, backup and 
     'OrotUITests/RecordingDeletionRecoveryUITests/testDelayedAudioCleanupKeepsProgressUntilCleanupCompletes',
     'OrotUITests/RecordingDeletionRecoveryUITests/testFreshRecordingCanBeDeletedImmediatelyAfterStopAndSave',
     'OrotUITests/ConversationComposerDockUITests/testDockRemainsReachableAcrossConversationStates',
-    'OrotUITests/ConversationRetentionUITests/testStreamSurvivesNavigationBackgroundAndRestoresAfterRestart',
     'OrotUITests/ConversationContinuousEntryUITests/testContinuousEntryRestoresChoiceBoundaryAfterRestart',
     'OrotUITests/AssistantAppearanceUITests/testRequiredAppearanceNameKeyboardAndRelaunch',
     'OrotUITests/AssistantReplyEntryUITests/testSavedReplyWaitsForAppearanceAndOpensAfterSave',
     'OrotUITests/ReplyFocusGeometryUITests/testSavedReplyAndNewerGenerationRevealWithinRealViewport',
-    'OrotUITests/ConversationRetentionUITests/testCompletionCommitsOnceWhileAnotherConversationIsVisible',
     'OrotUITests/ConversationRetentionUITests/testCompletionCommitsWhileBackgroundLeaseIsActive',
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterCommittedCompletion',
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterProviderFailure',

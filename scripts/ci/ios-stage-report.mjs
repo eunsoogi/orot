@@ -131,9 +131,7 @@ export function stageMarkdown({ stages, tests, deadline }) {
   ].join('\n');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [directory, ...logs] = process.argv.slice(2);
-  if (!directory) throw new Error('Usage: ios-stage-report.mjs <evidence-directory> [log-name...]');
+export function writeStageReport(directory, logs, env = process.env) {
   const output = resolve(directory, 'stage-times.json');
   const times = {
     stages: summarizeStages(readStages(resolve(directory, 'stages.jsonl'))),
@@ -151,5 +149,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
   const markdown = stageMarkdown(report);
   console.log(markdown);
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
+  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, markdown);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [directory, ...logs] = process.argv.slice(2);
+  if (!directory) throw new Error('Usage: ios-stage-report.mjs <evidence-directory> [log-name...]');
+  writeStageReport(directory, logs);
 }

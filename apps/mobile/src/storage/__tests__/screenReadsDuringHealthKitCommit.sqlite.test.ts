@@ -1,15 +1,7 @@
-import { readMealDay } from '@orot/storage';
-import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
-import { readSavedLocalMemoryDatabase } from '../../memory/savedLocalMemories';
-import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
-import { listConversationArtifactPage } from '../conversationArtifactPages';
-import { listConversationSessionPage } from '../conversationSessionPages';
 import {
-  openedSessionId,
   openScreenReadStore,
   screenReads,
   type JournalMode,
-  type ScreenReadStore,
 } from '../testSupport/screenReadsDuringHealthKitCommit';
 import {
   appendConversationTurn,
@@ -96,98 +88,6 @@ async function measureSharedConnection(journal: JournalMode) {
   }
 }
 
-/** Prototype only (design input): the same SQL readers on one separate
- * read-only connection that stays open across reads. */
-function prototypeReads(reader: ReturnType<typeof readonlyOpen>) {
-  const db = reader as never;
-  return [
-    {
-      name: 'historyList',
-      read: async () =>
-        (await listConversationSessionPage(db, undefined, 50)).items.length,
-    },
-    {
-      name: 'openSession',
-      read: async () =>
-        (
-          await listConversationArtifactPage(
-            db,
-            openedSessionId,
-            undefined,
-            50,
-            'conversation',
-          )
-        ).items.length,
-    },
-    {
-      name: 'recentRecords',
-      read: async () =>
-        (
-          await readCommittedRecentSourcePage(
-            db,
-            undefined,
-            new AbortController().signal,
-          )
-        ).length,
-    },
-    {
-      name: 'savedMemories',
-      read: async () =>
-        (await readSavedLocalMemoryDatabase(db, () => true)).length,
-    },
-    {
-      name: 'dietDay',
-      read: async () =>
-        (await readMealDay(db, '2026-12-07', '2026-12-01', '2026-12-07')).meals
-          .length,
-    },
-  ];
-}
-
-async function measureSeparateReader(journal: JournalMode) {
-  const store: ScreenReadStore = await openScreenReadStore(journal);
-  const reader = readonlyOpen(store.f.filename, () => {});
-  try {
-    const result: Record<string, unknown> = {};
-    for (const screen of prototypeReads(reader)) {
-      const idle: number[] = [];
-      const during: number[] = [];
-      let error: string | undefined;
-      let waitedForCommit = 0;
-      try {
-        for (let i = 0; i < rounds; i++)
-          idle.push((await time(screen.read)).ms);
-        for (let i = 0; i < rounds; i++) {
-          const page = holdWorkoutPage(store, holdMs);
-          await page.held;
-          try {
-            const { ms, end } = await time(screen.read);
-            during.push(ms);
-            const committedAt = page.committedAt();
-            if (committedAt !== undefined && end >= committedAt)
-              waitedForCommit++;
-          } finally {
-            await page.done;
-          }
-        }
-      } catch (failure) {
-        error = String((failure as Error).message ?? failure).slice(0, 160);
-      }
-      result[screen.name] = error
-        ? { error }
-        : {
-            idleMedianMs: round(median(idle)),
-            duringHeldPageMedianMs: round(median(during)),
-            readsFinishedAfterCommit: `${waitedForCommit}/${rounds}`,
-          };
-    }
-    return result;
-  } finally {
-    reader.close?.();
-    await store.f.close();
-  }
-}
-
 describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
   test('shared writer connection (production baseline)', async () => {
     report({
@@ -197,17 +97,6 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
       rounds,
       holdMs,
       result: await measureSharedConnection(journal),
-    });
-  }, 120_000);
-
-  test('separate read-only connection (prototype)', async () => {
-    report({
-      issue: 4065,
-      kind: 'separate-reader-prototype',
-      journal,
-      rounds,
-      holdMs,
-      result: await measureSeparateReader(journal),
     });
   }, 120_000);
 });

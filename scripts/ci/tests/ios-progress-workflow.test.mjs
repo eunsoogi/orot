@@ -13,7 +13,7 @@ const testJobs = [
 ];
 
 test('every hosted test job records in the background and always ends its recorder last', () => {
-  assert.equal(testJobs.length, 30);
+  assert.equal(testJobs.length, 29);
   for (const [file, job] of testJobs) {
     const { steps } = workflow('.github/workflows/' + file).jobs[job];
     const at = `${file} ${job}`;
