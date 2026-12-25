@@ -1,13 +1,15 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import { createConversationListeners } from './conversationListeners';
+import { createComposerDocuments } from './composerDocuments';
 import { conversationExecutionNative } from './conversationExecutionNative';
 
 /** One app session store owns at most one settled, unsent group in memory.
  * A protection change suspends new work without retiring the visible draft. */
 export function createDirectPhotoDraftOwner(
   activeId: () => number | false,
-  /** The app shows one conversation: unsent photos stay with its composer. */
+  /** The app shows one conversation: unsent photos and documents stay with its
+   * composer. */
   followsActive = false,
 ) {
   type Draft = Readonly<{ id: number; images: readonly string[] }>;
@@ -22,6 +24,7 @@ export function createDirectPhotoDraftOwner(
   const changes = createConversationListeners();
   const interruption = createConversationListeners();
   const suspension = createConversationListeners();
+  const documents = createComposerDocuments();
 
   const clear = (id?: number) => {
     if (!draft || (id !== undefined && draft.id !== id)) return;
@@ -32,6 +35,7 @@ export function createDirectPhotoDraftOwner(
   const retire = (id?: number) => {
     if (id !== undefined && !owns(id)) return;
     clear(id);
+    documents.clear();
     interruption.emit();
   };
 
@@ -100,6 +104,7 @@ export function createDirectPhotoDraftOwner(
 
   return {
     connect,
+    documents,
     clear,
     retire,
     paused: () => disposed || paused,
@@ -109,16 +114,19 @@ export function createDirectPhotoDraftOwner(
       const currentId = activeId();
       if (selectedId === currentId) return;
       selectedId = currentId;
-      if (followsActive && draft && currentId !== false) {
-        draft = { ...draft, id: currentId };
-        changes.emit();
+      if (followsActive && currentId !== false) {
+        if (draft) {
+          draft = { ...draft, id: currentId };
+          changes.emit();
+        }
         interruption.emit();
       } else retire();
     },
-    /** Puts back photos whose Send a change of conversation stopped. */
+    /** Puts back photos whose Send a change of conversation stopped. Photos that
+     * were chosen meanwhile stay first; the next Send checks the limit. */
     restore(id: number, images: readonly string[]) {
-      if (disposed || draft || !owns(id)) return;
-      draft = { id, images };
+      if (disposed || !owns(id)) return;
+      draft = { id, images: [...(draft?.images ?? []), ...images] };
       changes.emit();
     },
     read(id: number) {
@@ -148,6 +156,7 @@ export function createDirectPhotoDraftOwner(
       stop = undefined;
       // The app owner is unmounting; forget bytes before releasing its observers.
       draft = undefined;
+      documents.clear();
       changes.dispose();
       interruption.dispose();
       suspension.dispose();

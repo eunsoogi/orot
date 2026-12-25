@@ -125,8 +125,8 @@ export async function runConversationFileTurn(input: {
         controller.signal,
       );
       consumed = extracted.status !== 'busy';
-      // The original is single-use. Invalidate its chip, but never another draft.
-      if (consumed && input.isCurrent()) input.onConsumed();
+      // The original is single-use, also when its Send ended during the read.
+      if (consumed) input.onConsumed();
       if (!(await canRead(live))) return { status: 'unavailable' };
       if (extracted.status !== 'available') {
         result = extracted;

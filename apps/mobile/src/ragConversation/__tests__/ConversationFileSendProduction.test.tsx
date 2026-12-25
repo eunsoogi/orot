@@ -207,7 +207,7 @@ test('one Settings consent lets later files go without another question', async 
   }
 });
 
-test('invalidates staged file draft when modelRevision changes', async () => {
+test('a staged file stays with its own draft key when modelRevision changes', async () => {
   jest.clearAllMocks();
   jest.mocked(fileNative.pickConversationFile).mockResolvedValueOnce({
     id: 'receipt-2',
@@ -221,8 +221,12 @@ test('invalidates staged file draft when modelRevision changes', async () => {
   try {
     await stageFile(view);
     await view.rerender(renderComposer(store, 2));
-    expect(fileNative.invalidateConversationFileDraft).toHaveBeenCalledWith(
+    expect(view.getByTestId('conversation-file-selection')).toBeTruthy();
+    expect(fileNative.invalidateConversationFileDraft).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId('conversation-file-remove'));
+    expect(fileNative.removeConversationFile).toHaveBeenCalledWith(
       `conversation-file:${id}:overview:1`,
+      'receipt-2',
     );
     expect(view.queryByTestId('conversation-file-selection')).toBeNull();
   } finally {

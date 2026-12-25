@@ -1,7 +1,6 @@
-import { ownsAttachment } from './conversationAttachmentRoute';
 import { confirmSelectedSource } from './confirmSelectedSource';
 import { pinRecordingChoice } from './savedAttachmentLabel';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import type { RecentMediaRow } from '../routes/recentSourceReader';
 import {
@@ -11,73 +10,34 @@ import {
   pauseRecordingPicker,
   type RecordingPickerRequest,
 } from './conversationRecordingPickerPage';
-import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
-import { createConversationRecordingDraft } from './conversationRecordingDraft';
-import { conversationComposerDisabled } from './conversationComposerDisabled';
-import { entryIntentSender } from './entryIntentSender';
 import { conversationEntryForSession } from './useConversationEntryIntent';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import type { ConversationSessions } from './conversationSessions';
-import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
-
-type Scope = {
-  store: ConversationSessions;
-  id: number;
-  modelRevision: number | undefined;
-  routeKey: string | undefined;
-  isEntryCurrent?: () => boolean;
-  ordinary: boolean;
-};
+import {
+  useComposerDocument,
+  type ComposerDocumentScope,
+} from './useComposerDocument';
+import { useReferencePickerLifecycle } from './useReferencePickerLifecycle';
+import type { ComposerDocument } from './composerDocuments';
+import { t } from '../i18n';
 
 /** Browsing reads bounded committed metadata only. Consent for transcript use never comes from the picker. */
-export function useConversationRecordingAttachment(input: Scope) {
-  const { store, id, modelRevision, routeKey, ordinary } = input;
-  const subscribeRoot = useRootConversationVisibilitySubscription();
-  const [selected, setSelected] = useState<RecentMediaRow | null>(null);
+export function useConversationRecordingAttachment(
+  scope: ComposerDocumentScope,
+) {
+  const { store, id, modelRevision, enabled } = scope;
+  const held = useComposerDocument('recording', scope);
+  const { documents, stop } = held;
   const [page, setPage] = useState(emptyRecordingPage);
   const [open, setOpen] = useState(false);
-  const [draft] = useState(() =>
-    createConversationRecordingDraft<RecentMediaRow>(setSelected),
-  );
-  const scope = useMemo(
-    () => ({ store, id, modelRevision, routeKey, ordinary }),
-    [store, id, modelRevision, routeKey, ordinary],
-  );
-  const latest = useRef({ input, scope });
-  latest.current = { input, scope };
-  const mounted = useRef(false);
   const picker = useRef<RecordingPickerRequest | null>(null);
-  const pin = useRef<Awaited<ReturnType<typeof pinRecordingChoice>>>(undefined);
   const pickRevision = useRef(0);
-
+  const owns = held.current;
   const current = useCallback(
-    (purpose?: 'display') => {
-      const state = store.getSnapshot();
-      const session = state.sessions.find(item => item.id === id);
+    (options?: Parameters<typeof owns>[0]) => {
       const entry = conversationEntryForSession(store, id);
-      const { isEntryCurrent, ordinary: available } = latest.current.input;
-      return Boolean(
-        mounted.current &&
-        latest.current.scope === scope &&
-        available &&
-        modelRevision !== undefined &&
-        ownsAttachment(store.directPhotoDrafts, isEntryCurrent, purpose) &&
-        state.activeId === id &&
-        session &&
-        !conversationComposerDisabled(session, store.continuous) &&
-        !session.modelSelectionFailed &&
-        !session.restoreFailed &&
-        !session.leaseRefreshRequired &&
-        !session.dailyReport &&
-        !session.entryIntent &&
-        (!entry || entry.intent === 'conversation') &&
-        store.photoDrafts.get(id).status === 'empty',
-      );
+      return owns(options) && (!entry || entry.intent === 'conversation');
     },
-    [store, id, modelRevision, scope],
+    [store, id, owns],
   );
 
   const close = useCallback(() => {
@@ -86,43 +46,31 @@ export function useConversationRecordingAttachment(input: Scope) {
     setOpen(false);
     setPage(emptyRecordingPage);
   }, []);
-  const clear = useCallback(() => {
-    close();
-    pin.current?.retire();
-    pin.current = undefined;
-    draft.clear();
-  }, [close, draft]);
-
-  useLayoutEffect(() => {
-    mounted.current = true;
-    const observe = () => {
-      const session = store.getSnapshot().sessions.find(item => item.id === id);
-      if (!current('display') || (session?.busy && !draft.busy())) clear();
-    };
-    observe();
-    const stops = [
-      store.subscribe(observe),
-      store.photoDrafts.subscribe(observe),
-      store.directPhotoDrafts.interrupt(clear, () => {
-        if (draft.busy()) clear();
-        else pauseRecordingPicker(picker, setPage);
-      }),
-      subscribeRoot?.(visible => {
-        if (!visible) clear();
-      }),
-      subscribeLocalDataClear(clear),
-      subscribeLocalSourceDeletion((_origin, ids) => {
-        close();
-        draft.revoke(ids);
-        if (!draft.get() && !draft.busy()) pin.current?.retire();
-      }),
-    ];
-    return () => {
-      mounted.current = false;
-      clear();
-      stops.forEach(stop => stop?.());
-    };
-  }, [store, id, current, clear, close, draft, subscribeRoot]);
+  const suspend = useCallback(() => {
+    stop();
+    pauseRecordingPicker(picker, setPage);
+  }, [stop]);
+  const deleted = useCallback(
+    (ids?: ReadonlySet<string>) => {
+      close();
+      const document = documents.find('recording');
+      if (document && (!ids || ids.has(document.row.key)))
+        documents.remove(document);
+    },
+    [close, documents],
+  );
+  // An open list belongs to the model it was opened for.
+  useLayoutEffect(() => close, [modelRevision, close]);
+  useReferencePickerLifecycle({
+    store,
+    enabled,
+    picker,
+    current,
+    close,
+    stop,
+    suspend,
+    deleted,
+  });
 
   const request = async () => {
     const owner = picker.current;
@@ -134,17 +82,50 @@ export function useConversationRecordingAttachment(input: Scope) {
       );
   };
 
+  const dispatch = (
+    choice: ComposerDocument<'recording'>,
+    onSend: ConversationScreenProps['onSend'],
+  ) => {
+    const { row, pin } = choice;
+    return held.send(choice, onSend, {
+      async ready() {
+        const witness = await pin.hold();
+        const allowed =
+          witness?.current() &&
+          (await currentRecordingProtection()) &&
+          witness.current();
+        witness?.dispose();
+        return allowed === true;
+      },
+      observe: (signal, isCurrent) => ({
+        selectedRecordingTranscript: {
+          sourceId: row.key,
+          confirm: confirmSelectedSource.bind(null, pin.name),
+          holdRevision: pin.hold,
+          signal,
+          isCurrent,
+        },
+      }),
+    });
+  };
+
+  const { document } = held;
+  // The row of the running question stands for a choice that was handed over.
+  const shown =
+    document && !(document.admitted && documents.running(document))
+      ? document
+      : undefined;
   return {
-    enabled: input.ordinary && input.modelRevision !== undefined,
-    selected: current('display') ? selected : null,
-    selectedName:
-      current('display') && selected ? pin.current?.name : undefined,
-    open: current('display') && open,
+    enabled: enabled && modelRevision !== undefined,
+    selected: shown?.row ?? null,
+    selectedName: shown?.pin.name,
+    open,
     page,
     openPicker() {
       const session = store.getSnapshot().sessions.find(item => item.id === id);
       if (
         !current() ||
+        documents.find('recording') ||
         session?.busy ||
         session?.preparingSend ||
         picker.current
@@ -161,7 +142,10 @@ export function useConversationRecordingAttachment(input: Scope) {
     },
     close,
     more: () => request().catch(() => {}),
-    clear,
+    remove() {
+      close();
+      if (document) documents.remove(document);
+    },
     async pick(row: RecentMediaRow) {
       const owner = picker.current;
       if (!owner || owner.pending || !owner.rows.includes(row) || !current())
@@ -175,7 +159,7 @@ export function useConversationRecordingAttachment(input: Scope) {
       )
         return;
       if (allowed !== true) {
-        clear();
+        close();
         return;
       }
       const next = await pinRecordingChoice(row, owner.rows);
@@ -193,56 +177,22 @@ export function useConversationRecordingAttachment(input: Scope) {
         setPage(previous => ({ ...previous, unsupported: true }));
         return;
       }
-      if (!draft.select(row)) return next.retire();
-      pin.current?.retire();
-      pin.current = next;
       close();
+      documents.add({
+        kind: 'recording',
+        row,
+        pin: next,
+        release: next.retire,
+      });
     },
-    /** True means this tap belongs to the attachment, even when the stale selection is denied. */
-    dispatch(onSend: ConversationScreenProps['onSend']) {
-      if (!draft.get() && !draft.busy()) return false;
-      if (!current() || draft.busy()) return true;
-      const session = store.getSnapshot().sessions.find(item => item.id === id);
-      const text = session?.draft.trim();
-      if (!text || session?.busy || session?.preparingSend) return true;
-      const selectedPin = pin.current;
-      if (!selectedPin?.current()) {
-        clear();
-        return true;
-      }
-      const ticket = draft.claim(() => current() && selectedPin.current());
-      if (!ticket) return true;
-      const send = entryIntentSender(store, id, onSend, 'composer');
-      // Do not mark this sender warm or give an attachment to an unrelated template or retry.
-      store
-        .send(id, async (question, history, signal, observer) => {
-          const isCurrent = () => !signal?.aborted && ticket.isCurrent();
-          if (!isCurrent() || question !== text)
-            return { status: 'unavailable' };
-          const witness = await selectedPin.hold();
-          const allowed =
-            witness?.current() &&
-            (await currentRecordingProtection()) &&
-            witness.current();
-          witness?.dispose();
-          if (!allowed || !isCurrent()) {
-            if (pin.current === selectedPin) clear();
-            return { status: 'unavailable' };
-          }
-          if (!ticket.admit()) return { status: 'unavailable' };
-          return send(question, history, signal, {
-            ...observer,
-            selectedRecordingTranscript: {
-              sourceId: ticket.sourceId,
-              confirm: confirmSelectedSource.bind(null, selectedPin.name),
-              holdRevision: selectedPin.hold,
-              signal: ticket.signal,
-              isCurrent,
-            },
-          });
-        })
-        .finally(ticket.release)
-        .catch(() => {});
+    /** True means this tap belongs to the attachment, even when it is refused. */
+    intercept(onSend: ConversationScreenProps['onSend']) {
+      if (!document) return open;
+      if (documents.running(document)) return true;
+      if (!current()) held.refuse();
+      else if (!document.pin.current())
+        held.refuse(t('ragConversation.recording.unsupported'));
+      else dispatch(document, onSend).catch(() => {});
       return true;
     },
   };
