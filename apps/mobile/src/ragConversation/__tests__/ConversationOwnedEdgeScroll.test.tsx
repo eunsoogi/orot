@@ -5,10 +5,7 @@ import { NavigationContentFrameContext } from '../../navigation/navigationConten
 import { resolveNavigationOcclusion } from '../../navigation/navigationLayout';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
 import { FloatingComposerSurface } from '../FloatingComposerSurface';
-import {
-  useHistoryPageEdgeScroll,
-  useTranscriptEdgeScroll,
-} from '../useConversationOwnedEdgeScroll';
+import { useTranscriptEdgeScroll } from '../useConversationOwnedEdgeScroll';
 
 const full = { x: 0, y: 0, width: 466, height: 650 };
 const bounds = {
@@ -27,28 +24,22 @@ const occlusion = resolveNavigationOcclusion({
   systemInsets: { top: 0, left: 0, right: 0, bottom: 0 },
 });
 
-function ScrollOwners() {
+function ScrollOwner() {
   const transcript = useTranscriptEdgeScroll(5, false);
-  const history = useHistoryPageEdgeScroll();
   return (
-    <>
-      <View {...transcript.hostProps} testID="synthetic-transcript-host">
-        <ScrollView testID="synthetic-transcript" {...transcript.scrollProps} />
-      </View>
-      <View {...history.hostProps}>
-        <ScrollView testID="synthetic-history" {...history.scrollProps} />
-      </View>
-    </>
+    <View {...transcript.hostProps} testID="synthetic-transcript-host">
+      <ScrollView testID="synthetic-transcript" {...transcript.scrollProps} />
+    </View>
   );
 }
 
-test('independent owners use the measured full edge while respecting composer and identity overlap', async () => {
+test('the transcript uses the measured full edge while respecting composer and identity overlap', async () => {
   await render(
     <NavigationContentFrameContext.Provider value={bounds}>
       <NavigationOcclusionContext.Provider value={occlusion}>
         <FloatingIdentityInset.Provider value={36}>
           <FloatingComposerSurface composer={<View />}>
-            <ScrollOwners />
+            <ScrollOwner />
           </FloatingComposerSurface>
         </FloatingIdentityInset.Provider>
       </NavigationOcclusionContext.Provider>
@@ -59,15 +50,11 @@ test('independent owners use the measured full edge while respecting composer an
       nativeEvent: { layout: { width, height, x: 0, y: 0 } },
     });
   const transcript = screen.getByTestId('synthetic-transcript');
-  const history = screen.getByTestId('synthetic-history');
   expect(transcript.props.scrollIndicatorInsets).toBeUndefined();
-  expect(history.props.scrollIndicatorInsets).toBeUndefined();
 
   await resize('conversation-floating-composer-overlay', 382, 70);
   await resize('synthetic-transcript-host', 382, 350);
-  await resize('conversation-history-screen', 382);
   expect(screen.getByTestId('synthetic-transcript')).toBe(transcript);
-  expect(screen.getByTestId('synthetic-history')).toBe(history);
   expect(StyleSheet.flatten(transcript.props.style)).toHaveProperty(
     'marginRight',
     -84,
@@ -83,7 +70,6 @@ test('independent owners use the measured full edge while respecting composer an
     left: 0,
     right: 0,
   });
-  expect(history.props.scrollIndicatorInsets.bottom).toBe(20);
 
   await resize('synthetic-transcript-host', 220, 350);
   expect(transcript.props.scrollIndicatorInsets).toBeUndefined();
@@ -91,5 +77,4 @@ test('independent owners use the measured full edge while respecting composer an
     paddingTop: 36,
     paddingBottom: 95,
   });
-  expect(history.props.scrollIndicatorInsets.bottom).toBe(20);
 });

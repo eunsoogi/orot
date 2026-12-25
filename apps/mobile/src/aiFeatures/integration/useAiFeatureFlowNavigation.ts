@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import type { SetStateAction } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ExternalMedicalPublication } from '../../externalMedicalEvidence/europePmc';
@@ -11,13 +11,11 @@ import type {
   FeatureScreenRoute,
 } from './aiFeatureNavigation';
 import { isFeatureScreenRoute } from './aiFeatureNavigation';
-import type { VisitQuestionsRouteState } from './AiFeatureFlowScreen';
 import {
   useAiFeatureRouteLeaveState,
   useAiFeatureStatelessRouteLeaveState,
 } from './useAiFeatureNavigationState';
 import { useProviderSelectionLeaveGuard } from './useProviderSelectionLeaveGuard';
-import { useVisitQuestionsLeaveGuard } from './useVisitQuestionsLeaveGuard';
 import { useAiFeatureSharedNavigationState } from './AiFeatureSharedNavigationState';
 
 const emptyProviderNavigationState: ProviderSelectionNavigationState = {
@@ -64,13 +62,9 @@ export function useAiFeatureFlowNavigation(
       })),
     [setState],
   );
-  const [visitQuestionsStateRevision, setVisitQuestionsStateRevision] =
-    useState(0);
   const providerNavigationStateRef = useRef<ProviderSelectionNavigationState>(
     emptyProviderNavigationState,
   );
-  const visitQuestionsNavigationStateRef =
-    useRef<VisitQuestionsRouteState | null>(null);
   const featureNavigationStatesRef = useRef(
     new Map<string, NavigationLeaveState>(),
   );
@@ -192,13 +186,6 @@ export function useAiFeatureFlowNavigation(
     },
     [],
   );
-  const reportVisitQuestionsRouteState = useCallback(
-    (navigationState: VisitQuestionsRouteState) => {
-      visitQuestionsNavigationStateRef.current = navigationState;
-      setVisitQuestionsStateRevision(revision => revision + 1);
-    },
-    [],
-  );
   const reportFeatureNavigationState = useCallback(
     (routeKey: string, navigationState: NavigationLeaveState | null) => {
       if (navigationState)
@@ -209,11 +196,6 @@ export function useAiFeatureFlowNavigation(
   );
 
   useProviderSelectionLeaveGuard(navigation, providerNavigationStateRef);
-  useVisitQuestionsLeaveGuard(
-    navigation,
-    visitQuestionsNavigationStateRef,
-    visitQuestionsStateRevision,
-  );
   useAiFeatureRouteLeaveState(navigation, featureNavigationStatesRef);
   useAiFeatureStatelessRouteLeaveState(navigation);
 
@@ -237,7 +219,6 @@ export function useAiFeatureFlowNavigation(
     pushFeatureRoute,
     reportFeatureNavigationState,
     reportProviderNavigationState,
-    reportVisitQuestionsRouteState,
     screenRoute,
     screenRouteKey,
     selectedAiRevision,

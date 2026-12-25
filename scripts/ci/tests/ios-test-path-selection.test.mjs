@@ -34,7 +34,6 @@ test('recording source selects its full stateful group while a question helper s
     'questions-review',
     'questions-conversation',
     'questions-accessibility',
-    'questions-summary',
     'questions-literature',
     'provider',
   ]);
@@ -123,7 +122,6 @@ test('main pushes select affected cohorts from before and after SHAs and fail sa
     'questions-review',
     'questions-conversation',
     'questions-accessibility',
-    'questions-summary',
     'questions-literature',
     'provider',
   ]);

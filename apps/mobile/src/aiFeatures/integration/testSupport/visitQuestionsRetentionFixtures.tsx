@@ -98,7 +98,6 @@ export async function renderIntegratedRoute(
   ) => (
     <NextVisitQuestionsRoute
       {...input}
-      readOnly={false}
       loadSavedVisitQuestions={async appointmentId => ({
         status: 'ready' as const,
         appointmentId,

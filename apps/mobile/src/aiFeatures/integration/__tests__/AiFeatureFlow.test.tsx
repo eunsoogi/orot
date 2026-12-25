@@ -1,6 +1,11 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
 import '../../../../test-support/mocks/availableAppleOption';
 import '../../../../test-support/mocks/safeArea';
+jest.mock('../AiFeatureFlowScreen', () => ({
+  AiFeatureFlowScreen: jest.requireActual<
+    typeof import('../testSupport/RetainedVisitFlowScreen')
+  >('../testSupport/RetainedVisitFlowScreen').RetainedVisitFlowScreen,
+}));
 jest.mock('../../../storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../../../agent/execution/testSupport/syntheticConsentAuthority',
@@ -23,9 +28,10 @@ import {
   VisitQuestionHarness,
   type VisitQuestionRenderInput,
 } from '../testSupport/VisitQuestionRouteHarness';
+import { RetainedVisitModule } from '../testSupport/RetainedVisitFlowScreen';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 
-test('preserves saved-question source, draft and provider state through retained overlays', async () => {
+test('preserves the source, draft and provider state of a screen through retained overlays', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   const reference: EvidenceItem = {
     sourceKind: 'personal_record',
@@ -65,15 +71,16 @@ test('preserves saved-question source, draft and provider state through retained
   );
   const testSelectionStore = mutableSelectionStore();
   await render(
-    <AiFeatureRoute
-      initialRoute="saved-visit-questions"
-      onBack={jest.fn()}
-      renderVisitQuestions={renderVisitQuestions}
-      onOpenArticle={jest.fn()}
-      serviceDependencies={{
-        selectedAi: { selectionStore: testSelectionStore },
-      }}
-    />,
+    <RetainedVisitModule.Provider value={renderVisitQuestions}>
+      <AiFeatureRoute
+        initialRoute="visit-questions"
+        onBack={jest.fn()}
+        onOpenArticle={jest.fn()}
+        serviceDependencies={{
+          selectedAi: { selectionStore: testSelectionStore },
+        }}
+      />
+    </RetainedVisitModule.Provider>,
   );
 
   const screenContent = screen.getByTestId('ai-feature-screen-content');
