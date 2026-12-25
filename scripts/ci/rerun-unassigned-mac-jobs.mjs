@@ -12,6 +12,8 @@ import { createGithubFetcher } from './main-run-history.mjs';
 export const MAX_ATTEMPTS = 4;
 export const NOT_ACQUIRED =
   'The job was not acquired by Runner of type hosted even after multiple attempts';
+/** The most that GitHub returns at once. This list has no total, so a full page may be incomplete. */
+const ANNOTATION_PAGE = 50;
 const MAC_LABEL = 'xcode-27';
 const REPOSITORY_ID = 1400991370;
 /** The only Mac job of each workflow, by exact name. A rerun cannot reach any other workflow. */
@@ -96,12 +98,10 @@ export async function selectUnassignedMacJob({ runId, attempt }, read) {
     !neverStarted(job)
   )
     return skip('cancelled-for-another-reason');
-  const annotations = await read(`check-runs/${job.id}/annotations?per_page=100`);
-  if (
-    !Array.isArray(annotations) ||
-    !annotations.length ||
-    annotations.some(({ message }) => message !== NOT_ACQUIRED)
-  )
+  const annotations = await read(`check-runs/${job.id}/annotations?per_page=${ANNOTATION_PAGE}`);
+  if (!Array.isArray(annotations) || annotations.length >= ANNOTATION_PAGE)
+    return skip('annotation-list-incomplete');
+  if (!annotations.length || annotations.some(({ message }) => message !== NOT_ACQUIRED))
     return skip('cancelled-for-another-reason');
 
   const reason = await outdated(run, read);

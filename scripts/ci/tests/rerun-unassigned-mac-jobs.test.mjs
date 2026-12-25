@@ -62,6 +62,7 @@ async function decide({
   newer = [],
   event = {},
   jobTotal,
+  runTotal,
 } = {}) {
   const current = { ...baseRun, ...run };
   const attempt = current.run_attempt;
@@ -76,7 +77,7 @@ async function decide({
     if (path.startsWith(`check-runs/${jobs[0].id}/annotations?`)) return annotations;
     if (path.startsWith('actions/workflows/')) {
       assert.match(path, new RegExp(`event=${current.event}&head_sha=${current.head_sha}&`));
-      return { total_count: runs.length, workflow_runs: runs };
+      return { total_count: runTotal ?? runs.length, workflow_runs: runs };
     }
     if (path.startsWith('pulls?')) {
       assert.match(path, /state=open&head=eunsoogi%3Awork%2Fexample&/);
@@ -95,26 +96,18 @@ const refuse = async (change, reason) => {
 
 test('a job that got no Mac is selected alone, for a pull request and for main', async () => {
   const selected = await decide();
-  assert.equal(selected.rerun, true);
-  assert.equal(selected.jobId, 900);
+  assert.deepEqual([selected.rerun, selected.jobId], [true, 900]);
   // A real failure elsewhere in the run keeps its result.
   const failed = { ...passed, id: 902, conclusion: 'failure' };
   assert.equal((await decide({ run: { conclusion: 'failure' }, others: [failed] })).jobId, 900);
   const compile = { name: 'Compile OrotMobile for iOS' };
   // The required Linux check fails because of the missing compile and is repeated as its dependent.
   const required = { ...passed, name: 'iOS app compile', conclusion: 'failure' };
-  for (const event of ['push', 'schedule'])
-    assert.equal(
-      (
-        await decide({
-          run: { path: COMPILE, event, head_branch: 'main', conclusion: 'failure' },
-          job: compile,
-          others: [required],
-          pulls: [],
-        })
-      ).jobId,
-      900,
-    );
+  for (const event of ['push', 'schedule']) {
+    const run = { path: COMPILE, event, head_branch: 'main', conclusion: 'failure' };
+    const decision = await decide({ run, job: compile, others: [required], pulls: [] });
+    assert.equal(decision.jobId, 900);
+  }
 });
 
 test('failures, timeouts, started jobs and deliberate cancellations are never repeated', async () => {
@@ -138,11 +131,10 @@ test('failures, timeouts, started jobs and deliberate cancellations are never re
     ['The run was canceled by @someone.'],
     [NOT_ACQUIRED, 'The run was canceled by @someone.'],
     [`${NOT_ACQUIRED}!`],
-  ])
-    await refuse(
-      { annotations: messages.map((message) => ({ message })) },
-      'cancelled-for-another-reason',
-    );
+  ]) {
+    const annotations = messages.map((message) => ({ message }));
+    await refuse({ annotations }, 'cancelled-for-another-reason');
+  }
   // Someone stopped the whole run while the Mac job was still missing.
   await refuse(
     { others: [{ ...passed, conclusion: 'cancelled' }] },
@@ -192,7 +184,15 @@ test('an outdated run stays finished, so it cannot cancel the checks of a newer 
   await refuse({ pulls: [] }, 'no-single-open-pull-request');
   await refuse({ pulls: [pull, { ...pull, number: 21 }] }, 'no-single-open-pull-request');
   await refuse({ newer: [{ ...baseRun, id: 501 }] }, 'newer-run');
+});
+
+test('an incomplete or missing answer never leads to a rerun', async () => {
   await refuse({ jobTotal: 101 }, 'job-list-incomplete');
+  await refuse({ runTotal: 101 }, 'run-list-incomplete');
+  // GitHub returns at most 50 annotations and no total: a different one may be on the next page.
+  const annotations = Array(50).fill({ message: NOT_ACQUIRED });
+  await refuse({ annotations }, 'annotation-list-incomplete');
+  await assert.rejects(decide({ annotations: Promise.reject(new Error('API 502')) }), /API 502/);
 });
 
 test('the rerun request names one job and is sent once', async () => {
@@ -239,12 +239,8 @@ test('the workflow listens to the two known workflows and not to itself', () => 
 
 test('each listed workflow still has exactly one Mac job, under the expected name', () => {
   for (const [path, name] of Object.entries(MAC_JOBS)) {
-    const jobs = Object.values(workflow(path).jobs);
-    assert.deepEqual(
-      jobs.filter((job) => job['runs-on'] === 'xcode-27').map((job) => job.name),
-      [name],
-      path,
-    );
+    const jobs = Object.values(workflow(path).jobs).filter((job) => job['runs-on'] === 'xcode-27');
+    assert.deepEqual([path, jobs.map((job) => job.name)], [path, [name]]);
   }
   assert.doesNotMatch(readFileSync(COMPILE, 'utf8') + readFileSync(UNIT, 'utf8'), /actions: write/);
 });
