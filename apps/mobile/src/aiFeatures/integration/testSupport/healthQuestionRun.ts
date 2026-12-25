@@ -38,12 +38,14 @@ export const healthQuestions = {
 } as const satisfies Record<string, ConversationEntryContext | undefined>;
 
 /** Ask one question about the stored health records with one selected model.
- * The model reads every topic and then answers. Returns its request bodies. */
+ * The model reads every topic and then answers. Returns its request bodies.
+ * `repeat` writes a sentence of the answer from the material it received. */
 export async function askAboutHealth(
   database: SqlDatabase,
   route: ReportRoute,
   kind: keyof typeof healthQuestions,
   window: HealthContextWindow,
+  repeat?: (body: string) => string,
 ) {
   const entry = healthQuestions[kind];
   const model = await createReportModel(route, (body, index) => {
@@ -57,13 +59,16 @@ export async function askAboutHealth(
     const ready = 'ready_to_finalize';
     if (body.includes(ready)) return JSON.stringify({ decision: ready });
     const id = returnedEvidence(body);
+    const repeated = repeat?.(body);
     return JSON.stringify(
       entry
         ? {
             type: 'result',
             value: {
               answerKind: 'grounded',
-              answer: reportSections,
+              answer: repeated
+                ? { ...reportSections, observations: repeated }
+                : reportSections,
               supportingEvidenceIds: [id],
             },
           }
@@ -71,7 +76,7 @@ export async function askAboutHealth(
             type: 'result',
             value: {
               answerKind: 'grounded',
-              answer: '합성 답변이에요.',
+              answer: repeated ?? '합성 답변이에요.',
               a2uiFrames: [],
             },
             citations: [id],

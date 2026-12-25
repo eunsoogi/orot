@@ -12,6 +12,7 @@ import { localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
 import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';
+import { materialFieldWord } from '../materialWords';
 
 /** Real runtime and production local tool, scripted model: consent, not answer quality. */
 test.each(['accept', 'deny', 'second_change'] as const)(
@@ -117,9 +118,12 @@ test.each(['accept', 'deny', 'second_change'] as const)(
       expect(approvals).toHaveLength(1);
     } else {
       expect(approvals).toHaveLength(2);
-      expect(JSON.stringify(approvals[0])).not.toContain('entryCount');
-      expect(JSON.stringify(approvals[1])).toContain('entryCount');
-      expect(JSON.stringify(approvals[1])).toContain('\\"entryCount\\":2');
+      const [first, second] = approvals.map(payload =>
+        JSON.stringify(payload).replaceAll('\\', ''),
+      );
+      const count = `"${materialFieldWord('entryCount')}":`;
+      expect(first).not.toContain(count);
+      expect(second).toContain(`${count}2`);
       expect(result.status).toBe(
         mode === 'deny' ? 'consent_required' : 'result',
       );

@@ -1,7 +1,10 @@
 import type { SqlDatabase } from '@orot/storage';
 import { createRecordRepository } from '@orot/storage';
 import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
-import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import {
+  healthPatternPlanFor,
+  type HealthPatternPlan,
+} from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import * as resolver from '../../../providers/selection/resolveSelectedAiProvider';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -65,6 +68,18 @@ export function committedPatternReader(
 export async function runExternalPattern(
   database: SqlDatabase,
   { provider, modelId, remote }: ReportModel,
+  /** What a read of the offered tools can reach. */
+  readable: Partial<ReturnType<typeof localData>['data']> = {},
+  /** Four weeks that hold the records, and what is compared in them. */
+  asked: Readonly<{ window: typeof window; plan: HealthPatternPlan }> = {
+    window,
+    plan: healthPatternPlanFor(
+      'body-mass',
+      'systolic-pressure',
+      'same_civil_day',
+      'lower_vs_upper_observed',
+    )!,
+  },
 ) {
   const selected = {
     ...selectedTextProvider(provider, remote, modelId),
@@ -88,7 +103,7 @@ export async function runExternalPattern(
     const consent = dailyTestConsent();
     markSettingsOnlyExecutionConsent(consent);
     const services = createAiFeatureServices(consent, {
-      loadLocalData: async () => localData([]).data,
+      loadLocalData: async () => ({ ...localData([]).data, ...readable }),
     });
     const storage = createConversationArtifactStorage(database);
     await storage.createSession(
@@ -124,15 +139,10 @@ export async function runExternalPattern(
     if (!owner) throw new Error('Missing Health Pattern authority.');
     const result = await owner.launch(
       {
-        plan: healthPatternPlanFor(
-          'body-mass',
-          'systolic-pressure',
-          'same_civil_day',
-          'lower_vs_upper_observed',
-        )!,
+        plan: asked.plan,
         question: patternQuestion,
       },
-      window,
+      asked.window,
       { weeks: 4, ...active },
     );
     return { result, authorize: consent.authorize };
