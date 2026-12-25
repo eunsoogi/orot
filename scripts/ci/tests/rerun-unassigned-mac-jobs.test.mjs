@@ -11,8 +11,7 @@ import {
 import { workflow } from './fixtures/ios-workflow.mjs';
 
 const manager = workflow('.github/workflows/rerun-unassigned-mac-jobs.yml');
-const UNIT = '.github/workflows/unit-test.yml';
-const COMPILE = '.github/workflows/ios-compile.yml';
+const [COMPILE, UNIT] = Object.keys(MAC_JOBS);
 const REPO = { id: 1400991370, full_name: 'eunsoogi/orot' };
 const FORK = { id: 7, full_name: 'someone/orot' };
 const HEAD = 'a'.repeat(40);
@@ -40,7 +39,6 @@ const missed = {
   conclusion: 'cancelled',
   labels: ['xcode-27'],
   runner_id: 0,
-  runner_name: '',
   steps: [],
 };
 const passed = {
@@ -55,7 +53,7 @@ const passed = {
 const pull = { number: 20, head: { sha: HEAD, repo: REPO } };
 
 /** Answer each API path from records and remember which paths were read. */
-function decide({
+async function decide({
   run = {},
   job = {},
   others = [passed],
@@ -86,10 +84,7 @@ function decide({
     }
     throw new Error('Unexpected request ' + path);
   };
-  return selectUnassignedMacJob({ runId: 500, attempt, ...event }, read).then((decision) => ({
-    ...decision,
-    reads,
-  }));
+  return { ...(await selectUnassignedMacJob({ runId: 500, attempt, ...event }, read)), reads };
 }
 
 const refuse = async (change, reason) => {
@@ -102,6 +97,9 @@ test('a job that got no Mac is selected alone, for a pull request and for main',
   const selected = await decide();
   assert.equal(selected.rerun, true);
   assert.equal(selected.jobId, 900);
+  // A real failure elsewhere in the run keeps its result.
+  const failed = { ...passed, id: 902, conclusion: 'failure' };
+  assert.equal((await decide({ run: { conclusion: 'failure' }, others: [failed] })).jobId, 900);
   const compile = { name: 'Compile OrotMobile for iOS' };
   // The required Linux check fails because of the missing compile and is repeated as its dependent.
   const required = { ...passed, name: 'iOS app compile', conclusion: 'failure' };
@@ -152,12 +150,6 @@ test('failures, timeouts, started jobs and deliberate cancellations are never re
   );
 });
 
-test('a real failure next to the missing Mac stays as it is', async () => {
-  const failed = { ...passed, id: 902, conclusion: 'failure' };
-  const decision = await decide({ run: { conclusion: 'failure' }, others: [failed] });
-  assert.equal(decision.jobId, 900);
-});
-
 test('the attempt limit ends every sequence of misses', async () => {
   const reruns = [];
   for (let attempt = 1; attempt <= MAX_ATTEMPTS + 3; attempt++) {
@@ -205,17 +197,14 @@ test('an outdated run stays finished, so it cannot cancel the checks of a newer 
 
 test('the rerun request names one job and is sent once', async () => {
   const requests = [];
-  const answer = (ok, status) => async (url, options) => {
-    requests.push([options.method, url]);
-    return { ok, status };
-  };
+  const answer =
+    (ok, status) =>
+    async (url, { method }) =>
+      requests.push([method, url]) && { ok, status };
   await requestJobRerun(900, 'token', answer(true, 201));
   await assert.rejects(requestJobRerun(900, 'token', answer(false, 403)), /API 403/);
-  const url = 'https://api.github.com/repos/eunsoogi/orot/actions/jobs/900/rerun';
-  assert.deepEqual(requests, [
-    ['POST', url],
-    ['POST', url],
-  ]);
+  const request = ['POST', 'https://api.github.com/repos/eunsoogi/orot/actions/jobs/900/rerun'];
+  assert.deepEqual(requests, [request, request]);
 });
 
 test('only this job may write, and it runs no code or text of the finished run', () => {
