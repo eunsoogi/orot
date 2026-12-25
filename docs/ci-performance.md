@@ -116,6 +116,19 @@ Decision and safety properties:
 - **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored by exact key over OS/arch/macOS/Xcode build/SDK build, lockfiles, Pods/SwiftPM/vendor/codegen inputs, generated `Pods/Manifest.lock` + codegen outputs, and compile scripts/flags. Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. Full pre-release builds (`release.yml`, `ios-production-validation.yml`) remain independent.
 - **Disable switch**: Set repository variable `IOS_COMPILE_CACHE=off` (also accepts `false`, `0`, `disabled`, `none`, `clean`; unknown values fail safe to a clean build) to bypass restore, validation, CAS flags, and save without changing required check names or runner count.
 
+## Jobs that got no hosted Mac (#4709)
+
+GitHub ends a job with `The job was not acquired by Runner of type hosted even after multiple attempts` when no `xcode-27` Mac takes it. No step has started by then. The figures cover every Mac job of `iOS Compile`, `Unit Test` and `E2E Test` from 2026-12-18 00:00 to 2026-12-25 12:00 UTC, and the annotation of every such job was read.
+
+| Period | Mac jobs that got a Mac or a refusal | Refused |
+| --- | ---: | ---: |
+| December 18 to 21 | 944 | 32 (3%) |
+| December 22 to 25 | 1,245 | 498 (40%) |
+
+A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refused jobs whose next attempt was decided, 131 (44%) were refused again.
+
+`rerun-unassigned-mac-jobs.yml` now repeats such a job, up to four attempts in total. If refusals were independent, 40% × 44% × 44% × 44%, about 3% of jobs, would still have no Mac after the fourth attempt. This is an estimate, because shortages last for hours. Applied to the recorded attempts of `iOS Compile` and `Unit Test`, the rule selects 439 of the 460 refused jobs and none of the 1,665 other Mac jobs. Of the 21 refused jobs that it leaves alone, 17 had reached the fourth attempt, three belonged to an outdated commit and one run had another cancelled job. How many repeated jobs get a Mac can only be measured after the workflow runs on `main`; each decision is one `unassigned_mac_rerun` line in its log.
+
 ## Hosted Simulator job limit (#4337)
 
 These runs predate the stage limits and set the baseline for the Release test product build. Each job has a 20-minute limit on `xcode-27`.
