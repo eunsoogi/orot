@@ -6,7 +6,8 @@ import type { AgentMemoryService, AgentMemorySourceRemovalResult } from './servi
 import { commitMemoryWriteBatch, writeMemory } from './memoryWrites';
 import { readMemoryById, readMemoryByKey, recordsForKey } from './memoryKeys';
 import { forgetAllPersistedRecords } from './allMemoryDeletion';
-import { isAgentMemoryKind, isProvenance, metadataFrom, provenanceFrom } from './validation';
+import { recallHits } from './recallHits';
+import { provenanceFrom } from './validation';
 import {
   observeRemoval,
   runSourceRemovalBatch,
@@ -20,6 +21,7 @@ export class LocalAgentMemory implements AgentMemoryService {
   private removedSourceIds = new Set<string>();
   private invalidatedSourceIds = new Set<string>();
   private quarantineRevision = '';
+  private readonly indexedIds = new Set<string>();
   constructor(
     private readonly embedder: Embedder,
     private readonly storage: AgentMemoryStorageAdapter,
@@ -30,7 +32,7 @@ export class LocalAgentMemory implements AgentMemoryService {
     this.removedSourceIds = new Set(await this.storage.listRemovedSourceIds());
     this.invalidatedSourceIds = new Set(await this.storage.listInvalidatedSourceIds());
     this.quarantineRevision = (await this.storage.listQuarantineRevision?.()) ?? '';
-    this.engine = await openMemoryEngine(this.embedder, this.storage);
+    this.engine = await openMemoryEngine(this.embedder, this.storage, this.indexedIds);
   }
 
   getByKey(memoryKey: string): Promise<Omit<AgentMemoryHit, 'score'> | null> {
@@ -79,33 +81,8 @@ export class LocalAgentMemory implements AgentMemoryService {
         await this.refreshFilters(invalidatedSourceIds);
         return [];
       }
-      return hits.flatMap((hit) => {
-        const metadata = metadataFrom(hit.meta);
-        if (
-          typeof metadata.memoryKey !== 'string' ||
-          !isAgentMemoryKind(metadata.kind) ||
-          !isProvenance(metadata.provenance)
-        ) {
-          return [];
-        }
-        if (
-          invalidatedSourceIds.has(hit.id) ||
-          metadata.provenance.sourceIds.some((sourceId) => invalidatedSourceIds.has(sourceId))
-        ) {
-          return [];
-        }
-        return [
-          {
-            memoryKey: metadata.memoryKey,
-            id: hit.id,
-            text: hit.text,
-            score: hit.score,
-            kind: metadata.kind,
-            provenance: metadata.provenance,
-            createdAt: hit.createdAt,
-          },
-        ];
-      });
+      const stored = await this.storedIds();
+      return recallHits(hits, invalidatedSourceIds, (id) => !stored || stored.has(id));
     });
   }
 
@@ -217,8 +194,13 @@ export class LocalAgentMemory implements AgentMemoryService {
   }
 
   private async getEngine(): Promise<Memory> {
-    if (!this.engine) this.engine = await openMemoryEngine(this.embedder, this.storage);
+    if (!this.engine)
+      this.engine = await openMemoryEngine(this.embedder, this.storage, this.indexedIds);
     return this.engine;
+  }
+
+  private async storedIds(): Promise<ReadonlySet<string> | undefined> {
+    return this.storage.listStoredIds && new Set(await this.storage.listStoredIds());
   }
 
   // Rebuild before ranking so hidden records cannot consume a limited result page.
@@ -227,11 +209,14 @@ export class LocalAgentMemory implements AgentMemoryService {
     const changed =
       invalidatedSourceIds.size !== this.invalidatedSourceIds.size ||
       [...invalidatedSourceIds].some((id) => !this.invalidatedSourceIds.has(id));
-    if (!changed && revision === this.quarantineRevision) return;
+    // Removing a visit question deletes its memories in SQL, past this index.
+    const stored = await this.storedIds();
+    const deleted = stored !== undefined && [...this.indexedIds].some((id) => !stored.has(id));
+    if (!changed && !deleted && revision === this.quarantineRevision) return;
     const previous = this.engine;
     this.engine = null;
     if (previous) await previous.close();
-    this.engine = await openMemoryEngine(this.embedder, this.storage);
+    this.engine = await openMemoryEngine(this.embedder, this.storage, this.indexedIds);
     this.quarantineRevision = revision;
     this.invalidatedSourceIds = invalidatedSourceIds;
   }
