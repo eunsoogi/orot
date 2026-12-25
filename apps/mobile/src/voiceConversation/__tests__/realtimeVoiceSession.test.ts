@@ -153,3 +153,35 @@ it('keeps the system call during a mute and gives it up when the call stops', as
   await flush();
   expect(f.session.isSystemCallActive()).toBe(false);
 });
+
+test.each([true, false])(
+  'words reach the screen only for a call that is still allowed: Live %s',
+  async live => {
+    const f = realtimeVoiceSessionFixture(live);
+    f.session.start();
+    await flush();
+    const callId = (f.native.open as jest.Mock).mock.calls[0][0];
+    f.state(callId, 'listening');
+    const shown = (whileAway?: boolean) => {
+      f.transcript.mockClear();
+      f.words({
+        callId,
+        itemId: 'line',
+        role: 'assistant',
+        text: '합성 답',
+        ...(whileAway ? { whileAway } : {}),
+      });
+      return f.transcript.mock.calls.length;
+    };
+    expect([shown(), shown(true)]).toEqual([1, 1]);
+    f.session.mute();
+    await flush();
+    // Only a Live call is still heard while it is muted.
+    expect([shown(), shown(true)]).toEqual(live ? [1, 1] : [0, 0]);
+    f.session.resume();
+    await flush();
+    expect(shown()).toBe(1);
+    f.invalidate();
+    expect([shown(), shown(true)]).toEqual([0, 0]);
+  },
+);

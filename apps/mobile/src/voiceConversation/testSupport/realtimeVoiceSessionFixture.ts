@@ -1,4 +1,7 @@
-import type { NativeRealtimeVoice } from '../nativeRealtimeVoice';
+import type {
+  NativeRealtimeVoice,
+  RealtimeTranscript,
+} from '../nativeRealtimeVoice';
 import { createRealtimeVoiceSession } from '../realtimeVoiceSession';
 import type { VoicePhase } from '../voiceTurn';
 
@@ -12,9 +15,10 @@ export const realtimeVoiceControls = () => ({
 });
 
 /** A real session over a synthetic native call; no audio hardware. */
-export function realtimeVoiceSessionFixture() {
+export function realtimeVoiceSessionFixture(liveAudioOnly = false) {
   let stateEvent: (id: string, phase: VoicePhase) => void = () => {};
   let interrupted: (id: string) => void = () => {};
+  let words: (event: RealtimeTranscript) => void = () => {};
   let systemCall = (_id: string, _active: boolean) => {};
   const native: NativeRealtimeVoice = {
     ...realtimeVoiceControls(),
@@ -22,7 +26,10 @@ export function realtimeVoiceSessionFixture() {
       stateEvent = listener;
       return jest.fn();
     },
-    onTranscript: jest.fn(() => jest.fn()),
+    onTranscript: listener => {
+      words = listener;
+      return jest.fn();
+    },
     onSystemCall: listener => {
       systemCall = listener;
       return jest.fn();
@@ -35,17 +42,28 @@ export function realtimeVoiceSessionFixture() {
   const credentials = jest.fn(async () => ({
     model: 'gpt-realtime-2.1',
     apiKey: 'synthetic-test-key',
+    ...(liveAudioOnly
+      ? {
+          preferences: {
+            schema: 1,
+            language: 'auto',
+            voice: 'default',
+          } as const,
+        }
+      : {}),
   }));
   let current = true;
   const changed = jest.fn();
+  const transcript = jest.fn();
   const session = createRealtimeVoiceSession({
     native,
     model: 'gpt-realtime-2.1',
     sessionId: 7,
+    liveAudioOnly,
     credentials,
     isCurrent: () => current,
     changed,
-    transcript: jest.fn(),
+    transcript,
   });
   return {
     session,
@@ -53,6 +71,8 @@ export function realtimeVoiceSessionFixture() {
     native,
     credentials,
     changed,
+    transcript,
+    words: (event: RealtimeTranscript) => words(event),
     state: (id: string, phase: VoicePhase) => stateEvent(id, phase),
     interrupt: (id: string) => interrupted(id),
     invalidate: () => {
