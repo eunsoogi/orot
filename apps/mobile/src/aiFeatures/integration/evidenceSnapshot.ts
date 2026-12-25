@@ -20,6 +20,7 @@ import type { StaleEvidenceArtifact } from './localData';
 import type { ManualHistoryEvidence } from '@orot/domain';
 import type { ManualHistoryRepository } from '@orot/storage';
 import { buildManualHistoryEvidence } from './manualHistoryEvidence';
+import type { UnloadedSources } from '../../healthEvidence/unloadedSources';
 
 export interface LocalEvidenceSnapshot {
   /** Internal typed rows for bounded overview projection; never serialized to a provider. */
@@ -52,6 +53,7 @@ export async function createLocalEvidenceSnapshot(input: {
   readonly inventory: HealthEvidenceInventory;
   readonly records: readonly LocalHealthEvidenceRecord[];
   readonly candidateRecords?: readonly LocalHealthEvidenceRecord[];
+  readonly unloadedSources?: UnloadedSources;
   readonly manualHistoryCandidates?: readonly ManualHistoryEvidence[];
   readonly hasMoreCandidates?: boolean;
   /** App-authored reasons that imported documents were limited; never document text. */
