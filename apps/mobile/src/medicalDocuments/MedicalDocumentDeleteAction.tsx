@@ -10,11 +10,14 @@ import { presentConfirmation } from '../ui/confirmDialog';
 /** Confirmation precedes local deletion; a synchronous claim prevents duplicate callbacks. */
 export function MedicalDocumentDeleteAction({
   sourceId,
+  stopped = false,
   onDeleted,
   onCommitted,
   onBusyChange,
 }: {
   readonly sourceId: string;
+  /** An earlier deletion did not finish. */
+  readonly stopped?: boolean;
   readonly onDeleted: () => void;
   readonly onCommitted?: () => void;
   readonly onBusyChange: (busy: boolean) => void;
@@ -98,7 +101,7 @@ export function MedicalDocumentDeleteAction({
           onPress={confirm}
         />
       )}
-      {error ? (
+      {error || (stopped && !busy) ? (
         <AppText accessibilityRole="alert">
           {t('medicalDocument.delete.failed')}
         </AppText>

@@ -3,6 +3,7 @@ import type {
   RecordingLibraryService,
   RecordingLibrarySummary,
 } from './recordingLibraryService';
+import type { RecordingListOptions } from './recordingLibraryServiceTypes';
 import type { AutomaticTranscriptionSnapshot } from './useAutomaticRecordingTranscription';
 import type { TranscriptEvidenceService } from '../transcription/transcriptEvidenceService';
 import type { RecordingPlaybackService } from './recordingTypes';
@@ -38,8 +39,9 @@ export interface RecordingLibraryPanelProps {
 /** Older adapters lack transcript summaries, so their review state must remain unavailable. */
 export async function loadRecordingLibrarySummaries(
   service: RecordingLibraryService,
+  options?: RecordingListOptions,
 ): Promise<readonly RecordingLibrarySummary[]> {
-  if (service.listSummaries) return service.listSummaries();
+  if (service.listSummaries) return service.listSummaries(options);
   return (await service.list()).map(source => ({
     source,
     durationMs: source.recordingDurationMs ?? null,

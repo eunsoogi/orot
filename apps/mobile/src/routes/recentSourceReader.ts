@@ -3,6 +3,7 @@ import type { RecentSourceRow } from '@orot/storage';
 import { createOwnedRecentPageContinuation } from '../storage/ownedRecentPageContinuation';
 import { bindIndexedRecentDocumentOwner } from './indexedRecentDocumentOwner';
 import { readCommittedRecentSourcePage } from '../storage/committedRecentSourcePage';
+import { noteStoppedDeletions } from '../storage/stoppedSourceDeletions';
 import { observeStoredRecordsRead } from '../storage/storedRecordsSeenDate';
 
 export interface RecentMediaRow extends RecentSourceRow {
@@ -87,6 +88,8 @@ export async function readSelectedRecentRecording(
     source.id !== id
   )
     return null;
+  await noteStoppedDeletions(records, [source]);
+  if (!current()) return null;
   captureOwner?.(current);
   return source;
 }

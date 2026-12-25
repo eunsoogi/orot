@@ -6,6 +6,21 @@ import type { RecordingSourceRecord } from './recordingTypes';
 export type RecordingTranscriptReviewState =
   'notTranscribed' | 'unreviewed' | 'needsReview' | 'reviewed' | 'unavailable';
 
+/** The confirmed deletion again, for a recording whose marks are committed. */
+export interface StoppedRecordingDeletion {
+  finishStoppedDeletion(
+    sourceId: string,
+    records: RecordRepository,
+    verify: () => void,
+  ): Promise<RecordingDeletionResult>;
+}
+
+/** `afterDeletion`: only read again what a deletion left, without trying to
+ * finish it. */
+export interface RecordingListOptions {
+  readonly afterDeletion?: boolean;
+}
+
 export interface RecordingLibrarySummary {
   readonly source: RecordingSourceRecord;
   readonly durationMs: number | null;
@@ -26,8 +41,10 @@ export interface RecordingAudioDeletion {
 /** The optional commit receipt is for presentation only; the queue still owns audio cleanup. */
 export interface RecordingLibraryService {
   list(): Promise<readonly RecordingSourceRecord[]>;
-  readonly listSummaries?: () => Promise<readonly RecordingLibrarySummary[]>;
-  readonly listOwnedSummaries?: () => Promise<{
+  readonly listSummaries?: (
+    options?: RecordingListOptions,
+  ) => Promise<readonly RecordingLibrarySummary[]>;
+  readonly listOwnedSummaries?: (options?: RecordingListOptions) => Promise<{
     readonly owner: RecordRepository;
     readonly summaries: readonly RecordingLibrarySummary[];
   }>;
