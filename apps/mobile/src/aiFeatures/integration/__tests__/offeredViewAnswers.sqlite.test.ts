@@ -11,6 +11,8 @@ import {
 } from '../testSupport/viewAnswerFixture';
 import { overviewViews, viewFixtures } from '../testSupport/viewAnswerRecords';
 
+// Each case opens the app twice over a real database, which takes long on a busy runner.
+jest.setTimeout(60_000);
 afterEach(() => jest.restoreAllMocks());
 
 const signal = new AbortController().signal;

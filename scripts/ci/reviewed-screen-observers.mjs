@@ -164,6 +164,9 @@ export const reviewedScreenObservers = {
   // Hold an unsavable decision until the app returns. Its question stays shown and is asked once.
   // Wait for the return and the unlock, and hold back a local write until then. Changes no view.
   'src/ragConversation/conversationAppReturn.ts': 'execution execution',
+  // Notice a lock or a short leave inside one approved write, which a phase read cannot see.
+  // It only sets a flag that rolls the write back until the return. Changes no view.
+  'src/ragConversation/carryOutApprovedSave.ts': 'execution',
   // Retry incomplete inventory or cleanup; reconcile in-memory streaming and pending scroll.
   'src/ragConversation/ConversationSessionsContext.tsx': 'phase',
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',

@@ -143,7 +143,14 @@ export function rememberingModel(input: {
     recoverConversationHistoryResult: (
       save: Parameters<typeof recoverConversationHealthHistoryResult>[1],
       signal: AbortSignal,
-    ) => recoverConversationHealthHistoryResult(database, save, signal),
+      stoppedAfterWrite?: boolean,
+    ) =>
+      recoverConversationHealthHistoryResult(
+        database,
+        save,
+        signal,
+        stoppedAfterWrite,
+      ),
     confirmAuthoredMemoryTerminal: (
       save: Parameters<typeof confirmAuthoredMemoryTerminal>[1],
       signal: AbortSignal,
