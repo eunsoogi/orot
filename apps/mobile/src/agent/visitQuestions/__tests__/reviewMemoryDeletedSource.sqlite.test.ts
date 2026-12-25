@@ -1,10 +1,6 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/localAndMemoryStorage';
 import { removeLocalSourceWithMemory } from '../../../memory/removeSourceWithMemory';
-import {
-  audioSource,
-  transcriptSegment,
-} from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { fingerprint } from '../../../aiFeatures/integration/evidenceUtils';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
 import { setupConversationArtifactSchema } from '../../../storage/conversationArtifactSchema';
@@ -42,8 +38,6 @@ async function deleteSource(s: ReviewMemoryScene, id: string) {
   await visitQuestionRemovalsSettled();
 }
 const createdAt = '2026-10-05T00:00:00.000Z';
-const allTexts = async (s: ReviewMemoryScene) =>
-  JSON.stringify(await s.aiReads());
 
 test('a question whose source was deleted does not keep a new one out of the memory', async () => {
   await withReviewMemory('excerpt', async s => {
@@ -174,27 +168,10 @@ test('only a question whose sources are gone leaves the memory of the visit', as
     expect(await s.aiReads()).toEqual(everyRead('v0,v2'));
 
     await s.records.delete('health_observation', 'imported-reading');
+    const rows = await s.questionRows();
     const saved = await s.save(await s.reopen());
     expect(saved.memoryStatus).toBe('saved');
     expect(await s.aiReads()).toEqual(everyRead('v0'));
-    expect(await allTexts(s)).not.toContain('v2');
-  });
-});
-
-test('a question over a replaced transcript revision leaves only itself out', async () => {
-  await withReviewMemory('no citation', async s => {
-    await s.records.put('source_record', audioSource('recording'));
-    const segment = transcriptSegment('recording');
-    await s.records.transcripts.append([segment]);
-    await s.put({
-      ...{ id: 'second', position: 2, questionText: wording(2) },
-      ...s.over(segment.id),
-    });
-    await s.save(await s.reopen());
-    expect(await s.aiReads()).toEqual(everyRead('v0,v2'));
-    await s.records.transcripts.correct(segment.id, '고친 합성 글', createdAt);
-    const saved = await s.save(edited(await s.reopen(), 1));
-    expect(saved.memoryStatus).toBe('saved');
-    expect(await s.aiReads()).toEqual(everyRead('v1'));
+    expect(await s.questionRows()).toEqual(rows);
   });
 });

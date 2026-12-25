@@ -18,7 +18,9 @@ import {
 } from './agentMemoryPeriodAttestation';
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { deletedSymptomIds } from './agentMemorySymptomQuarantine';
+import { readClosedToModelUse } from './closedToModelUse';
 import { legacyVisitPeriodAvailable } from './legacyVisitPeriodQuarantine';
+import { restsOnEditedSource } from './visitGeneratedSourcePolicy';
 
 export const visitReviewMemoryKey = (appointmentId: string) =>
   `visit-question-review:${appointmentId}`;
@@ -39,9 +41,28 @@ async function removedAmong(tx: SqlExecutor, ids: readonly string[]) {
   return rows.map(row => String(row.value));
 }
 
+/** Whether one of these earlier AI results was deleted or hidden, or no model may
+ * read it any more because what it was built on was edited or deleted. */
+async function restsOnClosedResult(
+  tx: SqlExecutor,
+  sources: VisitQuestionCreate['generatedArtifactSources'] = [],
+) {
+  if (!sources.length) return false;
+  if (await restsOnEditedSource(tx, sources)) return true;
+  // The rule below follows links in the catalog of saved answers. Without it no
+  // answer was ever stored here.
+  const { rows } = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_artifact_sources'",
+  );
+  if (!rows.length) return false;
+  for (const { kind, id } of sources)
+    if ((await readClosedToModelUse(tx, [id], kind)).size) return true;
+  return false;
+}
+
 /** The questions of a visit that its review memory leaves out: AI may not read
- * what belongs to a deleted source, and the memory store refuses a memory over a
- * replaced or closed one. Left in, one such question would keep all the others
+ * what belongs to a deleted source or rests on an AI result that is out of use,
+ * and the memory store refuses a memory over a replaced or closed reference. Left in, one such question would keep all the others
  * out of the memory, and saving again would give the same result.
  * `saved` names the questions that were stored before this save. Their sources
  * were not looked up for it, so a question without an excerpt, whose sources are
@@ -68,6 +89,7 @@ export async function questionsLeftOutOfMemory(
     const sourceIds = cited.get(question.id)!;
     if (
       sourceIds.some(id => refused.has(id)) ||
+      (await restsOnClosedResult(tx, question.generatedArtifactSources)) ||
       !(await directMemoryParentsAvailable(tx, {
         meta: { provenance: { sourceIds } },
       })) ||
