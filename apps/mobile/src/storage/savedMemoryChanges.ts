@@ -101,7 +101,7 @@ const note = { table: 'manual_history_entries', kind: 'manual_history' };
 const meal = { table: 'meal_entries', cited: cites('meal_record') };
 export const conversationPhotos = 'conversation_direct_photo_replies';
 /** The ID of a cited photo is that of its message, '#' and its place there. */
-export const photoOf = (reply: string) =>
+const photoOf = (reply: string) =>
   `s.record_kind = 'conversation_photo' AND substr(s.record_id, 1, length(${reply}) + 1) = ${reply} || '#'`;
 const statement = 'conversation_user_statement';
 

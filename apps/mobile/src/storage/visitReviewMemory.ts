@@ -2,7 +2,6 @@ import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import type { VisitQuestionCreate } from '@orot/domain';
 import type { SqlExecutor } from '@orot/storage';
 import { visitQuestionMemorySnapshot } from '../agent/visitQuestions/visitQuestionMemorySnapshot';
-import { lacksSourceSpan } from '../aiFeatures/integration/savedVisitQuestionValidation';
 import { unusableAgentMemoryIds } from './savedMemorySourceState';
 import { directMemoryParentsAvailable } from './agentMemoryDirectParents';
 import { listInvalidatedMemorySources } from './agentMemoryInvalidatedSources';
@@ -18,9 +17,10 @@ import {
 } from './agentMemoryPeriodAttestation';
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { deletedSymptomIds } from './agentMemorySymptomQuarantine';
+import { citedMemoryPeriods } from './citedMemoryPeriods';
 import { readClosedToModelUse } from './closedToModelUse';
 import { legacyVisitPeriodAvailable } from './legacyVisitPeriodQuarantine';
-import { listSourcesOutOfUse } from './sourcesOutOfUse';
+import { questionSourcesOutOfUse } from './sourcesOutOfUse';
 import { restsOnEditedSource } from './visitGeneratedSourcePolicy';
 
 export const visitReviewMemoryKey = (appointmentId: string) =>
@@ -107,9 +107,7 @@ export async function questionsLeftOutOfMemory(
         meta: { provenance: { sourceIds } },
       })) ||
       (saved.has(question.id) &&
-        lacksSourceSpan(question) &&
-        (await listSourcesOutOfUse(tx, question.provenance.sourceRecordIds))
-          .length > 0)
+        (await questionSourcesOutOfUse(tx, [question])).length > 0)
     )
       leftOut.add(question.id);
   }
@@ -175,7 +173,7 @@ async function retireEarlierReviewMemories(
         // A write of this save can change a source of the memory.
         if (!stillStored.rows.length || closed.has(record.id)) continue;
         if (memoryPeriodIds(record).length)
-          await renewMemoryPeriodAttestation(tx, record);
+          await renewMemoryPeriodAttestation(tx, record, citedMemoryPeriods);
         const { sourceIds: stored } = record.meta.provenance as {
           sourceIds: readonly string[];
         };
