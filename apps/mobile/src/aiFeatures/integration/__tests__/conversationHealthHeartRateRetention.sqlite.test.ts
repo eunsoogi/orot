@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { heartRateTransport } from '../testSupport/heartRateTransport';
 import {
   answer,
