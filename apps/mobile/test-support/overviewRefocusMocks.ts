@@ -21,9 +21,6 @@ jest.mock('../src/routes/overview/readOverviewHeartWorkout', () => ({
     result: { status: 'unavailable' },
   })),
 }));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
 jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
   importLocalBloodPressure: jest.fn(),
   listLocalBloodPressureObservations: jest.fn(),
