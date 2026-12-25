@@ -281,7 +281,7 @@ Runs: [51254261996](https://github.com/eunsoogi/orot/actions/runs/51254261996) f
 
 ## Hosted times against the goals (#4484)
 
-Five shards brought commits without a Mac compile from a median of 14.4 to 8.9 minutes (13 commits), not to the goal of about 6.5. Six hours later the mobile tests took about twice as long, and commits of that kind needed 25.7 minutes. Splitting the slowest test files (#4699) removed the single file that held a shard back, but not the added test time. For the state after #4699 the sample is too small for a conclusion.
+Five shards brought commits without a Mac compile from a median of 14.4 to 8.9 minutes (13 commits), not to the goal of about 6.5. From 2026-12-24T08:36Z on, three merged pull requests (#4409, #4433 and #4631) and other new tests doubled the mobile test time step by step, and commits of that kind needed 25.7 minutes. Splitting the slowest test files (#4699) removed the single file that held a shard back, but not the added test time. For the state after #4699 the sample is too small for a conclusion.
 
 **Sample.** 836 pull request runs of `Unit Test`, `iOS Compile`, `Code Quality` and `Policy Check`, created from 2026-12-24T02:22Z to 2026-12-25T14:28Z, read from the GitHub job records and the logs of 760 shard jobs. They belong to 206 commits. 159 had all four workflows complete, 42 were cancelled by a newer push and 5 were still running. No run was started, repeated or cancelled for this.
 
@@ -335,17 +335,25 @@ Seconds, median / p90. Setup is the job time without the test step. All shards r
 | Slowest single file, min | not read | 1.8 / 2.1 | 12.5 / 14.8 | 3.9 / 4.9 |
 | Test files over 60 s | not read | 1 | 8 | 38 |
 
-C counts 11 commits here, because the pull request of #4699 already ran its own split files before the merge. In B the shard that ended last was shard 2 in 73 of 117 commits, and its slowest file, `pausedMemoryText`, took a median of 706 seconds.
+C counts 11 of its 12 commits here, because one ran no shards. One of the 11 is the pull request of #4699, which ran its own split files before the merge. In B the shard that ended last was shard 2 in 73 of 117 commits, and its slowest file, `pausedMemoryText`, took a median of 706 seconds.
 
 ### Why the goal is missed
 
 Measured:
 
 - **The goal left out the spread between shards.** The calculation divided the test time by five. In A the average shard job took 6.9 minutes but the slowest 8.6, and a commit ends with the slowest.
-- **The tests doubled.** All shards together rose from 34.4 to 67.7 minutes between A and B. The step falls on the merge of #4409. The test files that #4409 and #4699 changed did not exist in A and took a median of 42.5 minutes of file time until 2026-12-25T00Z.
+- **The tests doubled, in three steps.** All shards together rose from 34.4 minutes in A to 67.7 in B. The table below splits B by the test files that a commit really ran.
 - **Later tests kept adding time.** Other test files that did not exist in A add 48.0 minutes of file time in C. File time overlaps, because one shard runs several files at once, so it is larger than job time.
 - **The split helped the spread, not the total.** The slowest shard took 1.49 times the average in the last 18 commits of B and 1.28 times in C. The slowest file fell from 14.4 to 3.9 minutes. Those commits also differ in other ways.
 - **Linux jobs waited in B.** The last shard of a commit without a compile or a rerun waited a median of 2.4 and a p90 of 14.9 minutes for its runner. In C that wait was at most 0.3 minutes.
+
+| Commits of B that ran | Commits | All shards together, min | File time of the files added by #4409 / #4433 / #4631, min | File time of other files that A did not have, min |
+| --- | ---: | ---: | ---: | ---: |
+| The tests of #4409 only | 20 | 57.3 / 63.1 | 28.4 / 0 / 0 | 0 |
+| Also those of #4433, merged 2026-12-24T12:24Z | 62 | 66.9 / 73.2 | 34.3 / 10.4 / 0 | 4.3 |
+| Also those of #4631, merged 2026-12-25T02:21Z | 35 | 77.2 / 90.5 | 38.5 / 11.6 / 9.8 | 20.1 |
+
+One file holds most of the time that #4433 added: `lateWriteWithoutSource`, a median of 647 seconds. In #4631 it is `closedAnswerRequests` with 356 seconds. The third step also contains tests of other pull requests, so it is not the effect of #4631 alone. File times are medians and overlap, because one shard runs several files at once.
 
 Estimated: more pull requests at the same time and longer shards probably caused the Linux wait in B. The job records do not show how many runners other work used.
 
@@ -359,7 +367,7 @@ Estimated: more pull requests at the same time and longer shards probably caused
 
 In B the job itself is close to the 7 minutes of the goal. The sample does not show whether the shorter wait comes from fewer Mac requests or from less load on the hosted Macs.
 
-**Reruns for a missing Mac, counted separately.** 36 of the 159 commits had a workflow rerun, 35 of them only because a Mac job never got a runner. For 16 commits, 1 in A and 15 in B, the required compile itself had no Mac, and 15 of them were rerun. Those in B took a median of 56.0 minutes, including the time until the rerun started. For the other 20, only `Swift host regressions` had none. That check is not required, and its rerun did not change when the required checks ended.
+**Reruns for a missing Mac, counted separately.** 36 of the 159 commits had a workflow rerun, 35 of them only because a Mac job never got a runner. For 16 commits, 1 in A and 15 in B, the required compile itself had no Mac, and 15 of them were rerun. The 14 rerun commits in B took a median of 65.2 minutes, including the time until the rerun started. The one that was not rerun ended as failed after 52.1 minutes. For the other 20 rerun commits, only `Swift host regressions` had none. That check is not required, and its rerun did not change when the required checks ended.
 
 ### More than five shards
 
@@ -372,11 +380,11 @@ Calculated from A and C, not measured: the shard time without setup is divided b
 | 10 | about 5.3 min | about 10 min |
 | 15 | about 3.9 min | about 7.3 min |
 
-With the present tests, ten shards would not reach 6.5 minutes. The slowest file, 3.9 minutes in C, is the floor for any number of shards. Every added shard also occupies one more Linux runner per push, and in B such jobs already waited. The owner decided on 2026-12-25 to keep five shards and to delete tests that are not needed first (#4471). The longer test time after #4409 is #4721.
+With the present tests, ten shards would not reach 6.5 minutes. The slowest file, 3.9 minutes in C, is the floor for any number of shards. Every added shard also occupies one more Linux runner per push, and in B such jobs already waited. The owner decided on 2026-12-25 to keep five shards and to delete tests that are not needed first (#4471). The longer test time since 2026-12-24 is #4721.
 
 ### Measurements behind the goals
 
-From the same 600 workflow runs as the baseline, 2026-12-22T17:22Z to 2026-12-23T04:52Z: 88 pull request commits on 42 branches, 65 of them with every required check complete.
+From the same 600 workflow runs as the baseline, 2026-12-22T17:22Z to 2026-12-23T04:52Z: 88 pull request commits, 65 of them with every required check complete.
 
 | Step | Method | Result | Not measured or limited |
 | --- | --- | --- | --- |
