@@ -6,6 +6,7 @@ import {
   savedHistoryTranscript,
   type SavedHistoryDisplayItem,
 } from './conversationSavedHistoryDisplay';
+import { withoutContinuedInPlace } from './continuedInPlace';
 import type { DisplayMessage } from './ConversationMessage';
 import type { ConversationActivitySnapshot } from './conversationActivity';
 import type { ConversationSession } from './conversationSessionTypes';
@@ -111,6 +112,12 @@ export function useConversationHistoryPresentation(input: {
   // A withheld saved history withholds the earlier conversations with it.
   const joined = saved && input.joined;
   const directPhoto = useDirectPhotoPresentation();
+  const live = useMemo(() => withoutContinuedInPlace(messages), [messages]);
+  // A question that continues at its own row shows its progress there.
+  const continuing = messages.some(
+    message =>
+      message.continuedInPlace && message.id === input.pendingMessage?.id,
+  );
   const transcript = useMemo(
     () =>
       presentDirectPhotos(
@@ -124,7 +131,7 @@ export function useConversationHistoryPresentation(input: {
   );
   useConversationHistoryUserTurnFollow(
     input.sessionId ?? null,
-    messages,
+    live,
     input.followsBottom,
     input.expectedOffset,
     input.pendingMessage &&
@@ -135,7 +142,7 @@ export function useConversationHistoryPresentation(input: {
   );
   return conversationHistoryActivity(
     transcript,
-    input.pendingMessage,
+    continuing ? null : input.pendingMessage,
     input.requestSessionId,
     input.requestActivity,
     input.separatedActivity,

@@ -1,4 +1,5 @@
 import type { DisplayMessage } from './conversationDisplayMessage';
+import { withoutContinuedInPlace } from './continuedInPlace';
 import { savedHistoryTranscript } from './conversationSavedHistoryDisplay';
 import type { JoinedHistoryItem, TimelineMark } from './joinedHistoryDisplay';
 
@@ -34,8 +35,10 @@ function liveTurnsBegin(items: readonly JoinedHistoryItem[]) {
  * them; nothing here enters the session's messages or a model request. */
 export function joinedHistoryTranscript(
   items: readonly JoinedHistoryItem[],
-  live: readonly DisplayMessage[],
+  messages: readonly DisplayMessage[],
 ): readonly DisplayMessage[] {
+  // A continued question is drawn by its own row.
+  const live = withoutContinuedInPlace(messages);
   const history: DisplayMessage[] = [];
   for (const { entry, markId, questionId, answerId, request } of items) {
     // The first loaded entry has nothing above it to be divided from.
@@ -62,18 +65,16 @@ export function joinedHistoryTranscript(
       [{ row: entry.row, questionId, answerId }],
       live,
     );
-    for (const message of drawn.slice(0, drawn.length - live.length))
-      history.push(
-        earlier
-          ? {
-              ...message,
-              earlierConversation: conversation,
-              ...(request && message.role === 'assistant'
-                ? { earlierRequest: request }
-                : {}),
-            }
-          : message,
-      );
+    const rows = drawn.slice(0, drawn.length - live.length);
+    for (const message of rows)
+      history.push({
+        ...message,
+        ...(earlier ? { earlierConversation: conversation } : {}),
+        // An app that ended says nothing under the question itself.
+        ...(request && message === rows.at(-1)
+          ? { earlierRequest: request }
+          : {}),
+      });
   }
   if (live.length && liveTurnsBegin(items))
     history.push(markMessage(LIVE_START_ID, { kind: 'session-start' }));
