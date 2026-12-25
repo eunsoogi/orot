@@ -40,6 +40,8 @@ export async function conversationInApp(
     >;
     /** The setting that keeps reply preferences without asking. */
     readonly automatic: boolean;
+    /** The setting that keeps routines without asking. */
+    readonly routines?: true;
     readonly execution: (display: Display) => ConversationExecutionAdapter;
     /** Runs around each automatic save. */
     readonly onSave?: (save: () => Promise<boolean>) => Promise<boolean>;
@@ -79,6 +81,7 @@ export async function conversationInApp(
   const enrollment = await ordinaryMemoryEnrollmentFixture(
     f.database,
     input.automatic ? 'enrolled' : 'opted out',
+    input.routines,
   );
   const settlements: Promise<boolean>[] = [];
   const ordinaryMemory: OrdinaryConversationMemoryPort = {

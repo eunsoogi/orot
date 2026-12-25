@@ -19,7 +19,7 @@ import type {
 } from './conversationWorkflowContinuation';
 import { providerDiagnostic } from '../providers/diagnostics';
 import { conversationWorkflowOutcome } from './conversationWorkflowOutcome';
-import { conversationReplyLimit } from './conversationReplyLimit';
+import { conversationReplyRules } from './conversationReplyLimit';
 import type {
   EvidenceBatch,
   EvidenceItem,
@@ -188,10 +188,7 @@ export async function runRagConversationTurn(
         ...options.workflow,
         provider: reportOutputLengthProvider(provider, reportRemote, scope),
         lookupAnswer,
-        replyOutputLimit: conversationReplyLimit(
-          context,
-          options.contextWindowTokens,
-        ),
+        ...conversationReplyRules(context, options.contextWindowTokens),
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(

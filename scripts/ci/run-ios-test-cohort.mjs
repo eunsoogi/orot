@@ -12,6 +12,7 @@ import {
   executeIosTestCohortTasks,
 } from './ios-test-cohort-execution.mjs';
 import { readIosTestObservations } from './ios-test-results.mjs';
+import { nameDeadlineStop, readDeadlineStop } from './ios-deadline-stop.mjs';
 import { remainingStageMs } from './ios-job-stages.mjs';
 
 const [cohort, runFile, ownerFile, output] = process.argv.slice(2);
@@ -64,7 +65,7 @@ const prepareUi = createIosTestUiPreparationGate({
 for (const task of tasks) prepareUi(task);
 const started = Date.now();
 
-const report = await executeIosTestCohortTasks(tasks, async (task) => {
+const executeTask = async (task) => {
   // Each execution/reset driver reads live ownership immediately before its Apple operation. The coordinator performs no Simulator mutation and must not repeat that inventory.
   const taskDirectory = join(directory, task.profile + '-' + task.suite);
   mkdirSync(taskDirectory);
@@ -170,6 +171,14 @@ const report = await executeIosTestCohortTasks(tasks, async (task) => {
     throw executionError;
   }
   return observations;
+};
+const report = await executeIosTestCohortTasks(tasks, async (task) => {
+  try {
+    return await executeTask(task);
+  } catch (error) {
+    const log = join(directory, task.profile + '-' + task.suite, 'tests.log');
+    throw nameDeadlineStop(error, readDeadlineStop(process.env.OROT_JOB_STAGES, [log]));
+  }
 });
 const elapsedMs = Date.now() - started;
 const uiPreparationLogValue = uiPreparationTiming.gateElapsedMs ?? 'not_required';

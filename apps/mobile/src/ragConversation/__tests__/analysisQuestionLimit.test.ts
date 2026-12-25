@@ -5,7 +5,7 @@ import {
 } from '../../aiFeatures/integration/testSupport/reportRoutes';
 import { runawayReply } from '../../aiFeatures/integration/testSupport/hiddenBlankReply';
 import { useVirtualTime } from '../../aiFeatures/integration/testSupport/silentReply';
-import { goodReply, runLimitedTurn } from '../testSupport/limitedReplyRun';
+import { runLimitedTurn, type Attempt } from '../testSupport/limitedReplyRun';
 
 connectResponsesAccount();
 // Nothing here advances the clock, so no result can depend on time.
@@ -50,14 +50,20 @@ describe.each(reportRoutes)('%s in a conversation about an analysis', route => {
     },
   );
 
-  test('leaves the length of a report to its own rules', async () => {
-    const turn = await runLimitedTurn(
-      route,
-      'without a lookup',
-      ['full', goodReply('without a lookup')],
-      { analysis: 'report' },
-    );
-    expect(turn.outcome).toMatchObject({ status: 'failure' });
-    expect(turn.asked).toHaveLength(1);
+  test('leaves the length of a report to its own rules and asks again once when it fills the window', async () => {
+    const run = (...attempts: Attempt[]) =>
+      runLimitedTurn(route, 'without a lookup', attempts, {
+        analysis: 'report',
+      });
+    // Longer than every limit for an answer, and still one request.
+    const long = await run(reply('가'.repeat(50_000)));
+    expect(long.asked).toHaveLength(1);
+    // The second reply is judged as it would be without the first.
+    const again = await run('full', good);
+    expect(again.outcome).toEqual((await run(good)).outcome);
+    expect(again.asked).toHaveLength(2);
+    const cut = await run('full', 'full');
+    expect(cut.outcome).toMatchObject({ status: 'failure' });
+    expect(cut.asked).toHaveLength(2);
   });
 });

@@ -35,12 +35,17 @@ extension RealtimeVoiceCall {
         if type == "session.input_transcript.delta" || type == "session.output_transcript.delta",
            let call = id, let session = liveSessionID, let epoch = liveSocketEpoch
         {
-            // Saving follows only the exact call. Only leaving the app limits the live display: a mute
-            // silences the person, and words of the assistant that are heard also show, in their order.
+            // Saving follows only the exact call. A mute silences the person, and words of the assistant
+            // that are heard also show, in their order. Words from outside the app wait for the return.
             let owner = LiveObservedCaptionBuffer.Owner(call: call, session: session, epoch: epoch)
             observedCaptions.append(event, owner: owner)
-            if ready, token != nil, foreground(), liveIsCurrent(), let line = observedCaptions.displayEvent(event, owner: owner) {
-                emit("VoiceRealtimeTranscript", line)
+            if ready, token != nil, liveIsCurrent(), let line = observedCaptions.displayEvent(event, owner: owner) {
+                if foreground() {
+                    showCaptionsFromAway()
+                    emit("VoiceRealtimeTranscript", line)
+                } else {
+                    observedCaptions.holdUntilReturn(line)
+                }
             }
         }
         // A muted call writes no audio, and those writes are what notices a lost proof of ownership.
@@ -97,6 +102,14 @@ extension RealtimeVoiceCall {
 }
 
 extension RealtimeVoiceCall {
+    /// Complete the screen with the lines that were spoken while the app was away, once and in order.
+    /// Runs on the return and before the app hears that the call ended, so nothing has to run while away.
+    func showCaptionsFromAway() {
+        for line in observedCaptions.takeHeld() {
+            emit("VoiceRealtimeTranscript", line)
+        }
+    }
+
     /// Retire the local permit only. The current Live wire has no response cancellation command.
     func retireManagedResponses() {
         managedBackgroundOwner = nil

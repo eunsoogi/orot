@@ -34,11 +34,10 @@ export const savedMemoryKinds: Record<
   'memory unavailable': { unavailable: [] },
   'history typed': { typedHistory: [memory, personal] },
   'history confirmed': { confirmedHistory: [memory, personal] },
-  'history local statement': { rememberedStatement: [] },
-  // The note stays private. The conversation it was said in does not.
+  'history local statement': { rememberedStatement: [memory] },
   'history automatic note': {
-    replyPreference: [conversation],
-    routine: [conversation],
+    replyPreference: [memory, conversation],
+    routine: [memory, conversation],
   },
   'link daily_report': { dailyReport: [generated] },
   'link health_summary': { healthSummary: [generated] },
@@ -72,6 +71,11 @@ export function nameInMemoryText(
       return "'사용자가 직접 말한 내용'으로 표시된 기억";
     case 'memory reviewed_interaction':
       return '검토한 진료 질문';
+    // The note is the row the person sees for a sentence saved from
+    // conversation, with or without a question before the save.
+    case 'history automatic note':
+    case 'history local statement':
+      return '대화에서 저장한 메모';
     default:
       return undefined;
   }

@@ -101,7 +101,6 @@ test('the shared Daily result contract reaches native schemas and the prompt-onl
     facts: () => [
       { fact: { text: 'synthetic evidence' }, evidenceIds: ['e0'] },
     ],
-    allowAnalysis: () => true,
   });
   const input: TaskResponderInput = {
     request: 'Generate the Daily report.',
@@ -130,6 +129,8 @@ test('the shared Daily result contract reaches native schemas and the prompt-onl
   if (structured.status !== 'ready' || legacy.status !== 'ready')
     throw new Error('Missing shared Daily request');
   const { request } = structured;
+  for (const { request: sent } of [structured, legacy])
+    expect(JSON.stringify(sent)).not.toContain('analysis');
   const format = request.responseFormat;
   expect(format?.name).toBe('task_response');
   expect(legacy.request.responseFormat).toBeUndefined();
@@ -159,14 +160,6 @@ test('the shared Daily result contract reaches native schemas and the prompt-onl
             required: ['indexes'],
             properties: {
               indexes: { type: 'array' },
-              analysis: {
-                items: {
-                  anyOf: [
-                    { properties: { kind: { enum: ['interpretation'] } } },
-                    { properties: { kind: { enum: ['action'] } } },
-                  ],
-                },
-              },
             },
           },
         },

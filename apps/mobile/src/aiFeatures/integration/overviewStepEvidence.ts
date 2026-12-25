@@ -34,8 +34,9 @@ export function overviewStepDependencies(prepared: Prepared) {
   }));
 }
 
-export function validOverviewStepSource(source: SavedRecordSummarySource) {
-  const { reference, records } = source;
+/** The receipt and every field of the reference that carries it agree. Whether
+ * its records are still current is decided by the registry's own check. */
+export function validOverviewStepReference(reference: EvidenceReference) {
   const receipt = decodeRetainedOverviewStepFact(reference.locator);
   const id = receipt && 'overview-steps:' + receipt.revision;
   return Boolean(
@@ -47,11 +48,18 @@ export function validOverviewStepSource(source: SavedRecordSummarySource) {
     reference.evidenceRevision === receipt.revision &&
     reference.reviewState === 'unknown' &&
     reference.effectiveTime === null &&
-    reference.unit === 'count' &&
+    reference.unit === 'count',
+  );
+}
+
+export function validOverviewStepSource(source: SavedRecordSummarySource) {
+  const { reference, records } = source;
+  return (
+    validOverviewStepReference(reference) &&
     records.length > 0 &&
     records.length <= 4096 &&
     records.every(record => record.kind === 'health_observation') &&
-    new Set(records.map(record => record.id)).size === records.length,
+    new Set(records.map(record => record.id)).size === records.length
   );
 }
 

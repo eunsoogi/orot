@@ -25,7 +25,6 @@ type IndexedFact = {
 export function createDailyReportTask(input: {
   readonly reportContext: ReportModelContext;
   readonly facts: (input?: TaskResponderInput) => readonly IndexedFact[];
-  readonly allowAnalysis: () => boolean;
   readonly ownsAutomaticNativeCallback?: boolean;
 }): TaskResponderContract<DailySelection> {
   const parse = (raw: unknown, evidence?: TaskResponderInput) => {
@@ -33,7 +32,6 @@ export function createDailyReportTask(input: {
     const value = parseReportModelResponse(
       raw,
       facts.map(({ fact }) => fact),
-      input.allowAnalysis(),
     );
     if (!value) return value;
     // The existing presentation supplies its first observation when only
@@ -50,17 +48,14 @@ export function createDailyReportTask(input: {
     const facts = input.facts(evidence);
     return [
       ...new Set(
-        [
-          ...selection.indexes,
-          ...selection.analysis.flatMap(item => item.evidenceIndexes),
-        ].flatMap(index => facts[index]?.evidenceIds ?? []),
+        selection.indexes.flatMap(index => facts[index]?.evidenceIds ?? []),
       ),
     ];
   };
   return {
     taskType: 'daily_health_report',
     taskVersion: '1',
-    systemPrompt: dailyReportModelPrompt(input.allowAnalysis(), true),
+    systemPrompt: dailyReportModelPrompt(true),
     resultSchema: dailyReportResponseFormat.schema,
     nativeToolResultMode: 'evidence_references',
     nativeEvidenceProgress: 'until_unchanged',

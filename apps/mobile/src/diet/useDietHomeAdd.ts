@@ -3,7 +3,10 @@ import { t } from '../i18n';
 import type { DietNoticeContent } from './DietNotice';
 import type { DietRepository } from './dietRepository';
 import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
-import { openSavedMeal } from './dietMenuAnalysisStart';
+import {
+  checkThroughInterruptions,
+  openSavedMeal,
+} from './dietMenuAnalysisStart';
 import { askToRetrySave } from './dietPrompts';
 import { registerAddedPhotos } from './dietRegistration';
 import { openDietReview, reviewNotOpenedNotice } from './dietReviewOpening';
@@ -152,16 +155,7 @@ export function useDietHomeAdd({
           return;
         case 'saved':
           await openSavedMeal({
-            ports: {
-              ...ports,
-              // A lock can make the stored model or consent unreadable for a moment.
-              check: trigger =>
-                access.run(
-                  signal,
-                  () => ports.check(trigger),
-                  gate => gate.status !== 'unavailable',
-                ),
-            },
+            ports: checkThroughInterruptions(ports, access, signal),
             session,
             actions: {
               ...actions,

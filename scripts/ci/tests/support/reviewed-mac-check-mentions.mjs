@@ -59,7 +59,7 @@ export const GUARDS = {
         '"$directory/tests.log"',
         '"$directory/tests.log"',
       ],
-      'scripts/ci/run-ios-test-cohort.mjs': ['tests.log', 'tests'],
+      'scripts/ci/run-ios-test-cohort.mjs': ['tests.log', 'tests', 'tests.log'],
       'scripts/ci/run-ios-tests.mjs': ['tests'],
       'scripts/ci/run-mobile-selection.mjs': ['tests:', 'tests:', 'tests:'],
       'scripts/ci/run-mobile-shadow-pilot.mjs': ['Tests'],

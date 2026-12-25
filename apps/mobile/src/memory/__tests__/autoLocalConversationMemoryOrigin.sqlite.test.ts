@@ -41,14 +41,15 @@ async function fixture() {
   return { ...f, history, jobs, storage };
 }
 
-test('direct enqueue and startup backfill skip only the automatic local origin', async () => {
+test('direct enqueue and backfill take every origin, also an automatic note that exists', async () => {
   const f = await fixture();
   try {
-    for (const id of [autoId, explicitId])
-      await f.database.transaction(tx => enqueueManualHistoryMemory(tx, id));
+    await f.database.transaction(tx =>
+      enqueueManualHistoryMemory(tx, explicitId),
+    );
     expect(await f.jobs()).toEqual([explicitId]);
     await enqueueExistingHistoryMemories(f.database);
-    expect(await f.jobs()).toEqual([explicitId, manualId]);
+    expect(await f.jobs()).toEqual([autoId, explicitId, manualId]);
     expect((await f.history.get(autoId))?.details).toBe(
       'Synthetic automatic original',
     );
@@ -58,15 +59,10 @@ test('direct enqueue and startup backfill skip only the automatic local origin',
   }
 });
 
-test('a stale queued automatic job never invokes embedding; nearby explicit and ordinary jobs still do', async () => {
+test('an automatic note is embedded once like nearby explicit and ordinary originals', async () => {
   const f = await fixture();
   try {
     await enqueueExistingHistoryMemories(f.database);
-    // Simulate a persisted job from an older worker, not the hardened enqueue path.
-    await f.database.execute(
-      "INSERT OR IGNORE INTO user_statement_memory_jobs (source_kind, source_id) VALUES ('manual_history', ?)",
-      [autoId],
-    );
     const embed = jest.fn(async (texts: string[]) =>
       texts.map(() => new Float32Array([1, 0])),
     );
@@ -79,9 +75,10 @@ test('a stale queued automatic job never invokes embedding; nearby explicit and 
         failed: 0,
       });
       const embeddedText = embed.mock.calls.flatMap(([texts]) => texts);
-      expect(embeddedText).toHaveLength(2);
+      expect(embeddedText).toHaveLength(3);
       expect(embeddedText).toEqual(
         expect.arrayContaining([
+          expect.stringContaining('Synthetic automatic original'),
           expect.stringContaining('Synthetic explicit local original'),
           expect.stringContaining('Synthetic ordinary record'),
         ]),
@@ -105,7 +102,7 @@ test('a stale queued automatic job never invokes embedding; nearby explicit and 
   }
 });
 
-test('a correction retains the exact automatic namespace and cannot become a later memory job', async () => {
+test('a correction retains the exact automatic namespace and replaces its original as a memory job', async () => {
   const f = await fixture();
   try {
     const corrected = await f.history.correct(autoId, {
@@ -120,7 +117,7 @@ test('a correction retains the exact automatic namespace and cannot become a lat
       enqueueManualHistoryMemory(tx, corrected.id),
     );
     await enqueueExistingHistoryMemories(f.database);
-    expect(await f.jobs()).toEqual([explicitId, manualId]);
+    expect(await f.jobs()).toEqual([corrected.id, explicitId, manualId]);
     expect(await f.history.getEvidence(corrected.id)).toBeNull();
     expect(await f.history.delete(corrected.id)).toBe(true);
     expect(await f.history.get(corrected.id)).toBeNull();

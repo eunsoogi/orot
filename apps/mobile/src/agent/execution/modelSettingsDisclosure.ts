@@ -6,6 +6,7 @@ import { apiKeySelectionNotices } from '../../providers/apiKey/ApiKeyVendorNotic
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import type { JointCalendarReview } from './prepareJointCalendarReview';
+import type { MealPhotoReview } from '../../diet/mealPhotoSettingsConsent';
 import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 type Slot = 'conversation' | 'calendar';
@@ -17,6 +18,7 @@ export function disclosureFor(
   calendar: JointCalendarReview | undefined,
   photoDisclosed: boolean,
   { mealRecords, analysisPhotos, selectedFile }: ReviewedModelInputs = {},
+  mealPhotos?: Pick<MealPhotoReview, 'information' | 'menu'> | null,
 ): SettingsDisclosureSummary | null {
   const remote = option.privacyBoundary === 'selected-context-remote';
   const recipient = remote
@@ -37,11 +39,18 @@ export function disclosureFor(
       ]
     : [];
   if (remote && slot === 'conversation' && mealRecords)
-    copy.push(t('modelSettings.consentMealRecords'));
+    copy.push(
+      t(
+        mealPhotos?.menu
+          ? 'modelSettings.consentMealRecordsBesidePhotos'
+          : 'modelSettings.consentMealRecords',
+      ),
+    );
   if (analysisPhotos && slot === 'conversation' && remote)
     copy.push(t('modelSettings.consentAnalysisPhotos', displayTarget));
   if (photoDisclosed)
     copy.push(t('ragConversation.photo.imageSettingsConsent', displayTarget));
+  if (mealPhotos) copy.push(...mealPhotos.information);
   if (selectedFile)
     copy.push(
       t(

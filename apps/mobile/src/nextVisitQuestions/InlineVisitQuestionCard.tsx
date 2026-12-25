@@ -20,6 +20,8 @@ import type {
   NextVisitEvidenceReference,
   NextVisitQuestionsTheme,
 } from './types';
+import { reviewProblems } from './questionProblems';
+import { SaveHint } from './SaveHint';
 import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
 import { VisitQuestionCandidateCard } from './VisitQuestionCandidateCard';
 import { VisitQuestionTemplate } from './VisitQuestionTemplate';
@@ -59,6 +61,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
     controlsDisabled || isSaving ? null : state,
   );
   const selection = inlineReviewSelection(state);
+  const problems = reviewProblems(state.items);
   const selectedCount = state.items.filter(item => item.selected).length;
   const disabled = isSaving || controlsDisabled;
   // New candidates speak for their own generation; saved rows only when alone.
@@ -95,6 +98,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
             key={id}
             question={item.question}
             selected={item.selected}
+            problems={problems.lines[index]}
             index={index}
             count={state.items.length}
             disabled={disabled}
@@ -146,6 +150,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           {saveMessage}
         </AppText>
       ) : null}
+      <SaveHint shown={problems.blocked} theme={theme} />
       <AppButton
         title={
           isSaving

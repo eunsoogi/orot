@@ -1,8 +1,6 @@
 import { periodContributorFixture } from '../testSupport/periodContributorFixture';
-import {
-  assertHealthPeriodCurrent,
-  listInvalidatedHealthPeriods,
-} from '../healthPeriodDependencies';
+import { listInvalidatedHealthPeriods } from '../healthPeriodDependencies';
+import { assertHealthPeriodCurrent } from '../testSupport/healthPeriodCurrent';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
 import { setupConversationArtifactSchema } from '../conversationArtifactSchema';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';

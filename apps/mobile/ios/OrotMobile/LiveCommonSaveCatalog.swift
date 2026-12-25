@@ -147,8 +147,10 @@ extension LiveNativeToolRegistry {
                 "Select only app-owned public topics. Never pass personal records, transcripts or identifiers to search."
             case .saveOrdinaryConversationMemory, .savePastHealthHistory,
                  .rememberPriorUserStatement, .rememberCurrentUserStatement:
-                "To keep something the user said on this call, pass their own complete sentence, word for word and " +
-                    "in their language, without the request to remember it. Never summarize, translate or add to it. " +
+                "Save what will matter in later conversations: a concern the user is following, a plan, a preference, " +
+                    "or something they ask to come back to. The app's settings and confirmations decide whether it is " +
+                    "saved. To keep something the user said on this call, pass their own complete sentence, word for " +
+                    "word and in their language, without the request to remember it. Never summarize, translate or add to it. " +
                     "The app compares it with its own transcript and asks the user to confirm on screen. Say it was " +
                     "saved only when status is saved; for any other status, say it was not saved or could not be " +
                     "confirmed, and never call the tool again for unknown."
