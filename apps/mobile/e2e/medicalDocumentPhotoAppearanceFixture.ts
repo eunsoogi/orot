@@ -1,18 +1,19 @@
 import type { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 
-async function markRecordSyncOnboardingCompleted() {
+async function markSyncOnboardingCompleted() {
   const { recordSyncOnboardingPort } =
     await import('../src/onboarding/recordSyncOnboardingPort');
   await recordSyncOnboardingPort.writeMark('completed');
+  await recordSyncOnboardingPort.writeCalendarMark('completed');
 }
 
 /** Seeds only an opted-in test entry; production never interprets these flags.
  * The seeded user is an existing user who finished first-run onboarding, so
- * the Record Sync step is marked complete as Later would mark it. */
+ * the Record Sync and Calendar steps are marked complete as Later would mark them. */
 export async function prepareMedicalDocumentPhotoAppearance(
   settings: Record<string, unknown> | undefined,
   store: Pick<typeof appearanceStore, 'load' | 'save'>,
-  markOnboarded: () => Promise<void> = markRecordSyncOnboardingCompleted,
+  markOnboarded: () => Promise<void> = markSyncOnboardingCompleted,
 ): Promise<void> {
   const documentFixture =
     settings?.OROT_TEST_PROFILE === 'core' &&

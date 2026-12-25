@@ -1,5 +1,14 @@
 import { prepareMedicalDocumentPhotoAppearance } from '../medicalDocumentPhotoAppearanceFixture';
 
+const mockWriteMark = jest.fn(async () => {});
+const mockWriteCalendarMark = jest.fn(async () => {});
+jest.mock('../../src/onboarding/recordSyncOnboardingPort', () => ({
+  recordSyncOnboardingPort: {
+    writeMark: mockWriteMark,
+    writeCalendarMark: mockWriteCalendarMark,
+  },
+}));
+
 const settings = {
   OROT_TEST_PROFILE: 'core',
   OROT_E2E_PROBE: 'medical-document-import',
@@ -34,6 +43,13 @@ test('commits the synthetic prerequisite when unconfigured', async () => {
   expect(store.save).toHaveBeenCalledWith({ avatar: 'neutral', name: null });
   // The seeded user skips first-run Record Sync like an onboarded user.
   expect(markOnboarded).toHaveBeenCalledTimes(1);
+});
+
+test('marks both first-run sync steps, so neither covers the app', async () => {
+  store.load.mockResolvedValue({ avatar: 'leaf', name: 'Saved' });
+  await prepareMedicalDocumentPhotoAppearance(settings, store);
+  expect(mockWriteMark).toHaveBeenCalledWith('completed');
+  expect(mockWriteCalendarMark).toHaveBeenCalledWith('completed');
 });
 
 test('propagates storage failure rather than admitting the app', async () => {
