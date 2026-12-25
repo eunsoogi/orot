@@ -23,5 +23,5 @@ test.each([
   240_000,
 );
 
-// `deletionDuringAnswer` covers the other states.
-describeDeletionDuring('answer', 'result', every.slice(3));
+// `deletionDuringAnswer` and `runningMemoryText` cover the other states.
+describeDeletionDuring('answer', 'result', every.slice(4));
