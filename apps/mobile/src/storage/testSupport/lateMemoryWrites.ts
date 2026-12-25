@@ -8,17 +8,22 @@ import {
   listed,
   secret,
   states,
+  tablesHoldingText,
   tablesWithText,
   withdraw,
   type State,
 } from './deletedMemoryText';
 import {
   endings,
-  placesWithText,
+  placesHoldingText,
   textAfterLaunch,
   textAtEnd,
 } from './endedRequestText';
-import { withSavedMemory, type SavedMemoryFiles } from './savedMemoryFile';
+import {
+  committedRows,
+  withSavedMemory,
+  type SavedMemoryFiles,
+} from './savedMemoryFile';
 
 const { copyFileSync } = require('node:fs') as {
   copyFileSync(from: string, to: string): void;
@@ -97,7 +102,10 @@ async function sweep(
     let deleted = false;
     const written: string[] = [];
     const left: string[] = [];
-    await open('run', async guarded => {
+    /** The tables with text in the files `killed` and `run`. */
+    let whenKilled: string[] = [];
+    let atTheEnd: string[] = [];
+    await open('run', async (guarded, connection) => {
       let type: (() => Promise<boolean | undefined>) | undefined;
       let done = false;
       let own = false;
@@ -112,8 +120,11 @@ async function sweep(
           deleted = (await deleteMemory(guarded)) === true;
         }
         if (!deleted) return;
-        copyFileSync(file('run'), file('killed'));
-        places = await placesWithText(guarded);
+        const rows = await committedRows(connection, () =>
+          copyFileSync(file('run'), file('killed')),
+        );
+        whenKilled = tablesHoldingText(rows);
+        places = placesHoldingText(rows);
         if (await runs(guarded)) left.push(...(await meanwhile(guarded)));
       };
       const note = (sql: string, parameters?: readonly unknown[]) => {
@@ -164,12 +175,15 @@ async function sweep(
         type = value;
       });
       if (position > calls) await remove();
-      if (deleted)
-        for (const place of await placesWithText(guarded))
-          if (!places.includes(place)) written.push(`${position}: ${place}`);
-      if (deleted && sourceOnly) {
+      if (!deleted) return;
+      const rows = await committedRows(connection);
+      for (const place of placesHoldingText(rows))
+        if (!places.includes(place)) written.push(`${position}: ${place}`);
+      atTheEnd = tablesHoldingText(rows);
+      if (sourceOnly) {
         copyFileSync(file('run'), file('listed'));
         await deleteListedMemory(guarded);
+        atTheEnd = tablesHoldingText(await committedRows(connection));
       }
     });
     if (calls > mostCalls) throw new Error('The flow does not end.');
@@ -196,13 +210,12 @@ async function sweep(
         );
       // The checks below start from the deletion, not from the lost source.
       copyFileSync(file('run'), file('killed'));
+      whenKilled = atTheEnd;
     }
     if (deleted) {
-      const holds = async (name: string) =>
-        (await open(name, tablesWithText)).length > 0;
-      if (await holds('killed'))
+      if (whenKilled.length)
         left.push(...(await open('killed', textAfterLaunch)));
-      if (await holds('run')) {
+      if (atTheEnd.length) {
         // A paused request already stopped. Only a new start would empty it.
         if (outcome === 'paused') left.push('paused');
         else

@@ -81,7 +81,7 @@ export async function textAtEnd(database: SqlDatabase, ending: string) {
           "SELECT status FROM conversation_requests WHERE id = 'request'",
         );
         if (request.rows[0]?.status !== 'active')
-          tables = await tablesWithText(executor as SqlDatabase);
+          tables = await tablesWithText(executor);
       }),
     ),
     {
@@ -105,8 +105,10 @@ export async function textAfterLaunch(database: SqlDatabase) {
 }
 
 /** Each stored row with the text, by the columns that identify it. */
-export async function placesWithText(database: SqlDatabase) {
-  return Object.entries(await contents(database)).flatMap(([table, rows]) =>
+export const placesWithText = async (database: SqlDatabase) =>
+  placesHoldingText(await contents(database));
+export const placesHoldingText = (all: Record<string, unknown[]>) =>
+  Object.entries(all).flatMap(([table, rows]) =>
     table === 'manual_history_entries'
       ? []
       : (rows as Record<string, unknown>[])
@@ -119,7 +121,6 @@ export async function placesWithText(database: SqlDatabase) {
             ]),
           ),
   );
-}
 
 /** What the screens read while the request runs, also what they would show. */
 export async function shownText(database: SqlDatabase) {
