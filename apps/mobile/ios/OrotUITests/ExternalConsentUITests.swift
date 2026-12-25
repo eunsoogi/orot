@@ -63,6 +63,14 @@ final class ExternalConsentUITests: OrotFailFastTestCase {
             let calendar = UITestConditions.element(app, "inference-disclosure-group-calendar")
             XCTAssertTrue(calendar.label.contains("OpenAI API(GPT-6-Luna)에 보내요"), calendar.label)
         }
+        // The call audio and the records go to two recipients, so the closed row names both.
+        if consent == "voice-tools" {
+            let call = UITestConditions.element(app, "inference-disclosure-group-conversation")
+            XCTAssertTrue(call.label.contains("통화 음성과 대화는 OpenAI Live API(gpt-live-1.1)에 보내요. 통화 중"), call.label)
+            XCTAssertTrue(call.label.hasSuffix("등은 GPT-6-Luna에 보내요"), call.label)
+            // A title of 22 points and at most four lines of 18 points.
+            XCTAssertLessThanOrEqual(call.frame.height, 94.5)
+        }
         // Cancel leads and the consent trails, on one line.
         XCTAssertEqual(cancel.frame.midY, allow.frame.midY, accuracy: 1)
         XCTAssertLessThan(cancel.frame.maxX, allow.frame.minX)

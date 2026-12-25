@@ -98,7 +98,7 @@ export default function InferenceDisclosureModalPanel({
     ? {
         ...summary,
         publicSearch: false,
-        groups: groupDisclosure(summary.paragraphs),
+        groups: groupDisclosure(summary),
       }
     : inferenceConsentCopy(request!);
 

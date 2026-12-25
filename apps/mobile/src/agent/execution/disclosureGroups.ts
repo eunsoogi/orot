@@ -1,8 +1,9 @@
 import { t, type TranslationKey } from '../../i18n';
-import type {
-  DisclosureKind,
-  DisclosureParagraph,
-  DisclosureTarget,
+import {
+  disclosedModelName,
+  type DisclosureKind,
+  type DisclosureTarget,
+  type SettingsDisclosureSummary,
 } from './settingsDisclosureSummary';
 
 /** The rows of a consent in reading order. */
@@ -45,6 +46,7 @@ function groupLine(
   has: (kind: DisclosureKind) => boolean,
   texts: readonly string[],
   target: DisclosureTarget | undefined,
+  modelId: string,
 ): string {
   const kinds = groupKinds[id]
     .filter(has)
@@ -57,11 +59,14 @@ function groupLine(
     case 'conversation':
       if (has('conversation')) return t('disclosureGroup.conversationLine');
       if (has('call-tools'))
-        return t(
-          has('call-audio')
-            ? 'disclosureGroup.callAudioLine'
-            : 'disclosureGroup.callLine',
-        );
+        return target
+          ? [
+              t('disclosureGroup.callAudioLine', { ...target }),
+              t('disclosureGroup.callRecordsLine', {
+                toolModel: disclosedModelName(modelId),
+              }),
+            ].join('\n')
+          : t('disclosureGroup.callLine');
       // A call without tools has one short sentence, which needs no summary.
       return texts.join(' ');
     case 'meals':
@@ -89,9 +94,13 @@ function groupLine(
 }
 
 /** Sorts every full text of a settings consent into its row; none is dropped. */
-export function groupDisclosure(
-  paragraphs: readonly DisclosureParagraph[],
-): readonly DisclosureGroup[] {
+export function groupDisclosure({
+  paragraphs,
+  modelId,
+}: Pick<
+  SettingsDisclosureSummary,
+  'paragraphs' | 'modelId'
+>): readonly DisclosureGroup[] {
   return disclosureGroupIds.flatMap(id => {
     const members: readonly DisclosureKind[] = groupKinds[id];
     const held = paragraphs.filter(({ kind }) => members.includes(kind));
@@ -102,6 +111,7 @@ export function groupDisclosure(
       kind => held.some(paragraph => paragraph.kind === kind),
       texts,
       held.find(({ target }) => target)?.target,
+      modelId,
     );
     return [
       {

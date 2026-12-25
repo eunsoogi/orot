@@ -76,7 +76,7 @@ async function settle() {
 const consents = {
   'six groups': [async () => tallestConsent(false), 7],
   'six groups and the vendor line': [async () => tallestConsent(true), 8],
-  'voice tools': [voiceToolsConsent, 3],
+  'voice tools': [async () => voiceToolsConsent(), 3],
 } as const;
 
 const cases = Object.keys(fitting).flatMap(window =>

@@ -6,16 +6,23 @@ import type {
   DisclosureKind,
   DisclosureParagraph,
 } from '../settingsDisclosureSummary';
-import { tallestConsent } from '../testSupport/tallestConsent';
+import {
+  tallestConsent,
+  voiceToolsConsent,
+} from '../testSupport/tallestConsent';
 
-const of = (...kinds: DisclosureKind[]): DisclosureParagraph[] =>
+// The line with the call audio needs its recipient; callRowTargets.test.tsx covers it.
+type PlainKind = Exclude<DisclosureKind, 'call-audio'>;
+const of = (...kinds: PlainKind[]): DisclosureParagraph[] =>
   kinds.map(kind => ({ kind, text: `전문 ${kind}` }));
-const lines = (...kinds: DisclosureKind[]) =>
-  groupDisclosure(of(...kinds)).map(({ title, line }) => [title, line]);
+const grouped = (paragraphs: readonly DisclosureParagraph[]) =>
+  groupDisclosure({ paragraphs, modelId: 'synthetic-model' });
+const lines = (...kinds: PlainKind[]) =>
+  grouped(of(...kinds)).map(({ title, line }) => [title, line]);
 
 test('a consent with everything has the six confirmed rows in order', () => {
   expect(
-    groupDisclosure(tallestConsent(true).paragraphs).map(({ title, line }) => [
+    groupDisclosure(tallestConsent(true)).map(({ title, line }) => [
       title,
       line,
     ]),
@@ -41,11 +48,7 @@ test('a consent with everything has the six confirmed rows in order', () => {
   ]);
 });
 
-test.each<[DisclosureKind[], string]>([
-  [
-    ['call-audio', 'call-tools'],
-    '통화 음성과 대화, 선택한 건강 기록, 기억, 녹음 전사문 등',
-  ],
+test.each<[PlainKind[], string]>([
   [
     ['call-tools'],
     '통화 중 질문과 대화, 선택한 건강 기록, 기억, 녹음 전사문 등',
@@ -73,8 +76,8 @@ test.each<[DisclosureKind[], string]>([
   expect(lines(...kinds).map(([, text]) => text)).toEqual([line]);
 });
 
-test('a call line names no visit data, which its tools do not send', () => {
-  const call = lines('call-audio', 'call-tools').flat().join(' ');
+test('a call line names no visit data, which its tools do not send', async () => {
+  const call = groupDisclosure(await voiceToolsConsent())[0]!.line;
   expect(call).not.toMatch(/진료/);
   expect(conversationTransmissionCopy('live-local-tools').paragraph.kind).toBe(
     'call-tools',
@@ -82,7 +85,7 @@ test('a call line names no visit data, which its tools do not send', () => {
 });
 
 test('every combination keeps every full text exactly once', () => {
-  const kinds: DisclosureKind[] = [
+  const kinds: PlainKind[] = [
     'conversation',
     'meal-records',
     'sent-photos',
@@ -98,14 +101,14 @@ test('every combination keeps every full text exactly once', () => {
     const held = of(
       ...kinds.filter((_, bit) => Math.floor(mask / 2 ** bit) % 2 === 1),
     );
-    const shown = groupDisclosure(held).flatMap(({ texts }) => texts);
+    const shown = grouped(held).flatMap(({ texts }) => texts);
     expect([...shown].sort()).toEqual(held.map(({ text }) => text).sort());
   }
 });
 
 test('a short call scope is its own line, and an unknown notice has no line', () => {
   const text = t('modelSettings.liveVoiceConsentScope');
-  expect(groupDisclosure([{ kind: 'call-only', text }])).toEqual([
+  expect(grouped([{ kind: 'call-only', text }])).toEqual([
     { id: 'conversation', title: '대화와 기록', line: text, texts: [] },
   ]);
   expect(disclosureNoticeLine(t('modelSettings.consentContinuing'))).toBe(

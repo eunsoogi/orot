@@ -72,9 +72,7 @@ test.each([
     }).find(({ text }) => text === line)!;
     expect(drawn!.height / drawn!.lineHeight).toBeLessThanOrEqual(2);
     // The full text under the row keeps its words.
-    const row = groupDisclosure(summary.paragraphs).find(
-      ({ id }) => id === 'calendar',
-    )!;
+    const row = groupDisclosure(summary).find(({ id }) => id === 'calendar')!;
     expect(row.texts).toHaveLength(1);
     expect(row.texts[0]).toMatch(
       /^일정 분류는 .+의 .+로 처리합니다\. 진료 관련성을 분류하기 위해 캘린더 일정 제목과 시간만 전송합니다\. 일정 분류를 시작할 때마다 다시 묻지 않습니다\.$/,

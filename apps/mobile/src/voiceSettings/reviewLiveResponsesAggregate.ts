@@ -23,6 +23,12 @@ const receipts = new WeakMap<
   { signal: AbortSignal; current: () => boolean; commonTools: boolean }
 >();
 
+/** Whichever tool model is chosen, the call audio goes to the voice model. */
+const callAudioTarget = {
+  recipient: liveVoiceRecipient,
+  model: liveVoiceModelId,
+} as const;
+
 /** The paired Settings save must show exactly this operation and result
  * boundary. No prior model approval can manufacture this one-use receipt. */
 export async function reviewLiveResponsesAggregate(input: {
@@ -53,9 +59,9 @@ export async function reviewLiveResponsesAggregate(input: {
           ? [
               {
                 kind: 'call-audio' as const,
+                target: callAudioTarget,
                 text: t('modelSettings.liveConversationAudioTransmission', {
-                  recipient: liveVoiceRecipient,
-                  model: liveVoiceModelId,
+                  ...callAudioTarget,
                 }),
               },
             ]

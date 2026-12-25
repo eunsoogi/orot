@@ -2,6 +2,7 @@ import type { MealPhotoReview } from '../../../diet/mealPhotoSettingsConsent';
 import { t } from '../../../i18n';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 import { reviewLiveResponsesAggregate } from '../../../voiceSettings/reviewLiveResponsesAggregate';
+import type { LiveResponsesBackend } from '../../../voiceSettings/liveResponsesSettingsIdentity';
 import { disclosureFor } from '../modelSettingsDisclosure';
 import type { SettingsDisclosureSummary } from '../settingsDisclosureSummary';
 
@@ -42,12 +43,16 @@ export function tallestConsent(vendorLine: boolean): SettingsDisclosureSummary {
   return vendorLine ? summary : { ...summary, vendorNotices: [] };
 }
 
-/** The consent for voice tools, taken from the production review before anybody answers it. */
-export async function voiceToolsConsent(): Promise<SettingsDisclosureSummary> {
+/** The consent for voice tools, taken from the production review before anybody answers it.
+ * The shared tools add the paragraph about the call audio. */
+export async function voiceToolsConsent(
+  backend: LiveResponsesBackend = 'gpt-6-luna',
+  audio = true,
+): Promise<SettingsDisclosureSummary> {
   let shown: SettingsDisclosureSummary | undefined;
   await reviewLiveResponsesAggregate({
-    backend: 'gpt-6-luna',
-    commonTools: true,
+    backend,
+    ...(audio && { commonTools: true }),
     signal: new AbortController().signal,
     current: () => true,
     confirm: async summary => {

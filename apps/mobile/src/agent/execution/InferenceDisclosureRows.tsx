@@ -86,12 +86,14 @@ export function InferenceDisclosureGroups({
             </>
           );
           const testID = `inference-disclosure-group-${id}`;
+          // VoiceOver pauses between the sentences that the screen puts on their own lines.
+          const label = `${title}, ${line.replaceAll('\n', '. ')}`;
           // Without a full text behind it a row is plain text, not a button that does nothing.
           if (!texts.length)
             return (
               <View
                 accessible
-                accessibilityLabel={`${title}, ${line}`}
+                accessibilityLabel={label}
                 key={id}
                 style={styles.foldHeader}
                 testID={testID}
@@ -101,12 +103,7 @@ export function InferenceDisclosureGroups({
             );
           return (
             <View key={id}>
-              <Fold
-                header={header}
-                label={`${title}, ${line}`}
-                state={state}
-                testID={testID}
-              >
+              <Fold header={header} label={label} state={state} testID={testID}>
                 {texts
                   .flatMap(text => text.split('\n'))
                   .map((paragraph, index) => (

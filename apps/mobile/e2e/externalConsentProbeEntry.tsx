@@ -14,7 +14,7 @@ type Settings = Readonly<Record<string, unknown>>;
 const consents: Record<string, () => Promise<SettingsDisclosureSummary>> = {
   'all-groups': async () => tallestConsent(false),
   'all-groups-with-vendor': async () => tallestConsent(true),
-  'voice-tools': voiceToolsConsent,
+  'voice-tools': () => voiceToolsConsent(),
 };
 
 /** The production consent over an empty app. A decision only closes it. */

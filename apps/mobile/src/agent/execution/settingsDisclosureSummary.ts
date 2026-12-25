@@ -25,13 +25,18 @@ export interface DisclosureTarget {
 export const disclosedModelName = (modelId: string) =>
   modelId === 'gpt-6-luna' ? 'GPT-6-Luna' : modelId;
 
-export interface DisclosureParagraph {
-  readonly kind: DisclosureKind;
-  /** Set only when this goes to another recipient or model than the top names. */
-  readonly target?: DisclosureTarget;
+export type DisclosureParagraph = {
   /** The full text, shown word for word when its row is opened. */
   readonly text: string;
-}
+} & (
+  | {
+      readonly kind: Exclude<DisclosureKind, 'call-audio'>;
+      /** Set only when this goes to another recipient or model than the top names. */
+      readonly target?: DisclosureTarget;
+    }
+  // The call audio never goes to the tool model at the top.
+  | { readonly kind: 'call-audio'; readonly target: DisclosureTarget }
+);
 
 /** A settings decision has no runtime request, records, messages, or preview. */
 export interface SettingsDisclosureSummary {
