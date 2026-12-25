@@ -44,7 +44,11 @@ const answerSourceGone = (id: string) =>
 /** The result was removed: nothing may be built on it any more. The second
  * table also stops the memory saved from a result that was only edited. With
  * `editsApart` that also holds for an answer with a receipt. */
-const removedResult = (kind: SavedResultKind, id: string, editsApart = false) =>
+export const removedResult = (
+  kind: SavedResultKind,
+  id: string,
+  editsApart = false,
+) =>
   `EXISTS (SELECT 1 FROM source_deletion_tombstones m
         WHERE m.source_id = 'generated-artifact:${kind}:' || ${id})
       OR EXISTS (SELECT 1 FROM agent_memory_removed_sources m

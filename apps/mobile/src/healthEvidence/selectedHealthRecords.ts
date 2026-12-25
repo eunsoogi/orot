@@ -1,5 +1,6 @@
 import { STORAGE_TABLES, type SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { currentEvidenceCondition } from './evidenceCandidateScope';
 import { readDependencies } from './evidenceCandidates';
 import {
@@ -46,7 +47,8 @@ export async function readSelectedHealthRecords(
         `SELECT r.id, r.payload_json, length(CAST(r.payload_json AS BLOB)) AS payload_bytes
          FROM ${STORAGE_TABLES[kind].table} r
          WHERE r.id IN (${ids.map(() => '?').join(', ')})
-           AND ${currentEvidenceCondition(kind)}`,
+           AND ${currentEvidenceCondition(kind)}
+           AND NOT (${recordMarkedDeleted('r.id', `'${kind}'`)})`,
         ids,
       );
       for (const row of rows) {
