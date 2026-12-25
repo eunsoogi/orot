@@ -149,6 +149,20 @@ test.each<[string, (s: ReviewMemoryScene) => Promise<unknown>]>([
   }),
 );
 
+test('questions saved again after a record was edited have a new memory', () =>
+  withReviewMemory('sources without excerpt', async s => {
+    await s.records.put('health_observation', amount(s, 99));
+    await expectPast(s, 'v0');
+    await s.save(await s.reopen());
+    expect(await s.aiReads()).toEqual(everyRead('v0'));
+    // The earlier memory stays withdrawn beside the new one.
+    const listed = await s.listed();
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(
+      expect.arrayContaining([usable('v0'), pastRecord('v0')]),
+    );
+  }));
+
 test.each([
   [
     'edited',
