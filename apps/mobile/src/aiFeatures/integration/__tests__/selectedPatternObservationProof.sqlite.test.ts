@@ -114,9 +114,17 @@ test.each([
       if (!evidence) throw Error('Missing selected receipt');
       const a = evidence.references.get(first.id)!;
       const b = evidence.references.get(second.id)!;
+      const selected =
+        edge === 'canonical deletion during batch' ? [a, b] : [b];
+      // Without the write in between, the same check accepts the evidence.
+      await expect(
+        evidence.registry.revalidateEvidence(selected, signal),
+      ).resolves.toBe(true);
       const originalRevision = independentReadMutation(f.database);
+      let readsBeforeWrite = 0;
       f.hooks.afterStatement = sql => {
         if (mutation) return;
+        if (sql.includes('FROM health_observations')) readsBeforeWrite++;
         if (
           edge === 'canonical deletion during batch' &&
           sql.includes('admitted AS MATERIALIZED')
@@ -139,13 +147,15 @@ test.each([
           mutation = owner.put('health_observation', edited);
         }
       };
-      const selected =
-        edge === 'canonical deletion during batch' ? [a, b] : [b];
       const accepted = await evidence.registry.revalidateEvidence(
         selected,
         signal,
       );
       expect(mutation).toBeDefined();
+      // The edit comes after the selected record and its linked record were read.
+      expect(readsBeforeWrite).toBe(
+        edge === 'canonical deletion during batch' ? 1 : 2,
+      );
       await mutation;
       expect(independentReadMutation(f.database)).not.toBe(originalRevision);
       expect(accepted).toBe(false);

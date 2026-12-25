@@ -173,9 +173,20 @@ test('an existing logical marker rejects a freshly captured period in a new sess
       ['candidate'],
     );
     const current = await f.read(f.window, ['measurements']);
-    // The marked row is out of the statistics while it is still stored.
+    expect(await f.repository.get('health_observation', 'candidate')).toEqual(
+      f.candidate,
+    );
+    // First refusal: the marked row is out of the statistics while it is still
+    // stored, so the earlier period is refused even with the new generation.
+    await expect(
+      assertHealthPeriodCurrent(f.database, {
+        ...f.source,
+        deletionGeneration: current.deletionGeneration,
+      }),
+    ).rejects.toThrow('The cited health period changed.');
+    // Second refusal: a period read after the mark passes that check, and the
+    // save still refuses it because of the mark alone.
     const revision = healthContextRevision(f.source.scope, current);
-    expect(revision).not.toBe(f.source.revision);
     const fresh = {
       ...f.source,
       reference: {
