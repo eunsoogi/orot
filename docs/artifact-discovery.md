@@ -72,6 +72,11 @@ first and lines are left out afterwards, so the stored links of later answers
 keep naming the same text. The transcript itself is never changed, and the
 screen shows all of it.
 
+The carried summary reads calls under this rule as well. It keeps how far it read
+each call. When a result that was given in that part is closed, the stored summary
+is erased in the same step, and the next one is written from the lines that are
+left. A Daily Summary that was only made again does not erase it.
+
 A saved result that cites a health period stores the period, not the records in
 it. `periodRecordMarks` therefore closes the result when a record that it can have
 used is deleted or gets another value. A record that was imported after the save,
