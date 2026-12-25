@@ -9,8 +9,10 @@ orot_test_frameworks="$(xcrun --sdk macosx --show-sdk-platform-path)/Developer/L
 # Compile the whole real wait file and limit. Only the import changes, because the doubles replace XCTest.
 waits="$repository_root/apps/mobile/ios/OrotUITests/UITestConditionWaits.swift"
 grep -qx 'import XCTest' "$waits"
-{ sed 's/^import XCTest$/import Foundation/' "$waits"; printf '\n@MainActor\nenum UITestConditions {}\n'; } \
-  > "$orot_test_root/UITestConditionWaits.swift"
+{
+  sed 's/^import XCTest$/import Foundation/' "$waits"
+  printf '\n@MainActor\nenum UITestConditions {}\n'
+} >"$orot_test_root/UITestConditionWaits.swift"
 
 # Compile the real functions with module-local doubles; no copied implementation or Simulator is used.
 xcrun swiftc -parse-as-library \
