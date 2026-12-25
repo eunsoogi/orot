@@ -103,6 +103,8 @@ export function createDirectPhotoDraftOwner(
     clear,
     retire,
     paused: () => disposed || paused,
+    /** The device was locked and nothing has confirmed the unlock since then. */
+    locked: () => locked,
     revalidate() {
       const currentId = activeId();
       if (selectedId === currentId) return;

@@ -13,6 +13,9 @@ export async function openAcceptedPhotoExecution(input: {
   readonly signal: AbortSignal;
   readonly foregroundOwner: () => boolean;
   readonly requestOwner: () => boolean;
+  /** From here on a lock does not end the transfer: it needs only the network,
+   * and its answer waits for the unlock before it is saved. */
+  readonly handedOver: () => boolean;
   readonly interrupt: (reason: ConversationInterruptionReason) => void;
 }) {
   const {
@@ -21,6 +24,7 @@ export async function openAcceptedPhotoExecution(input: {
     signal,
     foregroundOwner,
     requestOwner,
+    handedOver,
     interrupt,
   } = input;
   if (
@@ -53,7 +57,18 @@ export async function openAcceptedPhotoExecution(input: {
       return;
     }
     const lease = await beginConversationExecutionLease(
-      adapter,
+      {
+        ...adapter,
+        async protectedDataAvailable() {
+          const available = await adapter.protectedDataAvailable();
+          return available === false && handedOver() ? null : available;
+        },
+        subscribe: listener =>
+          adapter.subscribe(event => {
+            if (event.kind !== 'protectedData' || !handedOver())
+              listener(event);
+          }),
+      },
       requestId,
       reason => {
         const published = admitted && !invalidated && !signal.aborted;

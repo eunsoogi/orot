@@ -13,13 +13,16 @@ export function sendReviewedDirectPhotoGroup(input: {
   readonly grant: NonNullable<Awaited<ReturnType<Ports['grant']>>>;
   readonly images: readonly string[];
   readonly prompt: string;
-  readonly controller: AbortController;
+  readonly signal: AbortSignal;
   /** Ends the transfer because the selection, account or consent changed. */
   readonly withdraw: () => void;
+  /** Ends the Send because the app was left or the device locked. */
+  readonly stop: () => void;
+  /** Waits while the app is only inactive, such as in the app switcher. */
+  readonly untilFront: () => Promise<void>;
   readonly admitted: () => boolean;
   readonly prepare: () => boolean | Promise<boolean>;
   readonly atNativeStart: () => boolean;
-  readonly backgroundCurrent?: () => boolean;
   /** The typed turn's tools; used only by a port that has tool turns. */
   readonly mediaTools?: import('./directPhotoSessionOptions').DirectPhotoSessionOptions['mediaTools'];
 }) {
@@ -28,12 +31,12 @@ export function sendReviewedDirectPhotoGroup(input: {
     grant,
     images,
     prompt,
-    controller,
     withdraw,
+    stop,
+    untilFront,
     admitted,
     prepare,
     atNativeStart,
-    backgroundCurrent,
     mediaTools,
   } = input;
   const protection =
@@ -43,6 +46,7 @@ export function sendReviewedDirectPhotoGroup(input: {
     (AppState.currentState === 'active' &&
       protection?.bridgeAvailable === true);
   const confirmProtection = async () => {
+    await untilFront();
     if (images.length === 1) return true;
     try {
       if (
@@ -54,10 +58,9 @@ export function sendReviewedDirectPhotoGroup(input: {
     } catch {
       // Unknown protection has the same terminal effect as explicit loss.
     }
-    controller.abort();
+    stop();
     return false;
   };
-  if (!active()) controller.abort();
   return createConversationPhotoImageSend({
     selected: authorization.selected,
     jpegBase64s: images,
@@ -66,8 +69,8 @@ export function sendReviewedDirectPhotoGroup(input: {
       tools: (signal: AbortSignal, toolTurns: boolean) =>
         mediaTools({ selected: authorization.selected, signal, toolTurns }),
     }),
-    signal: controller.signal,
-    isCurrent: () => admitted() && (active() || backgroundCurrent?.() === true),
+    signal: input.signal,
+    isCurrent: () => admitted(),
     // Transfer the scene owner only at the synchronous handoff to the
     // existing exact sender, never across a pending protection probe.
     beforeNativeStart: () =>
