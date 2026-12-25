@@ -1,4 +1,5 @@
 import { reportSourceEdited } from '../../storage/savedReportSourceEdits';
+import { resultsRestOnDeletedRecord } from '../../storage/restsOnDeletedRecord';
 import { legacySummaryPeriodAvailable } from '../../storage/legacySummaryPeriodQuarantine';
 import type { SqlExecutor, ManualHistoryRepository } from '@orot/storage';
 import { validateDailyReportArtifact } from '../../storage/dailyReportArtifactValidation';
@@ -161,4 +162,22 @@ export async function assertGeneratedVisitQuestionSource(
       await conversationDeleted(sql, source.id),
     );
   return;
+}
+
+/** For a save: nor may the result, or any result it was built on, rest on a
+ * record that was deleted, also while that deletion is not finished. The person
+ * reads the same text as when the finished deletion closed the result. */
+export async function assertSavableGeneratedVisitSource(
+  item: VisitQuestionEvidenceItem,
+  metadata: VisitQuestionEvidenceMetadata,
+  sql?: SqlExecutor,
+  manualHistory?: ManualHistoryRepository,
+): Promise<void> {
+  await assertGeneratedVisitQuestionSource(item, metadata, sql, manualHistory);
+  const source = metadata.generatedArtifactSource!;
+  if (await resultsRestOnDeletedRecord(sql!, [source]))
+    throw new GeneratedVisitSourceInvalidError(
+      'The saved result rests on a deleted record.',
+      source.kind === 'generated_research',
+    );
 }
