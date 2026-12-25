@@ -146,7 +146,13 @@ export async function remoteConversationDialogue(
     historicalDialogueParents: parents,
     priorDialogueSummary,
     remoteDialogue: proof,
-    omitted: admitted.omitted || previous.excludedQuestions.length > 0,
+    omitted:
+      admitted.omitted ||
+      previous.excludedQuestions.length > 0 ||
+      previous.closedTurnsOmitted === true,
+    noticeOmitted:
+      admitted.omitted ||
+      (previous.noticedExclusions ?? previous.excludedQuestions.length > 0),
     excludedQuestions: previous.excludedQuestions,
     dialogueOwnerIsCurrent: () => current(signal),
   };

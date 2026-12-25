@@ -91,7 +91,7 @@ export function withOverviewPossibilityView(
       const discovery = await discover(input.registry);
       if (!current()) return batch([]);
       const artifactId = prepared.stamp.artifactId;
-      const detail = await discovery.read(artifactId, request.signal);
+      const detail = await discovery.readForModel(artifactId, request.signal);
       if (
         !detail ||
         detail.metadata.id !== artifactId ||
