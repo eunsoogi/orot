@@ -16,13 +16,8 @@ import { preparePhotoTransfer } from './preparePhotoTransfer';
 import { appReturned } from './conversationAppReturn';
 import type { DirectPhotoSendAction } from './directPhotoSendAction';
 import { appLeft, photoReplySave } from './photoReplySave';
+import type { DirectPhotoComposerState } from './useDirectPhotoDraftLifecycle';
 import { sendReviewedDirectPhotoGroup } from './sendReviewedDirectPhotoGroup';
-export type DirectPhotoComposerState = {
-  images?: readonly string[];
-  picking?: true;
-  sending?: true;
-  message?: string;
-};
 /** The settings/transport contract is unchanged. A positively admitted short
  * lease may own exactly one pending outgoing row independent of tab mounting. */
 export async function performDirectPhotoSend(input: {
@@ -48,8 +43,7 @@ export async function performDirectPhotoSend(input: {
   const retain = store.retainDirectPhoto(sessionId);
   if (!retain) {
     refuse(unavailable);
-    retired(controller);
-    return;
+    return retired(controller);
   }
   const ownsPrompt = () => owns() && submission.current();
   let committed = false,
@@ -79,8 +73,7 @@ export async function performDirectPhotoSend(input: {
   setState(publish ? { sending: true } : { images, sending: true });
   if (!ownsPrompt() || !submission.accept(retain.start)) {
     refuse(unavailable);
-    retired(controller);
-    return;
+    return retired(controller);
   }
   const presentation = beginDirectPhotoPresentation(
     publish ? present : undefined,

@@ -7,7 +7,7 @@ import {
 } from 'react';
 import type { createDirectPhotoDraftOwner } from './directPhotoDraftOwner';
 
-type State = {
+export type DirectPhotoComposerState = {
   images?: readonly string[];
   picking?: true;
   sending?: true;
@@ -32,12 +32,12 @@ export function useDirectPhotoDraftLifecycle({
   /** Returns true when what the composer shows stays as it is. */
   readonly release: (why: DirectPhotoRelease) => boolean;
 }) {
-  const [interaction, setInteraction] = useState<State>({});
+  const [interaction, setInteraction] = useState<DirectPhotoComposerState>({});
   const mounted = useRef(false);
   const settled = useSyncExternalStore(owner.subscribe, () =>
     owner.read(sessionId),
   );
-  const setState = (next: State) => {
+  const setState = (next: DirectPhotoComposerState) => {
     if (next.picking || next.sending) {
       // An unfinished choice may still end without replacing the photos.
       if (next.sending) owner.clear(sessionId);
@@ -71,7 +71,7 @@ export function useDirectPhotoDraftLifecycle({
     if (!routeVisible) suspend('scene');
   }, [routeVisible, suspend]);
 
-  const state: State = routeVisible
+  const state: DirectPhotoComposerState = routeVisible
     ? {
         ...interaction,
         images:
