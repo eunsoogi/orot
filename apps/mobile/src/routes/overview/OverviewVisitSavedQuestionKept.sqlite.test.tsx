@@ -20,6 +20,11 @@ import {
   savedRows,
   saveRefused,
 } from '../../aiFeatures/integration/testSupport/savedQuestionSaveFixture';
+import {
+  countLine,
+  deletedLine,
+  problemLines,
+} from '../../aiFeatures/integration/testSupport/visitQuestionSaveAssertions';
 import { installFingerprint } from '../../storage/testSupport/vectorStore';
 import { watchAppSwitches } from './testSupport/overviewAppSwitches';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
@@ -182,15 +187,17 @@ describe.each(visitModelKinds)('%s', model => {
     );
   });
 
-  test('refuses a new question whose own records changed beside a kept one', async () => {
+  test('refuses a new question whose own records are gone beside a kept one', async () => {
     await home(
       model,
       f => f.save(),
       async ({ f }) => {
         const before = await savedRows(f);
-        await addNight(f);
+        await f.records.delete('health_observation', f.observation.id);
         await pressSave();
-        expect(screen.getByText(saveRefused)).toBeVisible();
+        expect(screen.queryByText(saveRefused)).toBeNull();
+        expect([0, 1].map(problemLines)).toEqual([[], [deletedLine]]);
+        expect(screen.getByText(countLine(1))).toBeVisible();
         expect(await savedRows(f)).toEqual(before);
       },
     );

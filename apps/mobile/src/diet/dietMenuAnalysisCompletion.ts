@@ -77,8 +77,7 @@ function menusFound(run: MealMenuRecognitionRun, total: number) {
  * - `detail`: the found count for the meal detail underneath, and how many photos were
  *   used when the work stopped on the way (the failure itself is stored on the meal);
  * - `saved`: the saved alert with the menu lines, then the 식단 list; a meal that stopped
- *   on the way keeps its photo numbers for its own detail;
- * - `settings`: straight back.
+ *   on the way keeps its photo numbers for its own detail.
  */
 export async function completeDietMenuAnalysis({
   request,
@@ -99,11 +98,6 @@ export async function completeDietMenuAnalysis({
     // A newer request owns the screen, but a saved batch still needs its acknowledgement.
     if (request.next === 'saved')
       await announceMealsSaved(request.mealIds.length, undefined);
-    return;
-  }
-  if (request.next === 'settings') {
-    session.update({ analysis: null });
-    await leave?.();
     return;
   }
   const earlierResults = session

@@ -194,7 +194,7 @@ test('the statement and review rows show the words that the Memory text uses', (
   }
 });
 
-test('one sentence is a private note and a readable memory, as Settings says', () => {
+test('a sentence stored as a note and as a statement memory is returned once, as the note', () => {
   const sentence = words.routineAndStatement;
   const listed = rows.filter(row => row.text.includes(sentence));
   expect(listed.map(savedMemoryKind).sort()).toEqual([
@@ -204,20 +204,16 @@ test('one sentence is a private note and a readable memory, as Settings says', (
   const statement = listed.find(
     row => savedMemoryKind(row) === 'memory task_context',
   )!;
-  const read = found('on the device').filter(
-    item =>
-      item.tool === appDataReads.memory && item.content.includes(sentence),
-  );
-  expect(new Set(read.map(item => item.storedId))).toEqual(
-    new Set([statement.id]),
-  );
-  for (const { routine, authoredNote } of savedMemoryTexts)
-    for (const text of [routine, authoredNote]) {
-      expect(text).toContain('이 설정으로 저장한 메모 자체는');
-      expect(text).toContain(
-        '같은 내용이 이전 대화나 다른 기억에 남아 있으면 AI가 찾아 읽을 수 있어요.',
-      );
-    }
+  for (const model of models) {
+    const read = found(model).filter(
+      item =>
+        item.tool === appDataReads.memory && item.content.includes(sentence),
+    );
+    // One item for each question asked, and it is never the statement memory.
+    expect(read.length).toBeGreaterThan(0);
+    expect(new Set(read.map(item => item.query)).size).toBe(read.length);
+    expect(read.map(item => item.storedId)).not.toContain(statement.id);
+  }
 });
 
 test('link switches and saved links change nothing a model looks up', () => {

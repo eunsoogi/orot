@@ -1,10 +1,8 @@
 import { act, screen, waitFor } from '@testing-library/react-native';
-import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { now } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { closeLocalAgentMemory } from '../../../memory/localAgentMemory';
-import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import {
@@ -13,10 +11,8 @@ import {
   type SyntheticVisitReply,
   type VisitModelKind,
 } from '../../../routes/overview/testSupport/syntheticVisitReplies';
-import {
-  health,
-  questions,
-} from '../../../routes/overview/testSupport/visitReplyScripts';
+import { installExecutionPhases } from '../../../routes/overview/testSupport/syntheticExecutionPhases';
+import { health } from '../../../routes/overview/testSupport/visitReplyScripts';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import * as secureDatabase from '../../../storage/secureDatabase';
 import { captureConversationToolSources } from '../captureConversationToolSources';
@@ -29,65 +25,17 @@ import { createVisitQuestionFeatureServices } from '../visitQuestionFeatureServi
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import {
+  putEarlierAnswers,
+  putThreeTopics,
+  questionsReply,
+  type Artifacts,
+  type Fixture,
+} from './visitQuestionSaveRecords';
+import {
   pressWhenEnabled,
   showGeneratedVisitQuestion,
   type visitSaveSurfaces,
 } from './visitQuestionSaveSurface';
-
-type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
-type Artifacts = ReturnType<typeof createConversationArtifactStorage>;
-
-/** One cited period per topic, so that a question can cite up to three. */
-async function putThreeTopics({ records }: Fixture) {
-  await records.put('health_observation', {
-    ...healthObservation('heart-rate', 'heart_rate', '2026-10-01T01:00:00Z'),
-    value: { kind: 'quantity', amount: 71, unit: 'count/min' },
-  });
-  const { provenance, reviewState } = healthObservation('any', 'any', now);
-  const at = '2026-10-02T01:00:00Z';
-  await records.put('symptom_entry', {
-    ...{ status: 'active', id: 'symptom', description: '합성 두통' },
-    ...{ effectiveAt: at, recordedAt: at, ingestedAt: at, severity: 3 },
-    ...{ provenance, reviewState },
-  } as never);
-}
-
-/** Earlier AI answers, each in a saved conversation of its own. */
-async function putEarlierAnswers(artifacts: Artifacts, count: number) {
-  for (let index = 0; index < count; index += 1) {
-    const sessionId = `earlier-${index}`;
-    const generation = await artifacts.currentGeneration();
-    await artifacts.createSession(sessionId, generation);
-    await artifacts.append({
-      ...{ id: `earlier-turn-${index}`, sessionId, status: 'complete' },
-      createdAt: `2026-10-05T00:0${index}:00.000Z`,
-      ...{ providerId: 'provider', modelId: 'model' },
-      question: `합성 질문 ${index}`,
-      answer: `합성 이전 정리 ${index}`,
-      ...{ sources: [], citations: [] },
-    });
-  }
-}
-
-const questionTexts = [
-  '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?',
-  '심박수 기록은 다음 진료에서 어떻게 확인하면 좋을까요?',
-  '두통 기록은 다음 진료에서 어떻게 이야기할까요?',
-];
-
-/** One reply with a question for each entry of `cites`. */
-function questionsReply(cites: readonly (readonly number[])[]) {
-  const reply = JSON.parse(questions().text);
-  const [template] = reply.value.questions;
-  const ids = cites.map(entry => entry.map(number => `evidence-${number}`));
-  reply.value.questions = ids.map((evidenceIds, index) => ({
-    ...template,
-    questionText: questionTexts[index],
-    evidenceIds,
-  }));
-  reply.citations = [...new Set(ids.flat())];
-  return { text: JSON.stringify(reply) };
-}
 
 /** Generates questions on a real surface over SQLite, saves all of them
  * unedited in one press and reads them back as a new launch does. The model
@@ -102,9 +50,31 @@ export async function saveGeneratedVisitQuestions(input: {
    * heart rate, symptoms), 4 and later are the earlier AI answers. */
   readonly cites: readonly (readonly number[])[];
   /** Before generation, when only the synthetic records are stored. */
-  readonly beforeCreate?: (f: Fixture) => Promise<unknown>;
+  readonly beforeCreate?: (
+    f: Fixture,
+    artifacts: Artifacts,
+  ) => Promise<unknown>;
+  /** Reads after the searches. One that follows a disclosed source needs what
+   * the model was sent. */
+  readonly reads?: readonly (
+    SyntheticVisitReply | ((sent: string) => SyntheticVisitReply)
+  )[];
+  /** The generated texts, when the usual ones do not fit. */
+  readonly texts?: readonly string[];
+  /** The reason of every question, when the usual one does not fit. */
+  readonly rationale?: string;
+  /** How the model asks for the periods. */
+  readonly detail?: 'summary' | 'weekly';
   /** After the question is shown and before the save button is pressed. */
   readonly beforeSave?: (f: Fixture) => Promise<unknown>;
+  /** After the first press has settled, while the surface is still shown. */
+  readonly afterSave?: (shown: {
+    readonly f: Fixture;
+    readonly save: jest.SpyInstance;
+    /** Presses the save button again and waits until the card settled. */
+    readonly press: () => Promise<void>;
+    readonly emit: ReturnType<typeof installExecutionPhases>;
+  }) => Promise<unknown>;
 }) {
   const { model = 'account' } = input;
   const f = await visitHealthFixture('sleep');
@@ -121,7 +91,7 @@ export async function saveGeneratedVisitQuestions(input: {
   const artifacts = createConversationArtifactStorage(f.database);
   await putThreeTopics(f);
   await putEarlierAnswers(artifacts, input.earlier);
-  await input.beforeCreate?.(f);
+  await input.beforeCreate?.(f, artifacts);
   const savedBefore = (await f.records.list('visit_question')).length;
 
   const registry = new LocalEvidenceReferenceRegistry();
@@ -174,14 +144,23 @@ export async function saveGeneratedVisitQuestions(input: {
   const search = {
     calls: [{ name: appDataReads.conversation, args: { query: '합성' } }],
   };
-  const replies: SyntheticVisitReply[] = [
-    { calls: [health({ topics: ['sleep', 'measurements', 'symptoms'] })] },
+  const replies: NonNullable<typeof input.reads>[number][] = [
+    {
+      calls: [
+        health({
+          topics: ['sleep', 'measurements', 'symptoms'],
+          detail: input.detail ?? 'summary',
+        }),
+      ],
+    },
     ...Array.from({ length: input.searches ?? 1 }, () => search),
-    questionsReply(input.cites),
+    ...(input.reads ?? []),
+    questionsReply(input.cites, input.texts, input.rationale),
   ];
-  const receive = jest.fn(() =>
-    replies.length > 1 ? replies.shift()! : replies[0]!,
-  );
+  const receive = jest.fn((_offersTools: boolean, wire: unknown) => {
+    const next = replies.length > 1 ? replies.shift()! : replies[0]!;
+    return typeof next === 'function' ? next(JSON.stringify(wire)) : next;
+  });
   const provider = syntheticVisitProvider(model, receive);
   const local = model === 'on-device';
   const selectedAi = {
@@ -200,12 +179,7 @@ export async function saveGeneratedVisitQuestions(input: {
     resolveSelectedAi: async () => selectedAi,
     confirmConsent: async () => true,
   };
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    ...{ bridgeAvailable: true, currentPhase: () => 'active' },
-    protectedDataAvailable: async () => true,
-    ...{ begin: async () => true, isActive: async () => true },
-    ...{ end: () => {}, subscribe: () => () => {} },
-  });
+  const emit = installExecutionPhases();
   let ids = 0;
   const store = createConversationSessions({
     retention: createConversationSessionRetention({
@@ -227,11 +201,15 @@ export async function saveGeneratedVisitQuestions(input: {
     await waitFor(() => expect(screen.getByTestId(button)).toBeEnabled());
     await input.beforeSave?.(f);
     const modelCalls = receive.mock.calls.length;
-    await pressWhenEnabled(button);
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(3000);
-    });
-    expect(save).toHaveBeenCalledTimes(1);
+    const press = async () => {
+      await pressWhenEnabled(button);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(3000);
+      });
+    };
+    await press();
+    if (input.afterSave) await input.afterSave({ f, save, press, emit });
+    else expect(save).toHaveBeenCalledTimes(1);
     expect(receive).toHaveBeenCalledTimes(modelCalls);
     return {
       rows: await f.records.list('visit_question'),

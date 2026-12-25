@@ -1,4 +1,4 @@
-import type { ProviderError } from '@orot/model-runtime';
+import { carryTerminalGenerationLimit, type ProviderError } from '@orot/model-runtime';
 import type { ChatGPTPlanNativeError } from './native-contract';
 
 /** Failures that native code only reports after reading something the service sent. */
@@ -48,6 +48,8 @@ function nativeError(value: unknown): ChatGPTPlanNativeError {
         : typeof userInfo.code === 'string'
           ? userInfo.code
           : nestedCode,
+    reason: [nested.reason, userInfo.reason].find((entry) => typeof entry === 'string') as
+      string | undefined,
   };
 }
 
@@ -141,11 +143,16 @@ export function toProviderError(value: unknown): ProviderError {
     };
   }
   const retryable = details.kind !== 'incomplete' && details.kind !== 'interrupted';
-  return {
-    code: 'provider_unavailable',
-    message: retryable
-      ? 'ChatGPT could not complete the request.'
-      : 'ChatGPT ended before completing the response.',
-    retryable,
-  };
+  // Only the service's own statement marks a reply that ended at its output limit.
+  const cut = details.kind === 'incomplete' && details.reason === 'max_output_tokens';
+  return carryTerminalGenerationLimit(
+    {
+      code: 'provider_unavailable',
+      message: retryable
+        ? 'ChatGPT could not complete the request.'
+        : 'ChatGPT ended before completing the response.',
+      retryable,
+    },
+    cut ? 'generation_length' : undefined,
+  );
 }

@@ -13,9 +13,18 @@ const same = (a: unknown, b: unknown) =>
  * on the wire so the native owner can still prove every row independently. */
 export function pageToolExchange() {
   let first: LanguageModelRequest | undefined;
+  let last:
+    | { readonly request: LanguageModelRequest; wire: LanguageModelRequest }
+    | undefined;
   let pending: Call | undefined;
   let consumed = 0;
   let previous: LanguageModelRequest['messages'] = [];
+  /** Remembers what was sent. Only the runtime's one second request after a cut
+   * reply may send it again, with the same content. */
+  const sent = (request: LanguageModelRequest, wire: LanguageModelRequest) => {
+    last = { request, wire };
+    return wire;
+  };
   return {
     received(response: LanguageModelResponse) {
       const call = response.toolCalls[0];
@@ -26,7 +35,9 @@ export function pageToolExchange() {
           ? call
           : undefined;
     },
-    project(request: LanguageModelRequest) {
+    project(request: LanguageModelRequest, repeated?: true) {
+      if (repeated)
+        return last && same(request, last.request) ? last.wire : undefined;
       if (!first) {
         if (
           request.messages.some(
@@ -35,7 +46,7 @@ export function pageToolExchange() {
         )
           return;
         first = request;
-        return request;
+        return sent(request, request);
       }
       if (
         !pending ||
@@ -82,14 +93,14 @@ export function pageToolExchange() {
       consumed += 2;
       previous = request.messages.slice(first.messages.length);
       pending = undefined;
-      return {
+      return sent(request, {
         ...first,
         messages: [
           ...first.messages,
           assistant,
           { ...result, result: { excerpts } },
         ],
-      };
+      });
     },
   };
 }

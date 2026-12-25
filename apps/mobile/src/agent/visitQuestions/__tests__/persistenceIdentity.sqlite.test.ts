@@ -213,14 +213,18 @@ test('rejects stale, duplicate and foreign identities without changing either vi
       }),
     ).rejects.toThrow();
     await records.put('appointment', appointment);
-    await expect(
-      saveReviewedVisitQuestions({
+    // With its only question refused, the save leaves the stored list alone.
+    expect(
+      await saveReviewedVisitQuestions({
         ...base,
-        questions: [valid],
+        questions: [{ ...first, identity: { id: 'new-id' } }],
         expectedSavedQuestions: baseline,
         revalidateEvidence: async () => false,
       }),
-    ).rejects.toThrow();
+    ).toMatchObject({
+      questions: [],
+      refused: [{ id: 'new-id', reason: 'evidence_changed' }],
+    });
     expect(await unchanged()).toEqual(expected);
     await opened.database.execute(
       "CREATE TRIGGER fail_question_b BEFORE UPDATE ON visit_questions WHEN NEW.id = 'question-b' BEGIN SELECT RAISE(ABORT, 'injected failure'); END",

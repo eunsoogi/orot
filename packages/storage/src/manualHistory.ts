@@ -56,9 +56,10 @@ export interface ManualHistoryRepositoryOptions {
   createId?: () => string;
 }
 
-/** Local user memories share the protected edit/delete UI, not the health corpus. */
+/** Local user memories share the protected edit/delete UI, not the health corpus.
+ * A model reads them through the memory lookup, never as historical health evidence. */
 export const localConversationMemoryIdPrefix = 'conversation-local-memory:';
-// Automatic notes are local display records, not candidates for historical embeddings.
+// Automatic notes are indexed as memories, not as historical health evidence.
 export const autoLocalConversationMemoryIdPrefix = localConversationMemoryIdPrefix + 'auto:';
 export function isAutoLocalConversationMemoryId(id: string): boolean {
   return id.startsWith(autoLocalConversationMemoryIdPrefix);

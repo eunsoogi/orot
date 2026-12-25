@@ -10,12 +10,10 @@ import {
   type VisitQuestionCreate,
 } from '@orot/domain';
 import type { AgentMemoryService } from '@orot/agent-memory';
-import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
 import type { RecordRepository } from '@orot/storage';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import type {
   VisitQuestionCandidate,
-  VisitQuestionEvidenceItem,
   SavedQuestionRevision,
 } from './taskContract';
 import {
@@ -23,7 +21,6 @@ import {
   validateQuestionIdentities,
 } from './persistenceIdentity';
 import {
-  assertCurrentVisitQuestionRecord,
   assertNewVisitQuestionEvidence,
   assertVisitQuestionList,
   assertVisitQuestionWording,
@@ -35,7 +32,17 @@ import {
   editSavedVisitQuestionRecord,
   saveReviewedVisitQuestionMemory,
 } from './persistenceRecords';
-import { assertHealthPeriodCurrent } from '../../storage/healthPeriodDependencies';
+import {
+  acceptedQuestions,
+  createCitedEvidenceCheck,
+} from './persistenceEvidence';
+import type { RevalidateVisitEvidence } from './evidenceRevalidation';
+import {
+  VisitAppointmentChangedError,
+  VisitQuestionRefusedError,
+  type RefusedVisitQuestion,
+} from './saveRefusal';
+import { visitAppointmentRevision } from './visitAppointmentRevision';
 import { notifyReviewedQuestionCommit } from './reviewedQuestionCommits';
 import { appendVisitQuestionPeriod } from '../../storage/visitQuestionPeriods';
 
@@ -53,47 +60,60 @@ export interface SaveReviewedVisitQuestionsInput {
   readonly generationQuestionIds?: readonly string[];
   /** App-written photo and meal lines of that generation, saved with it. */
   readonly generationNotices?: readonly string[];
-  /** Rechecks the cited RAG and Rememori references immediately before the write. */
-  readonly revalidateEvidence: (
-    citations: readonly VisitQuestionEvidenceItem[],
-    options?: { readonly allowEmpty: boolean },
-  ) => Promise<boolean>;
+  /** Rechecks what the transaction cannot read, immediately before the write. */
+  readonly revalidateEvidence: RevalidateVisitEvidence;
 }
 
 export interface SaveReviewedVisitQuestionsResult {
+  /** The stored list; a refused question is not in it. */
   readonly questions: readonly VisitQuestionCreate[];
+  readonly refused: readonly RefusedVisitQuestion[];
   readonly memoryStatus: 'saved' | 'retry_required';
 }
 
 /** Replaces only this appointment's reviewed list, then upserts its source-linked memory.
  * Only new questions are checked against the records. A saved question belongs
- * to the person: later record changes neither block it nor rewrite its sources. */
+ * to the person: later record changes neither block it nor rewrite its sources.
+ * A new question whose evidence fails is refused alone; the others are saved. */
 export async function saveReviewedVisitQuestions(
   input: SaveReviewedVisitQuestionsInput,
 ): Promise<SaveReviewedVisitQuestionsResult> {
   if (!input.appointmentId.trim())
     throw new Error('An appointment ID is required.');
   assertVisitQuestionList(input.questions);
+  const { metadataByCitation } = input.evidence;
+  const refused: RefusedVisitQuestion[] = [];
   // The transaction below rejects a saved revision that has no matching row.
-  const added = input.questions.filter(
-    question => !question.identity?.expectedRevision,
-  );
+  const isNew = (question: VisitQuestionCandidate) =>
+    !question.identity?.expectedRevision;
+  const added = input.questions.filter(isNew);
   for (const question of added) {
     assertVisitQuestionWording(question);
-    assertNewVisitQuestionEvidence(question, input.evidence.metadataByCitation);
+    assertNewVisitQuestionEvidence(question, metadataByCitation);
   }
-  const citations = collectVisitQuestionCitations(added);
-  const current = citations.length
-    ? await input.revalidateEvidence(citations)
-    : await input.revalidateEvidence(citations, { allowEmpty: true });
-  if (!current) {
-    throw new Error(
-      'Cited evidence is no longer current. Refresh the suggestions before saving.',
-    );
-  }
+  const offered = await acceptedQuestions(
+    input.questions,
+    refused,
+    async question => {
+      if (
+        isNew(question) &&
+        !(await input.revalidateEvidence(question.citations, {
+          allowEmpty: true,
+          atSave: true,
+        }))
+      )
+        throw new VisitQuestionRefusedError(
+          'evidence_changed',
+          'Cited evidence is no longer current. Refresh the suggestions before saving.',
+        );
+    },
+  );
 
   // Native hashing stays outside the SQL lock. Transactional source/identity checks below remain authoritative.
-  const preparedGenerations = await prepareQuestionGenerations(input);
+  const generations = await prepareQuestionGenerations({
+    ...input,
+    questions: offered,
+  });
 
   const saved = await input.repository.transaction(async (writer, sql) => {
     const appointment = await writer.get('appointment', input.appointmentId);
@@ -101,46 +121,32 @@ export async function saveReviewedVisitQuestions(
       !appointment ||
       !isUpcomingConfirmedCalendarAppointment(appointment, input.now)
     ) {
-      throw new Error(
+      throw new VisitAppointmentChangedError(
         'The confirmed appointment changed or is no longer upcoming.',
       );
     }
     if (
-      localEvidenceFingerprint(appointment) !==
+      visitAppointmentRevision(appointment) !==
       input.expectedAppointmentRevision
     ) {
-      throw new Error(
+      throw new VisitAppointmentChangedError(
         'The appointment changed while the question list was under review.',
       );
     }
-    // Recheck edits against the appointment read in this transaction before any prior list is replaced.
-    for (const question of added)
-      assertNewVisitQuestionEvidence(
-        question,
-        input.evidence.metadataByCitation,
-        appointment.effectiveAt,
-      );
-    for (const citation of citations) {
-      const metadata = input.evidence.metadataByCitation.get(
-        visitQuestionCitationKey(citation),
-      );
-      if (!metadata)
-        throw new Error('A cited evidence reference is no longer available.');
-      if (metadata.healthContextSource) {
-        if (!sql)
-          throw new Error('Atomic health-period validation is unavailable.');
-        await assertHealthPeriodCurrent(sql, metadata.healthContextSource);
-        // Photos and meals live in other stores; the review checked them just before.
-      } else if (!metadata.conversationSource)
-        await assertCurrentVisitQuestionRecord(
-          writer,
-          citation,
-          metadata,
-          sql,
-          input.repository.manualHistory,
-        );
-    }
-
+    // Recheck edits against the records and the appointment read in this transaction before any prior list is replaced.
+    const check = createCitedEvidenceCheck({
+      ...{ writer, sql, metadataByCitation },
+      appointmentDate: appointment.effectiveAt,
+      manualHistory: input.repository.manualHistory,
+    });
+    const refusedNow = [...refused];
+    const accepted = await acceptedQuestions(
+      offered,
+      refusedNow,
+      async question => {
+        if (isNew(question)) await check(question);
+      },
+    );
     const previous = await writer.list('visit_question');
     const existing = validateQuestionIdentities(
       previous,
@@ -148,10 +154,12 @@ export async function saveReviewedVisitQuestions(
       input.expectedSavedQuestions,
       input.questions,
     );
+    // With every question refused there is no reviewed list to put in place.
+    if (!accepted.length) return { refused: refusedNow };
     const savedSourceDates: { sourceId: string; date: string }[] = [];
     const reviewed: VisitQuestionCreate[] = [];
     const changed: VisitQuestionCreate[] = [];
-    for (const [index, question] of input.questions.entries()) {
+    for (const [index, question] of accepted.entries()) {
       const position = index + 1;
       const row = existing.get(question.identity!.id);
       const edited = !!row && editsSavedQuestion(row, question);
@@ -163,8 +171,8 @@ export async function saveReviewedVisitQuestions(
           question,
           position,
           now: input.now,
-          metadataByCitation: input.evidence.metadataByCitation,
-          generation: preparedGenerations[index],
+          metadataByCitation,
+          generation: generations[offered.indexOf(question)],
         });
       else if (edited) {
         assertVisitQuestionWording(question);
@@ -195,23 +203,29 @@ export async function saveReviewedVisitQuestions(
       }
     }
     const deleted = await deletion.finish();
-    return { appointment, questions: reviewed, deleted, savedSourceDates };
+    return {
+      ...{ appointment, accepted, deleted, savedSourceDates },
+      questions: reviewed,
+      refused: refusedNow,
+    };
   });
+  if (!('questions' in saved))
+    return { questions: [], refused: saved.refused, memoryStatus: 'saved' };
   notifyVisitNotice(saved.deleted);
   notifyReviewedQuestionCommit(input.appointmentId);
 
   // A restored legacy row has no verifiable source location; do not promote it
   // into freshly reviewed memory as though its original evidence were current.
-  const memoryStatus = input.questions.some(question => question.legacySource)
+  const memoryStatus = saved.accepted.some(question => question.legacySource)
     ? ('retry_required' as const)
     : await saveReviewedVisitQuestionMemory(
         input.memory,
         saved.appointment,
         input.appointmentId,
         saved.questions,
-        citations,
-        input.evidence.metadataByCitation,
+        collectVisitQuestionCitations(saved.accepted.filter(isNew)),
+        metadataByCitation,
         saved.savedSourceDates,
       );
-  return { questions: saved.questions, memoryStatus };
+  return { questions: saved.questions, refused: saved.refused, memoryStatus };
 }

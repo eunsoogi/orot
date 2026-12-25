@@ -2,10 +2,9 @@ import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { t } from '../../i18n';
-import { DietMenuAnalysisConsent } from '../DietMenuAnalysisConsent';
 import { DietMenuRecognitionNotice } from '../DietMenuRecognitionNotice';
 import type { DietMenuResult } from '../dietSession';
-import { passedGate, pendingRun } from '../testSupport/dietMenuAnalysisSupport';
+import { pendingRun } from '../testSupport/dietMenuAnalysisSupport';
 import { dietMenuAnalysisScreenFixture } from '../testSupport/dietMenuAnalysisScreen';
 
 /** What the person sees and hears while a meal with many photos is analyzed. */
@@ -153,23 +152,3 @@ test('a timeout stored by an earlier version offers the search again', async () 
   expect(shown).not.toHaveTextContent(/새로 찾은 메뉴가 없어요/);
   expect(screen.getByTestId('diet-menu-retry')).toBeTruthy();
 });
-
-test.each([undefined, 'on-device', 'remote'] as const)(
-  'the consent names every photo and the split with one text for every model (%s)',
-  async destination => {
-    await render(
-      <DietMenuAnalysisConsent
-        input={{ ...passedGate('consent_required').input, destination }}
-        agreeing={false}
-        failed={false}
-        onAgree={jest.fn()}
-        onSkip={jest.fn()}
-      />,
-    );
-    expect(
-      screen.getByText(
-        '등록하는 식사의 사진 전부\n사진이 많으면 여러 번 나눠 분석하며, 선택한 모델에 따라 이용료가 늘 수 있어요.',
-      ),
-    ).toBeTruthy();
-  },
-);

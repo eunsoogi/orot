@@ -103,7 +103,7 @@ test('opens evidence and lets the person edit, reorder, save, and cancel a later
   ).toBeTruthy();
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
-    '수정한 증상 변화 질문',
+    '수정한 증상 변화 질문?',
   );
   await fireEvent.press(screen.getByTestId('next-visit-source-0-0'));
   expect(screen.queryByTestId('next-visit-source-sheet')).toBeNull();
@@ -127,12 +127,13 @@ test('opens evidence and lets the person edit, reorder, save, and cancel a later
       expect.objectContaining({
         ...questions[0],
         identity: { id: expect.any(String) },
-        questionText: '수정한 증상 변화 질문',
+        questionText: '수정한 증상 변화 질문?',
       }),
     ],
     ['conflicting_records'],
     [],
     {
+      editedIds: [expect.any(String)],
       questionIds: [expect.any(String), expect.any(String)],
       caveats: ['conflicting_records'],
     },
@@ -161,7 +162,7 @@ test('preserves edited questions when saving fails', async () => {
   await screen.findByTestId('next-visit-review-list');
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
-    '저장 실패 뒤에도 남아 있는 질문',
+    '저장 실패 뒤에도 남아 있는 질문?',
   );
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
 
@@ -171,7 +172,7 @@ test('preserves edited questions when saving fails', async () => {
     ),
   ).toBeTruthy();
   expect(screen.getByTestId('next-visit-question-text-0').props.value).toBe(
-    '저장 실패 뒤에도 남아 있는 질문',
+    '저장 실패 뒤에도 남아 있는 질문?',
   );
 });
 

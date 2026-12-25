@@ -4,6 +4,7 @@ import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFi
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import {
   leaveWhileRemembering,
+  passingTime,
   preference,
 } from '../testSupport/leaveWhileRemembering';
 
@@ -19,7 +20,10 @@ jest.mock('../../providers/selection/warmAccountSelection', () => ({
 type Held = Awaited<ReturnType<typeof leaveWhileRemembering>>;
 type Input = Parameters<typeof leaveWhileRemembering>[1];
 
-const second = '앞으로 설명은 자세하게 듣고 싶어요.';
+// Another subject than the first memory: a newer one on the same subject
+// replaces the older one (#4483).
+const second = '앞으로 답변은 한국어로 받고 싶어요.';
+const sameSubject = '앞으로 설명은 자세하게 듣고 싶어요.';
 const smallTalk = '오늘은 산책 이야기를 해 볼까요?';
 const plan = `chatgpt-plan:owner:${apple.modelId}`;
 const models = [
@@ -80,6 +84,19 @@ describe.each(models)('$model', ({ providerId }) => {
       );
       expect(f.session().memoryHeld).toBe(false);
     }));
+
+  test('two held memories on one subject leave the newer one', () =>
+    duringCall(
+      providerId,
+      async f => {
+        await say(f, sameSubject);
+        expect(await f.savedNotes()).toEqual([]);
+        await f.happens(f.os.comeBack);
+        expect(await f.savedNotes()).toEqual([sameSubject]);
+        expect(f.session().memoryHeld).toBe(false);
+      },
+      { ...call, options: passingTime },
+    ));
 
   test('a memory chosen with the save tool outlives a later answer without one', () =>
     duringCall(

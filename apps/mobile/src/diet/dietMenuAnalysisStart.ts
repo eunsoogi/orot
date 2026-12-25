@@ -1,12 +1,14 @@
 import type { DietMenuAnalysisPorts } from './dietMenuAnalysisPorts';
 import type { DietRouteActions } from './dietRouteActions';
 import type { DietMenuAnalysisRequest, DietSession } from './dietSession';
+import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
+import type { DietJobAccess } from './useDietJobAccess';
 
 /**
- * Runs the checks before the analysis screen (SPEC 3.3) and stores its request when they
- * pass. Resolves false when the screen should not open: automatic analysis is off, no
- * model or one without photo input is chosen, or the check itself failed. Those cases are
- * silent here; the meal detail explains them in its menu area.
+ * Runs the checks before the analysis screen (SPEC 3.3), stores its request when they
+ * pass and returns the check. `null` means that the screen should not open although the
+ * check passed, because the opener is gone. Every other result is silent here; the meal
+ * detail explains it in its menu area.
  */
 export async function prepareDietMenuAnalysis(
   ports: Pick<DietMenuAnalysisPorts, 'check'>,
@@ -14,23 +16,34 @@ export async function prepareDietMenuAnalysis(
   request: Omit<DietMenuAnalysisRequest, 'gate'>,
   // May wait for a brief inactive phase to end before it answers.
   current: () => boolean | Promise<boolean> = () => true,
-): Promise<boolean> {
+): Promise<MealMenuRecognitionGate | null> {
   const gate = await ports
     .check(request.trigger)
     .catch(() => ({ status: 'unavailable' }) as const);
-  // Registration saves without analysis unless the current transfer is already authorized.
-  // The one exception asks a person who agreed under the earlier text about the change.
-  if (
-    gate.status !== 'ready' &&
-    !(
-      gate.status === 'consent_required' &&
-      (request.trigger === 'manual' || gate.askAtRegistration)
-    )
-  )
-    return false;
-  if (!(await current())) return false;
+  if (gate.status !== 'ready') return gate;
+  if (!(await current())) return null;
   session.update({ analysis: { ...request, gate } });
-  return true;
+  return gate;
+}
+
+/**
+ * The check of work that outlasts a lock. While the device is locked the stored switch,
+ * model or consent can be unreadable, or read as missing, so only an answer that no
+ * background or lock broke counts.
+ */
+export function checkThroughInterruptions(
+  ports: Pick<DietMenuAnalysisPorts, 'check'>,
+  access: Pick<DietJobAccess, 'run'>,
+  signal: AbortSignal,
+): Pick<DietMenuAnalysisPorts, 'check'> {
+  return {
+    check: trigger =>
+      access.run(
+        signal,
+        () => ports.check(trigger),
+        gate => gate.status === 'ready',
+      ),
+  };
 }
 
 /**
@@ -45,7 +58,7 @@ export async function openSavedMeal({
   mealId,
   notice,
 }: {
-  readonly ports: DietMenuAnalysisPorts;
+  readonly ports: Pick<DietMenuAnalysisPorts, 'check'>;
   readonly session: DietSession;
   readonly actions: DietRouteActions;
   readonly isMounted: () => boolean | Promise<boolean>;

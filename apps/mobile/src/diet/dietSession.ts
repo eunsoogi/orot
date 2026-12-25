@@ -20,18 +20,15 @@ export interface DietReview {
 
 /** What the menu analysis screen works on; the opener stores it before pushing the route. */
 export interface DietMenuAnalysisRequest {
-  /** Saved meals in order; empty when Settings only asks for consent. */
+  /** Saved meals in order. */
   readonly mealIds: readonly string[];
   readonly trigger: 'registration' | 'manual';
-  readonly gate: Extract<
-    MealMenuRecognitionGate,
-    { status: 'ready' | 'consent_required' }
-  >;
+  readonly gate: Extract<MealMenuRecognitionGate, { status: 'ready' }>;
   /**
-   * Where the screen returns: `detail` (one meal, the detail is underneath), `saved`
-   * (several meals: the saved alert, then the 식단 list) or `settings`.
+   * Where the screen returns: `detail` (one meal, the detail is underneath) or `saved`
+   * (several meals: the saved alert, then the 식단 list).
    */
-  readonly next: 'detail' | 'saved' | 'settings';
+  readonly next: 'detail' | 'saved';
   /** A deferred stamp notice the 식단 home shows once it is back on top. */
   readonly homeNotice?: string | null;
 }

@@ -7,6 +7,10 @@ import { AppButton } from '../../layout/AppButton';
 import { View } from 'react-native';
 import { inlineReviewCommitted } from '../../nextVisitQuestions/inlineVisitReview';
 import { createInlineVisitSave } from '../../nextVisitQuestions/inlineVisitSave';
+import {
+  announceSaveNotice,
+  failedSaveNotice,
+} from '../../nextVisitQuestions/visitSaveNotice';
 import type { NextVisitQuestionsTheme } from '../../nextVisitQuestions/types';
 import type { DisplayMessage } from '../../ragConversation/ConversationMessage';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
@@ -145,6 +149,7 @@ export function ConversationVisitQuestionCard({
                 setNotice(t('visitQuestions.conversation.save.conflict'));
                 return;
               }
+              const { refused } = outcome.result;
               store.updateVisitQuestionReview(
                 sessionId,
                 message.id,
@@ -152,16 +157,24 @@ export function ConversationVisitQuestionCard({
                   latest.review,
                   outcome.ownerKey,
                   outcome.result.questions,
+                  refused,
                 ),
                 async (reference, signal) =>
                   (await outcome.result.validateSource(reference, signal)) ||
                   (!signal.aborted &&
                     (await latest.validateSource(reference, signal))),
               );
-              if (outcome.result.memoryStatus !== 'saved')
+              const count = refused?.length;
+              if (count)
+                setNotice(
+                  announceSaveNotice(
+                    t('visitQuestions.save.refusedCount', { count }),
+                  ),
+                );
+              else if (outcome.result.memoryStatus !== 'saved')
                 setNotice(t('visitQuestions.conversation.save.searchPending'));
             } else if (outcome.status === 'failed' && outcome.deliverToOwner)
-              setNotice(t('visitQuestions.conversation.save.failed'));
+              setNotice(announceSaveNotice(failedSaveNotice(outcome.error)));
           } finally {
             setSaving(false);
             onSavingChange?.(false);

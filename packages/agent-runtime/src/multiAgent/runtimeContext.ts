@@ -79,7 +79,8 @@ export interface RuntimeContext<TResult> {
   nativeArgumentCorrectionReads?: number;
   /** A scope-locked lookup cannot consume a queued change to the user's task. */
   readonly correctingNativeRead?: true;
-  /** One answer gets at most one extra request, for a cut reply or a correction. */
+  /** One answer gets at most one extra request, for a cut reply or a correction. A report
+   * sets this only for a cut reply: its corrections follow the report's own rules. */
   extraReplyRequestUsed?: boolean;
   /** Set only while the request of a cut reply is sent again. */
   repeatingReply?: true;

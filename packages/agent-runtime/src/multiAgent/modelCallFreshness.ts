@@ -9,7 +9,7 @@ import type { ModelCallOutcome, ModelTextObserver } from './modelCall';
 import { reportObserver } from './streamedEvidenceDecision';
 import type { ExecutionConsentPort, OutboundProcessingRequest } from './contracts';
 import { canceled, reportProgress, stop } from './runtimeContext';
-import { isCutReply } from './replyOutputLimit';
+import { isCutReply, replyEnding } from './replyOutputLimit';
 import type { RuntimeContext } from './runtimeContext';
 import type { VerifiedModelReplay } from './verifiedModelReplay';
 
@@ -58,7 +58,8 @@ export async function revalidateCurrentEvidence<TResult>(
 
 /** Sends the same request once more after a cut reply. The prepared history, the data
  * and the recipient do not change, and consent is checked again. One answer gets one
- * extra request, whatever the reason. A repair of lookup arguments is one already. */
+ * extra request, whatever the reason. A repair of lookup arguments is one already.
+ * A report gets the same, although nothing limits its length here. */
 export async function callModelWithEvidenceFreshness<TResult>(
   context: RuntimeContext<TResult>,
   request: LanguageModelRequest,
@@ -68,8 +69,7 @@ export async function callModelWithEvidenceFreshness<TResult>(
   const first = await callOnce(context, request, onTextEvent, decideVerifiedReplay);
   if (
     !isCutReply(first) ||
-    context.options.replyOutputLimit === undefined ||
-    context.modelCallPurpose ||
+    !replyEnding(context) ||
     context.correctingNativeRead ||
     context.extraReplyRequestUsed ||
     context.signal.aborted
@@ -77,8 +77,10 @@ export async function callModelWithEvidenceFreshness<TResult>(
     return first;
   context.extraReplyRequestUsed = true;
   onTextEvent?.restart?.();
-  // The text already shown stays until the second reply delivers its first text.
-  reportProgress(context, { type: 'model_started', phase: 'revised_response' });
+  // The text already shown stays until the second reply delivers its first text, and a
+  // report keeps showing the step that it shows while it runs.
+  if (context.options.replyOutputLimit !== undefined)
+    reportProgress(context, { type: 'model_started', phase: 'revised_response' });
   context.repeatingReply = true;
   try {
     return await callOnce(context, request, onTextEvent, decideVerifiedReplay);

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { QuestionCardEditDetails } from './QuestionCardEditDetails';
+import { QuestionProblemLines } from './QuestionProblemLines';
 import { QuestionPriorityControl } from './QuestionPriorityControl';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import type {
@@ -19,6 +20,8 @@ type QuestionEdit<T extends NextVisitEvidenceReference> = Partial<
 >;
 interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly question: NextVisitQuestion<TReference>;
+  /** What the person has to know or change about this question. */
+  readonly problems?: readonly string[];
   readonly selectionControl?: ReactNode;
   readonly priorityInDetails?: boolean;
   readonly compact?: boolean;
@@ -38,6 +41,7 @@ interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
 /** Keeps evidence read-only while the person edits the question and its wording. */
 export function QuestionCard<TReference extends NextVisitEvidenceReference>({
   question,
+  problems = [],
   selectionControl,
   priorityInDetails = false,
   compact = false,
@@ -152,6 +156,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
             onRemove={onRemove}
           />
         ) : null}
+        <QuestionProblemLines lines={problems} index={index} theme={theme} />
         {!archived &&
         (!priorityInDetails || detailsOpen) &&
         (question.kind === 'clarification' || question.legacySource) ? (

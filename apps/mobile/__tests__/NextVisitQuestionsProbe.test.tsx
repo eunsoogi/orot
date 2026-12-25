@@ -31,9 +31,9 @@ test('the retained native probe opens the editor, completes generation and saves
     await screen.findByTestId('next-visit-probe-complete-generation'),
   );
   const input = await screen.findByTestId('next-visit-question-text-2');
-  await fireEvent.changeText(input, '수정한 질문');
+  await fireEvent.changeText(input, '수정한 질문?');
   await fireEvent.press(screen.getByTestId('next-visit-review-save'));
-  await waitFor(() => expect(screen.getByText('수정한 질문')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('수정한 질문?')).toBeTruthy());
   expect(screen.getByTestId('next-visit-save-message')).toBeTruthy();
 });
 

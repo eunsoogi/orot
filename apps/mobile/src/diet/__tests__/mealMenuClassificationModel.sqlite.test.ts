@@ -5,7 +5,6 @@ import {
 import { createElement, type PropsWithChildren } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { deferred } from '../../../test-support/deferred';
-import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { readMeal } from '@orot/storage';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
@@ -19,10 +18,7 @@ import {
   mealMenuClassificationModelStore,
   subscribeMealMenuSelection,
 } from '../mealMenuClassificationModel';
-import {
-  agreeToMealMenuAutoAnalysis,
-  createMealMenuAutoAnalysisStore,
-} from '../mealMenuAutoAnalysisSetting';
+import type { SupportedPhotoInput } from '../mealMenuRecognitionGate';
 import { createDietSession } from '../dietSession';
 import type { DietRouteActions } from '../dietRouteActions';
 import { useDietMenuFind } from '../useDietMenuFind';
@@ -50,7 +46,7 @@ const prior = modelPair('prior');
 const menu = modelPair('menu');
 const day = modelPair('day');
 
-test('the menu action uses only the saved menu photo port and retires stale approvals after selection changes', async () => {
+test('the menu action uses only the saved menu photo port and retires a resolved model after selection changes', async () => {
   await providerSelectionStore.save(prior);
   await mealMenuClassificationModelStore.save(menu);
   await dietClassificationModelStore.save(day);
@@ -107,29 +103,24 @@ test('the menu action uses only the saved menu photo port and retires stale appr
       fence: () => () => true,
       subscribeModel: () => () => {},
     });
+    const runWith = (photoInput: SupportedPhotoInput) =>
+      ports.run({
+        mealIds: ['menu-run'],
+        photoInput,
+        signal: new AbortController().signal,
+      });
     const first = await ports.check('manual');
-    if (first.status !== 'consent_required')
-      throw new Error('Expected first exact approval.');
+    if (first.status !== 'ready') throw new Error('Expected the menu port.');
     expect(first.input.modelId).toBe(menu.modelId);
 
     await mealMenuClassificationModelStore.save(prior);
-    expect(await ports.agree(first.input)).toBe(false);
-    expect(f.receipts.digests.size).toBe(0);
+    expect(await runWith(first.input)).toMatchObject({ status: 'skipped' });
     await mealMenuClassificationModelStore.save(menu);
-    const next = await ports.check('manual');
-    if (next.status !== 'consent_required')
-      throw new Error('Expected fresh approval.');
-    expect(await ports.agree(next.input)).toBe(true);
-
     const ready = await ports.check('manual');
     if (ready.status !== 'ready')
-      throw new Error('Expected approved photo port.');
+      throw new Error('Expected the fresh menu port.');
     await providerSelectionStore.save(day);
-    await ports.run({
-      mealIds: ['menu-run'],
-      photoInput: ready.input,
-      signal: new AbortController().signal,
-    });
+    await runWith(ready.input);
     expect(send).toHaveBeenCalledTimes(1);
     expect(
       (await readMeal(f.database, 'menu-run'))?.meal.menuItems[0]?.name,
@@ -137,42 +128,6 @@ test('the menu action uses only the saved menu photo port and retires stale appr
     expect(await dietClassificationModelStore.loadStrict()).toEqual(day);
   } finally {
     f.close();
-  }
-});
-
-test('ownership lost in held SQLite DML rolls back the automatic menu state', async () => {
-  const queue = openOpSqliteFileQueue();
-  const store = createMealMenuAutoAnalysisStore(queue.database);
-  const submitted = deferred();
-  const hold = deferred();
-  let current = true;
-  try {
-    expect(await store.read()).toEqual({ state: 'unasked' });
-    queue.delayWorker(async sql => {
-      if (!sql.startsWith('INSERT INTO meal_menu_auto_analysis')) return;
-      submitted.resolve();
-      await hold.promise;
-    });
-    const agreeing = agreeToMealMenuAutoAnalysis({
-      store,
-      current: () => current,
-      target: { ...menu, recipient: 'Synthetic destination' },
-      consent: {
-        grant: async () => 'a'.repeat(64),
-        has: async () => false,
-        hasDigest: async () => false,
-        earlierQuestionOpen: async () => false,
-        closeEarlierQuestion: async () => undefined,
-      },
-    }).catch(() => false);
-    await submitted.promise;
-    current = false;
-    hold.resolve();
-    await expect(agreeing).resolves.toBe(false);
-    await expect(store.read()).resolves.toEqual({ state: 'unasked' });
-  } finally {
-    hold.resolve();
-    await queue.close();
   }
 });
 

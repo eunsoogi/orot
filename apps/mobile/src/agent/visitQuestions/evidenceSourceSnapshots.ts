@@ -1,5 +1,8 @@
 import type { RecordKind, RecordRepository } from '@orot/storage';
 
+/** The cited row or a source row that it needs is no longer stored. */
+export class VisitEvidenceMissingError extends Error {}
+
 /** Resolves typed provenance without confusing external samples or revision IDs with source rows. */
 export async function readVisitEvidenceSnapshots(
   repository: Pick<RecordRepository, 'get'>,
@@ -12,7 +15,7 @@ export async function readVisitEvidenceSnapshots(
 ) {
   const evidenceRecord = await repository.get(recordKind, reference.evidenceId);
   const fail = () => {
-    throw new Error(
+    throw new VisitEvidenceMissingError(
       'RAG evidence or its source records changed while visit questions were being prepared.',
     );
   };

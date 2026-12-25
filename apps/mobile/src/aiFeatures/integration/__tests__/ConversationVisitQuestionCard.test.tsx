@@ -150,7 +150,7 @@ test('saved generated references and unchecked aliases retain live validation', 
   const save = jest.fn(input =>
     saveVisitQuestionRoute(input, async () => ({
       prepareUpcomingVisitQuestionContext: async options => {
-        const context = { ...preparedContext([]), appointment };
+        const context = { ...preparedContext(), appointment };
         context.revalidateEvidence.mockImplementation(async items =>
           Boolean(
             await options.validateGeneratedArtifact?.(items[0]!, {} as never),
