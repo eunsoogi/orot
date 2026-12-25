@@ -18,6 +18,7 @@ import {
   savedMemoryLinkTriggers,
   savedMemorySources,
 } from './savedMemorySources';
+import { tableNames } from './resultsClosedToMemory';
 import { recordMemoriesOverClosedSources } from './savedMemorySourceState';
 import { questionSourcesOutOfUse } from './sourcesOutOfUse';
 import { replaceTriggerDefinitions } from './triggerDefinition';
@@ -26,10 +27,13 @@ import { replaceTriggerDefinitions } from './triggerDefinition';
  * a deleted or replaced source leaves a trace, an earlier edit does not. Nothing
  * is deleted or brought back. */
 async function markSourcesAlreadyGone(tx: SqlExecutor) {
-  const present = await tablesOf(tx);
+  const present = await tableNames(tx);
   const kinds = [
     ...[...Object.keys(STORAGE_TABLES), 'manual_history', 'meal_record'],
     ...(present.has(conversationPhotos) ? ['conversation_photo'] : []),
+    ...(present.has('conversation_artifacts')
+      ? ['conversation_user_statement']
+      : []),
   ]
     .map(kind => `'${kind}'`)
     .join();
@@ -66,12 +70,6 @@ async function markSourcesAlreadyGone(tx: SqlExecutor) {
     );
 }
 
-const tablesOf = async (tx: SqlExecutor) =>
-  new Set(
-    (
-      await tx.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-    ).rows.map(row => row.name),
-  );
 const installed = async (tx: SqlExecutor, trigger: string) =>
   (
     await tx.execute(
@@ -86,7 +84,7 @@ const installed = async (tx: SqlExecutor, trigger: string) =>
  * that a start that fails leaves nothing. A database that already has it is only
  * read. */
 export async function completeSavedMemorySources(tx: SqlExecutor) {
-  const records = await tablesOf(tx);
+  const records = await tableNames(tx);
   // Every record table comes from the same migrations.
   if (!records.has('visit_questions') || !records.has('manual_history_entries'))
     return;
@@ -97,7 +95,7 @@ export async function completeSavedMemorySources(tx: SqlExecutor) {
   // After the fill: the periods of earlier memories have no known save time.
   await setupPeriodRecordMarks(tx, 'reviewed_memory');
   await replaceTriggerDefinitions(tx, [
-    ...savedMemoryChangeTriggers(await tablesOf(tx)),
+    ...savedMemoryChangeTriggers(await tableNames(tx)),
     savedMemoryFence,
   ]);
   if (!upgraded) {

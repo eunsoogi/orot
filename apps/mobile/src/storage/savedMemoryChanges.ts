@@ -4,6 +4,7 @@ import {
   memoryContentChangedPredicate,
 } from './memoryContentChange';
 import { periodRecordKinds } from './periodRemovalIndexes';
+import { markedDeleted } from './savedMemoryDeletionMarks';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
 
 const notRetired = (id: string) =>
@@ -102,7 +103,7 @@ const meal = { table: 'meal_entries', cited: cites('meal_record') };
 export const conversationPhotos = 'conversation_direct_photo_replies';
 /** The ID of a cited photo is that of its message, '#' and its place there. */
 const photoOf = (reply: string) =>
-  `s.record_kind = 'conversation_photo' AND substr(s.record_id, 1, length(${reply}) + 1) = ${reply} || '#'`;
+  `s.record_kind IN ('conversation_photo', '') AND substr(s.record_id, 1, length(${reply}) + 1) = ${reply} || '#'`;
 const statement = 'conversation_user_statement';
 
 /** Every change of a source that takes a saved memory out of use by AI, except
@@ -202,14 +203,15 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
     when: "NEW.report_kind = 'reviewed_memory' AND NEW.closed = 1",
     cited: 's.memory_id = NEW.report_id',
   })),
-  // These rows stay when their own source is deleted, so no row reports it.
-  {
-    name: 'fenced_visit_record',
-    table: 'source_deletion_tombstones',
-    event: 'INSERT',
-    cited:
-      "s.record_kind IN ('visit_question', 'visit_question_record') AND s.record_id = NEW.source_id",
-  },
+  // A row can stay when its own source is deleted, so no row reports it.
+  ...['source_deletion_tombstones', 'agent_memory_removed_sources'].map(
+    table => ({
+      name: `marked_${table}`,
+      table,
+      event: 'INSERT' as const,
+      cited: markedDeleted,
+    }),
+  ),
   // The deletion of a symptom first commits this fence, then removes the row.
   {
     name: 'fenced_symptom',
@@ -222,7 +224,7 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
     table: 'transcript_artifact_staleness',
     event,
     cited:
-      's.record_kind = NEW.artifact_kind AND s.record_id = NEW.artifact_id',
+      "s.record_kind IN (NEW.artifact_kind, '') AND s.record_id = NEW.artifact_id",
   })),
 ];
 

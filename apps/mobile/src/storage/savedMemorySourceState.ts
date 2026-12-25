@@ -10,9 +10,8 @@ import {
   memoryParentQuarantineSources,
 } from './agentMemoryParentQuarantine';
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
-import { readClosedToModelUse } from './closedToModelUse';
 import { listNotesWithoutConversation } from './conversationNoteSources';
-import { savedResultInUse } from './savedResultInUse';
+import { resultsClosedToMemory } from './resultsClosedToMemory';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
 
 const marked = (marker: string, id: string) =>
@@ -61,16 +60,21 @@ const silentlyClosable = `s.record_kind IN (${resultKinds.map(kind => `'${kind}'
 export const maybeOverClosedSource = (id: string) =>
   `EXISTS (SELECT 1 FROM ${savedMemorySources} s WHERE s.memory_id = ${id} AND ${silentlyClosable})`;
 
-/** Memories over an AI result that no model may read any more, or over a note
- * whose conversation was deleted. No row of theirs says so. Only those that
- * nothing else has taken out of use yet. The caller has checked
- * hasSavedMemorySources. */
+/** Memories over an AI result that no model may read any more, over a note whose
+ * conversation was deleted, or over a transcript revision that a correction
+ * replaced. No row of theirs says so, and a trigger for the last would slow down
+ * every saved transcript. Only those that nothing else has taken out of use yet.
+ * The caller has checked hasSavedMemorySources. */
 export async function memoriesOverClosedSources(tx: SqlExecutor) {
   const { rows } = await tx.execute(
-    `SELECT s.record_kind AS kind, s.record_id AS id, s.memory_id AS memory FROM ${savedMemorySources} s
-      WHERE ${silentlyClosable}`,
+    `SELECT s.record_kind AS kind, s.record_id AS id, s.memory_id AS memory,
+        s.record_kind = '' AND s.record_id IN (SELECT json_extract(payload_json, '$.supersedesId') FROM transcript_segments
+          WHERE json_extract(payload_json, '$.supersedesId') IS NOT NULL) AS replaced
+      FROM ${savedMemorySources} s WHERE ${silentlyClosable}`,
   );
-  const memories = new Set<string>();
+  const memories = new Set(
+    rows.flatMap(row => (row.replaced === 1 ? [String(row.memory)] : [])),
+  );
   const add = (kinds: readonly string[], closed: ReadonlySet<string>) => {
     for (const row of rows)
       if (kinds.includes(String(row.kind)) && closed.has(String(row.id)))
@@ -92,21 +96,12 @@ export async function memoriesOverClosedSources(tx: SqlExecutor) {
       )
     : { rows: [] };
   if (catalog.length) {
-    const inUse = await savedResultInUse(tx);
+    const closedToMemory = await resultsClosedToMemory(tx);
     for (const kind of results) {
-      const ids = [
-        ...new Set(
-          rows.flatMap(row => (row.kind === kind ? [String(row.id)] : [])),
-        ),
-      ];
-      add([kind], await readClosedToModelUse(tx, ids, kind));
-      // That rule does not know the deletion of a conversation, which the person
-      // can still undo.
-      const unused = await tx.execute(
-        `SELECT cited.value AS id FROM json_each(?) cited WHERE NOT ${inUse(kind, 'cited.value')}`,
-        [JSON.stringify(ids)],
+      const ids = new Set(
+        rows.flatMap(row => (row.kind === kind ? [String(row.id)] : [])),
       );
-      add([kind], new Set(unused.rows.map(row => String(row.id))));
+      add([kind], await closedToMemory(kind, [...ids]));
     }
   }
   if (!memories.size) return [];
