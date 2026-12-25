@@ -122,10 +122,8 @@ enum ReminderJourneyObservation {
         var outcome: Result<(receipt: Receipt, data: Data)?, Error> = .success(nil)
         let observed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             outcome = Result { try look() }
-            if case .success(nil) = outcome {
-                return false
-            }
-            return true
+            guard case .success(nil) = outcome else { return true }
+            return false
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [observed], on: [marker]), .completed)
         let found = try XCTUnwrap(outcome.get(), "No new OS observation in \(stage)")
