@@ -92,6 +92,15 @@ test.each(fileTurnModels)(
       await waitFor(async () =>
         expect((await f.usablePoints()).length).toBe(0),
       );
+      // The next question waits until the continued answer is on the screen.
+      await waitFor(() =>
+        expect(transcript().slice(-4)).toEqual([
+          viewQuestion,
+          'answer',
+          later,
+          'answer',
+        ]),
+      );
       await act(() => app.askText(last));
       const next = app.requests.at(-1)!;
       expect(next).toContain(later);
