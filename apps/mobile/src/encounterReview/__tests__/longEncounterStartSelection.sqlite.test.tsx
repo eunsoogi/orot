@@ -29,6 +29,13 @@ import { consent } from '../testSupport/sqliteReview';
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   useInferenceConsent: jest.fn(),
 }));
+jest.mock('../../agent/execution/settingsConsentCredential', () => ({
+  settingsConsentCredential: async () => ({
+    epoch: 'synthetic-credential',
+    isCurrent: () => true,
+    subscribe: () => () => {},
+  }),
+}));
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic' },
   STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
@@ -161,7 +168,7 @@ test.each(['plan', 'plan-no-bridge', 'unsupported'] as const)(
         await screen.findByText(
           lane === 'unsupported'
             ? reviewCopy['model-unavailable']
-            : reviewCopy.unavailable,
+            : reviewCopy['request-failed'],
         ),
       ).toBeTruthy();
       expect(screen.queryByText(reviewCopy['transcript-too-long'])).toBeNull();

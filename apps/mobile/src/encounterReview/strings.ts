@@ -25,6 +25,7 @@ export const reviewCopy = {
   unavailable: t('encounterReview.unavailable'),
   'selection-required': t('encounterReview.selection-required'),
   'model-unavailable': t('encounterReview.model-unavailable'),
+  'request-failed': t('encounterReview.request-failed'),
   'invalid-candidates': t('encounterReview.invalid-candidates'),
   'review-capacity': t('encounterReview.review-capacity'),
   'transcript-too-long': t('encounterReview.transcript-too-long'),
