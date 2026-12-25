@@ -75,7 +75,6 @@ export async function prepareConversationVisitTarget(input: {
       'appointment',
       appointmentId,
       readSignal,
-      { unmarkedOnly: true },
     );
     if (!current) return { status: 'missing' };
     if (
@@ -91,7 +90,6 @@ export async function prepareConversationVisitTarget(input: {
         dependency.kind,
         dependency.record.id,
         readSignal,
-        { unmarkedOnly: true },
       );
       if (!record) return { status: 'missing' };
       if (localEvidenceFingerprint(record) !== expectedDependencies[index])
