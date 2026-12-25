@@ -49,7 +49,9 @@ export function createConversationDirectPhotoRetention(
     let replyId: number | undefined;
     let authoredCaption: string | undefined;
     let submittedAt: string | undefined;
-    let consumed = false;
+    let writing = false;
+    let saved = false;
+    let answerCreatedAt: string | undefined;
     const ownsPending = () =>
       live
         .find(sessionId)
@@ -104,7 +106,8 @@ export function createConversationDirectPhotoRetention(
       },
       cancel() {
         const session = live.find(sessionId);
-        if (!session || !ownsPending()) return;
+        // A running write decides whether this row is answered or removed.
+        if (writing || !session || !ownsPending()) return;
         live.update(sessionId, {
           ...(session.directPhotoActivityId === pendingId
             ? { directPhotoActivityId: undefined }
@@ -114,6 +117,8 @@ export function createConversationDirectPhotoRetention(
           ),
         });
       },
+      /** Resolves to true once the answer is stored, whatever happened since. A
+       * refused attempt stored nothing, and may be repeated with the same id. */
       async commit(
         /** The reply, with the sources of facts a tool returned in this turn. */
         reply: {
@@ -132,27 +137,33 @@ export function createConversationDirectPhotoRetention(
           ownsPending() &&
           admitted() &&
           reply.mediaConsentCurrent?.() !== false;
-        if (consumed || !ownsReply()) return false;
-        consumed = true;
-        const answerCreatedAt = new Date().toISOString();
-        await write(
-          lease.id,
-          lease.version,
-          {
-            id,
-            createdAt: answerCreatedAt,
-            submittedAt,
-            photoCount,
-            sources: reply.mediaSources,
-            text,
-            ...(keepCaption && authoredCaption !== undefined
-              ? { authoredCaption }
-              : {}),
-          },
-          ownsReply,
-        );
-        if (!ownsReply()) return false;
-        const session = live.find(sessionId)!;
+        if (writing || saved || !ownsReply()) return false;
+        writing = true;
+        answerCreatedAt ??= new Date().toISOString();
+        try {
+          await write(
+            lease.id,
+            lease.version,
+            {
+              id,
+              createdAt: answerCreatedAt,
+              submittedAt,
+              photoCount,
+              sources: reply.mediaSources,
+              text,
+              ...(keepCaption && authoredCaption !== undefined
+                ? { authoredCaption }
+                : {}),
+            },
+            ownsReply,
+          );
+          saved = true;
+        } finally {
+          writing = false;
+        }
+        const session = live.find(sessionId);
+        // Removed data stays removed; the row itself is already settled.
+        if (!session || session.quarantined || !ownsPending()) return true;
         // Complete the profile activity and publish the exact plain reply together.
         live.update(sessionId, {
           ...(session.directPhotoActivityId === pendingId

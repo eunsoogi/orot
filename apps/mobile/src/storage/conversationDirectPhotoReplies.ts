@@ -116,10 +116,13 @@ export function createDirectPhotoReplyWriter(
         assertCurrent();
         // Put the owner predicate in the INSERT itself so an intervening same-connection
         // Hide/Delete cannot leave a newly inserted orphan after the purge trigger ran.
+        // The same reply again is a retry after an unclear commit, not a second reply.
         const inserted = await tx.execute(
           `INSERT INTO conversation_direct_photo_replies (id, session_id, created_at, reply_text, authored_caption, submitted_at, photo_count, tool_sources)
            SELECT ?, owner.id, ?, ?, ?, ?, ?, ? FROM (${ownedDirectPhotoSession}) owner
-           WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?)`,
+           WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?)
+           ON CONFLICT(id) DO UPDATE SET id = excluded.id WHERE session_id = excluded.session_id
+           AND created_at = excluded.created_at AND reply_text = excluded.reply_text`,
           [
             id,
             createdAt,
