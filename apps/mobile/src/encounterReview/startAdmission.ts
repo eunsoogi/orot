@@ -58,6 +58,7 @@ export function createEncounterStartAdmission(
   };
   let denied = false;
   let withdrawn = false;
+  const watches = new Set<() => void>();
   const consent: ExecutionConsentPort = {
     isAuthorizationCurrent(request) {
       if (!selectionCurrent()) return false;
@@ -66,18 +67,22 @@ export function createEncounterStartAdmission(
       return current;
     },
     subscribeAuthorizationInvalidation(request, listener) {
-      const stopConsent = original.subscribeAuthorizationInvalidation?.(
+      let notify: (() => void) | undefined = listener;
+      // The request releases its listener with its answer. The search still has to
+      // store and show that answer, so it watches the permission until it ends.
+      const stopWatch = original.subscribeAuthorizationInvalidation?.(
         request,
         () => {
           withdrawn = true;
-          listener();
+          notify?.();
         },
       );
+      if (stopWatch) watches.add(stopWatch);
       const stopSelection = witness?.subscribe(() => {
         if (!selectionCurrent()) listener();
       });
       return () => {
-        stopConsent?.();
+        notify = undefined;
         stopSelection?.();
       };
     },
@@ -90,9 +95,13 @@ export function createEncounterStartAdmission(
   return {
     selectionCurrent,
     denied: () => denied,
-    /** The permission or credential ended under a request of this selection. */
+    /** The permission or credential ended during the search of this selection. */
     withdrawn: () =>
       withdrawn && selectionCurrent() && startSelection?.() !== false,
+    release() {
+      watches.forEach(stop => stop());
+      watches.clear();
+    },
     consent,
   };
 }

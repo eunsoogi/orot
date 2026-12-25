@@ -17,7 +17,10 @@ import {
   unresolvedModelResult,
 } from './startAdmission';
 import { runEncounterOperation } from './encounterOperation';
-import { openEncounterReviewSessions } from './openSessions';
+import {
+  encounterGraphThreadId,
+  openEncounterReviewSessions,
+} from './openSessions';
 import { resumeEncounterReview as resume } from './resumeEncounterReview';
 import { createLongEncounterReview } from './longEncounterReview';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
@@ -94,8 +97,12 @@ export function createEncounterReviewService(
         signal,
         admission.selectionCurrent,
         async (executionSignal, confirm) => {
+          executionSignal.addEventListener('abort', admission.release, {
+            once: true,
+          });
           diagnostics?.stage('session_begin');
-          const { discovery } = await openEncounterReviewSessions(sourceId);
+          const { discovery, storage } =
+            await openEncounterReviewSessions(sourceId);
           if (signal.aborted) return { status: 'cancelled' };
           if (!(await confirm()) || !admission.selectionCurrent())
             return { status: 'unavailable' };
@@ -138,10 +145,13 @@ export function createEncounterReviewService(
           }
           if (!(await confirm()) || !admission.selectionCurrent())
             return { status: 'unavailable' };
-          return admission.denied() ||
-            (result.status !== 'pending' && admission.withdrawn())
-            ? { status: 'consent-denied' }
-            : result;
+          if (!admission.denied() && !admission.withdrawn()) return result;
+          // The stored answer of a withdrawn permission must not be restored.
+          if (result.status === 'pending')
+            await storage.deleteThread(
+              encounterGraphThreadId(session.threadId),
+            );
+          return { status: 'consent-denied' };
         },
       );
     },

@@ -15,6 +15,7 @@ import { openLocalStorage } from '../storage/secureDatabase';
 import type { ReviewResult } from './controller';
 import type { ReviewDiagnosticAttempt } from './diagnostics';
 import {
+  encounterGraphThreadId,
   openEncounterReviewSessions,
   requireCurrentEncounterRecording,
 } from './openSessions';
@@ -71,9 +72,7 @@ async function readSessionResult(
   }
   diagnostics?.stage('checkpoint_lookup');
   const checkpoint = await new SqliteCheckpointSaver(storage).getTuple({
-    configurable: {
-      thread_id: 'encounter:' + encodeURIComponent(session.threadId),
-    },
+    configurable: { thread_id: encounterGraphThreadId(session.threadId) },
   });
   if (signal.aborted) return { status: 'cancelled' };
   if (!checkpoint)

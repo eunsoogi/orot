@@ -171,7 +171,7 @@ export function createLongEncounterReview(
           current,
         });
         if (!pending || (revisionLease && !revisionLease.confirm()))
-          return { status: 'unavailable' };
+          return { status: stoppedLongReview(remote?.denied()) };
         const publishedResult = await prepareLongEncounterDisplay({
           database,
           lease,
@@ -182,10 +182,14 @@ export function createLongEncounterReview(
           revisionLease,
           pending,
         });
-        if (!publishedResult) return { status: 'unavailable' };
+        if (!publishedResult)
+          return { status: stoppedLongReview(remote?.denied()) };
         operation.pending = pending;
         published = true;
         return publishedResult;
+      } catch (error) {
+        if (!remote?.denied()) throw error;
+        return { status: 'consent-denied' };
       } finally {
         signal.removeEventListener('abort', cancel);
         if (!published) lease.dispose();
