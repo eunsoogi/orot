@@ -36,19 +36,26 @@ test('a deleted cited record withdraws its citation but keeps the saved answer',
         new AbortController().signal,
       );
     expect((await dialogue())?.map(turn => turn.id)).toEqual(['cited']);
-    // A memory-cleanup marker is staged before the deletion commits and a
-    // later stage can still fail: it records no withdrawal on its own.
+    // The first step of a deletion sets this mark, and the second one can still
+    // fail. It records no withdrawal on its own, but the answer already shows
+    // what it shows after the deletion.
     await f.db.execute(
       'INSERT INTO agent_memory_removed_sources (source_id) VALUES (?)',
       [f.inside.id],
     );
-    expect((await f.display(['cited']))[0]).toEqual(before);
+    const stopped = (await f.display(['cited']))[0];
+    const recorded = await f.db.execute(
+      'SELECT 1 FROM conversation_artifact_withdrawn_sources',
+    );
+    expect(recorded.rows).toEqual([]);
+    expect(await dialogue()).toEqual([]);
 
     await f.repository.delete('health_observation', f.inside.id);
     // The kept answer may repeat the deleted record: it is never sent back
     // to a model as prior dialogue.
     expect(await dialogue()).toEqual([]);
     const after = (await f.display(['cited']))[0] as typeof before;
+    expect(stopped).toEqual(after);
     // The answer stays as saved; the deleted record's citation and the
     // evidence count are withdrawn, the other citation remains.
     expect(after).toMatchObject({
