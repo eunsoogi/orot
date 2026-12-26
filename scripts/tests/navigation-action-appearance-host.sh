@@ -56,6 +56,7 @@ compile_catalyst \
   "$repository_root/apps/mobile/ios/Navigation/NavigationTextMetrics.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationContextualActionContent.swift" \
   "$repository_root/apps/mobile/ios/Navigation/NavigationSelectionGlass.swift" \
+  "$repository_root/apps/mobile/ios/Navigation/FloatingTopActionGeometry.swift" \
   "$orot_test_root/chrome/NavigationGlassButton.swift" \
   "$orot_test_root/chrome/NavigationRootGlassBar.swift" \
   "$orot_test_root/chrome/NavigationRootTabContent.swift" \
