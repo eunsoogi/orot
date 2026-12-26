@@ -183,3 +183,12 @@ A skipped security case is not a security pass. Hosted Full completeness attests
 only its maintained E2E scope, not these separately recorded security results.
 Required PR checks and branch protection are unchanged. Security acceptance and
 physical-device locked-state evidence must be reported separately.
+
+The encrypted database applies the same boundary when it opens. A Simulator
+product compiled with `OROT_TESTS` may open it only when the volume of that
+exact file explicitly reports no file protection and the file still has the
+volume's default grade. An unknown capability, a failed query or any other grade
+refuses to open. Device builds and ordinary Simulator builds do not contain this
+exception and always require complete protection. `canonical-protection-host.sh`
+checks these products on the Mac host. A hosted database test that passes this
+way is not evidence of file protection.
