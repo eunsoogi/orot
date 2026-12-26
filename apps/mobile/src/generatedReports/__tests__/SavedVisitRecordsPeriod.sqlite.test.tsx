@@ -49,9 +49,7 @@ test.each([
       .mocked(isCurrentLocalRecordRepository)
       .mockImplementation(candidate => candidate === records && owned);
     const openData = jest.fn(async () => {
-      throw new Error(
-        'A saved period needs no provider or new feature session',
-      );
+      throw new Error('A saved period needs no provider or new session');
     });
     const reader = createGeneratedReportReader(
       database,
