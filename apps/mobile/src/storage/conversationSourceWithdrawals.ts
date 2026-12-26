@@ -85,7 +85,19 @@ export const removeUncommittedAnswers = (select: string) =>
  * them, keep their text and links and are closed to new use. An ordinary chat
  * answer still withdraws the citation, and uncommitted rows are still
  * removed. What a voice call was given from the source closes with it. */
-export function retainCitingReports(where: string, alias = 's') {
+export const retainCitingReports = (where: string, alias = 's') =>
+  [
+    ...citingReportStatements(where, alias),
+    alias === edges
+      ? closeCitingVoiceDeliveries(
+          where.replaceAll(edges, 'conversation_voice_delivery_sources'),
+          '',
+        )
+      : closeCitingVoiceDeliveries(where, 's'),
+  ].join('\n      ');
+
+/** The same as single statements, without the voice calls. */
+export function citingReportStatements(where: string, alias = 's') {
   const from = `${edges}${alias === edges ? '' : ` ${alias}`}`;
   const lineage = `WITH RECURSIVE wd(kind, id, chat) AS (
       SELECT 'generated_conversation', ${alias}.artifact_id, ${chatAnswer(`${alias}.artifact_id`)} FROM ${from} WHERE (${where})
@@ -94,19 +106,22 @@ export function retainCitingReports(where: string, alias = 's') {
   // Follow-up answers built only on chat answers stay usable, as on deletion.
   const conversations = `${lineage} SELECT id FROM wd WHERE kind = 'generated_conversation' AND chat = 0`;
   const summaries = `${lineage} SELECT id FROM wd WHERE kind = 'generated_summary'`;
-  return `${removeUncommittedAnswers(conversations)}
-      ${withdrawEdges(from, where, alias, ` AND NOT ${reportAnswer(`${alias}.artifact_id`)}`)}
-      ${recordReportSourceEdits('generated_conversation', `SELECT ${alias}.artifact_id AS id FROM ${from} WHERE (${where}) AND ${reportAnswer(`${alias}.artifact_id`)} AND ${chatAnswer(`${alias}.artifact_id`)}`, false)}
-      ${recordReportSourceEdits('generated_conversation', conversations)}
-      ${markEditedSummaries(summaries)}
-      ${
-        alias === edges
-          ? closeCitingVoiceDeliveries(
-              where.replaceAll(edges, 'conversation_voice_delivery_sources'),
-              '',
-            )
-          : closeCitingVoiceDeliveries(where, 's')
-      }`;
+  return [
+    removeUncommittedAnswers(conversations),
+    withdrawEdges(
+      from,
+      where,
+      alias,
+      ` AND NOT ${reportAnswer(`${alias}.artifact_id`)}`,
+    ),
+    recordReportSourceEdits(
+      'generated_conversation',
+      `SELECT ${alias}.artifact_id AS id FROM ${from} WHERE (${where}) AND ${reportAnswer(`${alias}.artifact_id`)} AND ${chatAnswer(`${alias}.artifact_id`)}`,
+      false,
+    ),
+    recordReportSourceEdits('generated_conversation', conversations),
+    ...closeSummaryStatements(summaries),
+  ];
 }
 
 /** Trigger statements for a saved result that is deleted. Everything committed

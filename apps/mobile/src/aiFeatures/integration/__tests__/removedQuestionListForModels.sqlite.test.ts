@@ -51,7 +51,7 @@ const nothing = {
 
 describe.each(selectableModels)('%s', model => {
   test('the next message, the one after it and a lookup from another conversation send nothing of it', async () => {
-    const before = await sentAfter(model, async () => {}, question);
+    const before = await sentAfter(model, async () => {}, { question });
     expect(before).toHaveLength(3);
     for (const text of before)
       expect(heldIn(text)).toMatchObject({ question: true, answer: true });
@@ -61,7 +61,7 @@ describe.each(selectableModels)('%s', model => {
         await removeQuestionList(f.db);
         expect(await isMarkedRewritten(f.db)).toBe(true);
       },
-      question,
+      { question },
     );
     expect(after.map(heldIn)).toEqual([nothing, nothing, nothing]);
   });
