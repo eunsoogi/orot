@@ -1,54 +1,21 @@
-import '../../../test-support/mocks/conversationExecution';
-import '../../../test-support/mocks/hiddenSymbols';
-import '../../../test-support/mocks/localE5Backend';
-import '../../../test-support/mocks/ownedRepositories';
-import '../../../test-support/mocks/typedDeviceKeychain';
-import '../testSupport/mockLookupStorage';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import '../testSupport/mockSavedMemoryEntries';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../../i18n';
-import { saveMemoriesOfEveryKind } from '../testSupport/lockedSavedMemories';
 import {
   all,
   denied,
   failed,
   recent,
   reports,
+  settle,
   text,
   withDetail,
 } from '../testSupport/openedMemoryDetails';
 
-function mockEntry(path: string) {
-  return require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
-    path,
-    { timers: true },
-  );
-}
-jest.mock('../unifiedSavedMemories', () =>
-  mockEntry('src/memory/unifiedSavedMemories'),
-);
-jest.mock('../openSavedGeneratedReportReferences', () =>
-  mockEntry('src/memory/openSavedGeneratedReportReferences'),
-);
-jest.mock('../../generatedReports/readers', () =>
-  mockEntry('src/generatedReports/readers'),
-);
-
-// Each case opens the app over a real database.
-jest.setTimeout(60_000);
-
-let file: Awaited<ReturnType<typeof saveMemoriesOfEveryKind>>;
-beforeAll(async () => {
-  file = await saveMemoriesOfEveryKind();
-}, 120_000);
-afterAll(() => file.remove());
-
 const tree = () => JSON.stringify(screen.toJSON());
-const settle = () =>
-  act(async () => {
-    await new Promise(resolve => setTimeout(resolve, 200));
-  });
+
 test.each(all)('the %s waits for the unlock and then opens', name =>
-  withDetail(file, name, async ({ phone, show, body, shown }) => {
+  withDetail(name, async ({ phone, show, body, shown }) => {
     for (const refusing of [false, true]) {
       phone.refusing = refusing;
       await phone.lock();
@@ -80,7 +47,7 @@ test.each(all)('the %s waits for the unlock and then opens', name =>
 );
 
 test.each(all)('a lock during a read of the %s is no answer about it', name =>
-  withDetail(file, name, async ({ phone, show, body, shown }) => {
+  withDetail(name, async ({ phone, show, body, shown }) => {
     // The first opening also prepares the store, so the second one counts.
     let reads = 0;
     for (let open = 0; open < 2; open++) {
@@ -110,7 +77,7 @@ test.each(all)('a lock during a read of the %s is no answer about it', name =>
 );
 
 test.each(all)('the %s says that a read failed and opens later', name =>
-  withDetail(file, name, async ({ phone, show, body, shown }) => {
+  withDetail(name, async ({ phone, show, body, shown }) => {
     phone.failing = true;
     const first = await show();
     await waitFor(() => expect(failed()).toBeTruthy());
@@ -140,7 +107,7 @@ test.each(all)('the %s says that a read failed and opens later', name =>
 );
 
 test.each(all)('the deleted %s is still not found after an unlock', name =>
-  withDetail(file, name, async ({ phone, show, memory, body, remove }) => {
+  withDetail(name, async ({ phone, show, memory, body, remove }) => {
     await phone.lock();
     await show();
     await settle();
@@ -154,7 +121,7 @@ test.each(all)('the deleted %s is still not found after an unlock', name =>
 );
 
 test.each(recent)('the changed %s never opens after an unlock', name =>
-  withDetail(file, name, async ({ phone, show, memory, body, replace }) => {
+  withDetail(name, async ({ phone, show, memory, body, replace }) => {
     await phone.lock();
     await show();
     await settle();

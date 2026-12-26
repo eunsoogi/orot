@@ -1,52 +1,17 @@
-import '../../../test-support/mocks/conversationExecution';
-import '../../../test-support/mocks/hiddenSymbols';
-import '../../../test-support/mocks/localE5Backend';
-import '../../../test-support/mocks/ownedRepositories';
-import '../../../test-support/mocks/typedDeviceKeychain';
-import '../testSupport/mockLookupStorage';
+import '../testSupport/mockSavedMemoryEntries';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import {
   lockedPhone,
   type LockedPhone,
 } from '../../aiFeatures/integration/testSupport/lockedPhone';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
-import { saveMemoriesOfEveryKind } from '../testSupport/lockedSavedMemories';
 import {
   all,
   denied,
   failed,
+  settle,
   withDetail,
 } from '../testSupport/openedMemoryDetails';
-
-function mockEntry(path: string) {
-  return require('../../../test-support/loadLocalEntryPoint').loadLocalEntryPoint(
-    path,
-    { timers: true },
-  );
-}
-jest.mock('../unifiedSavedMemories', () =>
-  mockEntry('src/memory/unifiedSavedMemories'),
-);
-jest.mock('../openSavedGeneratedReportReferences', () =>
-  mockEntry('src/memory/openSavedGeneratedReportReferences'),
-);
-jest.mock('../../generatedReports/readers', () =>
-  mockEntry('src/generatedReports/readers'),
-);
-
-// Each case opens the app over a real database.
-jest.setTimeout(60_000);
-
-let file: Awaited<ReturnType<typeof saveMemoriesOfEveryKind>>;
-beforeAll(async () => {
-  file = await saveMemoriesOfEveryKind();
-}, 120_000);
-afterAll(() => file.remove());
-
-const settle = () =>
-  act(async () => {
-    await new Promise(resolve => setTimeout(resolve, 200));
-  });
 
 /** The statements of one opening. The first opening also prepares the store. */
 async function countReads(
@@ -76,7 +41,7 @@ const places = all.flatMap(name =>
 test.each(places)(
   'the %s opens when its %s read fails only after the unlock or the return',
   (name, place) =>
-    withDetail(file, name, async ({ phone, show, shown }) => {
+    withDetail(name, async ({ phone, show, shown }) => {
       const reads = await countReads(phone, show, shown);
       for (const over of [[lock], [lock, lock], [departure]] as const) {
         phone.reads = 0;
@@ -97,7 +62,7 @@ test.each(places)(
 test.each(all)(
   'the %s says that its read failed when it fails again without a lock',
   name =>
-    withDetail(file, name, async ({ phone, show, shown }) => {
+    withDetail(name, async ({ phone, show, shown }) => {
       const reads = await countReads(phone, show, shown);
       for (const at of [1, reads]) {
         phone.reads = 0;
@@ -120,7 +85,7 @@ test.each(all)(
 );
 
 test.each(all)('the closed %s reads nothing after the unlock', name =>
-  withDetail(file, name, async ({ phone, show, shown }) => {
+  withDetail(name, async ({ phone, show, shown }) => {
     const reads = await countReads(phone, show, shown);
     const listeners = phone.listeners();
     for (const at of [1, reads]) {

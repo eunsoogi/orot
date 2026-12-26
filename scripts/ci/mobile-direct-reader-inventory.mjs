@@ -98,10 +98,6 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'helper',
   },
   {
-    path: 'apps/mobile/src/memory/__tests__/lockedSavedMemoryDetails.sqlite.test.tsx',
-    kind: 'helper',
-  },
-  {
     path: 'apps/mobile/src/memory/__tests__/savedMemoryPrivacyText.sqlite.test.ts',
     kind: 'helper',
   },
@@ -111,10 +107,6 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   },
   {
     path: 'apps/mobile/src/memory/__tests__/savedMemoryReuseMarks.sqlite.test.tsx',
-    kind: 'helper',
-  },
-  {
-    path: 'apps/mobile/src/memory/__tests__/unlockedMemoryDetailReads.sqlite.test.tsx',
     kind: 'helper',
   },
   {

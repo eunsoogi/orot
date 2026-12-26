@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import {
   openLockedMemories,
   recentMemoryText,
   type OpenedMemory,
-  type saveMemoriesOfEveryKind,
+  saveMemoriesOfEveryKind,
 } from './lockedSavedMemories';
 import { savedMemoryWords as words } from './savedMemoryWords';
 
@@ -41,6 +41,18 @@ export const reports = all.filter(name =>
   /report|summary|questions/u.test(name),
 );
 
+// Each case opens the app over a real database.
+jest.setTimeout(60_000);
+let file: Awaited<ReturnType<typeof saveMemoriesOfEveryKind>>;
+beforeAll(async () => {
+  file = await saveMemoriesOfEveryKind();
+}, 120_000);
+afterAll(() => file.remove());
+
+export const settle = () =>
+  act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 200));
+  });
 export const text = (key: Parameters<typeof t>[0]) =>
   screen.queryByText(t(key));
 export const denied = () =>
@@ -52,7 +64,6 @@ export const failed = () =>
 
 /** One opened detail over its own copy of the file. */
 export const withDetail = (
-  file: Awaited<ReturnType<typeof saveMemoriesOfEveryKind>>,
   name: Opened,
   run: (
     f: Omit<Awaited<ReturnType<typeof openLockedMemories>>, 'choose'> & {
