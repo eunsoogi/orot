@@ -149,9 +149,8 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
     when: fieldsChanged('result_json', 'question', 'createdAt', 'status'),
     cited: cites(statement),
   },
-  // Also when only some of its questions were deleted and it stays in use.
   {
-    name: 'edited_answer',
+    name: 'edited_answer', // Also when it stays without its deleted questions.
     ...savedTurn,
     when: 'OLD.result_json IS NOT NEW.result_json',
     cited: "s.record_kind = 'generated_conversation' AND s.record_id = OLD.id",
