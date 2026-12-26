@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
@@ -23,6 +24,23 @@ jest.mock('../automaticRecordingVisit', () => ({
 jest.mock('../../storage/secureDatabase', () => ({
   openLocalAgentMemoryDatabase: jest.fn(),
 }));
+// Jest's lightweight transformer leaves dynamic import to the VM, which is
+// unavailable here. Keep the real binder and inject only its storage port.
+jest.mock('../bindAutomaticRecordingVisit', () => {
+  const actual = jest.requireActual<
+    typeof import('../bindAutomaticRecordingVisit')
+  >('../bindAutomaticRecordingVisit');
+  const { openLocalAgentMemoryDatabase: open } = jest.requireMock<
+    typeof import('../../storage/secureDatabase')
+  >('../../storage/secureDatabase');
+  return {
+    ...actual,
+    bindAutomaticRecordingVisit: (
+      recordingId: string,
+      visit: Parameters<typeof actual.bindAutomaticRecordingVisit>[1],
+    ) => actual.bindAutomaticRecordingVisit(recordingId, visit, open),
+  };
+});
 
 test('a failed optional visit link leaves saved audio successful and needs no recording retry', async () => {
   await withMigratedDatabase(async ({ database }) => {
@@ -64,14 +82,21 @@ test('a failed optional visit link leaves saved audio successful and needs no re
       await expect(
         repository.get('source_record', completed.id),
       ).resolves.toEqual(savedSource);
-      expect(openLocalAgentMemoryDatabase).toHaveBeenCalledTimes(1);
+      await waitFor(() =>
+        expect(openLocalAgentMemoryDatabase).toHaveBeenCalledTimes(1),
+      );
       expect(
         jest.mocked(service.saveSource).mock.invocationCallOrder[0],
       ).toBeLessThan(
         jest.mocked(openLocalAgentMemoryDatabase).mock.invocationCallOrder[0]!,
       );
-      const result = await screen.findByTestId('recording-result');
-      expect(within(result).getByText(t('recording.saved'))).toBeVisible();
+      await waitFor(() =>
+        expect(
+          within(screen.getByTestId('recording-result')).getByText(
+            t('recording.saved'),
+          ),
+        ).toBeVisible(),
+      );
       expect(screen.queryByText(t('recording.sourcePending'))).toBeNull();
       expect(screen.queryByText(t('recording.errors.sourceSave'))).toBeNull();
       expect(screen.queryByTestId('recording-retry-save')).toBeNull();
