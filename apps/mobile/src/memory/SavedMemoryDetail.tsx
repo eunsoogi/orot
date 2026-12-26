@@ -157,6 +157,7 @@ export function SavedMemoryDetail({
         <HistoryMemoryDetail
           key={presentationKey}
           record={row.record}
+          notReused={row.notReused}
           blocked={blocked}
           readOwnership={ownership}
           isReadCurrent={readyRead.isCurrent}
