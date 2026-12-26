@@ -47,7 +47,7 @@ export async function closeResultsOverCorrectedTranscripts(tx: SqlExecutor) {
     `SELECT 1 WHERE EXISTS (SELECT 1 FROM transcript_artifact_staleness)
       OR EXISTS (SELECT 1 FROM transcript_segments newer WHERE ${supersedes('newer')} IS NOT NULL)`,
   );
-  if (!rows.length) return;
+  if (!rows.length) return closeEarlierResults(tx, []);
   const summaries = `SELECT s.summary_id AS id FROM symptom_summary_sources s
     WHERE ${outdated('symptom_summary_sources', 'summary_id')}`;
   // A replaced Daily Summary is closed already, so its receipt is not new and
