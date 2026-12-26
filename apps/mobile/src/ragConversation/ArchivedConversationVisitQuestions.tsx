@@ -1,13 +1,15 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
+import { SavedVisitQuestionNotes } from '../generatedReports/SavedVisitQuestionNotes';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { QuestionCard } from '../nextVisitQuestions/QuestionCard';
+import { storedQuestionNotes } from '../nextVisitQuestions/storedQuestionNotes';
 import { VisitQuestionTemplate } from '../nextVisitQuestions/VisitQuestionTemplate';
 import type { NextVisitQuestionsTheme } from '../nextVisitQuestions/types';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
-import type { ArchivedVisitInlineQuestion } from '../storage/archivedVisitBookmarkAccess';
+import type { ArchivedVisitPreview } from '../storage/archivedVisitBookmarkAccess';
 import { archivedVisitBookmarkOriginal } from '../storage/archivedVisitBookmarkIdentity';
 import {
   subscribeLocalDataClear,
@@ -40,9 +42,7 @@ export function ArchivedConversationVisitQuestions({
   const turnId = message.voiceTimelineOrder?.id;
   const createdAt = message.voiceTimelineOrder?.createdAt;
   const [generation, setGeneration] = useState(0);
-  const [questions, setQuestions] = useState<
-    readonly ArchivedVisitInlineQuestion[] | null
-  >();
+  const [content, setContent] = useState<ArchivedVisitPreview | null>();
   const settled = useRef<(() => boolean) | undefined>(undefined);
   const retirePresentation = useRef<() => void>(() => {});
   const visibleNow = visible?.() ?? true;
@@ -71,7 +71,7 @@ export function ArchivedConversationVisitQuestions({
   }, [visible]);
   useLayoutEffect(() => {
     settled.current = undefined;
-    setQuestions(undefined);
+    setContent(undefined);
     const lease = earlier ?? store.savedReportLease(sessionId);
     const original =
       marker && lease && archivedVisitBookmarkOriginal(marker, lease);
@@ -89,7 +89,7 @@ export function ArchivedConversationVisitQuestions({
       if (controller.signal.aborted) return;
       controller.abort();
       settled.current = undefined;
-      setQuestions(undefined);
+      setContent(undefined);
     };
     retirePresentation.current = lost;
     // A settled display parks through lock and app phase on its own owner.
@@ -126,11 +126,11 @@ export function ArchivedConversationVisitQuestions({
           // Thrown reads and interrupted authority never reach this receipt.
           if (storage.isCurrentDatabase?.())
             settled.current = storage.isCurrentDatabase;
-          setQuestions(preview?.questions ?? null);
+          setContent(preview);
         }
       };
       read().catch(() => {
-        if (current()) setQuestions(null);
+        if (current()) setContent(null);
       });
     }
     return () => {
@@ -151,7 +151,7 @@ export function ArchivedConversationVisitQuestions({
     visible,
   ]);
   if (!routeVisible) return null;
-  const display = settled.current && !settled.current() ? undefined : questions;
+  const display = settled.current && !settled.current() ? undefined : content;
   return (
     <View>
       {display === null ? (
@@ -160,23 +160,35 @@ export function ArchivedConversationVisitQuestions({
         </AppText>
       ) : display ? (
         <VisitQuestionTemplate theme={theme}>
-          {display.map(({ id, questionText, rationale, priority }, index) => (
-            <QuestionCard
-              key={id}
-              compact
-              readOnlyArchive
-              index={index}
-              count={display.length}
-              question={{ questionText, rationale, priority, citations: [] }}
-              editable={false}
-              disabled
-              theme={theme}
-              onUpdate={() => {}}
-              onMove={() => {}}
-              onRemove={() => {}}
-              onOpenSource={() => {}}
-            />
-          ))}
+          {display.questions.map(
+            ({ id, questionText, rationale, priority }, index) => (
+              <QuestionCard
+                key={id}
+                compact
+                readOnlyArchive
+                index={index}
+                count={display.questions.length}
+                question={{ questionText, rationale, priority, citations: [] }}
+                editable={false}
+                disabled
+                theme={theme}
+                onUpdate={() => {}}
+                onMove={() => {}}
+                onRemove={() => {}}
+                onOpenSource={() => {}}
+              />
+            ),
+          )}
+          <SavedVisitQuestionNotes
+            notes={storedQuestionNotes({
+              ...display.notes,
+              questions: display.questions.map(({ undatedDocumentIds }) => ({
+                citations: [],
+                undatedDocumentIds,
+              })),
+            })}
+            testIDPrefix="archived-visit"
+          />
         </VisitQuestionTemplate>
       ) : null}
     </View>

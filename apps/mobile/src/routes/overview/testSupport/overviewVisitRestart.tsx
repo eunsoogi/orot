@@ -27,14 +27,17 @@ export async function expectVisitAfterRestart(
   expected: {
     readonly home: readonly string[];
     readonly conversation: readonly string[];
+    /** While the read-only card of the reopened conversation is mounted. */
+    readonly whileShown?: () => Promise<unknown>;
   },
 ) {
   await leave();
   for (const text of [...expected.home, ...expected.conversation])
     expect(screen.queryByText(text)).toBeNull();
-  jest
-    .mocked(openSavedGeneratedReportReferences)
-    .mockResolvedValue(withUnownedBookmarkCatalogFixture(storage));
+  jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
+    ...withUnownedBookmarkCatalogFixture(storage),
+    isCurrentDatabase: () => true,
+  });
   jest.mocked(openLocalStorage).mockResolvedValue(f.records as never);
   const registry = new LocalEvidenceReferenceRegistry();
   const data = {
@@ -88,6 +91,7 @@ export async function expectVisitAfterRestart(
   );
   for (const text of expected.conversation)
     expect(await screen.findByText(text)).toBeVisible();
+  await expected.whileShown?.();
   await history.unmount();
   store.dispose();
 }

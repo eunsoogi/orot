@@ -55,6 +55,8 @@ export interface ConversationRetentionCandidate {
   readonly healthSummary?: HealthSummaryReference;
   readonly treatmentContext?: import('../treatmentContext/types').TreatmentContext;
   readonly visitQuestions?: import('./conversationVisitQuestionReference').ConversationVisitQuestionReference;
+  /** Caveats and notices of the new questions; display and save only, never a model message. */
+  readonly visitQuestionGeneration?: unknown;
 }
 
 /** Retrying source capture revalidates the original answer without rerunning the model. */

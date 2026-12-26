@@ -14,6 +14,13 @@ export const photoNotice =
 export const mealNotice = '식단 기록 1건은 전송 동의가 없어 반영하지 않았어요.';
 export const documentNotice =
   '검사일이 확인되지 않은 문서 1건도 근거로 썼어요. 최근 검사가 아닐 수 있으니 근거에서 문서를 확인해 주세요.';
+/** The cited text of an imported document whose exam date is not confirmed. */
+export const undatedDocumentText = `medical_document: ${JSON.stringify({
+  title: 'synthetic-checkup.pdf',
+  examDate: null,
+  examDateStatus: 'unknown',
+  lines: ['합성 검사 문장'],
+})}`;
 export const notedQuestionText = '합성 기록의 변화를 어떻게 확인할까요?';
 
 const caveats = VisitQuestionGenerationSchema.shape.caveats.element.options;
