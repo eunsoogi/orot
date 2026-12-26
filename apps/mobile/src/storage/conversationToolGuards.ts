@@ -162,6 +162,20 @@ export async function setupConversationToolGuards(tx: SqlExecutor) {
         WHERE record_kind = '${kind}' AND record_id = NEW.id
       ); END`,
     );
+  // The deletion of some questions leaves no mark on the answer. The app makes
+  // the table of the answers before these guards.
+  const answers = await tx.execute(
+    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_artifacts'",
+  );
+  if (answers.rows.length)
+    await replaceHealthPeriodTrigger(
+      tx,
+      `CREATE TRIGGER tool_answer_changed AFTER UPDATE ON conversation_artifacts WHEN OLD.result_json IS NOT NEW.result_json BEGIN
+      DELETE FROM conversation_tool_events WHERE (session_id, run_id, call_id) IN (
+        SELECT session_id, run_id, call_id FROM conversation_tool_dependencies
+        WHERE record_kind = 'generated_conversation' AND record_id = OLD.id
+      ); END`,
+    );
   await tx.execute(
     `CREATE TRIGGER IF NOT EXISTS tool_summary_changed AFTER UPDATE ON symptom_summary_runs WHEN OLD.result_json IS NOT NEW.result_json OR OLD.id IS NOT NEW.id BEGIN ${erase('conversation_tool_dependencies', "p.record_kind = 'generated_summary' AND p.record_id = OLD.id")} END`,
   );

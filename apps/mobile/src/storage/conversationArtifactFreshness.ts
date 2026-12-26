@@ -77,8 +77,7 @@ export async function assertConversationArtifactCurrent(
   )
     throw new RetainedSourceInvalidError('The saved report is out of date.');
   // Records lists a marked comparison only so that the person can delete it.
-  // Other answers keep their own rules: deleting a prepared visit question, for
-  // example, marks an answer that stays readable.
+  // Other answers keep their own rules.
   if (
     artifact.healthPattern &&
     (

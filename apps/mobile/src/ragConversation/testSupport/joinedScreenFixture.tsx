@@ -41,6 +41,7 @@ export function joinedScreen(
   coldResume?: ConversationSessionOptions['coldResume'],
   /** Draws stored report cards as the app does. */
   reports?: AiFeatureServices,
+  renderVisitQuestions?: ConversationScreenProps['renderVisitQuestions'],
 ) {
   const storage = createConversationArtifactStorage(database);
   let option = first;
@@ -104,6 +105,7 @@ export function joinedScreen(
         onBack={jest.fn()}
         onOpenSource={jest.fn()}
         onSend={send}
+        renderVisitQuestions={renderVisitQuestions}
         renderStoredReportTask={
           reports &&
           ((card, onChat, onTaskIdentity, onTaskResult) => (

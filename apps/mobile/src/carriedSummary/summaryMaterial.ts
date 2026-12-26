@@ -1,6 +1,7 @@
 import { estimatedTextTokens } from '@orot/agent-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
+import { carriedRevision } from '../storage/carriedSummaryRevision';
 import type {
   CarriedSummary,
   CarriedSummarySource,
@@ -74,7 +75,7 @@ const turnItem = (database: SqlDatabase, turn: CarriedTurn): Item => ({
         {
           kind,
           id: turn.id,
-          revision: turn.call ?? '',
+          revision: turn.call ?? carriedRevision.turn(turn.visitQuestions),
           sessionId: turn.sessionId,
         },
       ],
