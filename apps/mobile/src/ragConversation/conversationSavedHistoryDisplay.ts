@@ -16,7 +16,7 @@ import type { ConversationRecoveryReason } from './conversationExecutionLease';
 import type { RetainedConversationTask } from './conversationTaskState';
 import type { SavedArchivedCitation } from './savedArchivedCitations';
 import { savedHistoryRowOrigin } from './savedHistoryRowOrigin';
-import { savedAnswerText } from '../routes/overview/healthPatternWeekpartRule';
+import { storedAnswerDisplayText } from './storedVisitCard';
 /** Persisted history is display-only, including explicitly incomplete state. */
 export type SavedHistoryDisplayRow = {
   readonly id: string;
@@ -153,7 +153,7 @@ export function savedHistoryTranscript(
         ...(row.kind === 'answer' && row.answerCreatedAt
           ? { answerCreatedAt: row.answerCreatedAt }
           : {}),
-        content: row.kind === 'answer' ? savedAnswerText(row) : '',
+        content: row.kind === 'answer' ? storedAnswerDisplayText(row) : '',
         ...(finished && row.archivedA2UIPresentation
           ? { archivedA2UIPresentation: row.archivedA2UIPresentation }
           : {}),

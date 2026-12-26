@@ -3,7 +3,6 @@ import {
   providerFailure,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
-import { optionalNativeModule } from '../../native/requireNativeModule';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import {
@@ -11,6 +10,7 @@ import {
   localMealMenuRecognitionConsent,
 } from '../../diet/mealMenuRecognitionConsent';
 import { nativeApiHttpStreamTransport } from '../apiKey/nativeApiHttpStream';
+import { hasNativeHttpEventStreamTransport as hasMenuResponsesTransport } from '../apiKey/nativeApiHttpStreamModule';
 import type { ModelCatalogPurpose } from '../modelCatalogLifecycle';
 import type { ProviderSelectionOption } from '../selection/types';
 import { hasMenuResponsesEvidence } from './openAiResponsesCatalogPolicy';
@@ -37,13 +37,7 @@ export function isMenuResponsesOption(option: ProviderSelectionOption) {
   return options.get(option)?.() === true;
 }
 
-type NativeStream = { start?: unknown; cancel?: unknown };
-export function hasMenuResponsesTransport() {
-  const bridge = optionalNativeModule<NativeStream>('HttpEventStreamModule');
-  return (
-    typeof bridge?.start === 'function' && typeof bridge.cancel === 'function'
-  );
-}
+export { hasMenuResponsesTransport };
 
 /** Narrow current account discovery to the exact transport used by Menu.
  * Catalog evidence cannot authorize sending a meal photo. */

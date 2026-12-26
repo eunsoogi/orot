@@ -2,7 +2,9 @@ import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { researchInvalid } from './savedReportDisplayAccess';
 import { usedPeriodRecordChanged } from './periodRecordMarks';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
+import { answerRewritten } from './rewrittenAnswer';
 import {
+  overEarlierQuestions,
   reportSourceEdited,
   SAVED_REPORT_SOURCE_EDITS,
 } from './savedReportSourceEdits';
@@ -28,7 +30,7 @@ type SavedResultKind =
 const answerWithdrawn = (id: string) =>
   `(${[
     `EXISTS (SELECT 1 FROM conversation_deleted_artifacts m WHERE m.id = ${id})`,
-    `EXISTS (SELECT 1 FROM conversation_invalid_parents m WHERE m.id = ${id})`,
+    answerRewritten(id),
     `EXISTS (SELECT 1 FROM conversation_artifact_withdrawn_sources m WHERE m.artifact_id = ${id})`,
   ].join(' OR ')})`;
 
@@ -97,6 +99,7 @@ const markedClosed = (
       WHEN l.id GLOB '${summaryNode}*' THEN r.id IS NULL
         OR ${removedResult('generated_summary', 'r.id')}
         OR ${usedPeriodRecordChanged('generated_summary', 'r.id')}
+        OR ${overEarlierQuestions('generated_summary', 'r.id')}
         OR (NOT ${reportSourceEdited('generated_summary', 'r.id')} AND EXISTS (
           SELECT 1 FROM conversation_invalid_summaries m WHERE m.id = r.id))
       WHEN l.id GLOB '${researchNode}*' THEN ${
@@ -104,6 +107,7 @@ const markedClosed = (
           ? `(SELECT ${researchInvalid}
             OR ${removedResult('generated_research', "'research-' || r.id")}
             OR ${usedPeriodRecordChanged('generated_research', "'research-' || r.id")}
+            OR ${overEarlierQuestions('generated_research', "'research-' || r.id")}
           FROM (SELECT 1) LEFT JOIN research_artifacts r ON r.id = ${researchKey})`
           : '1'
       }

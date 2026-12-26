@@ -32,11 +32,11 @@ import {
 } from './testSupport/overviewWidgetLiftAssertions';
 
 let mockRecords: RecordRepository;
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => mockRecords,
-  isCurrentLocalRecordRepository: (candidate: RecordRepository) =>
-    candidate === mockRecords,
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').ownedLocalRecordRepositoryMock(
+    () => mockRecords,
+  ),
+);
 test.each([320, 654])(
   'rendered drag, chart tap, interruption and durable order at width %s',
   width =>

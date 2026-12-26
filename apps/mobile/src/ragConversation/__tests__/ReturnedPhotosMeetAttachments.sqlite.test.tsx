@@ -58,7 +58,7 @@ const next = {
 };
 const models = ['external', 'on-device'] as const;
 const removePhotos = () =>
-  screen.getAllByRole('button', { name: t('ragConversation.photo.remove') });
+  screen.getAllByRole('button', { name: /첨부 사진 제거$/u });
 const alert = () => screen.getByRole('alert');
 
 let phone: ReturnType<typeof mockDirectPhotoAppState>;
@@ -143,10 +143,14 @@ describe.each(models)('after a change to an %s model', model => {
       expect(drafts()).toEqual(returned);
 
       // One photo less is still a photo and a document.
-      await fireEvent.press(removePhotos()[0]!);
+      await fireEvent.press(
+        screen.getByRole('button', { name: '2장 중 1번째 첨부 사진 제거' }),
+      );
       expect(drafts()).toEqual([returned[1]]);
       await expectRefused(start);
-      await fireEvent.press(removePhotos()[0]!);
+      await fireEvent.press(
+        screen.getByRole('button', { name: '첨부 사진 제거' }),
+      );
       expect(screen.queryByRole('alert')).toBeNull();
       await pressSend();
       await waitFor(() => expect(f.send).toHaveBeenCalledTimes(1));
@@ -177,10 +181,19 @@ describe.each(models)('after a change to an %s model', model => {
       }),
     );
     expect(drafts()).toEqual([...picked, ...returned]);
-    expect(removePhotos()).toHaveLength(4);
+    expect(
+      removePhotos().map(button => button.props.accessibilityLabel),
+    ).toEqual([
+      '4장 중 1번째 첨부 사진 제거',
+      '4장 중 2번째 첨부 사진 제거',
+      '4장 중 3번째 첨부 사진 제거',
+      '4장 중 4번째 첨부 사진 제거',
+    ]);
     await expectRefused(start);
     expect(drafts()).toEqual([...picked, ...returned]);
-    await fireEvent.press(removePhotos()[2]!);
+    await fireEvent.press(
+      screen.getByRole('button', { name: '4장 중 3번째 첨부 사진 제거' }),
+    );
     expect(screen.queryByRole('alert')).toBeNull();
     await pressSend();
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
@@ -209,11 +222,13 @@ test.each([
     const names = tray
       .getAllByRole('button')
       .map(button => button.props.accessibilityLabel)
-      .filter(name => name !== t('ragConversation.photo.openFullScreen'));
+      .filter(
+        name => !name?.endsWith(t('ragConversation.photo.openFullScreen')),
+      );
     expect(names).toEqual([
       expect.stringMatching(/건강 기록 1개/),
-      t('ragConversation.photo.remove'),
-      t('ragConversation.photo.remove'),
+      '2장 중 1번째 첨부 사진 제거',
+      '2장 중 2번째 첨부 사진 제거',
     ]);
     // The row scrolls sideways, so nothing in it is cut off for good.
     expect(screen.getByTestId('conversation-photo-tray')).toHaveProp(

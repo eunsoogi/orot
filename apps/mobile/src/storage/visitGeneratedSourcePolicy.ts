@@ -3,6 +3,9 @@ import {
   reportSourceEdited,
 } from './savedReportSourceEdits';
 import { savedResultInUse } from './savedResultInUse';
+import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
+import { decodeConversationArtifact } from './conversationArtifactCodec';
+import { answerReduced } from './visitQuestionsTakenOut';
 import type { SqlExecutor } from '@orot/storage';
 import type { VisitQuestion } from '@orot/domain';
 import {
@@ -64,7 +67,11 @@ export async function restsOnEditedSource(
  * deleted, hidden or changed itself. */
 async function outOfUse(
   tx: SqlExecutor,
-  { kind, id }: NonNullable<VisitQuestion['generatedArtifactSources']>[number],
+  {
+    kind,
+    id,
+    revision,
+  }: NonNullable<VisitQuestion['generatedArtifactSources']>[number],
 ) {
   await ensureSavedReportSourceEdits(tx);
   const inUse = await savedResultInUse(tx);
@@ -72,13 +79,29 @@ async function outOfUse(
     `SELECT 1 WHERE ${reportSourceEdited(kind, '?1')} OR NOT ${inUse(kind, '?1')}`,
     [id],
   );
-  return rows.length > 0 || (await rewritten(tx, kind, id));
+  return (
+    rows.length > 0 ||
+    (kind === 'generated_conversation'
+      ? await reducedSince(tx, id, revision)
+      : await rewritten(tx, kind, id))
+  );
+}
+
+/** The person deleted some questions of this answer after the question here was
+ * built on it. One that was built on the remaining answer stays in use. */
+async function reducedSince(tx: SqlExecutor, id: string, revision: string) {
+  const { rows } = await tx.execute(
+    `SELECT a.result_json FROM conversation_artifacts a WHERE a.id = ?1 AND ${answerReduced('?1')}`,
+    [id],
+  );
+  if (!rows.length) return false;
+  const answer = decodeConversationArtifact(rows[0]!.result_json);
+  return !answer || fingerprint(answer) !== revision;
 }
 
 /** The earlier summary or research was written again under its ID. The question
  * stays as it was saved. (`savedResultInUse` knows this of an answer.) */
 async function rewritten(tx: SqlExecutor, kind: string, id: string) {
-  if (kind === 'generated_conversation') return false;
   const [table, key] =
     kind === 'generated_summary'
       ? ['conversation_invalid_summaries', 'id']

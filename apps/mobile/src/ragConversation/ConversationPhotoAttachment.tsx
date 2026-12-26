@@ -15,6 +15,7 @@ import { ComposerInlineAction } from './ComposerInlineAction';
 import { styles as composerStyles } from './ConversationScreen.styles';
 import {
   composerPhotoAccessory,
+  composerPhotoLabels,
   photoCleanupNotice,
   type ComposerPhotoAccessoryInput,
 } from './conversationPhotoAccessory';
@@ -86,6 +87,7 @@ export function ConversationPhotoAttachment({
       ? previewData
       : undefined;
   const previews = previewGroup ?? [previewData];
+  const photoLabel = composerPhotoLabels(previews.length);
   const previewSession = useMemo(
     () => previewWindow && { previewWindow, viewableURI, previewGroup },
     [previewWindow, viewableURI, previewGroup],
@@ -136,15 +138,19 @@ export function ConversationPhotoAttachment({
                 key={index}
                 compact={compact}
                 disabled={disabled}
-                removeLabel={t('ragConversation.photo.remove')}
+                removeLabel={photoLabel(
+                  t('ragConversation.photo.remove'),
+                  index,
+                )}
                 onRemove={onRemoveAt ? () => onRemoveAt(index) : onRemove}
               >
                 {uri ? (
                   <Pressable
                     accessible={Boolean(viewableURI)}
                     accessibilityRole="button"
-                    accessibilityLabel={t(
-                      'ragConversation.photo.openFullScreen',
+                    accessibilityLabel={photoLabel(
+                      t('ragConversation.photo.openFullScreen'),
+                      index,
                     )}
                     disabled={!viewableURI}
                     onPress={() => {
@@ -157,7 +163,10 @@ export function ConversationPhotoAttachment({
                     style={styles.preview}
                   >
                     <Image
-                      accessibilityLabel={t('ragConversation.photo.preview')}
+                      accessibilityLabel={photoLabel(
+                        t('ragConversation.photo.preview'),
+                        index,
+                      )}
                       resizeMode="cover"
                       source={{ uri }}
                       style={styles.preview}
