@@ -196,10 +196,11 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertFalse(Admission.boundedArguments(#"["unowned"]"#))
         XCTAssertFalse(Admission.boundedArguments(String(repeating: " ", count: LiveCommonToolCatalog.argumentLimit) + "{}"))
         let content = String(repeating: "x", count: 2400)
-        let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"issued","evidenceRevision":"current","content":""# + content + #""}]}"#
+        let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"issued","evidenceRevision":"current","content":""# + content + #""}],"complete":true,"gaps":[]}"#
         XCTAssertTrue(Admission.validResult(exact))
         XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: "local-health-context", with: "orot_health_context")))
-        XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: content, with: String(repeating: "x", count: 8192))))
+        XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: content, with: String(repeating: "x", count: Admission.resultLimit))))
+        XCTAssertFalse(Admission.validResult(exact.replacingOccurrences(of: #""gaps":[]"#, with: #""gaps":["Free text"]"#)))
     }
 }
 

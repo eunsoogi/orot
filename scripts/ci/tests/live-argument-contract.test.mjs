@@ -10,20 +10,26 @@ const only = (source, pattern) => {
 };
 
 const native = read('apps/mobile/ios/OrotMobile/LiveCommonToolCatalog.swift');
-const app = 'apps/mobile/src/voiceConversation/';
+const appFiles = 'apps/mobile/src/voiceConversation/';
 
 // Both ends of a voice call check a tool request. A value that only one of them
 // accepts ends the call or leaves the model without an answer (#4742).
 test('native and the app bound the arguments of a voice tool by the same number', () => {
   assert.equal(
     only(native, /static let argumentLimit = (.+)\n/gu),
-    only(read(app + 'stockLiveToolCatalog.ts'), /const liveArgumentLimit = (.+);\n/gu),
+    only(read(appFiles + 'stockLiveToolCatalog.ts'), /const liveArgumentLimit = (.+);\n/gu),
   );
+});
+
+test('native and the app bound the result of every voice read by the same number', () => {
+  const app = only(read(appFiles + 'stockLiveToolCatalog.ts'), /const liveResultLimit = (.+);\n/gu);
+  assert.equal(only(native, /static let resultLimit = (.+)\n/gu), app);
+  assert.equal(app, '32 * 1024');
 });
 
 test('native admits exactly the answer the app gives to arguments it cannot run', () => {
   assert.equal(
     only(native, /static let argumentsNotRun = #"(.+)"#\n/gu),
-    only(read(app + 'liveArgumentsNotRun.ts'), /const liveArgumentsNotRun =\s+'(.+)';\n/gu),
+    only(read(appFiles + 'liveArgumentsNotRun.ts'), /const liveArgumentsNotRun =\s+'(.+)';\n/gu),
   );
 });

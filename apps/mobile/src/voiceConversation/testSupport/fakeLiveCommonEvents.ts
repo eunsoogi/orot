@@ -12,12 +12,13 @@ export function emitFakeLiveCommonBatch(
     name: 'local-health-context',
     args: '{"topics":["measurements"],"days":7}',
   },
+  question = challengeId,
 ) {
   const owner = {
     callId,
     sessionId,
     socketEpoch: 'native-socket',
-    delegationId: 'delegation-' + challengeId,
+    delegationId: 'delegation-' + question,
     responseId: 'response-' + challengeId,
   };
   DeviceEventEmitter.emit('VoiceRealtimeCommonToolBatch', {

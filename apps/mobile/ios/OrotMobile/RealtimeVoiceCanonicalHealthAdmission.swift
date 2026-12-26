@@ -15,7 +15,9 @@ struct RealtimeVoiceCanonicalHealthAdmission: Equatable {
 
     static let name = "local-health-context"
     static let policy = "canonical-health-context-result-v2"
-    static let resultLimit = 8192
+    static let resultLimit = LiveCommonToolCatalog.resultLimit
+    /// A health read gives one item for each topic.
+    static let topicLimit = 5
     let grantID: String
     let generation: String
     let legacyGeneration: String
@@ -98,13 +100,21 @@ struct RealtimeVoiceCanonicalHealthAdmission: Equatable {
         LiveCommonToolCatalog.boundedArguments(LiveStockHealthAttestation.stock, raw)
     }
 
+    /// The body of every read with the gaps of this one, as code names only. A read without records
+    /// is an answer too. A complete read has no gap.
     static func validResult(_ raw: String) -> Bool {
         guard (1 ... resultLimit).contains(raw.utf8.count),
-              let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-              object.count == 2, object["tool"] as? String == name,
-              let items = object["items"] as? [[String: String]], (1 ... 5).contains(items.count)
+              var object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
+              object["tool"] as? String == name,
+              let gaps = object.removeValue(forKey: "gaps") as? [String], gaps.allSatisfy(codeName),
+              gaps.isEmpty || object["complete"] as? Bool == false
         else { return false }
-        return validItems(items)
+        return LiveCommonToolCatalog.validBody(object, itemLimit: topicLimit)
+    }
+
+    /// Words of small letters and digits joined by underscores, so never free text.
+    private static func codeName(_ value: String) -> Bool {
+        value.range(of: "^[a-z0-9]+(_[a-z0-9]+)+$", options: .regularExpression) == value.startIndex ..< value.endIndex
     }
 
     /// Every projected read item names one distinct source and carries its text.
