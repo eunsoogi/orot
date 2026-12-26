@@ -67,7 +67,7 @@ export const overEarlierQuestions = (kind: SavedReportKind, id: string) =>
  * counts as gone from the moment its deletion is fenced, and a visit question
  * or answer also when its row outlived a deleted source (see
  * keptVisitRecordSummaries). */
-const citedRecordGone = `CASE built.record_kind ${Object.entries({
+export const citedRecordGone = `CASE built.record_kind ${Object.entries({
   ...Object.fromEntries(
     Object.entries(STORAGE_TABLES).map(([kind, records]) => [
       kind,

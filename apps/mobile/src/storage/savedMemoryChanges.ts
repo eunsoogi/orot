@@ -208,7 +208,8 @@ export const savedMemorySourceChanges: readonly SourceChange[] = [
     name: `period_${event.toLowerCase()}`,
     table: 'saved_period_record_marks',
     event,
-    when: "NEW.report_kind = 'reviewed_memory' AND NEW.closed = 1",
+    // A deletion that is not finished sets only the second mark.
+    when: "NEW.report_kind IN ('reviewed_memory', 'deleted:reviewed_memory') AND NEW.closed = 1",
     cited: 's.memory_id = NEW.report_id',
   })),
   // A row can stay when its own source is deleted, so no row reports it.
