@@ -122,6 +122,13 @@ test('every shard gets the choice, and only an explicit choice shortens the swee
   // The release does not pass the input, so it runs every call.
   assert.equal(lane.on.workflow_call.inputs.deletion_sweep.default, 'full');
   const { env } = lane.jobs.test.steps.find(({ run }) => run?.includes('run-test-suite.sh'));
-  for (const name of ['OROT_FULL_DELETION_SWEEP', 'OROT_CHECK_EQUAL_FILES'])
-    assert.equal(env[name], "${{ inputs.deletion_sweep == 'short' && '0' || '1' }}");
+  assert.equal(
+    env.OROT_FULL_DELETION_SWEEP,
+    "${{ inputs.deletion_sweep == 'short' && '0' || '1' }}",
+  );
+  // The checks of equal files are left to the daily, manual and release runs.
+  assert.equal(
+    env.OROT_CHECK_EQUAL_FILES,
+    "${{ (inputs.deletion_sweep == 'short' || github.event_name == 'pull_request') && '0' || '1' }}",
+  );
 });

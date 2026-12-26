@@ -6,8 +6,8 @@ import { resolveChangedPaths } from './select-changed-paths.mjs';
 
 /**
  * Some storage tests run an answer again for each database call, with a deletion at that call. They
- * skip a call that is shown to be equal to one that ran. A change to the code below runs every call,
- * and also repeats the checks of equal files. When in doubt, a path belongs here (#4721).
+ * skip a call that is shown to be equal to one that ran. A change to the code below runs every call.
+ * When in doubt, a path belongs here (#4721).
  */
 export const FULL_SWEEP_PATHS = Object.freeze([
   // Storage, these tests and their helpers.

@@ -448,7 +448,7 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 
 - **건너뛰는 조건**: 실제로 실행한 두 위치 사이의 호출이 모두 단순 읽기이고, 삭제가 있을 때와 없을 때 같은 행을 돌려줘야 합니다. 두 위치의 이후 호출과 결과도 같아야 합니다. 다르면 그 사이를 더 실행합니다. 표본만 골라 실행하지 않습니다. 규칙은 [`deletionPositions.ts`](../apps/mobile/src/storage/testSupport/deletionPositions.ts)에 있습니다.
 - **전체 실행**: `OROT_FULL_DELETION_SWEEP=1`이면 모든 위치를 실행하고, 짧은 실행이 잘못 건너뛸 위치가 있으면 실패합니다. `OROT_CHECK_EQUAL_FILES=1`이면 내용이 같은 파일의 확인도 매번 다시 실행합니다.
-- **CI**: 매일 실행, 수동 실행, `Release`와 [관련 경로](../scripts/ci/select-deletion-sweep.mjs)를 바꾼 PR은 둘 다 켭니다. 비교를 확인할 수 없을 때도 켭니다. 다른 PR과 `main` push는 짧게 실행합니다. 저장소 변수 `OROT_FULL_DELETION_SWEEP`이 비어 있거나 `false`가 아니면 항상 켭니다.
+- **CI**: 매일 실행, 수동 실행과 `Release`는 둘 다 켭니다. [관련 경로](../scripts/ci/select-deletion-sweep.mjs)를 바꾸었거나 비교를 확인할 수 없는 PR은 모든 위치만 실행합니다. 같은 파일을 다시 확인하면 PR이 너무 길어지기 때문입니다. 다른 PR과 `main` push는 짧게 실행합니다. 저장소 변수 `OROT_FULL_DELETION_SWEEP`에 `false`가 아닌 값이 있으면 항상 모든 위치를 실행합니다.
 
 ### 선택된 모바일 테스트
 

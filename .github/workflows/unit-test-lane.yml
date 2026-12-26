@@ -98,9 +98,9 @@ jobs:
           UNIT_LANE: ${{ inputs.mobile_plan != '' && 'mobile-selected' || inputs.lane }}
           # Collect lightweight per-test line and translation-key maps only on trusted main runs.
           OROT_MOBILE_TEST_MAP_COLLECT: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '0' }}
-          # The full sweep also repeats the check of each file whose content is equal to an earlier one.
           OROT_FULL_DELETION_SWEEP: ${{ inputs.deletion_sweep == 'short' && '0' || '1' }}
-          OROT_CHECK_EQUAL_FILES: ${{ inputs.deletion_sweep == 'short' && '0' || '1' }}
+          # Also repeats the check of files with equal content. It takes too long for a pull request.
+          OROT_CHECK_EQUAL_FILES: ${{ (inputs.deletion_sweep == 'short' || github.event_name == 'pull_request') && '0' || '1' }}
         run: scripts/ci/run-test-suite.sh "$UNIT_LANE" artifacts/unit
 
       - name: Save transformed test code
