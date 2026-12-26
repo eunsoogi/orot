@@ -48,6 +48,12 @@ type ReadIdentity = Pick<
 >;
 export type SavedMemoryReadIdentity = ReadIdentity;
 
+/** A route that is only covered or left still owns what it shows and reads. */
+export const retainsRouteData = (ownership?: NavigationRouteOwnership) =>
+  (ownership?.isRetained?.() ??
+    ownership?.isRouteActive?.() ??
+    ownership?.isCurrent()) !== false;
+
 /** A later route or selected detail must not adopt a pending or settled read. */
 export function matchesSavedMemoryRead(
   read: ReadIdentity | null,
