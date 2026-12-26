@@ -6,8 +6,9 @@ on:
       name: { required: true, type: string }
       profile: { required: true, type: string }
       artifact_name: { required: true, type: string }
-      timeout_minutes: { required: true, type: number }
     outputs:
+      artifact_name:
+        value: ${{ jobs.validation.outputs.artifact_name }}
       archive_digest:
         value: ${{ jobs.validation.outputs.archive_digest }}
       manifest_digest:
@@ -27,8 +28,10 @@ jobs:
   validation:
     name: ${{ inputs.name }}
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.timeout_minutes }}
+    timeout-minutes: 20
     outputs:
+      # Reruns of the test jobs keep the attempt that made the products.
+      artifact_name: ${{ inputs.artifact_name }}-${{ github.run_id }}-${{ github.run_attempt }}
       archive_digest: ${{ steps.build.outputs.archive_digest }}
       manifest_digest: ${{ steps.build.outputs.manifest_digest }}
     steps:

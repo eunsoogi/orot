@@ -1,5 +1,6 @@
 import type { SourceRecord } from '@orot/domain';
-import type { SqlExecutor } from '@orot/storage';
+import type { RecordRepository, SqlExecutor } from '@orot/storage';
+import { isSourceDeletionStopped } from '../storage/stoppedSourceDeletions';
 import { ownedTransactionCommit } from '../storage/guardedRecordTransaction';
 import {
   MedicalDocumentImportError,
@@ -18,6 +19,23 @@ export function saveFailure(
 ): MedicalDocumentImportError {
   console.warn('[medical-document-save]', stage, 'SAVE_FAILED');
   return new MedicalDocumentImportError('SAVE_FAILED', error);
+}
+
+/** The record that already holds this file. One whose deletion is stopped is not
+ * an answer: a file saved into it would go with that deletion. */
+export async function findSavedDocument(
+  repository: RecordRepository,
+  contentHash: StagedMedicalDocument['contentHash'],
+) {
+  try {
+    const existing =
+      await repository.sourceRecords.findByContentHash(contentHash);
+    if (existing && (await isSourceDeletionStopped(repository, existing.id)))
+      throw new Error('The saved document is waiting for its deletion.');
+    return existing;
+  } catch (error) {
+    throw saveFailure('lookup', error);
+  }
 }
 
 /** Authorize publication at the native settlement boundary, not when

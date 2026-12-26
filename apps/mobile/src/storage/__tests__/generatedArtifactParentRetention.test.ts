@@ -169,14 +169,10 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
           ['parent-summary'],
         );
       }
-      // A corrected source or a deleted parent leaves the saved questions as
-      // they are. Every action still stops the memory made from them.
+      // A corrected source and a deleted, rewritten or invalid parent leave the
+      // saved questions as they are. Every action still stops the memory made from them.
       for (const id of [questionId, 'synthetic-question-2']) {
         const kept = await records.get('visit_question', id);
-        if (action !== 'correct' && action !== 'delete') {
-          expect(kept).toBeNull();
-          continue;
-        }
         if (!kept) throw new Error('The saved question was removed.');
         // Kept for the person only, never as evidence for a model.
         await connection.database.transaction(async tx =>

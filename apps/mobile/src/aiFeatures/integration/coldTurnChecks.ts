@@ -44,7 +44,8 @@ export async function canContinueColdRequest(
 
 /** Proves again, right before a save of a continued request, that its model is
  * the selected one and that the request still runs in its conversation. After
- * the write of an approved save, a stop may already have interrupted it. */
+ * the write of an approved save, a stop may already have interrupted it. While
+ * the tap prepares the request, nothing has claimed its saved point yet. */
 export const coldTurnOwnership =
   (
     dependencies: Pick<RagConversationServiceDependencies, 'selectedAi'>,
@@ -71,7 +72,8 @@ export const coldTurnOwnership =
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND g.generation = s.generation
        WHERE r.id = ? AND r.session_id = ? AND r.session_version = ? AND s.hidden = 0
          AND NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions d WHERE d.id = s.id)
-         AND r.status IN ('active'${afterWrite ? ", 'interrupted'" : ''})`,
+         AND (r.status IN ('active'${afterWrite ? ", 'interrupted'" : ''})
+           OR (r.status = 'interrupted' AND EXISTS (SELECT 1 FROM conversation_workflow_resumes w WHERE w.request_id = r.id AND w.claimed = 0)))`,
       [identity.requestId, identity.sessionId, identity.sessionVersion],
     );
     return !signal.aborted && rows[0]?.current === 1;

@@ -70,6 +70,7 @@ else console.log('synthetic bounded diagnostic');
       env: {
         ...process.env,
         GITHUB_ACTIONS: 'true',
+        OROT_JOB_STARTED_AT_MS: String(Date.now()),
         PROFILE: definition.profiles[0],
         DEVELOPER_DIR: '/Applications/Xcode_27.2.app/Contents/Developer',
         GITHUB_RUN_ID: '12345',

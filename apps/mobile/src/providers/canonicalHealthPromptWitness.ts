@@ -24,8 +24,27 @@ export function withCanonicalHealthPromptWitness<T>(
   owns?: (item: EvidenceItem) => boolean,
 ): TaskResponderContract<T> {
   if (!owns) return task;
+  const split = task.splitConversationTurn;
   return {
     ...task,
+    // The ordered layout moves the evidence into a message of its own.
+    ...(split
+      ? {
+          splitConversationTurn(content, original) {
+            const parts = split.call(task, content, original);
+            const matches =
+              original && readCanonicalHealthPromptWitness(original);
+            const turnMessage: LanguageModelMessage = {
+              role: 'user',
+              content: parts.turn,
+            };
+            if (!matches || !retainApprovedPlainTextIdentity(turnMessage))
+              return parts;
+            issued.set(turnMessage, { content: parts.turn, matches });
+            return { ...parts, turnMessage };
+          },
+        }
+      : {}),
     createMessages(input, phase) {
       const messages = task.createMessages(input, phase);
       const admitted = new Map<string, string>();

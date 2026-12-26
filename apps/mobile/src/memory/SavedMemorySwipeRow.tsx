@@ -36,6 +36,10 @@ export function SavedMemorySwipeRow({
   onOpen?: () => void;
 }) {
   const history = isHistoryMemory(row);
+  // One place says it for every kind of row that AI may not use.
+  const notReused = history
+    ? row.notReused
+    : 'historicalSnapshot' in row && row.historicalSnapshot;
   const swipable = enabled;
   const canDelete = swipable && !disabled && !!onAccessibleDelete;
   const selected =
@@ -67,16 +71,13 @@ export function SavedMemorySwipeRow({
       title={row.text.replace(/\s+/g, ' ').trim()}
       titleNumberOfLines={2}
       summary={
-        history
+        (history
           ? manualHistoryEffectiveDateLabel(row.record.effectiveDate) +
             ' ' +
             manualHistoryReviewLabel(row.record)
           : t('savedMemory.savedAt', {
               date: formatDateTime(new Date(row.createdAt)),
-            }) +
-            ('historicalSnapshot' in row && row.historicalSnapshot
-              ? ` · ${t('savedMemory.notReused')}`
-              : '')
+            })) + (notReused ? ` · ${t('savedMemory.notReused')}` : '')
       }
       accessibilityHint={t('savedMemory.openDetail')}
       accessibilityActions={accessible.length ? accessible : undefined}

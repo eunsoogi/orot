@@ -106,6 +106,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'fs-read',
   },
   {
+    path: 'apps/mobile/src/memory/__tests__/savedMemoryReuseMarks.sqlite.test.tsx',
+    kind: 'helper',
+  },
+  {
     path: 'apps/mobile/src/providers/__tests__/featureVendorBoundary.test.ts',
     kind: 'fs-read',
   },
@@ -128,6 +132,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   {
     path: 'apps/mobile/src/storage/__tests__/conversationSessionListMaintenance.sqlite.test.tsx',
     kind: 'helper',
+  },
+  {
+    path: 'apps/mobile/src/storage/__tests__/markWriters.test.ts',
+    kind: 'fs-read+helper',
   },
   {
     path: 'apps/mobile/src/storage/__tests__/overviewReadTrace.sqlite.test.ts',

@@ -169,7 +169,13 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   );
   expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
   expect(view.queryByTestId(`${id}-unsupported`)).toBeNull();
-  expect(view.queryByTestId(`${id}-notice`)).toBeNull();
+  expect(view.getByTestId(`${id}-notice`)).toHaveTextContent(
+    t('apiKeyCard.openAIKeyIssuance'),
+  );
+  expect(view.getAllByPlaceholderText(t('apiKeyCard.placeholder'))).toEqual([
+    view.getByTestId(`${id}-key`),
+  ]);
+  expect(view.getByTestId(`${id}-key`)).toHaveProp('secureTextEntry', true);
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await fireEvent.press(view.getByTestId(`${id}-key-page`));
   expect(open).toHaveBeenLastCalledWith('https://platform.openai.com/api-keys');

@@ -185,14 +185,14 @@ test('focused consumer verifies exact products before its only boot and retains 
     /backup \| local-model \| speech-journey \| fixture-isolation \| recording-persistence \| state-persistence \| encounter-review-persistence\)/,
   );
   assert.doesNotMatch(source, /build-ios-tests\.mjs|test-with-building|test-iterations/);
-  // Only the background recorder may fail without failing its job; no test step and no job may.
+  // Only the background recorder and the line about attempts may fail without failing their job.
   const jobs = Object.values(workflow('.github/workflows/ios-focused.yml').jobs);
   const tolerant = jobs.flatMap((job) =>
     (job.steps ?? []).filter((step) => 'continue-on-error' in step),
   );
   assert.deepEqual(
     tolerant.map((step) => step.uses),
-    ['./.github/actions/ios-progress-evidence'],
+    ['./.github/actions/ios-test-attempts', './.github/actions/ios-progress-evidence'],
   );
   assert.ok(jobs.every((job) => !('continue-on-error' in job)));
   assert.match(action, /build-ios-tests\.mjs "\$PROFILE"/);

@@ -44,7 +44,7 @@ extension LiveNativeToolRegistryHostRegression {
                 precondition(!LiveCommonToolCatalog.validResult(name, refused), "other save result")
             }
         }
-        let long = "{\"userMessage\":\"\(String(repeating: "\u{AC00}", count: 1400))\"}"
+        let long = "{\"userMessage\":\"\(String(repeating: "\u{AC00}", count: 6000))\"}"
         precondition(!v4.boundedArguments("save-past-health-history", long), "a statement stays bounded")
         print("save catalog: the user's words and stored originals")
     }

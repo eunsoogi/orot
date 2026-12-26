@@ -11,7 +11,6 @@ import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureMo
 import { pressAlertButton } from '../test-support/pressAlertButton';
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
 import '../test-support/mocks/backupReady';
-import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/safeArea';
 import '../test-support/mocks/availableAppleOption';
 jest.mock('../src/storage/settingsConsentAuthority', () =>

@@ -18,6 +18,7 @@ import type { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integratio
 import { firstDisplayablePossibility } from '../../generatedReports/firstDisplayablePossibility';
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { selectPossibilityCandidates } from '../../generatedReports/selectPossibilityCandidates';
+import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
@@ -160,7 +161,7 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
   const research = createResearchArtifactStorage(database);
   const data: AiFeatureLocalData = {
     openConversationArtifactStorage: async () => storage,
-    repository: { readRecord: repository.get },
+    repository: createLocalHealthEvidenceRepository(database),
     loadMemoryRecords: () =>
       new SqlCipherAgentMemoryStorage(database).listRecords(),
     // A changed source also queues its search index for a rebuild.

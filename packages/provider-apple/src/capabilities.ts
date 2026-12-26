@@ -11,6 +11,7 @@ const sharedCapabilities: LanguageModelCapabilities = {
   requestControls: ['maxOutputTokens', 'temperature'],
   structuredOutputStreaming: true,
   orderedStructuredStream: true,
+  orderedConversationPrefix: true,
 };
 
 /** Both routes use the same cancellable snapshots. The processing declaration

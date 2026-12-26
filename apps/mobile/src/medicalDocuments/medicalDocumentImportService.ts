@@ -4,6 +4,7 @@ import {
 } from './readMedicalDocumentForDisplay';
 import { readRetainedConversationDocumentSourceIds } from './medicalDocumentReconciliationCatalog';
 import { selectOwnedMedicalDocument } from './selectOwnedMedicalDocument';
+import { finishStoppedDeletions } from '../memory/finishStoppedDeletions';
 import { notifyRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { EvidenceSpan, SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
@@ -27,6 +28,7 @@ import {
 } from './medicalDocumentImportRecords';
 import {
   discardOriginal,
+  findSavedDocument,
   medicalDocumentSaveSettlement,
   preserveDuplicateOriginal,
   saveFailure,
@@ -66,6 +68,7 @@ export interface MedicalDocumentImportDependencies {
   readonly fileDeletion?: MedicalDocumentFileDeletion;
   readonly pick?: typeof medicalDocumentNativeBridge.pick;
   readonly now?: () => string;
+  readonly finishStopped?: () => Promise<void>;
 }
 
 async function loadRepository(): Promise<RecordRepository> {
@@ -79,6 +82,9 @@ export function createMedicalDocumentImportService(
 ): MedicalDocumentImportService {
   const getRepository = dependencies.loadRepository ?? loadRepository;
   const files = dependencies.fileDeletion ?? medicalDocumentFileDeletion;
+  const finishStopped =
+    dependencies.finishStopped ??
+    (dependencies.loadRepository ? async () => {} : finishStoppedDeletions);
   const getTimestamp = dependencies.now ?? (() => new Date().toISOString());
   const ownedSelection = selectOwnedMedicalDocument({
     repository: getRepository,
@@ -94,13 +100,15 @@ export function createMedicalDocumentImportService(
   const possiblyCommitted = new Set<string>();
 
   return {
-    listDocuments: selected =>
-      readMedicalDocumentCatalog(
+    listDocuments: async selected => {
+      await finishStopped();
+      return readMedicalDocumentCatalog(
         getRepository,
         selected,
         dependencies.isCurrentRepository,
         !dependencies.loadRepository,
-      ),
+      );
+    },
     getDocument: (sourceId, selected) =>
       readMedicalDocumentForDisplay(
         getRepository,
@@ -108,8 +116,13 @@ export function createMedicalDocumentImportService(
         selected,
         dependencies.isCurrentRepository,
       ),
-    selectDocument: ownedSelection.select,
+    async selectDocument(source) {
+      await finishStopped();
+      return ownedSelection.select(source);
+    },
     async saveDocument(document) {
+      // First, because a deletion starts a new generation.
+      await finishStopped();
       // A retired picker ID has no current generation and cannot be saved again.
       const generation = getMedicalDocumentGeneration(document.id);
       if (generation === undefined)
@@ -124,20 +137,14 @@ export function createMedicalDocumentImportService(
       };
       requireOwner();
       let repository: RecordRepository;
-      let existing: SourceRecord | null;
       try {
         repository = await getRepository();
       } catch (error) {
         throw saveFailure('open', error);
       }
       requireOwner(repository);
-      try {
-        existing = await repository.sourceRecords.findByContentHash(
-          document.contentHash,
-        );
-      } catch (error) {
-        throw saveFailure('lookup', error);
-      }
+      const { contentHash } = document;
+      const existing = await findSavedDocument(repository, contentHash);
       requireOwner(repository);
       if (existing) {
         if (existing.id === document.id) possiblyCommitted.add(document.id);
