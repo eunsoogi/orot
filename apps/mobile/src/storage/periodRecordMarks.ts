@@ -9,7 +9,7 @@ import {
 } from './markerPeriodContributors';
 import {
   onlyDeletions,
-  periodRecordMarks as marks,
+  periodRecordMarks,
   periodResultOwners as owners,
   usedPeriodRecordChanged,
   type DeletionMark,
@@ -25,7 +25,7 @@ export { usedPeriodRecordChanged };
  * source which was edited or deleted. `where` is a condition on
  * `conversation_voice_delivery_sources`, by the alias `s` or by its name. */
 export const closeCitingVoiceDeliveries = (where: string, alias: 's' | '') =>
-  `INSERT INTO ${marks} (report_kind, report_id, closed)
+  `INSERT INTO ${periodRecordMarks} (report_kind, report_id, closed)
       SELECT DISTINCT 'voice_delivery', artifact_id, 1 FROM conversation_voice_delivery_sources ${alias} WHERE (${where})
       ON CONFLICT (report_kind, report_id) DO UPDATE SET closed = 1;`;
 
@@ -50,10 +50,10 @@ const close = (
   // rewrite of the same values moves the import time, so up to the last such
   // rewrite the import time cannot tell and the record counts as used.
   const used = `(${owner.through} IS NULL OR ${localQueryTimestampKeyExpression(`${row}.ingested_at`)} <=
-      max(${owner.through}, coalesce((SELECT saved_key FROM ${marks} WHERE report_kind = 'rewritten'), '')))`;
-  return `INSERT INTO ${marks} (report_kind, report_id, closed)
+      max(${owner.through}, coalesce((SELECT saved_key FROM ${periodRecordMarks} WHERE report_kind = 'rewritten'), '')))`;
+  return `INSERT INTO ${periodRecordMarks} (report_kind, report_id, closed)
       SELECT DISTINCT '${mark}', ${owner.id('p')}, 1 FROM ${owner.periods} p
-      LEFT JOIN ${marks} m ON m.report_kind = '${kind}' AND m.report_id = ${owner.id('p')}
+      LEFT JOIN ${periodRecordMarks} m ON m.report_kind = '${kind}' AND m.report_id = ${owner.id('p')}
       WHERE ${mark === kind ? 'coalesce(m.closed, 0) = 0' : `NOT ${usedPeriodRecordChanged(mark, owner.id('p'))}`} AND ${contributes(used)}
       ON CONFLICT (report_kind, report_id) DO UPDATE SET closed = 1;`;
 };
@@ -82,7 +82,7 @@ export async function setupPeriodRecordMarks(
   );
   const present = new Set(rows.map(row => row.name));
   if (!present.has(owner.periods) || !present.has(owner.results)) return;
-  await tx.execute(`CREATE TABLE IF NOT EXISTS ${marks} (
+  await tx.execute(`CREATE TABLE IF NOT EXISTS ${periodRecordMarks} (
     report_kind TEXT NOT NULL, report_id TEXT NOT NULL, saved_key TEXT,
     closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
     PRIMARY KEY (report_kind, report_id)) WITHOUT ROWID`);
@@ -94,13 +94,13 @@ export async function setupPeriodRecordMarks(
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER period_record_saved_${kind} AFTER INSERT ON ${owner.periods} BEGIN
-      INSERT INTO ${marks} (report_kind, report_id, saved_key)
+      INSERT INTO ${periodRecordMarks} (report_kind, report_id, saved_key)
       VALUES ('${kind}', ${owner.id('NEW')}, ${now}) ${later}; END`,
   );
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER period_record_result_removed_${kind} AFTER DELETE ON ${owner.results} BEGIN
-      DELETE FROM ${marks} WHERE report_kind IN ('${kind}', 'deleted:${kind}') AND report_id = ${owner.result}; END`,
+      DELETE FROM ${periodRecordMarks} WHERE report_kind IN ('${kind}', 'deleted:${kind}') AND report_id = ${owner.result}; END`,
   );
   const records = Object.entries(healthPeriodDeletionGuards()).filter(
     ([table]) => present.has(table),
@@ -126,7 +126,7 @@ export async function setupPeriodRecordMarks(
       tx,
       `CREATE TRIGGER period_record_rewritten_${table} AFTER UPDATE ON ${table}
       WHEN OLD.ingested_at IS NOT NEW.ingested_at AND NOT ${edited} BEGIN
-      INSERT INTO ${marks} (report_kind, report_id, saved_key)
+      INSERT INTO ${periodRecordMarks} (report_kind, report_id, saved_key)
       VALUES ('rewritten', '', ${localQueryTimestampKeyExpression('NEW.ingested_at')}) ${later}; END`,
     );
   }
