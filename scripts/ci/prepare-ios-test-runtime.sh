@@ -37,7 +37,17 @@ runtime_available || status=$?
 if [[ "$status" == 0 ]]; then exit 0; fi
 # Inventory/parse errors are not evidence that an asset is absent.
 [[ "$status" == 2 ]] || exit "$status"
-xcodebuild -downloadPlatform iOS -buildVersion 23C54 -architectureVariant universal
+# A runtime that Xcode installs itself is a cryptex. When macOS cannot mount it that way, it starts on a plain
+# disk image mount, and the later remount shuts down running Simulators (Apple known issue 191574717).
+# A runtime added from its exported disk image stays a plain disk image and is never remounted.
+download="$(mktemp -d "${RUNNER_TEMP:?}/ios-test-runtime.XXXXXX")"
+xcodebuild -downloadPlatform iOS -buildVersion 23C54 -architectureVariant universal -exportPath "$download"
+images=("$download"/*.dmg)
+[[ ${#images[@]} == 1 && -f "${images[0]}" ]] || {
+  printf 'Expected one exported iOS 26.2 disk image.\n' >&2
+  exit 1
+}
+xcrun simctl runtime add --move "${images[0]}"
 runtime_available || {
   printf 'The pinned iOS 26.2 build 23C54 is unavailable after provisioning.\n' >&2
   exit 1
