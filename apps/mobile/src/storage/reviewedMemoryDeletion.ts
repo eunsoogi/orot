@@ -28,6 +28,29 @@ const unremoved = "'kept_with_marked_memory', '', 'reviewed_memory'";
 export const onlyMarkingMemory = `EXISTS (SELECT 1 FROM typed_deletion_markers
       WHERE (marker_table, source_id, kind) = (${unremoved}))`;
 
+const upgrade = "'closing_earlier_results', '', 'upgrade'";
+
+/** SQL condition: startup closes results of an earlier build. That deletes
+ * nothing, so the steps of a tool that read them stay stored as well. Their
+ * readers check the sources again and leave them out. */
+export const onlyClosingEarlierResults = `EXISTS (SELECT 1 FROM typed_deletion_markers
+      WHERE (marker_table, source_id, kind) = (${upgrade}))`;
+
+/** Run statements that close results, and let their triggers remove nothing. */
+export async function closeEarlierResults(
+  tx: SqlExecutor,
+  statements: readonly string[],
+) {
+  const flags = `(VALUES (${unremoved}), (${upgrade}))`;
+  await tx.execute(
+    `INSERT INTO typed_deletion_markers (marker_table, source_id, kind) SELECT * FROM ${flags}`,
+  );
+  for (const statement of statements) await tx.execute(statement);
+  await tx.execute(
+    `DELETE FROM typed_deletion_markers WHERE (marker_table, source_id, kind) IN ${flags}`,
+  );
+}
+
 /** Run `closing` when a reviewed memory goes: by its row, by its mark or as soon
  * as one of its sources is edited, deleted or closed. The saved results that cite it stay, as after the
  * deletion of any cited record.

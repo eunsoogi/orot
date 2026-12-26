@@ -8,6 +8,7 @@ import {
   jsonValueChangedPredicate,
   memoryContentChangedPredicate,
 } from './memoryContentChange';
+import { transcriptCorrection } from './citedSourceChanges';
 import { removeUncommittedAnswers } from './conversationSourceWithdrawals';
 import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
 import { visitQuestionsTakenOut } from './visitQuestionsTakenOut';
@@ -129,6 +130,12 @@ export async function setupResearchInputGuards(tx: SqlExecutor) {
       `CREATE TRIGGER research_input_manual_corrected AFTER INSERT ON manual_history_entries WHEN NEW.supersedes_id IS NOT NULL BEGIN
       ${retain("record_kind = 'manual_history' AND record_id = NEW.supersedes_id")} END`,
     );
+  const corrected = transcriptCorrection();
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER research_input_transcript_corrected AFTER ${corrected.event} WHEN ${corrected.when} BEGIN
+      ${retain(corrected.cited)} END`,
+  );
   for (const table of [
     'source_deletion_tombstones',
     'agent_memory_removed_sources',
