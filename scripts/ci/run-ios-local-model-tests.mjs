@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { iosTestConfig } from './ios-test-config.mjs';
-import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
+import { requireBootedIosTestSimulator } from './ios-simulator-stop.mjs';
 import { verifyTestRunContract } from './ios-test-run-contract.mjs';
 import { verifyIosTestResults } from './ios-test-results.mjs';
 import { resetIosTestFixtureContainer } from './ios-test-fixture-container.mjs';
@@ -29,8 +29,7 @@ const runData = readIosTestRun(runFile);
 verifyTestRunContract(runData, spec);
 if (!existsSync(app)) throw new Error('The verified local model application is missing');
 function verifyOwner() {
-  if (verifyIosTestSimulator(owner, profile).state !== 'Booted')
-    throw new Error('Local model execution requires its booted dedicated destination');
+  requireBootedIosTestSimulator(owner, profile, output);
 }
 verifyOwner();
 const directory = createIosEvidenceDirectory(output);

@@ -37,17 +37,14 @@ jobs:
       typecheck: ${{ steps.select.outputs.typecheck }}
       unit_tests: ${{ steps.select.outputs.unit_tests }}
       host_regressions: ${{ steps.select.outputs.host_regressions }}
+      deletion_sweep: ${{ steps.sweep.outputs.deletion_sweep }}-${{ steps.sweep.outputs.equal_files }}
       mobile_mode: ${{ steps.mobile.outputs.mobile_mode }}
       # Reruns of failed jobs keep the attempt that made the plan.
       mobile_plan: ci-mobile-plan-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with: { node-version-file: .nvmrc }
       - uses: ./.github/actions/change-record
         with: { compute: 'true' }
@@ -58,6 +55,10 @@ jobs:
           FORCE_SWIFT_HOST: ${{ vars.OROT_FORCE_SWIFT_HOST }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/select-changed-paths.mjs
+      - name: Select how the deletion sweeps run
+        id: sweep
+        env: { OROT_FULL_DELETION_SWEEP: '${{ vars.OROT_FULL_DELETION_SWEEP }}' }
+        run: node scripts/ci/select-deletion-sweep.mjs
       # The complete suite is the default. Only a tracked, qualifying report can permit less.
       - name: Plan mobile tests
         id: mobile
@@ -116,8 +117,7 @@ jobs:
         with:
           path: .cache/tsbuildinfo
           key: tsbuildinfo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.EXPECTED_NODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml', 'tsconfig*.json', 'apps/mobile/tsconfig.json', 'packages/*/tsconfig.json', 'apps/mobile/**/*.ts', 'apps/mobile/**/*.tsx', 'packages/*/src/**/*.ts') }}
-          restore-keys: |
-            tsbuildinfo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.EXPECTED_NODE_VERSION }}-
+          restore-keys: tsbuildinfo-${{ runner.os }}-${{ runner.arch }}-node-${{ env.EXPECTED_NODE_VERSION }}-
       - name: Type check workspace
         if: ${{ needs.selection.outputs.typecheck == 'true' }}
         run: scripts/ci/run-command.sh typecheck artifacts/typecheck/typecheck.log -- pnpm typecheck
@@ -136,6 +136,7 @@ jobs:
     uses: ./.github/workflows/unit-test-lane.yml
     with:
       lane: mobile-1
+      deletion_sweep: ${{ needs.selection.outputs.deletion_sweep }}
       # A selected run uses this one job; the other four shards stay unallocated.
       mobile_plan: ${{ needs.selection.outputs.mobile_mode == 'selected' && needs.selection.outputs.mobile_plan || '' }}
 
@@ -143,25 +144,25 @@ jobs:
     needs: selection
     if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-2 }
+    with: { lane: mobile-2, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
 
   mobile_shard_3:
     needs: selection
     if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-3 }
+    with: { lane: mobile-3, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
 
   mobile_shard_4:
     needs: selection
     if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-4 }
+    with: { lane: mobile-4, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
 
   mobile_shard_5:
     needs: selection
     if: ${{ needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && needs.selection.outputs.mobile_mode != 'selected' }}
     uses: ./.github/workflows/unit-test-lane.yml
-    with: { lane: mobile-5 }
+    with: { lane: mobile-5, deletion_sweep: '${{ needs.selection.outputs.deletion_sweep }}' }
 
   unit_packages:
     needs: selection
@@ -235,8 +236,7 @@ jobs:
     name: Swift host regressions
     runs-on: xcode-27
     timeout-minutes: 15
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    env: { DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }

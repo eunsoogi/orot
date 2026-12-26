@@ -148,7 +148,7 @@ test('an unbooted live destination fails before either preparation or task Xcode
     assert.notEqual(value.outcome.status, 0);
     assert.match(
       readFileSync(join(value.root, 'ui-preparation.log'), 'utf8'),
-      /booted owned simulator/,
+      /The Simulator stopped before the test could start: state Shutdown/,
     );
     assert.ok(!value.calls().some((call) => call.name === 'xcodebuild'));
   } finally {
