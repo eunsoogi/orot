@@ -31,6 +31,7 @@ export const GUARDS = {
       ],
       'scripts/ci/ios-e2e-selection-report.mjs': ['tests'],
       'scripts/ci/ios-simulator-biometric-control.mjs': ['tests.log'],
+      'scripts/ci/ios-simulator-stop-record.mjs': ['tests'],
       'scripts/ci/ios-test-results.mjs': ['tests'],
       'scripts/ci/ios-test-run-timing.mjs': ['tests|^Build'],
       'scripts/ci/ios-test-ui-preparation-runner.mjs': ['tests'],

@@ -120,9 +120,9 @@ for (const [name, command] of [
 ])
   test(`${name} calls no Apple command on a local or self-hosted Mac`, (t) => {
     for (const [GITHUB_ACTIONS, RUNNER_ENVIRONMENT] of [
+      ['true', 'self-hosted'],
       ['', ''],
       ['', 'github-hosted'],
-      ['true', 'self-hosted'],
       ['true', ''],
     ]) {
       const result = provision(t, { command, GITHUB_ACTIONS, RUNNER_ENVIRONMENT });
