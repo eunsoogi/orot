@@ -4,7 +4,6 @@ import {
   callInBasis,
   replacedDailyVersion,
 } from './carriedSummaryCitations';
-import { citingMarkedRecord } from './carriedSummaryMarkedRecords';
 import { closedApartFromEdits } from './closedToModelUse';
 import {
   memoryNode,
@@ -36,7 +35,7 @@ function basisRow(id: string) {
  * again closes the replaced version and everything built on it to new use, but
  * does not remove the summary. Only the receipts that this explains are passed
  * over. Any other reason counts for every result, also for one that was built
- * on a replaced version. So does a cited record that is marked as deleted.
+ * on a replaced version.
  */
 export async function readOpenBasis(
   sql: SqlExecutor,
@@ -57,7 +56,6 @@ export async function readOpenBasis(
     const explained = new Set(await results.builtOn(line, found.replaced));
     if (found.edited.some(id => !explained.has(id))) return;
   }
-  if ((await citingMarkedRecord(sql, results, line)).length) return;
   // A cited memory closes the results over it by their own marks.
   return line.filter(id => !id.startsWith(memoryNode)).map(basisRow);
 }

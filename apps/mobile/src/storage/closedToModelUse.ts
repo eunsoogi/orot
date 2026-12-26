@@ -1,6 +1,13 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
 import { researchInvalid } from './savedReportDisplayAccess';
-import { usedPeriodRecordChanged } from './periodRecordMarks';
+import {
+  answersAfterDeletion,
+  citesMarkedRecord,
+} from './markedRecordCitations';
+import {
+  usedPeriodRecordClosed,
+  usedPeriodRecordDeleted,
+} from './periodRecordOwners';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
 import { answerRewritten } from './rewrittenAnswer';
 import {
@@ -44,7 +51,7 @@ export const answerMarkedClosed = (id: string) =>
 const answerSourceGone = (id: string) =>
   `(EXISTS (SELECT 1 FROM conversation_request_sources x
       JOIN conversation_request_removed_sources m ON m.id = x.source_id WHERE x.request_id = ${id})
-    OR ${usedPeriodRecordChanged('generated_conversation', id)})`;
+    OR ${usedPeriodRecordClosed('generated_conversation', id)})`;
 
 /** The result was removed: nothing may be built on it any more. The second
  * table also stops the memory saved from a result that was only edited. With
@@ -93,12 +100,13 @@ const markedClosed = (
 ) => `CASE
       WHEN l.id GLOB '${memoryNode}*' THEN ${
         memories
-          ? `(EXISTS (SELECT 1 FROM ${savedMemoryChanges} m WHERE m.memory_id = ${memoryId}) OR ${overOutdatedResult(memoryId)})`
+          ? `(EXISTS (SELECT 1 FROM ${savedMemoryChanges} m WHERE m.memory_id = ${memoryId}) OR ${overOutdatedResult(memoryId)}
+            OR ${usedPeriodRecordDeleted('reviewed_memory', memoryId)})`
           : '0'
       }
       WHEN l.id GLOB '${summaryNode}*' THEN r.id IS NULL
         OR ${removedResult('generated_summary', 'r.id')}
-        OR ${usedPeriodRecordChanged('generated_summary', 'r.id')}
+        OR ${usedPeriodRecordClosed('generated_summary', 'r.id')}
         OR ${overEarlierQuestions('generated_summary', 'r.id')}
         OR (NOT ${reportSourceEdited('generated_summary', 'r.id')} AND EXISTS (
           SELECT 1 FROM conversation_invalid_summaries m WHERE m.id = r.id))
@@ -106,12 +114,12 @@ const markedClosed = (
         research
           ? `(SELECT ${researchInvalid}
             OR ${removedResult('generated_research', "'research-' || r.id")}
-            OR ${usedPeriodRecordChanged('generated_research', "'research-' || r.id")}
+            OR ${usedPeriodRecordClosed('generated_research', "'research-' || r.id")}
             OR ${overEarlierQuestions('generated_research', "'research-' || r.id")}
           FROM (SELECT 1) LEFT JOIN research_artifacts r ON r.id = ${researchKey})`
           : '1'
       }
-      WHEN l.id GLOB '${voiceDeliveryNode}*' THEN ${usedPeriodRecordChanged('voice_delivery', 'l.id')}${
+      WHEN l.id GLOB '${voiceDeliveryNode}*' THEN ${usedPeriodRecordClosed('voice_delivery', 'l.id')}${
         editsApart ? '' : ` OR ${deliveredResultEdited}`
       }
       ELSE ${(editsApart ? answerWithdrawn : answerMarkedClosed)('l.id')} OR ${answerSourceGone('l.id')} END`;
@@ -129,7 +137,7 @@ const barredAnswer = (editsApart = false) => `CASE
  * receipt alone does not say whether a Daily Summary was only made again. A
  * delivery to a call has no receipt; the result that it names is in the line. */
 export const closedApartFromEdits = (catalogs: Catalogs) => ({
-  closed: `${markedClosed(catalogs, true)} OR ${barredAnswer(true)}`,
+  closed: `${markedClosed(catalogs, true)} OR ${barredAnswer(true)} OR ${citesMarkedRecord(catalogs)}`,
   edited: `CASE
       WHEN l.id GLOB '${summaryNode}*' THEN ${reportSourceEdited('generated_summary', summaryId)}
       WHEN l.id GLOB '${researchNode}*' THEN ${reportSourceEdited('generated_research', `substr(l.id, ${researchNode.length + 1})`)}
@@ -143,7 +151,8 @@ export const closedApartFromEdits = (catalogs: Catalogs) => ({
  * The line of what it was built on also runs through saved summaries,
  * research and memories. A memory over a closed result gets its own mark only at
  * the next read of the memories, so what cites it is found here. A health period counts as edited when a record that was used in it
- * is edited to another value or deleted (see setupPeriodRecordMarks). An answer
+ * is edited to another value or deleted (see setupPeriodRecordMarks). A record
+ * counts as deleted from the first step of its deletion on (#4723). An answer
  * built on a voice call follows what the call had received up to that part.
  * Display asks less (see suppressExplicitlyRemovedHistory), so an answer can
  * stay on the screen and still be closed here.
@@ -157,27 +166,55 @@ export const closedApartFromEdits = (catalogs: Catalogs) => ({
  * CROSS JOIN and MATERIALIZED keep SQLite from indexing every stored link.
  */
 export async function readClosedIn(
+  ...args: Parameters<typeof readClosedLine>
+): Promise<string[]> {
+  return (await readClosedLine(...args)).closed;
+}
+
+/** The same for answers, with those that have a mark of their own, or get one
+ * when a deletion that stopped after its first step is finished. */
+export async function readClosedAnswers(
+  sql: SqlExecutor,
+  roots: string,
+  bindings: SqlValue[],
+) {
+  const { results, line, citing, closed } = await readClosedLine(
+    sql,
+    roots,
+    bindings,
+  );
+  const { marked } = await answersAfterDeletion(sql, results, line, citing);
+  return { closed, marked };
+}
+
+async function readClosedLine(
   sql: SqlExecutor,
   roots: string,
   bindings: SqlValue[],
   kind: SavedResultKind = 'generated_conversation',
-): Promise<string[]> {
+) {
   const results = await savedResultLine(sql);
   const node = kind === 'generated_conversation' ? '' : `${kind}:`;
   const { line, found } = await results.check(
     `SELECT '${node}' || root.id FROM (SELECT NULL AS id WHERE 0 UNION ALL ${roots}) root`,
     bindings,
-    { marked: markedClosed(results), barred: barredAnswer() },
+    {
+      marked: markedClosed(results),
+      barred: barredAnswer(),
+      citing: citesMarkedRecord(results),
+    },
   );
-  const shut = [...found.marked, ...found.barred];
-  if (!shut.length) return [];
+  const { citing } = found;
+  const marked = [...found.marked, ...citing];
+  const shut = [...marked, ...found.barred];
+  if (!shut.length) return { results, line, citing, closed: [] };
   // Most results name a closed one directly: they need no walk along the line.
   const direct = await results.naming(line, shut);
-  const closed = new Set([...found.marked, ...direct]);
-  const rest = line.filter(id => !closed.has(id));
+  const all = new Set([...marked, ...direct]);
+  const rest = line.filter(id => !all.has(id));
   if (rest.length)
-    for (const id of await results.builtOn(rest, [...closed])) closed.add(id);
-  return [...closed].flatMap(id =>
+    for (const id of await results.builtOn(rest, [...all])) all.add(id);
+  const closed = [...all].flatMap(id =>
     (
       node
         ? id.startsWith(node)
@@ -188,6 +225,7 @@ export async function readClosedIn(
       ? [id.slice(node.length)]
       : [],
   );
+  return { results, line, citing, closed };
 }
 
 /** Which of these saved results of one kind no model may read. */

@@ -1,5 +1,10 @@
 import { reportSourceEdited } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
+import {
+  answersAfterDeletion,
+  citesMarkedRecord,
+} from './markedRecordCitations';
+import { savedResultLine } from './savedResultLine';
 import { voiceCallMarkerSql } from './voiceCallLineage';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 import type { HistoricalDialogueParent } from '../ragConversation/conversationRetention';
@@ -62,8 +67,30 @@ export async function assertHistoricalDialogueParentsCurrent(
      ) LIMIT 1`,
     [JSON.stringify(parents), sessionId, sessionId],
   );
-  if (invalid.rows.length)
+  if (invalid.rows.length || (await closesWithDeletion(tx, parents)))
     throw new RetainedSourceInvalidError(
       'A historical conversation was removed.',
     );
+}
+
+/** Whether the finished deletion of a marked record gives one of these answers
+ * the closed receipt that the statement above refuses. */
+async function closesWithDeletion(
+  tx: SqlExecutor,
+  parents: readonly HistoricalDialogueParent[],
+) {
+  const results = await savedResultLine(tx);
+  const ids = parents.map(({ id }) => id);
+  const { line, found } = await results.check(
+    'SELECT value FROM json_each(?)',
+    [JSON.stringify(ids)],
+    { citing: citesMarkedRecord(results) },
+  );
+  const { closed } = await answersAfterDeletion(
+    tx,
+    results,
+    line,
+    found.citing,
+  );
+  return ids.some(id => closed.includes(id));
 }
