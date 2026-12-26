@@ -7,6 +7,7 @@ import { unusableAgentMemoryIds } from '../storage/savedMemorySourceState';
 import { ensureStatementMemoryJobs } from '../storage/userStatementMemoryJobs';
 import {
   conversationStatementMemory,
+  isTooLongForMemory,
   manualHistoryMemory,
 } from './userStatementMemory';
 
@@ -46,8 +47,7 @@ export async function processStatementMemoryJobs(
         if (source) candidate = conversationStatementMemory(source);
       }
       if (!active()) return { failed };
-      // Do not truncate a long original into a misleading partial health statement.
-      if (candidate && candidate.text.length > 4000) candidate = undefined;
+      if (candidate && isTooLongForMemory(candidate)) candidate = undefined;
       if (candidate) {
         // Exact repeated authored wording keeps its existing live source; no semantic merging
         // of negation or changed facts. Never rewrite memory supporting this same answer.
