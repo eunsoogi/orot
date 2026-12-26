@@ -7,7 +7,13 @@ import {
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
-import { contents, launch, saveMemory, type State } from './deletedMemoryText';
+import {
+  contents,
+  launch,
+  saveMemory,
+  tablesHoldingText,
+  type State,
+} from './deletedMemoryText';
 import { withSavedReports } from './savedReportsOverOneRecord';
 
 /** Another memory, which the person keeps. */
@@ -63,15 +69,34 @@ export async function withSavedMemory<T>(
   }
 }
 
-/** The committed rows of a connection, and `copy` of its file at that moment.
+/** Everything a database file holds: the rows of every table by its name, the
+ * tables among them that hold the text, and the schema, because the triggers
+ * decide what the next statement does. A file without the text needs no further
+ * check, so its schema, which is long, is not read. */
+export interface StoredContent {
+  rows: Record<string, unknown[]>;
+  withText: string[];
+  schema?: string;
+}
+
+/** The committed content of a connection, and `copy` of its file at that moment.
  * Opening a copy only to look at it takes longer than the look, because SQLite
- * reads the whole schema again. No other statement runs in between, so the rows
- * are those of the copied file. */
-export async function committedRows(connection: SqlDatabase, copy = () => {}) {
-  let rows: Record<string, unknown[]> = {};
+ * reads the whole schema again. No other statement runs in between, so the
+ * content is that of the copied file. */
+export async function committedContent(
+  connection: SqlDatabase,
+  copy = () => {},
+): Promise<StoredContent> {
+  let content: StoredContent = { rows: {}, withText: [] };
   await connection.transaction(async tx => {
     copy();
-    rows = await contents(tx);
+    const rows = await contents(tx);
+    content = { rows, withText: tablesHoldingText(rows) };
+    if (!content.withText.length) return;
+    const schema = await tx.execute(
+      'SELECT json_group_array(json_array(type, name, sql)) AS text FROM sqlite_master',
+    );
+    content.schema = String(schema.rows[0]?.text);
   });
-  return rows;
+  return content;
 }
