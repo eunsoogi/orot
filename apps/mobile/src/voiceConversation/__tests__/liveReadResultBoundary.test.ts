@@ -65,7 +65,7 @@ test('a projected result marks omitted rows partial for both item and byte limit
 
   const overBytes = canonicalLiveReadPayload(tool, {
     ...base,
-    items: [item, { ...item, evidenceId: 'e2', content: '가'.repeat(2800) }],
+    items: [item, { ...item, evidenceId: 'e2', content: '가'.repeat(11000) }],
   })!;
   expect(overBytes.payload.complete).toBe(false);
   expect(overBytes.payload.items.map(r => r.evidenceId)).toEqual(['e1']);
@@ -73,6 +73,21 @@ test('a projected result marks omitted rows partial for both item and byte limit
     liveCommonCatalog('common-tools-v4').acceptsResult(
       tool,
       overBytes.serialized,
+    ),
+  ).toBe(true);
+});
+
+test('a first item over the limit still sends that the answer is partial', () => {
+  const projected = canonicalLiveReadPayload(tool, {
+    items: [{ ...item, content: '가'.repeat(11000) }],
+    coverage: [],
+    conflicts: [],
+  })!;
+  expect(projected.payload).toEqual({ tool, items: [], complete: false });
+  expect(
+    liveCommonCatalog('common-tools-v4').acceptsResult(
+      tool,
+      projected.serialized,
     ),
   ).toBe(true);
 });

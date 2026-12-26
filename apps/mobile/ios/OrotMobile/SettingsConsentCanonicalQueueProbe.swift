@@ -33,7 +33,7 @@
             let finish: ([String: Any]) -> Void
             let owner = LiveResponsesAdmission.Owner(callID: "fixture-call", sessionID: "fixture-session", epoch: UUID())
             let task = ProbeTask(), successor = ProbeTask()
-            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture-source","evidenceRevision":"one","content":"synthetic"}]}"#
+            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"fixture-source","evidenceRevision":"one","content":"synthetic"}],"complete":true,"gaps":[]}"#
             var owned: SettingsConsentRealtimeFixture.CanonicalQueueOwner?
             var bridge: LiveResponsesToolBridge?
             var generation = 0

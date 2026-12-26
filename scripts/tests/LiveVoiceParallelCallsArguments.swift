@@ -6,7 +6,7 @@ import Foundation
 extension LiveVoiceParallelCallsHostRegression {
     static let health = "local-health-context"
     static let refused = #"{"reason":"invalid_arguments","status":"not_run"}"#
-    private static let period = #"{"tool":"local-health-context","items":[{"evidenceId":"e1","evidenceRevision":"r1","content":"synthetic"}]}"#
+    private static let period = #"{"tool":"local-health-context","items":[{"evidenceId":"e1","evidenceRevision":"r1","content":"synthetic"}],"complete":true,"gaps":[]}"#
 
     private static func sleep(_ name: String) -> String? {
         name == health ? #"{"topics":["sleep"]}"# : nil

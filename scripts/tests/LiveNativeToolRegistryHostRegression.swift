@@ -41,9 +41,9 @@ struct LiveNativeToolRegistryHostRegression {
         return value
     }
 
+    @MainActor
     static func result(_ items: [[String: String]]) -> String {
-        let data = try! JSONSerialization.data(withJSONObject: ["tool": "local-health-context", "items": items])
-        return String(decoding: data, as: UTF8.self)
+        health(items)
     }
 
     @MainActor
@@ -150,7 +150,7 @@ struct LiveNativeToolRegistryHostRegression {
     static func checkDispatch() {
         let valid = result([["evidenceId": "e1", "evidenceRevision": "v1", "content": "Slept 7h"]])
         precondition(RealtimeVoiceCanonicalHealthAdmission.validResult(valid), "valid canonical result")
-        precondition(!RealtimeVoiceCanonicalHealthAdmission.validResult(result([])), "empty items")
+        precondition(RealtimeVoiceCanonicalHealthAdmission.validResult(result([])), "a read without records")
         precondition(!RealtimeVoiceCanonicalHealthAdmission.validResult(
             result([["evidenceId": "e1", "evidenceRevision": "v1", "content": "a"],
                     ["evidenceId": "e1", "evidenceRevision": "v2", "content": "b"]]),
@@ -159,7 +159,7 @@ struct LiveNativeToolRegistryHostRegression {
             result([["evidenceId": "e1", "evidenceRevision": "v1", "content": "a", "raw": "x"]]),
         ), "extra item field")
         precondition(!RealtimeVoiceCanonicalHealthAdmission.validResult(
-            #"{"tool":"remember-conversation-answer","items":[{"evidenceId":"e","evidenceRevision":"v","content":"c"}]}"#,
+            #"{"tool":"remember-conversation-answer","items":[{"evidenceId":"e","evidenceRevision":"v","content":"c"}],"complete":true,"gaps":[]}"#,
         ),
         "other tool result")
         precondition(LiveNativeResultDispatchAuthority.ResultKind.canonicalHealth.allows(valid), "canonical kind")
@@ -197,6 +197,7 @@ struct LiveNativeToolRegistryHostRegression {
         checkDeclaredArguments()
         checkSettingsWitness()
         checkDispatch()
+        checkHealthResults()
         print("live native tool registry: passed")
     }
 }
