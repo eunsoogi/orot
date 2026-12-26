@@ -63,7 +63,7 @@ extension RealtimeVoiceLifecycleTests {
         XCTAssertEqual(sentArgs, request.rawArguments)
         XCTAssertTrue(authority.claim(call: request.call, challenge: ticketID))
         let content = String(repeating: "x", count: 2400)
-        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"issued","evidenceRevision":"current","content":""# + content + #""}]}"#
+        let output = #"{"tool":"local-health-context","items":[{"evidenceId":"issued","evidenceRevision":"current","content":""# + content + #""}],"complete":true,"gaps":[]}"#
         var settled: [Bool] = []
         let denied = expectation(description: "same call retired after output before continuation")
         mailbox.settle(ticketID, output: output) {
@@ -171,7 +171,7 @@ extension RealtimeVoiceLifecycleTests {
                 _ = mailbox.begin(request) { response = $0 }
                 let challengeID = try XCTUnwrap(challenge)
                 XCTAssertTrue(authority.claim(call: request.call, challenge: challengeID))
-                let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"source","evidenceRevision":"one","content":"synthetic"}]}"#
+                let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"source","evidenceRevision":"one","content":"synthetic"}],"complete":true,"gaps":[]}"#
                 let settled = expectation(description: disposition)
                 var ack: [Bool] = []
                 mailbox.settle(challengeID, output: exact) { value in ack.append(value); settled.fulfill() }

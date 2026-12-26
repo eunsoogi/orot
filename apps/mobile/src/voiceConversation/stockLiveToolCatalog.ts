@@ -20,6 +20,10 @@ export type StockLiveToolDescriptor = Readonly<{
  * same number (`LiveCommonToolCatalog.argumentLimit`). */
 export const liveArgumentLimit = 16 * 1024;
 
+/** One bound for the bytes of every result, whatever the read and the model.
+ * Native has the same number (`LiveCommonToolCatalog.resultLimit`). */
+export const liveResultLimit = 32 * 1024;
+
 const identifier = /^[a-z][a-z0-9_-]{0,63}$/u;
 
 function snapshot(value: unknown, depth = 0): unknown {
