@@ -188,9 +188,7 @@ describe('saved questions', () => {
       await before.unmount();
     }));
 
-  // Such an answer may be withdrawn as a whole. If it is drawn, the rest of it
-  // follows the rules of a card with unsaved questions.
-  test('an answer that lost one deleted question shows no wrong text or action', () =>
+  test('an answer that lost one deleted question follows the rules with the others', () =>
     reopenedVisitCards(['one'], async launch => {
       await saveStoredQuestions(launch, 'one', [1]);
       await launch.database.transaction(async tx => {
@@ -200,12 +198,9 @@ describe('saved questions', () => {
         await tx.commit();
       });
       const view = await joinedScreen(launch.database).mount();
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(500);
-      });
+      await screen.findByText(cardQuestion('one', 2));
       expect(count(cardQuestion('one'))).toBe(0);
-      const drawn = count(cardQuestion('one', 2));
-      expectCards({ offer: drawn, closed: 0, saved: 0 });
+      expectCards({ offer: 1, closed: 0, saved: 0 });
       await view.unmount();
     }));
 });

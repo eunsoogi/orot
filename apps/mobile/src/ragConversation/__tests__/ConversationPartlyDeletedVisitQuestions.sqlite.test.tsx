@@ -84,7 +84,8 @@ test.each(['current', 'earlier'] as const)(
             notifyLocalSourceDeleted('local');
           });
           await waitFor(() => expect(questionsShown()).toEqual(left));
-          expect(screen.getByText(answerText())).toBeTruthy();
+          // Its card can only be read, so the offer to save is not drawn.
+          expect(screen.queryByText(answerText())).toBeNull();
           expect(screen.queryByText(opening.text)).toBeNull();
           expect(screen.getByText('Answer before')).toBeTruthy();
           expect(screen.getByText('Answer after')).toBeTruthy();
@@ -98,7 +99,7 @@ test.each(['current', 'earlier'] as const)(
         const same = () => {
           expect(screen.getByText(questionText('q1'))).toBe(shown);
           expect(questionsShown()).toEqual(['q1', 'q2', 'q3']);
-          expect(screen.getByText(answerText())).toBeTruthy();
+          expect(screen.queryByText(answerText())).toBeNull();
         };
         for (const step of [
           () => move('inactive'),
