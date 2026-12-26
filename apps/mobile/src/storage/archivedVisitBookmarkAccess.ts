@@ -1,3 +1,4 @@
+import type { ArchivedVisitContent } from './archivedVisitContent';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   archivedVisitBookmarkOriginal,
@@ -11,10 +12,11 @@ export type VisitBookmarkQuestion = Readonly<{
   rationale: string;
 }>;
 
-export type ArchivedVisitInlineQuestion = VisitBookmarkQuestion & {
-  readonly priority: 'routine' | 'important';
-};
-type Preview = Readonly<{ questions: readonly ArchivedVisitInlineQuestion[] }>;
+export type ArchivedVisitPreview = Readonly<{
+  questions: Readonly<ArchivedVisitContent['questions']>;
+  notes: ArchivedVisitContent['notes'];
+}>;
+type Preview = ArchivedVisitPreview;
 type Lease = Readonly<{ id: string; version: number }>;
 type Current = () => boolean;
 
@@ -36,10 +38,7 @@ export function createArchivedVisitBookmarkAccess(
     row: Record<string, unknown> | undefined,
     id: string,
     current: Current,
-  ) => Promise<{
-    target: string;
-    questions: readonly ArchivedVisitInlineQuestion[];
-  } | null>,
+  ) => Promise<(ArchivedVisitContent & { target: string }) | null>,
   bookmark: (
     input: Omit<PreviewOwner, 'serialized'>,
     archived: { serialized: string; confirmProtected: () => Promise<boolean> },
@@ -83,6 +82,7 @@ export function createArchivedVisitBookmarkAccess(
             questions: Object.freeze(
               value.questions.map(question => Object.freeze({ ...question })),
             ),
+            notes: value.notes,
           }),
           owner: {
             artifactId: original.id,
