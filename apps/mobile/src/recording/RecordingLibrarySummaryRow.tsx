@@ -42,7 +42,7 @@ function reviewLabel(summary: RecordingLibrarySummary): string | undefined {
 
 function reviewStyle(summary: RecordingLibrarySummary) {
   if (isDeletionStopped(summary.source))
-    return [styles.reviewBadge, styles.reviewNeeds];
+    return [styles.reviewBadge, styles.deletionFailed];
   if (summary.transcriptReviewState === 'reviewed') {
     return [styles.reviewBadge, styles.reviewComplete];
   }
@@ -54,7 +54,7 @@ function reviewStyle(summary: RecordingLibrarySummary) {
 }
 
 function reviewTextStyle(summary: RecordingLibrarySummary) {
-  if (isDeletionStopped(summary.source)) return styles.reviewNeedsText;
+  if (isDeletionStopped(summary.source)) return styles.deletionFailedText;
   if (summary.transcriptReviewState === 'reviewed') {
     return styles.reviewCompleteText;
   }
@@ -107,7 +107,9 @@ export default function RecordingLibrarySummaryRow({
       disabled={disabled}
       onOpen={onOpen}
       onPlay={stopped ? undefined : onPlay}
-      hint={t('recording.library.openDetailsHint')}
+      hint={stopped ? undefined : t('recording.library.openDetailsHint')}
+      // A library that opens recordings in place has nothing to open here.
+      opens={!stopped || materialRow}
       accessibilityActions={{
         accessibilityActions: disabled
           ? undefined

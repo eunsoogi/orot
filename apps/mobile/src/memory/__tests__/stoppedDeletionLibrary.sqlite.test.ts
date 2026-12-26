@@ -16,6 +16,7 @@ import {
   kinds,
   newId,
   rowsOf,
+  type Files,
 } from '../testSupport/syntheticSources';
 
 beforeEach(() => {
@@ -112,6 +113,24 @@ test.each(kinds)(
           : { audioCleanupPending: false },
       );
       expect(await deletionRecords(database)).toEqual([id]);
+      close();
+    }),
+);
+
+test.each(kinds)(
+  'a %s that a restored backup brings back is deleted again in the same run',
+  kind =>
+    withReopenableDatabase(async f => {
+      const { id, kept, files, filename } = await stopDeletion(f, kind, closed);
+      const { database, close } = await restart(filename);
+      await openApp({ database, files, kind }).start();
+      expect(await rowsOf(database, id)).toEqual([]);
+      // The first database still holds the row, as a restored backup does.
+      const restored: Files = { [id]: 'original', [kept]: 'original' };
+      const app = openApp({ database: f.database, files: restored, kind });
+      await app.delete(id, 'detail');
+      expect(await rowsOf(f.database, id)).toEqual([]);
+      expect(restored).toEqual({ [kept]: 'original' });
       close();
     }),
 );

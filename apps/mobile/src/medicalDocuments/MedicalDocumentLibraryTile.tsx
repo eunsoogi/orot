@@ -11,6 +11,12 @@ import { materialShareDeleteActions } from '../layout/SwipeActionIconTiles';
 import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
 
+const fitTile = {
+  numberOfLines: 4,
+  adjustsFontSizeToFit: true,
+  minimumFontScale: 0.75,
+} as const;
+
 /** Keeps resting tile geometry while exposing progressive trailing Delete via the shared swipe host. */
 export function MedicalDocumentLibraryTile({
   document,
@@ -106,7 +112,15 @@ export function MedicalDocumentLibraryTile({
         >
           {title}
         </AppText>
-        {failure ? <AppText style={styles.failure}>{failure}</AppText> : null}
+        {failure ? (
+          // The square tile keeps its size, so larger text must still fit in it.
+          <AppText
+            style={[styles.failure, largeText && styles.readingFailure]}
+            {...(largeText ? {} : fitTile)}
+          >
+            {failure}
+          </AppText>
+        ) : null}
       </View>
       {!largeText && thumbnail}
     </Pressable>
@@ -181,6 +195,7 @@ const styles = StyleSheet.create({
     fontSize: appFontSizes.caption,
     textAlign: 'center',
   },
+  readingFailure: { textAlign: 'auto' },
   title: {
     textAlign: 'center',
     fontSize: appFontSizes.footnote,

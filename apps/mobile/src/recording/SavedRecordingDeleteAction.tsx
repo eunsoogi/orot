@@ -8,6 +8,7 @@ import {
 import { Alert } from 'react-native';
 import { AppText } from '../layout/AppText';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
@@ -234,6 +235,7 @@ export function SavedRecordingDeleteAction(props: Props) {
       {notice && props.active ? (
         <AppText
           accessibilityRole="alert"
+          style={{ color: appColors.danger }}
           testID="saved-recording-delete-error"
         >
           {t(notice)}

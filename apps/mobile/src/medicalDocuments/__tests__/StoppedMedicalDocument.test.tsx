@@ -1,11 +1,14 @@
 import '../../../test-support/mocks/conversationExecution';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { t } from '../../i18n';
+import { appColors } from '../../layout/appColors';
+import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { MedicalDocumentDestination } from '../../routes/MedicalDocumentDestination';
 import { recentRouteProps } from '../../routes/testSupport/recentRecordsRouteTestSupport';
 import { stopDeletionOf } from '../../storage/testSupport/stoppedDeletionRows';
+import { MedicalDocumentLibraryTile } from '../MedicalDocumentLibraryTile';
 import { MedicalDocumentSourceView } from '../MedicalDocumentSourceView';
 import { savedSourceDocument } from '../testSupport/medicalDocumentSourceViewFixtures';
 
@@ -39,7 +42,12 @@ test('the detail of a stopped deletion shows its failure and a new deletion, not
   const document = savedSourceDocument();
   await stopDeletionOf(document);
   await renderDetail(document);
-  expect(screen.getByRole('alert')).toHaveTextContent(failed);
+  const alert = screen.getByRole('alert');
+  expect(alert).toHaveTextContent(failed);
+  expect(StyleSheet.flatten(alert.props.style)).toMatchObject({
+    color: appColors.danger,
+    paddingHorizontal: pageHeadingHorizontalInset,
+  });
   expect(screen.getByTestId('medical-document-source-title')).toBeTruthy();
   expect(screen.getByTestId('medical-document-delete')).toBeEnabled();
   for (const id of content) expect(screen.queryByTestId(id)).toBeNull();
@@ -84,3 +92,34 @@ test('the library names the failure on that document only and still opens it', a
   await fireEvent.press(tile);
   expect(openDocument).toHaveBeenCalledWith('stopped');
 });
+
+test.each([true, false])(
+  'the failure on a tile follows its title and fits a square tile (large text: %s)',
+  async largeText => {
+    const document = savedSourceDocument();
+    await stopDeletionOf(document);
+    await render(
+      <MedicalDocumentLibraryTile
+        document={document}
+        index={0}
+        title="Synthetic.pdf"
+        date="2035. 1. 1."
+        photo={false}
+        side={125}
+        largeText={largeText}
+        disabled={false}
+        thumbnail={null}
+        accessory={null}
+        revealed={false}
+        onRevealedChange={jest.fn()}
+        onOpen={jest.fn()}
+      />,
+    );
+    const align = (text: string) =>
+      StyleSheet.flatten(screen.getByText(text).props.style).textAlign;
+    expect(align(failed)).toBe(align('Synthetic.pdf'));
+    expect(screen.getByText(failed).props.adjustsFontSizeToFit).toBe(
+      largeText ? undefined : true,
+    );
+  },
+);

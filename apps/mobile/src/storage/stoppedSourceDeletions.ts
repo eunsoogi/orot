@@ -61,10 +61,18 @@ export async function noteStoppedDeletions(
   rows: readonly { readonly id: string }[],
 ) {
   const owner = readableRecordOwner(records);
-  if (!owner || !rows.length) return;
+  if (owner) await noteStoppedRows(owner, rows);
+}
+
+/** The same for a list that reads its rows from the database itself. */
+export async function noteStoppedRows(
+  sql: SqlExecutor,
+  rows: readonly { readonly id: string }[],
+) {
+  if (!rows.length) return;
   const only = rows.length === 1 ? rows[0]!.id : null;
   const stopped = new Set(
-    (await readStoppedSourceDeletions(owner, only))
+    (await readStoppedSourceDeletions(sql, only))
       .map(item => item.id)
       .filter(id => !isDeletingSource(id)),
   );

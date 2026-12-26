@@ -29,7 +29,7 @@ export interface StoppedDeletionPorts {
 export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
   let running: Promise<void> | undefined;
   let waiting = false;
-  // IDs are random and never used again.
+  // A restored backup can bring an ID back, so the row itself is asked too.
   const finished = new Set<string>();
 
   function finish(records?: RecordRepository): Promise<void> {
@@ -105,8 +105,10 @@ export function createStoppedDeletionFinisher(ports: StoppedDeletionPorts) {
     finish,
     /** The running attempt, if any. It never rejects. */
     running: () => running,
-    /** This attempt or an earlier one of this process removed the item. */
-    removed: (id: string) => finished.has(id),
+    /** Whether this process finished the deletion of this item. */
+    finished: (id: string) => finished.has(id),
+    isStored: async (id: string) =>
+      (await (await ports.open()).sourceRecords.get(id)) !== null,
   };
 }
 
@@ -144,6 +146,8 @@ export function afterStoppedDeletions<T>(
   remove: () => Promise<T>,
 ): Promise<T> {
   const start = () =>
-    finisher.removed(id) ? Promise.resolve(removed) : remove();
+    finisher.finished(id)
+      ? finisher.isStored(id).then(stored => (stored ? remove() : removed))
+      : remove();
   return finisher.running()?.then(start) ?? start();
 }

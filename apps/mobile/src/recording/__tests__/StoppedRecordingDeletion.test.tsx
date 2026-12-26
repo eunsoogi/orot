@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { t } from '../../i18n';
+import { appColors } from '../../layout/appColors';
 import { stopDeletionOf } from '../../storage/testSupport/stoppedDeletionRows';
 import RecordingLibraryPanel from '../RecordingLibraryPanel';
 import type { RecordingLibraryService } from '../recordingLibraryService';
@@ -53,6 +55,15 @@ test('the library names the failure on that recording and offers neither play no
       .props.accessibilityActions.map((item: { name: string }) => item.name);
   expect(actions('stopped')).toEqual(['delete']);
   expect(actions('other')).toEqual(['share', 'delete']);
+  // The detail offers no audio or transcript, so nothing promises them.
+  expect(row.props.accessibilityHint).toBeUndefined();
+  expect(
+    screen.getByTestId('recording-details-other').props.accessibilityHint,
+  ).toBe(t('recording.library.openDetailsHint'));
+  expect(screen.getByTestId('recording-row-chevron-stopped')).toBeTruthy();
+  expect(
+    StyleSheet.flatten(screen.getByText(failed).props.style),
+  ).toMatchObject({ color: appColors.danger });
   await fireEvent.press(row);
   expect(open).toHaveBeenCalledTimes(1);
 });
@@ -67,6 +78,7 @@ test('a library that opens recordings in place does not open that one', async ()
     />,
   );
   await fireEvent.press(await screen.findByTestId('recording-details-stopped'));
+  expect(screen.queryByTestId('recording-row-chevron-stopped')).toBeNull();
   expect(screen.queryByTestId('recording-export-panel')).toBeNull();
   expect(screen.queryByTestId('recording-detail')).toBeNull();
 });

@@ -3,7 +3,10 @@ import type { RecentSourceRow } from '@orot/storage';
 import { createOwnedRecentPageContinuation } from '../storage/ownedRecentPageContinuation';
 import { bindIndexedRecentDocumentOwner } from './indexedRecentDocumentOwner';
 import { readCommittedRecentSourcePage } from '../storage/committedRecentSourcePage';
-import { noteStoppedDeletions } from '../storage/stoppedSourceDeletions';
+import {
+  noteStoppedDeletions,
+  noteStoppedRows,
+} from '../storage/stoppedSourceDeletions';
 import { observeStoredRecordsRead } from '../storage/storedRecordsSeenDate';
 
 export interface RecentMediaRow extends RecentSourceRow {
@@ -26,6 +29,8 @@ export async function loadRecentSourceMaterial(
     signal: AbortSignal;
     canRetry: () => Promise<boolean>;
     isCurrent?: () => boolean;
+    /** Also find the rows whose deletion did not finish. */
+    noteStopped?: boolean;
   },
 ) {
   const requestCurrent = () =>
@@ -55,7 +60,7 @@ export async function loadRecentSourceMaterial(
   // Never offer that metadata after the actual connection owner is replaced.
   if (!current()) throw unavailable();
   noteRead(rows.length > 0);
-  return rows.map(row => {
+  const page = rows.map(row => {
     const published = bindIndexedRecentDocumentOwner(row, current);
     continuations.bind(published, {
       database: owner,
@@ -64,6 +69,12 @@ export async function loadRecentSourceMaterial(
     });
     return published;
   });
+  if (options?.noteStopped) {
+    await noteStoppedRows(owner, page);
+    if (!requestCurrent()) return [];
+    if (!current()) throw unavailable();
+  }
+  return page;
 }
 
 loadRecentSourceMaterial.cursorForPageRow = continuations.cursorForPageRow;

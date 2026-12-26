@@ -228,11 +228,11 @@ export function createRecordingLibraryService(
       });
     },
     // Not `deleteByPerson`: the running attempt that it waits for calls this.
-    finishStoppedDeletion: (sourceId, records, verify) =>
+    finishStoppedDeletion: (sourceId, _records, verify) =>
       deleteQueued(
         sourceId,
         undefined,
-        () => notifySavedRecordingDetailDeleted(records, sourceId),
+        repository => notifySavedRecordingDetailDeleted(repository, sourceId),
         verify,
       ),
     deleteRecording: (sourceId, timingProbe) =>
