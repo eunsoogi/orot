@@ -81,6 +81,9 @@ async function readAttestedPin(tx: SqlExecutor, id: string) {
   return { reference, body, owner: row.result_json };
 }
 
+const interrupted = () =>
+  new Error('The bookmarked summary could not be read as one state.');
+
 /** Historical body only: join the original pin and proven numeric correction,
  * then reprove exact bytes after the asynchronous native protection witness. */
 export async function readBookmarkedHistoricalHealthSummary(
@@ -91,14 +94,17 @@ export async function readBookmarkedHistoricalHealthSummary(
 ): Promise<HistoricalBookmarkedHealthSummary | null> {
   if (!current()) return null;
   const epoch = acquireIndependentReadEpoch(database);
-  if (!epoch) return null;
+  if (!epoch) throw interrupted();
   try {
-    return await readSelected(
+    const summary = await readSelected(
       database,
       id,
       () => current() && epoch.current(),
       confirmProtected,
     );
+    // A write that cut this read short says nothing about the saved body.
+    if (!summary && current() && !epoch.current()) throw interrupted();
+    return summary;
   } finally {
     epoch.dispose();
   }

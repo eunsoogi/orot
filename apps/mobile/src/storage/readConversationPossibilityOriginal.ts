@@ -136,6 +136,11 @@ export async function selectConversationPossibilityOriginal(
     : null;
 }
 
+const interruptedBookmarkRead = () =>
+  new Error('The bookmarked report could not be read as one state.');
+
+/** With `requireReference` the reader belongs to a bookmark: a failed or cut
+ * short read throws there, and only an unavailable original gives null. */
 export function createConversationPossibilityOriginalReader(
   database: SqlDatabase,
   isCurrentDatabase: (owner: SqlDatabase) => boolean = () => false,
@@ -154,7 +159,10 @@ export function createConversationPossibilityOriginalReader(
     } = input;
     const { id: sessionId, version } = input.lease;
     const epoch = acquireIndependentReadEpoch(database);
-    if (!epoch) return null;
+    if (!epoch) {
+      if (requireReference) throw interruptedBookmarkRead();
+      return null;
+    }
     const current = () =>
       callerCurrent() && isCurrentDatabase(database) && epoch.current();
     const selected = async () => {
@@ -200,6 +208,7 @@ export function createConversationPossibilityOriginalReader(
       if (!savedDisplay && (!first || (await confirmProtected()) !== true))
         return null;
       const last = savedDisplay || !current() ? first : await selected();
+      if (requireReference && !epoch.current()) throw interruptedBookmarkRead();
       if (!last?.result || last.raw !== first?.raw || !current()) return null;
       return {
         ...last.result,
@@ -212,7 +221,9 @@ export function createConversationPossibilityOriginalReader(
             }
           : {}),
       };
-    } catch {
+    } catch (error) {
+      // The screen of a bookmark tells a failed read from a missing original.
+      if (requireReference) throw error;
       return null;
     } finally {
       epoch.dispose();

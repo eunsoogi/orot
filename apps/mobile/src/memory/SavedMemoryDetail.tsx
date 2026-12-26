@@ -1,6 +1,7 @@
 import { SavedConversationAnswerDetail } from './SavedConversationAnswerDetail';
 import { SavedGeneratedReportDetail } from './SavedGeneratedReportDetail';
 import { SavedMemoryContent } from './SavedMemoryContent';
+import { retainsRouteData } from './savedMemoryReadOwnership';
 import { useSavedMemoryPresentationKey } from './useSavedMemoryPresentationKey';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { useNavigationLeaveStateRegistration } from '../navigation';
@@ -67,7 +68,9 @@ export function SavedMemoryDetail({
     if (!proof) return load;
     const read = load ?? contextLoad;
     return async () => {
-      const current = () => ownership?.isCurrent() !== false;
+      // An empty list says that the memory changed or is gone. A lock or a
+      // failed check throws, so the detail stays loading or offers Retry.
+      const current = () => retainsRouteData(ownership);
       if (!(await proof(current))) return [];
       const rows = await read();
       return (await proof(current)) ? rows : [];

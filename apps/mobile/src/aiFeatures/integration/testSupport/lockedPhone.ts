@@ -24,6 +24,8 @@ export function lockedPhone() {
   const { prepare } = DatabaseSync.prototype;
   const phone = {
     refusing: false,
+    /** Every read fails for a reason that has nothing to do with the lock. */
+    failing: false,
     reads: 0,
     /** Locks at this statement, before the app has heard of the lock. */
     lockAtRead: undefined as number | undefined,
@@ -35,6 +37,14 @@ export function lockedPhone() {
         device.lock();
         locked = true;
         display.lock();
+      });
+      await act(async () => device.open());
+    },
+    /** The person leaves the unlocked app and comes back. */
+    async comeBack() {
+      await act(async () => {
+        device.leave('inactive');
+        device.leave();
       });
       await act(async () => device.open());
     },
@@ -62,6 +72,7 @@ export function lockedPhone() {
       device.lock();
     }
     if (phone.refusing && locked) throw new Error('Synthetic protected file.');
+    if (phone.failing) throw new Error('Synthetic failed read.');
     return prepare.call(this, sql);
   };
   return phone;

@@ -3,10 +3,17 @@ import { reportSavedMemoryRead } from './savedMemoryReadDiagnostics';
 import {
   withReviewRequest,
   presentSavedMemoryRead,
+  retainsRouteData,
   type SavedMemoryReadIdentity,
   type ReadySavedMemoryRead,
   type SavedMemoryTarget,
 } from './savedMemoryReadOwnership';
+import {
+  displayReadInterrupted,
+  displayReadLocked,
+} from '../storage/unreadDisplay';
+import { useSavedMemoryWait } from './useSavedMemoryWait';
+import { useUnreadMemoryDetail } from './useUnreadMemoryDetail';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { SavedMemoryLoaderContext } from './SavedMemoryLoaderContext';
 import { AppState } from 'react-native';
@@ -23,7 +30,6 @@ import {
   type SavedMemory,
 } from './unifiedSavedMemories';
 export type { SavedMemory } from './unifiedSavedMemories';
-const READ_WAIT_MS = 10_000;
 export function useSavedMemories(
   suppliedLoad?: () => Promise<SavedMemory[]>,
   enabled = true,
@@ -32,6 +38,9 @@ export function useSavedMemories(
 ) {
   const historicalDetailId =
     target === 'list' ? undefined : (target.detailId ?? null);
+  const unread = useUnreadMemoryDetail(enabled && target !== 'list', (...a) =>
+    read(...a),
+  );
   const selected = useRef<(() => boolean) | undefined>(undefined);
   selected.current = target === 'list' ? undefined : target.owner;
   const contextLoad = useContext(SavedMemoryLoaderContext);
@@ -47,27 +56,16 @@ export function useSavedMemories(
   enabledNow.current = enabled;
   const started = useRef(false);
   const quietToken = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clearReadTimer = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-  }, []);
+  const wait = useSavedMemoryWait();
   const close = useCallback(() => {
-    if (timer.current !== null)
-      reportSavedMemoryRead('saved_memory_wait', 'cancelled');
-    clearReadTimer();
+    wait.cancel();
     generation.current += 1;
     started.current = false;
+    unread.release();
     setRead(null);
     setState('idle');
-  }, [clearReadTimer]);
-  const ownsData = useCallback(
-    () =>
-      (ownership?.isRetained?.() ??
-        ownership?.isRouteActive?.() ??
-        ownership?.isCurrent()) !== false,
-    [ownership],
-  );
+  }, [wait, unread]);
+  const ownsData = useCallback(() => retainsRouteData(ownership), [ownership]);
   const canAct = useCallback(
     () =>
       enabledNow.current &&
@@ -85,25 +83,24 @@ export function useSavedMemories(
       const base = generation.current;
       const token = ++quietToken.current;
       let request = base;
+      const attempt = { resumeMaintenance, quiet };
+      const listing = historicalDetailId === undefined;
       if (!quiet) {
         started.current = true;
-        if (timer.current !== null)
-          reportSavedMemoryRead('saved_memory_wait', 'cancelled');
-        clearReadTimer();
-        reportSavedMemoryRead('saved_memory_wait', 'started');
+        unread.release();
         request = ++generation.current;
         setReadOnlyRequest(
           resumeMaintenance ? null : { load, ownership, historicalDetailId },
         );
         setState('loading');
         setRead(null);
-        timer.current = setTimeout(() => {
+        wait.start(() => {
           if (generation.current !== request) return;
           generation.current += 1;
-          timer.current = null;
           reportSavedMemoryRead('saved_memory_wait', 'timeout');
           setState('failed');
-        }, READ_WAIT_MS);
+          unread.hold(attempt);
+        });
       }
       try {
         const pendingRead = () =>
@@ -112,7 +109,12 @@ export function useSavedMemories(
           selectedOwner?.() !== false &&
           generation.current === request &&
           (!quiet || quietToken.current === token);
-        const listing = historicalDetailId === undefined;
+        // An opened memory waits for the unlock; the list keeps its own Retry.
+        if (!listing && (await displayReadLocked())) {
+          if (generation.current !== request) return;
+          unread.hold(attempt);
+          return wait.cancel();
+        }
         const readStored = () => loadUnifiedLocalMemories(pendingRead, listing);
         const rows =
           load === loadUnifiedLocalMemories ? await readStored() : await load();
@@ -152,7 +154,7 @@ export function useSavedMemories(
           // Only now: the shown rows belong to the previous request until these
           // replace them. Supersedes an in-flight foreground read and its timer.
           request = ++generation.current;
-          clearReadTimer();
+          wait.clear();
         }
         if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'completed');
         const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
@@ -174,6 +176,7 @@ export function useSavedMemories(
               : undefined,
         });
         setState('ready');
+        unread.release();
         if (
           resume &&
           (historicalDetailId === undefined ||
@@ -182,16 +185,19 @@ export function useSavedMemories(
         )
           resumeStatementMemoryAfterRead(isCurrent);
       } catch {
+        const interrupted = !listing && (await displayReadInterrupted());
         const live = !quiet || quietToken.current === token;
         if (live && generation.current === request && ownsData()) {
+          unread.hold(attempt);
+          if (interrupted) return wait.cancel();
           if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'failed');
           setState(selectedOwner?.() === false ? 'invalidated' : 'failed');
         }
       } finally {
-        if (generation.current === request) clearReadTimer();
+        if (generation.current === request) wait.clear();
       }
     },
-    [load, clearReadTimer, canAct, ownsData, historicalDetailId, ownership],
+    [load, wait, unread, canAct, ownsData, historicalDetailId, ownership],
   );
   const refresh = useCallback(() => read(true), [read]);
   const refreshReadOnly = useCallback(() => read(false), [read]);
@@ -207,11 +213,10 @@ export function useSavedMemories(
       if (!ownsData()) close();
     });
     return () => {
-      if (timer.current !== null)
-        reportSavedMemoryRead('saved_memory_wait', 'cancelled');
-      clearReadTimer();
+      wait.cancel();
       generation.current += 1;
       started.current = false;
+      unread.release();
       unsubscribeOwner?.();
       unsubscribeClear();
       unsubscribeSource();
@@ -220,7 +225,8 @@ export function useSavedMemories(
     refresh,
     refreshQuietly,
     close,
-    clearReadTimer,
+    wait,
+    unread,
     ownership,
     ownsData,
     invalidate,
@@ -228,12 +234,7 @@ export function useSavedMemories(
   useEffect(() => {
     if (enabled && !started.current && state !== 'invalidated') refresh();
   }, [enabled, refresh, state]);
-  useSavedMemoryCommitFollow({
-    enabled,
-    started,
-    ownsData,
-    refreshQuietly,
-  });
+  useSavedMemoryCommitFollow({ enabled, started, ownsData, refreshQuietly });
   return {
     ...presentSavedMemoryRead({
       loadedSnapshot,

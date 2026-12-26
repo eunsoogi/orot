@@ -26,6 +26,8 @@ export const withLockedDailyReport = (
         report: { runId: string; revision: number };
       }
     >;
+    /** The running app, without the read that `app` starts with. */
+    services: () => ReturnType<typeof startDailyServices>['services'];
     restart: () => void;
   }) => Promise<void>,
 ) =>
@@ -56,6 +58,7 @@ export const withLockedDailyReport = (
           if (saved.status !== 'saved') throw new Error('No saved report.');
           return { ...services, report: saved };
         },
+        services: () => running.services,
         restart() {
           running.close();
           running = startDailyServices(filename, model);

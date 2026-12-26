@@ -1,6 +1,11 @@
 import { dailyReportSectionDisplay } from '../../ragConversation/dailyReportSectionDisplay';
 import type { DailyReportSectionDisplay } from '../../ragConversation/dailyReportSectionLayout';
 import {
+  displayReadInterrupted,
+  displayReadLocked,
+  onDisplayReadable,
+} from '../../storage/unreadDisplay';
+import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
@@ -69,7 +74,14 @@ function SavedReportMessage({
     useState<readonly DailyReportSectionDisplay[]>();
   useEffect(() => {
     let controller: AbortController | undefined;
+    // The last read gave no result: a lock kept it waiting, or it failed.
+    let unread = false;
     async function restore(read: AbortController) {
+      if (await displayReadLocked()) {
+        if (!read.signal.aborted) unread = true;
+        return;
+      }
+      if (read.signal.aborted) return;
       // Shown as saved: no source check. Sources resolve only when the
       // source panel is opened (the conversation's resolver scope).
       const saved = await services.dailyReport?.lookup(
@@ -80,10 +92,12 @@ function SavedReportMessage({
       if (read.signal.aborted) return;
       // A replaced store owner: read the new owner's saved values.
       if (saved && dailyReportPresentationOwnerLost(saved)) return refresh();
-      if (!exact && ['missing', 'deleted'].includes(saved?.status ?? ''))
-        return;
+      // This says nothing about the report, so it is not a changed one.
+      if (!saved || saved.status === 'error')
+        throw new Error('The saved report could not be read.');
+      if (!exact && ['missing', 'deleted'].includes(saved.status))
+        return setContent('');
       if (
-        !saved ||
         saved.status !== 'saved' ||
         (exact &&
           (saved.runId !== exact.runId || saved.revision !== exact.revision))
@@ -97,6 +111,20 @@ function SavedReportMessage({
       setContent(conversationDailyReportText(saved));
       setSections(dailyReportSectionDisplay(saved));
     }
+    const start = () => {
+      controller?.abort();
+      unread = false;
+      const read = new AbortController();
+      controller = read;
+      restore(read).catch(async () => {
+        const interrupted = await displayReadInterrupted();
+        if (read.signal.aborted) return;
+        unread = true;
+        if (interrupted) return;
+        setDisplayKey(targetKey);
+        setContent(t('dailyReport.lookupError'));
+      });
+    };
     const refresh = () => {
       // Fence the old read before clearing: a late lookup/source result must not resurrect deleted prose.
       controller?.abort();
@@ -104,20 +132,18 @@ function SavedReportMessage({
       setContent('');
       setShown(undefined);
       setSections(undefined);
-      const read = new AbortController();
-      controller = read;
-      restore(read).catch(() => {
-        if (!read.signal.aborted) {
-          setDisplayKey(targetKey);
-          setContent(t('dailyReport.lookupError'));
-        }
-      });
+      start();
     };
+    // A card that shows its report, or a changed one, reads nothing here.
+    const stopReadable = onDisplayReadable(() => {
+      if (unread) start();
+    });
     const unsubscribeClear = subscribeLocalDataClear(refresh);
     const unsubscribeSource = subscribeLocalSourceDeletion(refresh);
     refresh();
     return () => {
       controller?.abort();
+      stopReadable();
       unsubscribeClear();
       unsubscribeSource();
     };

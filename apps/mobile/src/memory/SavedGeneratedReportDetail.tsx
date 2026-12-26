@@ -30,30 +30,27 @@ export function SavedGeneratedReportDetail({
   onCurrentHealthSummary?: (isCurrent: () => boolean) => void;
 }) {
   const [result, setResult] = useState<SavedGeneratedReportProjection>();
+  const [failed, setFailed] = useState(false);
   const settled = useRef(false);
-  const { attempt, begin } = useRetryUnsettledMemoryRead(
+  const { attempt, read } = useRetryUnsettledMemoryRead(
     blocked,
     settled,
     isReadCurrent,
     readOwnership,
   );
   useLayoutEffect(() => {
-    let mounted = true;
-    const controller = new AbortController();
-    const admitted = begin();
-    const isCurrent = () => mounted && !controller.signal.aborted && admitted();
-    // The saved original is read once from the store; the app adds no
-    // separate protection admission, loss watcher or display gate.
-    const admission = { confirm: async () => isCurrent() };
-    if (!isCurrent()) return;
-    const load = async () => {
+    // The saved original is read once from the store. Only a lock keeps that
+    // read waiting; the store itself gets no further protection admission.
+    let owned = () => true;
+    const load = async (isCurrent: () => boolean) => {
+      const admission = { confirm: async () => isCurrent() };
       if (reportKind === 'disease_possibilities') {
         const reader = await openGeneratedReportReader();
-        return isCurrent()
-          ? reader.readBookmarkedDiseasePossibilities(artifactId, isCurrent)
-          : null;
+        owned = () => reader.catalogOwnerCurrent?.() !== false;
+        return reader.readBookmarkedDiseasePossibilities(artifactId, isCurrent);
       }
       const storage = await openSavedGeneratedReportReferences();
+      owned = () => storage.isCurrentDatabase?.() !== false;
       if (!isCurrent()) return null;
       if (reportKind === 'conversation_disease_possibilities') {
         const exact = await storage.readBookmarkedConversationPossibility(
@@ -134,24 +131,34 @@ export function SavedGeneratedReportDetail({
         ? { paragraphs: [], dailyReport: dailyReportPresentation(report) }
         : null;
     };
-    const publish = (report: typeof result) => {
-      if (!isCurrent()) return;
-      settled.current = true;
-      setResult(report);
-    };
-    load().then(publish, () => publish(null));
-    return () => {
-      mounted = false;
-      controller.abort();
-    };
+    return read<NonNullable<SavedGeneratedReportProjection> | null>(
+      async current => {
+        const report = await load(current);
+        // Without its database an empty result says nothing about the original.
+        if (!report && !owned())
+          throw new Error('The saved report could not be read.');
+        return report;
+      },
+      report => {
+        setFailed(false);
+        setResult(report);
+      },
+      () => setFailed(true),
+    );
   }, [
     artifactId,
     attempt,
     canDisplay,
     reportKind,
-    begin,
+    read,
     onCurrentHealthSummary,
   ]);
   if (!canDisplay()) return null;
-  return <SavedGeneratedReportBody reportKind={reportKind} result={result} />;
+  return (
+    <SavedGeneratedReportBody
+      reportKind={reportKind}
+      result={result}
+      failed={failed}
+    />
+  );
 }
