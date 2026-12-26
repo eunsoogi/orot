@@ -9,7 +9,7 @@ export { bindRecordingToVisit, readRecapBinding, unbindRecordingFromVisit } from
 export { loadCurrentRecapInput } from './recapInput';
 export { everyRecordMarkedDeleted, markerMatchesKind, recordMarkedDeleted } from './deletionMarks';
 export { listAbsentSourceIds, listUnusableSourceIds } from './recordSourcePresence';
-export { visitRecordOutlivedSource } from './visitAnswerSourceDeletion';
+export { visitRecordOutlivedSource, visitRecordsOutlivedSource } from './visitAnswerSourceDeletion';
 export { cacheRecapResult, markRecapSaved, readCurrentRecapResult } from './recapResults';
 export type { RecordKind, RecordMap, SyncCheckpoint } from './contracts';
 export { CURRENT_SCHEMA_VERSION, runMigrations } from './migrations';

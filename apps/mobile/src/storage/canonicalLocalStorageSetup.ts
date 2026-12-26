@@ -12,6 +12,7 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { completeSavedMemorySources } from './savedMemorySourceSetup';
+import { carryTriggerDefinitions } from './triggerDefinition';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
 import { installFirstWriteSchema } from './firstWriteSchema';
 import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
@@ -68,6 +69,7 @@ export async function completeCanonicalLocalStorageSetup(
     if (!current()) throw new Error('The canonical database owner retired.');
   };
   assertCurrent();
+  let carryTriggers = () => {};
   await database.transaction(async transaction => {
     assertCurrent();
     await installAgentMemorySchema(transaction);
@@ -81,7 +83,9 @@ export async function completeCanonicalLocalStorageSetup(
     // If the scene retired while the transaction was held, do not first
     // commit the Visit bootstrap on an owner that can no longer be adopted.
     assertCurrent();
+    carryTriggers = carryTriggerDefinitions(database, transaction);
   });
+  carryTriggers();
   assertCurrent();
   await installMissingResearchSchema(database);
   assertCurrent();

@@ -1,13 +1,18 @@
 import { schemaInstalled } from './schemaInstalled';
-import { visitGeneratedSourcesAvailable } from './visitGeneratedSourcePolicy';
+import { rowsByKey, wantedKeys } from './rowsByKey';
+import { visitGeneratedSourceCheck } from './visitGeneratedSourcePolicy';
 import {
-  appendVisitQuestionPeriod,
+  appendVisitQuestionPeriods,
   setupVisitQuestionPeriods,
 } from './visitQuestionPeriods';
 import { VisitQuestionHealthContextSourceSchema } from '@orot/domain';
 import { SavedVisitQuestionsReadError } from '../aiFeatures/integration/savedVisitQuestionCitation';
-import type { SqlExecutor } from '@orot/storage';
-import type { VisitQuestion } from '@orot/domain';
+import { readStoredRecordsByIds } from '@orot/storage';
+import type { RecordRepository, SqlExecutor } from '@orot/storage';
+import type {
+  VisitQuestion,
+  VisitQuestionHealthContextSource,
+} from '@orot/domain';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../healthEvidence/healthContext/scope';
@@ -50,26 +55,45 @@ export async function markCurrentVisitPeriod(
 
 /** An old missing contributor cannot be reconstructed from an unchanged aggregate.
  * Quarantine only the old artifact; later verified captures do not inherit its lifetime limit. */
-export async function legacyVisitPeriodAvailable(
+export const legacyVisitPeriodAvailable = async (
   tx: SqlExecutor,
   question: VisitQuestion,
-) {
+) => (await listAvailableVisitPeriods(tx, [question])).has(question.id);
+
+/** Which of these stored questions that is true for. The number of statements
+ * does not depend on the number of questions, except that a question without a
+ * stored decision needs one health report per cited period, once. */
+export async function listAvailableVisitPeriods(
+  tx: SqlExecutor,
+  questions: readonly VisitQuestion[],
+): Promise<ReadonlySet<string>> {
+  if (!questions.length) return new Set();
   await setupVisitPeriodPolicy(tx);
-  for (const source of question.healthContextSources ?? [])
-    await appendVisitQuestionPeriod(tx, question.id, source);
-  const revision = fingerprint(question);
-  const { available, settled } = await evaluateVisitPeriod(
+  await appendVisitQuestionPeriods(
     tx,
-    question,
-    revision,
+    questions.flatMap(({ id, healthContextSources }) =>
+      (healthContextSources ?? []).map(source => ({ questionId: id, source })),
+    ),
   );
-  if (settled) return available;
-  await tx.execute('INSERT OR IGNORE INTO visit_period_policy VALUES (?,?,?)', [
-    question.id,
-    revision,
-    available ? 'current' : 'quarantined',
-  ]);
-  return available;
+  const evaluated = await evaluateVisitPeriods(tx, questions);
+  const decided = evaluated.filter(({ settled }) => !settled);
+  if (decided.length)
+    await tx.execute(
+      `INSERT OR IGNORE INTO visit_period_policy
+        SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?)`,
+      [
+        JSON.stringify(
+          decided.map(({ id, revision, available }) => [
+            id,
+            revision,
+            available ? 'current' : 'quarantined',
+          ]),
+        ),
+      ],
+    );
+  return new Set(
+    evaluated.flatMap(({ id, available }) => (available ? [id] : [])),
+  );
 }
 
 /** Observe the exact stored status without setup, settlement or aggregate reads. */
@@ -88,56 +112,123 @@ export async function readStoredVisitPeriodStatus(
 
 /** The same evaluator is used by normal settlement and by the selected
  * recent detail, whose policy proof must never be changed by its own read. */
-async function evaluateVisitPeriod(
+async function evaluateVisitPeriods(
   tx: SqlExecutor,
-  question: VisitQuestion,
-  revision: string,
+  questions: readonly VisitQuestion[],
 ) {
-  if (
-    !(await visitGeneratedSourcesAvailable(
-      tx,
-      question.generatedArtifactSources,
-    ))
-  )
-    return { available: false, settled: true };
-  const status = await readStoredVisitPeriodStatus(tx, question.id, revision);
-  if (status !== 'unsettled')
-    return { available: status === 'current', settled: true };
-  let available = true;
-  for (const source of question.healthContextSources ?? []) {
-    if (!['measurements', 'activity'].includes(source.scope.topic)) continue;
-    const report = await readHealthContextReport(tx, source.scope.window, [
-      source.scope.topic,
-    ]);
-    if (
-      report.deletionGeneration !== source.deletionGeneration ||
-      healthContextRevision(source.scope, report) !== source.revision
-    )
-      available = false;
+  const parentsAvailable = visitGeneratedSourceCheck(
+    tx,
+    questions.flatMap(question => question.generatedArtifactSources ?? []),
+  );
+  const stored = rowsByKey(
+    tx,
+    questions.map(({ id }) => id),
+    `SELECT question_id AS key, revision, status FROM visit_period_policy WHERE question_id IN (${wantedKeys})`,
+  );
+  const periodUnchanged = healthPeriodCheck(tx);
+  const evaluated = [];
+  for (const question of questions) {
+    const { id } = question;
+    const revision = fingerprint(question);
+    if (!(await parentsAvailable(question.generatedArtifactSources))) {
+      evaluated.push({ id, revision, available: false, settled: true });
+      continue;
+    }
+    const policy = (await stored(id)).find(row => row.revision === revision);
+    if (policy) {
+      const available = policy.status === 'current';
+      evaluated.push({ id, revision, available, settled: true });
+      continue;
+    }
+    let available = true;
+    for (const source of question.healthContextSources ?? [])
+      if (!(await periodUnchanged(source))) available = false;
+    evaluated.push({ id, revision, available, settled: false });
   }
-  return { available, settled: false };
+  return evaluated;
+}
+
+/** Whether a cited period still gives the report that was cited. Each period is
+ * calculated once, however many questions or answers cite it. */
+export function healthPeriodCheck(tx: SqlExecutor) {
+  const reports = new Map<string, ReturnType<typeof readHealthContextReport>>();
+  return async (source: VisitQuestionHealthContextSource) => {
+    const { topic, window } = source.scope;
+    if (!['measurements', 'activity'].includes(topic)) return true;
+    const key = JSON.stringify([topic, window]);
+    const reading =
+      reports.get(key) ?? readHealthContextReport(tx, window, [topic]);
+    reports.set(key, reading);
+    const report = await reading;
+    return (
+      report.deletionGeneration === source.deletionGeneration &&
+      healthContextRevision(source.scope, report) === source.revision
+    );
+  };
 }
 
 /** Only the repository's matching persisted artifact can convey a current-policy decision. */
-export async function readVisitPeriodPolicy(
-  records: import('@orot/storage').RecordRepository,
+export const readVisitPeriodPolicy = (
+  records: RecordRepository,
   question: VisitQuestion,
   currentReadOnly?: () => boolean,
+) => visitPeriodPolicyReader(records, [question], currentReadOnly)(question);
+
+const validPeriods = (question: VisitQuestion) =>
+  question.healthContextSources!.every(
+    source => VisitQuestionHealthContextSourceSchema.safeParse(source).success,
+  );
+
+/** The same decision for each question of a list, taken in one transaction when
+ * the first is asked for. A question whose own data cannot be read must not
+ * decide about the others, so after a failure each question is read alone. */
+export function visitPeriodPolicyReader(
+  records: RecordRepository,
+  questions: readonly VisitQuestion[],
+  currentReadOnly?: () => boolean,
 ) {
-  if (currentReadOnly?.() === false) return false;
-  if (!question.healthContextSources?.length) return true;
-  if (
-    question.healthContextSources.some(
-      source =>
-        !VisitQuestionHealthContextSourceSchema.safeParse(source).success,
-    )
-  )
-    throw new SavedVisitQuestionsReadError('invalid_question');
-  return records.transaction(async (writer, tx) => {
-    if (!tx || currentReadOnly?.() === false) return false;
-    const stored = await writer.get('visit_question', question.id);
-    if (!stored || fingerprint(stored) !== fingerprint(question)) return false;
-    if (!currentReadOnly) return legacyVisitPeriodAvailable(tx, stored);
+  const listed = questions.filter(
+    question => question.healthContextSources?.length && validPeriods(question),
+  );
+  let together: Promise<ReadonlySet<string> | undefined> | undefined;
+  return async (question: VisitQuestion) => {
+    if (currentReadOnly?.() === false) return false;
+    if (!question.healthContextSources?.length) return true;
+    if (!validPeriods(question))
+      throw new SavedVisitQuestionsReadError('invalid_question');
+    if (listed.length > 1) {
+      together ??= listCurrentVisitPeriods(
+        records,
+        listed,
+        currentReadOnly,
+      ).catch(() => undefined);
+      const available = await together;
+      if (available)
+        return currentReadOnly?.() !== false && available.has(question.id);
+    }
+    return (
+      await listCurrentVisitPeriods(records, [question], currentReadOnly)
+    ).has(question.id);
+  };
+}
+
+function listCurrentVisitPeriods(
+  records: RecordRepository,
+  questions: readonly VisitQuestion[],
+  currentReadOnly?: () => boolean,
+): Promise<ReadonlySet<string>> {
+  return records.transaction(async (_writer, tx) => {
+    if (!tx || currentReadOnly?.() === false) return new Set<string>();
+    const rows = await readStoredRecordsByIds(
+      tx,
+      'visit_question',
+      questions.map(({ id }) => id),
+    );
+    const stored = questions.flatMap(question => {
+      const row = rows.get(question.id);
+      return row && fingerprint(row) === fingerprint(question) ? [row] : [];
+    });
+    if (!currentReadOnly) return listAvailableVisitPeriods(tx, stored);
     const guarded: SqlExecutor = {
       execute(sql, bindings) {
         if (!currentReadOnly())
@@ -145,11 +236,11 @@ export async function readVisitPeriodPolicy(
         return tx.execute(sql, bindings);
       },
     };
-    const result = await evaluateVisitPeriod(
-      guarded,
-      stored,
-      fingerprint(stored),
+    const evaluated = await evaluateVisitPeriods(guarded, stored);
+    return new Set(
+      evaluated.flatMap(({ id, available }) =>
+        currentReadOnly() && available ? [id] : [],
+      ),
     );
-    return currentReadOnly() && result.available;
   });
 }

@@ -1,6 +1,6 @@
 import type { VisitQuestion } from '@orot/domain';
 import {
-  visitRecordOutlivedSource,
+  visitRecordsOutlivedSource,
   type RecordRepository,
 } from '@orot/storage';
 import {
@@ -15,7 +15,7 @@ import {
   subscribeVisitQuestionRemovals,
   visitQuestionRemovalsSettled,
 } from '../../storage/visitQuestionRemovalLog';
-import { questionRestsOnDeletedRecord } from '../../storage/restsOnDeletedRecord';
+import { listQuestionsOnDeletedRecord } from '../../storage/restsOnDeletedRecord';
 import { restsOnEditedSource } from '../../storage/visitGeneratedSourcePolicy';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
@@ -108,16 +108,18 @@ const restsOnDeletedSource = (
   records: RecordRepository,
   rows: readonly VisitQuestion[],
 ) =>
-  records.transaction(async (_writer, tx) => {
-    for (const row of rows)
-      if (
-        tx &&
-        ((await visitRecordOutlivedSource(tx, 'visit_question', row.id)) ||
-          (await questionRestsOnDeletedRecord(tx, row)))
-      )
-        return true;
-    return false;
-  });
+  records.transaction(
+    async (_writer, tx) =>
+      Boolean(tx) &&
+      ((
+        await visitRecordsOutlivedSource(
+          tx!,
+          'visit_question',
+          rows.map(row => row.id),
+        )
+      ).size > 0 ||
+        (await listQuestionsOnDeletedRecord(tx!, rows)).size > 0),
+  );
 
 async function assertCurrentTranscript(
   records: RecordRepository,
