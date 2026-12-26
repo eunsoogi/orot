@@ -1,6 +1,9 @@
 import '../../../test-support/mocks/conversationExecution';
 import type { SqlDatabase } from '@orot/storage';
-import { savedAt } from '../testSupport/savedReportsOverOneRecord';
+import {
+  savedAt,
+  withSavedReports,
+} from '../testSupport/savedReportsOverOneRecord';
 import type { Fixture } from '../testSupport/savedResearchOverOneRecord';
 import {
   afterRestart,
@@ -15,9 +18,12 @@ import {
   answerText,
   deleteQuestions,
   isMarkedRewritten,
+  named,
   opening,
   placesOf,
   questionIds,
+  rewriteAnswer,
+  saveVisitAnswer,
   wordOf,
 } from '../testSupport/visitAnswerWithFiveQuestions';
 
@@ -161,3 +167,34 @@ test('deleting every question deletes the answer, as before', () =>
       expect(rows).toHaveLength(1);
     },
   ));
+
+/** What the app keeps next to the questions belongs to the whole list. */
+const visitQuestionGeneration = {
+  version: 1,
+  caveats: [],
+  notices: ['Synthetic line about a photo'],
+};
+test.each([
+  ['stay when only a question goes', [], false],
+  ['close the answer when they change with it', ['Edited line'], true],
+] as const)('the notes of the list %s', (_name, notices, closed) =>
+  withSavedReports(
+    async f => {
+      await saveVisitAnswer(f, { visitQuestionGeneration });
+      if (closed)
+        await rewriteAnswer(
+          f.db,
+          `json_set(result_json, '$.visitQuestionGeneration.notices', json('${JSON.stringify(notices)}'))`,
+        );
+      else await deleteQuestions(f.db, 'q4');
+    },
+    async ({ database, storage }) => {
+      expect(await isMarkedRewritten(database)).toBe(closed);
+      const saved = await storage.read(id);
+      expect(named(saved)).toEqual(closed ? [] : words('q1', 'q2', 'q3', 'q5'));
+      expect(saved?.visitQuestionGeneration).toEqual(
+        closed ? undefined : visitQuestionGeneration,
+      );
+    },
+  ),
+);

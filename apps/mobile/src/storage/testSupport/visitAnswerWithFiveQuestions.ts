@@ -199,3 +199,9 @@ export const visitAnswerStates = [
     },
   },
 ] as const;
+
+/** The whole list goes. What is stored no longer shows that the answer had
+ * visit questions, so it counts as an answer of another kind: a person can
+ * still read it, a model cannot. No code of the app writes this shape. */
+export const removeQuestionList = (db: SqlDatabase) =>
+  rewriteAnswer(db, "json_remove(result_json, '$.visitQuestions')");

@@ -1,9 +1,7 @@
 import '../testSupport/remoteConversationKeychain';
-import { carriedRevision } from '../../../storage/carriedSummaryRevision';
-import { publishCarriedSummary } from '../../../storage/carriedSummaryStore';
 import { withPromptCheckpointFile } from '../../../storage/testSupport/promptCheckpointSessions';
+import { summarizeVisitAnswer } from '../../../storage/testSupport/visitAnswerSummary';
 import {
-  answerId,
   deleteQuestions,
   named,
   opening,
@@ -21,21 +19,10 @@ import {
 type App = Awaited<ReturnType<typeof restartedConversation>>;
 
 /** The summary for the next session repeats one question of the answer. */
-async function summarize(app: App, question: QuestionId) {
-  const { visitQuestions } = (await app.storage.read(answerId))!;
-  const stored = await publishCarriedSummary(app.db, {
-    claims: [`Summary of ${questionText(question)}`],
-    sources: [
-      {
-        ...{ kind: 'turn', id: answerId, sessionId: app.session.id },
-        revision: carriedRevision.turn(visitQuestions),
-      },
-    ],
-    settled: [],
-    createdAt: '2026-12-01T01:00:00.000Z',
-  });
-  expect(stored).toBe(true);
-}
+const summarize = async (app: App, question: QuestionId) =>
+  expect(
+    await summarizeVisitAnswer(app, `Summary of ${questionText(question)}`),
+  ).toBe(true);
 
 /** The questions that the requests of the next message name, and how many
  * summaries its first request holds. */

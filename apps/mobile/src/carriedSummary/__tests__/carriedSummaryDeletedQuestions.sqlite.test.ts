@@ -1,10 +1,12 @@
 import '../../../test-support/mocks/conversationExecution';
 import { startConversationSession } from '../../storage/conversationSessionStarts';
 import {
+  answerText,
   deleteQuestions,
   named,
   placesOf,
   questionText,
+  removeQuestionList,
   saveVisitAnswer,
 } from '../../storage/testSupport/visitAnswerWithFiveQuestions';
 import {
@@ -67,5 +69,28 @@ describe.each(routeNames)('%s', route => {
       expect(named(f.input())).toContain('MARKER-4');
       expect(await f.summary()).toBeUndefined();
       expect(await placesOf(f.database, /MARKER-4/)).toEqual([]);
+    }));
+
+  test('no summary is written from an answer whose whole list was removed', () =>
+    withCarriedSummary(routes[route], async f => {
+      const read = () => JSON.stringify(f.input());
+      f.respond(() => summaryAnswer('First summary'));
+      await saveAnswer(f);
+      await settle();
+      expect(await f.summary()).toEqual(['First summary']);
+      expect(named(read())).toContain('MARKER-1');
+      await removeQuestionList(f.database);
+      expect(await f.summary()).toBeUndefined();
+
+      f.respond(() => summaryAnswer('Next summary'));
+      // An answer of the same shape without the mark is read.
+      await f.turn('ordinary', later(11), { answer: 'Ordinary answer' });
+      await f.possibility();
+      await settle();
+      expect(await f.summary()).toEqual(['Next summary']);
+      expect(read()).toContain('Ordinary answer');
+      expect(read()).not.toContain('Synthetic request');
+      expect(read()).not.toContain(answerText());
+      expect(named(read())).toEqual([]);
     }));
 });
