@@ -7,6 +7,7 @@ import { carriedSummaryTriggers } from './carriedSummaryTriggers';
 import { citedRecordDeletions, citedRecordEdits } from './citedSourceChanges';
 import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
 import { replaceTriggerDefinition } from './triggerDefinition';
+import { recordMarkedDeleted } from './typedDeletionMarkers';
 import { voiceCallPartReadable } from './voiceCallLineage';
 
 /** The one summary that the next Conversation session starts from, and what it
@@ -60,7 +61,8 @@ const openSession = `EXISTS (SELECT 1 FROM conversation_artifact_sessions s
 
 /** SQL condition: every source used by the stored summary is still there, and a
  * turn meets `eligibleTurn`. The triggers keep this true; a reader checks it
- * again, and checks what the sources were built on (see readOpenBasis). */
+ * again, and checks what the sources were built on (see readOpenBasis). A record
+ * that is only marked as deleted has no trigger, so the reader finds it. */
 export const carriedSourcesOpen = (eligibleTurn: string) =>
   `NOT EXISTS (SELECT 1 FROM ${sources} c WHERE c.pending = 0 AND NOT CASE c.kind
     WHEN 'basis' THEN 1
@@ -73,8 +75,8 @@ export const carriedSourcesOpen = (eligibleTurn: string) =>
     WHEN 'daily' THEN EXISTS (SELECT 1 FROM symptom_summary_runs r JOIN daily_report_revisions d ON d.run_id = r.id
       JOIN daily_report_heads h ON h.identity_key = d.identity_key AND h.deleted = 0
       WHERE r.id = c.id AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = h.active_run_id))
-    WHEN 'recap' THEN EXISTS (SELECT 1 FROM recap_results r WHERE r.recording_id = c.id)
-    WHEN 'visit' THEN EXISTS (SELECT 1 FROM appointments v WHERE v.id = c.id)
+    WHEN 'recap' THEN EXISTS (SELECT 1 FROM recap_results r WHERE r.recording_id = c.id) AND NOT (${recordMarkedDeleted('c.id', "'source_record'")})
+    WHEN 'visit' THEN EXISTS (SELECT 1 FROM appointments v WHERE v.id = c.id) AND NOT (${recordMarkedDeleted('c.id', "'appointment'")})
     ELSE 0 END)`;
 
 /** Additive. Run it after the tables it watches exist. Nothing executes when

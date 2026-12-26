@@ -1,7 +1,7 @@
 import { verifiedConversationA2UI } from './conversationA2UISelection';
 import { ConversationTimelineMark } from './ConversationTimelineMark';
 import { EarlierInterruptedRequest } from './EarlierInterruptedRequest';
-import { startsLiveTurns } from './joinedHistoryTranscript';
+import { choiceBoundary } from './conversationChoiceBoundary';
 import { conversationFocusTurnId } from './conversationReadingAnchor';
 import { ConversationChoiceBoundary } from './ConversationQuickChoices';
 import { ConversationVoiceEndMarker } from './ConversationVoiceEndMarker';
@@ -92,12 +92,7 @@ export function ConversationTranscriptMessages({
     entryChoices == null ? null : (
       <ConversationChoiceBoundary.Provider
         key="conversation-entry-choices"
-        // The divider of the new session already says where it begins.
-        value={Boolean(
-          !messages.some(startsLiveTurns) &&
-          ((availableMessages ?? messages)[0]?.restoredHistory ||
-            voiceEndCards?.some(card => card.liveAfterMessageId === undefined)),
-        )}
+        value={choiceBoundary({ messages, availableMessages, voiceEndCards })}
       >
         {entryChoices}
       </ConversationChoiceBoundary.Provider>

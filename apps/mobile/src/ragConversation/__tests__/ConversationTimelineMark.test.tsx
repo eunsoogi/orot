@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { ConversationSourcePresentationScopes } from '../../aiFeatures/integration/ConversationSourcePresentationScopes';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { ConversationTaskCard } from '../../storage/conversationTaskCardCodec';
+import { ConversationQuickChoices } from '../ConversationQuickChoices';
 import { ConversationTimelineMark } from '../ConversationTimelineMark';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import { joinedHistoryTranscript } from '../joinedHistoryTranscript';
@@ -76,7 +77,10 @@ test('a start that was never recorded has no words and VoiceOver passes over it'
 
 test.each([
   { name: 'without the entry choices', entryChoices: undefined },
-  { name: 'beside the entry choices', entryChoices: <></> },
+  {
+    name: 'beside the entry choices',
+    entryChoices: <ConversationQuickChoices />,
+  },
 ])(
   'the first live turn of a new session has one divider with words $name',
   async ({ entryChoices }) => {
@@ -109,6 +113,14 @@ test.each([
       }),
     ).toHaveLength(1);
     expect(screen.getByText(/^여기부터 새 세션이에요/u)).toBeVisible();
+    // The choices add no second line and no space of their own above them.
+    expect(screen.queryByTestId('conversation-choices-divider')).toBeNull();
+    const choices = screen.queryByTestId('conversation-quick-choices');
+    expect(Boolean(choices)).toBe(Boolean(entryChoices));
+    if (choices) {
+      expect(choices).toHaveStyle({ paddingBottom: 20 });
+      expect(choices).not.toHaveStyle({ paddingVertical: 20 });
+    }
   },
 );
 
