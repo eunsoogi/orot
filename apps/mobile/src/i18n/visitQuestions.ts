@@ -108,6 +108,10 @@ export const visitQuestionsKo = {
   'visitQuestions.conversation.actions.prepare': '진료 질문 준비하기',
   'visitQuestions.conversation.regenerate.pendingMessage':
     '작성 중인 메시지를 보내거나 지운 뒤 질문을 다시 만들어 주세요.',
+  'visitQuestions.conversation.readOnly.regenerate':
+    '이 질문은 지금 저장할 수 없어요. 질문을 다시 만들면 선택해서 저장할 수 있어요.',
+  'visitQuestions.conversation.readOnly.closed':
+    '이 질문은 지금 저장할 수 없어요.',
   'visitQuestions.conversation.answer.ready':
     '진료에서 물어볼 질문을 준비했어요. 선택하고 수정한 뒤 저장할 수 있어요.',
   'visitQuestions.retained.loadError': '진료 기록을 다시 불러오지 못했어요.',

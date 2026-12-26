@@ -10,6 +10,7 @@ import { stageMountedPairedDetails } from './archivedPairedDetailsOwner';
 import { dailyReportFields } from '../ragConversation/dailyReportSectionLayout';
 import {
   archivedVisitRevision,
+  storedVisitId,
   type ArchivedVisitBookmarkIdentity,
 } from './archivedVisitBookmarkIdentity';
 import { recoverArchiveLayout } from './conversationArchiveA2UI';
@@ -217,6 +218,7 @@ export function decodeOwnedArchiveRow(
               sessionId,
               createdAt: row.created_at,
               revision: visitRevision,
+              ...storedVisitId(value.visitQuestions),
             },
           }
         : {}),

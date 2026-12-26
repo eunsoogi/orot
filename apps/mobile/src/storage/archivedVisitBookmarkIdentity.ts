@@ -5,6 +5,8 @@ type Identity = Readonly<{
   sessionId: string;
   createdAt: string;
   revision: string;
+  /** Absent when the stored turn names no visit. */
+  appointmentId?: string;
 }>;
 
 export type ArchivedVisitBookmarkIdentity = Identity;
@@ -41,4 +43,16 @@ export function archivedVisitBookmarkOriginal(
   return original?.sessionId === lease.id && original.version === lease.version
     ? original
     : undefined;
+}
+
+/** The visit that the questions of a card belong to. Names no conversation, so
+ * cards of one visit are found across conversations. */
+export const archivedVisitBookmarkAppointment = (
+  marker: ArchivedVisitBookmarkMarker,
+) => issued.get(marker)?.appointmentId;
+
+/** The visit that a stored turn names, for its marker. */
+export function storedVisitId(visit: unknown): { appointmentId?: string } {
+  const id = (visit as { appointmentId?: unknown } | null)?.appointmentId;
+  return typeof id === 'string' && id ? { appointmentId: id } : {};
 }

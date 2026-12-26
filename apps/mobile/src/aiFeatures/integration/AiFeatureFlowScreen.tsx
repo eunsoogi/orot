@@ -213,6 +213,7 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
             store={store}
             visible={isEntryCurrent}
             theme={createNextVisitQuestionsTheme(colorScheme === 'dark')}
+            onRegenerate={onRegenerate}
           />
         ) : (
           <ConversationVisitQuestionCard
