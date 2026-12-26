@@ -188,19 +188,54 @@ describe('saved questions', () => {
       await before.unmount();
     }));
 
-  test('an answer that lost one deleted question follows the rules with the others', () =>
-    reopenedVisitCards(['one'], async launch => {
-      await saveStoredQuestions(launch, 'one', [1]);
-      await launch.database.transaction(async tx => {
-        await deletePreparedVisitQuestions(tx, appointment.id, [
-          'question-one-1',
-        ]);
-        await tx.commit();
-      });
-      const view = await joinedScreen(launch.database).mount();
-      await screen.findByText(cardQuestion('one', 2));
-      expect(count(cardQuestion('one'))).toBe(0);
-      expectCards({ offer: 1, closed: 0, saved: 0 });
-      await view.unmount();
-    }));
+  test.each([
+    ['not saved', [1], { offer: 1, closed: 0, saved: 0 }],
+    ['saved', [1, 2], { offer: 0, closed: 0, saved: 1 }],
+  ] as const)(
+    'an answer that lost one deleted question keeps the other, which is %s',
+    (_name, parts, texts) =>
+      reopenedVisitCards(['one'], async launch => {
+        await saveStoredQuestions(launch, 'one', parts);
+        await launch.database.transaction(async tx => {
+          await deletePreparedVisitQuestions(tx, appointment.id, [
+            'question-one-1',
+          ]);
+          await tx.commit();
+        });
+        const view = await joinedScreen(launch.database).mount();
+        await screen.findByText(cardQuestion('one', 2));
+        expect(count(cardQuestion('one'))).toBe(0);
+        expectCards(texts);
+        await view.unmount();
+      }),
+  );
 });
+
+test.each(['before the screen opens', 'while the screen is open'])(
+  'an answer closed by another rewrite shows nothing of its card: %s',
+  when =>
+    reopenedVisitCards(['one', 'two'], async launch => {
+      await saveStoredQuestions(launch, 'two', [1]);
+      const close = () =>
+        launch.database.execute(
+          "UPDATE conversation_artifacts SET result_json = json_set(result_json, '$.answer', 'Rewritten') WHERE id = 'two'",
+        );
+      const shown = when.startsWith('while');
+      if (!shown) await close();
+      const view = await joinedScreen(launch.database).mount();
+      await screen.findByText(cardQuestion('one'));
+      if (shown) {
+        await screen.findByText(cardQuestion('two'));
+        await act(async () => {
+          await close();
+          notifyLocalSourceDeleted();
+        });
+      }
+      await waitFor(() => expect(count(cardQuestion('two'))).toBe(0));
+      expect(count('Rewritten')).toBe(0);
+      // The card that can still be read is now the newest one of the visit.
+      await waitFor(() => expectCards({ offer: 1, closed: 0, saved: 0 }));
+      expect(count(cardQuestion('one'))).toBe(1);
+      await view.unmount();
+    }),
+);
