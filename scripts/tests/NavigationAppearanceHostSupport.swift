@@ -85,6 +85,42 @@ enum NavigationAppearanceHost {
             .allSatisfy { abs($0 - $1) < 0.002 }
     }
 
+    /// Require the actual view traits, not just a requested color resolution context.
+    static func applyAppearance(_ appearance: Appearance, to view: UIView) {
+        guard #available(iOS 17.0, *) else { preconditionFailure("UIKit trait overrides required") }
+        view.traitOverrides.userInterfaceStyle = appearance.traits.userInterfaceStyle
+        view.traitOverrides.accessibilityContrast = appearance.traits.accessibilityContrast
+        view.updateTraitsIfNeeded()
+        precondition(view.traitCollection.userInterfaceStyle == appearance.traits.userInterfaceStyle)
+        precondition(view.traitCollection.accessibilityContrast == appearance.traits.accessibilityContrast)
+    }
+
+    /// Read the strongest nontransparent pixel of the actual antialiased glyph layer.
+    /// Unpremultiply to compare hue independently of the disabled opacity.
+    static func glyphPixel(_ view: UIImageView) -> [Double] {
+        let scale = 3
+        let width = max(1, Int(ceil(view.bounds.width * CGFloat(scale))))
+        let height = max(1, Int(ceil(view.bounds.height * CGFloat(scale))))
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        return bytes.withUnsafeMutableBytes { storage in
+            guard let context = CGContext(data: storage.baseAddress, width: width, height: height,
+                                          bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { preconditionFailure("glyph pixel context") }
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: CGFloat(scale), y: -CGFloat(scale))
+            view.layer.render(in: context)
+            let pixels = storage.bindMemory(to: UInt8.self)
+            guard let index = (0 ..< width * height).max(by: { pixels[$0 * 4 + 3] < pixels[$1 * 4 + 3] })
+            else { preconditionFailure("glyph pixels") }
+            let offset = index * 4
+            let alpha = Double(pixels[offset + 3])
+            precondition(alpha > 0, "the glyph must actually render")
+            return (0 ..< 3).map { Double(pixels[offset + $0]) / alpha } + [alpha / 255]
+        }
+    }
+
     /// The icon and title that the shipping code mounted inside a navigation button.
     static func content(of button: UIButton) -> (icon: UIImageView, title: UILabel?) {
         let views = button.subviews.compactMap { $0 as? UIStackView }.flatMap(\.arrangedSubviews)
