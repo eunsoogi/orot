@@ -11,3 +11,11 @@ export async function schemaInstalled(
   );
   return found.rows.length === names.length;
 }
+
+export const hasTable = async (sql: SqlExecutor, name: string) =>
+  (
+    await sql.execute(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      [name],
+    )
+  ).rows.length > 0;
