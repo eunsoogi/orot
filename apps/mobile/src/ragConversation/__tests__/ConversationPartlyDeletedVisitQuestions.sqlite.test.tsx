@@ -2,7 +2,6 @@ import '../../../test-support/mocks/conversationExecution';
 import { act, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
-import { createNextVisitQuestionsTheme } from '../../aiFeatures/integration/nextVisitQuestionsRoutePresentation';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import {
   installReportAppState,
@@ -22,7 +21,6 @@ import {
   questionText,
   saveVisitAnswer,
 } from '../../storage/testSupport/visitAnswerWithFiveQuestions';
-import { ArchivedConversationVisitQuestions } from '../ArchivedConversationVisitQuestions';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import {
   cloud,
@@ -54,21 +52,7 @@ test.each(['current', 'earlier'] as const)(
       const move = installReportAppState();
       const native = reportNativeWitness();
       jest.mocked(conversationExecutionNative).mockReturnValue(native.adapter);
-      const f = joinedScreen(
-        database,
-        onDevice,
-        undefined,
-        undefined,
-        (message, sessionId, store) => (
-          <ArchivedConversationVisitQuestions
-            key={message.archivedVisitBookmark?.key}
-            message={message}
-            sessionId={sessionId}
-            store={store}
-            theme={createNextVisitQuestionsTheme(false)}
-          />
-        ),
-      );
+      const f = joinedScreen(database, onDevice);
       const open = jest.mocked(openSavedGeneratedReportReferences);
       open.mockResolvedValue({
         ...withUnownedBookmarkCatalogFixture(f.storage),

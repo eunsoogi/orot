@@ -5,6 +5,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { ActionSheetIOS, Dimensions } from 'react-native';
 import { pressPageAction } from '../../aiFeatures/integration/testSupport/pressPageAction';
 import { t } from '../../i18n';
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import {
   attached,
@@ -21,6 +22,8 @@ const originalScreen = Dimensions.get('screen');
 const mainRailID = 'navigation-right-rail';
 const pageRailID = 'navigation-page-action-surface';
 const overflowID = 'navigation-page-action-overflow';
+const saveAction = 'page:save-medical-document';
+const cancelAction = 'page:cancel-medical-document';
 const bodyID = 'medical-document-review-details';
 const saveID = 'medical-document-save';
 const cancelID = 'medical-document-cancel';
@@ -69,6 +72,25 @@ async function stage() {
   expect(within(body).queryByTestId(cancelID)).toBeNull();
 }
 
+function expectOneDecision() {
+  for (const id of [saveID, cancelID])
+    expect(
+      screen.getAllByTestId(id, { includeHiddenElements: true }),
+    ).toHaveLength(1);
+}
+
+async function pressShortRail(id: string, order: number) {
+  const rail = screen.getByTestId(mainRailID);
+  expect(rail.props.scrollRailPlan.pages.flat()).toContain(id);
+  if (!rail.props.shortRailMountRequest.granted)
+    await reportShortRailMount(rail, true, order);
+  const admitted = screen.getByTestId(mainRailID);
+  expect(admitted.props.shortRailMountRequest.granted).toBe(true);
+  await fireEvent(admitted, 'action', {
+    nativeEvent: { id, railActionOwner: admitted.props.railActionOwner },
+  });
+}
+
 test.each([
   ['left', 330, 2],
   ['right', 330, 2],
@@ -92,28 +114,36 @@ test.each([
     expect(screen.getByTestId(mainRailID)).toHaveProp('layoutMode', side);
     expect(screen.queryByTestId(topID)).toBeNull();
     expect(screen.queryByTestId('feature-model-commit')).toBeNull();
-    let overflow: Parameters<typeof fireEvent.press>[0] | null = null;
+    expect(screen.queryByTestId(overflowID)).toBeNull();
+    const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
     if (capacity === 2) {
+      expectOneDecision();
       const dock = screen.getByTestId(pageRailID);
       expect(dock).toHaveProp('layoutMode', side);
       expect(within(dock).getByTestId(saveID)).toBeVisible();
       expect(within(dock).getByTestId(cancelID)).toBeVisible();
-      expect(screen.getAllByTestId(saveID)).toHaveLength(1);
-      expect(screen.getAllByTestId(cancelID)).toHaveLength(1);
+      await pressPageAction(null, cancelLabel);
     } else {
-      expect(screen.queryByTestId(saveID)).toBeNull();
-      expect(screen.queryByTestId(cancelID)).toBeNull();
-      const surface = screen.getByTestId(
-        capacity === 1 ? pageRailID : mainRailID,
-      );
+      const surface = screen.getByTestId(mainRailID);
       expect(surface).toHaveProp('layoutMode', side);
-      overflow = within(surface).getByTestId(overflowID);
+      expect(surface.props.scrollRailPlan.clip.height).toBeGreaterThanOrEqual(
+        44,
+      );
+      const registered = surface.props.scrollRailPlan.pages.flat();
+      expect(registered.filter((id: string) => id === saveAction)).toHaveLength(
+        1,
+      );
+      expect(
+        registered.filter((id: string) => id === cancelAction),
+      ).toHaveLength(1);
+      await pressShortRail(cancelAction, 1);
     }
-    await pressPageAction(overflow, cancelLabel);
     expect(imports.discardDocument).toHaveBeenCalledWith(stagedMedicalDocument);
     expect(imports.saveDocument).not.toHaveBeenCalled();
     expect(screen.getByTestId('medical-document-review-text-23')).toBeVisible();
-    await pressPageAction(overflow, saveLabel);
+    if (capacity === 2) await pressPageAction(null, saveLabel);
+    else await pressShortRail(saveAction, 2);
+    expect(menu).not.toHaveBeenCalled();
     expect(imports.saveDocument).toHaveBeenCalledWith(stagedMedicalDocument);
     expect(imports.saveDocument).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId(bodyID)).toBeNull();
@@ -154,26 +184,30 @@ test.each([false, true])(
   },
 );
 
-test('an old rail menu cannot save or discard a retired stage', async () => {
+test('an old direct rail receipt cannot save or discard a retired stage', async () => {
   const imports = createMedicalDocumentImportTestService();
   const frame = sidebar('right', 265);
-  const show = jest
-    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-    .mockImplementation(() => {});
   await renderMedicalDocumentRecords(imports, 1, frame.windowBounds);
   await report(frame);
   await stage();
-  await fireEvent.press(
-    within(screen.getByTestId(pageRailID)).getByTestId(overflowID),
-  );
-  const [firstOptions, chooseOld] = show.mock.calls[0]!;
-  await act(() => chooseOld(firstOptions.options.indexOf(cancelLabel)));
+  await reportShortRailMount(screen.getByTestId(mainRailID), true, 1);
+  const { railActionOwner, onAction } = screen.getByTestId(mainRailID).props;
+  await act(async () => {
+    await pressShortRail(cancelAction, 1);
+    onAction({ nativeEvent: { id: saveAction, railActionOwner } });
+    expect(imports.saveDocument).not.toHaveBeenCalled();
+  });
   expect(imports.discardDocument).toHaveBeenCalledWith(stagedMedicalDocument);
   expect(screen.queryByTestId(bodyID)).toBeNull();
   await stage();
-  await act(() => chooseOld(firstOptions.options.indexOf(saveLabel)));
+  await reportShortRailMount(screen.getByTestId(mainRailID), true, 2);
+  await act(async () =>
+    onAction({ nativeEvent: { id: saveAction, railActionOwner } }),
+  );
   expect(imports.saveDocument).not.toHaveBeenCalled();
   expect(screen.getByTestId(bodyID)).toBeVisible();
+  await pressShortRail(saveAction, 3);
+  expect(imports.saveDocument).toHaveBeenCalledTimes(1);
 });
 
 test('the narrowest phone keeps one direct Cancel and Save on the top line, never in the page', async () => {

@@ -1,4 +1,6 @@
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -116,18 +118,23 @@ test('a two-action sheet uses the same side or compact top at the current proven
       'right',
     );
     expect(screen.queryByTestId('preview-actions-top-lane')).toBeNull();
-    await fireEvent.press(
-      screen.getByTestId('navigation-page-action-overflow'),
-    );
-    const [options, select] = menu.mock.calls[0]!;
-    expect(options.disabledButtonIndices).toEqual([1]);
-    select(1);
+    const dock = screen.getByTestId('preview-actions');
+    expect(dock.props.scrollRailPlan.pages).toEqual([
+      ['page:cancel-preview'],
+      ['page:keep-preview'],
+    ]);
+    expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+    const railActionOwner = dock.props.railActionOwner;
+    await reportShortRailMount(dock, true, 1);
+    await fireEvent(dock, 'action', {
+      nativeEvent: { id: 'page:keep-preview', railActionOwner },
+    });
     expect(confirm).not.toHaveBeenCalled();
-    await fireEvent.press(
-      screen.getByTestId('navigation-page-action-overflow'),
-    );
-    menu.mock.calls[1]![1](0);
+    await fireEvent(dock, 'action', {
+      nativeEvent: { id: 'page:cancel-preview', railActionOwner },
+    });
     expect(cancel).toHaveBeenCalledTimes(1);
+    expect(menu).not.toHaveBeenCalled();
   } finally {
     await view.unmount();
     menu.mockRestore();
@@ -182,9 +189,10 @@ test.each([
       const escapeOwners = view.container.queryAll(
         node =>
           node.props.accessibilityViewIsModal === true &&
-          node.props.onAccessibilityEscape === close,
+          typeof node.props.onAccessibilityEscape === 'function',
       );
       expect(escapeOwners).toHaveLength(1);
+      const retiredEscape = escapeOwners[0]!.props.onAccessibilityEscape;
       await fireEvent(escapeOwners[0]!, 'accessibilityEscape');
       expect(close).toHaveBeenCalledTimes(1);
       await emit({
@@ -202,6 +210,8 @@ test.each([
       });
       expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
       expect(screen.getAllByTestId(button)).toHaveLength(1);
+      await act(() => retiredEscape());
+      expect(close).toHaveBeenCalledTimes(1);
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
         1,
       );

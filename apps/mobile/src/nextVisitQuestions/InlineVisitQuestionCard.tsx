@@ -6,6 +6,7 @@ import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
 import { EvidenceCaveats } from './EvidenceCaveats';
 import { inlineReviewChanges } from './inlineReviewChanges';
 import { inlineReviewNotes } from './inlineReviewNotes';
+import { noticesBelowAnswer } from './questionListNotes';
 import {
   inlineReviewMove,
   inlineReviewRemove,
@@ -144,7 +145,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
       ) : null}
       <EvidenceCaveats
         caveats={notes.caveats}
-        notices={notes.localNotices.filter(line => !answerText?.includes(line))}
+        notices={noticesBelowAnswer(notes.localNotices, answerText)}
         theme={theme}
       />
       {restorationNotice ? (

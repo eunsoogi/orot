@@ -14,6 +14,8 @@ import {
 } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { signal } from '../../storage/testSupport/joinedConversationFixture';
+import { theme } from '../../nextVisitQuestions/testSupport/fixtures';
+import { ArchivedConversationVisitQuestions } from '../ArchivedConversationVisitQuestions';
 import { ConversationScreen } from '../ConversationScreen';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import {
@@ -41,7 +43,6 @@ export function joinedScreen(
   coldResume?: ConversationSessionOptions['coldResume'],
   /** Draws stored report cards as the app does. */
   reports?: AiFeatureServices,
-  renderVisitQuestions?: ConversationScreenProps['renderVisitQuestions'],
 ) {
   const storage = createConversationArtifactStorage(database);
   let option = first;
@@ -105,7 +106,13 @@ export function joinedScreen(
         onBack={jest.fn()}
         onOpenSource={jest.fn()}
         onSend={send}
-        renderVisitQuestions={renderVisitQuestions}
+        renderVisitQuestions={(message, sessionId, owner) => (
+          <ArchivedConversationVisitQuestions
+            {...{ message, sessionId, theme }}
+            store={owner}
+            visible={route}
+          />
+        )}
         renderStoredReportTask={
           reports &&
           ((card, onChat, onTaskIdentity, onTaskResult) => (

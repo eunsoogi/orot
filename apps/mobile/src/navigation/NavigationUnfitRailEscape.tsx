@@ -1,13 +1,11 @@
 import { StyleSheet, View } from 'react-native';
-import { GlassIconButton } from '../layout/GlassIconButton';
-import { navigationMoreDescriptor } from './navigationActionDescriptor';
+import { MeasuredEscapeActions } from './MeasuredEscapeActions';
+import { NAVIGATION_MINIMUM_ACTION_TARGET as target } from './navigationLayout';
+import type { NavigationGlassAction } from './NavigationGlassSurface';
 import type { NavigationContentFrame } from './navigationContentFrame';
-import {
-  createNavigationGeometrySnapshot,
-  type NavigationGeometrySnapshot,
-} from './navigationGeometry';
-
-const target = 44;
+import { type NavigationGeometrySnapshot } from './navigationGeometry';
+import { modalShortRailCloseSlot } from '../layout/modalShortRailCloseSlot';
+import { useCommittedWindowAction } from './NavigationWindowActionAttachment';
 
 type EscapeSlot = Readonly<{ left: number; bottom: number }>;
 
@@ -29,69 +27,69 @@ export function navigationUnfitRailSlot(
           height: keyboardHeight,
         }
       : undefined);
-  const clear = createNavigationGeometrySnapshot({
-    ...geometry,
-    viewportBounds: frame.availableContentFrame,
-    reservedRegions: keyboard
-      ? [
-          ...geometry.reservedRegions,
-          {
-            id: 'rail-escape-keyboard',
-            kind: 'occlusion',
-            frame: keyboard,
-            margins: { top: 0, right: 0, bottom: 0, left: 0 },
-            isActive: true,
-          },
-        ]
-      : geometry.reservedRegions,
-  });
-  const viewport = frame.viewportFrame;
-  const fits = clear?.usableRegions
-    .filter(region => region.width >= target && region.height >= target)
-    .sort(
-      (a, b) =>
-        b.y + b.height - (a.y + a.height) ||
-        (side === 'left' ? a.x - b.x : b.x + b.width - (a.x + a.width)),
-    );
-  const region = fits?.[0];
-  if (!region) return undefined;
-
-  return {
-    left:
-      (side === 'left' ? region.x : region.x + region.width - target) -
-      viewport.x,
-    bottom: viewport.y + viewport.height - (region.y + region.height),
-  };
+  const content = frame.availableContentFrame;
+  const safe = geometry.safeAreaFrame;
+  const left = Math.max(content.x, safe.x);
+  const top = Math.max(content.y, safe.y);
+  const width = Math.min(content.x + content.width, safe.x + safe.width) - left;
+  const height =
+    Math.min(content.y + content.height, safe.y + safe.height) - top;
+  if (width <= 0 || height <= 0) return;
+  const available = { x: left, y: top, width, height };
+  // A row can span adjacent unobstructed strips; evaluate the original native
+  // blockers, not one arbitrary fragment of their partition.
+  return modalShortRailCloseSlot(
+    { ...frame, availableContentFrame: available },
+    side,
+    [
+      ...geometry.reservedRegions.flatMap(region =>
+        region.isActive ? [region.frame] : [],
+      ),
+      ...(geometry.navigationFrame ? [geometry.navigationFrame] : []),
+      ...(geometry.systemTopBarFrame ? [geometry.systemTopBarFrame] : []),
+      ...(keyboard ? [keyboard] : []),
+    ],
+    target,
+  );
 }
 
-/** One neutral native More opens the existing protected navigation choices. */
+/** The proven single safe slot reuses the original direct controls and the
+ * measured pager. There is no new menu, top row or dispatch authority. */
 export function NavigationUnfitRailEscape({
   slot,
-  disabled,
-  onPress,
+  actions,
+  onAction,
+  isCurrent,
+  owner,
 }: {
   slot: EscapeSlot;
-  disabled: boolean;
-  onPress: () => void;
+  actions: readonly NavigationGlassAction[];
+  onAction: (id: string) => void;
+  isCurrent: () => boolean;
+  owner?: string;
 }) {
-  const more = navigationMoreDescriptor(false);
+  const committed = useCommittedWindowAction();
   return (
     <View
       pointerEvents="box-none"
-      style={{ marginLeft: slot.left, marginBottom: slot.bottom }}
+      style={[
+        styles.physicalSlot,
+        { marginStart: slot.left, marginBottom: slot.bottom },
+      ]}
       testID="navigation-unfit-rail-escape"
     >
-      <GlassIconButton
-        navigationAction={{ ...more, neutralSelection: true }}
-        symbolName="ellipsis"
-        accessibilityLabel={more.accessibilityLabel}
-        disabled={disabled}
-        onPress={onPress}
-        style={styles.target}
-        testID={more.testID}
+      <MeasuredEscapeActions
+        actions={actions}
+        owner={owner}
+        activate={onAction}
+        isCurrent={() => committed() && isCurrent()}
+        testID="navigation-unfit-rail-actions"
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ target: { width: target, height: target } });
+const styles = StyleSheet.create({
+  // Keep the native physical slot in LTR and RTL alike.
+  physicalSlot: { direction: 'ltr', width: target },
+});

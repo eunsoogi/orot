@@ -112,3 +112,45 @@ test('a changed contour carrying the prior full-frame receipt never authorizes c
   expect(screen.queryByTestId(rail)).toBeNull();
   expect(screen.getByTestId(top)).toBeVisible();
 });
+
+test.each([44, 47])(
+  'retains previously admitted physical rail through actual %d-point contour then paged receipt',
+  async height => {
+    const h = await mountRailActions();
+    const folded = {
+      ...ordinary,
+      windowBounds: { ...ordinary.windowBounds, width: 430 },
+    };
+    const full = attached('right', folded);
+    const keyboard = keyboardBelow(folded, 166);
+    await h.report(full);
+    await h.measureViewport(
+      folded.windowBounds.width,
+      folded.windowBounds.height,
+    );
+    await h.resizeForKeyboard(keyboard.height);
+    const clipped = {
+      ...full,
+      attachedRailReceipt: 'a13f06e4-a066-45a9-a2ad-72c11a98ecdb',
+      dockedKeyboardFrame: keyboard,
+      navigationFrame: { ...full.navigationFrame, y: 76, height },
+    };
+    await h.report(clipped);
+    expect(screen.getByTestId(rail)).toHaveProp('layoutMode', 'right');
+    expect(screen.queryByTestId(top)).toBeNull();
+    const mounted = screen.getByTestId(rail);
+    expect(mounted.props.scrollRailPlan.pages.flat()).toContain('page:save');
+    const clip = mounted.props.scrollRailPlan.clip;
+    await h.report({
+      ...clipped,
+      attachedRailReceipt: 'a3f760af-ecba-4bf4-9c8b-947ce132d880',
+      attachedRailIsPaged: true,
+      viewportBounds: { ...folded.windowBounds, height: keyboard.y },
+      navigationWidth: clip.width,
+      navigationFrame: clip,
+    });
+    expect(screen.getByTestId(rail)).toHaveProp('layoutMode', 'right');
+    expect(screen.queryByTestId(top)).toBeNull();
+    expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+  },
+);
