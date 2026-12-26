@@ -446,6 +446,18 @@ Full E2E 내부의 Validate 결과는 전체 workflow의 성공을 구성하지�
 - **오래되거나 손상된 캐시**: Jest가 파일마다 내용 키와 체크섬을 확인하고 맞지 않으면 다시 변환합니다. 복원에 실패해도 시간만 더 걸립니다.
 - **캐시를 쓰지 않는 실행**: `main` push는 테스트 지도를 수집하느라 변환 결과가 다르고, 매일 실행과 `Release`는 처음부터 변환합니다.
 
+### 삭제 위치 반복 테스트
+
+`apps/mobile/src/storage`의 일부 테스트는 데이터베이스 호출마다 답변 전체를 다시 실행하면서, 그 호출 바로 앞에서 기억을 삭제합니다. 같은 결과임이 실행 중에 확인된 위치는 건너뜁니다(#4721).
+
+- **건너뛰는 조건**: 실제로 실행한 두 위치 사이의 호출이 모두 단순 읽기이고, 삭제가 있을 때와 없을 때 같은 행을 돌려줘야 합니다. 두 위치의 이후 호출과 결과도 같아야 합니다. 다르면 그 사이를 더 실행합니다. 표본만 골라 실행하지 않습니다. 규칙은 [`deletionPositions.ts`](../apps/mobile/src/storage/testSupport/deletionPositions.ts)에 있습니다.
+- **전체 실행**: `OROT_FULL_DELETION_SWEEP=1`이면 모든 위치를 실행합니다. `OROT_CHECK_EQUAL_FILES=1`을 함께 켜면 내용이 같은 파일의 확인도 매번 다시 실행하고, 짧은 실행이 잘못 건너뛸 위치가 있으면 실패합니다.
+- **CI**: [선택 스크립트](../scripts/ci/select-deletion-sweep.mjs)가 두 스위치를 따로 정합니다.
+  - 매일 실행, 수동 실행, `Release`와 저장소 변수 `OROT_FULL_DELETION_SWEEP`(빈 값이나 `false`가 아닌 값)은 둘 다 켭니다.
+  - 관련 경로(`FULL_SWEEP_PATHS`)를 바꾸었거나 비교를 확인할 수 없는 PR은 모든 위치만 실행합니다. 같은 파일을 다시 확인하면 PR이 길어지기 때문입니다.
+  - 같은 파일이나 같은 호출의 판정 규칙(`EQUALITY_PATHS`)을 바꾼 PR은 둘 다 켭니다. 규칙이 잘못되면 짧은 실행으로는 드러나지 않기 때문입니다.
+  - 다른 PR과 `main` push는 짧게 실행합니다.
+
 ### 선택된 모바일 테스트
 
 `Unit Test`는 모바일 테스트 전체를 다섯 작업으로 실행합니다. [실행 계획](../scripts/ci/mobile-selection-plan.mjs)이 아래 조건을 모두 확인한 PR에서만 영향받는 테스트를 한 작업으로 실행합니다. 어느 경우든 `ci-mobile-plan-<run_id>-<run_attempt>` 산출물에 모든 테스트의 처리 결과(`run`, `reuse`, `skip`)와 이유를 남기고, 필수 검사 `Unit and component tests`는 계획과 실제 결과를 대조합니다.

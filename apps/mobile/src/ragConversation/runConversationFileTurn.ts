@@ -4,6 +4,7 @@ import {
   type LocalFileDraftSnapshot,
 } from './currentFileConversationTurn';
 import { t } from '../i18n';
+import { fileSendErrorCopy } from './conversationFileErrorCopy';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { selectedFileTransfer } from '../agent/execution/selectedFileConsentScope';
 import type {
@@ -217,7 +218,14 @@ export async function runConversationFileTurn(input: {
   try {
     const fileSender = currentFileConversationSender(sender, {
       ...input.draft,
-      ended: () => !owned(),
+      // A request that never went out is explained by the file composer
+      // when it has a specific notice. Keep ordinary failure handling after
+      // the model request was admitted, and preserve the existing retired owner.
+      ended: () =>
+        !owned() ||
+        (!requested &&
+          result !== undefined &&
+          fileSendErrorCopy(result) !== undefined),
       attachedFile: {
         ...attachedName,
         mediaType: receipt.mediaType,
