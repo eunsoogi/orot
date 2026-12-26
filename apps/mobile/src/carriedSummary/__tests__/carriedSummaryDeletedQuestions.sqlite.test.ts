@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import { startConversationSession } from '../../storage/conversationSessionStarts';
 import {
   deleteQuestions,
   named,
@@ -31,6 +32,13 @@ describe.each(routeNames)('%s', route => {
       await settle();
       expect(await f.summary()).toEqual([claim]);
       expect(named(f.input())).toContain('MARKER-4');
+      // A session that starts now keeps its own copy of the summary.
+      await f.database.transaction(tx =>
+        startConversationSession(tx, 'session'),
+      );
+      expect((await placesOf(f.database, /MARKER-4/)).join()).toContain(
+        'carried_session_summaries',
+      );
       await deleteQuestions(f.database, 'q4');
       expect(await f.summary()).toBeUndefined();
       expect(await placesOf(f.database, /MARKER-4/)).toEqual([]);
