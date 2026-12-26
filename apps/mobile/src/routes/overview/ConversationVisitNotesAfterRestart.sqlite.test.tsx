@@ -13,6 +13,16 @@ import {
 } from '../../agent/visitQuestions/testSupport/notedVisitQuestionFixture';
 import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { evidenceCaveatCopy } from '../../nextVisitQuestions/copy';
+import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
+import {
+  cloud,
+  joinedScreen,
+  onDevice,
+  selectModel,
+} from '../../ragConversation/testSupport/joinedScreenFixture';
+import { conversationProcess } from '../../storage/conversationSessionStarts';
+import { saveTurn } from '../../storage/testSupport/joinedConversationFixture';
+import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { installFingerprint } from '../../storage/testSupport/vectorStore';
 import { watchAppSwitches } from './testSupport/overviewAppSwitches';
 import { pressCreateVisitQuestions } from './testSupport/overviewVisitReplyScene';
@@ -62,12 +72,14 @@ jest.mock('../../ragConversation/conversationVisitQuestionGeneration', () => {
 });
 
 const generated = '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
+const divider = '여기부터 새 세션이에요. 이전 대화는 요약과 기억으로 이어져요.';
 const caveat = evidenceCaveatCopy.incomplete_coverage;
 type Scene = Parameters<
   NonNullable<Parameters<typeof pressCreateVisitQuestions>[0]['afterCreate']>
 >[0];
 
 const priorState = AppState.currentState;
+const knownProcess = conversationProcess.id;
 beforeAll(installFingerprint);
 beforeEach(() => {
   AppState.currentState = 'active';
@@ -75,6 +87,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   AppState.currentState = priorState;
+  conversationProcess.id = knownProcess;
   mockOtherVersion = undefined;
   jest.useRealTimers();
   jest.restoreAllMocks();
@@ -128,6 +141,61 @@ test.each(visitModelKinds)(
       ).toBeNull();
       expect(screen.queryByTestId('inline-visit-save')).toBeNull();
       await expectShownThroughout(lines, emit);
+    });
+  },
+);
+
+test.each([
+  ['the same conversation', [onDevice]],
+  ['a conversation of another model', [onDevice, cloud]],
+])(
+  'keeps the card with its notes above the divider of a new session in %s',
+  async (_name, options) => {
+    const expectShownThroughout = watchAppSwitches();
+    await pressCreateVisitQuestions({
+      model: 'account',
+      records: 'gap',
+      replies: [read, questions()],
+      async afterCreate(scene) {
+        const { f, storage, leave, emit } = scene;
+        const [stored] = await storedTurns(scene);
+        await leave();
+        conversationProcess.id += '+';
+        jest.mocked(openSavedGeneratedReportReferences).mockResolvedValue({
+          ...withUnownedBookmarkCatalogFixture(storage),
+          isCurrentDatabase: () => true,
+        });
+        const card = [generated, documentNotice, caveat];
+        const expectOnce = () => {
+          for (const line of [...card, photoNotice, mealNotice])
+            expect(shownTimes(line)).toBe(1);
+        };
+        const later = (minutes: number) =>
+          new Date(Date.parse(now) + minutes * 60_000).toISOString();
+
+        const opened = await joinedScreen(f.database, onDevice).mount();
+        await screen.findByText(generated);
+        expectLinesInOrder(card);
+        expectOnce();
+        expect(screen.queryByText(divider)).toBeNull();
+        await opened.unmount();
+
+        let session = '';
+        for (const [index, option] of options.entries())
+          session = (
+            await selectModel(storage, option, `next-${index}`, later(index))
+          ).id;
+        await saveTurn(storage, session, 'next', later(5));
+        const again = await joinedScreen(f.database, options.at(-1)).mount();
+        await screen.findByText('Answer next');
+        await screen.findByText(generated);
+        const lines = [...card, divider, 'Answer next'];
+        expectLinesInOrder(lines);
+        expectOnce();
+        await expectShownThroughout(lines, emit);
+        expect(await storedTurns(scene)).toContainEqual(stored);
+        await again.unmount();
+      },
     });
   },
 );

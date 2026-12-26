@@ -82,9 +82,17 @@ export function putNotedVisitQuestion(
   );
 }
 
-/** How often the mounted tree holds a line, also inside a longer text. */
+type Shown = { readonly children?: readonly unknown[] | null } | null;
+const shownTexts = (node: unknown): readonly string[] =>
+  typeof node === 'string'
+    ? [node]
+    : Array.isArray(node)
+      ? node.flatMap(shownTexts)
+      : ((node as Shown)?.children ?? []).flatMap(shownTexts);
+/** How often the screen shows a line, also inside a longer text. Properties do
+ * not count: the copy menu of a bubble holds the text of the bubble again. */
 export const shownTimes = (line: string) =>
-  JSON.stringify(screen.toJSON()).split(line).length - 1;
+  shownTexts(screen.toJSON()).join('\n').split(line).length - 1;
 
 /** Each line is one visible text element of its own, and the tree, which is
  * the order VoiceOver follows, holds the given lines in the given order. */
