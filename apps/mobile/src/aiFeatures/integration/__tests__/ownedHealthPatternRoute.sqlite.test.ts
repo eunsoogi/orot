@@ -12,6 +12,7 @@ import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempSt
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import { expectLockedPatternPress } from '../testSupport/expectLockedPatternPress';
 import { seedSelectedPatternObservations } from '../testSupport/selectedHealthPatternTurnFixture';
 import { createOwnedHealthPatternRoute } from '../ownedHealthPatternRoute';
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
@@ -202,29 +203,17 @@ for (const failure of [
         );
         expect(source.status).toBe('available');
         expect(evidenceReads).toBeGreaterThan(0);
-        // A lock that the app has not heard of yet, during the read of a press.
-        for (const [index, refusing] of [false, true].entries()) {
-          let locked = false;
-          const lock = () => {
-            if (!locked) generation = generation.replace(/^./u, String(index));
-            locked = true;
-            if (refusing) throw new Error('Synthetic protected file.');
-          };
-          f.hooks.direct = lock;
-          f.hooks.beforeStatement = lock;
-          const press = () =>
+        await expectLockedPatternPress(
+          f.hooks,
+          index => (generation = generation.replace(/^./u, String(index))),
+          () =>
             owned.readSource(
               result,
               result.references[0]!,
               () => true,
               controller.signal,
-            );
-          expect(await press()).toEqual({ status: 'unavailable' });
-          expect(locked).toBe(true);
-          f.hooks.direct = undefined;
-          f.hooks.beforeStatement = undefined;
-          expect((await press()).status).toBe('available');
-        }
+            ),
+        );
         const completions = await storage.listCompletionIdentities();
         expect(completions).toHaveLength(1);
         const [stored] = completions;
