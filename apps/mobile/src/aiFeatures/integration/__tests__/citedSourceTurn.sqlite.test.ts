@@ -1,12 +1,12 @@
 import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
-import type { EvidenceChunk } from '@orot/rag';
 import {
   citingQuestion,
   removeCited,
   saveCitingQuestion,
 } from '../../../voiceConversation/testSupport/citingQuestion';
+import { rankFirst } from '../testSupport/rankFirst';
 import { fileTurnModels } from '../testSupport/selectedFileTurnModels';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
 import { viewFixtures } from '../testSupport/viewAnswerRecords';
@@ -30,16 +30,7 @@ type Conversation = Awaited<ReturnType<typeof viewConversation>>;
 /** One turn whose lookup finds the question first. */
 async function askAboutQuestion(conversation: Conversation) {
   const app = await conversation.launch();
-  const first = ({ text }: EvidenceChunk) =>
-    text.includes(citingQuestion.marker) ? 0 : 1;
-  jest
-    .mocked(app.data.rag.search)
-    .mockImplementation(
-      async (_query, chunks) =>
-        [...chunks]
-          .sort((a, b) => first(a) - first(b))
-          .map(chunk => ({ chunk, score: 1 })) as never,
-    );
+  rankFirst(app.data.rag, citingQuestion.marker);
   const { read, requests } = await app.askView({
     tool: 'local-personal-records',
     view: search,

@@ -1,4 +1,4 @@
-import { assertGeneratedVisitQuestionSource } from './generatedVisitQuestionValidation';
+import { assertSavableGeneratedVisitSource } from './generatedVisitQuestionValidation';
 import {
   readVisitEvidenceSnapshots,
   VisitEvidenceMissingError,
@@ -9,6 +9,7 @@ import {
   visitQuestionTextProblems,
 } from './questionTextRules';
 import { VisitQuestionRefusedError } from './saveRefusal';
+import { namesDeletedRecord } from '../../storage/restsOnDeletedRecord';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import type { RecordWriter, SqlExecutor } from '@orot/storage';
 import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
@@ -103,7 +104,7 @@ export async function assertCurrentVisitQuestionRecord(
   manualHistory?: import('@orot/storage').ManualHistoryRepository,
 ): Promise<void> {
   if (item.sourceKind === 'generated_artifact')
-    return assertGeneratedVisitQuestionSource(
+    return assertSavableGeneratedVisitSource(
       item,
       metadata,
       sql,
@@ -127,6 +128,12 @@ export async function assertCurrentVisitQuestionRecord(
       throw new VisitQuestionRefusedError(
         entry ? 'evidence_changed' : 'source_deleted',
         'The cited history entry changed or was removed.',
+      );
+    // A stopped deletion has marked the entry, and its row is still there.
+    if (sql && (await namesDeletedRecord(sql, [id])))
+      throw new VisitQuestionRefusedError(
+        'source_deleted',
+        'The cited history entry is marked as deleted.',
       );
     return;
   }
