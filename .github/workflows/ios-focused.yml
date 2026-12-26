@@ -6,6 +6,10 @@ on:
       scenario_file: { required: true, type: string }
       scenario_name: { required: true, type: string }
       candidate: { required: false, type: boolean, default: false }
+      selection_artifact: { required: false, type: string }
+    outputs:
+      products_artifact: { value: '${{ jobs.products.outputs.artifact_name }}' }
+      evidence_artifact: { value: '${{ jobs.execution.outputs.evidence_artifact }}' }
 permissions: { contents: read }
 concurrency:
   # Keep the authentication result scoped to its scheduled workflow run.
@@ -38,6 +42,9 @@ jobs:
       prepare_ui: ${{ needs.selection.outputs.prepare_ui }}
       fixture_suite: ${{ needs.selection.outputs.fixture_suite }}
       cohorts: ${{ needs.selection.outputs.cohorts }}
+      # Reruns of the test jobs keep the attempt that made the products.
+      artifact_name: ios-focused-products-${{ github.run_id }}-${{ github.run_attempt }}
+      manifest_artifact: ios-focused-manifest-${{ github.run_id }}-${{ github.run_attempt }}
       archive_digest: ${{ steps.build.outputs.archive_digest }}
       manifest_digest: ${{ steps.build.outputs.manifest_digest }}
     steps:
@@ -97,32 +104,21 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
           COHORTS: ${{ needs.selection.outputs.cohorts }}
         run: node --input-type=module -e 'import { verifyFocusedIosJobResults } from "./scripts/ci/ios-focused-selection.mjs"; verifyFocusedIosJobResults(JSON.parse(process.env.RESULTS), JSON.parse(process.env.COHORTS));'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.selection.outputs.cohorts == '[]'
+      - uses: ./.github/actions/ios-focused-evidence
         with:
-          name: ios-focused-execution-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/ios-focus-results
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.selection.outputs.cohorts != '[]'
-        with:
-          name: ios-focused-manifest-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/ios-focus-results/product-artifact
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: needs.selection.outputs.cohorts != '[]'
-        with:
-          pattern: ios-cohort-report-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/ios-focus-results/cohorts
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: inputs.candidate
-        with:
-          name: ios-candidate-selection-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/ios-focus-results/selection
+          cohorts: ${{ needs.selection.outputs.cohorts }}
+          evidence_artifact: ${{ needs.execution.outputs.evidence_artifact }}
+          manifest_artifact: ${{ needs.products.outputs.manifest_artifact }}
+          selection_artifact: ${{ inputs.selection_artifact }}
       - name: Apply the exact selection oracle to exported evidence
         env:
           PROFILE: ${{ inputs.profile }}
           SOURCE_FILE: ${{ inputs.scenario_file }}
           TEST_ID: ${{ inputs.scenario_name }}
           OROT_FOCUSED_CANDIDATE: ${{ inputs.candidate }}
+          OROT_IOS_PRODUCT_ARTIFACT: ${{ needs.products.outputs.artifact_name }}
+          OROT_FOCUSED_EVIDENCE_ARTIFACT: ${{ needs.execution.outputs.evidence_artifact }}
+          OROT_FOCUSED_SELECTION_ARTIFACT: ${{ inputs.selection_artifact }}
           OROT_FOCUSED_MANIFEST_DIGEST: ${{ needs.products.outputs.manifest_digest }}
         run: |
           node scripts/ci/ios-focused-results.mjs "$PROFILE" "$SOURCE_FILE" "$TEST_ID" artifacts/ios-focus-results > artifacts/ios-focused-result.json
@@ -134,18 +130,20 @@ jobs:
           name: ios-focused-result-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-focused-result.json
           if-no-files-found: error
-
+      - if: always()
+        continue-on-error: true
+        uses: ./.github/actions/ios-test-attempts
+        with: { candidate: '${{ inputs.candidate }}', needs: '${{ toJSON(needs) }}' }
   fixture_execution:
     name: Test
     needs: products
     if: ${{ needs.products.outputs.cohorts != '[]' }}
     uses: ./.github/workflows/ios-release-tests.yml
     with:
-      artifact_name: ios-focused-products
+      artifact_name: ${{ needs.products.outputs.artifact_name }}
       archive_digest: ${{ needs.products.outputs.archive_digest }}
       manifest_digest: ${{ needs.products.outputs.manifest_digest }}
       cohorts: ${{ needs.products.outputs.cohorts }}
-
   execution:
     name: Test / Selection
     needs: products
@@ -153,6 +151,8 @@ jobs:
     runs-on: xcode-27
     # Single cases and stateful drivers retain their exact sequence within the same hard job limit.
     timeout-minutes: 20
+    outputs:
+      evidence_artifact: ios-focused-execution-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
@@ -167,14 +167,15 @@ jobs:
       - run: node scripts/ci/ios-job-stages.mjs mark setup
       # The verified app already contains its JavaScript bundle; execution helpers require no installed packages.
       - name: Download the producer's exact integration products
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: ./.github/actions/ios-run-artifact
         with:
-          name: ios-focused-products-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.products.outputs.artifact_name }}
           path: artifacts/ios-focus/product-artifact
       - run: node scripts/ci/ios-job-stages.mjs mark download
       - name: Verify product provenance and integrity before boot
         id: verify
         env:
+          OROT_IOS_PRODUCT_ARTIFACT: ${{ needs.products.outputs.artifact_name }}
           PROFILE: ${{ needs.products.outputs.profile }}
           ARCHIVE_DIGEST: ${{ needs.products.outputs.archive_digest }}
           MANIFEST_DIGEST: ${{ needs.products.outputs.manifest_digest }}

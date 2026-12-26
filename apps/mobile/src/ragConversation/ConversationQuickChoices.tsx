@@ -3,11 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
+import type { ChoiceBoundary } from './conversationChoiceBoundary';
 import { CONVERSATION_SECTION_GAP } from './ConversationScreen.styles';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
-export const ConversationChoiceBoundary = createContext(false);
+export const ConversationChoiceBoundary =
+  createContext<ChoiceBoundary>(undefined);
 
 /** Mark only the actual restored boundary; fresh choices keep their plain rule. */
 export function ConversationQuickChoices({
@@ -17,29 +19,36 @@ export function ConversationQuickChoices({
   children?: ReactNode;
   restoredOnly?: boolean;
 }) {
-  const restored = useContext(ConversationChoiceBoundary);
+  const boundary = useContext(ConversationChoiceBoundary);
+  const restored = boundary === 'restored';
   if (restoredOnly && !restored) return null;
   return (
     <View
-      style={[styles.choices, !restored && styles.freshChoices]}
+      style={[
+        styles.choices,
+        !boundary && styles.freshChoices,
+        boundary === 'marked' && styles.markedChoices,
+      ]}
       testID="conversation-quick-choices"
     >
-      <View
-        testID="conversation-choices-divider"
-        style={styles.divider}
-        accessible={false}
-        pointerEvents="none"
-      >
-        <View style={styles.rule} accessibilityElementsHidden />
-        {restored ? (
-          <>
-            <AppText accessibilityRole="header" style={styles.label}>
-              {t('ragConversation.history.previousConversation')}
-            </AppText>
-            <View style={styles.rule} accessibilityElementsHidden />
-          </>
-        ) : null}
-      </View>
+      {boundary === 'marked' ? null : (
+        <View
+          testID="conversation-choices-divider"
+          style={styles.divider}
+          accessible={false}
+          pointerEvents="none"
+        >
+          <View style={styles.rule} accessibilityElementsHidden />
+          {restored ? (
+            <>
+              <AppText accessibilityRole="header" style={styles.label}>
+                {t('ragConversation.history.previousConversation')}
+              </AppText>
+              <View style={styles.rule} accessibilityElementsHidden />
+            </>
+          ) : null}
+        </View>
+      )}
       {children}
     </View>
   );
@@ -47,6 +56,7 @@ export function ConversationQuickChoices({
 const styles = StyleSheet.create({
   choices: { gap: appSpacing.md },
   freshChoices: { paddingVertical: CONVERSATION_SECTION_GAP },
+  markedChoices: { paddingBottom: CONVERSATION_SECTION_GAP },
   divider: {
     marginBottom: CONVERSATION_SECTION_GAP - appSpacing.md,
     flexDirection: 'row',
