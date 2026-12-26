@@ -81,7 +81,7 @@ async function resultsOutOfUse(sql: SqlExecutor, ids: readonly string[]) {
  * replaced, or is kept from AI. Each ID is judged by what it names: a record, a
  * history entry, an outside sample, a message, photo or meal of a Conversation,
  * or an AI result. A version of a health period has checks of its own. */
-async function listSourcesOutOfUse(
+export async function listSourcesOutOfUse(
   sql: SqlExecutor,
   ids: readonly string[],
 ): Promise<string[]> {
@@ -125,7 +125,7 @@ async function listSourcesOutOfUse(
  * excerpt, a meal, a photo, an AI result and a record beside its source are
  * named apart from the sources of its provenance. The cited memories and health periods have
  * checks of their own. */
-const sourcesOf = (question: VisitQuestion) => [
+export const sourcesOf = (question: VisitQuestion) => [
   ...(question.appointmentId ? [question.appointmentId] : []),
   ...question.provenance.sourceRecordIds,
   ...question.evidenceSpanIds,

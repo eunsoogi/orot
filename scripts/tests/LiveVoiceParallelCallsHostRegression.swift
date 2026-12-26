@@ -118,6 +118,7 @@ struct LiveVoiceParallelCallsHostRegression {
         checkSpeechMeanwhile()
         checkSessionSetting()
         checkArguments()
+        checkHealthResults()
         print("live voice parallel calls: passed")
     }
 }

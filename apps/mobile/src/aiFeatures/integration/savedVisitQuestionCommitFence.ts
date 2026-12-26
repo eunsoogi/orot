@@ -15,6 +15,7 @@ import {
   subscribeVisitQuestionRemovals,
   visitQuestionRemovalsSettled,
 } from '../../storage/visitQuestionRemovalLog';
+import { questionRestsOnDeletedRecord } from '../../storage/restsOnDeletedRecord';
 import { restsOnEditedSource } from '../../storage/visitGeneratedSourcePolicy';
 import { SavedVisitQuestionsReadError } from './savedVisitQuestionCitation';
 
@@ -109,7 +110,11 @@ const restsOnDeletedSource = (
 ) =>
   records.transaction(async (_writer, tx) => {
     for (const row of rows)
-      if (tx && (await visitRecordOutlivedSource(tx, 'visit_question', row.id)))
+      if (
+        tx &&
+        ((await visitRecordOutlivedSource(tx, 'visit_question', row.id)) ||
+          (await questionRestsOnDeletedRecord(tx, row)))
+      )
         return true;
     return false;
   });

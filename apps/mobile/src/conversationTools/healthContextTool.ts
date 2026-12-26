@@ -17,6 +17,7 @@ import { refreshHealthContextRead } from '../aiFeatures/integration/refreshHealt
 import { jsonByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { parseHealthNumericRequests } from '../healthEvidence/healthContext/numericRequest';
 import { healthContextToolDefinition } from './healthContextToolDefinition';
+import { healthContextSizeGaps } from './healthContextSizeGaps';
 import { parseHealthContextToolInput } from './healthContextToolInput';
 import {
   healthContextHeartRatePeriod,
@@ -187,9 +188,7 @@ export function createHealthContextTool(
             jsonByteLength(batch()) > request.maxPayloadBytes
           ) {
             items.pop();
-            omit(
-              'period_detail_exceeds_payload_limit_choose_fewer_topics_or_summary',
-            );
+            omit(healthContextSizeGaps.topics);
           }
         }
       }
