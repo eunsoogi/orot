@@ -1,0 +1,68 @@
+import type { ReactElement } from 'react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { t } from '../../../i18n';
+import type { LockedPhone } from './lockedPhone';
+
+const tree = () => JSON.stringify(screen.toJSON());
+const opened = () => screen.queryByTestId('ai-feature-source-content');
+
+/** Mounts what a press opens and waits until it shows a result. */
+async function press(source: ReactElement) {
+  const view = await render(source);
+  await waitFor(() =>
+    expect(
+      opened() ??
+        screen.queryByText(t('aiFeatures.source.unavailable')) ??
+        screen.queryByTestId('ai-feature-source-missing') ??
+        screen.queryByTestId('ai-feature-source-changed'),
+    ).toBeTruthy(),
+  );
+  return view;
+}
+
+/** A source that is open stays as it is through a lock, and opens in a new app. */
+export async function expectOpenSourceStays(
+  phone: LockedPhone,
+  source: ReactElement,
+) {
+  const view = await press(source);
+  expect(opened()).toBeTruthy();
+  const shown = tree();
+  await phone.lock();
+  expect(tree()).toBe(shown);
+  await phone.unlock();
+  expect(tree()).toBe(shown);
+  await view.unmount();
+}
+
+/** A press while the device is locked reads nothing and says so. After the
+ * unlock the same source opens: with the retry, if there is one, and by a new
+ * press. */
+export async function expectLockedPress(
+  phone: LockedPhone,
+  source: ReactElement,
+) {
+  for (const refusing of [false, true]) {
+    phone.refusing = refusing;
+    await phone.lock();
+    phone.reads = 0;
+    const view = await press(source);
+    expect(screen.getByText(t('aiFeatures.source.unavailable'))).toBeTruthy();
+    expect(opened()).toBeNull();
+    expect(phone.reads).toBe(0);
+    await phone.unlock();
+    phone.refusing = false;
+    const retry = screen.queryByTestId('ai-feature-source-retry');
+    if (retry) {
+      await fireEvent.press(retry);
+      await waitFor(() => expect(opened()).toBeTruthy());
+    }
+    await view.unmount();
+    await expectOpenSourceStays(phone, source);
+  }
+}

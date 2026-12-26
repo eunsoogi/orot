@@ -5,6 +5,7 @@ import { markCurrentVisitPeriod } from '../../storage/legacyVisitPeriodQuarantin
 import { openFinalSaveSqlite } from '../../storage/testSupport/finalSaveSqlite';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { isCurrentLocalRecordRepository } from '../../storage/secureDatabase';
+import '../../../test-support/mocks/unlockedDevice';
 import '../testSupport/mockReportReader';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';

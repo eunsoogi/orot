@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import { installAgentMemorySchema } from '../../../storage/agentMemorySchema';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createBoundToolSourceRoutes } from '../verifiedBoundToolRead';

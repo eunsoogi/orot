@@ -23,19 +23,26 @@ export function protectedDataCheck() {
     (await confirm?.(() => !signal.aborted)) === true;
 }
 
-/** A tapped source gets a read of its own, for display only. Each press asks
- * the device again, so it opens after any number of locks, and nothing is read
- * while the data is protected. The check that a model needs is a different one
- * and still ends at the first lock. */
+/** Runs what a press reads, unless the device protects its data. Each press
+ * asks the device again, so it works after any number of locks. The check that
+ * a model needs is a different one and still ends at the first lock. */
+export async function readOnPress<T, L>(
+  signal: AbortSignal,
+  read: () => Promise<T>,
+  locked: L,
+): Promise<T | L> {
+  const allowed = protectedDataCheck();
+  if (!(await allowed(signal))) return locked;
+  const result = await read();
+  // A lock during the read may have cut it short.
+  return (await allowed(signal)) ? result : locked;
+}
+
+/** A tapped source gets a read of its own, for display only. */
 export const readForDisplay =
   (read: SourceReader): SourceReader =>
-  async signal => {
-    const allowed = protectedDataCheck();
-    if (!(await allowed(signal))) return unavailable;
-    const result = await read(signal);
-    // A lock during the read may have cut it short.
-    return (await allowed(signal)) ? result : unavailable;
-  };
+  signal =>
+    readOnPress(signal, () => read(signal), unavailable);
 
 /** Opens exactly the records that the answer used. Only an edit or a deletion
  * of one of them closes the source. A setting, another record or the clock
