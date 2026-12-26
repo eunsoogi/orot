@@ -125,7 +125,7 @@ test('a runtime that stays registered or returns as a cryptex fails the preparat
   const { state, ...stuck } = daemon({ returns: Infinity });
   await assert.rejects(registerRuntimeDiskImage('/image.dmg', config, stuck), /still registered/);
   assert.equal(state.waits, 29);
-  const { state: _, ...cryptex } = daemon({ returns: 0, added: 'Patchable Cryptex Disk Image' });
+  const cryptex = daemon({ returns: 0, added: 'Patchable Cryptex Disk Image' });
   await assert.rejects(
     registerRuntimeDiskImage('/image.dmg', config, cryptex),
     /not registered once/,
