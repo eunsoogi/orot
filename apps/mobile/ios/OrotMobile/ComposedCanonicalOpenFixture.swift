@@ -81,7 +81,7 @@
             let finish: ([String: Any]) -> Void
             let transport = ComposedCanonicalFixtureTransport()
             let id = "canonical-open-" + UUID().uuidString
-            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"synthetic","evidenceRevision":"one","content":"fixture"}]}"#
+            let exact = #"{"tool":"local-health-context","items":[{"evidenceId":"synthetic","evidenceRevision":"one","content":"fixture"}],"complete":true,"gaps":[]}"#
             var challenges = 0
             var completed = false
             private(set) var protectedBlocked = false

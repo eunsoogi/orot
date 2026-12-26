@@ -7,7 +7,8 @@ import Foundation
 /// saves of the user's words and of a stored original, in policy order. Reads never write; a save is
 /// written by the app after its on-screen confirmation, never by this transport.
 struct LiveCommonToolCatalog: Equatable {
-    static let resultLimit = 8192
+    /// One bound for the result of every read. The app uses the same number (`liveResultLimit`).
+    static let resultLimit = 32 * 1024
     static let readItemLimit = 8
     /// One bound for the arguments of every tool, beyond any length a tool itself accepts, so that
     /// its own parser judges them. The app uses the same number (`liveArgumentLimit`).
@@ -111,9 +112,15 @@ struct LiveCommonToolCatalog: Equatable {
         }
         guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-              object["tool"] as? String == name,
-              let complete = object["complete"] as? NSNumber, CFGetTypeID(complete) == CFBooleanGetTypeID(),
-              let items = object["items"] as? [[String: String]], items.count <= readItemLimit
+              object["tool"] as? String == name
+        else { return false }
+        return validBody(object, itemLimit: readItemLimit)
+    }
+
+    /// The tool, its items, completeness and nothing else but a missing source.
+    static func validBody(_ object: [String: Any], itemLimit: Int) -> Bool {
+        guard let complete = object["complete"] as? NSNumber, CFGetTypeID(complete) == CFBooleanGetTypeID(),
+              let items = object["items"] as? [[String: String]], items.count <= itemLimit
         else { return false }
         if let unavailable = object["unavailable"] {
             guard object.count == 4, items.isEmpty, !complete.boolValue, let unavailable = unavailable as? NSNumber,
