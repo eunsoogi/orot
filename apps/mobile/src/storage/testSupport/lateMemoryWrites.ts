@@ -13,7 +13,7 @@ import {
   reachOf,
   type CallsOfFlow,
 } from './callsOfFlow';
-import { fullSweep, sweepPositions } from './deletionPositions';
+import { comparesCalls, fullSweep, sweepPositions } from './deletionPositions';
 import {
   contents,
   deleteMemory,
@@ -89,9 +89,13 @@ async function sweep(
 ) {
   const { file, open } = saved;
   const check = checksAfterDeletion(saved);
-  const comparable = comparableCalls(
-    await open('seed', async (_guarded, connection) => contents(connection)),
-  );
+  const comparable = comparesCalls()
+    ? comparableCalls(
+        await open('seed', async (_guarded, connection) =>
+          contents(connection),
+        ),
+      )
+    : () => 'not compared';
   let without: CallsOfFlow | undefined;
   const run = async (position: number) => {
     let outcome = '';
@@ -174,7 +178,10 @@ async function sweep(
     });
     if (calls > mostCalls) throw new Error('The flow does not end.');
     without ??= noted;
-    const reach = position ? reachOf(position, noted, without) : 0;
+    const reach =
+      position && comparesCalls()
+        ? reachOf(position, noted, without)
+        : position;
     const last = fullSweep() ? position : reach;
     if (files)
       left.push(...(await check({ first: position, last }, outcome, files)));

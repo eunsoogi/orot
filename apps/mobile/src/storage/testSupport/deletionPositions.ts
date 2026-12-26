@@ -11,6 +11,12 @@ export interface RanPosition {
 /** With OROT_FULL_DELETION_SWEEP=1 every position runs. */
 export const fullSweep = () => process.env.OROT_FULL_DELETION_SWEEP === '1';
 
+/** Whether the calls of a flow are compared. The full sweep needs no comparison
+ * to run every position. It is only made there with OROT_CHECK_EQUAL_FILES=1, to
+ * test the decisions of the shorter one, because it takes time. */
+export const comparesCalls = () =>
+  !fullSweep() || process.env.OROT_CHECK_EQUAL_FILES === '1';
+
 /** The time limit of a test that sweeps. The full sweep gets more. */
 export const timeLimit = (short: number) => (fullSweep() ? 600_000 : short);
 
@@ -25,8 +31,9 @@ export const timeLimit = (short: number) => (fullSweep() ? 600_000 : short);
  *   also takes time, and another part of the app can go on during it. If the
  *   two differ, the one in the middle runs, and so on until they are alike.
  *
- * The full sweep runs every position. It also takes the decisions of the shorter
- * one, and names in `unlike` each position that it would skip wrongly. */
+ * The full sweep runs every position. When the calls are compared, it also takes
+ * the decisions of the shorter one, and names in `unlike` each position that it
+ * would skip wrongly. */
 export async function sweepPositions<R extends RanPosition>(
   last: number,
   run: (position: number) => Promise<R>,

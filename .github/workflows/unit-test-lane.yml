@@ -99,7 +99,7 @@ jobs:
           # Collect lightweight per-test line and translation-key maps only on trusted main runs.
           OROT_MOBILE_TEST_MAP_COLLECT: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '0' }}
           OROT_FULL_DELETION_SWEEP: ${{ inputs.deletion_sweep == 'short' && '0' || '1' }}
-          # Also repeats the check of files with equal content. It takes too long for a pull request.
+          # Also tests what the shorter sweep relies on. It takes too long for a pull request.
           OROT_CHECK_EQUAL_FILES: ${{ (inputs.deletion_sweep == 'short' || github.event_name == 'pull_request') && '0' || '1' }}
         run: scripts/ci/run-test-suite.sh "$UNIT_LANE" artifacts/unit
 
