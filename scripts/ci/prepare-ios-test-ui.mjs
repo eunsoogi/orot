@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { hostConnectionTest } from './ios-test-preparation-contract.mjs';
+import { runIosSimulatorCommand } from './ios-test-simulator.mjs';
 import { verifyIosTestResults } from './ios-test-results.mjs';
 
 const [profile, runFile, ownerFile, directory] = process.argv.slice(2);
@@ -70,8 +71,8 @@ if (guiApplication === 'DeviceHub') {
 }
 let screenshot = 'unavailable';
 try {
-  execFileSync('xcrun', [
-    'simctl',
+  // Its time shows how long the Simulator still answered after preparation.
+  runIosSimulatorCommand([
     'io',
     owner.udid,
     'screenshot',

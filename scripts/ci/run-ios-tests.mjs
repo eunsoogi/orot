@@ -6,7 +6,9 @@ import { resolve } from 'node:path';
 import { resolveIosTestRunProfile, speechJourneyTests } from './ios-test-config.mjs';
 import { backupTests, iosTestInventory } from './ios-test-inventory.mjs';
 import { resolveIosTestProfileSelection } from './ios-test-profile-selection.mjs';
-import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
+import { explainUnstartedIosTests, requireBootedIosTestSimulator } from './ios-simulator-stop.mjs';
+import { readIosTestReport } from './lib/iosTestRunner.mjs';
+import { readIosTestObservations } from './ios-test-results.mjs';
 import { collectIosTestAppLog } from './ios-test-app-log.mjs';
 import { iosTestResourceSampler } from './ios-test-resources.mjs';
 import { startIosSpeechDiagnostics } from './ios-speech-diagnostics.mjs';
@@ -33,8 +35,9 @@ if (!results)
   );
 const { spec, selectionProfile: profile } = resolveIosTestRunProfile(destination);
 const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
-if (verifyIosTestSimulator(owner, destination).state !== 'Booted')
-  throw new Error('iOS tests require their booted owned simulator');
+const requireBooted = (options) =>
+  requireBootedIosTestSimulator(owner, destination, resolve(results), options);
+requireBooted();
 if (!existsSync(runFile) || existsSync(results))
   throw new Error('Missing products or existing integration results');
 const tests = selected.length
@@ -220,6 +223,14 @@ try {
   }
   console.log(`IOS_TEST_STAGE elapsed_ms=${Date.now() - started} exit=${status}`);
   process.exitCode = status;
+  // The deadline already names a stopped test, and that job has no time left for another look.
+  if (status !== 0 && status !== timedOutStatus) {
+    explainUnstartedIosTests({
+      requested: tests,
+      readObservations: () => readIosTestObservations(readIosTestReport(results)),
+      requireBooted,
+    });
+  }
 } finally {
   await stopLifecycleDiagnostics({ testExitCode });
   await stopDiagnostics();

@@ -5,6 +5,11 @@ import { constants } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import {
+  endedBySimulatorStop,
+  readSimulatorStop,
+  simulatorStoppedOutcome,
+} from './ios-simulator-stop-record.mjs';
 import { recordStage, remainingStageMs, stageStopGraceMs } from './ios-job-stages.mjs';
 import { readProcessSnapshotAsync } from './ios-test-owned-process-supervisor.mjs';
 
@@ -154,7 +159,9 @@ export async function runStage(
       await ended;
       return finish(stopped.outcome, stopped.status);
     }
-    return finish(status === 0 ? 'completed' : 'failed', status);
+    if (status === 0) return finish('completed', status);
+    const stopEnded = endedBySimulatorStop(readSimulatorStop(env));
+    return finish(stopEnded ? simulatorStoppedOutcome : 'failed', status);
   } catch (error) {
     finish('failed', 1);
     throw error;
