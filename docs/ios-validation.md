@@ -656,4 +656,4 @@ Set `OROT_IOS_GALLERY_PHOTO_RECEIPT` to that receipt file for the existing `run-
 
 The automated fixture continues to seed Photos through its existing command. CI rejects the operator receipt. Retain any fixture failure and the focused native result separately. This diagnostic supplies evidence for the selected journey. Use the separate automated, Full, and release results for their respective gates.
 
-Hosted run for #4751 pending: 782a7879915e20d6eed33ea142cdcbd3b2834d5a.
+Hosted run for #4751 pending: 80e6d220fd8e529ffafea6f7ee9ac0f2dd7fe718.
