@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { ConversationSourcePresentationScopes } from '../../aiFeatures/integration/ConversationSourcePresentationScopes';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { ConversationTaskCard } from '../../storage/conversationTaskCardCodec';
+import { ConversationQuickChoices } from '../ConversationQuickChoices';
 import { ConversationTimelineMark } from '../ConversationTimelineMark';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import { joinedHistoryTranscript } from '../joinedHistoryTranscript';
@@ -55,7 +56,16 @@ afterEach(() => {
   AppState.currentState = phase;
 });
 
-test('the divider has no words and VoiceOver passes over it', async () => {
+test('the divider of a session says what continues, and VoiceOver reads it', async () => {
+  await draw({ kind: 'session-start', words: true });
+  expect(
+    screen.getByText(
+      '여기부터 새 세션이에요. 이전 대화는 요약과 기억으로 이어져요.',
+    ),
+  ).toBeVisible();
+});
+
+test('a start that was never recorded has no words and VoiceOver passes over it', async () => {
   await draw({ kind: 'session-start' });
   expect(screen.queryByTestId('conversation-session-start')).toBeNull();
   const rule = screen.getByTestId('conversation-session-start', {
@@ -66,11 +76,14 @@ test('the divider has no words and VoiceOver passes over it', async () => {
 });
 
 test.each([
-  { name: 'without the entry choices', entryChoices: undefined, rules: 1 },
-  { name: 'beside the entry choices', entryChoices: <></>, rules: 0 },
+  { name: 'without the entry choices', entryChoices: undefined },
+  {
+    name: 'beside the entry choices',
+    entryChoices: <ConversationQuickChoices />,
+  },
 ])(
-  'the first live turn of a new conversation has $rules divider rows $name',
-  async ({ entryChoices, rules }) => {
+  'the first live turn of a new session has one divider with words $name',
+  async ({ entryChoices }) => {
     const { entry } = {
       entry: {
         kind: 'card' as const,
@@ -98,7 +111,16 @@ test.each([
       screen.queryAllByTestId('conversation-session-start', {
         includeHiddenElements: true,
       }),
-    ).toHaveLength(rules);
+    ).toHaveLength(1);
+    expect(screen.getByText(/^여기부터 새 세션이에요/u)).toBeVisible();
+    // The choices add no second line and no space of their own above them.
+    expect(screen.queryByTestId('conversation-choices-divider')).toBeNull();
+    const choices = screen.queryByTestId('conversation-quick-choices');
+    expect(Boolean(choices)).toBe(Boolean(entryChoices));
+    if (choices) {
+      expect(choices).toHaveStyle({ paddingBottom: 20 });
+      expect(choices).not.toHaveStyle({ paddingVertical: 20 });
+    }
   },
 );
 

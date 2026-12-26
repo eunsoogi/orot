@@ -108,13 +108,17 @@ describe.each(selectableModels)('%s', model => {
   });
 });
 
-test('the notice counts the older turns that the screen shows', async () => {
+test('Private Cloud Compute gets every open turn of a session, so no older one is noticed', async () => {
   const f = await answersBefore('research missing', 'near', { later: 2 });
   try {
-    // Five turns: one is outside the latest four, whether two are closed or not.
-    expect(await next(f, 'pcc', undefined)).toMatchObject({ notice: true });
+    // Five turns, one more than the latest four.
+    expect(await next(f, 'pcc', undefined)).toMatchObject({ notice: false });
     await f.closeNow();
-    expect(await next(f, 'pcc', undefined)).toMatchObject({ notice: true });
+    // Two are closed, and the screen says nothing about these either.
+    expect(await next(f, 'pcc', undefined)).toMatchObject({
+      mark: true,
+      notice: false,
+    });
   } finally {
     f.close();
   }

@@ -213,15 +213,26 @@ describe.each(['Claude', 'Gemini', 'ChatGPT'] as const)(
   },
 );
 
-describe('on-device history', () => {
-  it.each(['Apple Intelligence', 'Private Cloud Compute'] as const)(
-    '%s keeps its earlier single history layout',
-    async route => {
-      const wires = await turn(route, exchanges[2][0], context(2));
-      const sent = JSON.stringify(wires);
-      expect(sent).toContain(exchanges[1][1]);
-      expect(sent).not.toContain('historyLayout');
-      expect(sent).not.toContain('cache_control');
-    },
-  );
-});
+describe.each(['Apple Intelligence', 'Private Cloud Compute'] as const)(
+  '%s history',
+  route => {
+    it('is sent in the same order, and a new turn only adds to its end', async () => {
+      const prompts = [];
+      for (const count of [1, 2]) {
+        const wires = await turn(route, exchanges[count]![0], context(count));
+        const sent = wires.map(wire => String(wire.prompt));
+        const lines = sent[0]!.split('\n').map(line => line.slice(6));
+        const history = lines.slice(
+          0,
+          lines.findIndex(line => !isHistory(line)),
+        );
+        expect(history).toHaveLength(count + 1);
+        const start =
+          sent[0]!.indexOf(history.at(-1)!) + history.at(-1)!.length;
+        expect(sent[1]!.slice(0, start)).toBe(sent[0]!.slice(0, start));
+        prompts.push(sent[0]!.slice(0, start));
+      }
+      expect(prompts[1]!.startsWith(prompts[0]!)).toBe(true);
+    });
+  },
+);

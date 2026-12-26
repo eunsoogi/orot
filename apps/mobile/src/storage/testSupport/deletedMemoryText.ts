@@ -33,7 +33,8 @@ export const states = {
   'built on another AI result': {
     id: 'generated-artifact:generated_summary:health-summary',
   },
-  'built on a deleted record': { id: 'gone', kind: 'source_record' },
+  // Its kind was never saved, so nothing says that the record is gone.
+  'built on a deleted record': { id: 'gone' },
   'built on an existing record': { id: recordingId, kind: 'source_record' },
   'copied from a typed note': { id: note.id, kind: 'manual_history' },
 } as const;

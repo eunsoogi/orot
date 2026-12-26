@@ -1,5 +1,6 @@
-import type { SqlExecutor, SqlResult } from '@orot/storage';
-import { readClosedIn, readClosedToModelUse } from './closedToModelUse';
+import type { SqlExecutor, SqlResult, SqlValue } from '@orot/storage';
+import { readRestingOnMarked } from './carriedSummaryMarkedRecords';
+import { readClosedIn } from './closedToModelUse';
 import {
   CLOSED_PROMPT_TURNS_SQL,
   PROTECTED_PROMPT_CALLS_SQL as calls,
@@ -86,6 +87,18 @@ function decode(row: SqlResult['rows'][number]): CarriedTurn | undefined {
   };
 }
 
+/** The results that no summary is written from: they are closed to models, or
+ * rest on a record that is marked as deleted. */
+const closedToSummary = async (
+  sql: SqlExecutor,
+  roots: string,
+  bindings: SqlValue[],
+) =>
+  JSON.stringify([
+    ...(await readClosedIn(sql, roots, bindings)),
+    ...(await readRestingOnMarked(sql, roots, bindings)),
+  ]);
+
 /** One page of the turns that Conversation may reuse today, newest first,
  * after `after` and before `before`. `next` is the place of the page's last
  * row, or undefined at the end. */
@@ -103,15 +116,13 @@ export async function readCarriedTurnPage(
   const inside = (row: string) =>
     `(?1 IS NULL OR (${row}.created_at, ${row}.id) > (?1, ?2))
           AND (?3 IS NULL OR (${row}.created_at, ${row}.id) < (?3, ?4))`;
-  const closed = JSON.stringify(
-    await readClosedIn(
-      sql,
-      `SELECT a.id FROM (${owner}) o JOIN conversation_artifacts a ON a.session_id=o.id
+  const closed = await closedToSummary(
+    sql,
+    `SELECT a.id FROM (${owner}) o JOIN conversation_artifacts a ON a.session_id=o.id
         WHERE ${inside('a')}
         UNION ALL SELECT d.id FROM (${owner}) o JOIN conversation_voice_end_markers m ON m.session_id=o.id
         JOIN conversation_voice_deliveries d ON d.marker_id=m.id WHERE ${inside('m')}`,
-      bounds,
-    ),
+    bounds,
   );
   const { rows } = await sql.execute(
     `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
@@ -135,7 +146,7 @@ export async function readCarriedTurnPage(
 
 /** One turn that Conversation may reuse today, or undefined. */
 export async function readCarriedTurn(sql: SqlExecutor, id: string) {
-  const closed = JSON.stringify([...(await readClosedToModelUse(sql, [id]))]);
+  const closed = await closedToSummary(sql, 'SELECT ?', [id]);
   const { rows } = await sql.execute(
     `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}
       SELECT a.id, a.session_id, a.created_at, json_extract(${document}, '$.question') AS question,
@@ -148,12 +159,10 @@ export async function readCarriedTurn(sql: SqlExecutor, id: string) {
 
 /** One saved call as Conversation may read it today, or undefined. */
 export async function readCarriedCall(sql: SqlExecutor, id: string) {
-  const closed = JSON.stringify(
-    await readClosedIn(
-      sql,
-      'SELECT id FROM conversation_voice_deliveries WHERE marker_id = ?',
-      [id],
-    ),
+  const closed = await closedToSummary(
+    sql,
+    'SELECT id FROM conversation_voice_deliveries WHERE marker_id = ?',
+    [id],
   );
   const { rows } = await sql.execute(
     `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}

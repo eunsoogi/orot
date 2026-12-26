@@ -130,6 +130,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'helper',
   },
   {
+    path: 'apps/mobile/src/storage/__tests__/markWriters.test.ts',
+    kind: 'fs-read+helper',
+  },
+  {
     path: 'apps/mobile/src/storage/__tests__/overviewReadTrace.sqlite.test.ts',
     kind: 'fs-read',
   },

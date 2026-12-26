@@ -5,6 +5,8 @@ extension LiveInterruptedRounds {
     struct Owed {
         let request: Request
         var outcome: LiveInterruptedOutcome?
+        /// Another fixed answer than the one of an interruption.
+        var answer: String?
 
         /// Unknown after the deadline is only the app's fallback, so a later report still decides.
         func awaitsReport(of request: Request) -> Bool {
@@ -19,10 +21,10 @@ extension LiveResponsesToolBridge {
     private static let reportDeadline = DispatchTimeInterval.seconds(5)
 
     /// A call that reached the app and was a save may be stored; nothing else has an effect.
-    func owe(_ requests: [Request], launched: Bool = false) {
+    func owe(_ requests: [Request], launched: Bool = false, answer: String? = nil) {
         guard settlesInterruptions else { return }
         interruptions.owed += requests.map { request in
-            .init(request: request, outcome: launched && LiveCommonToolCatalog.isSave(request.name) ? nil : .notRun)
+            .init(request: request, outcome: launched && LiveCommonToolCatalog.isSave(request.name) ? nil : .notRun, answer: answer)
         }
         guard interruptions.owed.count <= LiveInterruptedRounds.owedLimit else { retire(); return }
         for owed in interruptions.owed.suffix(requests.count) where owed.outcome == nil {
@@ -31,6 +33,21 @@ extension LiveResponsesToolBridge {
             }
         }
         sendOwedAnswers()
+    }
+
+    /// The model may correct arguments once in a question, like the one continuation after speech.
+    /// A repeated mistake is answered without a continuation, and the question ends.
+    func mayCorrectArguments() -> Bool {
+        guard let delegation, interruptions.continued == delegation.id else {
+            interruptions.continued = delegation?.id
+            return true
+        }
+        guard cancelLaunched() else { retire(); return false }
+        let repeated = pending
+        interruptions.setAside.insert(delegation.id)
+        closeRound()
+        owe(repeated, answer: LiveCommonToolCatalog.argumentsNotRun)
+        return false
     }
 
     /// What the app can tell is judged when the answer leaves. One that left is never corrected; one
@@ -72,7 +89,7 @@ extension LiveResponsesToolBridge {
                 return !retired && admission.backendAllowed()
             }
             guard let outcome = owed.outcome,
-                  let batch = admission.queueAnswers([(owed.request, outcome.answer)], continuation: nil, current: current, send: sendBatch)
+                  let batch = admission.queueAnswers([(owed.request, owed.answer ?? outcome.answer)], continuation: nil, current: current, send: sendBatch)
             else { retire(); return }
             interruptions.queued.append((owed, batch))
         }

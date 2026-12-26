@@ -1,4 +1,5 @@
 import { STORAGE_TABLES } from './contracts';
+import { recordMarkedDeleted } from './deletionMarks';
 import type { SqlExecutor } from './sql';
 import {
   fallbackProvenance,
@@ -10,17 +11,25 @@ import {
 /** Which of these source IDs nothing on this device stands for any more. A record
  * or a history entry can have the ID itself. A record imported from Apple Health
  * has its own ID and names the outside sample in its provenance, so an ID that
- * such a record names is present too. */
+ * such a record names is present too. With `unmarked`, a record that a deletion
+ * marked stands for nothing, although its row is still there. */
 export async function listAbsentSourceIds(
   sql: SqlExecutor,
   ids: readonly string[],
+  { unmarked = false } = {},
 ): Promise<string[]> {
   if (!ids.length) return [];
+  const kept = (kind: string) =>
+    unmarked
+      ? `AND NOT (${recordMarkedDeleted('r.id', `'${kind}'`)}) AND NOT (${recordMarkedDeleted('wanted.value', `'${kind}'`)})`
+      : '';
   const stored = [
-    ...Object.values(STORAGE_TABLES).map(({ table }) => table),
-    'manual_history_entries',
-  ].map((table) => `EXISTS (SELECT 1 FROM ${table} WHERE id = wanted.value)`);
-  return absentIds(sql, ids, [...stored, ...namedBy(() => '')]);
+    ...Object.entries(STORAGE_TABLES).map(([kind, { table }]) => [kind, table] as const),
+    ['manual_history', 'manual_history_entries'] as const,
+  ].map(
+    ([kind, table]) => `EXISTS (SELECT 1 FROM ${table} r WHERE r.id = wanted.value ${kept(kind)})`,
+  );
+  return absentIds(sql, ids, [...stored, ...namedBy(kept)]);
 }
 
 /** Which of these cited IDs, none of a record's own row, no reader can use any

@@ -3,7 +3,8 @@ import { healthObservation } from '../../../../../../packages/storage/__tests__/
 
 // A saved Visit question was valid when it was saved. A health row that only
 // falls inside its period no longer removes it (#3142); new evidence is still
-// checked when it is reused.
+// checked when it is reused. The memory of the questions stays for the person and
+// leaves AI use, like a saved result that cites the period (#4583).
 test.each([
   'medications',
   'measurements',
@@ -11,7 +12,7 @@ test.each([
   'sleep',
   'symptoms',
 ] as const)(
-  'keeps %s-derived saved questions and reviewed memory after an in-period row is deleted',
+  'keeps %s-derived saved questions and takes their memory out of AI use after an in-period row is deleted',
   async topic => {
     const f = await visitHealthFixture(topic);
     const memory = await f.memory();
@@ -28,7 +29,11 @@ test.each([
       expect(await f.records.list('visit_question')).toHaveLength(1);
       expect(
         await memory.recall('기간별 건강 기록', { minSimilarity: 0 }),
-      ).toHaveLength(1);
+      ).toEqual([]);
+      const { rows } = await f.database.execute(
+        'SELECT id FROM agent_memory_records',
+      );
+      expect(rows).toHaveLength(1);
       // Reusing the period as new evidence is still validated.
       expect(await f.prepared.revalidateEvidence([f.item])).toBe(false);
     } finally {

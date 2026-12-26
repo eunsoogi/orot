@@ -8,7 +8,8 @@ const item = {
   evidenceRevision: 'fixture-revision',
   content: 'Synthetic app-projected measurement.',
 };
-const bytes = (items: unknown[]) => JSON.stringify({ tool: tool.id, items });
+const bytes = (items: unknown[]) =>
+  JSON.stringify({ tool: tool.id, items, complete: true, gaps: [] });
 
 test('uses the exact stock declaration, not a new voice-only schema', () => {
   expect(liveStockHealthCatalog.manifest).toEqual({
@@ -49,6 +50,6 @@ test('checks projected result shape without authorizing data, another name or an
       bytes([{ ...item, hidden: 'x' }]),
     ),
   ).toBe(false);
-  const wide = bytes([{ ...item, content: '한'.repeat(3000) }]);
+  const wide = bytes([{ ...item, content: '한'.repeat(11000) }]);
   expect(liveStockHealthCatalog.acceptsResult(tool.id, wide)).toBe(false);
 });

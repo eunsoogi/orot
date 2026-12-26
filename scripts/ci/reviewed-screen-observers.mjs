@@ -186,6 +186,8 @@ export const reviewedScreenObservers = {
   'src/routes/useAutomaticMemoryPreference.ts': 'lock phase',
   'src/routes/useDailyMemoryActionIntent.ts': 'lock',
   'src/routes/wakeMemoryReadAfterUnlock.ts': 'lock',
+  // Stop finishing an unfinished deletion on lock; resume it after unlock. No screen content.
+  'src/memory/finishStoppedDeletions.ts': 'lock lock',
   'src/storage/publishedDailyMemorySnapshot.ts': 'lock',
   // Retire old recording menu or title actions, or interrupt a manual detail refresh.
   'src/recording/RecordingDetailActionMenu.tsx': 'lock',

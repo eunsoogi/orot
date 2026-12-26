@@ -11,6 +11,7 @@ import {
   type RecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
+import { completeSavedMemorySources } from './savedMemorySourceSetup';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
 import { installFirstWriteSchema } from './firstWriteSchema';
 import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
@@ -130,6 +131,7 @@ export async function completeCanonicalLocalStorageSetup(
     } else {
       // Keep standalone adapters on their existing Summary bootstrap contract.
       await summary.list();
+      await database.transaction(completeSavedMemorySources);
     }
     assertCurrent();
     // Give a separate connection's short commit lock a bounded chance to clear.

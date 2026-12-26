@@ -47,18 +47,15 @@ export async function setupResearchArtifactGuards(tx: SqlExecutor) {
       : []),
   ].join(' ');
   await setupClosedResearch(tx, present, edges);
-  const questions = present.has('visit_questions')
-    ? `
-    ${
-      present.has('agent_memory_removed_sources')
-        ? `INSERT INTO agent_memory_removed_sources (source_id)
+  // The questions built on a rewritten result stay as they were saved. The
+  // memory saved from them goes out of use.
+  const memories =
+    present.has('visit_questions') &&
+    present.has('agent_memory_removed_sources')
+      ? `INSERT INTO agent_memory_removed_sources (source_id)
       SELECT 'generated-artifact:' || p.kind || ':' || p.id FROM research_artifact_affected p
       WHERE p.root_id = OLD.id AND NOT EXISTS (SELECT 1 FROM agent_memory_removed_sources existing WHERE existing.source_id = 'generated-artifact:' || p.kind || ':' || p.id);`
-        : ''
-    }
-    DELETE FROM visit_question_records WHERE EXISTS (SELECT 1 FROM json_each(visit_question_records.payload_json, '$.questionSources') snapshot, json_each(snapshot.value, '$.generatedArtifactSources') s JOIN research_artifact_affected p ON json_extract(s.value, '$.kind') = p.kind AND json_extract(s.value, '$.id') = p.id WHERE p.root_id = OLD.id);
-    DELETE FROM visit_questions WHERE EXISTS (SELECT 1 FROM json_each(visit_questions.payload_json, '$.generatedArtifactSources') s JOIN research_artifact_affected p ON json_extract(s.value, '$.kind') = p.kind AND json_extract(s.value, '$.id') = p.id WHERE p.root_id = OLD.id);`
-    : '';
+      : '';
   await replaceHealthPeriodTrigger(
     tx,
     `CREATE TRIGGER research_artifact_update_descendants AFTER UPDATE ON research_artifacts
@@ -68,7 +65,7 @@ export async function setupResearchArtifactGuards(tx: SqlExecutor) {
       INSERT INTO research_artifact_affected (root_id, kind, id)
         WITH RECURSIVE descendants(kind, id) AS (SELECT 'generated_research', 'research-' || OLD.id ${edges}) SELECT OLD.id, kind, id FROM descendants;
       ${present.has('conversation_tool_dependencies') && present.has('conversation_tool_events') ? 'DELETE FROM conversation_tool_events WHERE EXISTS (SELECT 1 FROM conversation_tool_dependencies t JOIN research_artifact_affected a ON a.kind = t.record_kind AND a.id = t.record_id AND a.root_id = OLD.id WHERE t.session_id = conversation_tool_events.session_id AND t.run_id = conversation_tool_events.run_id AND t.call_id = conversation_tool_events.call_id);' : ''}
-      ${questions}
+      ${memories}
       ${present.has('symptom_summary_runs') ? `DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT id FROM research_artifact_affected WHERE root_id = OLD.id AND kind = 'generated_summary');` : ''}
       ${present.has('conversation_artifacts') ? "DELETE FROM conversation_artifacts WHERE id IN (SELECT id FROM research_artifact_affected WHERE root_id = OLD.id AND kind = 'generated_conversation');" : ''}
       DELETE FROM research_artifacts WHERE id IN (SELECT CAST(substr(id, 10) AS INTEGER) FROM research_artifact_affected WHERE root_id = OLD.id AND kind = 'generated_research' AND id != 'research-' || OLD.id);

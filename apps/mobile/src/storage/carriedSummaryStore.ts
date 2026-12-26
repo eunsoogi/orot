@@ -1,11 +1,15 @@
-import type { SqlDatabase, SqlExecutor } from '@orot/storage';
-import { readOpenBasis } from './carriedSummaryBasis';
+import type { SqlDatabase } from '@orot/storage';
+import {
+  decodeBody,
+  openBasis,
+  readOpenSummary,
+  type CarriedSummary,
+  type CarriedSummaryBody as Body,
+} from './carriedSummaryBody';
 import { CARRIED_SUMMARY_SOURCES_TABLE as sources } from './carriedSummaryCitations';
 import {
   CARRIED_SUMMARY_BODY_BYTES,
   CARRIED_SUMMARY_TABLE as summary,
-  carriedSourcesOpen,
-  eraseCarriedSummaryStatements,
   setupCarriedSummary,
 } from './carriedSummarySchema';
 import { carriedSourceUnchanged } from './carriedSummarySourceCheck';
@@ -13,7 +17,6 @@ import type { CarriedTurnPosition } from './carriedSummaryTurns';
 import { createConversationArtifactStorage } from './conversationArtifactStorage';
 import { utf8Length } from './conversationPromptTurns';
 import { ensureDailyReportSchema } from './dailyReportSchema';
-import { PROTECTED_PROMPT_COMMITTED_SQL } from './protectedPromptHistory';
 import { createResearchArtifactStorage } from './researchArtifactStorage';
 
 export type CarriedSummarySource = Readonly<{
@@ -24,17 +27,10 @@ export type CarriedSummarySource = Readonly<{
   revision: string;
   sessionId?: string;
 }>;
+export type { CarriedSummary } from './carriedSummaryBody';
 /** A saved report that waits for the next summary. It holds no text. */
 export type PendingCarriedReport = CarriedSummarySource &
   Readonly<{ kind: 'turn' | 'daily' | 'recap'; notedAt: string }>;
-export type CarriedSummary = Readonly<{
-  token: string;
-  claims: readonly string[];
-  /** The newest turn that was considered for it. */
-  cutoff?: CarriedTurnPosition;
-}>;
-
-const open = carriedSourcesOpen(PROTECTED_PROMPT_COMMITTED_SQL);
 const prepared = new WeakMap<SqlDatabase, Promise<void>>();
 
 /** The app installs the tables at startup. A database opened without it gets
@@ -57,11 +53,6 @@ export function ensureCarriedSummary(database: SqlDatabase): Promise<void> {
   ready.catch(() => prepared.delete(database));
   return ready;
 }
-
-const erase = async (tx: SqlExecutor) => {
-  for (const statement of eraseCarriedSummaryStatements)
-    await tx.execute(statement);
-};
 
 /** Note a report that was just saved. Saving the same version again adds nothing. */
 export async function noteCarriedReport(
@@ -92,50 +83,11 @@ export async function readPendingCarriedReports(
   }));
 }
 
-type Body = CarriedSummary & Readonly<{ createdAt: string }>;
-
-function decodeBody(value: unknown): Body | undefined {
-  try {
-    const body = JSON.parse(String(value));
-    if (
-      typeof body?.token === 'string' &&
-      Array.isArray(body.claims) &&
-      body.claims.length &&
-      body.claims.every(
-        (claim: unknown) => typeof claim === 'string' && claim.trim(),
-      )
-    )
-      return body;
-  } catch {
-    // An empty body holds no summary.
-  }
-}
-
 /** The fixed-size body, or undefined when the claims do not fit into it. */
 function encodeBody(body: Body) {
   const json = JSON.stringify(body);
   const padding = CARRIED_SUMMARY_BODY_BYTES - utf8Length(json);
   return padding < 0 ? undefined : json + ' '.repeat(padding);
-}
-
-/** What the sources were built on, or undefined when one of them, or anything
- * that they were built on, is gone or closed to models. */
-async function openBasis(tx: SqlExecutor) {
-  const { rows } = await tx.execute(`SELECT ${open} AS open`);
-  return rows[0]?.open === 1 ? readOpenBasis(tx) : undefined;
-}
-
-async function readOpenSummary(
-  tx: SqlExecutor,
-): Promise<CarriedSummary | undefined> {
-  const row = (await tx.execute(`SELECT body FROM ${summary}`)).rows[0];
-  const body = decodeBody(row?.body);
-  if (!body) return;
-  if (!(await openBasis(tx))) {
-    await erase(tx);
-    return;
-  }
-  return body;
 }
 
 /** The stored summary, only while a model may still read everything it was

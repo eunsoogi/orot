@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 import type { ConversationTaskCard } from '../storage/conversationTaskCardCodec';
 import { useOptionalConversationSessions } from './ConversationSessionsContext';
@@ -21,8 +22,8 @@ export const ReadOnlyReportCardContext = createContext<
 
 /** One place of the joined history that holds no message. */
 export function ConversationTimelineMark({ mark }: { mark: TimelineMark }) {
-  if (mark.kind === 'session-start')
-    return (
+  if (mark.kind === 'session-start') {
+    const rule = (
       <View
         testID="conversation-session-start"
         style={styles.rule}
@@ -32,10 +33,20 @@ export function ConversationTimelineMark({ mark }: { mark: TimelineMark }) {
         pointerEvents="none"
       />
     );
+    if (!mark.words) return rule;
+    return (
+      <View style={styles.start}>
+        {rule}
+        <AppText style={styles.note}>
+          {t('ragConversation.history.sessionStart')}
+        </AppText>
+      </View>
+    );
+  }
   // A stored row that cannot be read is not an error of the screen.
   if (mark.kind === 'unreadable')
     return (
-      <AppText testID="conversation-unreadable-rows" style={styles.unreadable}>
+      <AppText testID="conversation-unreadable-rows" style={styles.note}>
         {t('ragConversation.history.unreadable')}
       </AppText>
     );
@@ -67,7 +78,8 @@ function EarlierConversationCard({
 
 const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: appColors.border },
-  unreadable: {
+  start: { gap: appSpacing.sm },
+  note: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.subhead,

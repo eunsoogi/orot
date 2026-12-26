@@ -59,6 +59,10 @@ export async function saveHistoricalVisitReplacement(
       now: reviewedAt,
       metadataByCitation,
     });
+    // Those versions also kept a memory in use when its question was edited.
+    await original.database.execute(
+      'DROP TRIGGER saved_memory_source_edited_visit_question',
+    );
     await original.records.transaction(async (writer, sql) => {
       await writer.put('visit_question', reviewed);
       await markCurrentVisitPeriod(sql!, reviewed);

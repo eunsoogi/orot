@@ -60,5 +60,9 @@ export async function compactAgentMemory(
       if (!(error instanceof UserStatementSourceUnavailableError)) throw error;
     }
   }
-  return reconcileAgentMemoryRecords(transaction, [...current, ...quarantined]);
+  return reconcileAgentMemoryRecords(
+    transaction,
+    current,
+    new Set(quarantined.map(record => record.id)),
+  );
 }

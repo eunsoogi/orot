@@ -73,6 +73,7 @@ test('reusable focused execution has no pull request input or API permission', (
     'scenario_file',
     'scenario_name',
     'candidate',
+    'selection_artifact',
   ]);
   assert.deepEqual(focused.permissions, { contents: 'read' });
   assert.equal(focused.jobs.selection.uses, './.github/workflows/ios-focused-selection.yml');

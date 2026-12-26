@@ -4,11 +4,11 @@ import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibility
 import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
+import * as dialogue from './coldPromptDialogue';
 import {
   coldSelectedModelIdentity as modelIdentity,
-  createColdPromptDialogueGuard,
   coldReportSelection as coldPick,
-} from './coldPromptDialogue';
+} from './coldSelectedModelIdentity';
 import { restoreConversationRequestBudget as restoreBudget } from './restoreConversationRequestBudget';
 import { coldArtifactPaging } from './artifactPagingSnapshot';
 import { restoreColdConversationActions } from './restoreColdConversationActions';
@@ -43,13 +43,11 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     restoreColdRagInvocation(input);
   const { select, selected } = await coldPick(input, routedAnalysis);
   const data = await deps.loadLocalData();
-  const dialogueCurrent = await createColdPromptDialogueGuard(
+  const lease = dialogue.coldSessionLease(d);
+  const dialogueCurrent = await dialogue.createColdPromptDialogueGuard(
     saved.completion,
     data,
-    {
-      id: d.manifest.sessionId,
-      version: d.manifest.sessionVersion,
-    },
+    lease,
     { selected, context: original.context },
   );
   const registry = await restoreColdConversationRegistry({
@@ -183,8 +181,10 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
         registry,
       )
     : undefined;
-  options =
-    routed?.options ?? restoreBudget(options, d.exactInput, selected.option);
+  options = await dialogue.withColdSessionBlock(
+    routed?.options ?? restoreBudget(options, d.exactInput, selected.option),
+    { data, lease, option: selected.option },
+  );
   await validateColdRagBatches(
     saved.evidenceBatches as unknown as Runtime.EvidenceBatch[],
     options,

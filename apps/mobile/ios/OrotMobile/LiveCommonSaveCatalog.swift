@@ -12,11 +12,6 @@ extension LiveCommonToolCatalog {
         saves.contains { $0["name"] as? String == name }
     }
 
-    /// Proposed words can be a whole spoken message; every other argument is short.
-    static func argumentLimit(_ properties: [String: Any]) -> Int {
-        properties["statement"] == nil && properties["userMessage"] == nil ? 1024 : 4096
-    }
-
     /// The tool and one closed outcome. No original, title or storage identity crosses.
     static func validSaveResult(_ name: String, _ raw: String) -> Bool {
         guard (1 ... 256).contains(raw.utf8.count),
