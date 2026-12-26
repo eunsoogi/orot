@@ -4,6 +4,7 @@ import {
   createAppointmentRepository,
   createRecordRepository,
 } from '@orot/storage';
+import { deferred } from '../../../test-support/deferred';
 import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWithMemory';
 import { readUnfinishedClear } from '../clearMarker';
 import { resumeLocalDataClear } from '../resumeLocalDataClear';
@@ -94,5 +95,84 @@ test('a reminder chosen for a new visit survives the later cancellation', () =>
     await resumeLocalDataClear(fixture.database);
     expect(device.selection).toEqual(chosen);
     expect(device.scheduled).toMatchObject(chosen);
+    expect(await readUnfinishedClear(fixture.database)).toBeUndefined();
+  }));
+
+test.each(['visit', 'reply'] as const)(
+  'an unresponsive %s cancellation stays owed without blocking startup',
+  kind =>
+    withSeededLocalData(async fixture => {
+      const device = fixture.notifications;
+      Object.assign(device, {
+        scheduled: visit,
+        selection: visit,
+        replies: ['synthetic-reply'],
+      });
+      device.failing.add(kind);
+      await removeAllLocalDataWithMemory({ removeFiles });
+      device.failing.clear();
+      fixture.reopen();
+      const entered = deferred();
+      const answer = deferred<void>();
+      const attempt = kind === 'visit' ? device.replace : device.removeReplies;
+      attempt.mockImplementationOnce(async () => {
+        entered.resolve();
+        await answer.promise;
+      });
+      jest.useFakeTimers();
+      try {
+        let settled = false;
+        const opening = resumeLocalDataClear(fixture.database).then(() => {
+          settled = true;
+        });
+        await entered.promise;
+        await jest.advanceTimersByTimeAsync(4999);
+        expect(settled).toBe(false);
+        await jest.advanceTimersByTimeAsync(1);
+        const bounded = settled;
+        const owed = { files: [], compact: false, notices: [kind] };
+        if (bounded)
+          expect(await readUnfinishedClear(fixture.database)).toEqual(owed);
+        answer.resolve();
+        await opening;
+        expect(bounded).toBe(true);
+        expect(await readUnfinishedClear(fixture.database)).toEqual(owed);
+        jest.useRealTimers();
+        fixture.reopen();
+        await resumeLocalDataClear(fixture.database);
+        expect(await readUnfinishedClear(fixture.database)).toBeUndefined();
+        expect(device.scheduled).toBeNull();
+        expect(device.replies).toEqual([]);
+        const retries = attempt.mock.calls.length;
+        fixture.reopen();
+        await resumeLocalDataClear(fixture.database);
+        expect(attempt.mock.calls.length).toBe(retries);
+      } finally {
+        jest.useRealTimers();
+        answer.resolve();
+      }
+    }),
+);
+
+test('a failure removing only the old appointment selection stays owed', () =>
+  withSeededLocalData(async fixture => {
+    const device = fixture.notifications;
+    Object.assign(device, { scheduled: visit, selection: visit });
+    device.writeSelection.mockRejectedValueOnce(
+      new Error('Synthetic selection failure.'),
+    );
+    await expect(
+      removeAllLocalDataWithMemory({ removeFiles }),
+    ).resolves.toEqual({ files: 'pending' });
+    expect(device.scheduled).toBeNull();
+    expect(device.selection).toEqual(visit);
+    expect(await readUnfinishedClear(fixture.database)).toEqual({
+      files: [],
+      compact: false,
+      notices: ['visit'],
+    });
+    fixture.reopen();
+    await resumeLocalDataClear(fixture.database);
+    expect(device.selection).toBeNull();
     expect(await readUnfinishedClear(fixture.database)).toBeUndefined();
   }));
