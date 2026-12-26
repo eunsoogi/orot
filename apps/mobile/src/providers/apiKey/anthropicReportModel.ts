@@ -1,3 +1,4 @@
+import { scopedApiKeyDescriptor } from './anthropicWorkspaceScope';
 import type { ProviderErrorCode } from '@orot/model-runtime';
 import { captureApiKeyCatalogSequence } from './apiKeyAccountCatalog';
 import { savedAnthropicAccountModel } from './anthropicAccountCatalog';
@@ -90,7 +91,10 @@ export async function loadAnthropicReportModel(
   let response;
   try {
     response = await (options.transport ?? fetchApiModelCatalogTransport)(
-      descriptor.wire.reportModelRequest(key, modelId),
+      scopedApiKeyDescriptor(
+        descriptor,
+        credential.anthropicWorkspace?.workspaceId,
+      ).wire.reportModelRequest!(key, modelId),
       options.signal,
     );
   } catch (error) {
