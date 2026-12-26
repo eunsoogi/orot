@@ -43,6 +43,11 @@ export function joinedScreen(
   coldResume?: ConversationSessionOptions['coldResume'],
   /** Draws stored report cards as the app does. */
   reports?: AiFeatureServices,
+  /** Starts a generation and draws the live card of its reply. */
+  visits?: {
+    readonly prepare: ConversationScreenProps['prepareVisitQuestions'];
+    readonly renderLive: ConversationScreenProps['renderVisitQuestions'];
+  },
 ) {
   const storage = createConversationArtifactStorage(database);
   let option = first;
@@ -106,13 +111,18 @@ export function joinedScreen(
         onBack={jest.fn()}
         onOpenSource={jest.fn()}
         onSend={send}
-        renderVisitQuestions={(message, sessionId, owner) => (
-          <ArchivedConversationVisitQuestions
-            {...{ message, sessionId, theme }}
-            store={owner}
-            visible={route}
-          />
-        )}
+        prepareVisitQuestions={visits?.prepare}
+        renderVisitQuestions={(message, sessionId, owner, onRegenerate) =>
+          message.visitQuestions ? (
+            visits?.renderLive?.(message, sessionId, owner, onRegenerate)
+          ) : (
+            <ArchivedConversationVisitQuestions
+              {...{ message, sessionId, theme, onRegenerate }}
+              store={owner}
+              visible={route}
+            />
+          )
+        }
         renderStoredReportTask={
           reports &&
           ((card, onChat, onTaskIdentity, onTaskResult) => (

@@ -15,13 +15,21 @@ export function formatHealthDuration(
     value < 0
   )
     return undefined;
-  const minutes = Math.round(value);
+  return formatRoundedDurationMinutes(value);
+}
+
+/** Display an already validated finite length of time in minutes. Round the
+ * magnitude once and retain direction without converting absolute clock times. */
+export function formatRoundedDurationMinutes(value: number): string {
+  const minutes = Math.round(value < 0 ? -value : value);
   const amount = (number: number) =>
     formatNumber(number, { maximumFractionDigits: 0 });
-  return minutes < 60
-    ? `${amount(minutes)}${t('overview.metricUnit.minutes')}`
-    : t('overview.duration.hoursMinutes', {
-        hours: amount(Math.floor(minutes / 60)),
-        minutes: amount(minutes % 60),
-      });
+  const formatted =
+    minutes < 60
+      ? `${amount(minutes)}${t('overview.metricUnit.minutes')}`
+      : t('overview.duration.hoursMinutes', {
+          hours: amount(Math.floor(minutes / 60)),
+          minutes: amount(minutes % 60),
+        });
+  return value < 0 ? '-' + formatted : formatted;
 }

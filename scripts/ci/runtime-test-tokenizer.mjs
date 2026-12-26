@@ -1,49 +1,15 @@
 /** Tokenize source without executing it while preserving template loader expressions. */
 
-const REGEX_PREFIXES = new Set([
-  ...'! != !== && ( , : ; = == === => ? ?? [ { | ||'.split(' '),
-  ...'+ - * / % ** ^ & ~ <= >= << ...'.split(' '),
-  ...'+= -= *= /= %= **= ^= &= |= <<= >>= >>>= &&= ||= ??='.split(' '),
-]);
+import { MULTI_PUNCTUATORS, slashContext } from './runtime-test-regex-context.mjs';
 
-// Match the complete operator before deciding whether the following slash can start an operand.
-const MULTI_PUNCTUATORS = [...REGEX_PREFIXES, '++', '--', '?.', '>>', '>>>']
-  .filter((punctuation) => punctuation.length > 1)
-  .sort((left, right) => right.length - left.length);
-
-const REGEX_KEYWORDS = new Set(
-  'await case return throw yield typeof void delete instanceof in new else do'.split(' '),
-);
-
-const CONTROL_HEADS = new Set(['if', 'while', 'for', 'with', 'switch', 'catch']);
-
-function keywordAt(tokens, index, keywords) {
-  const token = tokens[index];
-  return (
-    token?.type === 'identifier' &&
-    keywords.has(token.value) &&
-    !['.', '?.'].includes(tokens[index - 1]?.value)
-  );
-}
-
-function closesControlHead(tokens) {
-  let depth = 0;
-  for (let index = tokens.length - 1; index >= 0; index -= 1) {
-    const token = tokens[index];
-    if (token.type !== 'punctuation') continue;
-    if (token.value === ')') depth += 1;
-    else if (token.value === '(' && --depth === 0) {
-      return (
-        keywordAt(tokens, index - 1, CONTROL_HEADS) ||
-        (tokens[index - 1]?.value === 'await' && tokens[index - 2]?.value === 'for')
-      );
-    }
-  }
-  return false;
-}
+// Complete ECMAScript identifier code points are necessary to tell an
+// operand name from the prefix-operator context of a following bang.
+const IDENTIFIER_START = /^[$_\p{ID_Start}]$/u;
+const IDENTIFIER_PART = /^[$\u200c\u200d\p{ID_Continue}]$/u;
+const LINE_TERMINATOR = /[\r\n\u2028\u2029]/u;
 
 const JSX_NAME_PART = /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}-]*/u;
-const JSX_TRIVIA = /^(?:\s+|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*)*/;
+const JSX_TRIVIA = /^(?:\s+|\/\*[\s\S]*?\*\/|\/\/[^\r\n\u2028\u2029]*)*/;
 
 function readJsxName(source, start) {
   const skipTrivia = (index) => index + JSX_TRIVIA.exec(source.slice(index))[0].length;
@@ -101,45 +67,40 @@ function mayCrossJsxExpression(tokens, source, start, end) {
   return false;
 }
 
-function allowsRegex(tokens) {
-  const previous = tokens.at(-1);
-  if (!previous) return true;
-  if (previous.type === 'punctuation') {
-    if (previous.value === ')') return closesControlHead(tokens);
-    return REGEX_PREFIXES.has(previous.value);
-  }
-  return keywordAt(tokens, tokens.length - 1, REGEX_KEYWORDS);
-}
-
 export function scanRegion(source, start = 0, stopAtBrace = false) {
   const tokens = [];
+  // Loader inventory includes nested template expressions. Slash context
+  // follows only complete outer lexical tokens, so a template stays an operand.
+  const lexicalTokens = [];
   let index = start;
   let braceDepth = 0;
   let lineBreakBefore = false;
 
   const add = (type, value, tokenStart) => {
-    tokens.push({ type, value, start: tokenStart, lineBreakBefore });
+    const token = { type, value, start: tokenStart, lineBreakBefore };
+    tokens.push(token);
+    lexicalTokens.push(token);
     lineBreakBefore = false;
   };
 
   while (index < source.length) {
     const character = source[index];
     if (/\s/.test(character)) {
-      if (character === '\n' || character === '\r') lineBreakBefore = true;
+      if (LINE_TERMINATOR.test(character)) lineBreakBefore = true;
       index += 1;
       continue;
     }
     if (source.startsWith('//', index)) {
-      const end = source.indexOf('\n', index + 2);
+      const end = source.slice(index + 2).search(LINE_TERMINATOR);
       if (end < 0) return { tokens, index: source.length };
-      index = end + 1;
+      index += end + 3;
       lineBreakBefore = true;
       continue;
     }
     if (source.startsWith('/*', index)) {
       const end = source.indexOf('*/', index + 2);
       if (end < 0) throw new Error('unclosed block comment');
-      if (/[\r\n]/.test(source.slice(index, end))) lineBreakBefore = true;
+      if (LINE_TERMINATOR.test(source.slice(index, end))) lineBreakBefore = true;
       index = end + 2;
       continue;
     }
@@ -196,14 +157,21 @@ export function scanRegion(source, start = 0, stopAtBrace = false) {
       tokens.push(...embeddedTokens);
       continue;
     }
-    if (character === '/' && allowsRegex(tokens)) {
+    const slash = character === '/' ? slashContext(lexicalTokens) : null;
+    if (slash === 'ambiguous')
+      throw new Error('ambiguous slash after non-null assertion or logical not');
+    // A raw JSX child may look like a postfix assertion, even though its slash
+    // is text. Keep the existing fail-closed JSX expression boundary here too.
+    if (slash === 'postfix' && mayCrossJsxExpression(lexicalTokens, source, index, source.length))
+      throw new Error('ambiguous slash crossing JSX expression');
+    if (slash === 'regex') {
       const tokenStart = index++;
       let characterClass = false;
       let escaped = false;
       let closed = false;
       while (index < source.length) {
         const current = source[index++];
-        if (current === '\n' || current === '\r') throw new Error('unclosed regular expression');
+        if (LINE_TERMINATOR.test(current)) throw new Error('unclosed regular expression');
         if (escaped) escaped = false;
         else if (current === '\\') escaped = true;
         else if (current === '[') characterClass = true;
@@ -220,10 +188,15 @@ export function scanRegion(source, start = 0, stopAtBrace = false) {
       add('regex', null, tokenStart);
       continue;
     }
-    if (/[A-Za-z_$]/.test(character)) {
+    const point = String.fromCodePoint(source.codePointAt(index));
+    if (IDENTIFIER_START.test(point)) {
       const tokenStart = index;
-      index += 1;
-      while (index < source.length && /[\w$]/.test(source[index])) index += 1;
+      index += point.length;
+      while (index < source.length) {
+        const next = String.fromCodePoint(source.codePointAt(index));
+        if (!IDENTIFIER_PART.test(next)) break;
+        index += next.length;
+      }
       add('identifier', source.slice(tokenStart, index), tokenStart);
       continue;
     }

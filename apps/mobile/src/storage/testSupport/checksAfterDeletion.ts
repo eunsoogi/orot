@@ -40,6 +40,12 @@ export interface FilesOfDeletion {
   atTheEnd: StoredContent;
 }
 
+/** The position that ran, and the last one that it can stand for. */
+export interface Positions {
+  first: number;
+  last: number;
+}
+
 /** Looks for text in the files of each deletion of a sweep, after every end of
  * the request and after a new start. Many deletions leave equal files, and each
  * check runs once for equal ones. */
@@ -50,25 +56,30 @@ export function checksAfterDeletion({ file, open }: SavedMemoryFiles) {
 
   /** The person deletes the memory only now, in the files without its source. */
   const deletedLater = async (
-    position: number,
+    positions: Positions,
     whenKilled: StoredContent,
     whenListed: StoredContent,
   ) => {
     const left: string[] = [];
-    // One end for each position, because every end follows many of them.
+    // One end for each position, because every end follows many of them. A
+    // position that stands for others also takes theirs.
     const names = Object.keys(endings);
-    const ending = names[position % names.length]!;
-    const check = `${ending}, then deleted`;
-    left.push(
-      ...(await once(check, whenListed, async () => {
-        copyFileSync(file('listed'), file('ended'));
-        const text = await open('ended', async database => {
-          if (await runs(database)) await textAtEnd(database, ending);
-          return textAfterDeletion(database);
-        });
-        return text.map(table => `${check}: ${table}`);
-      })),
-    );
+    const taken = new Set<string>();
+    for (let position = positions.first; position <= positions.last; position++)
+      taken.add(names[position % names.length]!);
+    for (const ending of taken) {
+      const check = `${ending}, then deleted`;
+      left.push(
+        ...(await once(check, whenListed, async () => {
+          copyFileSync(file('listed'), file('ended'));
+          const text = await open('ended', async database => {
+            if (await runs(database)) await textAtEnd(database, ending);
+            return textAfterDeletion(database);
+          });
+          return text.map(table => `${check}: ${table}`);
+        })),
+      );
+    }
     for (const [name, content] of [
       ['killed', whenKilled],
       ['listed', whenListed],
@@ -89,13 +100,13 @@ export function checksAfterDeletion({ file, open }: SavedMemoryFiles) {
   };
 
   return async (
-    position: number,
+    positions: Positions,
     outcome: string,
     { whenKilled, whenListed, atTheEnd }: FilesOfDeletion,
   ) => {
     const left: string[] = [];
     if (whenListed) {
-      left.push(...(await deletedLater(position, whenKilled, whenListed)));
+      left.push(...(await deletedLater(positions, whenKilled, whenListed)));
       // The checks below start from the deletion, not from the lost source.
       copyFileSync(file('run'), file('killed'));
       whenKilled = atTheEnd;

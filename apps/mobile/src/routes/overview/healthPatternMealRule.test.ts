@@ -42,7 +42,7 @@ test('a meal result states the day rule and only the difference, live and reopen
   );
   expect(reopened.rule).toBe(live.rule);
   const shown = [live.statement, live.comparison, live.rule].join(' ');
-  expect(shown).toContain('60분');
+  expect(shown).toContain('1시간 0분');
   expect(shown).not.toMatch(/뜻하지 않|때문|원인|진단|치료|약/u);
   expect(savedAnswerText({ answer: live.rule, healthPattern: saved })).toBe(
     live.rule,
