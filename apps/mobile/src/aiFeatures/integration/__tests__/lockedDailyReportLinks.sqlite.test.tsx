@@ -183,22 +183,36 @@ test.each(cases)(
         );
         if (found.status !== 'current') throw new Error('No sources.');
         expect(found.sources).toHaveLength(reports[cites]);
-        return found.sources.map(reference => (
-          <EvidenceSourceDetailScreen
-            sheet
-            reference={reference}
-            readSource={readSource}
-            onBack={jest.fn()}
-          />
-        ));
+        const opened = await Promise.all(
+          found.sources.map(async reference => {
+            const read = await readSource(reference, signal);
+            const photo =
+              read.status === 'available' &&
+              read.document.sourceKind === 'conversation_evidence' &&
+              !!read.document.photo;
+            const source = (
+              <EvidenceSourceDetailScreen
+                sheet
+                reference={reference}
+                readSource={readSource}
+                onBack={jest.fn()}
+              />
+            );
+            return { source, photo };
+          }),
+        );
+        expect(opened.filter(({ photo }) => photo)).toHaveLength(
+          cites === 'calendar' ? 0 : 1,
+        );
+        return opened;
       };
-      for (const source of await sources()) {
-        await expectOpenSourceStays(phone, source);
-        await expectLockedPress(phone, source);
+      for (const { source, photo } of await sources()) {
+        await expectOpenSourceStays(phone, source, photo);
+        await expectLockedPress(phone, source, photo);
       }
       restart();
-      for (const source of await sources())
-        await expectLockedPress(phone, source);
+      for (const { source, photo } of await sources())
+        await expectLockedPress(phone, source, photo);
     }),
 );
 
