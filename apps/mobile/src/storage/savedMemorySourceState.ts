@@ -12,6 +12,7 @@ import {
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { listNotesWithoutConversation } from './conversationNoteSources';
 import { resultsClosedToMemory } from './resultsClosedToMemory';
+import { listResultsOnDeletedRecord } from './restsOnDeletedRecord';
 import { savedMemoryChanges, savedMemorySources } from './savedMemorySources';
 
 const marked = (marker: string, id: string) =>
@@ -107,7 +108,12 @@ export async function memoriesOverClosedSources(
       const ids = new Set(
         rows.flatMap(row => (row.kind === kind ? [String(row.id)] : [])),
       );
-      add([kind], await closedToMemory(kind, [...ids]));
+      const closed = await closedToMemory(kind, [...ids]);
+      add([kind], closed);
+      // Also while the deletion of what the result was built on is not finished:
+      // the memory of a visit holds the text of the questions over that result.
+      const open = [...ids].filter(id => !closed.has(id));
+      add([kind], await listResultsOnDeletedRecord(tx, kind, open));
     }
   }
   if (!memories.size) return [];
