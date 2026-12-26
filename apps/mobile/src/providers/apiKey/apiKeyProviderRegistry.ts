@@ -59,7 +59,7 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
       anthropicCapabilities,
       anthropicMessagesWire,
     ),
-    connectionNotices: [],
+    connectionNotices: ['apiKeyCard.organizationKeyGuide'],
     selectionNotices: [],
     wire: anthropicMessagesWire,
   },
@@ -88,7 +88,11 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
     // Gemini API Additional Terms (https://aistudio.google.com/docs/terms): only Paid
     // Services may serve EEA, Swiss or UK users, and Unpaid Services content may be
     // human-reviewed, so health records need a billing-linked key.
-    connectionNotices: ['apiKeyCard.paidRegion', 'apiKeyCard.freeTier'],
+    connectionNotices: [
+      'apiKeyCard.billingProjectKeyGuide',
+      'apiKeyCard.paidRegion',
+      'apiKeyCard.freeTier',
+    ],
     selectionNotices: ['apiKeyProvider.selectionFreeTier'],
     wire: geminiGenerateContentWire,
   },
