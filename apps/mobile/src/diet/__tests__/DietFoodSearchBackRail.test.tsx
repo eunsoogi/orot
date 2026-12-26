@@ -1,3 +1,8 @@
+import {
+  NavigationPrimaryActionContext,
+  useNavigationPrimaryActionHost,
+} from '../../navigation/useNavigationPrimaryAction';
+import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import '../../../test-support/mocks/safeArea';
 import { View } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -132,4 +137,73 @@ test('keeps one mounted search Close on the measured Duo rail through keyboard l
   expect(screen.getByTestId('food-search-results')).toBeVisible();
   await fireEvent.press(closeButton());
   expect(close).toHaveBeenCalledTimes(1);
+});
+
+/** A new registration with the same logical ID is not the old UIKit action. */
+function RegisteredCommit({
+  label,
+  save,
+}: {
+  label: string;
+  save: () => void;
+}) {
+  useNavigationRouteActions([
+    {
+      id: 'edit-save',
+      label,
+      accessibilityLabel: label,
+      testID: 'edit-save',
+      systemImageName: 'checkmark',
+      onPress: save,
+    },
+  ]);
+  return null;
+}
+
+function OwnedDietRail({ label, save }: { label: string; save: () => void }) {
+  const { host, actions } = useNavigationPrimaryActionHost('owned-editor');
+  return (
+    <NavigationPrimaryActionContext.Provider value={host}>
+      <RegisteredCommit label={label} save={save} />
+      <DietFoodSearchClose
+        close={() => undefined}
+        testID="owned-close"
+        railActions={actions}
+        rail={{
+          side: 'right',
+          top: 0,
+          bottom: 0,
+          edge: 0,
+          height: 480,
+          controlWidth: 72,
+          laneWidth: 320,
+          keyboardClear: false,
+        }}
+      />
+    </NavigationPrimaryActionContext.Provider>
+  );
+}
+
+test('same-ID native rail callback is retired by an actual commit re-registration', async () => {
+  const first = jest.fn();
+  const next = jest.fn();
+  const view = await render(<OwnedDietRail label="Save first" save={first} />);
+  const before = screen.getByTestId('owned-close-surface');
+  const oldOwner = before.props.railActionOwner;
+  expect(oldOwner).toBeTruthy();
+  await view.rerender(<OwnedDietRail label="Save replacement" save={next} />);
+  const after = screen.getByTestId('owned-close-surface');
+  expect(after.props.railActionOwner).not.toBe(oldOwner);
+  await fireEvent(after, 'action', {
+    nativeEvent: { id: 'edit-save', railActionOwner: oldOwner },
+  });
+  expect(first).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+  await fireEvent(after, 'action', {
+    nativeEvent: {
+      id: 'edit-save',
+      railActionOwner: after.props.railActionOwner,
+    },
+  });
+  expect(next).toHaveBeenCalledTimes(1);
 });

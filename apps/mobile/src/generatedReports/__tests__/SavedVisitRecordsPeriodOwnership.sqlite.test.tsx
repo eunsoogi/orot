@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import { createRecordRepository } from '@orot/storage';
 import { prepareReportDatabase } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';

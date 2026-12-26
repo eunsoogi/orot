@@ -232,7 +232,7 @@ final class NavigationRailFrameIntegrationTests: OrotFailFastTestCase {
 
     /// Uses the integration host's connected foreground scene for real UIKit window ownership.
     @MainActor
-    private func foregroundScene() throws -> UIWindowScene {
+    func foregroundScene() throws -> UIWindowScene {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }
@@ -241,7 +241,7 @@ final class NavigationRailFrameIntegrationTests: OrotFailFastTestCase {
 
     /// Keeps deterministic geometry while avoiding UIKit's deprecated frame-only window initializer.
     @MainActor
-    private func makeSceneWindow(in scene: UIWindowScene, frame: CGRect) -> UIWindow {
+    func makeSceneWindow(in scene: UIWindowScene, frame: CGRect) -> UIWindow {
         let window = UIWindow(windowScene: scene)
         window.frame = frame
         XCTAssertTrue(window.windowScene === scene)

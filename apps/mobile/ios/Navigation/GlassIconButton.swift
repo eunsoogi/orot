@@ -163,7 +163,11 @@ final class GlassIconButton: UIButton {
         config.baseForegroundColor = action.map { NavigationActionTone.foregroundColor(for: $0, clearChrome: true) } ?? .label
         // Settings must stay neutral without imposing tint on semantic navigation glyphs.
         tintColor = neutralSelection ? .label : nil
-        config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
+        if symbolName.isEmpty, let action {
+            config.title = action.label
+        } else {
+            config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
+        }
         configuration = config
         isEnabled = !disabled
     }

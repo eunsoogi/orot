@@ -18,6 +18,12 @@ import { fileURLToPath } from 'node:url';
 import { readStages } from './ios-job-stages.mjs';
 import { readTestTimes, summarizeStages } from './ios-stage-report.mjs';
 import { logTail } from './ios-progress-log.mjs';
+import {
+  busiestProcesses,
+  finishedPath,
+  processCpuPath,
+  readProcessCpu,
+} from './ios-process-reader.mjs';
 
 const sampleIntervalMs = 20_000;
 const commandTimeoutMs = 5_000;
@@ -26,8 +32,8 @@ const processSampleEvery = 3;
 const listedProcesses = 12;
 const devices = join(homedir(), 'Library/Developer/CoreSimulator/Devices');
 
+const stagesPath = (directory) => join(directory, 'stages.jsonl');
 const samplesPath = (directory) => join(directory, 'progress-samples.jsonl');
-const finishedPath = (directory) => join(directory, 'progress-finished');
 /** The job waits for the recorder at its end, so a finished job must be noticed quickly. */
 const finishedPollMs = 1_000;
 
@@ -122,6 +128,10 @@ function resourceFiles(directory, prefix = '') {
   });
 }
 
+/** When a stage began, or null while it has not. */
+const stageStart = (directory, name) =>
+  readStages(stagesPath(directory)).find(({ stage }) => stage === name)?.startedAt ?? null;
+
 /** Copy only small text. Result bundles, screenshots and app data stay out of a progress upload. */
 export function writeCheckpoint(directory, name, now = Date.now(), root = devices) {
   const target = join(directory, 'progress', name);
@@ -129,15 +139,19 @@ export function writeCheckpoint(directory, name, now = Date.now(), root = device
   const logs = readdirSync(directory).filter((file) => file.endsWith('.log'));
   const texts = logs.map((file) => [file, readFileSync(join(directory, file), 'utf8')]);
   for (const [file, text] of texts) writeFileSync(join(target, file + '.tail.txt'), logTail(text));
-  const stages = join(directory, 'stages.jsonl');
-  for (const path of [stages, samplesPath(directory)])
+  const stages = stagesPath(directory);
+  for (const path of [stages, samplesPath(directory), processCpuPath(directory)])
     if (existsSync(path)) copyFileSync(path, join(target, path.split('/').at(-1)));
   for (const path of resourceFiles(directory))
     copyFileSync(join(directory, path), join(target, path.replaceAll('/', '--')));
   const device = ownedDevice(directory, root);
+  const preparation = stageStart(directory, 'app-preparation');
   const timeline = {
     writtenAt: new Date(now).toISOString(),
     stages: summarizeStages(readStages(stages), now),
+    // The answer to "what kept this Mac busy", without reading the whole record.
+    busiestSincePreparation:
+      preparation === null ? null : busiestProcesses(readProcessCpu(directory), preparation),
     installs: device ? readInstalls(device) : [],
     tests: texts.flatMap(([, text]) => readTestTimes(text)),
     testStarts: texts.flatMap(([, text]) =>
@@ -150,24 +164,29 @@ export function writeCheckpoint(directory, name, now = Date.now(), root = device
 
 /**
  * Sample until the checkpoint is due and return its directory, or null once the job has finished.
+ * With `after`, the checkpoint belongs to a stage: it is due that many seconds after the stage began, and it is
+ * left to a later step when that is not before `seconds`, so that the checkpoints of the job stay on time.
  * The recorder ends by itself, because GitHub does not document what stopping a background step does to a job.
  */
 export async function recordUntil(
   directory,
   name,
   seconds,
-  { env = process.env, intervalMs = sampleIntervalMs, sample = sampleProgress } = {},
+  { env = process.env, intervalMs = sampleIntervalMs, sample = sampleProgress, after } = {},
 ) {
   const jobStart = Number(env.OROT_JOB_STARTED_AT_MS);
   if (!Number.isInteger(jobStart) || jobStart <= 0)
     throw new Error('Progress evidence requires the job start time from host bootstrap');
   mkdirSync(directory, { recursive: true });
-  const due = jobStart + seconds * 1000;
+  const end = jobStart + seconds * 1000;
   let index = readStages(samplesPath(directory)).length;
   let next = Date.now();
   for (;;) {
     if (existsSync(finishedPath(directory))) return null;
     const now = Date.now();
+    const began = after ? stageStart(directory, after.stage) : null;
+    const due = began === null ? end : began + after.seconds * 1000;
+    if (after && (due > end || (began === null && now >= end))) return null;
     if (now >= due) return writeCheckpoint(directory, name, now);
     if (now >= next) {
       await sample(directory, index++, now - next);
@@ -186,13 +205,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     command === 'record' &&
     /^[a-z0-9-]+$/.test(name) &&
     /^[1-9]\d*$/.test(seconds) &&
-    !extra.length
+    (!extra.length || (extra.length === 2 && /^[1-9]\d*$/.test(extra[1])))
   ) {
-    const written = await recordUntil(resolve(directory), name, Number(seconds));
+    const [stage, offset] = extra;
+    const after = stage && { stage, seconds: Number(offset) };
+    const written = await recordUntil(resolve(directory), name, Number(seconds), { after });
     if (written && process.env.GITHUB_OUTPUT)
       appendFileSync(process.env.GITHUB_OUTPUT, 'written=true\n');
   } else
     throw new Error(
-      'Usage: ios-progress.mjs <record <directory> <checkpoint> <job-seconds>|finish <directory>>',
+      'Usage: ios-progress.mjs <record <directory> <checkpoint> <job-seconds> [<stage> <stage-seconds>]|finish <directory>>',
     );
 }

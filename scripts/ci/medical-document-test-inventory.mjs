@@ -42,7 +42,7 @@ export const medicalDocumentCoreTests = [
   ...medicalDocumentReadTests,
   ...medicalDocumentPickerTests,
   'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testMeasuredLeftAndRightLanesKeepTargetsOutOfTheDocumentViewport',
-  'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testShortDockedOverlapKeepsTheSameSideWithOneRealMenuTarget',
+  'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testShortDockedOverlapKeepsTheSameSideWithDirectPages',
   'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testNoReceiptOrUsableLaneCannotReplaceTheAccessibleFallback',
 ];
 export const medicalDocumentProtectionTests = medicalDocumentSecurityTests.slice(7);

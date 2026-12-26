@@ -1,4 +1,5 @@
 import type { SqlDatabase, SqlExecutor, SqlResult, SqlTransaction, SqlValue } from '../src';
+import { reuseStatements } from '../../../apps/mobile/test-support/reusedSqliteStatements';
 
 declare const require: (specifier: string) => unknown;
 
@@ -24,9 +25,10 @@ const { DatabaseSync } = require('node:sqlite') as {
 /** Shares a transactional SQLite adapter across storage regression tests. */
 export function createDatabase(path = ':memory:'): SqlDatabase {
   const connection = new DatabaseSync(path);
+  const prepare = reuseStatements(connection);
   const execute = async (query: string, parameters: SqlValue[] = []): Promise<SqlResult> => {
     const normalized = query.trim().toUpperCase();
-    const statement = connection.prepare(query);
+    const statement = prepare(query);
     if (normalized.startsWith('SELECT') || /^PRAGMA [A-Z_]+(?:\([^)]*\))?$/.test(normalized)) {
       return { rows: statement.all(...parameters) };
     }

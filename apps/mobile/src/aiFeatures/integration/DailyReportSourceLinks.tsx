@@ -93,6 +93,7 @@ export function DailyReportSourceLinks({
       allowAction?.() === false
     )
       return;
+    const mode = selected === undefined ? 'presentation' : 'saved-source';
     const controller = new AbortController();
     const ownsReply = () =>
       !controller.signal.aborted &&
@@ -114,7 +115,7 @@ export function DailyReportSourceLinks({
         runId,
         revision,
         controller.signal,
-        selected === undefined ? 'presentation' : 'saved-source',
+        probe ? 'probe' : mode,
       );
       // A late deletion may retire only the report that requested it.
       if (ownsReply()) {
@@ -194,9 +195,6 @@ export function DailyReportSourceLinks({
   );
   const stripID = testIDPrefix ? `${testIDPrefix}-citation-strip` : undefined;
   const controlID = testIDPrefix ? `${testIDPrefix}-sources` : undefined;
-  const open = () => {
-    load().catch(() => undefined);
-  };
   if (
     !resolve ||
     sourceAvailable === false ||
@@ -236,7 +234,9 @@ export function DailyReportSourceLinks({
             transcript
             busy={busy}
             disabled={disabled}
-            onPress={open}
+            onPress={() => {
+              load().catch(() => undefined);
+            }}
           />
         </InitialStrip>
       )}

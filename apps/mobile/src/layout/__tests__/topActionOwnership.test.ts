@@ -116,7 +116,7 @@ const reviewed = <Value>(entries: Record<string, readonly [Value, string]>) =>
 /** The glass of the side rail; its owners are the two modal surfaces that share
  * the measured side rail, and Close beside it. */
 const railOwners = [
-  'layout/ConfirmActionSheetSurface.tsx',
+  'layout/ConfirmActionDock.tsx',
   'layout/FullScreenPhotoViewer.tsx',
   'layout/ModalGlassCloseAction.tsx',
 ];
@@ -184,6 +184,12 @@ export const NewScreen = () => <GlassIconButton symbolName="plus" />;`,
   'a glass button added in a file of the allowed list': {
     source: inAllowed(
       'recording/RecordingLibraryHeading.tsx',
+      '<GlassIconButton onPress={add} symbolName="plus" />',
+    ),
+  },
+  'a glass button added to the measured rail fallback': {
+    source: inAllowed(
+      'navigation/NavigationGlassFallbackSurface.tsx',
       '<GlassIconButton onPress={add} symbolName="plus" />',
     ),
   },

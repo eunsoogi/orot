@@ -1,4 +1,4 @@
-import { ActionSheetIOS } from 'react-native';
+import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { photoZoomCanvas } from '../PhotoZoomViewport';
@@ -150,14 +150,8 @@ test('ignores geometry from beneath the modal and bootstraps before rail control
   expect(screen.getByTestId(key + '-stage').props.style).toEqual(stageStyle);
 });
 
-test('a short owned side rail keeps photo actions in the native menu without changing its canvas', async () => {
+test('a short owned sidebar only pages the original actions, without resizing the photo', async () => {
   const remove = jest.fn();
-  const presentMenu = jest
-    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-    .mockImplementation(() => {});
-  const dismissMenu = jest
-    .spyOn(ActionSheetIOS, 'dismissActionSheet')
-    .mockImplementation(() => {});
   setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
   const view = await render(present(rail('right'), remove));
   try {
@@ -171,38 +165,45 @@ test('a short owned side rail keeps photo actions in the native menu without cha
         },
       });
     await keyboard(132);
-    expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
-      'layoutMode',
-      'right',
-    );
-    expect(screen.queryByTestId(key + '-close')).toBeNull();
-    await fireEvent.press(
-      screen.getByTestId('navigation-page-action-overflow'),
-    );
-    const [options, select] = presentMenu.mock.calls[0]!;
-    expect(options.options).toContain('이 사진 빼기');
-    expect(options.destructiveButtonIndex).toEqual([1]);
-    select(1);
+    const paged = screen.getByTestId(key + '-close-surface');
+    expect(paged).toHaveProp('layoutMode', 'right');
+    expect(paged.props.scrollRailPlan).toMatchObject({
+      side: 'right',
+      pages: [['page:close-photo'], ['page:delete-photo']],
+    });
+    expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+    // The host can prove the exact direct descriptors and dispatch token. Active
+    // page visibility, swipe and touch clipping are separate UIKit assertions.
+    expect(
+      paged.props.actions.find(
+        (action: { id: string }) => action.id === 'page:delete-photo',
+      ),
+    ).toMatchObject({
+      accessibilityLabel: '이 사진 빼기',
+      destructive: true,
+    });
+    const current = paged.props.railActionOwner;
+    await reportShortRailMount(paged, true, 1);
+    await fireEvent(paged, 'action', {
+      nativeEvent: { id: 'page:delete-photo', railActionOwner: current },
+    });
     expect(remove).toHaveBeenCalledTimes(1);
-    await fireEvent.press(
-      screen.getByTestId('navigation-page-action-overflow'),
-    );
-    const [, staleSelect] = presentMenu.mock.calls[1]!;
+
+    const late = paged.props.onAction;
     await keyboard(65);
-    expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
-      'layoutMode',
-      'right',
-    );
+    const short = screen.getByTestId(key + '-close-surface');
+    expect(short).toHaveProp('layoutMode', 'right');
+    expect(short.props.scrollRailPlan).toBeUndefined();
     expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
     expect(screen.queryByTestId(key + '-close')).toBeNull();
-    staleSelect(1);
+    late({
+      nativeEvent: { id: 'page:delete-photo', railActionOwner: current },
+    });
     expect(remove).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
     await observeModal('right');
     expect(screen.getByTestId(key + '-close')).toBeEnabled();
   } finally {
     await view.unmount();
-    presentMenu.mockRestore();
-    dismissMenu.mockRestore();
   }
 });
