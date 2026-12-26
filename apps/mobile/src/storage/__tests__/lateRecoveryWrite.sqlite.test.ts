@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/conversationExecution';
 import { states, type State } from '../testSupport/deletedMemoryText';
+import { timeLimit } from '../testSupport/deletionPositions';
 import { textLeftByDeletionAt } from '../testSupport/lateMemoryWrites';
 import { byTheApp, writes } from '../testSupport/lateRecoveryWrites';
 
@@ -19,7 +20,7 @@ describe.each(Object.keys(writes))(
         expect(byTheApp(swept.written)).toEqual([]);
         expect(swept.deletions).toBeGreaterThan(10);
       },
-      120_000,
+      timeLimit(120_000),
     );
   },
 );
