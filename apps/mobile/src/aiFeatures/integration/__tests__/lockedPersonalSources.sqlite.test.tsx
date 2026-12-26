@@ -59,7 +59,7 @@ test.each(
   models.flatMap(kind =>
     sources.map(([name, find]) => [name, kind, find] as const),
   ),
-)('%s stays closed while the device is locked: %s', (_name, kind, find) =>
+)('%s stays closed while the device is locked: %s', (name, kind, find) =>
   withReopenableDatabase(async ({ filename, disconnect }) => {
     disconnect();
     jest
@@ -75,6 +75,7 @@ test.each(
       modelId: model.modelId,
     });
     const phone = lockedPhone();
+    const photo = name === 'the photo of a visit question';
     let app = startSourceReaders(filename);
     const source = (reference: EvidenceReference) => (
       <EvidenceSourceDetailScreen
@@ -84,12 +85,12 @@ test.each(
       />
     );
     try {
-      await expectOpenSourceStays(phone, source(await find(app)));
-      await expectLockedPress(phone, source(await find(app)));
+      await expectOpenSourceStays(phone, source(await find(app)), photo);
+      await expectLockedPress(phone, source(await find(app)), photo);
       app.close();
       app = startSourceReaders(filename);
       const restarted = source(await find(app));
-      await expectLockedPress(phone, restarted);
+      await expectLockedPress(phone, restarted, photo);
       expect(model.requests).toHaveLength(0);
     } finally {
       app.close();

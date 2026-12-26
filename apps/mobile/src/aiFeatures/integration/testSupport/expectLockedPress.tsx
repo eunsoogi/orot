@@ -25,13 +25,16 @@ async function press(source: ReactElement) {
   return view;
 }
 
-/** A source that is open stays as it is through a lock, and opens in a new app. */
+/** A source that is open stays as it is through a lock, and opens in a new app.
+ * `photo` waits for the stored photo, which comes after the text. */
 export async function expectOpenSourceStays(
   phone: LockedPhone,
   source: ReactElement,
+  photo = false,
 ) {
   const view = await press(source);
   expect(opened()).toBeTruthy();
+  if (photo) await screen.findByTestId('ai-feature-source-conversation-photo');
   const shown = tree();
   await phone.lock();
   expect(tree()).toBe(shown);
@@ -46,6 +49,7 @@ export async function expectOpenSourceStays(
 export async function expectLockedPress(
   phone: LockedPhone,
   source: ReactElement,
+  photo = false,
 ) {
   for (const refusing of [false, true]) {
     phone.refusing = refusing;
@@ -63,6 +67,6 @@ export async function expectLockedPress(
       await waitFor(() => expect(opened()).toBeTruthy());
     }
     await view.unmount();
-    await expectOpenSourceStays(phone, source);
+    await expectOpenSourceStays(phone, source, photo);
   }
 }
