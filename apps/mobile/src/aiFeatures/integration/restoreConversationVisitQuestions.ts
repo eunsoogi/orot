@@ -2,7 +2,10 @@ import type { AiFeatureServices } from './featureServices';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { loadVisitQuestionAppointment } from './visitQuestionAppointment';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
-import { questionListNotes } from '../../nextVisitQuestions/questionListNotes';
+import {
+  questionListNotes,
+  type QuestionListNotes,
+} from '../../nextVisitQuestions/questionListNotes';
 import type { NextVisitQuestion } from '../../nextVisitQuestions/types';
 import type { VisitQuestionEvidenceItem } from '../../agent/visitQuestions/taskContract';
 
@@ -14,6 +17,8 @@ export async function restoreConversationVisitQuestions(input: {
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly signal: AbortSignal;
   readonly candidates: readonly NextVisitQuestion<VisitQuestionEvidenceItem>[];
+  /** Notes stored with the candidates; absent for turns made before them. */
+  readonly generation?: QuestionListNotes;
   readonly loadAppointment?: typeof loadVisitQuestionAppointment;
 }) {
   const appointment = await (
@@ -46,6 +51,8 @@ export async function restoreConversationVisitQuestions(input: {
         candidates,
         saved.caveats,
         () => ids.shift()!,
+        input.generation?.caveats,
+        input.generation?.localNotices,
       ),
       savedNotes: questionListNotes(saved),
     },

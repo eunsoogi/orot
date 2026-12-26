@@ -48,9 +48,11 @@ export function readCoverageMaterial(
   {
     feature = 'rag',
     seed,
+    numeric,
   }: {
     feature?: 'rag' | 'visit' | 'disease';
     seed?: (database: SqlDatabase) => Promise<void>;
+    numeric?: string;
   } = {},
 ) {
   return withMigratedDatabase(async ({ database }) => {
@@ -65,7 +67,10 @@ export function readCoverageMaterial(
       async () => coverageWindow(size),
     );
     const batch = await tool.search({
-      input: { topics: [...HEALTH_CONTEXT_TOPICS], detail: 'summary' },
+      input: tool.parseInput({
+        topics: [...HEALTH_CONTEXT_TOPICS],
+        ...(numeric && { numeric }),
+      })!,
       operationRunId: 'synthetic-coverage',
       operationKey: 'synthetic-coverage',
       allowedScope: { sourceKinds: ['personal_record'] },

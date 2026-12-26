@@ -1,21 +1,16 @@
 import type { EligiblePromptTurn } from '../../storage/conversationPromptTurns';
-import { onDeviceSummaryWindow } from './conversationContextRoute';
+import type { ProviderSelectionOption } from '../../providers/selection/types';
 import {
   fitsRemoteConversationHistory,
-  onDeviceConversationHistory,
   remoteConversationHistoryBudget,
 } from './remoteConversationBudget';
 
 /** The selected route's existing history budget, for a request whose history
  * is read directly instead of through the context workflow. */
-export function conversationHistoryFits(
-  selected: Parameters<typeof onDeviceSummaryWindow>[0],
-) {
-  const window = onDeviceSummaryWindow(selected);
-  const limit =
-    window === undefined
-      ? remoteConversationHistoryBudget(selected.option)
-      : onDeviceConversationHistory(window).budget;
+export function conversationHistoryFits(selected: {
+  readonly option: ProviderSelectionOption;
+}) {
+  const limit = remoteConversationHistoryBudget(selected.option);
   return (
     turns: readonly Pick<
       EligiblePromptTurn,

@@ -129,6 +129,8 @@ A refusal took at least 15 minutes and 22 minutes in the median. Of the 297 refu
 
 `rerun-unassigned-mac-jobs.yml` now repeats such a job, up to four attempts in total. If refusals were independent, 40% × 44% × 44% × 44%, about 3% of jobs, would still have no Mac after the fourth attempt. This is an estimate, because shortages last for hours. Applied to the recorded attempts of `iOS Compile` and `Unit Test`, the rule selects 439 of the 460 refused jobs and none of the 1,665 other Mac jobs. Of the 21 refused jobs that it leaves alone, 17 had reached the fourth attempt, three belonged to an outdated commit and one run had another cancelled job. How many repeated jobs get a Mac can only be measured after the workflow runs on `main`; each decision is one `unassigned_mac_rerun` line in its log.
 
+`E2E Test` is included since its test jobs can use the build of an earlier attempt. The rule was replayed on 11 unsuccessful runs that a person started on December 25, with 19 attempts. It selects seven attempts, and in each of them exactly one build or test job got no Mac. It leaves alone real failures, every attempt from the fourth on, and attempts that also hold a time limit or a cancellation by a person. The state of the pull request at that time is not on record, so the replay assumes that its commit was still the newest.
+
 ## Hosted Simulator job limit (#4337)
 
 These runs predate the stage limits and set the baseline for the Release test product build. Each job has a 20-minute limit on `xcode-27`.
@@ -187,6 +189,32 @@ The time of the stop is a trade-off. Of 1,149 test jobs that passed between 2026
 The latest one ended its tests at 1,176 seconds. No job since 2026-12-01 passed later than 1,008 seconds, but only 30 passed in that period. The stop is at 1,100 seconds because the result bundle, its upload and cleanup need most of the remaining 100 seconds. A healthy but very slow job can still reach it. Planning accepted this stop in #4579. These numbers are engineering's count, not yet checked by QA.
 
 A job that the deadline stops names it as the reason: an error annotation, the job summary, `stage-times.json` and the cohort `results.json` say which stage was stopped and which test case was running. The job still fails, and cases that finished before the stop keep their results.
+
+### App preparation stop (#4671)
+
+App preparation is the stage between the Simulator boot and the planned tests. It runs one host test through `xcodebuild`, reads its result and takes a screenshot. On a stalled Mac it used the whole job. It now ends after 480 seconds as a failure that names the stall, and it is not retried. The planned tests do not start.
+
+The stop alone does not free the Mac. In [run 51798831098](https://github.com/eunsoogi/orot/actions/runs/51798831098/attempts/4) the services of the Simulator went on using every processor, the evidence upload reached the job limit, and the job ended without naming the stall. The stalled step now names the stall itself and shuts down the Simulator of the job before the evidence is saved. It waits up to 20 seconds for the shutdown.
+
+The limit counts the whole stage. These numbers are engineering's count from 192 job logs with a finished preparation, October to December 2026. The logs were chosen because their jobs ended late, so this is not a random sample, and only 2 of the 116 passing jobs are from December.
+
+| Whole preparation | Jobs | Seconds |
+| --- | ---: | --- |
+| Jobs that passed | 116 | Median 152, 90th percentile 220, slowest 303, 345 and 355 |
+| Did not pass, up to 480 s | 73 | Slowest 358, 384 and 400 |
+| Did not pass, above 480 s | 3 | 532, 551 and 651 |
+
+Three more jobs have no log here, but their uploaded records show 1,041, 1,131 and 1,180 seconds. None of them passed. Preparations that never finished are not in this table.
+
+The planning numbers in #4671 measure shorter parts of the stage: 306 seconds runs from the command to the host test case, and 375 seconds is one `xcodebuild` call. The whole preparation of that second job took 551 seconds, because reading the result and the screenshot took another 152 seconds. The stop would have ended it. That job failed later in a planned test.
+
+In run [51723382764](https://github.com/eunsoogi/orot/actions/runs/51723382764), attempt 6, `xcodebuild` finished after 185 seconds and the stall came afterwards, so a limit on `xcodebuild` alone would have missed it.
+
+The stop cannot be guaranteed on a Mac that stops completely. In one of six stalls a timer fired 106 seconds late. A preparation that finishes before a late timer fires keeps its own result.
+
+One process reader starts before the boot and stays until the job ends, because `ps` often did not answer during a stall. Every 20 seconds it records the short process name and its accumulated CPU time for the 40 names that used the most since the last list. A process that ends between two lists loses its last seconds. The checkpoint `app-preparation` is uploaded about 3 minutes after the stage began, and `busiestSincePreparation` in its `timeline.json` adds the lists up.
+
+After the merge, hosted runs must show how many jobs this stop ended, the longest preparation of a passing job, and which processes the record named in a stall. If it ends more than about 1 of 50 preparations that would have passed, planning decides again.
 
 ## Shared change detection and affected-file checks (#4279)
 

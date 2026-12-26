@@ -10,6 +10,13 @@ inputs:
 runs:
   using: composite
   steps:
+    # Before the Simulator boot, because a busy Mac can take minutes to start a program.
+    - name: Start the process reader
+      continue-on-error: true
+      shell: bash
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: node scripts/ci/ios-process-reader.mjs start "$EVIDENCE_DIRECTORY"
     - name: Record until minute 5
       id: minute-5
       continue-on-error: true
@@ -26,6 +33,23 @@ runs:
         path: ${{ inputs.directory }}/progress/minute-5
         if-no-files-found: warn
         retention-days: 7
+    # It gives way to the checkpoint of minute 10, and the step after that one takes over.
+    - name: Record until minute 3 of app preparation
+      id: app-preparation
+      continue-on-error: true
+      shell: bash
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: exec node scripts/ci/ios-progress.mjs record "$EVIDENCE_DIRECTORY" app-preparation 600 app-preparation 180
+    - name: Upload the app preparation checkpoint
+      if: steps.app-preparation.outputs.written == 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: ios-progress-${{ github.job }}-app-preparation-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ inputs.directory }}/progress/app-preparation
+        if-no-files-found: warn
+        retention-days: 7
     - name: Record until minute 10
       id: minute-10
       continue-on-error: true
@@ -40,6 +64,23 @@ runs:
       with:
         name: ios-progress-${{ github.job }}-minute-10-${{ github.run_id }}-${{ github.run_attempt }}
         path: ${{ inputs.directory }}/progress/minute-10
+        if-no-files-found: warn
+        retention-days: 7
+    - name: Record until minute 3 of app preparation, when it began late
+      id: app-preparation-late
+      if: steps.app-preparation.outputs.written != 'true'
+      continue-on-error: true
+      shell: bash
+      env:
+        EVIDENCE_DIRECTORY: ${{ inputs.directory }}
+      run: exec node scripts/ci/ios-progress.mjs record "$EVIDENCE_DIRECTORY" app-preparation 900 app-preparation 180
+    - name: Upload the app preparation checkpoint of a late start
+      if: steps.app-preparation-late.outputs.written == 'true'
+      continue-on-error: true
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: ios-progress-${{ github.job }}-app-preparation-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ inputs.directory }}/progress/app-preparation
         if-no-files-found: warn
         retention-days: 7
     - name: Record until minute 15

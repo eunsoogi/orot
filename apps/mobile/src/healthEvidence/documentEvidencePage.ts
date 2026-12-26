@@ -1,6 +1,7 @@
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
 import { chunkEvidenceSpan, type EvidenceChunk } from '@orot/rag';
 import { visitPeriodEvidenceAvailable } from '../storage/visitPeriodEvidencePolicy';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { currentEvidenceCondition } from './evidenceCandidateScope';
 import {
   checkHealthEvidenceAbort,
@@ -36,6 +37,7 @@ export async function readDocumentEvidencePage(
         SELECT r.id, length(CAST(r.payload_json AS BLOB)) AS size
         FROM (SELECT DISTINCT parent FROM spans) selected
         JOIN ${source} r ON r.id = selected.parent
+          AND NOT (${recordMarkedDeleted('r.id', "'source_record'")})
       ), budget(allowed) AS MATERIALIZED (
         SELECT coalesce((SELECT sum(size) FROM spans), 0)
              + coalesce((SELECT sum(size) FROM parents), 0) <= ?

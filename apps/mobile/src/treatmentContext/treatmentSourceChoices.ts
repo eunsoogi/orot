@@ -10,6 +10,7 @@ import type { ConversationArtifactSource } from '../conversationTools/conversati
 import { requireNonPhotoSources } from '../conversationTools/conversationArtifactSources';
 import { assertRetainedEvidenceCurrent } from '../storage/retainedEvidenceFreshness';
 import { createSymptomSummaryStorage } from '../storage/symptomSummaryStorage';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { t } from '../i18n';
 import { assertTreatmentAttribution } from './attribution';
 import type { TreatmentEvidenceRequest } from './interfaces';
@@ -118,7 +119,7 @@ async function recordChoices(database: SqlDatabase) {
     );
   }
   const rows = await database.execute(
-    "SELECT id, payload_json FROM health_observations WHERE json_valid(payload_json) AND json_extract(payload_json, '$.observationKind') = 'diagnosis' ORDER BY id DESC LIMIT 10",
+    `SELECT id, payload_json FROM health_observations WHERE json_valid(payload_json) AND json_extract(payload_json, '$.observationKind') = 'diagnosis' AND NOT (${recordMarkedDeleted('health_observations.id', "'health_observation'")}) ORDER BY id DESC LIMIT 10`,
   );
   for (const row of rows.rows) {
     if (typeof row.payload_json !== 'string') continue;

@@ -10,53 +10,34 @@ import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { generatedMaterialSelection } from '../../ragConversation/generatedMaterialSelection';
 import { displayedVisitQuestionsBookmarkTarget } from '../../ragConversation/visitQuestionsBookmarkTarget';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, cleanup, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import {
-  GeneratedReportBookmark,
-  GeneratedReportBookmarkContext,
-} from '../../ragConversation/GeneratedReportBookmark';
-import { useConversationSessions } from '../../ragConversation/ConversationSessionsContext';
 import { savedHistoryTranscript } from '../../ragConversation/conversationSavedHistoryDisplay';
-import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 import type { SavedMemory } from '../unifiedSavedMemories';
 
 jest.mock('../openSavedGeneratedReportReferences');
-jest.mock('../../ragConversation/ConversationSessionsContext');
 
 const current = () => true;
 
 async function fixture() {
   const f = await savedVisitQuestionFixture();
-  const model = { providerId: 'synthetic', modelId: 'test' };
-  const store = {
-    getSnapshot: () => ({
-      activeId: 1,
-      sessions: [{ id: 1, draft: '', draftEditRevision: 0, model }],
-    }),
-    subscribe: () => () => {},
-    savedReportLease: () => ({ id: 'selected', version: 0 }),
-  };
-  jest
-    .mocked(useConversationSessions)
-    .mockReturnValue(
-      store as unknown as ReturnType<typeof useConversationSessions>,
-    );
   jest
     .mocked(openSavedGeneratedReportReferences)
     .mockResolvedValue(withUnownedBookmarkCatalogFixture(f.storage));
   return f;
 }
+
+const pinDisplayed = (f: Awaited<ReturnType<typeof fixture>>) =>
+  f.storage.bookmarkVisitQuestions({
+    artifactId,
+    displayed: displayedVisitQuestionsBookmarkTarget(f.message)!,
+    lease: { id: 'selected', version: 0 },
+    current,
+  });
 
 function makeNative() {
   type Native = NonNullable<ReturnType<typeof conversationExecutionNative>>;
@@ -88,11 +69,6 @@ test('only a displayed generated visit question can pin and reopen the typed ori
   const previous = AppState.currentState;
   AppState.currentState = 'active';
   const native = makeNative();
-  const bookmark = (message: DisplayMessage) => (
-    <GeneratedReportBookmarkContext.Provider value={{ sessionId: 1 }}>
-      <GeneratedReportBookmark message={message} />
-    </GeneratedReportBookmarkContext.Provider>
-  );
   // Existing metadata-only archive deliberately does not carry visit candidates or permission.
   const cold = savedHistoryTranscript(
     [
@@ -110,19 +86,10 @@ test('only a displayed generated visit question can pin and reopen the typed ori
     ],
     [],
   )[1]!;
-  const view = await render(bookmark(cold));
   try {
-    expect(
-      screen.queryByTestId('conversation-bookmark-visit-questions'),
-    ).toBeNull();
+    expect(displayedVisitQuestionsBookmarkTarget(cold)).toBeUndefined();
     expect(await f.storage.listSavedVisitQuestionReferences()).toEqual([]);
-    await view.rerender(bookmark(f.message));
-    await fireEvent.press(
-      screen.getByTestId('conversation-bookmark-visit-questions'),
-    );
-    await waitFor(() =>
-      expect(screen.getByText('보고서 링크를 기억에 보관했어요.')).toBeTruthy(),
-    );
+    expect(await pinDisplayed(f)).toBe(true);
     const references = await f.storage.listSavedGeneratedReportReferences();
     expect(references).toEqual([
       {
@@ -152,7 +119,7 @@ test('only a displayed generated visit question can pin and reopen the typed ori
     await f.save('another-turn', {
       answer: 'An unrelated later transcript entry.',
     });
-    await view.rerender(<SavedMemoryDetail memoryId={memoryId} load={load} />);
+    await render(<SavedMemoryDetail memoryId={memoryId} load={load} />);
     expect(await screen.findByText(questionText)).toBeVisible();
     expect(screen.getByText(rationale)).toBeVisible();
     expect(screen.getByText('AI가 만든 진료 질문')).toBeVisible();
@@ -176,7 +143,7 @@ test('only a displayed generated visit question can pin and reopen the typed ori
       await f.storage.readSavedVisitQuestionReference(artifactId, current),
     ).toEqual([{ id: 'generated', questionText, rationale }]);
   } finally {
-    await view.unmount();
+    await cleanup();
     AppState.currentState = previous;
     f.close();
   }
@@ -189,14 +156,7 @@ test.each(['remove', 'replace', 'restore', 'lock', 'dependency', 'owner'])(
     const native = makeNative();
     let live = true;
     try {
-      expect(
-        await f.storage.bookmarkVisitQuestions({
-          artifactId,
-          displayed: displayedVisitQuestionsBookmarkTarget(f.message)!,
-          lease: { id: 'selected', version: 0 },
-          current,
-        }),
-      ).toBe(true);
+      expect(await pinDisplayed(f)).toBe(true);
       const db = guardedNativeDatabase(f.db);
       const catalog = await generatedMaterialSelection(db, () => live);
       expect(catalog?.rows).toEqual([

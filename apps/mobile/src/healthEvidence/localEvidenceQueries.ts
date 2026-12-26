@@ -54,16 +54,13 @@ export async function queryHealthEvidenceRows<K extends RecordKind>(
   filter: HealthEvidenceRecordFilter,
   limit: number | null,
   signal?: AbortSignal,
-  /** Leaves out a record that is marked as deleted while its row is still
-   * there. Mark and row are read together, so no deletion comes in between. */
-  unmarkedOnly = false,
 ): Promise<Array<Record<string, unknown>>> {
   checkHealthEvidenceAbort(signal);
   const condition = filterCondition(kind, filter);
   const { table } = STORAGE_TABLES[kind];
-  const unmarked = unmarkedOnly
-    ? ` AND NOT (${recordMarkedDeleted(`${table}.id`, `'${kind}'`)})`
-    : '';
+  // A record that is marked as deleted is gone while its row is still there.
+  // Mark and row are read together, so no deletion comes in between.
+  const unmarked = ` AND NOT (${recordMarkedDeleted(`${table}.id`, `'${kind}'`)})`;
   const sql = `SELECT id,
       payload_json,
       length(CAST(payload_json AS BLOB)) AS payload_bytes

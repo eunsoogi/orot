@@ -39,7 +39,6 @@ function createPersonalSourceReader(
       input.record.kind,
       input.record.record.id,
       signal,
-      { unmarkedOnly: true },
     );
     if (!currentRecord) return { status: 'missing' };
     if (!allowChanged && fingerprint(currentRecord) !== input.recordFingerprint)
@@ -82,7 +81,6 @@ function createPersonalSourceReader(
         expected.kind,
         sourceId,
         signal,
-        { unmarkedOnly: true },
       );
       if (!currentSource && allowChanged) continue;
       if (!currentSource) return { status: 'missing' };

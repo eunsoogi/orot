@@ -1,5 +1,7 @@
 import type { AgentMemoryService } from '@orot/agent-memory';
+import type { SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
+import { isSourceDeletionStopped } from '../storage/stoppedSourceDeletions';
 import type { SourceMemoryDeletionResult } from '../memory/removeSourceWithMemory';
 import type { RecordingDeletionTimingProbe } from './recordingDeletionTiming';
 import type {
@@ -17,6 +19,7 @@ type SourceRemover = (
   memory: AgentMemoryService,
   timingProbe?: RecordingDeletionTimingProbe,
   repository?: RecordRepository,
+  verifySource?: (source: SourceRecord) => void,
 ) => Promise<SourceMemoryDeletionResult>;
 
 interface RecordingDeletionOperationDependencies {
@@ -27,12 +30,44 @@ interface RecordingDeletionOperationDependencies {
   readonly ensureStopped: () => Promise<void>;
 }
 
+const audioMissing = (error: unknown) =>
+  (error as { code?: unknown } | null)?.code === 'RECORDING_FILE_MISSING';
+
+/** Hides the audio. A stopped deletion can have left it hidden: show it first,
+ * then hide it again. False: a stopped deletion has no file any more, because
+ * a restored backup never holds a hidden one. */
+async function stageAudio(
+  repository: RecordRepository,
+  sourceId: string,
+  audio: RecordingAudioDeletion,
+) {
+  try {
+    await audio.stage(sourceId);
+    return true;
+  } catch (error) {
+    if (!audioMissing(error)) throw error;
+  }
+  await audio.restore(sourceId).catch(() => undefined);
+  try {
+    await audio.stage(sourceId);
+    return true;
+  } catch (error) {
+    if (
+      audioMissing(error) &&
+      (await isSourceDeletionStopped(repository, sourceId))
+    )
+      return false;
+    throw error;
+  }
+}
+
 /** Times the existing ordered delete cascade without changing its recovery decisions. */
 export async function performRecordingDeletion(
   sourceId: string,
   timingProbe: RecordingDeletionTimingProbe | undefined,
   dependencies: RecordingDeletionOperationDependencies,
   onCommitted?: (repository: RecordRepository) => void,
+  verifySource?: (source: SourceRecord) => void,
 ): Promise<RecordingDeletionResult> {
   const {
     loadRepository,
@@ -56,8 +91,10 @@ export async function performRecordingDeletion(
       },
     );
     await withRecordingDeletionTiming(timingProbe, 'stop-check', ensureStopped);
-    await withRecordingDeletionTiming(timingProbe, 'audio-staging', () =>
-      audioDeletion.stage(sourceId),
+    const staged = await withRecordingDeletionTiming(
+      timingProbe,
+      'audio-staging',
+      () => stageAudio(repository, sourceId, audioDeletion),
     );
 
     let sourceRemoved = false;
@@ -72,6 +109,7 @@ export async function performRecordingDeletion(
         memory,
         timingProbe,
         repository,
+        ...(verifySource ? [verifySource] : []),
       );
       if (!result.sourceDeleted) {
         const remaining = await repository.get('source_record', sourceId);
@@ -95,7 +133,7 @@ export async function performRecordingDeletion(
       }
     } catch (error) {
       // Restore staged audio unless the existing cascade confirmed source deletion.
-      if (!sourceRemoved) {
+      if (!sourceRemoved && staged) {
         await withRecordingDeletionTiming(timingProbe, 'audio-cleanup', () =>
           audioDeletion.restore(sourceId),
         );

@@ -31,6 +31,12 @@ export const stageDeadlineSeconds = Object.freeze({
   packaging: 1170,
 });
 
+/**
+ * Longest run of one stage, counted from its own start. A preparation that needs longer is a stall: the slowest of
+ * 116 passing jobs needed 355 seconds, and no job with a longer one passed. docs/ci-performance.md has the sample.
+ */
+export const stageLimitSeconds = Object.freeze({ 'app-preparation': 480 });
+
 /** Packaging has nothing to save when it is stopped, so it gets less time than the default. */
 export const stageStopGraceMs = Object.freeze({ packaging: 2_000 });
 

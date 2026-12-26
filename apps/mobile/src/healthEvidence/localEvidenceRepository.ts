@@ -35,13 +35,10 @@ export interface LocalHealthEvidenceRepository {
   readInventory(
     options?: HealthEvidenceQueryOptions,
   ): Promise<LocalHealthEvidenceInventory>;
-  /** With `unmarkedOnly` a record that is marked as deleted reads as gone,
-   * also while its row is still there. */
   readRecord<K extends RecordKind>(
     kind: K,
     id: string,
     signal?: AbortSignal,
-    options?: { readonly unmarkedOnly: true },
   ): Promise<RecordMap[K] | null>;
   querySource(
     sourceRecordId: string,
@@ -54,7 +51,8 @@ export type {
   LocalHealthEvidenceRecord,
 } from './localEvidenceQueries';
 
-/** Reads paged snapshots and exact source-linked rows from the app's existing SQLCipher store. */
+/** Reads paged snapshots and exact source-linked rows from the app's existing SQLCipher store.
+ * A record that is marked as deleted reads as gone, also while its row is still there. */
 export function createLocalHealthEvidenceRepository(
   database: SqlDatabase,
 ): LocalHealthEvidenceRepository {
@@ -107,7 +105,7 @@ export function createLocalHealthEvidenceRepository(
       };
     },
 
-    async readRecord(kind, id, signal, options) {
+    async readRecord(kind, id, signal) {
       if (!Object.hasOwn(STORAGE_TABLES, kind))
         throw new Error('The record kind is unsupported.');
       const recordId = RecordIdSchema.parse(id);
@@ -120,7 +118,6 @@ export function createLocalHealthEvidenceRepository(
           { kind: 'id', value: recordId },
           1,
           signal,
-          options?.unmarkedOnly,
         );
         if (rows[0]) {
           result = decodeHealthEvidenceRecord(kind, rows[0])

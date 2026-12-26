@@ -23,8 +23,11 @@ export type JoinedTimelineItem = Omit<
   readonly version: number;
   /** Stored outside the current session, so it can only be read. */
   readonly earlier: boolean;
-  /** A conversation starts here. A change of model starts a conversation. */
-  readonly begins?: 'conversation';
+  /** A session starts here: the app started or the model changed. A start from
+   * before starts were recorded is known only where the conversation changes. */
+  readonly begins?: 'session' | 'conversation';
+  /** In the current conversation, but before its newest session. */
+  readonly pastSession?: true;
   readonly photoCount?: number;
 };
 
@@ -64,7 +67,7 @@ export function conversationJoinedTimeline(
           ? '(SELECT session_id FROM conversation_active_model WHERE singleton = 1)'
           : 'NULL',
       );
-      const items: JoinedTimelineItem[] = [];
+      const items: (JoinedTimelineItem & { readonly start: number })[] = [];
       let from = cursor;
       let currentId: string | null | undefined;
       // One more entry than the page needs proves a next page and decides
@@ -88,6 +91,11 @@ export function conversationJoinedTimeline(
           sessionId: row.session_id as string,
           version: row.version as number,
           earlier: row.session_id !== row.current_id,
+          start: row.session_start as number,
+          ...(row.session_id === row.current_id &&
+          (row.session_start as number) < ((row.newest_start as number) ?? 0)
+            ? { pastSession: true as const }
+            : {}),
           ...(typeof row.photo_count === 'number'
             ? { photoCount: row.photo_count }
             : {}),
@@ -112,11 +120,16 @@ export function conversationJoinedTimeline(
       const shown = items.slice(0, limit);
       const last = items.length > limit ? shown.at(-1) : undefined;
       page = {
-        items: shown.map((item, index) =>
-          items[index + 1]?.sessionId === item.sessionId
-            ? item
-            : { ...item, begins: 'conversation' as const },
-        ),
+        items: shown.map(({ start, ...item }, index) => {
+          const older = items[index + 1];
+          const same = older?.sessionId === item.sessionId;
+          if (same && start <= older.start) return item;
+          return {
+            ...item,
+            begins:
+              older && start ? ('session' as const) : ('conversation' as const),
+          };
+        }),
         nextCursor: last
           ? {
               createdAt: last.createdAt,

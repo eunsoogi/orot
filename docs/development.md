@@ -302,8 +302,10 @@ GitHub가 제공하는 임시 macOS 러너에서는 checkout 직후, 도구 설�
 Simulator 테스트 작업도 제품 확인, Simulator 부팅, 앱 준비, 테스트, 첨부 내보내기, 정리를 같은 방식으로 실행합니다.
 
 - 끝나지 않는 테스트는 checkout 시작 후 1,100초에 `xcodebuild`로 `SIGINT`를 보내 멈춥니다. 결과 번들을 저장할 시간으로 45초를 두고, 테스트 단계 전체는 1,155초에 끝냅니다. `xcodebuild`가 0으로 끝나도 멈춘 테스트는 124로 실패합니다.
+- 앱 준비(`app-preparation`)는 시작 후 480초가 지나면 멈춘 것으로 보고 끝냅니다. 124로 실패하고, 오류 주석과 실행 요약, `stage-times.json`이 멈춤과 단계 이름을 밝힙니다. 통과로 처리하거나 다시 시도하지 않으며 계획한 테스트는 시작하지 않습니다. Mac 전체가 완전히 멈추면 타이머도 늦어지므로 제때 끝난다고 보장할 수 없습니다.
 - 실패하거나 취소된 테스트 단계는 첨부 내보내기와 정리보다 먼저 로그, 단계 시간, 결과 번들을 올립니다. 멈춘 테스트에서는 첨부 내보내기를 하지 않습니다. 첨부는 결과 번들에 들어 있습니다.
-- `.github/actions/ios-progress-evidence`는 백그라운드 단계로 실행되어 작업 시작 후 5, 10, 15, 19분에 작은 기록을 올립니다. Mac 전체가 멈춰 작업이 강제로 끝나도 그전에 올린 기록은 남습니다. 단계 시간, 로그 끝부분, 메모리, 부하, 프로세스 이름과 사용량만 담고 명령 인자, 환경 값, 결과 번들은 담지 않습니다.
+- `.github/actions/ios-progress-evidence`는 백그라운드 단계로 실행되어 작업 시작 후 5, 10, 15, 19분에 작은 기록을 올립니다. Mac 전체가 멈춰 작업이 강제로 끝나도 그전에 올린 기록은 남습니다. 단계 시간, 로그 끝부분, 메모리, 부하, 프로세스 이름과 사용량만 담고 명령 인자, 환경 값, 결과 번들은 담지 않습니다. 앱 준비가 시작되고 3분이 지나면 `app-preparation` 기록을 한 번 더 올립니다.
+- 같은 액션이 Simulator 부팅 전에 `ios-process-reader.mjs`를 켜 작업이 끝날 때까지 둡니다. 멈춘 Mac에서 새 프로그램을 띄우지 않고 20초마다 프로세스 이름과 누적 CPU 시간만 `process-cpu.jsonl`에 남깁니다.
 - 기록 단계만 `continue-on-error`를 사용합니다. 테스트 단계는 앞에서 실행되므로 그 종료 코드가 작업 결과를 정합니다. 작업의 마지막 단계가 `ios-progress.mjs finish`로 기록을 끝냅니다.
 - 단계별 시작·종료와 중단을 시작한 시각은 `stages.jsonl`에 바로 기록합니다. `stage-times.json`과 실행 요약은 checkout, 설정, 플랫폼 의존성, 컴파일, 패키징, 제품 업로드 시간을 보여 줍니다.
 - 빌드가 실패해도 로그, 단계별 시간, 자원 기록을 artifact로 올립니다. Xcode가 빌드 기록(`*.xcactivitylog`)을 남겼으면 함께 보존합니다.
@@ -410,6 +412,10 @@ Full E2E graph의 각 독립 Mac 작업에는 최대 20분의 GitHub Actions 하
 `E2E Test`는 `47 0 * * *` UTC schedule과 수동 `workflow_dispatch`로 실행됩니다. Schedule은 기본 브랜치인 `main`에서 매일 09:47 KST로 예약된 Full 검증을 시작하며, 수동 Full dispatch도 `main`에서만 실행합니다. GitHub가 예약 실행을 몇 시간 늦게 시작하므로 실제 시작은 04:00~08:00 UTC(13:00~17:00 KST)를 목표로 합니다. 다른 브랜치는 명시적으로 candidate 모드를 선택한 경우에만 제한된 Mac 검증을 시작합니다. PR이나 main push는 E2E를 시작하지 않습니다. PR의 16개 필수 검사는 Code Quality, Unit Test, Policy Check 범위이며 E2E는 필수 검사에 포함하지 않습니다. release workflow는 대상 main SHA의 성공한 nightly Full 결과만 받아들입니다.
 
 Full E2E의 cohort 및 build job들은 기존 concurrency 그룹 안에서 실행합니다. Keychain authentication job은 네 제품 producer와 28개 cohort executor가 끝난 뒤 실행해 다섯 개 macOS 슬롯 안에서 이어집니다. 이 job이 만든 run·attempt별 focused artifact는 Full receipt에 검증되어 두 Keychain 관측과 실제 Face ID 입력 근거를 기록합니다.
+
+시험 작업이 Mac을 배정받지 못했거나 실패해 그 작업만 다시 실행하면, 새 시도는 같은 실행의 앞 시도가 만든 제품을 내려받고 다시 빌드하지 않습니다. 각 작업은 자기가 올린 산출물의 전체 이름을 출력으로 넘기고, [ios-run-artifact.mjs](../scripts/ci/ios-run-artifact.mjs)가 그 이름이 같은 실행의 현재 또는 앞 시도 것인지 확인합니다. 제품은 커밋, 실행, 빌드 설정, 입력, 도구와 해시가 모두 같아야 하며 하나라도 다르거나 산출물이 없으면(제품 보관 기간 7일) 이유를 남기고 실패합니다. 빌드 작업이 다시 돌면 뒤따르는 시험은 새 제품을 씁니다. 결과 확인 작업은 cohort마다 가장 새 시도의 결과를 쓰고, 제품보다 오래된 결과는 거절합니다. 보관된 실행의 보고서(`mode: report`)에는 선택 작업이 실제로 돈 시도 번호를 넣어야 합니다.
+
+시험이 빌드보다 뒤 시도에서 돌았으면 실행 요약에 시험 시도, 빌드 시도와 앞 시도에서 같은 작업이 어떻게 끝났는지(실제 실패, Mac 미배정, 시간 초과, 취소)를 적습니다. [ios-test-attempts.mjs](../scripts/ci/ios-test-attempts.mjs)가 만드는 안내일 뿐 결과와 검사를 바꾸지 않으며, 재실행이 없으면 나오지 않습니다. 실패한 시험이 같은 커밋의 재실행에서 통과하면 불안정한 시험일 수 있으므로 실행 링크와 함께 별도 이슈로 남깁니다.
 
 Production 빌드는 기본 entry·flags의 앱, 실제 Apple SDK 연결, 기본 Keychain 설정을 검증합니다. OAuth 빌드는 별도 DerivedData에서 Simulator harness와 macOS XCTest bundle을 컴파일하고 정확한 test inventory·내장 fixture·source·run·attempt·toolchain·digest를 함께 전달합니다. OAuth 실행은 이를 검증한 뒤 별도 VM에서 68개 package 테스트를 컴파일 없이 실행합니다. 실행 결과와 두 빌드 의무는 Linux의 Build 상태가 함께 검증합니다. Production과 OAuth는 Debug·Release producer의 선행 조건이 아니며 모두 최종 통과 조건으로 남습니다. 독립 iOS 컴파일이나 테스트 실패가 완료된 생산용 결과를 지우지 않습니다.
 

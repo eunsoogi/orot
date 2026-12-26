@@ -164,7 +164,12 @@ test('the production receipt CLI applies the explicit OAuth decision to current-
   const run = (oauthRequired, receiptPath, build = receipt(), oauthReceipt = oauth()) => {
     writeFileSync(buildPath, JSON.stringify(build));
     writeFileSync(oauthPath, JSON.stringify(oauthReceipt));
-    const envForCli = { ...process.env, ...env };
+    const envForCli = {
+      ...process.env,
+      ...env,
+      OROT_IOS_PRODUCTION_ARTIFACT: 'ios-production-receipt-123-1',
+      OROT_OAUTH_PRODUCT_ARTIFACT: 'ios-oauth-products-123-1',
+    };
     if (oauthRequired === undefined) delete envForCli.OROT_IOS_OAUTH_REQUIRED;
     else envForCli.OROT_IOS_OAUTH_REQUIRED = oauthRequired;
     if (receiptPath === undefined) delete envForCli.OROT_IOS_OAUTH_RECEIPT_PATH;

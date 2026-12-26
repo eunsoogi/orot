@@ -17,6 +17,26 @@ import { summaryArtifactCoverage } from '../aiFeatures/integration/summaryArtifa
 
 import { artifactCursorState } from '../aiFeatures/integration/artifactCursorState';
 
+type SummaryDiscovery = Awaited<
+  ReturnType<NonNullable<AiFeatureLocalData['summaryArtifactDiscovery']>>
+>;
+
+/** The matches that pass the check of the finished page before any is read. A
+ * summary that already fails it must not refuse the unrelated ones. */
+async function usableSummaries<T extends { id: string; revision: string }>(
+  discovery: Pick<SummaryDiscovery, 'revalidatePage'>,
+  matches: readonly T[],
+  signal: AbortSignal,
+): Promise<readonly T[]> {
+  if (!matches.length || (await discovery.revalidatePage(matches, signal)))
+    return matches;
+  const usable: T[] = [];
+  for (const match of matches)
+    if (await discovery.revalidatePage([match], signal)) usable.push(match);
+  if (signal.aborted) throw new Error('Artifact search was cancelled.');
+  return usable;
+}
+
 /** Search retained AI text as historical output, never as an independent clinical fact. */
 export function createSummaryArtifactTool(
   data: AiFeatureLocalData,
@@ -76,7 +96,13 @@ export function createSummaryArtifactTool(
       let omitted = page.unavailableCount;
       let lastEmittedId: string | undefined;
       let resumeCursor: string | undefined;
-      for (const metadata of page.items) {
+      const usable = await usableSummaries(
+        discovery,
+        page.items,
+        request.signal,
+      );
+      omitted += page.items.length - usable.length;
+      for (const metadata of usable) {
         const detail = await read(metadata.id, request.signal);
         if (!detail || detail.metadata.revision !== metadata.revision) {
           omitted += 1;

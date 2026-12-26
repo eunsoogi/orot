@@ -73,6 +73,7 @@
 - AppState 구독은 공용 모듈을 쓰되 네이티브 리스너를 합치지 않습니다. 기존 직접 구독과 등록 순서, 진행 중인 전환 이벤트의 전달 규칙을 그대로 유지합니다.
 - 새 테스트 지원 파일은 위 두 곳(`apps/mobile/test-support/`, `src/<기능>/testSupport/`)에만 만듭니다. `test-helpers/`, `testFixtures/`, `__fixtures__/`, `testing/` 폴더나 제품 코드 옆의 `*TestSupport.*` 파일은 새로 만들지 않습니다. 한 기능 안에서만 쓰는 시나리오와 합성 데이터는 해당 기능의 `testSupport/`에 둡니다.
 - 기본 SQLite 테스트는 `withMigratedDatabase`를 씁니다. 실제 큐나 별도 드라이버를 검증할 때는 그 연결을 `withMigratedConnection`에 넘겨 기존 스케줄러를 유지합니다. 두 도우미는 콜백이 끝나거나 실패하면 연결을 닫으므로 모든 비동기 작업을 콜백 안에서 기다립니다. 같은 파일을 닫았다가 다시 열어야 하는 테스트는 `withReopenableDatabase`를 씁니다. 별도 코드가 연결을 소유하는 경우에만 `prepareBorrowedDatabase`를 쓰고, 그 코드가 연결을 닫습니다.
+- 테스트용 SQLite 연결을 새로 만들 때는 호출마다 `connection.prepare`를 부르지 않고 `apps/mobile/test-support/reusedSqliteStatements.js`의 `reuseStatements`를 씁니다. Node는 준비한 SQL 문을 가비지 컬렉션 때만 해제하므로, 작은 쓰기가 많은 테스트는 메모리를 수 GB까지 씁니다. `iterate`로 읽는 연결, 준비 자체를 재는 테스트, 네이티브 드라이버의 시간을 재는 작업 스레드 연결에는 쓰지 않습니다.
 - 네이티브 대역은 `installNativeModule`의 복구 함수를 `finally`에서 호출합니다. 테스트마다 여러 번 교체하는 모듈은 파일 상단에서 `mockNativeModulePerTest`로 등록합니다. 모듈별 팩토리는 호출마다 새 대역을 만듭니다. 일부 테스트에서만 필요한 모의 모듈은 해당 파일에서 선택하고 `setupFilesAfterEnv`에는 거의 모든 테스트가 함께 쓰는 설정만 둡니다.
 - 세로 스크롤을 직접 소유하는 화면은 스크롤 막대를 레일·오른쪽 safe area 바깥 끝에 둡니다. 내비게이션 셸 안이면 `NavigationRouteScrollView`, `MeasuredRouteScrollView`, `useNavigationEdgeVerticalScroll`을, 셸 밖 단독·전체 화면이면 `SafeAreaLayout`의 `outerScrollIndicator`를 씁니다. 새 스크롤 래퍼를 만들지 않습니다. 계약은 [하단 가장자리 배치](bottom-edge-layout.md#shared-contract)에 있습니다.
 - 이 표에 맞는 자리가 없으면 새 공통 위치를 만들기 전에 이 문서를 같은 PR에서 고칩니다. 공통 코드를 새로 더하는 PR도 이 표를 함께 고칩니다.

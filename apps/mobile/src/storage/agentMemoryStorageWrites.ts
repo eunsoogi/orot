@@ -1,4 +1,5 @@
 import { attestNewMemoryPeriods } from './agentMemoryPeriodAttestation';
+import { citedMemoryPeriods } from './citedMemoryPeriods';
 import { attestNonPeriodVisitMemory } from './nonPeriodVisitMemoryAttestation';
 import {
   memoryParentAvailable,
@@ -100,7 +101,11 @@ export async function commitAgentMemoryWrites(
           if (record) {
             await assertUserStatementMemoryCurrent(transaction, record);
             await assertPriorMemoryAvailable(transaction, record);
-            await attestNewMemoryPeriods(transaction, record);
+            await attestNewMemoryPeriods(
+              transaction,
+              record,
+              citedMemoryPeriods,
+            );
             if (!(await memoryParentAvailable(transaction, record)))
               throw new Error('The reviewed memory parent is unavailable.');
             if (referencesDeletedSymptom(record, removedSymptoms))
@@ -154,6 +159,7 @@ export async function commitAgentMemoryWrites(
             transaction,
             removedSourceIdsToAdd,
             removedKinds,
+            true,
           ),
         )) || changed;
       if (derived && changed) {

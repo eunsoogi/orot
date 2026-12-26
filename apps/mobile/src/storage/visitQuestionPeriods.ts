@@ -24,8 +24,10 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
   await tx.execute(
     'CREATE INDEX IF NOT EXISTS visit_question_period_scope ON visit_question_periods (topic, from_key, to_key)',
   );
-  await tx.execute(`CREATE TRIGGER IF NOT EXISTS visit_question_period_question_deleted AFTER DELETE ON visit_questions BEGIN
-    DELETE FROM agent_memory_records WHERE json_extract(record_json, '$.meta.memoryKey') = 'visit-question-review:' || json_extract(OLD.payload_json, '$.appointmentId');
+  // Under a new name: the one before also deleted the memory of the visit, which
+  // now outlives the question (see completeSavedMemorySources). Reads run this at
+  // the same time in one transaction, so it cannot replace a definition.
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS visit_question_periods_removed AFTER DELETE ON visit_questions BEGIN
     DELETE FROM visit_question_periods WHERE question_id = OLD.id; END`);
   // Saved questions stay as saved when a health row that only falls inside
   // a cited period is added, edited, moved, deleted, corrected or logically
@@ -33,6 +35,7 @@ export async function setupVisitQuestionPeriods(tx: SqlExecutor) {
   // their own paths. Runs on every opening: only triggers an earlier build
   // installed are dropped, so the schema cookie stays stable afterwards.
   await retireTriggerDefinitions(tx, [
+    'visit_question_period_question_deleted',
     ...healthPeriodTriggerNames('visit_question_period_deleted_', ['']),
     ...healthPeriodTriggerNames('visit_question_period_moved_', ['']),
     ...healthPeriodTriggerNames('visit_question_period_stale_', [

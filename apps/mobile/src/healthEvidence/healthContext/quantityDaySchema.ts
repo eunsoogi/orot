@@ -5,6 +5,10 @@ import {
   type SqlTransaction,
 } from '@orot/storage';
 import {
+  deletionMarks,
+  markerMatchesKind,
+} from '../../storage/typedDeletionMarkers';
+import {
   heartActivityDayStatements,
   workoutInvalidation,
 } from './heartActivityDaySchema';
@@ -15,13 +19,13 @@ import {
  * Two indexed seeks avoid scanning all dates on each imported sample. */
 export const dayBucket = (key: string) => `substr(${key}, 1, 7)`;
 
-function invalidate(row: 'NEW' | 'OLD', stale: boolean) {
+/** `named` selects the observation `r` that the trigger's row names. Without
+ * it the trigger's row is the observation. */
+function invalidate(row: 'NEW' | 'OLD', named?: string) {
   const instant = localQueryTimestampKeyExpression(
-    stale ? 'r.effective_at' : `${row}.effective_at`,
+    named ? 'r.effective_at' : `${row}.effective_at`,
   );
-  const source = stale
-    ? `FROM health_observations r WHERE ${row}.artifact_kind = 'health_observation' AND r.id = ${row}.artifact_id`
-    : '';
+  const source = named ? `FROM health_observations r WHERE ${named}` : '';
   // Match the exact interval within the indexed candidates. A moved record
   // invalidates both instants, including when the old and new days differ.
   return `DELETE FROM health_quantity_days WHERE date IN (
@@ -38,7 +42,7 @@ function observationTrigger(
 ) {
   return `CREATE TRIGGER IF NOT EXISTS health_quantity_days_observation_${event.toLowerCase()} AFTER ${event} ON health_observations
     WHEN EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
-      ${rows.map(row => invalidate(row, false) + workoutInvalidation(row, false)).join('\n')}
+      ${rows.map(row => invalidate(row) + workoutInvalidation(row)).join('\n')}
     END`;
 }
 
@@ -100,7 +104,24 @@ function startupStatements() {
     statements.push(
       `CREATE TRIGGER IF NOT EXISTS health_quantity_days_staleness_${name} AFTER ${event} ON transcript_artifact_staleness
        WHEN (${guard}) AND EXISTS (SELECT 1 FROM health_quantity_days) BEGIN
-         ${rows.map(row => invalidate(row, true) + workoutInvalidation(row, true)).join('\n')}
+         ${rows
+           .map(row => {
+             const named = `${row}.artifact_kind = 'health_observation' AND r.id = ${row}.artifact_id`;
+             return invalidate(row, named) + workoutInvalidation(row, named);
+           })
+           .join('\n')}
+       END`,
+    );
+  }
+  // A total that was stored before the mark still contains the marked record.
+  for (const marks of deletionMarks) {
+    const named = 'r.id = NEW.source_id';
+    statements.push(
+      `CREATE TRIGGER IF NOT EXISTS health_quantity_days_marked_${marks} AFTER INSERT ON ${marks}
+       WHEN EXISTS (SELECT 1 FROM health_quantity_days)
+         AND EXISTS (SELECT 1 FROM health_observations WHERE id = NEW.source_id)
+         AND ${markerMatchesKind(marks, 'NEW.source_id', "'health_observation'")} BEGIN
+         ${invalidate('NEW', named)}${workoutInvalidation('NEW', named)}
        END`,
     );
   }

@@ -1,5 +1,4 @@
 import '../test-support/mocks/backupReady';
-import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../App';

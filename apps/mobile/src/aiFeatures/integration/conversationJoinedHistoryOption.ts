@@ -128,7 +128,7 @@ export function conversationJoinedHistoryOption(
     let afterUnreadable = cursor?.afterUnreadable === true;
     // Neighbours share one line, also across conversations and pages. A start
     // inside such a run is kept on its line while that line is on this page.
-    const addUnreadable = (begins?: 'conversation') => {
+    const addUnreadable = (begins?: JoinedTimelineItem['begins']) => {
       const previous = entries.at(-1);
       if (previous?.kind === 'unreadable') {
         if (begins) entries[entries.length - 1] = { ...previous, begins };
@@ -147,6 +147,7 @@ export function conversationJoinedHistoryOption(
         conversation: { id: item.sessionId, version: item.version },
         earlier: item.earlier,
         ...(item.begins ? { begins: item.begins } : {}),
+        ...(item.pastSession ? { pastSession: item.pastSession } : {}),
       };
       entries.push(
         'card' in body

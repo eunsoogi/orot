@@ -117,11 +117,15 @@ async function saveTwoOfThree(
   expect(restored.questions).toHaveLength(2);
 }
 
-describe.each(visitSaveSurfaces)('%s', surface => {
+// At a Glance runs once for each model below, 'account' included.
+const otherSurfaces = visitSaveSurfaces.filter(name => name !== 'At a Glance');
+describe.each(otherSurfaces)('%s', surface => {
   test.each(refusals)('saves the other questions when %s', (...refusal) =>
     saveTwoOfThree({ surface }, refusal),
   );
+});
 
+describe.each(visitSaveSurfaces)('%s', surface => {
   test('stores nothing when the only question is refused, and keeps it', async () => {
     const { rows } = await saveGeneratedVisitQuestions({
       ...{ surface, earlier: 0, cites: [[2]], texts: [quoted] },

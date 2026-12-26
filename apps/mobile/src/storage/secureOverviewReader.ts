@@ -19,11 +19,6 @@ import { AppState, Platform } from 'react-native';
 import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
-import { readOverviewPreferenceProof } from '../routes/overview/selectedOverviewSnapshot';
-import {
-  selectedWorkoutChoiceProof,
-  type WorkoutChoiceReceipt,
-} from '../routes/overview/earlyWorkoutChoice';
 import { awaitInitialProtectedForeground } from './nativeProtectedData';
 import type { OverviewReadOutcome } from '../routes/overview/independentOverviewSnapshot';
 import {
@@ -123,14 +118,6 @@ export function createSecureOverviewReader(
     readBloodPressureDisplay,
     readSleepEpisode,
   } = createSecureOverviewChartReads(run);
-  const readWorkoutChoice = (
-    signal: AbortSignal,
-    publish: (receipt: WorkoutChoiceReceipt) => void,
-  ) =>
-    run(readOverviewPreferenceProof, signal, preference => {
-      const receipt = selectedWorkoutChoiceProof(preference);
-      if (receipt) publish(receipt);
-    });
   const readSteps = (
     now: Date,
     signal: AbortSignal,
@@ -238,7 +225,6 @@ export function createSecureOverviewReader(
     readBloodPressureDisplay,
     readWorkoutDuration,
     readBodyMass,
-    readWorkoutChoice,
     readSteps,
     readDisplaySteps,
     readStepChange,
