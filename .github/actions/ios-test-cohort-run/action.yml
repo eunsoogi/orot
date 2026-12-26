@@ -10,6 +10,9 @@ inputs:
   product_directory:
     description: Local portable archive and manifest from the producer or artifact download.
     required: true
+  product_artifact:
+    description: Producer artifact name, which holds the attempt that built the products.
+    required: true
   archive_digest:
     description: Producer archive SHA-256.
     required: true
@@ -25,6 +28,7 @@ runs:
       env:
         PROFILE: ${{ inputs.profile }}
         PRODUCT_DIRECTORY: ${{ inputs.product_directory }}
+        OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.product_artifact }}
         ARCHIVE_DIGEST: ${{ inputs.archive_digest }}
         MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
       run: exec node scripts/ci/run-ios-stage.mjs product-verification -- node scripts/ci/ios-test-products.mjs verify "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
@@ -34,6 +38,7 @@ runs:
       env:
         PROFILE: ${{ inputs.profile }}
         PRODUCT_DIRECTORY: ${{ inputs.product_directory }}
+        OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.product_artifact }}
         ARCHIVE_DIGEST: ${{ inputs.archive_digest }}
         MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
       run: exec node scripts/ci/run-ios-stage.mjs product-rejection -- scripts/ci/run-command.sh ios-artifact-rejections artifacts/ios-cohort/artifact-rejections.log -- node scripts/ci/probe-ios-test-products.mjs "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST" artifacts/ios-cohort/artifact-rejections

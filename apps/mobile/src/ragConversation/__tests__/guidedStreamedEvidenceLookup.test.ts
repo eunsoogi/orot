@@ -11,8 +11,8 @@ import { bindPossibilityClinicalRelevance } from '../possibilityClinicalRelevanc
 import { streamedEvidenceFixture } from '../testSupport/streamedEvidenceFixture';
 
 test.each([
-  [undefined, '86', '88-ordered-p1'],
-  ['conversation', '87', '89-ordered-p1'],
+  [undefined, '86', '88-ordered-p1-prefix'],
+  ['conversation', '87', '89-ordered-p1-prefix'],
 ] as const)(
   'keeps guided periods across cancellation (entry %s, saved %s, fresh %s)',
   async (entryIntent, savedVersion, freshVersion) => {

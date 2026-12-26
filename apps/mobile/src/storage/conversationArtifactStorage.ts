@@ -16,6 +16,7 @@ import { createConversationStoredPhotoLinks } from './conversationStoredPhotoLin
 import { createDirectPhotoReplyWriter } from './conversationDirectPhotoReplies';
 import { conversationTimelinePages } from './conversationTimelinePages';
 import { createConversationDisplayReads } from './conversationDisplayReads';
+import { conversationSessionReads } from './carriedSessionSummary';
 import { continuousConversationStorage } from './continuousConversationStorage';
 import { conversationSteeringHistory } from './conversationSteeringHistory';
 import { conversationWorkflowContinuationOpener } from './conversationWorkflowContinuationOpener';
@@ -135,6 +136,7 @@ export function createConversationArtifactStorage(
       conversationTimelinePages(database, ensure),
     ),
     continuousSession: continuousConversationStorage(database, ensure),
+    ...conversationSessionReads(database, ensure),
     readConversationDisplayPredecessor,
     watchStoredConversations: createStoredConversationWatch(
       database,

@@ -18,13 +18,31 @@ import {
 } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { rememberTextModel } from '../../../providers/selection/savedTextModel';
-import type { PromptSession } from '../../../storage/testSupport/promptCheckpointSessions';
+import {
+  withPromptSessionConnections,
+  type PromptSession,
+} from '../../../storage/testSupport/promptCheckpointSessions';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from './featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../featureServiceDependencies';
 
 type Vendor = ApiKeyProviderDescriptor;
 export const summaryText = 'Synthetic condensed earlier dialogue.';
+/** A small window. Its history budget is less than the twenty long turns, and
+ * one summary request with the sixteen oldest still fits into it. */
+export const smallWindow = 4096;
+type Connections = Parameters<typeof withPromptSessionConnections>;
+export const withLongTurns = (
+  exercise: Connections[0],
+  reopen?: Connections[1],
+  openConnection?: Connections[2],
+) =>
+  withPromptSessionConnections(
+    exercise,
+    reopen,
+    openConnection,
+    ' word'.repeat(20),
+  );
 const answer = JSON.stringify({
   type: 'result',
   value: { answerKind: 'conversation', answer: '천만에요!', a2uiFrames: [] },

@@ -80,6 +80,15 @@ test('candidate result rejects a different selection, manifest or observed runti
     const verify = (options = context) => verifyFocusedIosResults(...input, root, options);
     assert.equal(verify().runtimes[0].udid, udid);
     assert.throws(() => verify({ ...context, manifestDigest: 'f'.repeat(64) }), /digest mismatch/);
+    // A rerun of the test job alone joins its own evidence with the build of the first attempt.
+    const rerun = { ...context, attempt: '2', selectionAttempt: '1', productAttempt: '1' };
+    assert.throws(() => verify({ ...context, attempt: '2' }), /selection receipt/);
+    assert.throws(() => verify({ ...rerun, productAttempt: '2' }), /stale or incompatible/);
+    assert.throws(() => verify(rerun), /does not match this workflow attempt/);
+    const ownerFile = join(root, 'simulator-owner.json');
+    writeFileSync(ownerFile, JSON.stringify({ ...owner, name: 'OrotTests-core-123-2' }));
+    assert.deepEqual([verify(rerun).attempt, verify(rerun).productAttempt], ['2', '1']);
+    writeFileSync(ownerFile, JSON.stringify(owner));
     writeFileSync(
       join(root, 'selection/ios-candidate-selection.json'),
       JSON.stringify({ ...receipt, attempt: '2' }),

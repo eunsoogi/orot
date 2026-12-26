@@ -34,6 +34,8 @@ export type FreshConversationHistory = LegacyHistory & {
     question: string;
   })[];
   dialogueOwnerIsCurrent?: () => Promise<boolean>;
+  /** The block with earlier sessions, read again for each request. */
+  sessionContext?: () => Promise<string | undefined>;
 };
 
 /** The summary run option, and whether the context workflow admitted this
@@ -45,6 +47,12 @@ export function admittedDialogueSummary(history: FreshConversationHistory) {
     ...(history.remoteDialogue ? { priorDialogueBudgeted: true } : {}),
   };
 }
+
+/** Add the block with earlier sessions to the workflow that answers. */
+export const withSessionContext = <T extends object>(
+  workflow: T,
+  { sessionContext }: FreshConversationHistory,
+) => (sessionContext ? { ...workflow, sessionContext } : workflow);
 
 /** Old committed text is dialogue, not an evidence registration. The current
  * request still validates its own inputs as they are actually selected. */
@@ -67,16 +75,24 @@ export async function loadFreshConversationDialogue(
     return undefined;
   if (input.signal.aborted)
     throw new ConversationHistoryFailure('history_cancelled');
-  const expected = input.retainedHistory ?? [];
+  // The screen still shows, and names, turns from before this app session.
+  const shown = [
+    ...(input.retainedHistory ?? []).map(({ id }) => id),
+    ...(input.retainedVoiceCallIds ?? []),
+  ];
+  const before = shown.length
+    ? await storage.turnsBeforeSession?.(session.id, shown)
+    : undefined;
+  const expected = (input.retainedHistory ?? []).filter(
+    ({ id }) => !before?.has(id),
+  );
+  const calls = input.retainedVoiceCallIds?.filter(id => !before?.has(id));
   const args = [
     session.id,
     session.version,
     // Without named turns the implicit window already covers saved calls.
     expected.length || !recoverImplicitHistory
-      ? [
-          ...expected.map(turn => turn.id),
-          ...(input.retainedVoiceCallIds ?? []),
-        ]
+      ? [...expected.map(turn => turn.id), ...(calls ?? [])]
       : [],
     input.signal,
     recoverImplicitHistory,

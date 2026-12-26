@@ -3,6 +3,7 @@ import {
   canonicalActivityTime,
   listableConversationSession,
 } from './conversationSessionList';
+import { newestStart, recordedStart } from './conversationSessionStarts';
 import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
 import { treatmentArtifactPredicate } from './treatmentSessionIdentity';
 
@@ -112,6 +113,8 @@ export const joinedTimelineSql = (
     CASE p.kind WHEN 'task' THEN ${retiredCard('p.id', 'p.session_id')}
       ELSE ${retiredAnswer('p.id')} END AS retired,
     (SELECT photo_count FROM conversation_direct_photo_replies o WHERE o.id = p.id AND p.kind = 'turn') AS photo_count,
+    ${recordedStart('p.session_id', 'p.id')} AS session_start,
+    ${newestStart('p.session_id')} AS newest_start,
     ${current} AS current_id
   FROM page p ORDER BY p.created_at DESC, p.id DESC, p.kind DESC, p.session_id DESC)`;
 
