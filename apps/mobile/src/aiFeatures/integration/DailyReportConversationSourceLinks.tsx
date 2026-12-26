@@ -71,15 +71,8 @@ export function DailyReportConversationSourceLinks({
   testIDPrefix,
   ...input
 }: Props) {
-  const {
-    panel,
-    handoffUnavailable,
-    start,
-    select,
-    dismiss,
-    dismissed,
-    disabled,
-  } = useDailyReportConversationSourcePanel(input);
+  const { panel, handoffError, start, select, dismiss, dismissed, disabled } =
+    useDailyReportConversationSourcePanel(input);
   const testStatus = useContext(DailyReportSourceSheetTestStatus);
   return (
     <>
@@ -96,10 +89,8 @@ export function DailyReportConversationSourceLinks({
           onPress={start}
         />
       </DailyReportCitationStrip>
-      {handoffUnavailable ? (
-        <AppText accessibilityRole="alert">
-          {t('dailyReport.sourceError')}
-        </AppText>
+      {handoffError ? (
+        <AppText accessibilityRole="alert">{t(handoffError)}</AppText>
       ) : null}
       {panel ? (
         <PersonalSourceSheet

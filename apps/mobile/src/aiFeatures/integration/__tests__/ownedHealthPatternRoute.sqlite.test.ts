@@ -12,6 +12,7 @@ import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempSt
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import { expectLockedPatternPress } from '../testSupport/expectLockedPatternPress';
 import { seedSelectedPatternObservations } from '../testSupport/selectedHealthPatternTurnFixture';
 import { createOwnedHealthPatternRoute } from '../ownedHealthPatternRoute';
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
@@ -202,6 +203,17 @@ for (const failure of [
         );
         expect(source.status).toBe('available');
         expect(evidenceReads).toBeGreaterThan(0);
+        await expectLockedPatternPress(
+          f.hooks,
+          index => (generation = generation.replace(/^./u, String(index))),
+          () =>
+            owned.readSource(
+              result,
+              result.references[0]!,
+              () => true,
+              controller.signal,
+            ),
+        );
         const completions = await storage.listCompletionIdentities();
         expect(completions).toHaveLength(1);
         const [stored] = completions;

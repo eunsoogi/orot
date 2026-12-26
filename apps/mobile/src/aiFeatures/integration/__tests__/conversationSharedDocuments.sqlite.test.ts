@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/unlockedDevice';
 import type { SqlDatabase } from '@orot/storage';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
