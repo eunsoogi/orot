@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { appLocaleTag, formatDateTime, formatNumber, t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
@@ -81,11 +81,13 @@ export function ProviderUsageSection({
   currentOwner,
   snapshot,
   invalidatedAt,
+  reportedUsage,
 }: {
   readonly provider: UsageProvider;
   readonly currentOwner?: ProviderUsageOwner;
   readonly snapshot?: ProviderUsageSnapshot;
   readonly invalidatedAt?: number;
+  readonly reportedUsage?: ReactNode;
 }) {
   const [wake, setWake] = useState(0);
   const now = Date.now();
@@ -166,6 +168,7 @@ export function ProviderUsageSection({
             </View>
           );
         })}
+        {reportedUsage}
         {providerUsageDashboards[provider].map(({ kind, url, brand }) => (
           <ExternalLink
             key={kind}

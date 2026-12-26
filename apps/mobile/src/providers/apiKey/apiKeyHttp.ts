@@ -13,8 +13,24 @@ import type {
 async function fetchApiHttp(
   request: ApiHttpRequest,
   signal?: AbortSignal,
-  inspectCatalog = false,
+  inspect?: 'catalog' | 'anthropicAccount' | 'anthropicOrganization',
 ): Promise<ApiHttpResponse> {
+  const modelIdentity = inspect === 'anthropicAccount';
+  const organizationIdentity = inspect === 'anthropicOrganization';
+  const identityRead = modelIdentity || organizationIdentity;
+  if (
+    identityRead &&
+    (request.method !== 'GET' ||
+      request.body !== undefined ||
+      !(modelIdentity
+        ? /^https:\/\/api\.anthropic\.com\/v1\/models\?limit=100(?:&after_id=[^&#]+)?$/.test(
+            request.url,
+          )
+        : /^https:\/\/api\.anthropic\.com\/v1\/organizations\/(?:workspaces|analytics\/(?:usage|cost))\?[^#]+$/.test(
+            request.url,
+          )))
+  )
+    throw new ApiConnectionError('invalid-request');
   let response: Response;
   try {
     const init: RequestInit & { redirect: 'error' } = {
@@ -30,7 +46,10 @@ async function fetchApiHttp(
   }
   // React Native's XHR-based fetch may ignore `redirect: 'error'`; a response that
   // arrived through a redirect is discarded so redirected content is never trusted.
-  if (wasRedirected(request.url, response))
+  if (
+    wasRedirected(request.url, response) ||
+    (identityRead && response.url && response.url !== request.url)
+  )
     throw new ApiConnectionError('network');
   let json: unknown;
   try {
@@ -41,9 +60,18 @@ async function fetchApiHttp(
   return {
     status: response.status,
     json,
-    ...(inspectCatalog && {
+    ...((inspect === 'catalog' || inspect === 'anthropicAccount') && {
       catalogPageSignals: modelCatalogResponseSignals(response.headers),
     }),
+    ...(identityRead &&
+      response.status === 200 && {
+        accountIdentity: {
+          organizationId:
+            response.headers.get('anthropic-organization-id') ?? undefined,
+          workspaceId:
+            response.headers.get('anthropic-workspace-id') ?? undefined,
+        },
+      }),
   };
 }
 
@@ -53,7 +81,20 @@ export const fetchApiHttpTransport: ApiHttpTransport = (request, signal) =>
 export const fetchApiModelCatalogTransport: ApiHttpTransport = (
   request,
   signal,
-) => fetchApiHttp(request, signal, true);
+) => fetchApiHttp(request, signal, 'catalog');
+
+/** Allow-list only documented scoped identity headers on the dedicated metadata read. */
+export const fetchAnthropicAccountIdentityTransport: ApiHttpTransport = (
+  request,
+  signal,
+) => fetchApiHttp(request, signal, 'anthropicAccount');
+
+/** Read-only organization Admin metadata/reporting routes may return organization
+ * identity without a workspace; only these allowlisted routes expose that header. */
+export const fetchAnthropicOrganizationTransport: ApiHttpTransport = (
+  request,
+  signal,
+) => fetchApiHttp(request, signal, 'anthropicOrganization');
 
 const originOf = (url: string) =>
   /^https?:\/\/[^/?#]+/i.exec(url)?.[0].toLowerCase();

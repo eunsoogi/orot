@@ -32,6 +32,18 @@ import { dietNutritionKo } from './dietNutritionKo';
 /** Incremental UI-copy migrations share one catalog entry point. */
 export const localizedCopyKo = {
   'provider.usage.title': '사용량',
+  'provider.usage.reportedTitle': '실제 API 비용',
+  'provider.usage.reportedDefault':
+    '기본 워크스페이스의 Messages API 비용이에요.',
+  'provider.usage.reportedPeriod': '{start} ~ {end}',
+  'provider.usage.reportedObserved': '{time}에 확인',
+  'provider.usage.reportedFreshness': '제공자 집계 갱신: {time}',
+  'provider.usage.reportedPartial': '아직 집계되지 않은 시간이 있어요.',
+  'provider.usage.reportedCost': '크레딧 적용 전 비용 {value}',
+  'provider.usage.reportedCostFailed': '실제 비용을 불러오지 못했어요.',
+  'provider.usage.reportedCostUnavailable':
+    '앱에서 실제 비용을 확인할 수 없어요.',
+  'provider.usage.reportedRefresh': '실제 비용 새로고침',
   'provider.usage.fiveHour': '5시간 한도',
   'provider.usage.weekly': '주간 한도',
   'provider.usage.billing': '크레딧 사용량',
