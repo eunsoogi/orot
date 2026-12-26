@@ -11,7 +11,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { iosTestConfig } from './ios-test-config.mjs';
 import { backupTests, iosTestInventory } from './ios-test-inventory.mjs';
-import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
+import { requireBootedIosTestSimulator } from './ios-simulator-stop.mjs';
 import { startIosSimulatorLifecycleDiagnostics } from './ios-simulator-lifecycle-diagnostics.mjs';
 import { verifyTestRunContract } from './ios-test-run-contract.mjs';
 import { readIosTestObservations, verifyIosTestResults } from './ios-test-results.mjs';
@@ -55,8 +55,7 @@ if (
 )
   throw new Error('Unknown or repeated fresh fixture selection');
 const owner = readIosTestOwner(ownerFile);
-if (verifyIosTestSimulator(owner, profile).state !== 'Booted')
-  throw new Error('Fresh fixtures require their booted owned destination');
+requireBootedIosTestSimulator(owner, profile, output);
 const runData = readIosTestRun(runFile);
 verifyTestRunContract(runData, spec);
 const app = iosTestApplication(runFile, spec);
