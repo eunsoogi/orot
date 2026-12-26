@@ -2,6 +2,7 @@ import type { SqlExecutor } from '@orot/storage';
 import { carriedRevision } from './carriedSummaryRevision';
 import type { CarriedSummarySource } from './carriedSummaryStore';
 import { readCarriedCall, readCarriedTurn } from './carriedSummaryTurns';
+import { recordMarkedDeleted } from './typedDeletionMarkers';
 
 /** Whether a source is still what the request read. A day made again meanwhile
  * is not: its replaced version is only watched once a summary uses it, so an
@@ -30,7 +31,7 @@ export async function carriedSourceUnchanged(
     return (await readCarriedCall(tx, source.id))?.call === source.revision;
   if (source.kind === 'recap') {
     const { rows } = await tx.execute(
-      'SELECT payload_json FROM recap_results WHERE recording_id = ?',
+      `SELECT payload_json FROM recap_results r WHERE r.recording_id = ? AND NOT (${recordMarkedDeleted('r.recording_id', "'source_record'")})`,
       [source.id],
     );
     return (
@@ -44,11 +45,12 @@ export async function carriedSourceUnchanged(
   return true;
 }
 
-/** Title and time of one visit. Nothing else of the visit is read. */
+/** Title and time of one visit that is not marked as deleted. Nothing else of
+ * the visit is read. */
 export async function readCarriedVisit(sql: SqlExecutor, id: string) {
   const row = (
     await sql.execute(
-      `SELECT effective_at, json_extract(payload_json, '$.calendarEventSnapshot.title') AS title FROM appointments WHERE id = ?`,
+      `SELECT effective_at, json_extract(payload_json, '$.calendarEventSnapshot.title') AS title FROM appointments v WHERE v.id = ? AND NOT (${recordMarkedDeleted('v.id', "'appointment'")})`,
       [id],
     )
   ).rows[0];

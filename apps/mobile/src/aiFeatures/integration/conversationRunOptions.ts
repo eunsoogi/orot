@@ -26,7 +26,7 @@ import { budgetAfterPublicSearch } from './defaultPublicSearch';
 import { guardHistory } from './conversationHistoryProviderGuard';
 import { conversationStreamObservers } from './conversationStreamObservers';
 import type * as Rag from '../../ragConversation/service';
-import { admittedDialogueSummary } from './freshConversationDialogue';
+import * as dialogue from './freshConversationDialogue';
 import type { createConversationRetentionBridge } from './conversationRetentionBridge';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
 /** Preserve source fences and the actual preflight budget for this invocation. */
@@ -101,7 +101,7 @@ export function conversationRunRequest(input: {
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly targetVisitEvidence?: Rag.RagConversationRunOptions['targetVisitEvidence'];
   readonly dailyReportEvidence?: Rag.RagConversationRunOptions['dailyReportEvidence'];
-  readonly history: Parameters<typeof admittedDialogueSummary>[0];
+  readonly history: Parameters<typeof dialogue.admittedDialogueSummary>[0];
   readonly retention: ReturnType<typeof createConversationRetentionBridge>;
   readonly rag: Rag.RagConversationRunOptions['rag'];
   readonly search: DefaultPublicSearchResult;
@@ -128,7 +128,7 @@ export function conversationRunRequest(input: {
       dailyReportEvidence: input.dailyReportEvidence,
       previousMessages: input.history.messages,
       validatedPriorTurns: input.history.priorTurns,
-      ...admittedDialogueSummary(input.history),
+      ...dialogue.admittedDialogueSummary(input.history),
       priorDialogueOmitted: input.history.omitted,
       onValidatedEvidence: references =>
         input.retention.onValidatedEvidence([
@@ -152,7 +152,7 @@ export function conversationRunRequest(input: {
         input.registry.resolve(reference),
       readHistoricalArtifact: (reference, signal) =>
         input.registry.readSource(reference, signal),
-      workflow: input.workflow,
+      workflow: dialogue.withSessionContext(input.workflow, input.history),
       contextWindowTokens: input.analysisSelection?.option?.contextWindowTokens,
     },
     input.analysisSelection?.option,

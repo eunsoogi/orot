@@ -128,7 +128,7 @@ export async function buildTaskRequest<TResult>(
       provider.capabilities.orderedConversationPrefix &&
       first?.role === 'user' &&
       typeof first.content === 'string'
-        ? contract.splitConversationTurn?.(first.content)
+        ? contract.splitConversationTurn?.(first.content, first)
         : undefined;
     // The native request carries its actual offered tools with their schemas.
     // Keep planning limits and scope, but do not describe a second candidate
@@ -206,7 +206,7 @@ export async function buildTaskRequest<TResult>(
             ...(split.history ?? []).map((content) => ({ role: 'user' as const, content })),
             ...(research ? [{ role: 'user' as const, content: capacity }] : []),
             ...bodyMessages.slice(1),
-            { role: 'user', content: split.turn },
+            split.turnMessage ?? { role: 'user', content: split.turn },
           ]
         : bodyMessages,
     );

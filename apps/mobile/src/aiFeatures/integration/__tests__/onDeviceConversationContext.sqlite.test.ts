@@ -7,7 +7,7 @@ import {
   withPromptCheckpointFile,
 } from '../../../storage/testSupport/promptCheckpointSessions';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { onDeviceConversationHistory } from '../remoteConversationBudget';
+import { conversationHistorySizes } from '../remoteConversationBudget';
 import {
   WINDOW,
   conversation,
@@ -48,7 +48,9 @@ test('a long session is summarized on device in bounded steps, then reused after
     const first = await longSession(path, 20);
     const model = onDeviceModel();
     try {
-      const { budget, bound } = onDeviceConversationHistory(WINDOW);
+      const { budget, bound } = conversationHistorySizes({
+        contextWindowTokens: WINDOW,
+      }).bounded!;
       expect(budget).toBe(2048);
       expect(bound).toEqual({
         contextWindowTokens: 4096,

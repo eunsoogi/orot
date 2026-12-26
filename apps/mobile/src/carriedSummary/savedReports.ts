@@ -4,10 +4,13 @@ import { dailyReportModelStatements } from '../aiFeatures/integration/dailyRepor
 import { parseConversationVisitQuestionReference } from '../ragConversation/conversationVisitQuestionReference';
 import { carriedRevision } from '../storage/carriedSummaryRevision';
 import type { CarriedSummarySource } from '../storage/carriedSummaryStore';
+import { readRestingOnMarked } from '../storage/carriedSummaryMarkedRecords';
 import { readCarriedVisit } from '../storage/carriedSummarySourceCheck';
 import type { CarriedTurn } from '../storage/carriedSummaryTurns';
 import { createDailyReportStorage } from '../storage/dailyReportStorage';
 import { readReportClosedToModels } from '../storage/reportClosedToModels';
+import { summaryNode } from '../storage/savedResultLine';
+import { recordMarkedDeleted } from '../storage/typedDeletionMarkers';
 import { carriedTurnReportKind } from './carriedTurnReportKind';
 import type { CarriedReportEntry } from './summaryRequest';
 
@@ -126,6 +129,11 @@ export async function loadDailyReport(
   if (saved.status !== 'saved' || saved.runId !== runId) return;
   if (await readReportClosedToModels(database, 'generated_summary', runId))
     return;
+  if (
+    (await readRestingOnMarked(database, 'SELECT ?', [summaryNode + runId]))
+      .length
+  )
+    return;
   const claims = dailyReportModelStatements(saved.report);
   return claims.length
     ? {
@@ -135,6 +143,9 @@ export async function loadDailyReport(
     : undefined;
 }
 
+const recordingMarked = (recap: string) =>
+  `(${recordMarkedDeleted(`${recap}.recording_id`, "'source_record'")})`;
+
 /** The recap of a recording, with the title and time of its visit. */
 export async function loadRecapReport(
   database: SqlDatabase,
@@ -142,7 +153,7 @@ export async function loadRecapReport(
 ): Promise<LoadedReport | undefined> {
   const raw = (
     await database.execute(
-      'SELECT payload_json FROM recap_results WHERE recording_id = ? AND saved = 1',
+      `SELECT payload_json FROM recap_results r WHERE r.recording_id = ? AND r.saved = 1 AND NOT ${recordingMarked('r')}`,
       [recordingId],
     )
   ).rows[0]?.payload_json;
@@ -190,7 +201,8 @@ export async function listEarlierReports(database: SqlDatabase) {
         JOIN symptom_summary_runs r ON r.id = h.active_run_id
         WHERE h.deleted = 0 AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries i WHERE i.id = r.id)
       UNION ALL SELECT 'recap', c.recording_id, v.effective_at FROM recap_results c
-        JOIN appointments v ON v.id = json_extract(c.payload_json, '$.appointmentId') WHERE c.saved = 1)
+        JOIN appointments v ON v.id = json_extract(c.payload_json, '$.appointmentId') WHERE c.saved = 1
+        AND NOT ${recordingMarked('c')} AND NOT (${recordMarkedDeleted('v.id', "'appointment'")}))
      ORDER BY at DESC, id DESC LIMIT 100`,
   );
   return rows.map(row => ({
