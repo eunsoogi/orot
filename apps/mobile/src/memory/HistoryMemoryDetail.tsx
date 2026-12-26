@@ -27,6 +27,7 @@ import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 export function HistoryMemoryDetail({
   record,
+  notReused,
   onChanged,
   captureCorrection,
   proveSelected,
@@ -204,6 +205,7 @@ export function HistoryMemoryDetail({
             <ManualHistoryEntryDetails
               readingLayout
               provenanceNote={t('manualHistory.provenance')}
+              notReused={notReused}
               entry={record}
               history={history}
               deleting={saving}

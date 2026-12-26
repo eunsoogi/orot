@@ -106,6 +106,10 @@ export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
     kind: 'fs-read',
   },
   {
+    path: 'apps/mobile/src/memory/__tests__/savedMemoryReuseMarks.sqlite.test.tsx',
+    kind: 'helper',
+  },
+  {
     path: 'apps/mobile/src/providers/__tests__/featureVendorBoundary.test.ts',
     kind: 'fs-read',
   },
