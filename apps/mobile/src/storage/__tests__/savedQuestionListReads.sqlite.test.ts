@@ -38,7 +38,7 @@ async function readLists(database: SqlDatabase) {
   const lists = {
     async 'saved list for a model'() {
       const state = await loadSavedVisitQuestionState({
-        ...{ appointmentId, records, data, sourceReader },
+        ...{ appointmentId, records, sourceReader },
         currentEvidenceOnly: true,
         registry: new LocalEvidenceReferenceRegistry(),
       });
