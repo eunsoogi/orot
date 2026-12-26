@@ -5,7 +5,7 @@ import {
 import { healthPeriodDeletionGuards } from './healthPeriodContributorGuards';
 import {
   indexedMarkerPeriodTables,
-  markerPeriodContributorMatches,
+  markedPeriodRecord,
 } from './markerPeriodContributors';
 import {
   onlyDeletions,
@@ -154,7 +154,7 @@ export async function setupPeriodRecordMarks(
     (used: string, guards = records) =>
       `(${guards
         .map(([table, guard]) =>
-          markerPeriodContributorMatches(
+          markedPeriodRecord(
             table,
             id,
             marked,
@@ -172,7 +172,9 @@ export async function setupPeriodRecordMarks(
     ${closeDeleted(kind, contributes('source_deletion_tombstones', 'NEW.source_id'), 'h')} END`,
   );
   // The first step of a deletion writes here. The second one can still fail, so
-  // this only sets the mark that is read by restsOnDeletedRecord.
+  // this only sets the mark that is read by restsOnDeletedRecord. The trigger
+  // waits for the end of that step: many triggers of saved results can write to
+  // this table, and SQLite would compile it for every save of a result.
   const first = 'agent_memory_removed_sources';
   if (!present.has(first)) return;
   const trigger = `period_record_source_marked_${kind}`;
@@ -182,9 +184,9 @@ export async function setupPeriodRecordMarks(
   );
   await replaceTriggerDefinition(
     tx,
-    `CREATE TRIGGER ${trigger} AFTER INSERT ON ${first}
-    WHEN NEW.source_id ${named} BEGIN
-    ${markDeleted(kind, contributes(first, 'NEW.source_id'), 'h')} END`,
+    `CREATE TRIGGER ${trigger} AFTER DELETE ON typed_deletion_write_context
+    WHEN OLD.marker_table = '${first}' AND OLD.source_id ${named} BEGIN
+    ${markDeleted(kind, contributes(first, 'OLD.source_id'), 'h')} END`,
   );
   if (installed.rows.length) return;
   // Deletions that stopped before this build still have their records.
