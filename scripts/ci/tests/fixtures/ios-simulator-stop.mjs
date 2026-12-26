@@ -25,7 +25,10 @@ const placeholder = report('The test runner encountered an error', 'Failed');
  * Run a real hosted step after app preparation. Only Apple's commands are replaced. `inventories` lists what
  * `simctl list -j` answers one after the other, and the last answer repeats.
  */
-export function hostedStep(run, { inventories, xcodeReport = placeholder, earlier = 'completed', env }) {
+export function hostedStep(
+  run,
+  { inventories, xcodeReport = placeholder, earlier = 'completed', env },
+) {
   const root = mkdtempSync(join(tmpdir(), 'orot-simulator-stop-'));
   const bin = join(root, 'bin');
   const evidence = join(root, 'artifacts/ios-focus');
