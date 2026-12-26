@@ -72,6 +72,13 @@ async function deleteSelection(
     // visitQuestionsTakenOut).
     const affected = `${draft}
           AND EXISTS (SELECT 1 FROM ${candidates} c WHERE ${matches})`;
+    // The request of the answer keeps a copy of that opening.
+    await tx.execute(
+      `UPDATE conversation_requests SET reviewed_opening_json = NULL
+        WHERE reviewed_opening_json IS NOT NULL
+          AND id IN (SELECT id FROM conversation_artifacts WHERE ${affected})`,
+      [appointmentId, ids],
+    );
     await followReducedAnswers(tx, affected, [appointmentId, ids], () =>
       tx.execute(
         `UPDATE conversation_artifacts

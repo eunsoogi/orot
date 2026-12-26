@@ -37,13 +37,10 @@ export const visitQuestionsTakenOut = `coalesce(OLD.id IS NEW.id AND OLD.session
           WHERE gone.value NOT IN (SELECT value FROM json_each(NEW.result_json, ${questions}))
             AND NOT EXISTS (SELECT 1 FROM ${DELETED_VISIT_QUESTIONS} d WHERE d.id = json_extract(gone.value, '$.identity.id'))) END, 0)`;
 
-/** Trigger statements for such an update: remember it, and erase the copy of
- * the opening that the request kept. */
+/** Trigger statement for such an update: remember it. */
 export const keepReducedAnswer = `INSERT INTO ${REDUCED_VISIT_ANSWERS} (id, deletion)
       SELECT OLD.id, (SELECT coalesce(max(deletion), 0) + 1 FROM ${REDUCED_VISIT_ANSWERS}) WHERE ${visitQuestionsTakenOut}
-      ON CONFLICT (id) DO UPDATE SET deletion = excluded.deletion;
-      UPDATE conversation_requests SET reviewed_opening_json = NULL
-      WHERE id = OLD.id AND reviewed_opening_json IS NOT NULL AND ${visitQuestionsTakenOut};`;
+      ON CONFLICT (id) DO UPDATE SET deletion = excluded.deletion;`;
 
 /** SQL condition: some questions of the saved answer `id` were deleted. */
 export const answerReduced = (id: string) =>
