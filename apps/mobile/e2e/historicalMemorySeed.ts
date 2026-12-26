@@ -1,7 +1,7 @@
 import { createAgentMemory } from '@orot/agent-memory';
 import type { Appointment, HealthObservation } from '@orot/domain';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import { localEvidenceFingerprint } from '../src/agent/visitQuestions/evidence';
+import { visitAppointmentRevision } from '../src/agent/visitQuestions/visitAppointmentRevision';
 import { prepareVisitQuestionContext } from '../src/agent/visitQuestions/evidenceService';
 import { saveReviewedVisitQuestions } from '../src/agent/visitQuestions/persistence';
 import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/evidenceRegistry';
@@ -107,7 +107,7 @@ export async function seedHistoricalMemory(database: SqlDatabase) {
   try {
     const saved = await saveReviewedVisitQuestions({
       appointmentId: appointment.id,
-      expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+      expectedAppointmentRevision: visitAppointmentRevision(appointment),
       expectedSavedQuestions: [],
       now,
       repository: records,

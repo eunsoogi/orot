@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   ScrollView,
@@ -20,11 +19,6 @@ type RecordingCaptureSession = Omit<
     ComponentProps<typeof RecordingSessionPanel>,
     'durationMs' | 'amplitude'
   >;
-
-import { NavigationRouteFloatingHeaderHost } from '../navigation/NavigationRouteFloatingHeader';
-import { createNavigationHeaderScroll } from '../navigation/createNavigationHeaderScroll';
-
-import { RecordingReadingHeaderContext } from './recordingReadingHeaderContext';
 
 /** Reserve a fixed action row when accessibility text can overflow the portrait reading area. */
 export function RecordingCaptureLayout({
@@ -64,11 +58,16 @@ export function RecordingCaptureLayout({
     return (
       <View style={[styles.frame, styles.narrow]} testID={testID}>
         {/* Scroll the full consent copy in its own viewport so it cannot cover the microphone. */}
-        <RecordingCaptureReading edge={edge}>
+        <ScrollView
+          {...edge?.indicatorProps}
+          style={[styles.reading, edge?.scrollViewStyle]}
+          contentContainerStyle={[styles.readingContent, edge?.contentStyle]}
+          testID="recording-capture-reading-scroll"
+        >
           {header}
           {primary}
           {secondary}
-        </RecordingCaptureReading>
+        </ScrollView>
         {actions}
       </View>
     );
@@ -86,33 +85,6 @@ export function RecordingCaptureLayout({
         </View>
       </View>
     </>
-  );
-}
-
-/** The header's measured scroll belongs to this mounted native viewport. */
-function RecordingCaptureReading({
-  children,
-  edge,
-}: {
-  children: ReactNode;
-  edge?: ReturnType<typeof useNavigationEdgeVerticalScroll>;
-}) {
-  const [scroll] = useState(createNavigationHeaderScroll);
-  return (
-    <RecordingReadingHeaderContext.Provider value>
-      <NavigationRouteFloatingHeaderHost scroll={scroll}>
-        <ScrollView
-          {...edge?.indicatorProps}
-          onScroll={scroll.onScroll}
-          scrollEventThrottle={16}
-          style={[styles.reading, edge?.scrollViewStyle]}
-          contentContainerStyle={[styles.readingContent, edge?.contentStyle]}
-          testID="recording-capture-reading-scroll"
-        >
-          {children}
-        </ScrollView>
-      </NavigationRouteFloatingHeaderHost>
-    </RecordingReadingHeaderContext.Provider>
   );
 }
 

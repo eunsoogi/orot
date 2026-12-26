@@ -1,7 +1,7 @@
 import { DietDayClassificationSlot } from './DietDayClassificationSlot';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
-import { useNavigationRouteFloatingHeaderAvailable } from '../navigation/NavigationRouteFloatingHeader';
+import { PageHeading } from '../layout/PageHeading';
 import { dayNutritionTotals } from '@orot/domain';
 import { useDietOverviewAddEffect } from './useDietOverviewAddEffect';
 import { View } from 'react-native';
@@ -9,10 +9,9 @@ import { t } from '../i18n';
 import { DietHomeDayFallback } from './DietHomeEmpty';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { DietDateHeader } from './DietDateHeader';
-import { useDietHomeRegisteredHeading } from './useDietHomeRegisteredHeading';
 import { DietMealGrid } from './DietMealGrid';
 import { DietNutritionSummary } from './DietNutritionSummary';
-import { DietExportProgress, DietNotice } from './DietNotice';
+import { DietNotice, DietProgress } from './DietNotice';
 import type { DietRouteActions } from './dietRouteActions';
 import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
@@ -37,7 +36,7 @@ export function DietHomeRoute({
 }: Readonly<{ actions: DietRouteActions; active?: boolean }>) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
-  const { input, guard, canAct, canComplete, retained } =
+  const { input, guard, canAct, canComplete, ownsVisit, retained } =
     useDietHomeTabAuthority(active, repository, state);
   const loaded = useDietHomeDay(input, retained ? session : undefined, canAct);
   const {
@@ -52,15 +51,15 @@ export function DietHomeRoute({
     repository,
     active,
   );
-  const actionCurrent = retained
-    ? () => admission.current && canAct()
+  const visitCurrent = retained
+    ? () => admission.current && ownsVisit()
     : undefined;
   const { busy, startAdd } = useDietHomeAdd({
     repository,
     session,
     actions,
     setNotice,
-    actionCurrent,
+    visitCurrent,
     repositoryCurrent: () => admission.current,
   });
   const dayCanAct = () => canAct() && dayCurrent();
@@ -127,44 +126,23 @@ export function DietHomeRoute({
       () => undefined,
     ),
   );
-  const onExport = guard(exporting.rail.onSelect);
-  const canFloat = useNavigationRouteFloatingHeaderAvailable('all');
-  const sidebar = useDietHomeSidebar({
-    floatingHomeActions: active && canFloat,
+  useDietHomeSidebar({
     addBusy: busy,
     onAdd,
     pendingUndo: Boolean(pendingUndo),
     onUndo,
     exportRail: {
       ...exporting.rail,
-      onSelect: onExport,
+      onSelect: guard(exporting.rail.onSelect),
       onExport: guard(exporting.rail.onExport),
       onCancel: guard(exporting.rail.onCancel),
     },
   });
-  const { registeredHeading, floating } = useDietHomeRegisteredHeading({
-    header: {
-      busy,
-      canOpenMenu: guard(() => active && actions.ownership?.isCurrent()),
-      canExport: exporting.rail.canSelect,
-      focusKey: titleFocusKey,
-      onAdd,
-      onExport,
-      showsAdd: sidebar.showsHeaderAdd,
-      showsExport: sidebar.showsHeaderExport,
-      selectionActions: sidebar.showsSelectionActions
-        ? sidebar.exportActions
-        : undefined,
-    },
-    hasDock: sidebar.hasDock,
-    enabled: active && canFloat,
-  });
   return (
-    <View
-      style={[styles.container, floating && styles.floatingBody]}
-      testID="diet-screen"
-    >
-      {floating ? null : registeredHeading}
+    <View style={styles.container} testID="diet-screen">
+      <PageHeading accessibilityFocusKey={titleFocusKey} testID="diet-title">
+        {t('diet.title')}
+      </PageHeading>
       <DietDateHeader
         date={input.state.date}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}
@@ -181,14 +159,10 @@ export function DietHomeRoute({
           measureCurrent={canAct}
         />
       ) : null}
-      {exporting.preparing ? <DietExportProgress /> : null}
+      <DietProgress adding={busy} exporting={exporting.preparing} />
       {notice ? <DietNotice notice={notice} onOpenMeal={openMeal} /> : null}
       {pendingUndo ? (
-        <DietUndoBar
-          mealId={pendingUndo}
-          onUndo={onUndo}
-          registerNavigationAction={!sidebar.hasDock}
-        />
+        <DietUndoBar mealId={pendingUndo} onUndo={onUndo} />
       ) : null}
       {day.status !== 'ready' || meals.length === 0 ? (
         <DietHomeDayFallback

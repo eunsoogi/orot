@@ -5,6 +5,7 @@ import {
   openOlderReportClosures,
 } from './olderReportClosures';
 import { savedResultInUse } from './savedResultInUse';
+import { schemaInstalled } from './schemaInstalled';
 import { reviewedMemoryGone } from './reviewedMemoryDeletion';
 import {
   replaceTriggerDefinition,
@@ -31,7 +32,10 @@ const table = 'saved_report_source_edits';
  * prior dialogue, the rule for any answer whose cited source changed. */
 export const SAVED_REPORT_SOURCE_EDITS = table;
 
+/** Once installed this only reads: checking a saved question calls it, and any
+ * write would end the unchanged-database proof a voice call sends under. */
 export async function ensureSavedReportSourceEdits(tx: SqlExecutor) {
+  if (await schemaInstalled(tx, [table])) return;
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${table} (
     report_kind TEXT NOT NULL, report_id TEXT NOT NULL,
     closed INTEGER NOT NULL CHECK (closed IN (0, 1)),
@@ -50,7 +54,7 @@ export const reportSourceEdited = (
  * counts as gone from the moment its deletion is fenced, and a visit question
  * or answer also when its row outlived a deleted source (see
  * keptVisitRecordSummaries). */
-const citedRecordGone = `CASE built.record_kind ${Object.entries({
+export const citedRecordGone = `CASE built.record_kind ${Object.entries({
   ...Object.fromEntries(
     Object.entries(STORAGE_TABLES).map(([kind, records]) => [
       kind,

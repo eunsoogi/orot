@@ -1,8 +1,10 @@
+import React
 import UIKit
 
 /// Pages real controls in the remaining same-window rail, without inventing another surface.
 final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
     private var planID: String?
+    private var ownerID: String?
     private var actionCache: [NavigationActionDescriptor] = []
     private var pages: [[UIButton]] = []
     private var pageViews: [UIView] = []
@@ -22,6 +24,35 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
         fatalError("Navigation rail is programmatic")
     }
 
+    /// The same page-packing policy is used by native-only sheets and the React bridge.
+    static func plan(side: String, clip: CGRect, actions: [NavigationActionDescriptor], owner: String) -> NSDictionary? {
+        guard clip.width >= NavigationGlassButton.minimumTouchTarget,
+              clip.height >= NavigationGlassButton.minimumTouchTarget, !actions.isEmpty else { return nil }
+        let gap = NavigationRailActionPlacement.contextualSpacing
+        var pages: [[String]] = []
+        var page: [String] = []
+        var used: CGFloat = 0
+        for action in actions {
+            let size = NavigationGlassButton.railControlHeight(action, aperture: clip.height)
+            if !page.isEmpty, used + gap + size > clip.height {
+                pages.append(page)
+                page = []
+                used = 0
+            }
+            used += size + (page.isEmpty ? 0 : gap)
+            page.append(action.id)
+        }
+        if !page.isEmpty {
+            pages.append(page)
+        }
+        let identity = "\(owner):\(side):\(clip):\(pages)"
+        return [
+            "identity": identity, "owner": owner, "side": side,
+            "clip": ["x": clip.minX, "y": clip.minY, "width": clip.width, "height": clip.height],
+            "pages": pages,
+        ]
+    }
+
     func install(
         _ plan: NSDictionary,
         side: String,
@@ -32,6 +63,7 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
     ) -> Bool {
         guard side == plan["side"] as? String,
               let identity = plan["identity"] as? String,
+              let owner = plan["owner"] as? String,
               let source = plan["clip"] as? [String: NSNumber],
               let x = source["x"]?.doubleValue, let y = source["y"]?.doubleValue,
               let width = source["width"]?.doubleValue, let height = source["height"]?.doubleValue,
@@ -58,13 +90,15 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
         if superview !== host {
             host.addSubview(self)
         }
-        let previousID = pages.firstIndex { $0.contains { button in button.frame.height > 0 && self.owns(button) } }
-            .flatMap { pages[$0].first?.accessibilityIdentifier }
+        let previousIndex = bounds.height > 0 ? Int((contentOffset.y / bounds.height).rounded()) : -1
+        let previousID = ownerID == owner && pages.indices.contains(previousIndex)
+            ? pages[previousIndex].first?.accessibilityIdentifier : nil
         let rebuild = planID != identity || actionCache != actions || frame.size != target.size
         frame = target
         isHidden = false
         guard rebuild else { return true }
         planID = identity
+        ownerID = owner
         actionCache = actions
         pageViews.forEach { $0.removeFromSuperview() }
         pageViews = []
@@ -94,6 +128,7 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
             pages.append(buttons)
         }
         contentSize = CGSize(width: target.width, height: target.height * CGFloat(pages.count))
+        showsVerticalScrollIndicator = pages.count > 1
         let preferred = previousID.flatMap { wanted in
             pages.firstIndex { $0.contains { $0.accessibilityIdentifier == wanted } }
         } ?? 0
@@ -127,7 +162,88 @@ final class NavigationShortRailScrollView: UIScrollView, UIScrollViewDelegate {
         guard pages.indices.contains(next) else { return false }
         setContentOffset(CGPoint(x: 0, y: CGFloat(next) * bounds.height), animated: false)
         updateExposure()
-        UIAccessibility.post(notification: .pageScrolled, argument: nil)
+        UIAccessibility.post(notification: .pageScrolled, argument: "\(next + 1) / \(pages.count)")
         return true
+    }
+}
+
+/// Reports actual mounted portal outcomes once per current request. State is
+/// local to the native surface; a detached view cannot authorize an escape.
+final class NavigationShortRailMountAuthority {
+    private struct Receipt: Equatable {
+        let request: String
+        let plan: String
+        let mounted: Bool
+    }
+
+    private var previous: Receipt?
+    private var order = 0
+
+    func publish(
+        window: UIWindow?,
+        request: NSDictionary?,
+        plan: NSDictionary?,
+        mounted: Bool,
+        emit: RCTDirectEventBlock?,
+    ) {
+        guard window != nil,
+              let emit,
+              let requestID = request?["request"] as? String,
+              let planID = plan?["identity"] as? String,
+              request?["plan"] as? String == planID
+        else {
+            previous = nil
+            return
+        }
+        let receipt = Receipt(request: requestID, plan: planID, mounted: mounted)
+        guard receipt != previous else { return }
+        previous = receipt
+        order += 1
+        emit(["request": requestID, "plan": planID, "order": order, "mounted": mounted])
+    }
+}
+
+extension NavigationGlassSurfaceView {
+    var portalWidth: CGFloat {
+        let normal = NavigationRootGlassBar.exteriorWidth + railRightInset
+        guard let bounds = window?.bounds,
+              let clip = scrollRailPlan?["clip"] as? [String: NSNumber],
+              let x = clip["x"]?.doubleValue, let width = clip["width"]?.doubleValue,
+              x.isFinite, width.isFinite, width > 0
+        else { return normal }
+        let measured = layoutMode == "left" ? x + width - bounds.minX : bounds.maxX - x
+        return max(normal, measured)
+    }
+
+    /// Native fit and React grant are distinct. Recovery must not expose a
+    /// UIKit rail while its independently measured escape still owns the action.
+    func layoutMeasuredShortRail(in host: UIView?) {
+        let installed: Bool = if let plan = scrollRailPlan, let host, let window, let dispatch = actionDispatcher {
+            shortRail.install(
+                plan,
+                side: layoutMode,
+                window: window,
+                host: host,
+                actions: renderedActions,
+                dispatch: dispatch,
+            )
+        } else {
+            false
+        }
+        let granted = shortRailMountRequest.map {
+            ($0["plan"] as? String) == (scrollRailPlan?["identity"] as? String) &&
+                ($0["granted"] as? Bool) == true
+        } ?? true
+        shortRail.isHidden = !installed || !granted
+        if installed, granted, let host {
+            publishNavigationGeometry(from: host)
+        }
+        shortRailMountAuthority.publish(
+            window: window,
+            request: shortRailMountRequest,
+            plan: scrollRailPlan,
+            mounted: installed,
+            emit: onShortRailMount,
+        )
     }
 }

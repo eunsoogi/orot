@@ -47,9 +47,8 @@ export function useNavigationViewportMeasurement(
   return { viewportBounds, measureViewport };
 }
 
-/** Only actual native safe edges affect the body; action placement never clips or displaces it. */
 export function navigationContentRegionStyle(consumed: EdgeInsets | null) {
-  return consumed ? { position: 'absolute' as const, ...consumed } : {};
+  return consumed ? { position: 'absolute' as const, ...consumed } : undefined;
 }
 
 /** Compute content and scroll edges once from the same viewport and overlay frames. */

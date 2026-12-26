@@ -42,10 +42,7 @@ test('uses neutral chrome on navigation and a measured confirmation rail without
   expect(screen.getByTestId('nav-host').props.actions).toEqual([
     { ...action, clearChrome: true },
   ]);
-  expect(screen.queryByTestId('confirm-host-top-lane')).toBeNull();
-  const direct = screen.getByTestId('confirm-host');
-  expect(direct).toHaveProp('layoutMode', 'bottom');
-  expect(direct.props.actions[1].clearChrome).toBeUndefined();
+  expect(screen.getByTestId('confirm-host-top-lane')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor', {

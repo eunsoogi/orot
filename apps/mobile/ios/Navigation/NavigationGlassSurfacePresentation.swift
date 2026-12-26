@@ -1,47 +1,6 @@
-import React
 import UIKit
 
 extension NavigationGlassSurfaceView {
-    var portalWidth: CGFloat {
-        let normal = NavigationRootGlassBar.exteriorWidth + railRightInset
-        guard let bounds = window?.bounds,
-              let clip = scrollRailPlan?["clip"] as? [String: NSNumber],
-              let x = clip["x"]?.doubleValue, let width = clip["width"]?.doubleValue,
-              x.isFinite, width.isFinite, width > 0
-        else { return normal }
-        let measured = layoutMode == "left" ? x + width - bounds.minX : bounds.maxX - x
-        return max(normal, measured)
-    }
-
-    /// Native fit and React grant are distinct. Recovery must not expose a
-    /// UIKit rail while its independently measured escape still owns the action.
-    func layoutMeasuredShortRail(in host: UIView?) {
-        let installed: Bool = if let plan = scrollRailPlan, let host, let window, let dispatch = actionDispatcher {
-            shortRail.install(
-                plan,
-                side: layoutMode,
-                window: window,
-                host: host,
-                actions: renderedActions,
-                dispatch: dispatch,
-            )
-        } else {
-            false
-        }
-        let granted = shortRailMountRequest.map {
-            ($0["plan"] as? String) == (scrollRailPlan?["identity"] as? String) &&
-                ($0["granted"] as? Bool) == true
-        } ?? true
-        shortRail.isHidden = !installed || !granted
-        shortRailMountAuthority.publish(
-            window: window,
-            request: shortRailMountRequest,
-            plan: scrollRailPlan,
-            mounted: installed,
-            emit: onShortRailMount,
-        )
-    }
-
     /// Reparents existing controls into a window-coordinate host without changing action identity.
     func updatePresentation() {
         let usesRightRail = layoutMode != "bottom"
@@ -107,39 +66,26 @@ extension NavigationGlassSurfaceView {
     }
 }
 
-/// Reports actual mounted portal outcomes once per current request. State is
-/// local to the native surface; a detached view cannot authorize an escape.
-final class NavigationShortRailMountAuthority {
-    private struct Receipt: Equatable {
-        let request: String
-        let plan: String
-        let mounted: Bool
-    }
-
-    private var previous: Receipt?
-    private var order = 0
-
-    func publish(
-        window: UIWindow?,
-        request: NSDictionary?,
-        plan: NSDictionary?,
-        mounted: Bool,
-        emit: RCTDirectEventBlock?,
-    ) {
-        guard window != nil,
-              let emit,
-              let requestID = request?["request"] as? String,
-              let planID = plan?["identity"] as? String,
-              request?["plan"] as? String == planID
-        else {
-            previous = nil
-            return
+extension NavigationWindowRailHost {
+    /// A full-height window lane can exceed its RNSScreen by one display pixel after UIKit rounds the screen frame.
+    static func admittedTarget(_ target: CGRect, in bounds: CGRect, screenScale: CGFloat?) -> CGRect? {
+        if bounds.contains(target) {
+            return target
         }
-        let receipt = Receipt(request: requestID, plan: planID, mounted: mounted)
-        guard receipt != previous else { return }
-        previous = receipt
-        order += 1
-        emit(["request": requestID, "plan": planID, "order": order, "mounted": mounted])
+        guard let screenScale, screenScale.isFinite, screenScale > 0,
+              target.minX >= bounds.minX, target.maxX <= bounds.maxX, target.minY == bounds.minY,
+              target.maxY > bounds.maxY, target.maxY <= bounds.maxY + 1 / screenScale
+        else {
+            return nil
+        }
+        let clipped = target.intersection(bounds)
+        return clipped.isEmpty ? nil : clipped
+    }
+}
+
+extension NavigationShortRailScrollView {
+    func accepts(_ view: UIView) -> Bool {
+        !isHidden && (view === self || view.isDescendant(of: self))
     }
 }
 

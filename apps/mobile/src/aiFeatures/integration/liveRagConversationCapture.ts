@@ -1,6 +1,8 @@
 import { prepareConversationContinuation } from './prepareConversationContinuation';
 import type { ConversationColdReconstruction } from '../../storage/conversationContinuationCapture';
+import { createEvidenceRefusal } from './evidenceRefusal';
 import { captureColdRagConversationState } from './coldRagConversationState';
+import { namingReadMemories, readMemories } from './readMemories';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -10,7 +12,7 @@ type State = Parameters<typeof captureColdRagConversationState>[0];
 export function liveRagConversationCapture(
   state: Pick<
     State,
-    'registry' | 'tracker' | 'external' | 'signal' | 'sessionId'
+    'registry' | 'tracker' | 'external' | 'signal' | 'sessionId' | 'origin'
   >,
   completion: () => {
     history: FreshConversationHistory;
@@ -25,7 +27,7 @@ export function liveRagConversationCapture(
     publicSearch?: import('./coldConversationSearch').ColdConversationSearch;
   },
 ): ConversationColdReconstruction {
-  return async input => {
+  const capture: ConversationColdReconstruction = async input => {
     const saved = completion();
     // Preserve all token and chooser state together; otherwise refuse recovery.
     if (
@@ -75,23 +77,48 @@ export function liveRagConversationCapture(
       ),
     };
   };
+  return input =>
+    namingReadMemories(
+      () =>
+        readMemories(
+          state.registry.snapshot().entries,
+          input.evidenceBatches ?? [],
+        ),
+      () => capture(input),
+    );
 }
 
 /** Keep the capture closure attached to the same retained owner that opens the graph store. */
-export function prepareLiveRagContinuation(
+export async function prepareLiveRagContinuation(
   observer: Parameters<typeof prepareConversationContinuation>[0],
   selected: Parameters<typeof prepareConversationContinuation>[1],
   selectedAi: Parameters<typeof prepareConversationContinuation>[2],
-  state: Omit<Parameters<typeof liveRagConversationCapture>[0], 'sessionId'>,
+  state: Omit<
+    Parameters<typeof liveRagConversationCapture>[0],
+    'sessionId' | 'origin'
+  >,
   completion: Parameters<typeof liveRagConversationCapture>[1],
 ) {
-  return prepareConversationContinuation(
+  const continuation = await prepareConversationContinuation(
     observer,
     selected,
     selectedAi,
     liveRagConversationCapture(
-      { ...state, sessionId: observer?.retentionSession?.id ?? '' },
+      {
+        ...state,
+        sessionId: observer?.retentionSession?.id ?? '',
+        origin: observer,
+      },
       completion,
     ),
   );
+  if (!continuation) return undefined;
+  const { persisted } = continuation;
+  return {
+    ...continuation,
+    evidenceRefusal: createEvidenceRefusal(
+      state.registry,
+      async () => (await persisted.sourcesChanged?.()) ?? false,
+    ),
+  };
 }

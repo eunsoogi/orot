@@ -6,11 +6,12 @@ import { checkedUpcomingCalendarAppointment } from './appointmentFreshness';
 import type { LocalE5RagService } from '../../rag/localE5RagService';
 import {
   createVisitQuestionEvidenceRevalidator,
+  type RevalidateVisitEvidence,
   type VisitQuestionChunkBuilder,
-  type VisitQuestionEvidenceRepository,
   type VisitQuestionQueryPort,
 } from './evidenceRevalidation';
-import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
+import { visitQuestionCitationKey } from './evidence';
+import { visitAppointmentRevision } from './visitAppointmentRevision';
 import { selectedVisitQuery } from './selectedVisitQuery';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import { hasConflictingHealthObservations } from './evidenceCollection';
@@ -24,11 +25,8 @@ import type {
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import { createVisitHealthContext } from './healthContext';
-import {
-  conversationMetadata,
-  parseConversationLocator,
-  type VisitConversationSourcePort,
-} from './conversationEvidence';
+import type { VisitConversationSourcePort } from './conversationEvidence';
+import { createCitedSources, type CitedSourcePorts } from './citedSource';
 import { reloadPersonalVisitEvidence } from './reloadPersonalEvidence';
 import {
   searchVisitQuestionEvidence,
@@ -64,13 +62,13 @@ export type VisitQuestionContextResult =
         runtime?: EvidenceSearchRuntime,
         documentsOnly?: boolean,
       ) => Promise<VisitQuestionEvidenceCollection>;
-      readonly revalidateEvidence: (
-        citations: readonly VisitQuestionEvidenceItem[],
-        options?: { readonly allowEmpty: boolean },
-      ) => Promise<boolean>;
+      readonly revalidateEvidence: RevalidateVisitEvidence;
       readonly reloadPersonalEvidence: (
         reference: EvidenceReference,
       ) => Promise<VisitQuestionEvidenceItem | undefined>;
+      readonly loadCitedSource: ReturnType<
+        typeof createCitedSources
+      >['loadCitedSource'];
     };
 export async function prepareVisitQuestionContext(input: {
   readonly now: string;
@@ -78,7 +76,9 @@ export async function prepareVisitQuestionContext(input: {
   readonly maxEvidenceItems: number;
   readonly queryService: VisitQuestionQueryPort;
   readonly store?: EvidenceSearchRuntime['store'];
-  readonly repository: VisitQuestionEvidenceRepository;
+  readonly repository: CitedSourcePorts['repository'];
+  /** Reads one remembered note by its identity for a save. */
+  readonly memory?: CitedSourcePorts['memory'];
   readonly rag: VisitQuestionRagPort;
   readonly buildChunks: VisitQuestionChunkBuilder;
   readonly currentTime?: () => string;
@@ -206,29 +206,24 @@ export async function prepareVisitQuestionContext(input: {
     validateGeneratedArtifact: input.validateGeneratedArtifact,
     validateConversationSource: input.conversation?.validate,
   });
+  const { loadCitedSource, stillCurrentForSave } = createCitedSources(
+    { ...input, reloadPeriod: healthContext?.reloadCited },
+    metadataByCitation,
+  );
   return {
     status: 'ready',
     appointment,
-    appointmentRevision: localEvidenceFingerprint(appointment),
+    appointmentRevision: visitAppointmentRevision(appointment),
     ...(input.store ? { store: input.store } : {}),
     appointmentContext: context,
     query,
     evidence,
     ...healthContext?.visitTools,
     searchEvidence,
+    loadCitedSource,
     async reloadPersonalEvidence(reference) {
       if (parseHealthContextScope(reference.locator))
         return healthContext?.reload(reference);
-      const conversation = parseConversationLocator(reference.locator);
-      if (conversation) {
-        const item = await input.conversation?.reload(conversation);
-        if (item)
-          metadataByCitation.set(
-            visitQuestionCitationKey(item),
-            conversationMetadata(conversation),
-          );
-        return item;
-      }
       const mapped = await reloadPersonalVisitEvidence(
         input.repository,
         buildChunks,
@@ -242,9 +237,10 @@ export async function prepareVisitQuestionContext(input: {
       return mapped.item;
     },
     async revalidateEvidence(citations, options) {
-      return (
-        (await revalidateEvidence(citations, options)) && !input.signal?.aborted
-      );
+      const current = options?.atSave
+        ? await stillCurrentForSave(citations)
+        : await revalidateEvidence(citations, options);
+      return current && !input.signal?.aborted;
     },
   };
 }

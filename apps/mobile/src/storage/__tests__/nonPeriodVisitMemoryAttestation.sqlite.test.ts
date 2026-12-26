@@ -1,3 +1,4 @@
+import { visitAppointmentRevision } from '../../agent/visitQuestions/visitAppointmentRevision';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/memoryDatabase';
 import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
@@ -20,7 +21,10 @@ import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { decodeAgentMemoryRecord } from '../agentMemoryStorageRecords';
 import { readHistoricalSavedMemory } from '../readHistoricalSavedMemory';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
-import { verifyReviewedMemoryRevisions } from '../testSupport/nonPeriodVisitAttestationBoundary';
+import {
+  storeAsReplacement,
+  verifyReviewedMemoryRevisions,
+} from '../testSupport/nonPeriodVisitAttestationBoundary';
 import { openLocalAgentMemoryDatabase } from '../secureDatabase';
 
 test.each(['source deletion', 'revision changes'] as const)(
@@ -63,16 +67,16 @@ test.each(['source deletion', 'revision changes'] as const)(
         storage: new SqlCipherAgentMemoryStorage(f.database),
       });
       const save = async (step: number) => {
-        const previous = await f.repository.get(
-          'visit_question',
-          candidate.identity!.id,
-        );
+        const [previous] = await f.repository.list('visit_question');
+        // An edit keeps its stored sources, so the cited question is a new one
+        // that takes the place of the first.
+        const kept = step === 1 ? undefined : previous;
         const current = Date.parse(now) + step * 60_000;
         clock.mockReturnValue(current);
         return saveReviewedVisitQuestions({
           appointmentId: appointment.id,
-          expectedAppointmentRevision: localEvidenceFingerprint(
-            await f.repository.get('appointment', appointment.id),
+          expectedAppointmentRevision: visitAppointmentRevision(
+            (await f.repository.get('appointment', appointment.id))!,
           ),
           expectedSavedQuestions: previous
             ? [
@@ -85,12 +89,12 @@ test.each(['source deletion', 'revision changes'] as const)(
           questions: [
             {
               ...candidate,
-              identity: previous
+              identity: kept
                 ? {
-                    id: previous.id,
-                    expectedRevision: localEvidenceFingerprint(previous),
+                    id: kept.id,
+                    expectedRevision: localEvidenceFingerprint(kept),
                   }
-                : candidate.identity,
+                : { id: `reviewed-question-${step}` },
               ...(step === 0 ? { kind: 'clarification' as const } : {}),
               questionText:
                 step === 0
@@ -127,13 +131,18 @@ test.each(['source deletion', 'revision changes'] as const)(
       const replacement = await save(1);
       expect(replacement.memoryStatus).toBe('saved');
       expect(replacement.questions[0]?.healthContextSources).toBeUndefined();
-      const { rows } = await f.database.execute(
-        'SELECT id,record_json FROM agent_memory_records',
-      );
+      // The memory of the question that was replaced stays as a past record.
+      const memoryRows = async () =>
+        (
+          await f.database.execute(
+            'SELECT id,record_json FROM agent_memory_records WHERE id <> ?',
+            [old.id],
+          )
+        ).rows;
+      const rows = await memoryRows();
       expect(rows).toHaveLength(1);
       const saved = decodeAgentMemoryRecord(rows[0]!.record_json);
       expect(saved.id).not.toBe(old.id);
-      expect(saved.createdAt).toBe(old.createdAt);
       const witnessTable = 'memory_non_period_visit_attestation';
       const receipts = (
         await f.database.execute(`SELECT * FROM ${witnessTable}`)
@@ -155,24 +164,23 @@ test.each(['source deletion', 'revision changes'] as const)(
        BEGIN SELECT RAISE(ABORT,'synthetic receipt rejection'); END`,
       );
       expect((await save(2)).memoryStatus).toBe('retry_required');
-      expect(
-        (
-          await f.database.execute(
-            'SELECT id,record_json FROM agent_memory_records',
-          )
-        ).rows,
-      ).toEqual(rows);
+      expect(await memoryRows()).toEqual(rows);
       expect(
         (await f.database.execute(`SELECT * FROM ${witnessTable}`)).rows,
       ).toEqual(receipts);
       await f.database.execute('DROP TRIGGER synthetic_reject_review_receipt');
       const committed = await save(3);
       expect(committed.memoryStatus).toBe('saved');
-      const next = (
+      const written = (
         await listSavedMemories(new SqlCipherAgentMemoryStorage(f.database))
       )[0]!;
-      expect(next.id).not.toBe(saved.id);
+      expect(written.id).not.toBe(saved.id);
+      // An edited text is a new memory. The one before it keeps its own row.
+      expect(written.createdAt).toBeGreaterThan(saved.createdAt);
+      expect(await memoryRows()).toContainEqual(rows[0]);
       await memory.close();
+      const next = { ...written, createdAt: saved.createdAt };
+      await storeAsReplacement(f.database, next.id, next.createdAt);
       await f.database.execute(
         "UPDATE summary_period_policy SET status='quarantined' WHERE summary_id=?",
         [f.saved.id],

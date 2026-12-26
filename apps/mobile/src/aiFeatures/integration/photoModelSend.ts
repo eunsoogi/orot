@@ -1,6 +1,7 @@
 import { ImageInputChatModel, imageAnalysisMessage } from '@orot/agent-runtime';
 import {
   captureDirectPhotoGroup,
+  type ImageInputFailure,
   type ImageInputPort,
   type ProviderError,
 } from '@orot/model-runtime';
@@ -57,7 +58,7 @@ export async function sendPhotosThroughModel(
     (input.responseFormat && !port.structuredOutput)
   )
     return { status: 'failed', reason: 'unavailable' };
-  let failure: ProviderError | undefined;
+  let failure: ImageInputFailure | undefined;
   try {
     const model = new ImageInputChatModel(port, {
       isCurrent: current,
@@ -77,5 +78,9 @@ export async function sendPhotosThroughModel(
   } catch {
     if (!current()) return { status: 'cancelled' };
   }
-  return { status: 'failed', reason: conversationPhotoFailure(failure) };
+  return {
+    status: 'failed',
+    reason: conversationPhotoFailure(failure),
+    ...(failure?.answered ? { answered: true as const } : {}),
+  };
 }

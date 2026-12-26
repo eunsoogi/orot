@@ -1,9 +1,12 @@
+import { mealLocalDate } from '@orot/domain';
 import {
   clearInterruptedMealMenuRecognitions,
   createRecordRepository,
   insertMeal,
   markMealDeleted,
   readMeal,
+  readMealDay,
+  readMealPeriod,
   runMigrations,
   setMealMenuRecognition,
 } from '../src';
@@ -60,8 +63,42 @@ describe('interrupted AI menu lookups', () => {
   });
 });
 
+test('a timeout stored by an earlier version keeps the meal, its day and its period readable', async () => {
+  const { database, close } = openSqliteTestDatabase(':memory:');
+  try {
+    await runMigrations(database);
+    for (const [index, id] of ['earlier', 'other'].entries()) {
+      const photos = [photo(id, 0, hash(String.fromCharCode(97 + index)))];
+      await insertMeal(database, { ...mealWith(id, photos), menuItems: [food()] }, photos);
+    }
+    const failed = { status: 'failed', finishedAt: createdAt, reason: 'timeout' };
+    // Written as the earlier version left it, not through today's writer.
+    await database.execute('UPDATE meal_entries SET menu_recognition_json = ? WHERE id = ?', [
+      JSON.stringify(failed),
+      'earlier',
+    ]);
+    const { meal, menuRecognition } = (await readMeal(database, 'earlier'))!;
+    expect(menuRecognition).toEqual(failed);
+    const date = mealLocalDate(meal.occurredAt, meal.utcOffsetMinutes);
+    const day = await readMealDay(database, date, date, date);
+    expect(day.meals.map((item) => [item.meal.id, item.menuRecognition])).toEqual([
+      ['earlier', failed],
+      ['other', null],
+    ]);
+    const period = await readMealPeriod(database, {
+      fromInclusive: '2026-12-01T00:00:00Z',
+      toExclusive: '2027-01-01T00:00:00Z',
+      limit: 10,
+    });
+    expect(period.omittedCount).toBe(0);
+    expect(period.records.map((item) => item.recognition)).toEqual([failed, null]);
+  } finally {
+    close();
+  }
+});
+
 describe('menu auto analysis setting', () => {
-  it('is emptied by the all-local-data wipe, and the wipe works before the table exists', async () => {
+  it('stays after the all-local-data wipe, which also works before the table exists', async () => {
     const { database, close } = openSqliteTestDatabase(':memory:');
     try {
       await runMigrations(database);
@@ -75,7 +112,7 @@ describe('menu auto analysis setting', () => {
       await createRecordRepository(database).deleteAllLocalData();
       expect(
         (await database.execute('SELECT count(*) AS n FROM meal_menu_auto_analysis')).rows[0]!.n,
-      ).toBe(0);
+      ).toBe(1);
     } finally {
       close();
     }

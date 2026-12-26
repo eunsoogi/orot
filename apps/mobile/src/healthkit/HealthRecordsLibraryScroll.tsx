@@ -1,32 +1,7 @@
-import { useState, type ReactNode } from 'react';
-import {
-  StyleSheet,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { appSpacing } from '../layout/appSpacing';
 import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
-import { NavigationRouteFloatingHeaderHost } from '../navigation/NavigationRouteFloatingHeader';
-import { createNavigationHeaderScroll } from '../navigation/createNavigationHeaderScroll';
 import { settingsListColors } from '../routes/settingsListColors';
-
-type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
-
-/** The owned FlatList remains the only vertical scroller. Only its detached
- * title paint follows offset changes; data and virtual row state do not. */
-export function HealthRecordsLibraryScroll({
-  children,
-}: {
-  children: (onScroll: (event: ScrollEvent) => void) => ReactNode;
-}) {
-  const [scroll] = useState(createNavigationHeaderScroll);
-  return (
-    <NavigationRouteFloatingHeaderHost scroll={scroll}>
-      {children(scroll.onScroll)}
-    </NavigationRouteFloatingHeaderHost>
-  );
-}
 
 /** A static separator keeps virtualized row identity stable during refresh. */
 export function HealthRecordsCategoryDivider() {

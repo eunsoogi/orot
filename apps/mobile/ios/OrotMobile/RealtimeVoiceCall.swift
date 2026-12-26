@@ -18,6 +18,7 @@ final class RealtimeVoiceCall {
     var systemCallActive = false
     let permission: (@escaping (Bool) -> Void) -> Void
     let foreground: () -> Bool
+    let background: () -> Bool
     var token: AudioSessionOwnership.Token?
     var id: String?
     var opening: ((Result<Void, Error>) -> Void)?
@@ -30,8 +31,9 @@ final class RealtimeVoiceCall {
     var routeSignature = ""
     var ready = false
     var audioStarting = false
-    var firstAudioStart = true
     var paused = false
+    /// The person lifts this mute on the system call screen, which also counts while the app is away.
+    var releasedOnSystemScreen = false
     var liveSocketEpoch: UUID?
     var liveStartID: String?
     var liveUnmuteID: String?
@@ -42,6 +44,7 @@ final class RealtimeVoiceCall {
     var managedResponsesTransport = false
     var managedBackgroundOwner: (owner: LiveResponsesAdmission.Owner, audio: AudioSessionOwnership.Token, capture: UUID)?
     var captureEpoch = UUID()
+    var inputBudget = RealtimeInputBudget()
     let continuationAudioAttribution = LiveContinuationAudioAttribution()
     var outputRenderStartedAt: DispatchTime?; var outputRenderClock = LiveManagedToolLatency.start
     var reportOutputRender: (Int) -> Void = { NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=live_health stage=pcm_append_to_rendered_output elapsed_ms=%d", $0) }
@@ -55,11 +58,12 @@ final class RealtimeVoiceCall {
          ownership: AudioSessionOwnership = .shared, systemCall: VoiceSystemCallPort? = nil,
          permission: @escaping (@escaping (Bool) -> Void) -> Void = RealtimeVoiceCall.requestPermission,
          foreground: @escaping () -> Bool = { UIApplication.shared.applicationState == .active },
+         background: @escaping () -> Bool = { UIApplication.shared.applicationState == .background },
          emit: @escaping (String, [String: Any]) -> Void)
     {
         self.audio = audio; self.socket = socket; self.ownership = ownership
-        self.permission = permission; self.foreground = foreground; self.systemCall = systemCall
-        self.emit = emit
+        self.permission = permission; self.foreground = foreground; self.background = background
+        self.systemCall = systemCall; self.emit = emit
         audio.drained = { [weak self] in
             guard let self else { return }
             guard ready, !paused else { return }
@@ -68,6 +72,7 @@ final class RealtimeVoiceCall {
         observers.append(NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             // A queued process-wide notice can outlive its active state. Preserve the pending owner.
             guard let self, foreground() else { return }
+            showCaptionsFromAway()
             let action = pending; pending = nil; action?()
         })
         for name in [UIApplication.didEnterBackgroundNotification, UIApplication.protectedDataWillBecomeUnavailableNotification, AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification] {
@@ -97,7 +102,7 @@ final class RealtimeVoiceCall {
                 } else if id != nil {
                     VoiceSystemCallLifecycle.report(.protectedDataLost)
                 }
-                fail()
+                fail(routeChanged: name == AVAudioSession.routeChangeNotification)
             })
         }
     }
@@ -127,15 +132,14 @@ final class RealtimeVoiceCall {
                     fail()
                 }, muted: { [weak self] in
                     guard let self, id == current, lifecycleEpoch == lifecycle else { return }
-                    // Only a successfully released, previously active call is resumable from JS.
+                    // Only a call whose audio had started is resumable from JS.
                     guard ready, liveIsCurrent() else { fail(); return }
-                    do {
-                        try pause(current)
-                        if id == current, paused, self.token == nil {
-                            emit("VoiceRealtimePaused", ["callId": current])
-                        }
-                    } catch { fail() }
+                    muteFromSystemScreen(current)
                 })
+                systemCall.onRelease(owner: systemOwner) { [weak self] in
+                    guard let self, id == current, lifecycleEpoch == lifecycle else { return false }
+                    return releaseFromSystemScreen()
+                }
             } catch { fail() }
             return
         }
@@ -143,6 +147,7 @@ final class RealtimeVoiceCall {
         captureEpoch = epoch
         bindDisplayMeter(callID: current, captureEpoch: epoch)
         let inputBudget = RealtimeInputBudget()
+        self.inputBudget = inputBudget
         do {
             if systemCallActive {
                 try ownership.systemCallActivated(token)
@@ -151,7 +156,6 @@ final class RealtimeVoiceCall {
             }
             routeSignature = ""
             audioStarting = true
-            let firstStart = firstAudioStart; firstAudioStart = false
             try finishAudioStart(input: { [weak self] data in
                 guard let self else { return }
                 switch inputBudget.reserve(data.count) {
@@ -167,7 +171,7 @@ final class RealtimeVoiceCall {
                 }
                 DispatchQueue.main.async {
                     defer { inputBudget.release(data.count) }
-                    guard self.id == current, self.captureEpoch == epoch, self.ready, self.liveIsCurrent() else { return }
+                    guard self.id == current, self.captureEpoch == epoch, self.ready, !self.paused, self.liveIsCurrent() else { return }
                     self.socket.send(["type": "session.input_audio.append", "audio": data.base64EncodedString()])
                 }
             }, failure: { [weak self] in
@@ -176,7 +180,7 @@ final class RealtimeVoiceCall {
                         self?.fail(.liveCaptureFailed)
                     }
                 }
-            }, firstStart: firstStart, ready: { [weak self] in
+            }, ready: { [weak self] in
                 guard let self, id == current, captureEpoch == epoch, audioStarting, !paused, liveIsCurrent() else { return }
                 guard routeSignature.isEmpty || routeSignature == currentRoute() else { fail(); return }
                 routeSignature = currentRoute()
@@ -192,18 +196,6 @@ final class RealtimeVoiceCall {
                 routeSignature = currentRoute()
             }
         } catch { fail() }
-    }
-
-    /// Clear the background allowance before tearing down the system call or releasing audio.
-    func endSystemCall() {
-        systemCallActive = false; systemCallPending = false
-        if let id {
-            emit("VoiceRealtimeSystemCall", ["callId": id, "active": false])
-        }
-        if let owner = systemCallOwner {
-            systemCall?.end(owner: owner)
-        }
-        systemCallOwner = nil
     }
 
     func currentRoute() -> String {

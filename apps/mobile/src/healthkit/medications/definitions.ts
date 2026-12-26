@@ -17,6 +17,7 @@ export async function applyDefinitionSnapshot(
   allowDeletions = true,
   measureCommit?: MeasureHealthSyncOperation,
   markUpsertsCommitted?: (pending: boolean) => void,
+  requireCurrent?: () => void,
 ): Promise<MedicationSyncResult['definitions']> {
   if (result.status !== 'completed' || result.availability !== 'available') {
     return {
@@ -105,6 +106,7 @@ export async function applyDefinitionSnapshot(
       () => {
         covered = true;
       },
+      requireCurrent,
     ),
   );
   if (covered) markUpsertsCommitted?.(false);

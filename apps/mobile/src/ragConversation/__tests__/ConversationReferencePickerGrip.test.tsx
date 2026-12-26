@@ -38,10 +38,10 @@ const pickers = [
           },
           openPicker: jest.fn(),
           close,
-          clear: jest.fn(),
+          remove: jest.fn(),
           more: jest.fn(),
           pick: jest.fn(),
-          dispatch: jest.fn(),
+          intercept: jest.fn(),
         }}
       />
     ),
@@ -94,8 +94,7 @@ test.each(pickers)(
     expect(modal).toHaveProp('presentationStyle', 'pageSheet');
     expect(modal).toHaveProp('allowSwipeDismissal', true);
     const initial = assertGrip();
-    expect(pick.getByTestId(fixture.dock)).toHaveProp('layoutMode', 'bottom');
-    expect(pick.queryByTestId(fixture.dock + '-top-lane')).toBeNull();
+    expect(pick.getByTestId(fixture.dock + '-top-lane')).toBeVisible();
 
     for (const [side, geometry] of [
       ['right', openGeometry],
@@ -135,8 +134,7 @@ test.each(pickers)(
       'geometryChange',
       { nativeEvent: compact },
     );
-    expect(pick.getByTestId(fixture.dock)).toHaveProp('layoutMode', 'bottom');
-    expect(pick.queryByTestId(fixture.dock + '-top-lane')).toBeNull();
+    expect(pick.getByTestId(fixture.dock + '-top-lane')).toBeVisible();
     expect(assertGrip()).toBe(initial);
     expect(close).not.toHaveBeenCalled();
 

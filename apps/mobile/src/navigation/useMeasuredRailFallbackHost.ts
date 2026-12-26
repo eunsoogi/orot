@@ -9,7 +9,7 @@ import {
 import type { View } from 'react-native';
 import { useNavigationWindowObservation } from './NavigationGeometryProvider';
 import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
-import { measuredRailClipInHost } from './navigationMeasuredActionGeometry';
+import { measuredRailClipInHost } from './navigationShortRailPlan';
 import { sameFrame } from './navigationViewportMeasurement';
 import type { NavigationScrollRailPlan } from './useMeasuredScrollRail';
 import type { NavigationGeometryRect } from './navigationGeometry';

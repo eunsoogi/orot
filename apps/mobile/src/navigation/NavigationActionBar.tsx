@@ -31,8 +31,6 @@ export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
 export type NavigationSurface = ComponentType<NavigationSurfaceProps>;
 
 export interface NavigationPrimaryAction {
-  /** Opaque active registration generation; callbacks do not renew it. */
-  readonly registrationRevision?: number;
   readonly label: string;
   readonly accessibilityLabel: string;
   readonly onPress: () => void | Promise<unknown>;
@@ -48,6 +46,8 @@ export interface NavigationPrimaryAction {
   readonly emphasis?: 'primary' | 'secondary';
   /** Duo rail slot on non-root screens; 'top' sits under Back, 'bottom' at the rail end. */
   readonly railAnchor?: NavigationRailAnchor;
+  /** On the first action: stays direct when only one action fits beside More and Delete. */
+  readonly keepDirect?: boolean;
 }
 
 export type NavigationRailAnchor = 'default' | 'top' | 'bottom';
@@ -161,16 +161,7 @@ export function NavigationActionBar<Name extends string>({
       : pageActions
           .slice(0, chrome.directCount)
           .filter(action => chrome.commit?.includes(action) ?? true);
-  const bindCurrent = <Action extends NavigationPrimaryAction>(
-    action: Action,
-  ) => ({
-    ...action,
-    onPress: () => (currentRoute() ? action.onPress() : undefined),
-  });
-  const directPrimary =
-    chrome.directCount === 0 || !primaryAction
-      ? undefined
-      : bindCurrent(primaryAction);
+  const directPrimary = chrome.directCount === 0 ? undefined : primaryAction;
   if (
     !visible.length &&
     !directPages.length &&
@@ -218,7 +209,7 @@ export function NavigationActionBar<Name extends string>({
       keyboardVisible={isKeyboardVisible}
       onAction={nativeBindings.onAction}
       primaryAction={directPrimary}
-      pageActions={directPages.map(bindCurrent)}
+      pageActions={directPages}
       pageActionsDisabled={snapshot.isTransitioning}
       routeKey={routeKey}
       reclaimRootTabInset={Boolean(reclaimRootTabInset)}

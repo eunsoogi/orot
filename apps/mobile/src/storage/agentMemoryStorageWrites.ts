@@ -1,4 +1,5 @@
 import { attestNewMemoryPeriods } from './agentMemoryPeriodAttestation';
+import { citedMemoryPeriods } from './citedMemoryPeriods';
 import { attestNonPeriodVisitMemory } from './nonPeriodVisitMemoryAttestation';
 import {
   memoryParentAvailable,
@@ -22,11 +23,10 @@ import {
 } from './agentMemorySymptomQuarantine';
 import {
   assertNoSourceReference,
-  decodeAgentMemoryRecord,
   insertAgentMemoryRecord,
   listSupersededTranscriptRevisionIds,
-  referencesAnySource,
 } from './agentMemoryStorageRecords';
+import { settleRemovedMemorySources } from './agentMemoryWithdrawal';
 import { removedDerivedResults } from '../healthkit/removedDerivedResults';
 import { writeAgentMemoryDeletionMarkers } from './agentMemoryDeletionMarkers';
 import {
@@ -101,7 +101,11 @@ export async function commitAgentMemoryWrites(
           if (record) {
             await assertUserStatementMemoryCurrent(transaction, record);
             await assertPriorMemoryAvailable(transaction, record);
-            await attestNewMemoryPeriods(transaction, record);
+            await attestNewMemoryPeriods(
+              transaction,
+              record,
+              citedMemoryPeriods,
+            );
             if (!(await memoryParentAvailable(transaction, record)))
               throw new Error('The reviewed memory parent is unavailable.');
             if (referencesDeletedSymptom(record, removedSymptoms))
@@ -118,51 +122,9 @@ export async function commitAgentMemoryWrites(
             );
           }
         }
-        const records =
-          removedSourceIdsToAdd.size > 0 || invalidatedSourceIds.size > 0
-            ? (snapshot ?? (await transaction.execute(allMemoryRows)))
-            : undefined;
-        return {
-          records,
-          scopedFences,
-          removedSymptoms,
-          removedSourceIds,
-          invalidatedSourceIds,
-        };
+        return { scopedFences };
       });
       await timeSqlWork(observe, 'batch-record-writes', async () => {
-        const {
-          records,
-          scopedFences,
-          removedSymptoms,
-          removedSourceIds,
-          invalidatedSourceIds,
-        } = state;
-        if (records) {
-          for (const row of records.rows) {
-            const record = decodeAgentMemoryRecord(row.record_json);
-            // A separately requested source deletion still owns its existing hard-delete boundary.
-            if (
-              referencesDeletedSymptom(record, removedSymptoms) &&
-              !referencesAnySource(record, removedSourceIdsToAdd)
-            )
-              continue;
-            if (
-              referencesAnySource(record, removedSourceIds) ||
-              referencesAnySource(record, invalidatedSourceIds)
-            ) {
-              const deleted = await transaction.execute(
-                'DELETE FROM agent_memory_records WHERE id = ?',
-                [record.id],
-              );
-              if ((deleted.rowsAffected ?? 0) > 0) {
-                changed = true;
-                if (scopedFences?.has(record.id))
-                  committedMemoryIds.push(record.id);
-              }
-            }
-          }
-        }
         for (const [id, record] of writes) {
           if (record)
             changed =
@@ -175,6 +137,15 @@ export async function commitAgentMemoryWrites(
             changed = (deleted.rowsAffected ?? 0) > 0 || changed;
           }
         }
+        // After the writes, so that a memory deleted here is not withdrawn first.
+        const settled = await settleRemovedMemorySources(
+          transaction,
+          removedSourceIdsToAdd,
+        );
+        changed ||= settled.changed;
+        committedMemoryIds.push(
+          ...settled.deleted.filter(id => state.scopedFences?.has(id)),
+        );
         if (witness)
           await attestNonPeriodVisitMemory(
             transaction,

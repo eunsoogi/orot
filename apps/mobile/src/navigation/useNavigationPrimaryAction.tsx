@@ -28,6 +28,8 @@ interface BackActionRegistration {
 }
 export interface NavigationRouteAction extends NavigationPrimaryAction {
   readonly id: string;
+  /** Opaque host registration lease for native direct actions. */
+  readonly registrationRevision?: number;
   /** VoiceOver hint for the rail or bar button; omit it to expose none. */
   readonly accessibilityHint?: string;
   readonly systemImageName?: string;

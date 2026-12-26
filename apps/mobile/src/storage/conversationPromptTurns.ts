@@ -5,13 +5,17 @@ import {
   fingerprintText,
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
+import { inSessionOf } from './conversationSessionStarts';
+import { VOICE_CALL_READING_SQL } from './voiceCallLineage';
 import {
   inConversationOrder,
-  voiceCallPromptTurns,
+  voiceCallPromptRow,
 } from './voiceCallPromptTurns';
 import {
   PROTECTED_PROMPT_CALLS_SQL as calls,
   PROTECTED_PROMPT_DOCUMENT_SQL as document,
+  CLOSED_PROMPT_TURNS_SQL,
+  closedPromptTurns,
   PROTECTED_PROMPT_ELIGIBLE_SQL as eligible,
   PROTECTED_PROMPT_OWNER_SQL as owner,
 } from './protectedPromptHistory';
@@ -170,38 +174,35 @@ export function promptPrefixMatches(
   );
 }
 
-/** Read every eligible turn of the active owner in one statement snapshot.
+/** Read every eligible turn of one session of the active owner in one statement
+ * snapshot: the newest session, or the one that `requestId` was asked in.
  * Returns null when the session, version, or generation is not current. */
 export async function readEligiblePromptTurns(
   executor: SqlExecutor,
   sessionId: string,
   version: number,
+  requestId?: string,
 ): Promise<EligiblePromptTurn[] | null> {
+  const closed = await closedPromptTurns(executor, sessionId);
   const { rows } = await executor.execute(
-    `SELECT * FROM (WITH owner AS (${owner})
+    `SELECT * FROM (WITH owner AS (${owner}), ${CLOSED_PROMPT_TURNS_SQL}, asked(id) AS (SELECT ?)
       SELECT o.id AS owner_id, a.id, a.created_at,
         json_extract(${document}, '$.question') AS question,
         json_extract(${document}, '$.answer') AS answer,
-        NULL AS caption_json
+        NULL AS caption_json, NULL AS recorded, NULL AS cut
       FROM owner o LEFT JOIN conversation_artifacts a
-        ON a.session_id=o.id AND ${eligible}
-      UNION ALL SELECT o.id, m.id, m.created_at, NULL, NULL, c.caption_json FROM ${calls})`,
-    [sessionId, version],
+        ON a.session_id=o.id AND ${eligible} AND ${inSessionOf('o.id', 'a.id', '(SELECT id FROM asked)')}
+      UNION ALL SELECT o.id, m.id, m.created_at, NULL, NULL, c.caption_json, ${VOICE_CALL_READING_SQL} FROM ${calls}
+        WHERE ${inSessionOf('o.id', 'm.id', '(SELECT id FROM asked)')})`,
+    [sessionId, version, closed, requestId ?? null],
   );
   if (!rows.length) return null;
   const turns: EligiblePromptTurn[] = [];
   for (const row of rows) {
     if (row.id === null || row.id === undefined) continue;
-    if (
-      typeof row.id === 'string' &&
-      typeof row.created_at === 'string' &&
-      typeof row.caption_json === 'string'
-    ) {
-      for (const part of voiceCallPromptTurns(
-        row.id,
-        row.created_at,
-        row.caption_json,
-      ))
+    const call = voiceCallPromptRow(row);
+    if (call) {
+      for (const part of call.turns)
         turns.push({ ...part, digest: eligiblePromptTurnDigest(part) });
       continue;
     }

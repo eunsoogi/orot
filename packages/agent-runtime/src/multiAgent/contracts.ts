@@ -1,30 +1,24 @@
 export type { MultiAgentRunResult, ProviderStopObservation } from './workflowResult';
-import type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 export type { MultiAgentResponderStreamEvent } from './responderStreamEvent';
 import type { LocalActionRecoveryLifecycle } from './localActionRecoveryLifecycle';
 import type { TaskContractBase } from './taskContractBase';
 import type { EvidenceRestoration } from './evidenceRestoration';
 import type { TaskResultValidator } from './taskResultValidation';
 export type { TaskClarificationValue, TaskResultValidation } from './taskResultValidation';
-import type { MultiAgentPhase } from './actionContracts';
 export type { MultiAgentPhase } from './actionContracts';
 import type {
   JsonObject,
   JsonValue,
   LanguageModelMessage,
   LanguageModelProvider,
-  LanguageModelRequest,
 } from '@orot/model-runtime';
-import type { RunnableConfig } from '@langchain/core/runnables';
 import type { BaseCheckpointSaver, BaseStore } from '@langchain/langgraph/web';
 import type {
   AllowedEvidenceScope,
   EvidenceBatch,
-  EvidenceNeed,
   EvidenceReference,
   EvidenceSourceKind,
   ExecutionConsentPort,
-  MultiAgentBudget,
   MultiAgentExecutionIdentity,
 } from './evidenceContracts';
 export type {
@@ -39,6 +33,7 @@ export type {
   EvidenceSearchRequest,
   EvidenceSearchTool,
   EvidenceSourceKind,
+  EvidenceLocalDays,
   EvidenceTimeRange,
   ExecutionConsentPort,
   ExternalMedicalQueryConsentDecision,
@@ -153,9 +148,15 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   extends EvidenceRestoration, LocalActionRecoveryLifecycle {
   readonly execution: MultiAgentExecutionIdentity;
   readonly provider: LanguageModelProvider;
-  /** Optional closed codes and content-free timings; excluded from task and checkpoint identity. */
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
-  readonly watchLookupAnswer?: true;
+  /** Marks the answer after a completed local lookup for the adapter. */
+  readonly lookupAnswer?: true;
+  /** The most output tokens one reply may produce, see `replyOutputLimit`. With it, an
+   * answer that was cut is asked once more. Without it nothing here ends a reply, and only
+   * a report that its provider cut is asked once more. */
+  readonly replyOutputLimit?: number;
+  /** The reply is a report although its task also answers questions, see `isReportRun`. */
+  readonly reportReply?: true;
   readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;
   readonly onModelStage?: import('./modelStageDiagnostics').ModelStageObserver;
   /** Optional own-field presence only; never exposes decoded text or values. */
@@ -164,6 +165,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly request: string;
   readonly photoInput?: import('./evidenceContracts').PhotoModelInput;
   readonly context?: JsonValue;
+  /** Fixed text of the app session for every answer request, see `sessionContext`. */
+  readonly sessionContext?: import('./sessionContext').SessionContextReader;
   readonly task: TaskResponderContract<TResult>;
   readonly initialEvidence: EvidenceBatch;
   /** Host-owned query stays in protected invocation context, never graph channels. */
@@ -173,6 +176,8 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   };
   readonly actions?: readonly import('./actionContracts').LocalActionTool[];
   readonly confirmTerminalLocalAction?: import('./actionContracts').ConfirmTerminalLocalAction<TResult>;
+  readonly requireLiveNativeLocalReadConsent?: true;
+  readonly prepareOwnedNativeReadContinuation?: import('./ownedNativeReadContinuation').PrepareOwnedNativeReadContinuation;
   readonly tools: readonly import('./evidenceContracts').EvidenceSearchTool[];
   /** Live Settings witnesses for already-offered external reads, never dispatch. */
   readonly refreshExternalToolOffers?: (
@@ -183,68 +188,16 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly revalidateEvidence: (
     references: readonly EvidenceReference[],
     signal: AbortSignal,
+    boundary?: 'publication',
   ) => Promise<boolean>;
   readonly operationJournal?: import('./workflowOperationJournal').WorkflowOperationJournal;
   readonly journalVerifiedModelDecisions?: boolean; // Store only closed model replay decisions.
   readonly checkpointer?: BaseCheckpointSaver;
   readonly store?: BaseStore;
 }
-// This is the only domain state LangGraph may persist; prompts and record text stay outside it.
-export interface MultiAgentCheckpointState {
-  readonly actionContract?: string;
-  readonly committedAction?: boolean;
-  readonly committedActionReceipts?: readonly import('./committedActionReceipt').CommittedActionReceipt[];
-  readonly operationRunId: string;
-  readonly providerId: string;
-  readonly modelId: string;
-  readonly allowedScope: AllowedEvidenceScope;
-  readonly budget: MultiAgentBudget;
-  readonly phase: MultiAgentPhase;
-  readonly modelCalls: number;
-  readonly toolCalls: number;
-  readonly researchCycles: number;
-  readonly evidenceReferences: readonly EvidenceReference[];
-  readonly evidenceNeed?: EvidenceNeed;
-  readonly selectedToolId?: string;
-  readonly pendingOperation?: {
-    readonly kind: 'model' | 'tool';
-    readonly operationKey: string;
-  };
-  readonly initialSearchStatus?:
-    'pending' | 'success' | 'empty' | 'unavailable' | 'consent_required';
-  readonly awaitingAuthorization?: string;
-  readonly terminal: boolean;
-}
-export interface MultiAgentInvocation {
-  readonly config?: RunnableConfig;
-  readonly resumeFrom?: MultiAgentCheckpointState;
-  readonly onApprovalWait?: (waiting: boolean, kind?: 'checkpoint-only') => void;
-  readonly onModelApprovalWait?: (waiting: boolean) => 'checkpoint-only' | void;
-  readonly pause?: import('./workflowPause').MultiAgentPauseController;
-  readonly signal?: AbortSignal;
-  readonly onProgress?: (event: MultiAgentProgressEvent) => void;
-  /** Content-free actual tool lifecycle, excluding reasoning and unrestricted payloads. */
-  readonly onToolEvent?: (event: import('./toolEvents').ConversationToolEvent) => void;
-  readonly onReviewedInitialToolOpening?: import('./responderStreamEvent').ReviewedInitialToolOpeningObserver;
-  readonly onTaskStreamEvent?: (event: MultiAgentResponderStreamEvent) => void;
-  /** Local preparation observes the exact provider request; it must not export its private content. */
-  readonly beforeTaskStream?: (
-    input: {
-      readonly request: LanguageModelRequest;
-      readonly evidence: EvidenceBatch;
-    },
-    signal: AbortSignal,
-  ) => Promise<void>;
-  /** Fence an earlier preview before a new tool input is dispatched. */
-  readonly beforeTaskInputChange?: (signal: AbortSignal) => Promise<void>;
-}
-export type MultiAgentProgressEvent =
-  | {
-      readonly type: 'model_started';
-      readonly phase: 'task_response' | 'evidence_research' | 'revised_response';
-    }
-  | {
-      readonly type: 'evidence_search';
-      readonly status: 'started' | 'completed' | 'failed' | 'cancelled';
-      readonly sourceKind: import('./evidenceContracts').EvidenceSourceKind;
-    };
+
+export type {
+  MultiAgentCheckpointState,
+  MultiAgentInvocation,
+  MultiAgentProgressEvent,
+} from './workflowInvocationContracts';

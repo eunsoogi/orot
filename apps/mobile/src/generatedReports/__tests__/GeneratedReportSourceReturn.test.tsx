@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import {
@@ -7,9 +8,13 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { AppState, StyleSheet, View, type HostInstance } from 'react-native';
+import { AppState } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { NavigationGlassFallbackSurface } from '../../navigation/NavigationGlassFallbackSurface';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
 import { evidenceVisualRecords } from '../../../e2e/evidenceVisualFixtures';
@@ -118,7 +123,7 @@ test.each(['lock', 'database replacement'])(
   },
 );
 
-test('an unavailable citation with no title room keeps one reachable Retry and its scroll view', async () => {
+test('an unavailable citation keeps Retry on the shared line over its one scroll view', async () => {
   AppState.currentState = 'active';
   installReportAppState();
   jest
@@ -129,38 +134,13 @@ test('an unavailable citation with no title room keeps one reachable Retry and i
 
   const frame = { x: 0, y: 0, width: 390, height: 768 };
   const safe = { top: 59, right: 0, bottom: 34, left: 0 };
-  type Measure = (
-    ancestor: HostInstance,
-    receive: (x: number, y: number, width: number, height: number) => void,
-  ) => void;
-  const native = View as unknown as { prototype: { measureLayout: Measure } };
-  const measure = jest
-    .spyOn(native.prototype, 'measureLayout')
-    .mockImplementation((_host, receive) => receive(0, 0, frame.width, 66));
   const controller = createNavigationController('citation');
   const readBody = () => screen.getByTestId('ai-feature-source-detail');
   const hidden = { includeHiddenElements: true };
-  const regionTop = () =>
-    StyleSheet.flatten(
-      screen.getByTestId('navigation-content-region').props.style,
-    ).top;
   const retry = 'ai-feature-source-retry';
-  const hosted = 'navigation-hosted-route-actions';
   const layout = (x: number, y: number, width: number, height: number) => ({
     nativeEvent: { layout: { x, y, width, height } },
   });
-  const reportTitle = async (width: number) => {
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-band', hidden),
-      'layout',
-      layout(0, 0, frame.width, 66),
-    );
-    await fireEvent(
-      screen.getByTestId('navigation-registered-heading-title', hidden),
-      'layout',
-      layout(20, 24, width, 34),
-    );
-  };
   const view = await render(
     <SafeAreaInsetsContext.Provider value={safe}>
       <NavigationRouteAdapter
@@ -202,46 +182,31 @@ test('an unavailable citation with no title room keeps one reachable Retry and i
       'layout',
       layout(0, 0, frame.width, frame.height),
     );
-    await reportTitle(175);
-    expect(regionTop()).toBe(59);
-    expect(within(screen.getByTestId(hosted)).getByTestId(retry)).toBeEnabled();
     const scroll = readBody();
+    const expectRetry = () => {
+      expectNoBand(safe.top);
+      expect(shellTopFrames(frame.width)).toEqual({
+        [retry]: [326, 82, 44, 44],
+      });
+      expect(screen.getAllByTestId(retry)).toHaveLength(1);
+      expect(screen.getByTestId(retry)).toBeEnabled();
+      expect(readBody()).toBe(scroll);
+      expect(readBody().props.contentOffset).toBeUndefined();
+      expect(
+        within(scroll).getByTestId('ai-feature-source-heading'),
+      ).toBeVisible();
+    };
+    expectRetry();
     await fireEvent.scroll(scroll, {
       nativeEvent: { contentOffset: { x: 0, y: 80 } },
     });
-
-    await reportTitle(360);
-    expect(regionTop()).toBe(59);
-    expect(screen.queryByTestId('navigation-route-floating-header')).toBeNull();
-    expect(screen.queryByTestId(hosted)).toBeNull();
-    expect(screen.getAllByTestId(retry)).toHaveLength(1);
-    expect(
-      within(screen.getByTestId('navigation-direct-pending-dock')).getByTestId(
-        retry,
-      ),
-    ).toBeEnabled();
-    expect(readBody()).toBe(scroll);
-    expect(readBody().props.contentOffset).toBeUndefined();
-    expect(
-      StyleSheet.flatten(scroll.props.contentContainerStyle).paddingTop,
-    ).toBe(24);
-    expect(
-      within(scroll).getByTestId('ai-feature-source-heading'),
-    ).toBeVisible();
+    expectRetry();
     expect(read).toHaveBeenCalledTimes(1);
-
-    await reportTitle(175);
-    expect(regionTop()).toBe(59);
-    expect(within(screen.getByTestId(hosted)).getByTestId(retry)).toBeEnabled();
-    expect(readBody()).toBe(scroll);
-
-    await reportTitle(360);
     await fireEvent.press(screen.getByTestId(retry));
     expect(await screen.findByText('70.5 kg')).toBeVisible();
     expect(read).toHaveBeenCalledTimes(2);
     expect(readBody()).toBe(scroll);
   } finally {
     await view.unmount();
-    measure.mockRestore();
   }
 });

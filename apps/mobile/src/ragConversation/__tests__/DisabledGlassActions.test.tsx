@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { ConversationHeaderActions } from '../ConversationHeaderActions';
 import { VoiceConversationControl } from '../../voiceConversation/VoiceConversationControl';
 
 /** Compositing contract: disabled foreground may change, but the native effect's ancestors stay opaque. */
@@ -35,20 +34,4 @@ test('disabled voice keeps its Glass surface opaque and never starts audio', asy
   expect(action).toBeDisabled();
   await fireEvent.press(action);
   expect(onStart).not.toHaveBeenCalled();
-});
-
-test('unavailable history keeps Glass opaque while new conversation remains usable', async () => {
-  const onNew = jest.fn();
-  await render(
-    <ConversationHeaderActions
-      historyLabel="기록"
-      newLabel="새 대화"
-      showActions
-      onNew={onNew}
-    />,
-  );
-  expectOpaqueAncestors('rag-conversation-sessions-toggle');
-  expect(screen.getByRole('button', { name: '기록' })).toBeDisabled();
-  await fireEvent.press(screen.getByRole('button', { name: '새 대화' }));
-  expect(onNew).toHaveBeenCalledTimes(1);
 });

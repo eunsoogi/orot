@@ -124,6 +124,7 @@ test('AC2: synthetic SQLite run calls records, memory, documents, and health too
       now,
       maxEvidenceItems: 12,
       store: memoryStore,
+      memory: { getById: async () => memoryHit, listRecords: async () => [] },
       repository: records,
       queryService: {
         queryNextConfirmedCalendarAppointment: async () => ({

@@ -1,20 +1,13 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/ownedMemoryDatabase';
-import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
-import { AppState, type AppStateStatus } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { OverviewMetrics } from '../../routes/overview/OverviewMetrics';
 import { saveOverviewMetricSelection } from '../../routes/overview/metricSelection';
-import { setup } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
 import { HealthRecordsWorkoutMonthHeartRate } from '../HealthRecordsWorkoutMonthHeartRate';
-import {
-  healthKitAutoSyncCheckpointKey,
-  healthKitAutoSyncStatusCheckpointKey,
-} from '../autoSyncCheckpoint';
+import { healthKitAutoSyncStatusCheckpointKey } from '../autoSyncCheckpoint';
 import { runPreviouslyRequestedHealthKit } from '../autoSync';
-import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
-import { bindProtectedLocalRepositories } from '../../storage/workoutStepAnchorContract';
+import { openReturnedWorkoutSync } from '../testSupport/returnedWorkoutSyncFixture';
 import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { commonObservationFeatures } from '../commonObservations/types';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
@@ -25,44 +18,10 @@ const cases = (['Records', 'Overview'] as const).flatMap(surface =>
 test.each(cases)(
   '%s retains the workout value during an explicit empty anchored sync after return for %s',
   async (surface, feature) => {
-    const prior = AppState.currentState;
-    AppState.currentState = 'active';
-    const lane = await setup(openOpSqliteFileQueue());
-    const listeners = new Set<(phase: AppStateStatus) => void>();
-    const subscription = jest
-      .spyOn(AppState, 'addEventListener')
-      .mockImplementation((_kind, callback) => {
-        listeners.add(callback);
-        return {
-          remove: () => {
-            listeners.delete(callback);
-          },
-        };
-      });
-    const phase = (state: 'active' | 'inactive' | 'background') => {
-      AppState.currentState = state;
-      lane.transition(state);
-      for (const callback of [...listeners]) callback(state);
-    };
-    const to = Date.now() + 100;
+    const { lane, repository, to, leaveAndReturn, close } =
+      await openReturnedWorkoutSync(feature);
     const value = () => screen.queryByLabelText(/120 BPM/);
     try {
-      const database = await openLocalAgentMemoryDatabase();
-      const repository = bindProtectedLocalRepositories(
-        lane.repository,
-        database,
-        () => true,
-      );
-      await lane.repository.putSyncCheckpoint({
-        key: healthKitAutoSyncCheckpointKey(feature),
-        value: 'requested',
-        updatedAt: new Date(to).toISOString(),
-      });
-      await repository.putSyncCheckpoint({
-        key: healthKitAutoSyncStatusCheckpointKey,
-        value: 'complete',
-        updatedAt: new Date(to).toISOString(),
-      });
       await saveOverviewMetricSelection(lane.repository, ['heartRate']);
       const view = await render(
         surface === 'Overview' ? (
@@ -78,9 +37,7 @@ test.each(cases)(
       );
       await waitFor(() => expect(value()).toBeTruthy());
       await act(async () => {
-        phase('inactive');
-        phase('background');
-        phase('active');
+        leaveAndReturn();
         expect(
           await runPreviouslyRequestedHealthKit(
             {
@@ -110,9 +67,7 @@ test.each(cases)(
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
       await view.unmount();
     } finally {
-      subscription.mockRestore();
-      AppState.currentState = prior;
-      lane.close();
+      close();
     }
   },
 );

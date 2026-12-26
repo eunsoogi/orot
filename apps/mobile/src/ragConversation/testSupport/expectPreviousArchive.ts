@@ -8,24 +8,32 @@ export async function expectPreviousArchive(
     first,
     final,
     oldQuestion,
-    hasOpening,
+    hasOpening = true,
+    sent = false,
   }: {
     first: string;
     final: string;
     oldQuestion: string;
-    hasOpening: boolean;
+    hasOpening?: boolean;
+    /** After a sent message the line names the new session instead. */
+    sent?: boolean;
   },
 ) {
   expect(await screen.findByText(final)).toBeTruthy();
   expect(screen.getAllByText(final)).toHaveLength(1);
   if (hasOpening) expect(screen.getAllByText(first)).toHaveLength(1);
   else expect(screen.queryByText(first)).toBeNull();
-  const divider = t('ragConversation.history.previousConversation');
+  const divider = t(
+    sent
+      ? 'ragConversation.history.sessionStart'
+      : 'ragConversation.history.previousConversation',
+  );
   expect(screen.getByText(divider)).toBeTruthy();
   const mounted = JSON.stringify(view.toJSON());
   if (hasOpening)
     expect(mounted.indexOf(first)).toBeLessThan(mounted.indexOf(final));
   expect(mounted.indexOf(final)).toBeLessThan(mounted.indexOf(divider));
-  for (const oldText of [oldQuestion, first, final])
-    expect(mounted).not.toContain(`"copyText":"${oldText}"`);
+  // An earlier turn is drawn like every saved turn, with its copy menu.
+  for (const oldText of [oldQuestion, final])
+    expect(mounted).toContain(`"copyText":"${oldText}"`);
 }

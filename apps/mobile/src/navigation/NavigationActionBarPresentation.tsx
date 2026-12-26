@@ -1,4 +1,3 @@
-import { useNavigationActionBarRail } from './useNavigationActionBarRail';
 import { NavigationGlassSurface } from './NavigationGlassSurface';
 import { navigationActionBarStyles as styles } from './navigationActionBarStyles';
 import {
@@ -6,11 +5,11 @@ import {
   NavigationRailBackPosition,
 } from './NavigationSurfacePosition';
 import { pageActionsForPlacement } from './navigationActionBarPagePlacement';
-import { navigationCommitFallback } from './NavigationCommitControls';
+import { NavigationCommitControls } from './NavigationCommitControls';
+import { useNavigationActionBarRail } from './useNavigationActionBarRail';
 import { useBottomNavigationRow } from './useBottomNavigationRow';
 import { useNavigationBarOverflow } from './useNavigationBarOverflow';
 import { NavigationBarHost } from './NavigationBarHost';
-import { usePendingNavigationDock } from './NavigationPendingFloatingDock';
 import {
   navigationRailFrameStyle,
   navigationRailSurfaceProps,
@@ -39,10 +38,6 @@ export function NavigationActionBarPresentation({
   const {
     layout,
     chrome,
-    taskActions,
-    hasRootTabs,
-    activeTab,
-    hasContextualBack,
     rail,
     rightLayout,
     keyboardSuspended,
@@ -52,33 +47,26 @@ export function NavigationActionBarPresentation({
     railHeight,
     railBottomInset,
     isRightRail,
+    taskActions,
     laneActions,
+    hasRootTabs,
+    hasContextualBack,
+    activeTab,
     short,
   } = useNavigationActionBarRail({
     actionTabKey,
     actions,
     keyboardHeight,
-    onAction,
     primaryAction,
+    onAction,
     pageActions,
     pageActionsDisabled,
     routeKey,
   });
   const hasSurface =
     !chrome.moveSettings || Boolean(actions.length + taskActions.length);
-  const pendingCompactDock = chrome.awaitingTopAperture && !isRightRail;
-  const pending = usePendingNavigationDock({
-    enabled: pendingCompactDock,
-    navigation: laneActions,
-    actions: taskActions,
-    disabled: pageActionsDisabled,
-    onAction,
-  });
   const managedBottom =
-    hasSurface &&
-    !isRightRail &&
-    !pendingCompactDock &&
-    railSurface.isNative(Surface);
+    hasSurface && !isRightRail && railSurface.isNative(Surface);
   const row = useBottomNavigationRow({
     actions: laneActions,
     taskActions,
@@ -147,31 +135,29 @@ export function NavigationActionBarPresentation({
   );
   const hostStyle = isRightRail
     ? [styles.railHost, railFrameStyle]
-    : [styles.safeArea, pending.insets];
+    : styles.safeArea;
   const pageDock = short.physical
     ? null
-    : pendingCompactDock
-      ? pending.dock
-      : pageActionsForPlacement({
-          Surface,
-          taskActions,
-          commit,
-          keyboardSuspended,
-          managedBottom,
-          singleRow,
-          row,
-          overflow,
-          pageActionsDisabled,
-          isDarkAppearance,
-          showMore,
-          isRightRail,
-          anchorDock,
-          rightLayout,
-          hasRootTabs,
-          hasContextualBack,
-          railHeight,
-          routeKey: activeTab ? routeKey + ':' + activeTab : routeKey,
-        });
+    : pageActionsForPlacement({
+        Surface,
+        taskActions,
+        commit,
+        keyboardSuspended,
+        managedBottom,
+        singleRow,
+        row,
+        overflow,
+        pageActionsDisabled,
+        isDarkAppearance,
+        showMore,
+        isRightRail,
+        anchorDock,
+        rightLayout,
+        hasRootTabs,
+        hasContextualBack,
+        railHeight,
+        routeKey: activeTab ? routeKey + ':' + activeTab : routeKey,
+      });
   const surfacePosition = (
     <NavigationSurfacePosition
       reclaimRootTabInset={
@@ -205,7 +191,7 @@ export function NavigationActionBarPresentation({
         {isRightRail ? (
           <NavigationRailBackPosition
             insets={railProps}
-            showBack={showRailBack}
+            showBack={!short.physical && showRailBack}
           >
             {fallbackRailBack}
           </NavigationRailBackPosition>
@@ -215,7 +201,6 @@ export function NavigationActionBarPresentation({
       </Surface>
     </NavigationSurfacePosition>
   );
-  const showNativeSurface = hasSurface && !pending.ownsNavigation;
   const status =
     row.status === 'pending' || row.status === 'unfit' ? row.status : undefined;
   return (
@@ -227,20 +212,25 @@ export function NavigationActionBarPresentation({
       isRightRail={isRightRail}
       keyboardVisible={keyboardVisible}
       pageDock={pageDock}
-      commitFallback={navigationCommitFallback({
-        pendingCompactDock,
-        physicalShort: short.physical,
-        escape,
-        ...commit,
-        reason: chrome.commit?.reason ?? commit.reason,
-        disabled: pageActionsDisabled,
-        railSide: rightLayout?.railSide,
-        railWidth: railFrameStyle?.width,
-      })}
+      commitFallback={
+        short.physical ? (
+          (escape ?? null)
+        ) : escape !== undefined ? (
+          escape
+        ) : (
+          <NavigationCommitControls
+            {...commit}
+            reason={chrome.commit?.reason ?? commit.reason}
+            disabled={pageActionsDisabled}
+            railSide={rightLayout?.railSide}
+            railWidth={railFrameStyle?.width}
+          />
+        )
+      }
       pageWidth={pageWidth}
       safeAreaHandledByParent={safeAreaHandledByParent}
       singleRow={singleRow}
-      surfacePosition={showNativeSurface ? surfacePosition : null}
+      surfacePosition={hasSurface ? surfacePosition : null}
       status={status}
     />
   );

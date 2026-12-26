@@ -1,11 +1,12 @@
 import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import {
+  act,
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { ActionSheetIOS, View } from 'react-native';
 import { PublicToolSourceSheet } from '../../ragConversation/PublicToolSourceSheet';
 import { ConfirmActionSheetSurface } from '../ConfirmActionSheetSurface';
 import {
@@ -16,7 +17,7 @@ import {
 const modalSensor = () =>
   screen.getByTestId(geometryID, { includeHiddenElements: true });
 
-test('the public source reader retains Close without fabricating a top band before native measurement', async () => {
+test('the public source reader uses top Close only when its own viewport has no rail', async () => {
   const close = jest.fn();
   await render(
     <PublicToolSourceSheet
@@ -27,20 +28,11 @@ test('the public source reader retains Close without fabricating a top band befo
     />,
   );
   const button = 'public-tool-source-close';
-  const dock = () => screen.getByTestId('modal-direct-bottom-dock');
-  expect(within(dock()).getByTestId(button)).toBeEnabled();
-  // This test has no measured title/body aperture. Keep the reader title in
-  // the existing scroll body and the direct stock fallback outside it.
-  expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
-  expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
-  expect(
-    within(screen.getByTestId('measured-modal-action-body')).getByRole(
-      'header',
-      {
-        name: /Sources/,
-      },
-    ),
-  ).toBeVisible();
+  const header = () => screen.getByTestId('floating-modal-action-overlay');
+  expect(within(header()).getByTestId(button)).toBeEnabled();
+  // Close lies over the content; the title stays in the scrolled content.
+  expect(header()).toHaveStyle({ position: 'absolute', right: 20 });
+  expect(within(header()).queryByRole('header')).toBeNull();
   expect(screen.getAllByRole('header')).toHaveLength(1);
   await fireEvent(modalSensor(), 'geometryChange', {
     nativeEvent: modalGeometry('right'),
@@ -50,7 +42,6 @@ test('the public source reader retains Close without fabricating a top band befo
     'right',
   );
   expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
-  expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
   expect(screen.getAllByRole('header')).toHaveLength(1);
   expect(screen.getByRole('header', { name: /Sources/ })).toBeVisible();
   await fireEvent(modalSensor(), 'geometryChange', {
@@ -59,13 +50,19 @@ test('the public source reader retains Close without fabricating a top band befo
       viewportBounds: { x: 0, y: 0, width: 440, height: 760 },
     },
   });
-  await fireEvent.press(within(dock()).getByTestId(button));
+  await fireEvent.press(within(header()).getByTestId(button));
   expect(close).toHaveBeenCalledTimes(1);
 });
 
-test('a two-action sheet keeps direct controls in its measured short rail and takes no unproved top slot', async () => {
+test('a two-action sheet uses the same side or compact top at the current proven location', async () => {
   const cancel = jest.fn();
   const confirm = jest.fn();
+  const menu = jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation(() => {});
+  const dismiss = jest
+    .spyOn(ActionSheetIOS, 'dismissActionSheet')
+    .mockImplementation(() => {});
   const view = await render(
     <ConfirmActionSheetSurface
       cancel={{
@@ -88,8 +85,7 @@ test('a two-action sheet keeps direct controls in its measured short rail and ta
     </ConfirmActionSheetSurface>,
   );
   try {
-    expect(screen.getByTestId('preview-actions')).toBeVisible();
-    expect(screen.queryByTestId('preview-actions-top-lane')).toBeNull();
+    expect(screen.getByTestId('preview-actions-top-lane')).toBeVisible();
     const first = modalGeometry('right');
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: {
@@ -138,8 +134,11 @@ test('a two-action sheet keeps direct controls in its measured short rail and ta
       nativeEvent: { id: 'page:cancel-preview', railActionOwner },
     });
     expect(cancel).toHaveBeenCalledTimes(1);
+    expect(menu).not.toHaveBeenCalled();
   } finally {
     await view.unmount();
+    menu.mockRestore();
+    dismiss.mockRestore();
   }
 });
 
@@ -182,7 +181,6 @@ test.each([
         navigationFrame: { ...full.navigationFrame, height: 48 },
       });
       expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
-      expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
       expect(screen.queryByTestId(button)).toBeNull();
       expect(screen.queryByTestId(button + '-surface')).toBeNull();
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
@@ -194,7 +192,7 @@ test.each([
           typeof node.props.onAccessibilityEscape === 'function',
       );
       expect(escapeOwners).toHaveLength(1);
-      expect(escapeOwners[0]!.props.onAccessibilityEscape).not.toBe(close);
+      const retiredEscape = escapeOwners[0]!.props.onAccessibilityEscape;
       await fireEvent(escapeOwners[0]!, 'accessibilityEscape');
       expect(close).toHaveBeenCalledTimes(1);
       await emit({
@@ -206,14 +204,14 @@ test.each([
         side,
       );
       expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
-      expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
       await emit({
         ...modalGeometry('compact'),
         windowObservationID: '3cd43aa2-8df7-4a2b-b997-58a0f5c95878',
       });
-      expect(screen.getByTestId('modal-direct-bottom-dock')).toBeVisible();
-      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+      expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
       expect(screen.getAllByTestId(button)).toHaveLength(1);
+      await act(() => retiredEscape());
+      expect(close).toHaveBeenCalledTimes(1);
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
         1,
       );

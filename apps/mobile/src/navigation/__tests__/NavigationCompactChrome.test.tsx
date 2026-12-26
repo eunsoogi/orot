@@ -1,9 +1,4 @@
 import {
-  RegisteredActionHeading,
-  reportRegisteredActionHeading,
-} from '../testSupport/registeredActionHeading';
-import { navigationRailPresentation } from '../navigationRailPresentation';
-import {
   act,
   fireEvent,
   render,
@@ -18,10 +13,10 @@ import { createNavigationController } from '../navigationController';
 import { createNavigationRootTabs } from '../rootTabs';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
-import { navigationTopChromePlan } from '../NavigationTopChrome';
+import { topActionCapacity } from '../../layout/floatingTopActionGeometry';
 import { createNavigationGeometrySnapshot } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
-import { compactTopExtra } from '../useCompactChromeGeometry';
+import { compactRailActionCount } from '../useCompactChromeGeometry';
 import {
   openGeometry,
   rotatedGeometry,
@@ -35,16 +30,14 @@ jest.mock('react-native-safe-area-context', () =>
 );
 
 test.each([
-  [320, 6],
-  [390, 7],
-  [469, 8],
+  [320, 0, 5],
+  [390, 0, 6],
+  [320, 52, 4],
+  [390, 52, 5],
 ])(
-  'packs complete 44pt controls into a %dpt measured strip',
-  (width, columns) => {
-    const plan = navigationTopChromePlan(width, columns + 1, true);
-    expect(plan.columns).toBe(columns);
-    expect(plan.height).toBeGreaterThanOrEqual(88);
-    expect(plan.height).toBeLessThan(132);
+  'a %dpt line with %dpt taken by Settings holds %d complete buttons',
+  (width, settings, buttons) => {
+    expect(topActionCapacity(width, settings)).toBe(buttons);
   },
 );
 
@@ -53,7 +46,7 @@ test.each([
   [leftSplitGeometry, 'left', 7, 6],
   [rotatedGeometry, 'right', 10, 10],
 ] as const)(
-  'replays native Duo width/height and measures contextual capacity independently of ownership',
+  'replays native Duo width/height and moves only contextual overflow',
   (payload, side, fit, fitWithBack) => {
     const geometry = createNavigationGeometrySnapshot(payload);
     expect(geometry).not.toBeNull();
@@ -66,42 +59,31 @@ test.each([
       label: String(n),
       accessibilityLabel: String(n),
       testID: String(n),
-      railAnchor: 'default' as const,
       onPress: jest.fn(),
     }));
-    const count = (back: boolean, keyboardHeight: number) => {
-      const rail = navigationRailPresentation(
+    expect(
+      compactRailActionCount(
         layout,
-        keyboardHeight,
-        true,
-        Number(back),
-        pages.length,
-        back,
-        pages,
-        true,
-      );
-      return rail.rightLayout
-        ? Math.min(pages.length, rail.pageDock.capacity)
-        : 0;
-    };
-    expect(count(false, 0)).toBe(fit);
-    expect(count(true, 0)).toBe(fitWithBack);
-    expect(count(true, 700)).toBe(0);
+        { settings: true, hasBack: false, pages },
+        0,
+      ),
+    ).toBe(fit);
+    expect(
+      compactRailActionCount(
+        layout,
+        { settings: true, hasBack: true, pages },
+        0,
+      ),
+    ).toBe(fitWithBack);
+    expect(
+      compactRailActionCount(
+        layout,
+        { settings: true, hasBack: true, pages },
+        700,
+      ),
+    ).toBe(0);
   },
 );
-
-test('a real active upper occlusion moves the whole packed strip below it; inactive camera does not', () => {
-  const lane = { x: 0, y: 0, width: 867, height: 635 };
-  const stock = createNavigationGeometrySnapshot(openGeometry)!;
-  expect(compactTopExtra(lane, 60, stock)).toBe(0);
-  const activeCamera = createNavigationGeometrySnapshot({
-    ...openGeometry,
-    reservedRegions: openGeometry.reservedRegions.map((region, index) =>
-      index === 1 ? { ...region, isActive: true } : region,
-    ),
-  })!;
-  expect(compactTopExtra(lane, 60, activeCamera)).toBe(58);
-});
 
 test('iPhone root keeps one gear, detail puts real actions at the top and Escape obeys leave guard', async () => {
   const controller = createNavigationController<'root' | 'detail'>('root');
@@ -143,7 +125,7 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
             },
           ],
     );
-    return root ? <View /> : <RegisteredActionHeading />;
+    return <View />;
   }
   function Harness() {
     const [tab, select] = useState<'overview' | 'settings'>('overview');
@@ -216,7 +198,6 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
       hasHinge: false,
     },
   });
-  await reportRegisteredActionHeading(390, 760);
   const top = await screen.findByTestId('navigation-top-chrome');
   const save = within(top).getByTestId('fixture-save');
   const deletion = within(top).getByTestId('fixture-delete');
@@ -233,7 +214,6 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
   await fireEvent.press(save);
   expect(press).toHaveBeenCalledTimes(1);
   expect(remove).not.toHaveBeenCalled();
-  expect(within(top).queryByTestId('navigation-back')).toBeNull();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
   expect(screen.queryByTestId('navigation-tab-settings')).toBeNull();
   const routeKey = controller.getSnapshot().currentRoute.key;

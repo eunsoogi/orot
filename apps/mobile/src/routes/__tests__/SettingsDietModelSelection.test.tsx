@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
@@ -7,6 +8,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import type { LanguageModelProvider } from '@orot/model-runtime';
+import { bindImageInputPort } from '@orot/model-runtime';
 import {
   getGenericPassword,
   type UserCredentials,
@@ -21,10 +24,10 @@ import {
   dietClassificationModelStore,
   loadDietClassificationSelection,
 } from '../../diet/dietClassificationModel';
+import { createAppleSelectionOption } from '../../providers/selection/options';
 import { loadPrivateCloudComputeOption } from '../../providers/selection/privateCloudCompute';
 import { verifyDietDecisionsSelection } from '../testSupport/verifyDietDecisionsSelection';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
-import { createSettingsDietModelFixture } from '../testSupport/settingsDietModelFixture';
 
 jest.mock(
   'react-native-keychain',
@@ -39,8 +42,37 @@ jest.mock('../../providers/selection/privateCloudCompute', () => ({
   loadPrivateCloudComputeOption: jest.fn(),
 }));
 
-const { legacy, next, selectionOf, store, serviceDependencies } =
-  createSettingsDietModelFixture();
+const base = createAppleSelectionOption('available', 4096);
+function exactOption(id: string, model: string, title: string) {
+  const provider: LanguageModelProvider = {
+    id,
+    kind: 'language-model',
+    displayName: title,
+    capabilities: base.provider.capabilities,
+    generate: jest.fn(),
+  };
+  const send = jest.fn();
+  bindImageInputPort(provider, {
+    model,
+    destination: 'on-device',
+    support: async () => 'supported',
+    send,
+  });
+  return {
+    ...base,
+    provider,
+    modelId: model,
+    displayName: title,
+  };
+}
+
+const legacy = base;
+const next = exactOption('apple-synthetic-new', 'new-id', '새 식단 모델');
+const selectionOf = (option: typeof legacy) => ({
+  providerId: option.provider.id,
+  modelId: option.modelId,
+});
+const store = { load: async () => null, save: jest.fn(), clear: jest.fn() };
 
 function Fixture() {
   return (
@@ -53,7 +85,21 @@ function Fixture() {
         } as never
       }
       onSelectionCommitted={jest.fn()}
-      serviceDependencies={serviceDependencies as never}
+      serviceDependencies={
+        {
+          selectedAi: {
+            selectionStore: store,
+            chatGPTServices: {
+              listAccounts: async () => [],
+              listModels: jest.fn(),
+              signIn: jest.fn(),
+              signOut: jest.fn(),
+              cancelSignIn: jest.fn(),
+            },
+            loadAppleOption: async () => legacy,
+          },
+        } as never
+      }
     />
   );
 }

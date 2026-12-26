@@ -1,15 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import {
-  MeasuredFloatingActions,
-  measuredFloatingActionTarget as target,
-} from '../layout/MeasuredFloatingActions';
+import { MeasuredEscapeActions } from './MeasuredEscapeActions';
+import { NAVIGATION_MINIMUM_ACTION_TARGET as target } from './navigationLayout';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
 import type { NavigationContentFrame } from './navigationContentFrame';
-import {
-  intersect as intersectNavigationRects,
-  type NavigationGeometrySnapshot,
-} from './navigationGeometry';
-import { measuredSafeActionSlot } from './measuredSafeActionSlot';
+import { type NavigationGeometrySnapshot } from './navigationGeometry';
+import { modalShortRailCloseSlot } from '../layout/modalShortRailCloseSlot';
 import { useCommittedWindowAction } from './NavigationWindowActionAttachment';
 
 type EscapeSlot = Readonly<{ left: number; bottom: number }>;
@@ -32,14 +27,18 @@ export function navigationUnfitRailSlot(
           height: keyboardHeight,
         }
       : undefined);
-  const available = intersectNavigationRects(
-    frame.availableContentFrame,
-    geometry.safeAreaFrame,
-  );
-  if (!available) return;
+  const content = frame.availableContentFrame;
+  const safe = geometry.safeAreaFrame;
+  const left = Math.max(content.x, safe.x);
+  const top = Math.max(content.y, safe.y);
+  const width = Math.min(content.x + content.width, safe.x + safe.width) - left;
+  const height =
+    Math.min(content.y + content.height, safe.y + safe.height) - top;
+  if (width <= 0 || height <= 0) return;
+  const available = { x: left, y: top, width, height };
   // A row can span adjacent unobstructed strips; evaluate the original native
   // blockers, not one arbitrary fragment of their partition.
-  return measuredSafeActionSlot(
+  return modalShortRailCloseSlot(
     { ...frame, availableContentFrame: available },
     side,
     [
@@ -61,11 +60,13 @@ export function NavigationUnfitRailEscape({
   actions,
   onAction,
   isCurrent,
+  owner,
 }: {
   slot: EscapeSlot;
   actions: readonly NavigationGlassAction[];
   onAction: (id: string) => void;
   isCurrent: () => boolean;
+  owner?: string;
 }) {
   const committed = useCommittedWindowAction();
   return (
@@ -77,11 +78,9 @@ export function NavigationUnfitRailEscape({
       ]}
       testID="navigation-unfit-rail-escape"
     >
-      <MeasuredFloatingActions
+      <MeasuredEscapeActions
         actions={actions}
-        inDock
-        pageSize={1}
-        position={{ width: target }}
+        owner={owner}
         activate={onAction}
         isCurrent={() => committed() && isCurrent()}
         testID="navigation-unfit-rail-actions"

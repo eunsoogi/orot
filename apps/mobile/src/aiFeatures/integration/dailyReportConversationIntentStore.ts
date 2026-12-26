@@ -1,6 +1,7 @@
 import {
   ACCESSIBLE,
   getGenericPassword,
+  resetGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
 import { DailyReportContextRequestSchema } from '@orot/domain';
@@ -99,3 +100,7 @@ export const dailyReportConversationIntentStore =
       if (!result) throw new Error('Unable to save daily conversation intent');
     },
   });
+
+/** Removes the opened report's date after every record is deleted. */
+export const forgetDailyReportConversationIntent = () =>
+  resetGenericPassword({ service });

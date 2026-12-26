@@ -61,8 +61,8 @@ final class ResponsesFunctionCallStatusTests: XCTestCase {
             let stream = Wire.added() + Wire.argumentsDone + Wire.done(status) + Wire.completed([Wire.item(status)])
             let (events, error) = try await receive(StatusStreamTransport(stream))
             XCTAssertNil(error)
-            XCTAssertEqual(events.count, 3)
-            XCTAssertEqual(Array(events.prefix(2)), [.progress(.toolArguments), .toolCall(Wire.call)])
+            XCTAssertEqual(events.count, 2)
+            XCTAssertEqual(events.first, .toolCall(Wire.call))
             guard case let .completed(result) = events.last else { return XCTFail("Expected completion") }
             XCTAssertEqual(result.toolCalls, [Wire.call])
         }
@@ -75,7 +75,7 @@ final class ResponsesFunctionCallStatusTests: XCTestCase {
             for ending in [Wire.completed([Wire.item(status)]), Wire.done(status) + Wire.completed([])] {
                 let transport = StatusStreamTransport(Wire.added() + Wire.argumentsDone + ending)
                 let (events, error) = try await receive(transport)
-                XCTAssertEqual(events, [.progress(.toolArguments), .toolCall(Wire.call)], status)
+                XCTAssertEqual(events, [.toolCall(Wire.call)], status)
                 XCTAssertEqual(error as? ChatGPTResponsesError, .malformedEvent, status)
                 let requests = await transport.requestCount
                 XCTAssertEqual(requests, 1)

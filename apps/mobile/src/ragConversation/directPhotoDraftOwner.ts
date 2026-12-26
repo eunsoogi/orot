@@ -1,11 +1,17 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import { createConversationListeners } from './conversationListeners';
+import { createComposerDocuments } from './composerDocuments';
 import { conversationExecutionNative } from './conversationExecutionNative';
 
 /** One app session store owns at most one settled, unsent group in memory.
  * A protection change suspends new work without retiring the visible draft. */
-export function createDirectPhotoDraftOwner(activeId: () => number | false) {
+export function createDirectPhotoDraftOwner(
+  activeId: () => number | false,
+  /** The app shows one conversation: unsent photos and documents stay with its
+   * composer. */
+  followsActive = false,
+) {
   type Draft = Readonly<{ id: number; images: readonly string[] }>;
   let selectedId = activeId();
   const owns = (id: number) => activeId() === id;
@@ -18,6 +24,15 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
   const changes = createConversationListeners();
   const interruption = createConversationListeners();
   const suspension = createConversationListeners();
+  const documents = createComposerDocuments();
+  const returning = new Set<() => void>();
+  const resume = () => {
+    paused = false;
+    for (const run of returning) {
+      returning.delete(run);
+      run();
+    }
+  };
 
   const clear = (id?: number) => {
     if (!draft || (id !== undefined && draft.id !== id)) return;
@@ -28,6 +43,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
   const retire = (id?: number) => {
     if (id !== undefined && !owns(id)) return;
     clear(id);
+    documents.clear();
     interruption.emit();
   };
 
@@ -49,7 +65,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
       }
       if (!paused) return;
       if (!draft && !locked) {
-        paused = false;
+        resume();
         return;
       }
       const expected = ++epoch;
@@ -65,7 +81,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
           return;
         }
         locked = false;
-        paused = false;
+        resume();
       };
       // Keep the existing mounted preview through benign app switcher phases,
       // but never allow another action until the native protection recheck.
@@ -96,14 +112,36 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
 
   return {
     connect,
+    documents,
     clear,
     retire,
     paused: () => disposed || paused,
+    /** Runs now, or once the person is back in the unlocked app. */
+    whenActive(run: () => void) {
+      if (disposed) return;
+      if (paused) returning.add(run);
+      else run();
+    },
+    /** The device was locked and nothing has confirmed the unlock since then. */
+    locked: () => locked,
     revalidate() {
       const currentId = activeId();
       if (selectedId === currentId) return;
       selectedId = currentId;
-      retire();
+      if (followsActive && currentId !== false) {
+        if (draft) {
+          draft = { ...draft, id: currentId };
+          changes.emit();
+        }
+        interruption.emit();
+      } else retire();
+    },
+    /** Puts back photos whose Send a change of conversation stopped. Photos that
+     * were chosen meanwhile stay first; the next Send checks the limit. */
+    restore(id: number, images: readonly string[]) {
+      if (disposed || !owns(id)) return;
+      draft = { id, images: [...(draft?.images ?? []), ...images] };
+      changes.emit();
     },
     read(id: number) {
       return draft?.id === id && owns(id) ? draft.images : undefined;
@@ -132,6 +170,8 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
       stop = undefined;
       // The app owner is unmounting; forget bytes before releasing its observers.
       draft = undefined;
+      documents.clear();
+      returning.clear();
       changes.dispose();
       interruption.dispose();
       suspension.dispose();

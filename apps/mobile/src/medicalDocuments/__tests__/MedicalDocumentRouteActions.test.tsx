@@ -1,11 +1,10 @@
 import '../../../test-support/mocks/hiddenSymbols';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Button, View } from 'react-native';
 import { t } from '../../i18n';
 import {
   NavigationPrimaryActionContext,
   useNavigationPrimaryActionHost,
-  type NavigationRouteAction,
 } from '../../navigation/useNavigationPrimaryAction';
 import { MedicalDocumentImportAction } from '../MedicalDocumentImportAction';
 import { MedicalDocumentReview } from '../MedicalDocumentReview';
@@ -14,7 +13,6 @@ import { NavigationRootLayoutContext } from '../../navigation/navigationRootLayo
 test('keeps a guarded route commit registered regardless of nominal rail height', async () => {
   const save = jest.fn();
   const cancel = jest.fn();
-  let registered: readonly NavigationRouteAction[] = [];
   const compact = {
     placement: 'right' as const,
     reservedRightWidth: 72,
@@ -29,15 +27,12 @@ test('keeps a guarded route commit registered regardless of nominal rail height'
     height,
     busy = false,
     name = 'Synthetic.pdf',
-    generation = 1,
   }: {
     height: number;
     busy?: boolean;
     name?: string;
-    generation?: number;
   }) {
     const { host, actions } = useNavigationPrimaryActionHost('records');
-    registered = actions;
     return (
       <NavigationRootLayoutContext.Provider
         value={{ ...compact, windowHeight: height }}
@@ -50,7 +45,6 @@ test('keeps a guarded route commit registered regardless of nominal rail height'
               contentHash: `sha256:${'a'.repeat(64)}`,
               sections: [],
             }}
-            reviewGeneration={generation}
             busy={busy}
             message={busy ? null : 'Synthetic retry'}
             onSave={save}
@@ -70,15 +64,9 @@ test('keeps a guarded route commit registered regardless of nominal rail height'
     );
   }
   const view = await render(<Fixture height={444} />);
-  const original = registered.find(
-    action => action.id === 'save-medical-document',
-  )!;
   for (const height of [370, 369, 280]) {
     await view.rerender(<Fixture height={height} />);
     expect(screen.getByTestId('dock-save-medical-document')).toBeEnabled();
-    expect(
-      registered.find(action => action.id === 'save-medical-document'),
-    ).toBe(original);
     expect(screen.getByTestId('dock-cancel-medical-document')).toBeEnabled();
     expect(screen.queryByTestId('medical-document-save')).toBeNull();
     expect(screen.queryByTestId('medical-document-cancel')).toBeNull();
@@ -93,22 +81,8 @@ test('keeps a guarded route commit registered regardless of nominal rail height'
   await fireEvent.press(cancelButton);
   expect(save).not.toHaveBeenCalled();
   expect(cancel).not.toHaveBeenCalled();
-  await view.rerender(
-    <Fixture height={280} name="Reselected.pdf" generation={2} />,
-  );
+  await view.rerender(<Fixture height={280} name="Reselected.pdf" />);
   expect(screen.getByText('Reselected.pdf')).toBeTruthy();
-  const retired = registered.find(
-    action => action.id === 'save-medical-document',
-  )!;
-  await view.rerender(
-    <Fixture height={280} name="Reselected.pdf" generation={3} />,
-  );
-  const current = registered.find(
-    action => action.id === 'save-medical-document',
-  )!;
-  expect(current.registrationRevision).not.toBe(retired.registrationRevision);
-  await act(() => retired.onPress());
-  expect(save).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('dock-save-medical-document'));
   await fireEvent.press(screen.getByTestId('dock-cancel-medical-document'));
   expect(save).toHaveBeenCalledTimes(1);
@@ -132,7 +106,6 @@ test('keeps picker import in the Records body and review actions in the navigati
               contentHash: `sha256:${'a'.repeat(64)}`,
               sections: [],
             }}
-            reviewGeneration={1}
             busy={false}
             message={null}
             onSave={save}

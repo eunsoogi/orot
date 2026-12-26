@@ -28,7 +28,9 @@ export type ComposerDocumentAttachment = Readonly<{
   onRemove: () => void;
 }>;
 
-/** Photo previews and metadata-only document cards occupy one bounded, scrollable row. */
+/** Metadata-only document cards and photo previews occupy one bounded, scrollable
+ * row. Both appear together only when photos of an ended Send came back to a
+ * composer that already held a document; what it held stays first. */
 export function ConversationAttachmentTray({
   compact,
   documents,
@@ -48,7 +50,6 @@ export function ConversationAttachmentTray({
       contentContainerStyle={styles.row}
       testID="conversation-photo-tray"
     >
-      {children}
       {documents?.map(document => (
         <ConversationAttachmentTile
           key={document.kind}
@@ -70,6 +71,7 @@ export function ConversationAttachmentTray({
           </View>
         </ConversationAttachmentTile>
       ))}
+      {children}
     </ScrollView>
   );
 }

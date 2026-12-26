@@ -18,7 +18,12 @@ import {
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { AppText } from '../layout/AppText';
-import { MeasuredModalActionSurface } from '../layout/MeasuredModalActionSurface';
+import {
+  FloatingTopActionHost,
+  topCloseAction,
+} from '../layout/FloatingTopActionHost';
+import { PageTitleText } from '../layout/PageTitleText';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { t } from '../i18n';
@@ -99,7 +104,6 @@ function PublicToolSourceSheetBody({
   readonly open: (choice: PublicToolSourceChoice) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const label = navigationText.close.accessibilityLabel;
   const {
     rail,
     showCompactClose,
@@ -109,19 +113,25 @@ function PublicToolSourceSheetBody({
     activateAccessibilityEscape,
   } = useMeasuredModalClosePlacement(appSpacing.xxl, close, fullWindow, {
     testID: 'public-tool-source-close',
-    label: label,
+    label: navigationText.close.accessibilityLabel,
     allowEscape: fullWindow,
   });
+  const label = navigationText.close.accessibilityLabel;
+  const closeAction = topCloseAction(
+    'page:public-source-close',
+    'public-tool-source-close',
+    label,
+  );
   const contentKey = useMemo(
     () => ({ state, destination, suffix }),
     [state, destination, suffix],
   );
   const content = useMeasuredModalShortCloseContent(recoverClose, contentKey);
   const heading = (
-    <AppText accessibilityRole="header" style={styles.title}>
+    <PageTitleText style={styles.title}>
       {destination}
       {suffix}
-    </AppText>
+    </PageTitleText>
   );
   return (
     <View
@@ -131,19 +141,12 @@ function PublicToolSourceSheetBody({
       accessibilityViewIsModal
       onAccessibilityEscape={activateAccessibilityEscape}
     >
-      <MeasuredModalActionSurface
-        close={
-          showCompactClose
-            ? {
-                label,
-                onPress: activateCompactClose,
-                gutter: appSpacing.xxl,
-                testID: 'public-tool-source-close',
-              }
-            : undefined
-        }
+      <FloatingTopActionHost
+        actions={showCompactClose ? [closeAction] : []}
+        onAction={activateCompactClose}
       >
         <ScrollView
+          style={showCompactClose && { marginTop: insets.top }}
           ref={content.scroll}
           onLayout={recoverClose ? content.invalidate : undefined}
           onContentSizeChange={recoverClose ? content.invalidate : undefined}
@@ -160,6 +163,11 @@ function PublicToolSourceSheetBody({
             },
             !fullWindow && !rail && { paddingTop: appSpacing.lg },
             rail?.content,
+            showCompactClose && {
+              paddingTop: pageHeadingStyles.inset.paddingTop,
+              paddingLeft: appSpacing.xxl + insets.left,
+              paddingRight: appSpacing.xxl + insets.right,
+            },
           ]}
         >
           {heading}
@@ -200,28 +208,18 @@ function PublicToolSourceSheetBody({
             ))
           )}
         </ScrollView>
-      </MeasuredModalActionSurface>
+      </FloatingTopActionHost>
       {recoverClose && content.clearance && (
         <ModalShortRailCloseEscape
-          action={{
-            id: 'page:public-source-close',
-            label: label,
-            accessibilityLabel: label,
-            testID: 'public-tool-source-close',
-          }}
+          action={closeAction}
           onClose={activateRailEscape}
+          ownedSide={rail?.rail.side}
+          ownedAxis={rail?.rail.ownedAxis}
           testID="public-tool-source-close-escape"
           contentClearance={content.clearance}
         />
       )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          label={label}
-          testID="public-tool-source-close"
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }

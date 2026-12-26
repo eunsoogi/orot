@@ -25,7 +25,7 @@ test('each full CI schedules every cohort once after verified products are avail
   const speech = cohorts.find(([, job]) => job.inputs.cohort === 'speech')[1];
   assert.deepEqual(speech.caller.needs, ['plan', 'release_products']);
   assert.equal(speech.leaf.if, "${{ contains(fromJSON(inputs.cohorts), 'speech') }}");
-  assert.equal(speech.inputs.artifact_name, 'ios-test-release-products');
+  assert.equal(speech.inputs.artifact_name, '${{ needs.release_products.outputs.artifact_name }}');
   assert.equal(
     speech.inputs.archive_digest,
     '${{ needs.release_products.outputs.archive_digest }}',
@@ -98,8 +98,8 @@ test('actual Linux plan reports separate producers, independent suites and the c
     const value = JSON.parse(result.stdout);
     assert.equal(value.macJobs, 33);
     assert.equal(value.maximumConcurrentMacJobs, 30);
-    assert.equal(value.uniqueTestCases, 336);
-    assert.equal(value.scheduledTestObservations, 336);
+    assert.equal(value.uniqueTestCases, 337);
+    assert.equal(value.scheduledTestObservations, 337);
     assert.equal(value.focusedSelectionObservations, undefined);
     assert.equal(value.totalScheduledTestObservations, undefined);
     assert.equal(value.speechSamples, undefined);

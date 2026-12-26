@@ -10,6 +10,9 @@ inputs:
   product_directory:
     description: Local portable archive and manifest from the producer or artifact download.
     required: true
+  product_artifact:
+    description: Producer artifact name, which holds the attempt that built the products.
+    required: true
   archive_digest:
     description: Producer archive SHA-256.
     required: true
@@ -25,27 +28,29 @@ runs:
       env:
         PROFILE: ${{ inputs.profile }}
         PRODUCT_DIRECTORY: ${{ inputs.product_directory }}
+        OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.product_artifact }}
         ARCHIVE_DIGEST: ${{ inputs.archive_digest }}
         MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
-      run: node scripts/ci/ios-test-products.mjs verify "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
+      run: exec node scripts/ci/run-ios-stage.mjs product-verification -- node scripts/ci/ios-test-products.mjs verify "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST"
     - name: Observe invalid products rejected before any test boot
       if: inputs.cohort == 'core-integration'
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
         PRODUCT_DIRECTORY: ${{ inputs.product_directory }}
+        OROT_IOS_PRODUCT_ARTIFACT: ${{ inputs.product_artifact }}
         ARCHIVE_DIGEST: ${{ inputs.archive_digest }}
         MANIFEST_DIGEST: ${{ inputs.manifest_digest }}
-      run: scripts/ci/run-command.sh ios-artifact-rejections artifacts/ios-cohort/artifact-rejections.log -- node scripts/ci/probe-ios-test-products.mjs "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST" artifacts/ios-cohort/artifact-rejections
+      run: exec node scripts/ci/run-ios-stage.mjs product-rejection -- scripts/ci/run-command.sh ios-artifact-rejections artifacts/ios-cohort/artifact-rejections.log -- node scripts/ci/probe-ios-test-products.mjs "$PROFILE" "$PRODUCT_DIRECTORY" "$ARCHIVE_DIGEST" "$MANIFEST_DIGEST" artifacts/ios-cohort/artifact-rejections
     - name: Provision the pinned Speech runtime
       if: inputs.cohort == 'speech'
       shell: bash
-      run: bash scripts/ci/prepare-ios-test-runtime.sh speech
+      run: exec node scripts/ci/run-ios-stage.mjs speech-runtime -- bash scripts/ci/prepare-ios-test-runtime.sh speech
     - name: Boot the explicitly owned compatible destination once
       shell: bash
       env:
         COHORT: ${{ inputs.cohort }}
-      run: scripts/ci/run-command.sh ios-cohort-boot artifacts/ios-cohort/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare-cohort "$COHORT" artifacts/ios-cohort/simulator-owner.json
+      run: exec node scripts/ci/run-ios-stage.mjs simulator-boot -- scripts/ci/run-command.sh ios-cohort-boot artifacts/ios-cohort/simulator.log -- node scripts/ci/ios-test-simulator.mjs prepare-cohort "$COHORT" artifacts/ios-cohort/simulator-owner.json
     - name: Execute every planned first attempt without compilation or retry
       # The runner derives UI preparation from the task plan and stores its evidence outside planned results.
       shell: bash
@@ -53,7 +58,13 @@ runs:
         COHORT: ${{ inputs.cohort }}
         PROFILE: ${{ inputs.profile }}
         TEST_RUN: ${{ steps.verify.outputs.test_run }}
-      run: scripts/ci/run-command.sh ios-cohort-tests artifacts/ios-cohort/tests.log -- node scripts/ci/run-ios-test-cohort.mjs "$COHORT" "$TEST_RUN" artifacts/ios-cohort/simulator-owner.json artifacts/ios-cohort/results
+      run: exec node scripts/ci/run-ios-stage.mjs tests -- scripts/ci/run-command.sh ios-cohort-tests artifacts/ios-cohort/tests.log -- node scripts/ci/run-ios-test-cohort.mjs "$COHORT" "$TEST_RUN" artifacts/ios-cohort/simulator-owner.json artifacts/ios-cohort/results
+    # A stalled host left no time for this after cleanup, so it comes first.
+    - if: failure() || cancelled()
+      uses: ./.github/actions/ios-unfinished-evidence
+      with:
+        name: ios-cohort-unfinished-${{ inputs.cohort }}
+        directory: artifacts/ios-cohort
     - name: Remove only the owned destination
       if: always()
       shell: bash
@@ -61,8 +72,12 @@ runs:
         COHORT: ${{ inputs.cohort }}
       run: |
         if [[ -f artifacts/ios-cohort/simulator-owner.json ]]; then
-          node scripts/ci/ios-test-simulator.mjs cleanup "$COHORT" artifacts/ios-cohort/simulator-owner.json
+          exec node scripts/ci/run-ios-stage.mjs simulator-cleanup -- node scripts/ci/ios-test-simulator.mjs cleanup "$COHORT" artifacts/ios-cohort/simulator-owner.json
         fi
+    - name: Report stage and test times
+      if: always()
+      shell: bash
+      run: node scripts/ci/ios-stage-report.mjs artifacts/ios-cohort tests.log
     - name: Preserve all first-attempt diagnostics
       if: always()
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

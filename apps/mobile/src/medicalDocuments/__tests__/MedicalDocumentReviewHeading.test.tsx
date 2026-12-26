@@ -14,7 +14,6 @@ test('uses the Settings page title for the inline import review', async () => {
         contentHash: 'sha256:synthetic',
         sections: [],
       }}
-      reviewGeneration={1}
       busy={false}
       message={null}
       onSave={jest.fn()}

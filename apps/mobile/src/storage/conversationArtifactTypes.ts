@@ -50,6 +50,8 @@ export interface ConversationArtifact {
   /** Display metadata only; excluded from answer/evidence and provider history. */
   readonly delivery?: import('../ragConversation/conversationMessageDelivery').ConversationMessageDelivery;
   readonly initialResponse?: { readonly callId: string; readonly text: string };
+  /** Name and kind of the file this question was about; display only. */
+  readonly attachedFile?: import('../ragConversation/conversationAttachedFile').ConversationAttachedFile;
   readonly sources: readonly ConversationArtifactSource[];
   /** Imported-document names and notices fixed at save; display only. */
   readonly medicalDocuments?: unknown;

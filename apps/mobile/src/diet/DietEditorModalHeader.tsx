@@ -3,15 +3,12 @@ import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
-import type { ModalCompactActions } from '../layout/MeasuredModalActionSurface';
+import { PageTitleText } from '../layout/PageTitleText';
 import { appColors } from '../layout/appColors';
 import { appFontSizes } from '../layout/appTypography';
-import { pageActionDescriptor } from '../navigation/navigationActionDescriptor';
-import { settleNavigationRequest } from '../navigation/nativeNavigationActions';
-import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { appSpacing } from '../layout/appSpacing';
 
+/** The row of a sheet whose Close is not a floating button, or only its title. */
 export function DietEditorModalHeader({
   title,
   stacked,
@@ -34,12 +31,12 @@ export function DietEditorModalHeader({
   readonly cancelTestID: string;
 }) {
   const heading = title ? (
-    <AppText
-      accessibilityRole="header"
+    <PageTitleText
+      restTop={appSpacing.xs}
       style={[styles.title, !stacked && styles.titleInline]}
     >
       {title}
-    </AppText>
+    </PageTitleText>
   ) : null;
   const cancel = (
     <AppButton
@@ -62,51 +59,6 @@ export function DietEditorModalHeader({
       </View>
     </View>
   );
-}
-
-/** The direct compact close and any hosted commit share the measured modal
- * surface. Preserve the original commit lease and busy/disabled authority. */
-export function dietCompactEditorActions({
-  glassBack,
-  onCancel,
-  cancelDisabled,
-  cancelTestID,
-  compactSave,
-  canActivateCompact,
-}: {
-  readonly glassBack: boolean;
-  readonly onCancel: () => void;
-  readonly cancelDisabled?: boolean;
-  readonly cancelTestID: string;
-  readonly compactSave?: NavigationRouteAction;
-  readonly canActivateCompact: () => boolean;
-}): ModalCompactActions {
-  return {
-    label: (glassBack ? navigationText.back : navigationText.close)
-      .accessibilityLabel,
-    symbol: glassBack ? 'chevron.backward' : 'xmark',
-    onPress: onCancel,
-    disabled: cancelDisabled,
-    testID: cancelTestID,
-    gutter: appSpacing.lg,
-    companion: compactSave
-      ? {
-          action: {
-            ...pageActionDescriptor(compactSave, Boolean(cancelDisabled)),
-            neutralSelection: true,
-          },
-          onPress: () => {
-            if (
-              canActivateCompact() &&
-              !cancelDisabled &&
-              !compactSave.disabled &&
-              !compactSave.busy
-            )
-              settleNavigationRequest(Promise.resolve(compactSave.onPress()));
-          },
-        }
-      : undefined,
-  };
 }
 
 const styles = StyleSheet.create({

@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/conversationExecution';
 import '../../generatedReports/testSupport/mockReportReader';
@@ -11,13 +12,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import {
-  Alert,
-  AppState,
-  StyleSheet,
-  View,
-  type HostInstance,
-} from 'react-native';
+import { Alert, AppState, View, type HostInstance } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { GeneratedReportDetailDestination } from '../../generatedReports/GeneratedReportDetailDestination';
 import { bindCatalogDeletionSelection } from '../../generatedReports/catalogRowOwner';
@@ -38,6 +33,10 @@ import {
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { createNavigationController } from '../navigationController';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 
 const executionModule = mockNativeModulePerTest('ConversationExecutionModule');
 const frame = { x: 0, y: 0, width: 390, height: 768 };
@@ -47,11 +46,11 @@ type Measure = (
   callback: (x: number, y: number, width: number, height: number) => void,
 ) => void;
 
-function measureHeader(height: number) {
+function measureTitle(top: number) {
   const native = View as unknown as { prototype: { measureLayout: Measure } };
   return jest
     .spyOn(native.prototype, 'measureLayout')
-    .mockImplementation((_host, receive) => receive(0, 0, frame.width, height));
+    .mockImplementation((_host, receive) => receive(20, top, 140, 42));
 }
 
 async function observeNativeViewport() {
@@ -76,29 +75,11 @@ async function observeNativeViewport() {
   });
 }
 
-async function admitExistingHeading(top: number, height: number, gutter = 20) {
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-band'),
-    'layout',
-    {
-      nativeEvent: { layout: { x: 0, y: 0, width: frame.width, height } },
-    },
-  );
-  await fireEvent(
-    screen.getByTestId('navigation-registered-heading-title'),
-    'layout',
-    {
-      nativeEvent: { layout: { x: gutter, y: top, width: 140, height: 42 } },
-    },
-  );
-}
-
 const region = () => screen.getByTestId('navigation-content-region');
-const upper = () => StyleSheet.flatten(region().props.style);
-const overlay = () => screen.getByTestId('navigation-hosted-route-actions');
+const overlay = () => screen.getByTestId('navigation-floating-actions');
 
-test('the real saved-recording destination uses its title band for New Recording without covering the source list', async () => {
-  const measure = measureHeader(78);
+test('the real saved-recording destination floats New Recording over the source list', async () => {
+  const measure = measureTitle(83);
   const controller =
     createNavigationController<AppNavigationRoute>('saved-recordings');
   const library = createLibraryService();
@@ -129,11 +110,10 @@ test('the real saved-recording destination uses its title band for New Recording
   try {
     await screen.findByTestId('recording-library-item-' + source.id);
     await observeNativeViewport();
-    const beforeHeading = upper();
-    expect(beforeHeading).toMatchObject({ top: 59 });
-    expect(beforeHeading.overflow).toBeUndefined();
-    await admitExistingHeading(24, 78);
-    expect(upper()).toEqual(beforeHeading);
+    expectNoBand(59);
+    expect(shellTopFrames(390)).toEqual({
+      'saved-recordings-new': [326, 82, 44, 44],
+    });
     expect(screen.getAllByTestId('saved-recordings-title')).toHaveLength(1);
     expect(screen.getAllByTestId('saved-recordings-new')).toHaveLength(1);
     expect(within(overlay()).getByTestId('saved-recordings-new')).toHaveStyle({
@@ -156,8 +136,8 @@ test('the real saved-recording destination uses its title band for New Recording
   }
 });
 
-test('opening a catalog-owned saved report keeps Delete in the title lane without mutating its body', async () => {
-  const measure = measureHeader(60);
+test('opening a catalog-owned saved report keeps Delete on the shared line without mutating its body', async () => {
+  const measure = measureTitle(67);
   holdMockHealthSummaryProtection();
   // Bind the same synthetic native generation the product requires for a
   // catalog prompt; this does not replace the reader or its SQLite checks.
@@ -201,9 +181,10 @@ test('opening a catalog-owned saved report keeps Delete in the title lane withou
     await screen.findByText(historicalSummaryText);
     const before = await fixture.body();
     await observeNativeViewport();
-    await admitExistingHeading(8, 60);
-    expect(upper().top).toBe(59);
-    expect(upper().overflow).toBeUndefined();
+    expectNoBand(59);
+    expect(shellTopFrames(390)).toEqual({
+      'generated-material-detail-delete': [326, 82, 44, 44],
+    });
     expect(
       screen.getAllByTestId('generated-material-detail-title'),
     ).toHaveLength(1);

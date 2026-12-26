@@ -19,6 +19,16 @@ export async function listRemovedAgentMemorySourceIds(
   );
 }
 
+/** Every stored row, also one that AI may not use. */
+export async function listStoredAgentMemoryIds(
+  executor: SqlExecutor,
+): Promise<string[]> {
+  const { rows } = await executor.execute(
+    'SELECT id FROM agent_memory_records ORDER BY id',
+  );
+  return rows.map(row => String(row.id));
+}
+
 /** Transcript corrections append superseding revisions, so every prior ID is stale memory provenance. */
 export async function listSupersededTranscriptRevisionIds(
   executor: SqlExecutor,
@@ -128,10 +138,13 @@ export async function insertAgentMemoryRecord(
   return (saved.rowsAffected ?? 0) > 0 || (attested.rowsAffected ?? 0) > 0;
 }
 
-/** Delete only absent memories so compaction does not erase artifacts linked to surviving rows. */
+/** Delete only absent memories so compaction does not erase artifacts linked to
+ * surviving rows. The rows of `kept` stay without a write: the guards refuse to
+ * write a statement again whose original words are gone. */
 export async function reconcileAgentMemoryRecords(
   transaction: SqlTransaction,
   records: readonly PersistedMemoryRecord[],
+  kept: ReadonlySet<string> = new Set(),
 ): Promise<boolean> {
   let changed = false;
   const existing = await transaction.execute(
@@ -143,7 +156,7 @@ export async function reconcileAgentMemoryRecords(
     if (typeof row.id !== 'string')
       throw new Error('Encrypted agent-memory data is invalid.');
     // Display-only retirement retains protected bytes without invoking cascades.
-    if (!next.has(row.id) && !retired.has(row.id)) {
+    if (!next.has(row.id) && !kept.has(row.id) && !retired.has(row.id)) {
       const deleted = await transaction.execute(
         'DELETE FROM agent_memory_records WHERE id = ?',
         [row.id],

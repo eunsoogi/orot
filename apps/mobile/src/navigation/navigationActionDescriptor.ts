@@ -59,7 +59,37 @@ export function measuredRailActionDescriptors(
     ...[
       ...pages.filter(action => action.railAnchor === 'top'),
       ...pages.filter(action => action.railAnchor !== 'top'),
-    ].map(action => pageActionDescriptor(action, disabled)),
+    ].map(action => ({
+      ...pageActionDescriptor(action, disabled),
+      systemImageName: action.systemImageName,
+    })),
     ...navigation.filter(action => action.id !== 'back'),
   ];
+}
+
+/** Page measurements depend on rendered controls, not callback lifetime. */
+export function pageActionMeasurementRevision(
+  routeKey: string,
+  width: number,
+  fontScale: number,
+  navigationActions: readonly NavigationGlassAction[],
+  actions: readonly NavigationRouteAction[],
+) {
+  return JSON.stringify([
+    routeKey,
+    width,
+    fontScale,
+    navigationActions,
+    actions.map(action => [
+      action.id,
+      action.label,
+      action.navigationLabel,
+      action.disabled,
+      action.busy,
+      action.systemImageName,
+      action.destructive,
+      action.emphasis,
+      action.railAnchor,
+    ]),
+  ]);
 }

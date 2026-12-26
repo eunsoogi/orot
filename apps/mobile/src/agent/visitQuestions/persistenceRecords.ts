@@ -1,4 +1,5 @@
 import { createNonPeriodVisitMemoryWitness } from '../../storage/nonPeriodVisitMemoryAttestation';
+import { visitReviewMemoryKey } from '../../storage/visitReviewMemory';
 import type { AgentMemoryInput } from '@orot/agent-memory';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import { VisitQuestionCreateSchema } from '@orot/domain';
@@ -19,15 +20,42 @@ function uniqueValues(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
+// The local app has no user account ID; this marks an explicit on-device human review.
+const savedAt = (now: string) => ({
+  recordedAt: now,
+  ingestedAt: now,
+  reviewState: {
+    status: 'reviewed' as const,
+    reviewerId: 'local-user',
+    reviewedAt: now,
+  },
+});
+
+/** Write the person's edit over the stored row. Citations, provenance and
+ * generation data stay as stored, whatever happened to the records since. */
+export function editSavedVisitQuestionRecord(
+  row: VisitQuestion,
+  question: VisitQuestionCandidate,
+  position: number,
+  now: string,
+): VisitQuestionCreate {
+  return VisitQuestionCreateSchema.parse({
+    ...row,
+    ...savedAt(now),
+    questionText: question.questionText.trim(),
+    rationale: question.rationale.trim(),
+    priority: question.priority,
+    position,
+  });
+}
+
 export function createReviewedVisitQuestionRecord(input: {
   readonly appointment: Appointment;
   readonly appointmentId: string;
   readonly question: VisitQuestionCandidate;
   readonly position: number;
-  readonly previousEffectiveAt?: string;
   readonly now: string;
   readonly metadataByCitation: VisitQuestionEvidenceCollection['metadataByCitation'];
-  readonly legacyRecord?: VisitQuestion;
   readonly generation?: VisitQuestion['generation'];
 }): VisitQuestionCreate {
   const sourceRecordIds = uniqueValues([
@@ -46,7 +74,10 @@ export function createReviewedVisitQuestionRecord(input: {
       const metadata = input.metadataByCitation.get(
         visitQuestionCitationKey(citation),
       );
-      return metadata?.evidenceSpanId ? [metadata.evidenceSpanId] : [];
+      const records = metadata?.members?.map(member => member.metadata);
+      return (records ?? [metadata]).flatMap(entry =>
+        entry?.evidenceSpanId ? [entry.evidenceSpanId] : [],
+      );
     }),
   );
   const healthContextSources = input.question.citations.flatMap(citation => {
@@ -86,22 +117,17 @@ export function createReviewedVisitQuestionRecord(input: {
         ) === index,
     );
 
-  // The local app has no user account ID; this marks an explicit on-device human review.
+  const citedMemoryIds = uniqueValues(
+    input.question.citations.flatMap(citation =>
+      citation.sourceKind === 'reviewed_memory' ? [citation.sourceId] : [],
+    ),
+  );
+
   return VisitQuestionCreateSchema.parse({
     id: input.question.identity!.id,
-    // Revisiting a list under the same ID cannot relabel an already saved question.
-    effectiveAt: input.previousEffectiveAt ?? input.appointment.effectiveAt,
-    recordedAt: input.now,
-    ingestedAt: input.now,
-    provenance: input.legacyRecord?.provenance ?? {
-      origin: 'derived',
-      sourceRecordIds,
-    },
-    reviewState: {
-      status: 'reviewed',
-      reviewerId: 'local-user',
-      reviewedAt: input.now,
-    },
+    effectiveAt: input.appointment.effectiveAt,
+    ...savedAt(input.now),
+    provenance: { origin: 'derived', sourceRecordIds },
     ...(input.generation ? { generation: input.generation } : {}),
     questionText: input.question.questionText.trim(),
     rationale: input.question.rationale.trim(),
@@ -111,11 +137,14 @@ export function createReviewedVisitQuestionRecord(input: {
     ...(healthContextSources.length ? { healthContextSources } : {}),
     ...(generatedArtifactSources.length ? { generatedArtifactSources } : {}),
     ...(conversationSources.length ? { conversationSources } : {}),
+    ...(citedMemoryIds.length ? { citedMemoryIds } : {}),
     appointmentId: input.appointmentId,
     position: input.position,
   });
 }
 
+/** Writes the memory of the reviewed questions. The caller has left out every
+ * question that no memory may hold, so after a failure saving again can succeed. */
 export async function saveReviewedVisitQuestionMemory(
   memory: Pick<AgentMemoryService, 'remember'> | undefined,
   appointment: Appointment,
@@ -123,23 +152,26 @@ export async function saveReviewedVisitQuestionMemory(
   questions: readonly VisitQuestionCreate[],
   citations: readonly VisitQuestionEvidenceItem[],
   metadataByCitation: VisitQuestionEvidenceCollection['metadataByCitation'],
+  savedSourceDates: readonly { sourceId: string; date: string }[] = [],
 ): Promise<'saved' | 'retry_required'> {
   if (!memory) return 'retry_required';
   const { sourceIds, text } = visitQuestionMemorySnapshot(questions);
   const sourceDates = new Map<string, string>([
     [appointmentId, appointment.effectiveAt],
   ]);
-  for (const citation of citations) {
-    const metadata = metadataByCitation.get(visitQuestionCitationKey(citation));
-    for (const sourceDate of metadata?.sourceDates ?? []) {
-      if (sourceIds.includes(sourceDate.sourceId))
-        sourceDates.set(sourceDate.sourceId, sourceDate.date);
-    }
-  }
+  for (const { sourceId, date } of [
+    ...savedSourceDates,
+    ...citations.flatMap(
+      citation =>
+        metadataByCitation.get(visitQuestionCitationKey(citation))
+          ?.sourceDates ?? [],
+    ),
+  ])
+    if (sourceIds.includes(sourceId)) sourceDates.set(sourceId, date);
 
   try {
     const input: AgentMemoryInput = {
-      memoryKey: `visit-question-review:${appointmentId}`,
+      memoryKey: visitReviewMemoryKey(appointmentId),
       kind: 'reviewed_interaction',
       importance: 0.75,
       text,

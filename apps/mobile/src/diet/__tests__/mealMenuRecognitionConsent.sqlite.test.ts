@@ -10,15 +10,12 @@ import {
 import { t } from '../../i18n';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import { createAppleSelectionOption } from '../../providers/selection/options';
-import {
-  agreeToMealMenuAutoAnalysis,
-  declineMealMenuAutoAnalysis,
-  resolveMealMenuAutoAnalysis,
-} from '../mealMenuAutoAnalysisSetting';
+import { isMealMenuAutoAnalysisOn } from '../mealMenuAutoAnalysisSetting';
 import { mealMenuRecognitionConsentScope } from '../mealMenuRecognitionConsent';
 import { checkMealMenuRecognition } from '../mealMenuRecognitionGate';
 import { consentPermissionKey } from '../../agent/execution/consentPermissionKey';
 import {
+  consentTo,
   lookupFixture,
   sha256,
 } from '../testSupport/mealMenuRecognitionTestSupport';
@@ -42,8 +39,14 @@ const otherModel = {
   modelId: 'gpt-6.2-astra',
   recipient: accountA.recipient,
 };
-const resolve = (target = accountA) =>
-  resolveMealMenuAutoAnalysis({ store: f.setting, consent: f.consent, target });
+const automatic = () =>
+  isMealMenuAutoAnalysisOn({ store: f.setting, consent: f.consent });
+/** The row that agreeing on the former consent screen wrote. */
+const storedOn = (digest: string) =>
+  f.database.execute(
+    "INSERT INTO meal_menu_auto_analysis (singleton, state, granted_digest) VALUES (1, 'on', ?)",
+    [digest],
+  );
 describe('consent scope', () => {
   test('is its own purpose and data category, separate from conversation photos', () => {
     expect(mealMenuRecognitionConsentScope.purpose).toBe(
@@ -74,42 +77,43 @@ describe('consent scope', () => {
   });
 });
 describe('automatic analysis setting', () => {
-  test('starts unasked, turns on with consent, and stays on for the same target', async () => {
-    expect(await resolve()).toBe('unasked');
-    expect(
-      await agreeToMealMenuAutoAnalysis({
-        store: f.setting,
-        consent: f.consent,
-        target: accountA,
-      }),
-    ).toBe(true);
-    expect(await resolve()).toBe('on');
+  test('acts as on with nothing stored, and follows the person without a consent', async () => {
+    expect(await automatic()).toBe(true);
+    await f.setting.write(false);
+    expect(await automatic()).toBe(false);
+    await f.consent.grant(accountA);
+    expect(await automatic()).toBe(false);
+    await f.setting.write(true);
+    expect(await automatic()).toBe(true);
   });
-  test('skipping the consent step turns it off without writing a receipt', async () => {
-    await declineMealMenuAutoAnalysis(f.setting);
-    expect(await resolve()).toBe('off');
-    expect(f.receipts.digests.size).toBe(0);
-  });
-  test('a changed account or model asks again', async () => {
-    await agreeToMealMenuAutoAnalysis({
-      store: f.setting,
-      consent: f.consent,
-      target: accountA,
-    });
-    expect(await resolve(accountB)).toBe('unasked');
-    expect(await resolve(otherModel)).toBe('unasked');
-    expect(await resolve(accountA)).toBe('on');
-  });
-  test('revoked consent becomes off, not unasked, and stays off after a model change', async () => {
-    await agreeToMealMenuAutoAnalysis({
-      store: f.setting,
-      consent: f.consent,
-      target: accountA,
-    });
+  test('a stored on whose receipt was withdrawn becomes off for good', async () => {
+    await f.setting.read();
+    await storedOn((await f.consent.grant(accountA))!);
+    expect(await automatic()).toBe(true);
     await f.receipts.clear();
-    expect(await resolve()).toBe('off');
+    expect(await automatic()).toBe(false);
     expect(await f.setting.read()).toEqual({ state: 'off' });
-    expect(await resolve(otherModel)).toBe('off');
+    await f.consent.grant(accountA);
+    expect(await automatic()).toBe(false);
+  });
+  test('an unreadable receipt keeps a stored on', async () => {
+    await f.setting.read();
+    const digest = (await f.consent.grant(accountA))!;
+    await storedOn(digest);
+    const has = jest
+      .spyOn(f.receipts, 'has')
+      .mockRejectedValue(new Error('Protected data is unavailable.'));
+    expect(await automatic()).toBe(true);
+    has.mockRestore();
+    expect(await f.setting.read()).toEqual({
+      state: 'on',
+      grantedDigest: digest,
+    });
+  });
+  test('retiring one withdrawn receipt keeps a newer choice', async () => {
+    await f.setting.write(true);
+    await f.setting.retire('a'.repeat(64));
+    expect(await f.setting.read()).toEqual({ state: 'unset' });
   });
 });
 describe('check before the analysis screen', () => {
@@ -160,14 +164,13 @@ describe('check before the analysis screen', () => {
 
   test('follows the order: off, no model, no photo input, offline, consent', async () => {
     const photoModel = ready('gpt-6.2-sol', true);
-    await declineMealMenuAutoAnalysis(f.setting);
+    await f.setting.write(false);
     expect(await check({ status: 'selection-required' })).toEqual({
       status: 'disabled',
     });
     expect((await check(photoModel, 'manual')).status).toBe('consent_required');
 
-    await f.setting.write({ state: 'on', grantedDigest: 'f'.repeat(64) });
-    await f.receipts.save('f'.repeat(64), () => true);
+    await f.setting.write(true);
     expect(await check({ status: 'selection-required' })).toEqual({
       status: 'unselected',
     });
@@ -196,7 +199,7 @@ describe('check before the analysis screen', () => {
   });
 
   test('missing Apple on-device Diet transport is unavailable', async () => {
-    const option = createAppleSelectionOption('available');
+    const option = createAppleSelectionOption('available', 4096);
     const apple: SelectedAiResolution = {
       status: 'ready',
       option,
@@ -231,15 +234,7 @@ describe('check before the analysis screen', () => {
       Awaited<ReturnType<typeof check>>,
       { status: 'consent_required' }
     >;
-    await agreeToMealMenuAutoAnalysis({
-      store: f.setting,
-      consent: f.consent,
-      target: {
-        providerId: input.input.providerId,
-        modelId: input.input.modelId,
-        recipient: accountA.recipient,
-      },
-    });
+    await consentTo(f.consent, input.input);
     expect((await check(photoModel)).status).toBe('ready');
   });
 });

@@ -1,4 +1,8 @@
-import { ConversationPreviousArchiveMessage } from './ConversationPreviousArchiveMessage';
+import { verifiedConversationA2UI } from './conversationA2UISelection';
+import { ConversationTimelineMark } from './ConversationTimelineMark';
+import { EarlierInterruptedRequest } from './EarlierInterruptedRequest';
+import { choiceBoundary } from './conversationChoiceBoundary';
+import { conversationFocusTurnId } from './conversationReadingAnchor';
 import { ConversationChoiceBoundary } from './ConversationQuickChoices';
 import { ConversationVoiceEndMarker } from './ConversationVoiceEndMarker';
 import { conversationVoiceEndPlacement } from './conversationVoiceEndPlacement';
@@ -88,10 +92,7 @@ export function ConversationTranscriptMessages({
     entryChoices == null ? null : (
       <ConversationChoiceBoundary.Provider
         key="conversation-entry-choices"
-        value={Boolean(
-          (availableMessages ?? messages)[0]?.restoredHistory ||
-          voiceEndCards?.some(card => card.liveAfterMessageId === undefined),
-        )}
+        value={choiceBoundary({ messages, availableMessages, voiceEndCards })}
       >
         {entryChoices}
       </ConversationChoiceBoundary.Provider>
@@ -130,11 +131,9 @@ export function ConversationTranscriptMessages({
     const after = message.streaming
       ? ownInstructions?.slice(afterBoundary)
       : undefined;
-    const bubble = message.previousDisplayOnly ? (
-      <ConversationPreviousArchiveMessage message={message} />
-    ) : (
+    const draw = (shown: DisplayMessage) => (
       <ConversationMessage
-        message={message}
+        message={shown}
         copyScope={
           sessionId === undefined
             ? undefined
@@ -142,36 +141,37 @@ export function ConversationTranscriptMessages({
         }
         beforeAnswer={bubbleRows(before)}
         {...renderMessage}
-        verifiedA2UI={
-          message.archivedA2UIPresentation
-            ? {
-                messageId: message.id,
-                root: message.archivedA2UIPresentation,
-                origin: 'owned-archive',
-              }
-            : message.a2uiPresentation
-              ? { messageId: message.id, root: message.a2uiPresentation }
-              : undefined
-        }
+        verifiedA2UI={verifiedConversationA2UI(shown)}
       />
     );
+    // The read-only route offers no action, so it only draws the request.
+    const bubble = message.timelineMark ? (
+      <ConversationTimelineMark mark={message.timelineMark} />
+    ) : message.earlierRequest && renderMessage.onContinueCold ? (
+      <EarlierInterruptedRequest
+        message={message}
+        request={message.earlierRequest}
+        busy={renderMessage.coldResumeBusy}
+        render={draw}
+      />
+    ) : (
+      draw(message)
+    );
+    const focused = Boolean(
+      replyFocus && conversationFocusTurnId(message) === replyFocus.messageId,
+    );
+    // The saved reading position belongs to the current conversation.
+    const onFrame =
+      onReadingLayout && !message.earlierConversation && !message.timelineMark
+        ? (y: number, height: number) => onReadingLayout(message.id, y, height)
+        : undefined;
     rows.push(
       <ReplyMessageContainer
-        key={`${message.id}:${replyFocus && message.retainedTurnId === replyFocus.messageId ? `focus-${replyFocus.generation}` : 'ordinary'}`}
-        readingId={
-          onReadingLayout && !message.previousDisplayOnly
-            ? message.id
-            : undefined
-        }
-        focused={Boolean(
-          replyFocus && message.retainedTurnId === replyFocus.messageId,
-        )}
+        key={`${message.id}:${replyFocus && focused ? `focus-${replyFocus.generation}` : 'ordinary'}`}
+        readingId={onFrame && message.id}
+        focused={focused}
         onLayout={onLayout}
-        onFrame={
-          onReadingLayout && !message.previousDisplayOnly
-            ? (y, height) => onReadingLayout(message.id, y, height)
-            : undefined
-        }
+        onFrame={onFrame}
         onPosition={message.id === anchorId ? onAnchorLayout : undefined}
       >
         {message.role === 'assistant' ? (

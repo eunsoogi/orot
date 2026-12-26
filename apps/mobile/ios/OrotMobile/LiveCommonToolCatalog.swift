@@ -7,8 +7,12 @@ import Foundation
 /// saves of the user's words and of a stored original, in policy order. Reads never write; a save is
 /// written by the app after its on-screen confirmation, never by this transport.
 struct LiveCommonToolCatalog: Equatable {
-    static let resultLimit = 8192
+    /// One bound for the result of every read. The app uses the same number (`liveResultLimit`).
+    static let resultLimit = 32 * 1024
     static let readItemLimit = 8
+    /// One bound for the arguments of every tool, beyond any length a tool itself accepts, so that
+    /// its own parser judges them. The app uses the same number (`liveArgumentLimit`).
+    static let argumentLimit = 16 * 1024
     let policy: String
     let revision: String
     var searches: Set<String> = []
@@ -17,13 +21,15 @@ struct LiveCommonToolCatalog: Equatable {
     static let v4 = Self(policy: "common-tools-v4", revision: "canonical-conversation-reads-v4")
 
     static let v5 = Self(policy: "common-tools-v5", revision: "canonical-conversation-search-v5")
+    /// The newer agreement names more kinds of records; the tools are the same.
+    static let v6 = Self(policy: "common-tools-v6", revision: v5.revision)
     private static let searchNames = ["public-web-search", "europe-pmc-publication-search"]
 
     /// JS checks each service grant. Native independently compares the mandatory base
-    /// and the exact app-owned descriptors of the offered v5 subset in catalog order.
+    /// and the exact app-owned descriptors of the offered search subset in catalog order.
     static func named(_ policy: String, requested: [String: Any] = [:]) -> Self? {
-        guard policy == v5.policy else { return [v3, v4].first { $0.policy == policy } }
-        var selected = v5
+        guard var selected = [v3, v4, v5, v6].first(where: { $0.policy == policy }) else { return nil }
+        guard [v5, v6].contains(selected) else { return selected }
         let tools = requested["tools"] as? [[String: Any]] ?? []
         selected.searches = Set(tools.compactMap { $0["name"] as? String }).intersection(searchNames)
         return selected
@@ -73,33 +79,48 @@ struct LiveCommonToolCatalog: Equatable {
         return tools
     }
 
-    /// Envelope bounds only: keys must be the stock parameter properties.
     func boundedArguments(_ name: String, _ raw: String) -> Bool {
-        if name == RealtimeVoiceCanonicalHealthAdmission.name {
-            return names.contains(name) && RealtimeVoiceCanonicalHealthAdmission.boundedArguments(raw)
-        }
-        guard let descriptor = descriptors.first(where: { $0["name"] as? String == name }),
-              let properties = (descriptor["parameters"] as? [String: Any])?["properties"] as? [String: Any],
-              (2 ... Self.argumentLimit(properties)).contains(raw.utf8.count),
+        descriptors.first { $0["name"] as? String == name }.map { Self.boundedArguments($0, raw) } == true
+    }
+
+    /// Envelope bounds only: keys must be the ones the model was told about.
+    static func boundedArguments(_ descriptor: [String: Any], _ raw: String) -> Bool {
+        guard (2 ... argumentLimit).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]
         else { return false }
-        return Set(object.keys).isSubset(of: Set(properties.keys))
+        return argumentNames(descriptor).isSuperset(of: object.keys)
     }
+
+    static func argumentNames(_ descriptor: [String: Any]) -> Set<String> {
+        Set(((descriptor["parameters"] as? [String: Any])?["properties"] as? [String: Any] ?? [:]).keys)
+    }
+
+    /// The app's answer to values it cannot run, for any tool. It names neither tool nor values.
+    static let argumentsNotRun = #"{"reason":"invalid_arguments","status":"not_run"}"#
 
     /// The exact projected read result: tool, at most eight items, completeness.
     /// Only an empty, incomplete result can also say its source was unavailable.
     static func validResult(_ name: String, _ raw: String) -> Bool {
+        if raw == argumentsNotRun {
+            return v4.names.contains(name) || searchNames.contains(name)
+        }
         if name == RealtimeVoiceCanonicalHealthAdmission.name {
             return RealtimeVoiceCanonicalHealthAdmission.validResult(raw)
         }
-        if saves.contains(where: { $0["name"] as? String == name }) {
+        if isSave(name) {
             return validSaveResult(name, raw)
         }
         guard v4.names.contains(name) || searchNames.contains(name), (1 ... resultLimit).contains(raw.utf8.count),
               let object = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-              object["tool"] as? String == name,
-              let complete = object["complete"] as? NSNumber, CFGetTypeID(complete) == CFBooleanGetTypeID(),
-              let items = object["items"] as? [[String: String]], items.count <= readItemLimit
+              object["tool"] as? String == name
+        else { return false }
+        return validBody(object, itemLimit: readItemLimit)
+    }
+
+    /// The tool, its items, completeness and nothing else but a missing source.
+    static func validBody(_ object: [String: Any], itemLimit: Int) -> Bool {
+        guard let complete = object["complete"] as? NSNumber, CFGetTypeID(complete) == CFBooleanGetTypeID(),
+              let items = object["items"] as? [[String: String]], items.count <= itemLimit
         else { return false }
         if let unavailable = object["unavailable"] {
             guard object.count == 4, items.isEmpty, !complete.boolValue, let unavailable = unavailable as? NSNumber,

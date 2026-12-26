@@ -9,6 +9,7 @@ import { t } from '../../i18n';
 import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import { openBundledNutritionReference } from '../../nutritionReference/openBundledNutritionReference';
 import { changeUnit } from '../testSupport/mealFoodUnitTestSupport';
+import { expectNutritionRows } from '../testSupport/nutritionRows';
 import {
   cases,
   item,
@@ -88,11 +89,7 @@ test.each(cases)(
       expect(form().getByText('당류 (g)')).toBeVisible();
       expect(form().getByText('열량 (kcal)')).toBeVisible();
       expect(form().getByText('나트륨 (mg)')).toBeVisible();
-      if (largeType)
-        expect(form().getByTestId('diet-food-snapshot-macro-strip')).toHaveProp(
-          'horizontal',
-          true,
-        );
+      if (largeType) expectNutritionRows('diet-food-snapshot-macro', true);
       await measurePortion(geometry);
       expect(dock()).toHaveProp('layoutMode', side);
       expect(dock().props.actions).toEqual([
@@ -117,27 +114,29 @@ test.each(cases)(
       expect(dock()).toHaveProp('layoutMode', side);
       expect(dock()).toHaveProp('railAvailableHeight', 80);
       expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
-      expect(form().queryByRole('button', { name: '저장' })).toBeNull();
+      expect(screen.queryByTestId('diet-food-editor-back')).toBeNull();
+      expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
       expect(form().getByLabelText('열량 (kcal)')).toHaveDisplayValue('13');
       if (side === 'left') {
-        // One entire target fits in the current rail. Keep each real action
-        // on its own direct vertical page rather than hiding them in More.
         expect(dock().props.scrollRailPlan.pages).toEqual([
           ['page:back-food-search'],
           ['page:save-food-nutrition'],
         ]);
-        expect(screen.getAllByTestId('diet-food-editor-back')).toHaveLength(1);
         expect(
           screen.queryByTestId('navigation-page-action-overflow'),
         ).toBeNull();
+        expect(dock().props.shortRailMountRequest.granted).toBe(false);
         await reportShortRailMount(dock(), true, 1);
-        await fireEvent.press(
-          within(dock()).getByTestId('diet-food-editor-back'),
-        );
+        expect(dock().props.shortRailMountRequest.granted).toBe(true);
+        expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
+        await fireEvent(dock(), 'action', {
+          nativeEvent: {
+            id: 'page:back-food-search',
+            railActionOwner: dock().props.railActionOwner,
+          },
+        });
         expect(menu).not.toHaveBeenCalled();
       } else {
-        expect(screen.queryByTestId('diet-food-editor-back')).toBeNull();
-        expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
         expect(dock()).toHaveProp('actions', []);
         await fireEvent(
           screen.getByTestId('diet-food-search-surface'),

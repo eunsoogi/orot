@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unlockedDevice';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';

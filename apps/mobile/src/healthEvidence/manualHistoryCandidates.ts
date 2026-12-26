@@ -1,3 +1,4 @@
+import { isWithinLocalDays } from '@orot/agent-runtime';
 import type { ManualHistoryEvidence, ManualHistoryQuery } from '@orot/domain';
 import {
   manualHistoryEvidenceLaneLimits,
@@ -15,6 +16,8 @@ const {
 export interface ManualHistoryCandidateSelection {
   readonly candidates: readonly ManualHistoryEvidence[];
   readonly hasMoreCandidates: boolean;
+  /** An entry without a date matches the search and is not in the period. */
+  readonly undatedMatch?: true;
 }
 
 function dateQuery(
@@ -29,6 +32,12 @@ function dateQuery(
   if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) {
     throw new RangeError('Evidence time range must advance.');
   }
+  if (scope.localDays)
+    return {
+      dateStatus: 'known',
+      effectiveDateFrom: scope.localDays.first,
+      effectiveDateThrough: scope.localDays.last,
+    };
   return {
     dateStatus: 'known',
     effectiveDateFrom: new Date(from).toISOString().slice(0, 10),
@@ -42,6 +51,8 @@ function dateOverlapsRange(
 ): boolean {
   if (!scope?.timeRange) return true;
   if (entry.effectiveDate.status !== 'known') return false;
+  if (scope.localDays)
+    return isWithinLocalDays(entry.effectiveDate.date, scope.localDays);
   const start = Date.parse(`${entry.effectiveDate.date}T00:00:00.000Z`);
   const end = start + 24 * 60 * 60 * 1000;
   const from = Date.parse(scope.timeRange.fromInclusive);
@@ -54,6 +65,17 @@ function queryTerms(query: string): string[] {
   return [...new Set(terms)]
     .slice(0, MAX_MANUAL_HISTORY_TERMS)
     .map(term => term.slice(0, MAX_MANUAL_HISTORY_TERM_LENGTH));
+}
+
+function isUndatedMatch(
+  entry: ManualHistoryEvidence,
+  terms: readonly string[],
+): boolean {
+  const text = entry.text.normalize('NFKC').toLowerCase();
+  return (
+    entry.effectiveDate.status === 'unknown' &&
+    terms.some(term => text.includes(term.toLowerCase()))
+  );
 }
 
 /** Reads a small current-only window, with matching older entries alongside recent entries. */
@@ -72,26 +94,36 @@ export async function readManualHistoryCandidates(
     return { candidates: [], hasMoreCandidates: false };
 
   const range = dateQuery(scope);
+  const terms = queryTerms(query);
+  let undatedMatch = false;
   let candidates: ManualHistoryEvidence[] = [];
   let hasMoreCandidates = false;
   if (scope?.sourceIds) {
     const ids = [...new Set(scope.sourceIds)];
     hasMoreCandidates = ids.length > MAX_MANUAL_HISTORY_CANDIDATES;
-    candidates = (
+    const selected = (
       await Promise.all(
         ids
           .slice(0, MAX_MANUAL_HISTORY_CANDIDATES)
           .map(id => repository.getEvidence(id)),
       )
-    ).filter(
-      (entry): entry is ManualHistoryEvidence =>
-        entry !== null && dateOverlapsRange(entry, scope),
-    );
+    ).filter(entry => entry !== null);
+    candidates = selected.filter(entry => dateOverlapsRange(entry, scope));
+    undatedMatch =
+      scope.localDays !== undefined &&
+      selected.some(entry => isUndatedMatch(entry, terms));
   } else {
-    const terms = queryTerms(query);
-    const { recent, matching } = repository.listEvidenceLanes
-      ? await repository.listEvidenceLanes(range, terms)
-      : await readIndividualLanes(repository, range, terms);
+    const lanes = (dates: ReturnType<typeof dateQuery>) =>
+      repository.listEvidenceLanes
+        ? repository.listEvidenceLanes(dates, terms)
+        : readIndividualLanes(repository, dates, terms);
+    const { recent, matching } = await lanes(range);
+    // Only the fact that a match exists leaves this read. Its text, its
+    // identity and the number of matches do not.
+    if (scope?.localDays && terms.length > 0)
+      undatedMatch = (await lanes({ dateStatus: 'unknown' })).matching.some(
+        entries => entries.length > 0,
+      );
     hasMoreCandidates =
       recent.length > MAX_MANUAL_HISTORY_CANDIDATES ||
       matching.some(entries => entries.length >= MANUAL_HISTORY_QUERY_LIMIT);
@@ -106,7 +138,11 @@ export async function readManualHistoryCandidates(
 
   if (signal?.aborted)
     throw new Error('The local evidence request was cancelled.');
-  return { candidates, hasMoreCandidates };
+  return {
+    candidates,
+    hasMoreCandidates,
+    ...(undatedMatch && { undatedMatch }),
+  };
 }
 
 /** Preserve the existing read sequence for adapters without the bounded SQL capability. */

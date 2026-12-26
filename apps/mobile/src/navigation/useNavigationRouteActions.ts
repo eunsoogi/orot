@@ -9,16 +9,12 @@ import {
 export function useNavigationRouteActions(
   actions: readonly NavigationRouteAction[],
   enabled = true,
-  // Use an actual semantic owner key, not a prop object reconstructed on render.
-  logicalOwner?: string | number | symbol,
 ): boolean {
   const host = useContext(NavigationPrimaryActionContext);
   const ownerKey = useRef(host?.routeKey);
   ownerKey.current ??= host?.routeKey;
   const readPlace = useNavigationActionPlace();
   const currentActions = useRef(actions);
-  const currentLogicalOwner = useRef(logicalOwner);
-  currentLogicalOwner.current = logicalOwner;
   const pending = useRef(new Map<string, symbol>());
   const previousActions = useRef(new Map<string, NavigationRouteAction>());
   currentActions.current = actions;
@@ -38,6 +34,7 @@ export function useNavigationRouteActions(
         busy,
         emphasis,
         railAnchor,
+        keepDirect,
         directCommit,
       }) => ({
         id,
@@ -52,6 +49,7 @@ export function useNavigationRouteActions(
         busy,
         emphasis,
         railAnchor,
+        keepDirect,
         directCommit,
       }),
     ),
@@ -91,7 +89,6 @@ export function useNavigationRouteActions(
         );
         if (
           !active ||
-          currentLogicalOwner.current !== logicalOwner ||
           !current ||
           current.disabled ||
           pending.current.has(action.id)
@@ -126,6 +123,6 @@ export function useNavigationRouteActions(
       active = false;
       unregister();
     };
-  }, [register, readPlace, signature, enabled, logicalOwner]);
+  }, [register, readPlace, signature, enabled]);
   return host !== null && enabled;
 }

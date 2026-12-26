@@ -1,20 +1,18 @@
-import { useOwnedModalCompactClose } from '../layout/MeasuredModalRail';
-import type { DietFoodSearchRail } from './useDietFoodSearchRail';
-import { useCallback, useMemo, useRef, type ComponentRef } from 'react';
-import type { View } from 'react-native';
-import { navigationText } from '../i18n/navigation';
-import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
 import {
-  useMeasuredModalShortCloseContent,
-  type ModalShortExternalBody,
-} from '../layout/useMeasuredModalShortCloseContent';
+  useModalCompactActionLane,
+  useOwnedModalCompactClose,
+} from '../layout/MeasuredModalRail';
+import { useModalGlassCloseControl } from '../layout/ModalGlassCloseAction';
+import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
+import type { DietFoodSearchRail } from './useDietFoodSearchRail';
+import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
+import { useMeasuredModalInlineCloseContent } from '../layout/useMeasuredModalShortCloseContent';
 
 export function useDietEditorDismissal({
   glass,
   hidden,
   rail,
-  railCloseAvailable,
-  isRailEscapeCurrent,
+  railActions,
   preserving,
   back,
   close,
@@ -24,8 +22,7 @@ export function useDietEditorDismissal({
   glass: boolean;
   hidden?: boolean;
   rail?: DietFoodSearchRail;
-  railCloseAvailable: boolean;
-  isRailEscapeCurrent: () => boolean;
+  railActions?: readonly NavigationRouteAction[];
   preserving: boolean;
   back: boolean;
   close: () => void;
@@ -33,6 +30,7 @@ export function useDietEditorDismissal({
   id: string;
 }) {
   const enabled = glass && !hidden;
+  const { occupiedShort } = useModalCompactActionLane();
   const compact = useOwnedModalCompactClose(
     rail,
     enabled && !rail,
@@ -41,57 +39,45 @@ export function useDietEditorDismissal({
     disabled,
     true,
   );
-  const escape = useDietEditorShortClose(
-    enabled && !railCloseAvailable && !compact.show && !disabled,
-    id,
+  const control = useModalGlassCloseControl({
+    actionId: back ? 'page:back-food-search' : 'page:close-food-search',
     back,
     close,
-    isRailEscapeCurrent,
+    disabled: disabled || !enabled,
+    rail,
+    railActions,
+    testID: id,
+  });
+  const recover = Boolean(
+    enabled &&
+    !disabled &&
+    !compact.show &&
+    (rail || occupiedShort) &&
+    !control.hasDirectRailClose,
   );
-  return { compact, escape };
-}
-
-function useDietEditorShortClose(
-  enabled: boolean,
-  testID: string,
-  back: boolean,
-  close: () => void,
-  isRailEscapeCurrent: () => boolean,
-) {
-  const heading = useRef<ComponentRef<typeof View>>(null);
-  const body = useRef<ModalShortExternalBody | null>(null);
-  // The whole centered lane includes the visible form and its real scroll clip.
-  const content = useMemo(() => ({ heading, body }), []);
-  const { root, clearance, replaceBody, invalidate } =
-    useMeasuredModalShortCloseContent(enabled, testID, content);
-  const bindLane = useCallback(
-    (host: ComponentRef<typeof View> | null) => {
-      heading.current = host;
-      body.current = host ? { kind: 'inline', host } : null;
-      replaceBody();
-    },
-    [replaceBody],
-  );
-  const label = back ? navigationText.back : navigationText.close;
+  const body = useMeasuredModalInlineCloseContent(recover, id);
+  const closeAction = control.actions[0]!;
   return {
-    root,
-    bindLane,
-    invalidate,
-    action: clearance ? (
-      <ModalShortRailCloseEscape
-        action={{
-          id: testID,
-          testID,
-          label: label.label,
-          accessibilityLabel: label.accessibilityLabel,
-          systemImageName: back ? 'chevron.backward' : 'xmark',
-        }}
-        onClose={() => {
-          if (isRailEscapeCurrent()) close();
-        }}
-        testID={testID + '-short-safe-slot'}
-        contentClearance={clearance}
-      />
-    ) : null,
+    compact,
+    control,
+    escape: {
+      root: body.root,
+      bindLane: body.bind,
+      invalidate: body.invalidate,
+      accessibilityEscape: control.activateAccessibilityEscape,
+      action:
+        recover && body.clearance ? (
+          <ModalShortRailCloseEscape
+            action={closeAction}
+            ownedSide={rail?.side}
+            ownedAxis={rail?.ownedAxis}
+            actions={rail ? control.actions : undefined}
+            onAction={control.activateRailEscape}
+            onClose={() => control.activateRailEscape(closeAction.id)}
+            testID={id + '-short-safe-slot'}
+            contentClearance={body.clearance}
+          />
+        ) : null,
+    },
   };
 }

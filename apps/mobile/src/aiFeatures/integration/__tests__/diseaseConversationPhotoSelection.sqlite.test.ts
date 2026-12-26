@@ -5,7 +5,6 @@ import {
   mealWith,
   photo,
 } from '../../../../../../packages/storage/__tests__/mealStorageSupport';
-import type { DiseaseHypothesisRunOutcome } from '../../../diseaseHypotheses/types';
 import { conversationPhotoExclusion } from '../../../healthEvidence/analysisExclusions';
 import {
   decoded,
@@ -15,12 +14,12 @@ import {
   photoId,
   secondJPEG,
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
-import { diseaseRunnerWithConversation } from '../diseaseConversationEvidence';
+import {
+  runRoutedPossibility as possibility,
+  sentImages,
+  type PhotoFixture as Fixture,
+} from '../testSupport/routedPossibilityRunFixture';
 
-type Fixture = Awaited<ReturnType<typeof openPhotoAnalysis>>;
-type Workflow = Parameters<
-  Parameters<typeof diseaseRunnerWithConversation>[0]
->[0];
 const day = 86_400_000;
 const end = Date.parse(period.toExclusive);
 /** The first instant of the reviewed 90 days that end when the run starts. */
@@ -30,45 +29,6 @@ const localDate = (ms: number) =>
   new Intl.DateTimeFormat('en-CA', {
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   }).format(new Date(ms));
-const modelLines = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
-const result = (missingData: readonly string[]) =>
-  ({
-    status: 'workflow',
-    result: {
-      status: 'result',
-      value: { hypotheses: [{ missingData }] },
-      citations: [],
-      coverage: [],
-      checkpoint: {},
-    },
-  }) as unknown as DiseaseHypothesisRunOutcome;
-const sentImages = (f: Fixture) =>
-  f.photo.startPhotoResponse.mock.calls.map(([, , { directPhoto }]) =>
-    'jpegBase64s' in directPhoto
-      ? directPhoto.jpegBase64s.map(decoded)
-      : 'jpegBase64' in directPhoto
-        ? [decoded(directPhoto.jpegBase64)]
-        : [],
-  );
-const missingData = (outcome: DiseaseHypothesisRunOutcome) =>
-  outcome.status === 'workflow' && outcome.result.status === 'result'
-    ? outcome.result.value.hypotheses[0]!.missingData
-    : undefined;
-
-/** Run a new possibility over a synthetic runner that returns `lines`. */
-async function possibility(f: Fixture, lines: readonly string[] = ['기존']) {
-  const runner = jest.fn(async (_workflow: Workflow) => result(lines));
-  const outcome = await diseaseRunnerWithConversation(
-    runner as never,
-    f.selected,
-    f.photo.controller.signal,
-    () => period.toExclusive,
-  )({ request: '질환 가능성' } as unknown as Workflow, undefined);
-  const context = runner.mock.calls[0]![0].context as
-    { conversationPhotoContext?: string[] } | undefined;
-  return { outcome, photos: context?.conversationPhotoContext ?? [] };
-}
-
 /** Five single-photo attachments, oldest first, alternating the two JPEGs. */
 async function fiveAttachments(f: Fixture) {
   const days = [1, 10, 20, 30, 40];
@@ -87,7 +47,7 @@ test('more than four images: the newest four go out in attachment order and the 
   try {
     await f.approve();
     const oldest = await fiveAttachments(f);
-    const { outcome, photos } = await possibility(f);
+    const { appLines, photos } = await possibility(f);
     // Files are read newest first while choosing; the oldest is never read.
     expect(f.read.mock.calls.map(([id]) => id)).toEqual(
       ['5', '4', '3', '2'].map(photoId),
@@ -99,8 +59,11 @@ test('more than four images: the newest four go out in attachment order and the 
     );
     expect(photos).toHaveLength(4);
     expect(photos[0]).toContain('팔의 푸른 자국');
-    expect(missingData(outcome)).toEqual([
-      '기존',
+    expect(appLines).toEqual([
+      expect.stringMatching(/^이 결과에 참고한 사진: /),
+      expect.stringMatching(/^이 결과에 참고한 사진: /),
+      expect.stringMatching(/^이 결과에 참고한 사진: /),
+      expect.stringMatching(/^이 결과에 참고한 사진: /),
       expect.stringMatching(
         new RegExp(`^사진 1장\\(첨부 날짜 ${oldest}\\).*분량을 초과함`),
       ),
@@ -167,7 +130,7 @@ test.each([
   },
 );
 
-test('six model lines, a meal and one omitted photo: both app lines are shown', async () => {
+test('a meal and an omitted photo each keep their own app line', async () => {
   const f = await openPhotoAnalysis();
   try {
     await f.approve('analysis', true);
@@ -178,14 +141,30 @@ test('six model lines, a meal and one omitted photo: both app lines are shown', 
       meal,
     );
     await f.add('1', undefined, 1, at(start + day));
-    const { outcome } = await possibility(f, modelLines);
-    expect(missingData(outcome)).toEqual([
-      'm1',
-      'm2',
-      'm3',
-      'm4',
+    const { appLines } = await possibility(f);
+    expect(appLines).toEqual([
       expect.stringMatching(/^사진 1장/),
       '식단 기록 1건은 질환 가능성 검토에 사용하지 않았어요.',
+    ]);
+  } finally {
+    f.close();
+  }
+});
+
+test('a missing file and the image budget only omit their own photos', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    await f.approve();
+    const three = [firstJPEG, secondJPEG, firstJPEG];
+    await f.add('1', three);
+    await f.add('2', undefined, 2);
+    const { appLines, photos } = await possibility(f);
+    expect(sentImages(f)).toEqual([three.map(decoded)]);
+    expect(photos).toHaveLength(3);
+    expect(photos[1]).toContain('팔의 푸른 자국');
+    expect(appLines).toEqual([
+      expect.stringMatching(/^이 결과에 참고한 사진: .* 3장$/),
+      expect.stringMatching(/^사진 2장/),
     ]);
   } finally {
     f.close();

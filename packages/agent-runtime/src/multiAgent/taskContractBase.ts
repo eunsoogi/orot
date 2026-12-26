@@ -11,6 +11,15 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly portableResearchPlanner?: true;
   /** App-owned report generation can use the selected external adapter's default at every stage. */
   readonly providerDefaultReportOutput?: true;
+  /** Report continuation may corroborate exact current evidence while adding new evidence. */
+  readonly nativeEvidenceProgress?: 'until_unchanged';
+  /** An app-owned report may be corrected again while each answer fails for a new
+   * reason. A repeated reason or answer is no progress and ends the run. */
+  readonly correctUntilUnchanged?: true;
+  /** The selected native transport owns an automatic callback even when its
+   * initial material is metadata only. Final factual results still need
+   * current admitted evidence; this controls tool-choice, not acceptance. */
+  readonly initialNativeToolMode?: 'auto';
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */
   readonly stageNativeRevisionOnBudgetOverflow?: true;
   /** Let an overflowing local 4K first required read use the same staged plan. */
@@ -35,14 +44,25 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly correctsResultOverIncompleteEvidence?: true;
   /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
    * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
-  embeddedResultCitationIds?(value: unknown): readonly string[] | undefined;
-  /** Decode a missing mirror without changing the established native writer schema or prompt. */
-  readonly keepResultCitationWire?: true;
+  embeddedResultCitationIds?(
+    value: unknown,
+    input?: TaskResponderInput,
+  ): readonly string[] | undefined;
+  /** The live app owner can attest the exact consulted source of a selected
+   * request. An absent or empty redundant citation list is not new evidence. */
+  appOwnedConsultedCitationIds?(
+    value: unknown,
+    input: TaskResponderInput,
+  ): readonly string[] | undefined;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
-  citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;
+  citationsCoverResult?(
+    value: TResult,
+    citations: readonly EvidenceReference[],
+    input?: TaskResponderInput,
+  ): boolean;
   /** A typed task may prove a reduced result using only citations bound from the intact response.
-   * Used only after the existing correction returns the same recoverable task failure. */
+   * The subset is independently validated before correction or publication. */
   recoverCorrectedSubset?(
     value: JsonValue,
     input: TaskResponderInput,

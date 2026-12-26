@@ -119,7 +119,7 @@ test.each(['registered', 'not-permitted'] as const)(
       // The canonical Live result carries the typed evidence content.
       const projected = canonicalLiveHealthPayload(read!);
       expect(projected?.serialized).toContain('typed_heart_rate');
-      expect(projected?.serialized).toContain('ordinary_average');
+      expect(projected?.serialized).toContain('평균 심박수');
       expect(chat.generate).not.toHaveBeenCalled();
     } finally {
       local.close();

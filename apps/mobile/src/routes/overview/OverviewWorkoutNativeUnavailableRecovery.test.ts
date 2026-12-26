@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import { readOverviewHeartWorkout } from './readOverviewHeartWorkout';
-import { setup } from './testSupport/overviewWorkoutCardHarness';
+import { one, setup, two } from './testSupport/overviewWorkoutCardHarness';
 
 test.each(['same', 'lock', 'changed cohort'] as const)(
   'an untyped transport rejection does not grant retry on foreground (%s)',
@@ -45,6 +45,41 @@ test('a native lock report before the first read does not block it or need a rec
     expect(result.retryWorkout).toBeUndefined();
     expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
   } finally {
+    lane.close();
+  }
+});
+
+test('reads the stored workouts of seven local days and gives the reading up at local midnight', async () => {
+  const lane = await setup();
+  const abort = new AbortController();
+  const now = new Date();
+  try {
+    const read = await readOverviewHeartWorkout(abort, () => true, now);
+    expect(read.result.status).toBe('available');
+    const request = lane.queryWorkoutPeriodHeartRate.mock.calls[0]![0];
+    const from = new Date(now);
+    from.setHours(0, 0, 0, 0);
+    from.setDate(from.getDate() - 6);
+    expect(request.fromInclusive).toBe(from.toISOString());
+    expect(request.toExclusive).toBe(now.toISOString());
+    expect(request.workouts.map(workout => workout.id)).toEqual([
+      one.toLowerCase(),
+      two.toLowerCase(),
+    ]);
+    expect(read.snapshotCurrent?.()).toBe(true);
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    const clock = jest.spyOn(Date, 'now');
+    try {
+      clock.mockReturnValue(midnight.getTime() - 1);
+      expect(read.snapshotCurrent?.()).toBe(true);
+      clock.mockReturnValue(midnight.getTime());
+      expect(read.snapshotCurrent?.()).toBe(false);
+    } finally {
+      clock.mockRestore();
+    }
+  } finally {
+    abort.abort();
     lane.close();
   }
 });

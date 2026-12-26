@@ -1,3 +1,4 @@
+import '../../layout/testSupport/ordinaryTextSize';
 import '../../../test-support/mocks/safeArea';
 import {
   act,
@@ -6,8 +7,12 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, View, type HostInstance } from 'react-native';
+import { View, type HostInstance } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import {
+  expectNoBand,
+  shellTopFrames,
+} from '../../layout/testSupport/topActionFrames';
 import { HealthRecordsRoute } from '../../routes/HealthRecordsRoute';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
@@ -16,14 +21,13 @@ import { createNavigationController } from '../../navigation/navigationControlle
 import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { attached } from '../../navigation/testSupport/physicalRailHarness';
+
 const frame = { x: 0, y: 0, width: 390, height: 768 };
 const safe = { top: 59, right: 0, bottom: 34, left: 0 };
-const band = { x: 0, y: 0, width: 390, height: 80 };
 const titleID = 'health-records-detail-title';
-const bandID = 'navigation-registered-heading-band';
 const retryID = 'health-records-detail-retry';
 const listID = 'health-records-detail-scroll';
-const hostedID = 'navigation-hosted-route-actions';
+const hostedID = 'navigation-floating-actions';
 const cursor = {
   id: 'synthetic-next-page',
   effectiveAt: '2026-01-06T12:00:00.000Z',
@@ -33,16 +37,13 @@ type Measure = (
   ancestor: HostInstance,
   callback: (x: number, y: number, width: number, height: number) => void,
 ) => void;
-const regionStyle = () =>
-  StyleSheet.flatten(
-    screen.getByTestId('navigation-content-region').props.style,
-  );
 afterEach(() => jest.restoreAllMocks());
+
 async function mount(category: Category, nextPage = false) {
   const native = View as unknown as { prototype: { measureLayout: Measure } };
   jest
     .spyOn(native.prototype, 'measureLayout')
-    .mockImplementation((_host, read) => read(0, 0, band.width, band.height));
+    .mockImplementation((_host, read) => read(20, 83, 140, 42));
   const controller =
     createNavigationController<AppNavigationRoute>('health-records');
   controller.push('health-records-detail');
@@ -91,6 +92,7 @@ async function mount(category: Category, nextPage = false) {
     load: category === 'medications' ? medications : observations,
   };
 }
+
 async function report(
   nativeEvent: object = {
     hasHinge: false,
@@ -109,42 +111,29 @@ async function report(
     { nativeEvent },
   );
 }
-async function admitTitle(width: number) {
-  const measure = (id: string, layout: typeof frame) =>
-    fireEvent(screen.getByTestId(id), 'layout', { nativeEvent: { layout } });
-  await measure('navigation-visible-viewport', frame);
-  await measure(bandID, band);
-  await measure('navigation-registered-heading-title', {
-    x: 20,
-    y: 24,
-    width,
-    height: 42,
-  });
-}
 
 const categories = ['blood_pressure', 'medications'] as const;
 
 test.each(categories)(
-  'initial %s Retry uses one measured title lane without moving its list or period controls',
+  'initial %s Retry floats over the list, its title and period controls',
   async category => {
     const h = await mount(category);
     await report();
-    await screen.findByTestId(retryID);
-    expect(regionStyle().top).toBe(59);
-    expect(screen.queryByTestId(hostedID)).toBeNull();
-    const pending = within(
-      screen.getByTestId('navigation-direct-pending-dock'),
-    );
-    expect(pending.getByTestId(retryID)).toBeVisible();
+    expect(await screen.findByTestId(retryID)).toBeVisible();
     const list = screen.getByTestId(listID);
-    await admitTitle(140);
-    expect(regionStyle().top).toBe(59);
+    await fireEvent(
+      screen.getByTestId('navigation-visible-viewport'),
+      'layout',
+      { nativeEvent: { layout: frame } },
+    );
+    expectNoBand(59);
+    expect(shellTopFrames(390)).toEqual({ [retryID]: [326, 82, 44, 44] });
     expect(screen.getAllByTestId(titleID)).toHaveLength(1);
     const retry = within(screen.getByTestId(hostedID)).getByTestId(retryID);
     expect(screen.getAllByTestId(retryID)).toHaveLength(1);
     expect(retry).toHaveStyle({ width: 44, height: 44 });
     expect(within(list).queryByTestId(retryID)).toBeNull();
-    expect(within(list).queryByTestId(titleID)).toBeNull();
+    expect(within(list).getByTestId(titleID)).toBeVisible();
     expect(screen.queryByTestId('navigation-back')).toBeNull();
     await fireEvent.press(within(list).getByTestId('health-record-period-all'));
     expect(h.onSelectionChange).toHaveBeenCalledWith({
@@ -173,30 +162,6 @@ test.each(categories)(
 );
 
 test.each(categories)(
-  'an unfit %s title leaves one accessible fallback Retry',
-  async category => {
-    const h = await mount(category);
-    await report();
-    await admitTitle(348);
-    expect(screen.queryByTestId(hostedID)).toBeNull();
-    expect(regionStyle().top).toBe(59);
-    expect(screen.getAllByTestId(retryID)).toHaveLength(1);
-    expect(
-      within(screen.getByTestId(listID)).queryByTestId(retryID),
-    ).toBeNull();
-    await fireEvent.press(
-      within(screen.getByTestId('navigation-direct-pending-dock')).getByTestId(
-        retryID,
-      ),
-    );
-    expect(
-      await screen.findByTestId('health-records-detail-empty'),
-    ).toBeVisible();
-    expect(h.load).toHaveBeenCalledTimes(2);
-  },
-);
-
-test.each(categories)(
   'pagination Retry for %s never becomes a route title action',
   async category => {
     const h = await mount(category, true);
@@ -209,8 +174,7 @@ test.each(categories)(
         : 'health-records-load-older';
     await fireEvent.press(within(list).getByTestId(moreID));
     expect(within(list).getByTestId(retryID)).toBeVisible();
-    expect(screen.queryByTestId(bandID)).toBeNull();
-    expect(regionStyle().top).toBe(59);
+    expectNoBand(59);
     await fireEvent.press(within(list).getByTestId(retryID));
     expect(h.load).toHaveBeenCalledTimes(3);
     if (category === 'medications') {
@@ -241,7 +205,6 @@ test.each([
     expect(
       within(screen.getByTestId(listID)).getByTestId(titleID),
     ).toBeVisible();
-    expect(screen.queryByTestId(bandID)).toBeNull();
     const dock = screen.getByTestId('navigation-page-action-surface');
     expect(dock).toHaveProp('layoutMode', side);
     await fireEvent.press(within(dock).getByTestId(retryID));

@@ -1,5 +1,11 @@
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { Button, Dimensions, StyleSheet } from 'react-native';
 import { AiFeatureFlowScreen } from '../../aiFeatures/integration/AiFeatureFlowScreen';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
@@ -9,7 +15,7 @@ import type { NavigationGeometryPayload } from '../../navigation/navigationGeome
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
-import { source, restored } from '../testSupport/savedSummaryRouteFixture';
+import { restored } from '../testSupport/savedSummaryRouteFixture';
 
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 const originalWindow = Dimensions.get('window');
@@ -112,13 +118,11 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('restores saved analysis and source across expanded and narrow production routes', async () => {
+test('keeps the saved summary list selectable across expanded and narrow production routes', async () => {
   const controller = createNavigationController<AppNavigationRoute>('root');
   routeController = controller;
-  const assessment = jest.fn();
-  const onOpenSource = jest.fn();
+  const onRestoreSummary = jest.fn();
   const services = {
-    generateDiseaseHypotheses: assessment,
     summaryHistory: {
       list: async () => [
         {
@@ -144,21 +148,21 @@ test('restores saved analysis and source across expanded and narrow production r
       {actions =>
         actions.route.name === 'root' ? (
           <Button
-            title="Open saved analysis"
-            testID="open-saved-analysis"
-            onPress={() => actions.push('saved-analysis')}
+            title="Open saved summaries"
+            testID="open-saved-summaries"
+            onPress={() => actions.push('summary-history')}
           />
-        ) : actions.route.name === 'saved-analysis' ? (
+        ) : actions.route.name === 'summary-history' ? (
           <AiFeatureFlowScreen
-            route="saved-analysis"
+            route="summary-history"
             navigationRouteKey={actions.route.key}
             onFeatureNavigationStateChange={() => undefined}
-            onRouteStateChange={() => undefined}
+            onRestoreSummary={onRestoreSummary}
             onBack={() => undefined}
             onOpenDiseaseHypotheses={() => undefined}
             onOpenExternalEvidence={() => undefined}
             onOpenProviderSelection={() => undefined}
-            onOpenSource={onOpenSource}
+            onOpenSource={() => undefined}
             resolveSelectedAi={async () => ({ status: 'selection-required' })}
             confirmConsent={async () => true}
             selectedAiRevision={0}
@@ -170,26 +174,19 @@ test('restores saved analysis and source across expanded and narrow production r
     </NavigationRouteAdapter>,
   );
 
-  await fireEvent.press(screen.getByTestId('open-saved-analysis'));
-  const routeKey = controller.getSnapshot().currentRoute.key;
+  await fireEvent.press(screen.getByTestId('open-saved-summaries'));
   await fireEvent.press(
     await screen.findByRole('button', { name: /Synthetic/ }),
   );
-  expect(await screen.findByText('Synthetic symptom summary')).toBeTruthy();
+  await waitFor(() => expect(onRestoreSummary).toHaveBeenCalledWith(restored));
 
   activeGeometry = geometry(1280, true);
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   await fireEvent(sensor, 'geometryChange', { nativeEvent: activeGeometry });
 
-  expect(
-    screen.queryByTestId(`navigation-route-columns-${routeKey}`),
-  ).toBeNull();
   expect(columnsAxis()).toBe('column');
-  expect(screen.getByTestId('conversation-saved-summary-detail')).toBeTruthy();
-  expect(screen.queryByTestId('symptom-summary-generate')).toBeNull();
-  expect(screen.queryByTestId('disease-hypotheses-generate')).toBeNull();
-  await fireEvent.press(screen.getByLabelText('원문 근거 열기 건강 기록'));
-  expect(onOpenSource).toHaveBeenCalledWith(source);
+  await fireEvent.press(screen.getByRole('button', { name: /Synthetic/ }));
+  await waitFor(() => expect(onRestoreSummary).toHaveBeenCalledTimes(2));
 
   activeGeometry = geometry(640, false);
   await act(async () => {
@@ -197,12 +194,6 @@ test('restores saved analysis and source across expanded and narrow production r
     await fireEvent(sensor, 'geometryChange', { nativeEvent: activeGeometry });
   });
   expect(columnsAxis()).toBe('column');
-  expect(screen.getByText('Synthetic symptom summary')).toBeTruthy();
-  expect(screen.getByTestId('conversation-saved-summary-detail')).toBeTruthy();
-  expect(screen.queryByTestId('symptom-summary-generate')).toBeNull();
-  expect(screen.queryByTestId('disease-hypotheses-generate')).toBeNull();
-  await fireEvent.press(screen.getByLabelText('원문 근거 열기 건강 기록'));
-  expect(onOpenSource).toHaveBeenCalledTimes(2);
-
-  expect(assessment).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: /Synthetic/ }));
+  await waitFor(() => expect(onRestoreSummary).toHaveBeenCalledTimes(3));
 });

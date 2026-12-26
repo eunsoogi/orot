@@ -14,6 +14,7 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import { FakeBridge } from '../../../../../../packages/provider-openai/__tests__/providerTestSupport';
 import { ragConversationTask } from '../../../ragConversation/task';
 import { serializeAppleRequest } from '../serializeRequest';
+import { streamFromComplete } from '../../../aiFeatures/integration/testSupport/streamFromComplete';
 
 export const batch: EvidenceBatch = {
   items: [
@@ -70,6 +71,8 @@ function providerFor(
         finishReason: 'complete',
       };
     };
+    // Reports arrive as a private stream; it ends with the same scripted reply.
+    streamFromComplete(native);
     return {
       provider: new AppleFoundationModelsProvider(native),
       calls: () => calls,

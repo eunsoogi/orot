@@ -1,14 +1,17 @@
-import { I18nManager } from 'react-native';
-import type { RegisteredHeaderLane } from './navigationRegisteredHeaderLane';
-import {
-  fitHostedActions,
-  floatingSettingsOffset,
-} from './navigationCompactTopOcclusion';
-export {
-  compactTopExtra,
-  floatingSettingsOffset,
-} from './navigationCompactTopOcclusion';
+import { useContext } from 'react';
+import { useWindowDimensions } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
+import {
+  topActionCapacity,
+  topActionLine,
+  topActionRun,
+  topActionTitle,
+} from '../layout/floatingTopActionGeometry';
+import {
+  floatingActionsOffset,
+  floatingSettingsOffset,
+} from './navigationCompactTopOcclusion';
+export { floatingSettingsOffset } from './navigationCompactTopOcclusion';
 import {
   navigationActionPlacement,
   navigationPageActionPlacement,
@@ -18,6 +21,8 @@ import type {
   NavigationGeometrySnapshot,
 } from './navigationGeometry';
 import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
+import { destructiveActionLast } from './navigationPinnedAction';
+import { navigationRailPresentation } from './navigationRailPresentation';
 import type { NavigationRootLayout } from './navigationRootLayout';
 import {
   floatingSettingsGap,
@@ -26,84 +31,38 @@ import {
   type NavigationCompactChrome,
 } from './NavigationTopChrome';
 import { useFloatingSettingsTitle } from './useFloatingSettingsTitle';
+import { DockedKeyboardContext } from './useDockedKeyboardPadding';
 
 export function useCompactChromeGeometry(
   compact: NavigationCompactChrome | undefined,
   layout: NavigationRootLayout,
   geometry: NavigationGeometrySnapshot | null,
   physical: NavigationGeometryRect | undefined,
+  fallbackWidth: number | undefined,
   consumed: EdgeInsets | null,
   safeArea: EdgeInsets | null,
-  header: RegisteredHeaderLane | undefined,
 ) {
-  // A retained physical rail owns all actions regardless of its remaining height.
-  const ownsTop = Boolean(
+  const { fontScale } = useWindowDimensions();
+  const keyboard = useContext(DockedKeyboardContext);
+  const compactPageOwner =
     compact &&
-    !(layout.placement === 'right' && layout.physicalRail) &&
     navigationPageActionPlacement(geometry, layout.placement, 'all') ===
-      'header',
-  );
-  // An ordinary iPhone keeps the existing native/route gesture and Escape
-  // ownership. Only a Duo without its physical rail may float its former Back.
-  const compactBackGesture = Boolean(
-    compact &&
-    !(layout.placement === 'right' && layout.physicalRail) &&
-    navigationActionPlacement(geometry) === 'header',
-  );
+      'header';
+  const directCount = compactPageOwner
+    ? compactRailActionCount(
+        layout,
+        compact,
+        keyboard?.visible ? keyboard.height : 0,
+      )
+    : 0;
   const pages = compact?.pages ?? [];
-  const topBack = compactBackGesture ? undefined : compact?.back;
-  const topActions = topBack ? [topBack, ...pages] : pages;
-  const frameTop = consumed?.top ?? safeArea?.top ?? 0;
-  const title = useFloatingSettingsTitle(
-    compact?.settings ? (compact.settingsPageKey ?? 'root') : undefined,
-    physical,
-    frameTop,
-  );
-  const settingsTop =
-    title.center === undefined
-      ? floatingSettingsGap
-      : Math.max(0, title.center - frameTop - floatingSettingsTarget / 2);
-  const lane = physical;
-  const bounds = compact?.settings && lane && geometry;
-  const settingsOffset =
-    bounds && lane ? floatingSettingsOffset(lane, bounds, settingsTop) : 0;
-  const insetOffset =
-    bounds && lane
-      ? Math.max(settingsOffset, floatingSettingsOffset(lane, bounds))
-      : settingsOffset;
-  const gearGutter = floatingSettingsTrailingGutter + settingsOffset;
-  const gear =
-    bounds && lane
-      ? {
-          x:
-            I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
-              ? lane.x + gearGutter
-              : lane.x + lane.width - gearGutter - floatingSettingsTarget,
-          y: lane.y + settingsTop,
-          width: floatingSettingsTarget,
-          height: floatingSettingsTarget,
-        }
-      : undefined;
-  // A route's own title/body measurement, not available viewport height,
-  // is the witness for floating actions.
-  let hosted =
-    ownsTop && lane && geometry && header && topActions.length
-      ? fitHostedActions(lane, geometry, header, topActions.length, gear)
-      : undefined;
-  const hostedBack = Boolean(hosted && topBack);
-  // A short but proven top band may page the same direct task controls. Back
-  // remains on its original native surface rather than disappearing on other pages.
-  // Its
-  // measured aperture never grows, and a zero-fit band grants nothing.
-  if (!hosted && ownsTop && lane && geometry && header) {
-    for (let count = pages.length; count > 0; count--) {
-      const fit = fitHostedActions(lane, geometry, header, count, gear);
-      if (!fit) continue;
-      hosted = { ...fit, pageSize: count };
-      break;
-    }
-  }
-  const commit = hosted
+  // A side rail owns registered controls only when admitted. Settings and
+  // Back retain their independent behavior.
+  const inline = compactPageOwner
+    ? destructiveActionLast(pages.slice(directCount))
+    : [];
+  // The buttons lie over the content and never take height from it.
+  const commit = compactPageOwner
     ? navigationDirectCommitPlan({
         actions: pages,
         directBottom: pages,
@@ -111,19 +70,74 @@ export function useCompactChromeGeometry(
         canUseRail: false,
       })
     : null;
-  // Until a top surface claims these IDs, preserve their existing route dock.
-  const topPages = hosted ? (hostedBack ? topActions : pages) : [];
+  const frameTop = consumed?.top ?? safeArea?.top ?? 0;
+  const title = useFloatingSettingsTitle(
+    compact?.settings ? (compact.settingsPageKey ?? 'root') : undefined,
+    physical,
+    frameTop,
+  );
+  // Settings alone follows the title of its page. A row of buttons is on the
+  // line that Settings has beside a one-line root title, whatever the title of
+  // this page is; such a title itself only settles the last pixel.
+  const line = topActionLine(fontScale);
+  const measured =
+    title.center === undefined ? undefined : title.center - frameTop;
+  const center = !inline.length
+    ? measured
+    : measured !== undefined && Math.abs(measured - line) < 1
+      ? measured
+      : line;
+  const top =
+    center === undefined
+      ? floatingSettingsGap
+      : Math.max(0, center - floatingSettingsTarget / 2);
+  const lane = physical && geometry ? physical : undefined;
+  const settingsOffset =
+    compact?.settings && lane && geometry
+      ? floatingSettingsOffset(lane, geometry, top)
+      : 0;
+  const insetOffset =
+    compact?.settings && lane && geometry
+      ? Math.max(settingsOffset, floatingSettingsOffset(lane, geometry))
+      : settingsOffset;
+  const settingsReserve = compact?.settings
+    ? floatingSettingsTarget + floatingSettingsGap + settingsOffset
+    : 0;
+  const offsetFor = (count: number) =>
+    lane && geometry && count
+      ? floatingActionsOffset(
+          lane,
+          geometry,
+          top,
+          topActionRun(count),
+          settingsReserve,
+        )
+      : 0;
+  const width =
+    physical?.width ??
+    fallbackWidth ??
+    Math.max(
+      0,
+      (compact?.width ?? 0) - (safeArea?.left ?? 0) - (safeArea?.right ?? 0),
+    );
+  const capacity = topActionCapacity(
+    width,
+    settingsReserve + offsetFor(inline.length),
+  );
+  const shown = Math.min(inline.length, capacity);
+  const actionsReserve = settingsReserve + offsetFor(shown);
   return {
-    hosted,
-    settingsPlacement: { offset: settingsOffset, top: settingsTop },
+    placement: {
+      top,
+      settingsTrailing: floatingSettingsTrailingGutter + settingsOffset,
+      actionsTrailing: floatingSettingsTrailingGutter + actionsReserve,
+      capacity,
+    },
     floatingSettings: {
       viewport: title.viewport,
       measureTitle: title.measureTitle,
       clearBelow: compact?.settings
-        ? Math.max(
-            0,
-            settingsTop + floatingSettingsTarget + floatingSettingsGap,
-          )
+        ? top + floatingSettingsTarget + floatingSettingsGap
         : undefined,
       inset: compact?.settings
         ? floatingSettingsTarget +
@@ -131,17 +145,20 @@ export function useCompactChromeGeometry(
           floatingSettingsTrailingGutter +
           insetOffset
         : 0,
+      title: inline.length
+        ? topActionTitle(width, actionsReserve, shown, fontScale)
+        : undefined,
     },
-    topPages,
+    topPages: inline,
     chrome: {
       moveSettings: Boolean(compact),
-      directCount: hosted ? 0 : null,
-      awaitingTopAperture: ownsTop && pages.length > 0 && !hosted,
+      directCount: compactPageOwner ? directCount : null,
       commit,
-      // Ordinary phones suppress discrete Back in every dock. A Duo hands
-      // its native Back off only to an actual non-paged floating owner.
-      hideBack: compactBackGesture || hostedBack,
-      compactBackGesture,
+      hideBack: Boolean(
+        compact &&
+        !(layout.placement === 'right' && layout.physicalRail) &&
+        navigationActionPlacement(geometry) === 'header',
+      ),
     },
     frame: {
       position: 'absolute' as const,
@@ -151,4 +168,25 @@ export function useCompactChromeGeometry(
       right: consumed?.right ?? safeArea?.right ?? 0,
     },
   };
+}
+
+/** Reuses the real rail allocator on measured native geometry before moving any actions. */
+export function compactRailActionCount(
+  layout: NavigationRootLayout,
+  compact: Pick<NavigationCompactChrome, 'settings' | 'hasBack' | 'pages'>,
+  keyboardHeight: number,
+) {
+  const measured = navigationRailPresentation(
+    layout,
+    keyboardHeight,
+    compact.settings,
+    Number(compact.hasBack),
+    compact.pages.length,
+    compact.hasBack,
+    compact.pages,
+    true,
+  );
+  return measured.rightLayout
+    ? Math.min(compact.pages.length, measured.pageDock.capacity)
+    : 0;
 }

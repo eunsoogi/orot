@@ -6,9 +6,13 @@ import {
   useState,
 } from 'react';
 import { useDietMenuAnalysis } from './dietMenuAnalysisPorts';
-import { prepareDietMenuAnalysis } from './dietMenuAnalysisStart';
+import {
+  checkThroughInterruptions,
+  prepareDietMenuAnalysis,
+} from './dietMenuAnalysisStart';
 import type { DietRouteActions } from './dietRouteActions';
 import { useDietSession, type DietSession } from './dietSession';
+import { useDietJobAccess } from './useDietJobAccess';
 import type { MealMenuRecognitionGate } from './mealMenuRecognitionGate';
 
 /** What the menu area offers: the find button, or the one-line reason it cannot. */
@@ -27,8 +31,10 @@ function findState(gate: MealMenuRecognitionGate): DietMenuFindState {
 
 /**
  * "{받는 곳}로 메뉴 찾기" on the meal detail (SPEC 3.4): works even when automatic analysis is
- * off, asks for consent first when this account and model have not agreed, and returns to
- * the detail. The state follows the selected model while the detail is open.
+ * off, and returns to the detail. Without a transfer consent for this account and model
+ * nothing is sent; `consentRecipient` then names who the photos would go to, so that the
+ * detail can point to the model settings. The state follows the selected model while the
+ * detail is open.
  */
 export function useDietMenuFind({
   mealId,
@@ -40,14 +46,17 @@ export function useDietMenuFind({
   readonly actions: DietRouteActions;
 }) {
   const ports = useDietMenuAnalysis();
+  const access = useDietJobAccess(actions);
   const [state, setState] = useState<DietMenuFindState>({
     status: 'checking',
   });
   const [opening, setOpening] = useState(false);
+  const [consentRecipient, setConsentRecipient] = useState<string | null>(null);
   const [checks, setChecks] = useState(0);
   const checkVersion = useRef(0);
   const refresh = useCallback(() => {
     const version = ++checkVersion.current;
+    setConsentRecipient(null);
     setState({ status: 'checking' });
     setChecks(version);
   }, []);
@@ -67,27 +76,38 @@ export function useDietMenuFind({
   const find = useCallback(async () => {
     if (!mealId || opening || checks !== checkVersion.current) return;
     setOpening(true);
+    setConsentRecipient(null);
     try {
-      const analyze = await prepareDietMenuAnalysis(
-        ports,
+      const { signal } = new AbortController();
+      const gate = await prepareDietMenuAnalysis(
+        checkThroughInterruptions(ports, access, signal),
         session,
         { mealIds: [mealId], trigger: 'manual', next: 'detail' },
-        () =>
-          checks === checkVersion.current &&
-          actions.ownership?.isCurrent() !== false,
+        () => access.ready(signal, () => checks === checkVersion.current),
       );
-      if (!analyze || checks !== checkVersion.current) {
-        if (checks === checkVersion.current) refresh();
-        return;
-      }
+      if (checks !== checkVersion.current) return;
+      if (gate?.status === 'consent_required')
+        return setConsentRecipient(gate.input.recipient);
+      if (gate?.status !== 'ready') return refresh();
       session.update({ menuResult: null });
-      actions.push('diet-menu-analysis');
+      const { analysis } = session.getState();
+      let opened = false;
+      await access.open(signal, latest => {
+        opened = Boolean(latest.push('diet-menu-analysis'));
+      });
+      // A request without its screen would start by itself on a later visit.
+      if (!opened && session.getState().analysis === analysis)
+        session.update({ analysis: null });
     } finally {
       setOpening(false);
     }
-  }, [actions, checks, mealId, opening, ports, refresh, session]);
+  }, [access, checks, mealId, opening, ports, refresh, session]);
 
-  return { state, opening, find };
+  const openModelSettings = () => {
+    // The notice is about the consent of this moment; the person presses again after it.
+    if (actions.push('settings-provider')) setConsentRecipient(null);
+  };
+  return { state, opening, find, consentRecipient, openModelSettings };
 }
 
 // Reserve the back destination, but mount no editor until registration analysis ends.

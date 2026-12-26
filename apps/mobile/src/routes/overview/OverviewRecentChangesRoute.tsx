@@ -1,4 +1,4 @@
-import { useContext, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../layout/AppText';
 import { PageHeading } from '../../layout/PageHeading';
@@ -8,6 +8,8 @@ import { t } from '../../i18n';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
 import type { NavigationRoute } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../appNavigationRoute';
+import { useRecentComparisonSourceSheet } from './useRecentComparisonSourceSheet';
+import { ConversationSourcePill } from '../../ragConversation/ConversationSourcePill';
 import { OverviewChangeSentence } from './OverviewChangeSentence';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
 import { overviewMetricTitle } from './overviewMetricPresentation';
@@ -33,6 +35,14 @@ export function OverviewRecentChangesRoute({
     registration?.subscribe ?? noSubscribe,
     () => registration?.get(route),
   );
+  const current = useCallback(
+    () => !!value && registration?.current(route, value) === true,
+    [registration, route, value],
+  );
+  const sourceSheet = useRecentComparisonSourceSheet(
+    current,
+    registration?.readSource,
+  );
   useNavigationLeaveStateRegistration({
     canLeave: true,
     hasUnsavedChanges: false,
@@ -42,49 +52,71 @@ export function OverviewRecentChangesRoute({
     inputRevision: 0,
   });
   return (
-    <View
-      style={[pageStyle, overviewMetricStyles.sections, styles.content]}
-      testID="overview-recent-changes-detail"
-    >
-      <PageHeading accessibilityFocusKey={route.key}>
-        {t('overview.recentChanges')}
-      </PageHeading>
-      {value?.kind === 'ready' ? (
-        value.findings.map(({ metric, sentence, spans }) => {
-          const title = overviewMetricTitle(metric);
-          return (
-            <View
-              accessible
-              accessibilityRole="text"
-              accessibilityLabel={`${title}. ${sentence}`}
-              key={metric}
-              style={card}
-              testID={`overview-recent-change-card-${metric}`}
-            >
-              <OverviewWidgetHeading
-                accessible={false}
-                testID={`overview-recent-change-heading-${metric}`}
-                title={title}
-              />
-              <OverviewChangeSentence
-                spans={spans}
-                testID={`overview-recent-change-sentence-${metric}`}
-              />
-            </View>
-          );
-        })
-      ) : (
-        <View style={card} testID="overview-recent-change-card-status">
-          <Text style={appTypography.body}>
-            {t(
-              value?.kind === 'empty'
-                ? 'overview.recentChangesEmpty'
-                : 'overview.recentChangesUnavailable',
-            )}
-          </Text>
-        </View>
-      )}
-    </View>
+    <>
+      <View
+        accessibilityElementsHidden={sourceSheet.visible}
+        importantForAccessibility={
+          sourceSheet.visible ? 'no-hide-descendants' : 'auto'
+        }
+        style={[pageStyle, overviewMetricStyles.sections, styles.content]}
+        testID="overview-recent-changes-detail"
+      >
+        <PageHeading accessibilityFocusKey={route.key}>
+          {t('overview.recentChanges')}
+        </PageHeading>
+        {value?.kind === 'ready' ? (
+          value.findings.map(({ metric, sentence, spans, source }) => {
+            const title = overviewMetricTitle(metric);
+            return (
+              <View
+                key={metric}
+                style={card}
+                testID={`overview-recent-change-card-${metric}`}
+              >
+                <View
+                  accessible
+                  style={overviewMetricStyles.metricSummary}
+                  accessibilityRole="text"
+                  accessibilityLabel={`${title}. ${sentence}`}
+                >
+                  <OverviewWidgetHeading
+                    accessible={false}
+                    testID={`overview-recent-change-heading-${metric}`}
+                    title={title}
+                  />
+                  <OverviewChangeSentence
+                    spans={spans}
+                    testID={`overview-recent-change-sentence-${metric}`}
+                  />
+                </View>
+                {source && registration ? (
+                  <ConversationSourcePill
+                    label={`${title} · ${t('dailyReport.sources')}`}
+                    caption={t('dailyReport.sources')}
+                    disabled={!current() || !source.ownerCurrent()}
+                    icon="doc.text"
+                    wrapCaption
+                    testID={`overview-recent-change-source-${metric}`}
+                    onPress={() => sourceSheet.open(source)}
+                  />
+                ) : null}
+              </View>
+            );
+          })
+        ) : (
+          <View style={card} testID="overview-recent-change-card-status">
+            <Text style={appTypography.body}>
+              {t(
+                value?.kind === 'empty'
+                  ? 'overview.recentChangesEmpty'
+                  : 'overview.recentChangesUnavailable',
+              )}
+            </Text>
+          </View>
+        )}
+      </View>
+      {sourceSheet.sheet}
+    </>
   );
 }
 

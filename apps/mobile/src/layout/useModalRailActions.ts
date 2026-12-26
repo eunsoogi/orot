@@ -19,6 +19,7 @@ export function useModalRailActions(
   actions: readonly NavigationGlassAction[],
   activate: (id: string) => void | Promise<unknown>,
   owner: string,
+  revision?: string,
 ) {
   const { geometry, isReadingCurrent } = useNavigationWindowObservation();
   const detached = useIsNavigationModalPresenterDetached();
@@ -46,6 +47,7 @@ export function useModalRailActions(
       : undefined,
     actions,
     owner,
+    revision,
   );
   const visible = narrow ? new Set(scroll.plan?.pages.flat()) : undefined;
   const shown = detached
@@ -61,6 +63,7 @@ export function useModalRailActions(
     canActivate,
     detached,
     scrollRailPlan: scroll.plan,
+    actionPresentationRevision: revision,
     shortRailMount: scroll.plan ? mount : undefined,
     // Keep a pending rail exclusive. Escape requires an independent safe
     // body slot and either an absent control or a rejected actual host.
@@ -74,7 +77,7 @@ export function useModalRailActions(
         !action ||
         action.disabled ||
         action.busy ||
-        (narrow && !scroll.isCurrent())
+        (narrow && (!scroll.isCurrent() || !mount.isMounted()))
       )
         return;
       return activate(id);

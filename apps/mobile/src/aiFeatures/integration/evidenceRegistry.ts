@@ -37,7 +37,7 @@ type ReferenceValidator = (
   signal: AbortSignal,
   context: EvidenceValidationContext,
 ) => Promise<boolean>;
-type SourceReader = (
+export type SourceReader = (
   signal: AbortSignal,
   mode?: 'saved-source',
 ) => Promise<EvidenceSourceReadResult>;
@@ -63,6 +63,8 @@ export class LocalEvidenceReferenceRegistry {
   private readonly searchChunks = new WeakMap<EvidenceChunk, EvidenceChunk>();
   private readonly entries = new Map<string, RegistryEntry>();
   readonly toolReferences = new ToolReferenceIndex();
+  /** Checks that could not read their source. They are refused like changed sources. */
+  failedReads = 0;
   private identifiers = new LocalEvidenceIdentifiers();
   /** Protected-storage snapshot only; no closures, provider payloads or network operations. */
   snapshot(): EvidenceRegistrySnapshot {
@@ -136,13 +138,21 @@ export class LocalEvidenceReferenceRegistry {
   redactText(value: string): string {
     return this.identifiers.redact(value);
   }
-  /** One synchronous admission owns the item and its matching redacted index text. */
+  /** One synchronous admission owns the item and its matching redacted index
+   * text. The index keeps the stored form of an item that a model reads in words. */
   addSearchPair(
-    input: Parameters<LocalEvidenceReferenceRegistry['add']>[0],
+    {
+      indexText,
+      ...input
+    }: Parameters<LocalEvidenceReferenceRegistry['add']>[0] & {
+      readonly indexText?: string;
+    },
     ...options: EvidenceSearchChunkOptions
   ) {
     const item = this.add(input);
-    return { item, chunk: this.buildSearchChunk(item, item.content, options) };
+    const text =
+      indexText === undefined ? item.content : this.redactText(indexText);
+    return { item, chunk: this.buildSearchChunk(item, text, options) };
   }
   toSearchChunk(
     item: EvidenceItem,
@@ -221,6 +231,7 @@ export class LocalEvidenceReferenceRegistry {
         if (!(await entry.validate(signal, context)) || signal.aborted)
           return false;
       } catch {
+        this.failedReads++;
         return false;
       }
     }

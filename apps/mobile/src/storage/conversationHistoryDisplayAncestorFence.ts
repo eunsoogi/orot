@@ -3,17 +3,22 @@ import { reportSourceEdited } from './savedReportSourceEdits';
 
 /** Check only negative, durable removal metadata of generated parents. There is no source body,
  * snapshot freshness, parent content, revision, or existence requirement.
+ * Display asks what saving asks: is one of the answer's own sources or one of
+ * its direct parents removed? A more distant ancestor does not hide it.
  * For display, an answer with its own closing receipt stays: a parent that the
  * person deleted or hid takes no other saved result along. Without a receipt,
  * a removed parent still hides what an earlier build left behind.
- * With `forNewUse`, receipts of the answer do not count, conversation parent
- * edges carry transitive Hide, and a summary parent that was closed without a
- * display receipt counts as removed as well: the answer may be shown, but not
- * used again. */
+ * With `forNewUse`, every ancestor counts, receipts of the answer do not,
+ * conversation parent edges carry transitive Hide, and a summary parent that
+ * was closed without a display receipt counts as removed as well: the answer
+ * may be shown, but not used again.
+ * `everyAncestor` alone keeps the receipts and Hide as display does, but still
+ * looks past the direct parents. */
 export async function suppressExplicitlyRemovedHistory(
   tx: SqlExecutor,
   ids: readonly string[],
   forNewUse = false,
+  everyAncestor = forNewUse,
 ) {
   if (!ids.length) return [];
   // A summary parent whose row is still here was closed, not removed, and the
@@ -42,15 +47,16 @@ export async function suppressExplicitlyRemovedHistory(
     ? '0'
     : reportSourceEdited('generated_conversation', 'p.root', true);
   const hidden = forNewUse ? 's.hidden <> 0 OR ' : '';
+  const ownOnly = everyAncestor ? '' : 'p.artifact_id = p.root AND';
   const { rows } = await tx.execute(
     `SELECT * FROM (WITH RECURSIVE ownership(root, artifact_id) AS (
        SELECT value, value FROM json_each(?)
        UNION
        SELECT p.root, e.record_id FROM ownership p JOIN conversation_artifact_sources e
-         ON e.artifact_id = p.artifact_id AND e.record_kind = 'generated_conversation'
+         ON ${ownOnly} e.artifact_id = p.artifact_id AND e.record_kind = 'generated_conversation'
      )
      SELECT DISTINCT p.root AS id FROM ownership p
-     WHERE NOT ${kept} AND (EXISTS (SELECT 1 FROM conversation_artifact_sources WHERE artifact_id = p.artifact_id
+     WHERE NOT ${kept} AND (${ownOnly} EXISTS (SELECT 1 FROM conversation_artifact_sources WHERE artifact_id = p.artifact_id
        AND ((record_kind = 'generated_summary' AND NOT ${summaryStays} AND EXISTS (
          SELECT 1 FROM conversation_invalid_summaries s WHERE s.id = record_id
        )) OR ${markers}))

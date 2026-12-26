@@ -9,6 +9,20 @@ export function possibilityConversationOnlyField(value?: true) {
   return value === true ? { possibilityConversationOnly: true as const } : {};
 }
 
+/** A reply to a report request is prose from the start, also when its save
+ * failed, so that saving it again does not draw it in another form. */
+export function possibilityReplyField(outcome: {
+  readonly possibilityConversationOnly?: true;
+  readonly possibilityUnsavedReply?: true;
+  readonly possibilityPartial?: true;
+}) {
+  return possibilityConversationOnlyField(
+    outcome.possibilityConversationOnly ??
+      outcome.possibilityUnsavedReply ??
+      outcome.possibilityPartial,
+  );
+}
+
 /** The app may retain a typed report request as ordinary dialogue. Require
  * the exact closed disposition; this never grants reopening/source access. */
 export function isPossibilityConversationOnly(value: Record<string, unknown>) {
@@ -18,6 +32,29 @@ export function isPossibilityConversationOnly(value: Record<string, unknown>) {
     value.possibilityOriginal === undefined &&
     value.possibilityOverviewOriginal === undefined &&
     value.submittedInput === undefined
+  );
+}
+
+/** A complete answer that At a Glance shows as a report, with or without a
+ * receipt of its evidence. The live conversation and the saved row use this
+ * same rule, so the screen shows the same report before and after a restart. */
+export function isPossibilityReport(value: {
+  readonly entryIntent?: string;
+  readonly status?: string;
+  readonly possibilityConversationOnly?: true;
+  readonly submittedInput?: unknown;
+  readonly dailyReport?: unknown;
+  readonly healthSummary?: unknown;
+  readonly visitQuestions?: unknown;
+}) {
+  return (
+    value.entryIntent === 'possibilities' &&
+    (value.status ?? 'complete') === 'complete' &&
+    !value.possibilityConversationOnly &&
+    !value.submittedInput &&
+    !value.dailyReport &&
+    !value.healthSummary &&
+    !value.visitQuestions
   );
 }
 

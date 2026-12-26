@@ -1,6 +1,18 @@
 import Foundation
 
 extension RealtimeVoiceCall {
+    /// Clear the background allowance before tearing down the system call or releasing audio.
+    func endSystemCall() {
+        systemCallActive = false; systemCallPending = false
+        if let id {
+            emit("VoiceRealtimeSystemCall", ["callId": id, "active": false])
+        }
+        if let owner = systemCallOwner {
+            systemCall?.end(owner: owner)
+        }
+        systemCallOwner = nil
+    }
+
     func stop(_ identifier: String, graceful: Bool = false,
               retireMailbox: (() -> Void)? = nil, observedClose: (([String: Any]?) -> Void)? = nil) throws
     {

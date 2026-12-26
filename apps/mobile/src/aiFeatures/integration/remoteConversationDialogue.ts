@@ -12,22 +12,22 @@ import { conversationContextHistory } from './conversationContextHistory';
 import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
 import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import {
+  loadFreshConversationDialogue,
   projectPromptTurns,
   type FreshConversationHistory,
 } from './freshConversationDialogue';
 import {
+  conversationHistorySizes,
   fitsRemoteConversationHistory,
-  onDeviceConversationHistory,
-  remoteConversationHistoryBudget,
 } from './remoteConversationBudget';
 import {
   remoteDialogueGuard,
   type remoteDialogueOwner,
   remoteDialogueProof,
 } from './remoteDialogueGuard';
-import { onDeviceNativeHistoryPorts } from './onDeviceNativeHistory';
+import { nativeHistoryPorts } from './onDeviceNativeHistory';
 
-type Input = Parameters<typeof projectPromptTurns>[0];
+type Input = Parameters<typeof loadFreshConversationDialogue>[0];
 type Snapshot = {
   generation: string;
   turns: readonly EligiblePromptTurn[];
@@ -47,29 +47,22 @@ export async function remoteConversationDialogue(
   selected: Parameters<typeof remoteDialogueOwner>[0],
   execution: Parameters<typeof createConversationSummarizer>[0],
   owner: NonNullable<Awaited<ReturnType<typeof remoteDialogueOwner>>>,
+  /** What the block with earlier sessions takes from the history budget. */
+  reserved = 0,
 ): Promise<FreshConversationHistory> {
   const { session, data, signal, registry } = input;
-  const window = owner.contextWindowTokens;
-  if (!session || (!selected.remoteProcessing && window === undefined))
-    return previous;
+  if (!session) return previous;
   const storage = await data.openConversationArtifactStorage?.();
   if (!storage?.readPromptCheckpoint) return previous;
   if (!owner.isCurrent())
     throw new ConversationHistoryFailure('history_session_changed');
-  // An on-device route summarizes with the selected local model inside its
-  // own window; a remote route uses its declared or default history budget.
-  const local =
-    window === undefined
-      ? undefined
-      : onDeviceConversationHistory(
-          window,
-          selected.option?.nativeContextAdmission === true,
-        );
-  const limit =
-    local?.budget ?? remoteConversationHistoryBudget(selected.option);
-  // The selected local model's own count sizes on-device history where it
-  // has one; otherwise the shared estimate decides as before.
-  const native = local && onDeviceNativeHistoryPorts(execution.provider, local);
+  const { budget: limit, bounded: local } = conversationHistorySizes(
+    selected.option ?? {},
+    reserved,
+  );
+  // The selected model's own count sizes a small window where it has one;
+  // otherwise the shared estimate decides.
+  const native = local && nativeHistoryPorts(execution.provider, local);
   let snapshot: Snapshot | undefined;
   const summarize = createConversationSummarizer({
     ...execution,
@@ -146,7 +139,13 @@ export async function remoteConversationDialogue(
     historicalDialogueParents: parents,
     priorDialogueSummary,
     remoteDialogue: proof,
-    omitted: admitted.omitted || previous.excludedQuestions.length > 0,
+    omitted:
+      admitted.omitted ||
+      previous.excludedQuestions.length > 0 ||
+      previous.closedTurnsOmitted === true,
+    noticeOmitted:
+      admitted.omitted ||
+      (previous.noticedExclusions ?? previous.excludedQuestions.length > 0),
     excludedQuestions: previous.excludedQuestions,
     dialogueOwnerIsCurrent: () => current(signal),
   };

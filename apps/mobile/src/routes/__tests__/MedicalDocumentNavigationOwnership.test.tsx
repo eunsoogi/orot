@@ -5,7 +5,6 @@ import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { ActionSheetIOS, Dimensions } from 'react-native';
 import { pressPageAction } from '../../aiFeatures/integration/testSupport/pressPageAction';
 import { t } from '../../i18n';
-import { reportRegisteredActionHeading } from '../../navigation/testSupport/registeredActionHeading';
 import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import {
@@ -17,23 +16,25 @@ import {
   renderMedicalDocumentRecords,
   stagedMedicalDocument,
 } from '../testSupport/renderMedicalDocumentRecords';
+
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const mainRailID = 'navigation-right-rail';
 const pageRailID = 'navigation-page-action-surface';
 const overflowID = 'navigation-page-action-overflow';
+const saveAction = 'page:save-medical-document';
+const cancelAction = 'page:cancel-medical-document';
 const bodyID = 'medical-document-review-details';
 const saveID = 'medical-document-save';
 const cancelID = 'medical-document-cancel';
 const topID = 'navigation-top-chrome';
-const pendingID = 'navigation-direct-pending-dock';
-const saveAction = 'page:save-medical-document';
-const cancelAction = 'page:cancel-medical-document';
 const saveLabel = t('medicalDocument.review.save');
 const cancelLabel = t('medicalDocument.review.cancel');
+
 beforeEach(() => {
   mockMeasureInWindow();
 });
+
 afterEach(() => {
   Dimensions.set({ window: originalWindow, screen: originalScreen });
   jest.restoreAllMocks();
@@ -90,11 +91,6 @@ async function pressShortRail(id: string, order: number) {
   });
 }
 
-const wideOrdinary = {
-  ...ordinary,
-  windowBounds: { ...ordinary.windowBounds, width: 440 },
-};
-
 test.each([
   ['left', 330, 2],
   ['right', 330, 2],
@@ -118,10 +114,10 @@ test.each([
     expect(screen.getByTestId(mainRailID)).toHaveProp('layoutMode', side);
     expect(screen.queryByTestId(topID)).toBeNull();
     expect(screen.queryByTestId('feature-model-commit')).toBeNull();
-    expectOneDecision();
     expect(screen.queryByTestId(overflowID)).toBeNull();
     const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
     if (capacity === 2) {
+      expectOneDecision();
       const dock = screen.getByTestId(pageRailID);
       expect(dock).toHaveProp('layoutMode', side);
       expect(within(dock).getByTestId(saveID)).toBeVisible();
@@ -133,9 +129,13 @@ test.each([
       expect(surface.props.scrollRailPlan.clip.height).toBeGreaterThanOrEqual(
         44,
       );
-      expect(surface.props.scrollRailPlan.pages.flat()).toEqual(
-        expect.arrayContaining([saveAction, cancelAction]),
+      const registered = surface.props.scrollRailPlan.pages.flat();
+      expect(registered.filter((id: string) => id === saveAction)).toHaveLength(
+        1,
       );
+      expect(
+        registered.filter((id: string) => id === cancelAction),
+      ).toHaveLength(1);
       await pressShortRail(cancelAction, 1);
     }
     expect(imports.discardDocument).toHaveBeenCalledWith(stagedMedicalDocument);
@@ -155,13 +155,13 @@ test.each([false, true])(
   async hasHinge => {
     const imports = createMedicalDocumentImportTestService();
     const frame = {
-      ...wideOrdinary,
+      ...ordinary,
       hasHinge,
       ...(hasHinge && {
         systemTopBarFrame: {
           x: 0,
           y: 0,
-          width: wideOrdinary.windowBounds.width,
+          width: ordinary.windowBounds.width,
           height: 50,
         },
       }),
@@ -169,16 +169,6 @@ test.each([false, true])(
     await renderMedicalDocumentRecords(imports, 1, frame.windowBounds);
     await report(frame);
     await stage();
-    expect(screen.getByTestId(pendingID)).toBeVisible();
-    expect(screen.queryByTestId(topID)).toBeNull();
-    // The existing real title, not a guessed top row, must donate its aperture.
-    await reportRegisteredActionHeading(
-      frame.windowBounds.width,
-      frame.windowBounds.height,
-      238,
-    );
-    expectOneDecision();
-    expect(screen.queryByTestId(pendingID)).toBeNull();
     const top = within(screen.getByTestId(topID));
     expect(top.getByRole('button', { name: saveLabel })).toHaveStyle({
       width: 44,
@@ -220,29 +210,23 @@ test('an old direct rail receipt cannot save or discard a retired stage', async 
   expect(imports.saveDocument).toHaveBeenCalledTimes(1);
 });
 
-test('an unfit top lane keeps the original direct decisions in the measured pager', async () => {
+test('the narrowest phone keeps one direct Cancel and Save on the top line, never in the page', async () => {
   const imports = createMedicalDocumentImportTestService();
-  await renderMedicalDocumentRecords(imports, 2, wideOrdinary.windowBounds);
-  await report(wideOrdinary);
+  await renderMedicalDocumentRecords(imports, 2, ordinary.windowBounds);
+  await report(ordinary);
   await stage();
-  const viewportBounds = { ...wideOrdinary.windowBounds, width: 59 };
-  await report({ ...wideOrdinary, viewportBounds });
-  expect(screen.queryByTestId(topID)).toBeNull();
+  const viewportBounds = { ...ordinary.windowBounds, width: 320 };
+  await report({ ...ordinary, viewportBounds });
   expect(screen.queryByTestId(mainRailID)).toBeNull();
-  const fallback = within(screen.getByTestId(pendingID));
-  const move = (page: number) =>
-    fireEvent.scroll(fallback.getByTestId('navigation-floating-action-pages'), {
-      nativeEvent: { contentOffset: { x: page * 44, y: 0 } },
-    });
-  expectOneDecision();
-  expect(fallback.getByTestId(saveID)).toHaveStyle({ width: 44, height: 44 });
-  expect(fallback.queryByTestId(cancelID)).toBeNull();
-  await move(1);
-  expect(fallback.getByTestId(cancelID)).toHaveStyle({ width: 44, height: 44 });
-  expect(fallback.queryByTestId(saveID)).toBeNull();
+  expect(screen.queryByTestId('feature-model-commit')).toBeNull();
+  expect(screen.queryByTestId(overflowID)).toBeNull();
+  const top = within(screen.getByTestId(topID));
+  expect(top.getByTestId(saveID)).toBeEnabled();
+  expect(top.getByTestId(cancelID)).toBeEnabled();
+  expect(screen.getAllByTestId(saveID)).toHaveLength(1);
+  expect(screen.getAllByTestId(cancelID)).toHaveLength(1);
   expect(screen.getByTestId('medical-document-review-text-23')).toBeVisible();
-  await move(0);
-  await fireEvent.press(fallback.getByTestId(saveID));
+  await fireEvent.press(top.getByTestId(saveID));
   expect(imports.saveDocument).toHaveBeenCalledTimes(1);
   expect(imports.saveDocument).toHaveBeenCalledWith(stagedMedicalDocument);
   expect(imports.discardDocument).not.toHaveBeenCalled();

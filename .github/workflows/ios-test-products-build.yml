@@ -6,8 +6,9 @@ on:
       name: { required: true, type: string }
       profile: { required: true, type: string }
       artifact_name: { required: true, type: string }
-      timeout_minutes: { required: true, type: number }
     outputs:
+      artifact_name:
+        value: ${{ jobs.validation.outputs.artifact_name }}
       archive_digest:
         value: ${{ jobs.validation.outputs.archive_digest }}
       manifest_digest:
@@ -27,8 +28,10 @@ jobs:
   validation:
     name: ${{ inputs.name }}
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.timeout_minutes }}
+    timeout-minutes: 20
     outputs:
+      # Reruns of the test jobs keep the attempt that made the products.
+      artifact_name: ${{ inputs.artifact_name }}-${{ github.run_id }}-${{ github.run_attempt }}
       archive_digest: ${{ steps.build.outputs.archive_digest }}
       manifest_digest: ${{ steps.build.outputs.manifest_digest }}
     steps:
@@ -47,6 +50,10 @@ jobs:
           path: artifacts/ios-focus/product-artifact
           if-no-files-found: error
           retention-days: 7
+      - run: node scripts/ci/ios-job-stages.mjs mark upload
+      - name: Report stage and test times
+        if: always()
+        run: node scripts/ci/ios-stage-report.mjs artifacts/ios-focus
       - name: Preserve build diagnostics on failure
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -55,7 +62,12 @@ jobs:
           path: |
             artifacts/ios-focus/*.log
             artifacts/ios-focus/*.jsonl
+            artifacts/ios-focus/stage-times.json
             artifacts/ios-focus/DerivedData/Build/Products/*.xctestrun
+            artifacts/ios-focus/DerivedData/Logs/Build/*.xcactivitylog
             artifacts/ios-focus/product-artifact/manifest.json
           if-no-files-found: warn
           retention-days: 7
+      # Last, so that neither the products nor the evidence wait for it.
+      - if: ${{ always() && !cancelled() }}
+        uses: ./.github/actions/ios-test-compile-cache-save

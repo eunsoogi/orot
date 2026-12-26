@@ -4,15 +4,13 @@ import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT as control,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING as spacing,
 } from '../navigationRootLayout';
+import { topActionFrames } from '../../layout/testSupport/topActionFrames';
 import { splitRailAnchors } from '../navigationRailAnchorLayout';
 import type { NavigationGlassAction } from '../NavigationGlassSurface';
 
 export type PageActionPositions = Readonly<Record<string, number>>;
 
 const step = control + spacing;
-/** NavigationTopChrome: 44pt targets, 8pt gaps and padding. */
-const headerTarget = 44;
-const headerGap = 8;
 /** The row has 8pt margins; NavigationGlassView adds 2pt inside a page dock. */
 const rowInset = 8 + 2;
 
@@ -37,10 +35,10 @@ export function pageActionPositions(windowWidth: number): PageActionPositions {
     let node = dock.parent;
     while (node && StyleSheet.flatten(node.props.style)?.left === undefined)
       node = node.parent;
-    const { left, width } = StyleSheet.flatten(node!.props.style) as {
-      left: number;
-      width: number;
-    };
+    // A row beside or above root tabs has no left offset: it ends at the margin.
+    const { left, width } = StyleSheet.flatten(
+      node?.props.style ?? { left: 0, width: windowWidth - 2 * 8 },
+    ) as { left: number; width: number };
     return Object.fromEntries(
       ends(actions, windowWidth - 2 * 8 - left - width + rowInset),
     );
@@ -57,21 +55,12 @@ export function pageActionPositions(windowWidth: number): PageActionPositions {
 }
 
 function headerPositions(windowWidth: number) {
-  const row = screen.getByTestId('navigation-hosted-route-actions');
-  expect(row).toHaveStyle({ position: 'absolute', gap: headerGap });
-  expect(screen.queryByTestId('navigation-floating-action-pages')).toBeNull();
-  const { start, width } = StyleSheet.flatten(row.props.style);
-  const items = row.children.filter(item => typeof item !== 'string');
-  for (const item of items)
-    expect(item).toHaveStyle({ width: headerTarget, height: headerTarget });
-  const trailing = windowWidth - start - width;
+  const frames = topActionFrames('navigation-floating-actions', windowWidth);
   return Object.fromEntries(
-    items
-      .map((item, index) => [
-        item.props.testID,
-        trailing + (items.length - 1 - index) * (headerTarget + headerGap),
-      ])
-      .filter(([id]) => id !== 'navigation-back'),
+    Object.entries(frames).map(([id, [x = 0, , width = 0]]) => [
+      id,
+      windowWidth - x - width,
+    ]),
   );
 }
 
@@ -101,4 +90,32 @@ export async function measureBottomRow(windowWidth: number) {
       },
     }),
   );
+}
+
+/**
+ * The rule for Delete in one layout: the same direct place in every state, or in
+ * More in every state, and never a place that More has in another state.
+ */
+export function expectSteadyDelete(
+  states: readonly PageActionPositions[],
+  deleteId: string,
+  layout: string,
+) {
+  const places = (id: string) => [
+    ...new Set(states.flatMap(state => (id in state ? [state[id]!] : []))),
+  ];
+  const direct = states.filter(state => deleteId in state).length;
+  const more = places('navigation-page-action-overflow');
+  expect({
+    layout,
+    steady: direct === 0 || direct === states.length,
+    deletePlaces: places(deleteId).length,
+    shared: places(deleteId).filter(place => more.includes(place)),
+  }).toEqual({
+    layout,
+    steady: true,
+    deletePlaces: direct ? 1 : 0,
+    shared: [],
+  });
+  return direct > 0;
 }

@@ -67,7 +67,6 @@ export type {
   RightNavigationRootLayout,
   NavigationRootLayout,
 } from './navigationRootLayoutContracts';
-
 export const BOTTOM_NAVIGATION_ROOT_LAYOUT: BottomNavigationRootLayout = {
   placement: 'bottom',
   reservedRightWidth: 0,

@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { ConfirmActionSheetSurface } from '../../layout/ConfirmActionSheetSurface';
 
 jest.mock('../NavigationGlassSurface', () => ({
@@ -19,7 +19,6 @@ test('nonrail confirmation actions float outside the unchanged full-height body 
   const save = jest.fn();
   await render(
     <ConfirmActionSheetSurface
-      centeredContent
       cancel={{ id: 'page:close', label: '닫기', testID: 'portrait-close' }}
       confirm={{ id: 'page:save', label: '저장', testID: 'portrait-save' }}
       confirmDisabled
@@ -28,7 +27,7 @@ test('nonrail confirmation actions float outside the unchanged full-height body 
       dockTestID="portrait-confirm"
       windowTestID="portrait-sheet"
     >
-      <View testID="portrait-wheel" style={{ height: 216 }} />
+      {null}
     </ConfirmActionSheetSurface>,
   );
   const backdrop = screen.getByTestId('navigation-window-geometry-sensor', {
@@ -42,34 +41,23 @@ test('nonrail confirmation actions float outside the unchanged full-height body 
     hasHinge: true,
     navigationSide: 'bottom',
   };
-  const body = screen.getByTestId('portrait-sheet-body');
-  const original = body.props.style;
-  const wheel = within(body).getByTestId('portrait-wheel');
-  expect(screen.queryByTestId('portrait-confirm-top-lane')).toBeNull();
-  expect(screen.getByTestId('portrait-confirm')).toBeVisible();
+  const initial = screen.getByTestId('portrait-confirm-top-lane');
   await fireEvent(backdrop, 'geometryChange', {
     nativeEvent: { ...nativeEvent, hingeObservationPending: true },
   });
-  expect(screen.queryByTestId('portrait-confirm-top-lane')).toBeNull();
+  expect(screen.getByTestId('portrait-confirm-top-lane')).toBe(initial);
   expect(screen.getAllByTestId('portrait-close')).toHaveLength(1);
   await fireEvent(backdrop, 'geometryChange', { nativeEvent });
-  await fireEvent(body, 'layout', {
-    nativeEvent: { layout: { x: 0, y: 0, width: 765, height: 843 } },
-  });
-  expect(screen.queryByTestId('portrait-confirm-top-lane')).toBeNull();
-  await fireEvent(
-    screen.getByTestId('portrait-sheet-centered-content'),
-    'layout',
-    {
-      nativeEvent: { layout: { x: 0, y: 0, width: 765, height: 216 } },
-    },
-  );
   const overlay = screen.getByTestId('portrait-confirm-top-lane');
-  expect(within(body).getByTestId('portrait-wheel')).toBe(wheel);
+  expect(overlay).toBe(initial);
+  const body = screen.getByTestId('portrait-sheet-body');
   expect(overlay).toHaveStyle({ position: 'absolute' });
   expect(overlay).toHaveProp('pointerEvents', 'box-none');
-  expect(body.props.style).toEqual(original);
-  expect(body).not.toHaveStyle({ paddingTop: 44, overflow: 'hidden' });
+  expect(overlay).toHaveStyle({ right: 20 });
+  // Nothing above the body: it keeps the whole height under the buttons.
+  expect(body).toHaveStyle({ flex: 1 });
+  expect(StyleSheet.flatten(body.props.style)).not.toHaveProperty('paddingTop');
+  expect(StyleSheet.flatten(body.props.style)).not.toHaveProperty('overflow');
   expect(within(body).queryByTestId('portrait-close')).toBeNull();
   const lane = within(overlay);
   const closeAction = lane.getByTestId('portrait-close');

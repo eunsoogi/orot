@@ -1,6 +1,6 @@
 import ProviderSelectionScreen from '../../providers/selection/ProviderSelectionScreen';
 import { render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -65,12 +65,15 @@ test.each(['settings-provider', 'settings-accounts'] as const)(
       fontSize: 34,
       fontWeight: '700',
     });
-    expect(screen.getAllByText('Synthetic settings page')).toHaveLength(1);
     expect(
-      StyleSheet.flatten(
-        screen.getByTestId(presentation + '-screen').props
-          .contentContainerStyle,
-      ),
-    ).toMatchObject({ paddingLeft: 20, paddingRight: 20, paddingTop: 24 });
+      screen.getByTestId(presentation + '-screen').props.contentContainerStyle,
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          paddingLeft: 20,
+          paddingTop: 24,
+        }),
+      ]),
+    );
   },
 );

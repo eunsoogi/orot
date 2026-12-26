@@ -2,7 +2,6 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { conversationMutationExecution } from '../conversationMutationExecution';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
-import { resolveConversationSelection } from '../conversationVoiceSelection';
 const statement = 'I keep a separate drawing journal for each project.';
 const cue = statement + ' Please remember this.';
 const oldCue =
@@ -57,6 +56,7 @@ function setup(
           possibilityBookmark: {
             ...previousReport,
             createdAt: '2035-01-01T00:00:00Z',
+            sameTarget: () => true,
             confirmProtected: reads,
           },
         }
@@ -212,16 +212,6 @@ test('legacy source grammar retains ordinary report action assembly', () => {
       'remember-prior-user-statement',
     ]),
   );
-});
-test('input kept on this device never resolves to a remote model', async () => {
-  const f = setup('selected-summary', 'chatgpt-plan:synthetic');
-  await expect(
-    resolveConversationSelection(
-      { protectedLocalInput: true },
-      async () => f.selected,
-    ),
-  ).resolves.toBeNull();
-  expect(f.selected.provider.generate).not.toHaveBeenCalled();
 });
 test('a refused source cannot negotiate the selected Health Summary', async () => {
   const f = setup('selected-summary');

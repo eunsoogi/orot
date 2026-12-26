@@ -11,9 +11,9 @@ const archiveOwners = new WeakMap<ArchivedConversationAnswerTarget, Owner>();
 export function bindPreparedAnswerArchive(
   target: ArchivedConversationAnswerTarget,
   owner: Owner,
-  current: () => boolean,
+  { isCurrent, ownerOnly }: Pick<AnswerMemoryGuard, 'isCurrent' | 'ownerOnly'>,
 ): ArchivedConversationAnswerTarget {
-  const bound = { ...target, current };
+  const bound = { ...target, current: isCurrent, sameTarget: ownerOnly };
   archiveOwners.set(bound, owner);
   return bound;
 }
@@ -55,22 +55,92 @@ export function conversationAnswerMemoryAdmission(
   const native = target
     ? watchEncounterOperation(request, target.current)
     : undefined;
+  const sameTarget = () => !target || (target.sameTarget ?? target.current)();
   return {
     signal: native?.signal ?? request,
+    execution: provider?.execution,
     isCurrent: () =>
       !request.aborted &&
       (!provider || provider.isCurrent()) &&
       (!target ||
         Boolean(native && !native.signal.aborted && target.current())),
+    ownerOnly: () => (!provider || provider.ownerOnly()) && sameTarget(),
+    ask: (question: () => Promise<boolean>) =>
+      provider ? provider.ask(question) : question(),
+    setHolding: (active: boolean) => provider?.setHolding(active),
+    watchOwnerLost: (listener: () => void) =>
+      provider ? provider.watchOwnerLost(listener) : () => {},
     async recheck() {
       return (
         (!provider || (await provider.recheck())) &&
         (!target || (await native?.confirm()) === true)
       );
     },
+    async recheckOwner(checkSignal: AbortSignal, afterWrite?: boolean) {
+      return (
+        (!provider || (await provider.recheckOwner(checkSignal, afterWrite))) &&
+        sameTarget()
+      );
+    },
     dispose() {
       provider?.dispose();
       native?.dispose();
     },
+  };
+}
+
+export type AnswerMemoryGuard = ReturnType<
+  typeof conversationAnswerMemoryAdmission
+>;
+
+export type PreparedAnswerSave = {
+  signal: AbortSignal;
+  setFence: (fence: () => boolean) => void;
+  save: (
+    op?: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation,
+  ) => Promise<boolean>;
+  saveTerminal: (
+    op: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation,
+  ) => Promise<
+    | import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryBookmarkDisposition
+    | undefined
+  >;
+  confirm: (
+    op: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation,
+  ) => Promise<
+    | import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryBookmarkDisposition
+    | undefined
+  >;
+  operation?: import('../../storage/conversationAnswerMemoryTerminalReceipt').AnswerMemoryTerminalOperation;
+  guard: AnswerMemoryGuard;
+};
+
+export function finishAnswerSaveGuard(
+  guard: AnswerMemoryGuard,
+  session?: { finish(): void },
+) {
+  session?.finish();
+  guard.setHolding(false);
+  guard.dispose();
+}
+
+/** Shared owner/execution hooks for an approved answer save session. */
+export function answerSaveSessionHooks(
+  guard: AnswerMemoryGuard,
+  observer?: RagConversationObserver,
+) {
+  return {
+    execution: guard.execution,
+    lease: observer?.onApprovedSave?.(),
+    sameOwner: () =>
+      // Without a held save, as in a Live call, a lock also ends the save.
+      (guard.execution ? guard.ownerOnly() : guard.isCurrent()) &&
+      observer?.liveSaveCurrent?.() !== false &&
+      observer?.expectedConversationModel?.isCurrent?.() !== false,
+    watchOwner: guard.watchOwnerLost,
+    recheck: (checkSignal: AbortSignal, afterWrite?: boolean) =>
+      guard.execution
+        ? guard.recheckOwner(checkSignal, afterWrite)
+        : guard.recheck(),
   };
 }

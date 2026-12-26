@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NavigationActionBar } from '../NavigationActionBar';
+import {
+  NavigationActionBar,
+  type NavigationSurface,
+} from '../NavigationActionBar';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
-import type { NavigationSurface } from '../NavigationActionBar';
 import { NavigationTopChrome } from '../NavigationTopChrome';
 import { NavigationViewport } from '../NavigationViewport';
 import { createNavigationController } from '../navigationController';
@@ -53,7 +55,7 @@ export async function mountRailActions(
   withTabs = true,
   surface?: NavigationSurface,
 ) {
-  const controller = createNavigationController<'root' | 'other'>('root');
+  const controller = createNavigationController<'root'>('root');
   const onAdd = jest.fn();
   const onSave = jest.fn();
   const onDelete = jest.fn();
@@ -107,7 +109,7 @@ export async function mountRailActions(
               pages: actions,
               hasBack: false,
               width: 390,
-              renderTop: (pages, columns, settingsPlacement) => (
+              renderTop: (pages, placement) => (
                 <NavigationTopChrome
                   actions={pages}
                   settings={
@@ -121,8 +123,8 @@ export async function mountRailActions(
                       : undefined
                   }
                   onSettings={onSettings}
-                  settingsPlacement={settingsPlacement}
-                  columns={columns}
+                  placement={placement}
+                  routeKey="diet"
                   disabled={false}
                   isCurrent={() => true}
                 />
@@ -149,14 +151,11 @@ export async function mountRailActions(
   );
   const rendered = await render(renderWindow(0));
   return {
-    controller,
     report: (nativeEvent: object) =>
       fireEvent(
         screen.getByTestId(sensorID, { includeHiddenElements: true }),
         'geometryChange',
-        {
-          nativeEvent,
-        },
+        { nativeEvent },
       ),
     measureViewport: (width: number, height: number) =>
       fireEvent(screen.getByTestId('navigation-visible-viewport'), 'layout', {

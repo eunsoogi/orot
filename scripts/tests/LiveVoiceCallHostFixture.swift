@@ -7,23 +7,6 @@ protocol VoiceDuplexAudioPort {
     func stop()
 }
 
-/// Silent audio: keeps the capture callback so a test can speak, plays nothing.
-final class HostVoiceAudio: RealtimeAudioPort {
-    let isDrained = true
-    var drained: (() -> Void)?
-    var input: ((Data) -> Void)?
-    func start(input: @escaping (Data) -> Void, failure _: @escaping () -> Void) throws {
-        self.input = input
-    }
-
-    func append(_: Data) throws {}
-    func cancel() -> Int {
-        0
-    }
-
-    func stop() {}
-}
-
 /// The physical socket boundary. Nothing leaves the process; every write is kept and
 /// acknowledged at once unless a test holds the acknowledgements.
 final class HostVoiceWire: RealtimeVoiceSocketTask {
@@ -53,11 +36,18 @@ final class HostVoiceWire: RealtimeVoiceSocketTask {
         input = nil
     }
 
-    func releaseWrites() {
+    func releaseWrites(_ error: Error? = nil) {
         holdsWrites = false
-        let waiting = held
-        held.removeAll()
-        waiting.forEach { $0(nil) }
+        defer { held.removeAll() }
+        held.forEach { $0(error) }
+    }
+
+    /// Confirm the oldest open writes one at a time and keep the later ones open.
+    func confirmWrites(_ count: Int) {
+        for _ in 0 ..< count where !held.isEmpty {
+            held.removeFirst()(nil)
+            Self.drain()
+        }
     }
 
     func deliver(_ event: [String: Any]) {
@@ -87,13 +77,14 @@ final class HostVoiceCall {
     static let read = "local-personal-records"
     static let save = "save-past-health-history"
 
-    let wire = HostVoiceWire()
-    private let audio = HostVoiceAudio()
+    let wire = HostVoiceWire(), app = HostVoiceApp()
+    let audio = HostVoiceAudio()
     private let pins = LiveCommonV3SourcePins()
     private(set) var call: RealtimeVoiceCall!
-    private var transport: LiveCanonicalContextV3Transport!
+    private(set) var transport: LiveCanonicalContextV3Transport!
     private(set) var requested: [[String: String]] = []
     private(set) var emitted: [String] = []
+    private(set) var bodies: [(name: String, body: [String: Any])] = []
     private(set) var endings: [String] = []
     private var sequence = 0
     private var offset = 0
@@ -106,13 +97,13 @@ final class HostVoiceCall {
         let socket = RealtimeVoiceSocket(endpoint: RealtimeVoiceSocketEndpoint(networklessTask: { [wire] in wire }))
         call = RealtimeVoiceCall(
             audio: audio, socket: socket,
-            ownership: AudioSessionOwnership(configure: { _, _, _ in }, setActive: { _ in }),
-            permission: { $0(true) }, foreground: { true },
-            emit: { [weak self] name, _ in MainActor.assumeIsolated { self?.emitted.append(name) } },
+            ownership: audio.ownership, systemCall: app,
+            permission: { $0(true) }, foreground: { [app] in app.state == .active }, background: { [app] in app.state == .background },
+            emit: { [weak self] name, body in MainActor.assumeIsolated { self?.bodies.append((name, body)); self?.emitted.append(name + (body["routeChanged"] == nil ? "" : " route")) } },
         )
         call.reportTermination = { [weak self] stage in MainActor.assumeIsolated { self?.endings.append(stage.rawValue) } }
         transport = LiveCanonicalContextV3Transport(
-            call: "call", requested: LiveCanonicalContextV3Transport.registration(selected), witness: { selected },
+            call: "call", requested: LiveCanonicalContextV3Transport.registration(selected), witness: { [app] in app.consented ? selected : nil },
             startupCurrent: { $0 == "call" }, owns: { [weak self] in self?.call.ownsManagedV3($0) == true },
             ownsRequest: { [weak self] in self?.call.managedResponses?.ownsCompleted($0) == true },
             sourceTicketCurrent: pins.matches,
@@ -123,9 +114,7 @@ final class HostVoiceCall {
         }
         var opened = false
         call.open("call", model: "gpt-live-1.1", key: "synthetic", language: "en", managedAdmission: admission) {
-            if case .success = $0 {
-                opened = true
-            }
+            opened = (try? $0.get()) != nil
         }
         HostVoiceWire.drain()
         var session: [String: Any] = ["id": "session", "model": "gpt-live-1.1", "status": "active",
@@ -134,6 +123,7 @@ final class HostVoiceCall {
         wire.deliver(["type": "session.started", "event_id": "started", "session": session])
         precondition(opened, "the call opens")
         precondition(transport.acknowledge(owner) != nil, "the call owns its tools")
+        call.acknowledgeManagedBackgroundOwner(owner)
     }
 
     private var owner: Owner {
@@ -143,7 +133,7 @@ final class HostVoiceCall {
     /// Both the call and its socket are alive, and microphone audio still goes out.
     var isConnected: Bool {
         let sent = wire.frames.count
-        audio.input?(Data([0, 0]))
+        audio.capture(0)
         HostVoiceWire.drain()
         return call.id == "call" && !wire.closed && wire.frames.dropFirst(sent).map { $0["type"] as? String } == ["session.input_audio.append"]
     }
@@ -151,6 +141,17 @@ final class HostVoiceCall {
     var sessionTools: [String: Any] {
         let session = wire.frames.first { $0["type"] as? String == "session.start" }?["session"] as? [String: Any]
         return (session?["delegation"] as? [String: Any])?["responses"] as? [String: Any] ?? [:]
+    }
+
+    /// The microphone frames that reached the wire, by the mark of each.
+    var sentAudio: [UInt8] {
+        wire.frames.filter { $0["type"] as? String == "session.input_audio.append" }
+            .compactMap { ($0["audio"] as? String).flatMap { Data(base64Encoded: $0) }?.first }
+    }
+
+    /// The service speaks one frame.
+    func answerAloud(_ mark: UInt8) {
+        wire.deliver(["type": "session.output_audio.delta", "event_id": event(), "delta": Data([mark, mark]).base64EncodedString()])
     }
 
     /// The tool frames after setup, as "call id: output" and then the continuation.
@@ -185,8 +186,8 @@ final class HostVoiceCall {
         nested(delegation, ["type": "response.created", "response": ["id": response]], echo: true)
     }
 
-    func toolCall(_ delegation: String, _ id: String, _ name: String = HostVoiceCall.read, echo: Bool = false) {
-        let arguments = name == Self.save ? #"{"userMessage":"Synthetic statement."}"# : #"{"query":"synthetic"}"#
+    func toolCall(_ delegation: String, _ id: String, _ name: String = HostVoiceCall.read, arguments: String? = nil, echo: Bool = false) {
+        let arguments = arguments ?? (name == Self.save ? #"{"userMessage":"Synthetic statement."}"# : #"{"query":"synthetic"}"#)
         nested(delegation, ["type": "response.output_item.done",
                             "item": ["type": "function_call", "call_id": id, "name": name, "arguments": arguments]], echo: echo)
     }
@@ -209,6 +210,23 @@ final class HostVoiceCall {
         transport.settleBridge(callId: "call", challenge: challenge, exact: output) { accepted = $0 }
         HostVoiceWire.drain()
         return accepted
+    }
+
+    func mute() {
+        try? call.pause("call")
+        HostVoiceWire.drain()
+    }
+
+    /// Lift the mute and let the service acknowledge exactly that command.
+    func unmute() {
+        call.resume("call") { _ in }
+        HostVoiceWire.drain()
+        confirmRelease()
+    }
+
+    func confirmRelease() {
+        let command = wire.frames.last { $0["type"] as? String == "session.input_audio.unmute" }?["event_id"] as? String
+        wire.deliver(["type": "session.input_audio.unmuted", "event_id": event(), "client_event_id": command ?? ""])
     }
 
     func stop() {

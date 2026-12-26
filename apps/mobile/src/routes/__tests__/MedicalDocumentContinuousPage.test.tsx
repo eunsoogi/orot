@@ -6,9 +6,6 @@ import { Dimensions, StyleSheet } from 'react-native';
 import { savedSourceDocument } from '../../medicalDocuments/testSupport/medicalDocumentSourceViewFixtures';
 import { hubSpacing } from '../../layout/hubSpacing';
 import { navigationText } from '../../i18n/navigation';
-import { reportOrdinaryPhoneGeometry } from '../../../test-support/reportOrdinaryPhoneGeometry';
-import { reportRegisteredActionHeading } from '../../navigation/testSupport/registeredActionHeading';
-import { ordinary } from '../../navigation/testSupport/physicalRailHarness';
 import { pressPageAction } from '../../aiFeatures/integration/testSupport/pressPageAction';
 import {
   createMedicalDocumentImportTestService as service,
@@ -158,61 +155,5 @@ test.each([1, 2])(
     );
     expect(screen.getByTestId('medical-document-source-0')).toBeTruthy();
     expect(imports.getDocument).toHaveBeenCalledWith(detail.id);
-  },
-);
-
-test.each([390, 880])(
-  'the natural saved Medical title admits the shared floating Delete outside its existing reading panels at %ip',
-  async width => {
-    const detail = { ...savedSourceDocument(), title: '검진.pdf' };
-    const imports = service({
-      listDocuments: jest.fn().mockResolvedValue([detail]),
-      getDocument: jest.fn().mockResolvedValue(detail),
-    });
-    await renderRecords(imports, 1, { width, height: 760 });
-    if (width === 390) await reportOrdinaryPhoneGeometry();
-    else
-      await fireEvent(
-        screen.getByTestId('navigation-window-geometry-sensor', {
-          includeHiddenElements: true,
-        }),
-        'geometryChange',
-        {
-          nativeEvent: {
-            ...ordinary,
-            windowBounds: { x: 0, y: 0, width, height: 760 },
-            hasHinge: true,
-            systemTopBarFrame: { x: 0, y: 0, width, height: 50 },
-          },
-        },
-      );
-    await fireEvent.press(
-      await screen.findByTestId('medical-document-source-0'),
-    );
-    expect(
-      await screen.findByTestId('medical-document-source-title'),
-    ).toHaveTextContent(detail.title);
-    const evidence = screen.getByTestId('medical-document-source-text-3');
-    const reading = screen.getByTestId('medical-document-source-detail-layout');
-    const layout = StyleSheet.flatten(reading.props.style);
-    expect(screen.getByTestId('navigation-direct-pending-dock')).toBeVisible();
-    expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
-    await reportRegisteredActionHeading(width, 760, 120);
-    const top = within(screen.getByTestId('navigation-top-chrome'));
-    expect(top.getByTestId('medical-document-delete')).toHaveStyle({
-      width: 44,
-      height: 44,
-    });
-    expect(screen.getAllByTestId('medical-document-source-title')).toHaveLength(
-      1,
-    );
-    expect(screen.getAllByTestId('medical-document-delete')).toHaveLength(1);
-    expect(screen.queryByTestId('navigation-direct-pending-dock')).toBeNull();
-    expect(screen.getByTestId('medical-document-source-text-3')).toBe(evidence);
-    expect(screen.getByTestId('medical-document-source-detail-layout')).toBe(
-      reading,
-    );
-    expect(StyleSheet.flatten(reading.props.style)).toEqual(layout);
-    expect(imports.getDocument).toHaveBeenCalledTimes(1);
   },
 );

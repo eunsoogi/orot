@@ -15,6 +15,7 @@ const formForReopen = () =>
   within(screen.getByTestId('diet-food-nutrition-form'));
 
 import { changeUnit } from '../testSupport/mealFoodUnitTestSupport';
+import { expectNutritionRows } from '../testSupport/nutritionRows';
 import {
   cases,
   item,
@@ -92,10 +93,7 @@ test.each([['compact', null, null] as const, ...cases])(
       expect(
         form.getByLabelText(t('diet.food.amountSection')),
       ).toHaveDisplayValue('100');
-      expect(form.getByTestId('diet-food-snapshot-macro-strip')).toHaveProp(
-        'horizontal',
-        true,
-      );
+      expectNutritionRows('diet-food-snapshot-macro', true);
       await fireEvent.changeText(form.getByLabelText('열량 (kcal)'), '12');
       if (side && base) {
         const { width, height } = base.windowBounds;
@@ -120,19 +118,19 @@ test.each([['compact', null, null] as const, ...cases])(
         expect(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();
-        expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
       } else {
         const fallbackStillOwns = () => {
           expect(
             screen.queryByTestId('floating-modal-action-overlay'),
           ).toBeNull();
-          expect(screen.queryByTestId('modal-direct-bottom-dock')).toBeNull();
           expect(screen.getByTestId('diet-food-editor-back')).toBeEnabled();
           expect(
             form.getByRole('button', { name: t('diet.food.save') }),
           ).toBeEnabled();
         };
-        expect(screen.getByTestId('modal-direct-bottom-dock')).toBeVisible();
+        expect(
+          screen.getByTestId('floating-modal-action-overlay'),
+        ).toBeVisible();
         await measurePortion({ ...phoneFrame, hingeObservationPending: true });
         fallbackStillOwns();
         expect(screen.getAllByTestId('diet-food-editor-back')).toHaveLength(1);
@@ -140,7 +138,7 @@ test.each([['compact', null, null] as const, ...cases])(
           screen.getAllByRole('button', { name: t('diet.food.save') }),
         ).toHaveLength(1);
         await measurePortion({ ...phoneFrame, hasHinge: false });
-        const top = within(screen.getByTestId('modal-direct-bottom-dock'));
+        const top = within(screen.getByTestId('floating-modal-action-overlay'));
         expect(top.getByTestId('diet-food-editor-back')).toBeEnabled();
         expect(top.getByTestId('diet-food-nutrition-rail-save')).toBeEnabled();
         expect(
@@ -182,9 +180,9 @@ test.each([['compact', null, null] as const, ...cases])(
           '0',
         );
         await fireEvent.press(
-          within(screen.getByTestId('modal-direct-bottom-dock')).getByTestId(
-            'diet-food-nutrition-rail-save',
-          ),
+          within(
+            screen.getByTestId('floating-modal-action-overlay'),
+          ).getByTestId('diet-food-nutrition-rail-save'),
         );
         expect(await f.item()).toMatchObject({
           enteredQuantity: item.enteredQuantity,

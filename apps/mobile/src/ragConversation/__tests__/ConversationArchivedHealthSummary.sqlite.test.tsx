@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/unlockedDevice';
 import { createArchivedCitationService } from '../../aiFeatures/integration/archivedCitationService';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { ResolveArchivedCitationContext } from '../useArchivedCitationOpen';

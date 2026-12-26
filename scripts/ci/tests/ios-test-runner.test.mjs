@@ -143,7 +143,7 @@ for (const status of [0, 65]) {
 
 test('failure log collection has a finite budget and cannot replace the test exit', () => {
   const source = readFileSync(resolve('scripts/ci/run-ios-tests.mjs'), 'utf8');
-  assert.match(source, /timeout: 30000/);
+  assert.match(source, /timedOutStatus \? 10000 : 30000/);
   assert.match(source, /process\.exitCode = status/);
 });
 

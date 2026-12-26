@@ -20,6 +20,8 @@ export interface ConversationRetentionCandidate {
   readonly question: string;
   readonly submittedInput?: import('./conversationSubmittedInput').ConversationSubmittedInput;
   readonly answer: string;
+  /** Set only for a file question. The file itself is never a source here. */
+  readonly attachedFile?: import('./conversationAttachedFile').ConversationAttachedFile;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
   /** A current typed request saved a Conversation reply, not a report. */
   readonly possibilityConversationOnly?: true;

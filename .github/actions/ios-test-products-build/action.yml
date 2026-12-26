@@ -15,6 +15,9 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/ios-native-toolchain
+    - name: Record the setup time
+      shell: bash
+      run: node scripts/ci/ios-job-stages.mjs mark setup
     # Xcode can warn when its Simulator registry contains device records with unavailable runtimes.
     # Remove those records before dependency setup and test-product compilation scan the registry.
     - name: Remove unavailable Simulator devices
@@ -25,6 +28,38 @@ runs:
       shell: bash
       run: node scripts/ci/ios-build-inventory.mjs after-cleanup artifacts/ios-focus/inventory.jsonl
     - uses: ./.github/actions/ios-platform-dependencies
+    - name: Record the platform dependencies time
+      shell: bash
+      run: node scripts/ci/ios-job-stages.mjs mark platform-dependencies
+    - name: Choose the compile cache
+      id: cache
+      # Without a cache the build only takes longer.
+      continue-on-error: true
+      shell: bash
+      env:
+        PROFILE: ${{ inputs.profile }}
+        # A manual E2E Test run can choose `off`. Every Release build of that run then compiles everything.
+        COMPILE_CACHE: ${{ github.event.inputs.compile_cache }}
+      run: node scripts/ci/ios-test-compile-cache-cli.mjs key
+    - name: Restore the compile cache
+      id: restore
+      if: steps.cache.outputs.enabled == 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ steps.cache.outputs.path }}
+        key: ${{ steps.cache.outputs.key }}
+        # The prefix names the exact Xcode and SDK, so an older cache is always of the same toolchain.
+        restore-keys: ${{ steps.cache.outputs.prefix }}
+    - name: Check the restored compile cache
+      if: steps.cache.outputs.enabled == 'true'
+      shell: bash
+      env:
+        MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
+      run: node scripts/ci/ios-test-compile-cache-cli.mjs prepare
+    - name: Record the compile cache time
+      shell: bash
+      run: node scripts/ci/ios-job-stages.mjs mark compile-cache
     - name: Verify generated Xcode project metadata
       shell: bash
       run: node scripts/ci/ios-test-project-source-inputs.mjs
@@ -40,7 +75,8 @@ runs:
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
-      run: scripts/ci/run-command.sh ios-focus-build artifacts/ios-focus/build.log -- node scripts/ci/build-ios-tests.mjs "$PROFILE" artifacts/ios-focus/DerivedData
+        OROT_IOS_TEST_COMPILE_CACHE: ${{ steps.cache.outputs.path }}
+      run: exec node scripts/ci/run-ios-stage.mjs compile -- scripts/ci/run-command.sh ios-focus-build artifacts/ios-focus/build.log -- node scripts/ci/build-ios-tests.mjs "$PROFILE" artifacts/ios-focus/DerivedData
     - name: Verify test products contain only the mock model call boundary
       shell: bash
       env:
@@ -53,4 +89,4 @@ runs:
       shell: bash
       env:
         PROFILE: ${{ inputs.profile }}
-      run: scripts/ci/run-command.sh ios-focus-products artifacts/ios-focus/products.log -- node scripts/ci/ios-test-products.mjs create "$PROFILE" artifacts/ios-focus/DerivedData/Build/Products artifacts/ios-focus/product-artifact
+      run: exec node scripts/ci/run-ios-stage.mjs packaging -- scripts/ci/run-command.sh ios-focus-products artifacts/ios-focus/products.log -- node scripts/ci/ios-test-products.mjs create "$PROFILE" artifacts/ios-focus/DerivedData/Build/Products artifacts/ios-focus/product-artifact

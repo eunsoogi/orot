@@ -1,26 +1,6 @@
 import '../../../test-support/mocks/safeArea';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
-import {
-  ActionSheetIOS,
-  Dimensions,
-  I18nManager,
-  StyleSheet,
-} from 'react-native';
-import { ConversationHistoryContent } from '../../ragConversation/ConversationHistoryScreen';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
-import { createNavigationController } from '../navigationController';
-import {
-  emitKeyboard,
-  installKeyboardReturnHarness,
-  keyboardEvent,
-} from '../testSupport/keyboardReturnHarness';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { ActionSheetIOS, I18nManager, StyleSheet } from 'react-native';
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import {
@@ -34,7 +14,6 @@ import {
 const railID = 'navigation-right-rail';
 const moreID = 'navigation-page-action-overflow';
 const escapeID = 'navigation-unfit-rail-escape';
-const topID = 'navigation-top-chrome';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -82,9 +61,7 @@ test.each([
       prior({ nativeEvent: { id: 'page:delete', railActionOwner: railOwner } }),
     );
     expect(h.onDelete).not.toHaveBeenCalled();
-    const pager = within(escape).getByTestId(
-      'navigation-floating-action-pages',
-    );
+    const pager = within(escape).getByTestId('navigation-unfit-rail-actions');
     const move = (page: number) =>
       fireEvent.scroll(pager, {
         nativeEvent: { contentOffset: { x: page * 44, y: 0 } },
@@ -103,7 +80,7 @@ test.each([
     await fireEvent.press(save);
     expect(h.onSave).toHaveBeenCalledTimes(1);
     expect(menu).not.toHaveBeenCalled();
-    const retired = save.props.onPress;
+    const retired = save.props.onGlassIconPress ?? save.props.onPress;
     await h.report({ windowDetached: windowID });
     await h.report({
       ...ordinary,
@@ -112,9 +89,8 @@ test.each([
     await h.resizeForKeyboard(0);
     expect(screen.queryByTestId(escapeID)).toBeNull();
     expect(screen.queryByTestId(railID)).toBeNull();
-    // This harness owns no registered heading donor. The R2 measured fallback
-    // retains the direct actions, not an unproved top aperture or rail menu.
-    expect(screen.getByTestId('navigation-direct-pending-dock')).toBeVisible();
+    // The current no-rail owner is the common floating top host.
+    expect(screen.getByTestId('navigation-top-chrome')).toBeVisible();
     expect(screen.getByTestId('fixture-save')).toBeVisible();
     await act(() => retired());
     expect(h.onSave).toHaveBeenCalledTimes(1);
@@ -131,11 +107,12 @@ test('same-window detach retires an escaping callback before a batched rerender'
   await h.resizeForKeyboard(keyboard.height);
   const escape = within(screen.getByTestId(escapeID));
   const scroll = () =>
-    fireEvent.scroll(escape.getByTestId('navigation-floating-action-pages'), {
+    fireEvent.scroll(escape.getByTestId('navigation-unfit-rail-actions'), {
       nativeEvent: { contentOffset: { x: 88, y: 0 } },
     });
   await scroll();
-  const retired = escape.getByTestId('fixture-delete').props.onPress;
+  const button = escape.getByTestId('fixture-delete');
+  const retired = button.props.onGlassIconPress ?? button.props.onPress;
   const sensor = screen.getByTestId('navigation-window-geometry-sensor', {
     includeHiddenElements: true,
   });
@@ -150,12 +127,9 @@ test('same-window detach retires an escaping callback before a batched rerender'
   });
   expect(h.onDelete).not.toHaveBeenCalled();
   const current = within(screen.getByTestId(escapeID));
-  await fireEvent.scroll(
-    current.getByTestId('navigation-floating-action-pages'),
-    {
-      nativeEvent: { contentOffset: { x: 88, y: 0 } },
-    },
-  );
+  await fireEvent.scroll(current.getByTestId('navigation-unfit-rail-actions'), {
+    nativeEvent: { contentOffset: { x: 88, y: 0 } },
+  });
   await fireEvent.press(current.getByTestId('fixture-delete'));
   expect(h.onDelete).toHaveBeenCalledTimes(1);
 });
@@ -177,66 +151,4 @@ test('does not invent a touch target when the rail and safe content are both sho
   await h.resizeForKeyboard(0);
   expect(screen.getByTestId('fixture-save')).toBeVisible();
   expect(screen.queryByTestId(escapeID)).toBeNull();
-});
-
-test('the stock conversation history keeps its one Add action reachable through the narrow rail escape', async () => {
-  installKeyboardReturnHarness();
-  const originalWindow = Dimensions.get('window');
-  const originalScreen = Dimensions.get('screen');
-  const store = createConversationSessions();
-  try {
-    const geometry = attached('right', openGeometry);
-    const root = { ...originalWindow, ...geometry.windowBounds };
-    Dimensions.set({ window: root, screen: root });
-    const keyboard = keyboardBelow(geometry, 182);
-    const controller = createNavigationController('conversation-history');
-    const menu = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
-    const view = await render(
-      <NavigationRouteAdapter controller={controller} compactChrome>
-        {() => <ConversationHistoryContent store={store} onBack={jest.fn()} />}
-      </NavigationRouteAdapter>,
-    );
-    await fireEvent(
-      screen.getByTestId('navigation-keyboard-avoiding-root'),
-      'layout',
-      {
-        persist: () => {},
-        nativeEvent: { layout: geometry.windowBounds },
-      },
-    );
-    const sensor = screen.getByTestId('navigation-window-geometry-sensor', {
-      includeHiddenElements: true,
-    });
-    await fireEvent(sensor, 'geometryChange', { nativeEvent: geometry });
-    expect(screen.getByTestId('conversation-history-new')).toBeVisible();
-    await fireEvent(sensor, 'geometryChange', {
-      nativeEvent: { ...geometry, dockedKeyboardFrame: keyboard },
-    });
-    await emitKeyboard(
-      'keyboardWillShow',
-      keyboardEvent({
-        screenX: keyboard.x,
-        screenY: keyboard.y,
-        width: keyboard.width,
-        height: keyboard.height,
-      }),
-    );
-    const escape = screen.getByTestId(escapeID);
-    expect(screen.getByTestId(railID)).toHaveProp('layoutMode', 'right');
-    expect(screen.queryByTestId(topID)).toBeNull();
-    expect(screen.getByTestId('conversation-history-page')).toBeVisible();
-    const before = store.getSnapshot().sessions.length;
-    const trigger = within(escape).getByTestId('conversation-history-new');
-    await fireEvent.press(trigger);
-    expect(store.getSnapshot().sessions).toHaveLength(before + 1);
-    const latePress = trigger.props.onPress;
-    await view.unmount();
-    await act(() => latePress());
-    expect(menu).not.toHaveBeenCalled();
-  } finally {
-    store.dispose();
-    await act(() => {
-      Dimensions.set({ window: originalWindow, screen: originalScreen });
-    });
-  }
 });

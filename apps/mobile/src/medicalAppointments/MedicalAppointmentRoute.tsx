@@ -15,10 +15,6 @@ import type { ClassificationCalendarSync } from './medicalAppointmentClassificat
 import { t } from '../i18n';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
-import {
-  NavigationPinnedRouteHeading,
-  useNavigationRegisteredRouteHeading,
-} from '../navigation/NavigationRegisteredRouteHeading';
 import type { NavigationLeaveState } from '../navigation';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import AppointmentsScreen from '../appointments/AppointmentsScreen';
@@ -27,6 +23,7 @@ import { useCalendarClassificationModel } from './useCalendarClassificationModel
 import { useMedicalAppointmentRepository } from './useMedicalAppointmentRepository';
 import { medicalAppointmentCopy as copy } from './copy.ko';
 import { appSpacing } from '../layout/appSpacing';
+
 interface MedicalAppointmentRouteProps {
   readonly bridge: CalendarBridge;
   readonly calendarSync: ClassificationCalendarSync;
@@ -39,7 +36,6 @@ interface MedicalAppointmentRouteProps {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  hostedStatus: { paddingTop: 0 },
   status: {
     flexGrow: 1,
     // Loading and recoverable errors follow the same top-aligned route shell as the working screen.
@@ -89,16 +85,11 @@ export default function MedicalAppointmentRoute({
   );
   if (repositoryLoadError) {
     return (
-      <MedicalAppointmentStatus
-        manual={manual}
-        lendHeading={hasDock}
-        heading={
-          <PageHeading testID="medical-appointments-title">
-            {copy.title}
-          </PageHeading>
-        }
-      >
+      <MedicalAppointmentStatus manual={manual}>
         <ClassificationLeaveState />
+        <PageHeading testID="medical-appointments-title">
+          {copy.title}
+        </PageHeading>
         <Text accessibilityRole="alert">{t('appointments.openError')}</Text>
         {!hasDock ? (
           <Button
@@ -164,24 +155,12 @@ export default function MedicalAppointmentRoute({
 function MedicalAppointmentStatus({
   manual,
   children,
-  heading,
-  lendHeading = false,
 }: {
   readonly manual: boolean;
   readonly children: ReactNode;
-  readonly heading?: ReactNode;
-  readonly lendHeading?: boolean;
 }) {
   const inset = useNavigationContentInset();
-  const status = (
-    <MedicalAppointmentStatusBody
-      manual={manual}
-      heading={heading}
-      lendHeading={lendHeading}
-    >
-      {children}
-    </MedicalAppointmentStatusBody>
-  );
+  const status = <View style={styles.status}>{children}</View>;
   // Boot/failure states respect the same no-scroll classification surface; legacy editing retains its form scroller.
   if (!manual)
     return (
@@ -201,38 +180,6 @@ function MedicalAppointmentStatus({
         testID="medical-appointment-status-columns"
       />
     </NavigationRouteScrollView>
-  );
-}
-
-/** Own the natural status title in the current actual pinned or scrolled surface. */
-function MedicalAppointmentStatusBody({
-  manual,
-  heading,
-  lendHeading,
-  children,
-}: {
-  readonly manual: boolean;
-  readonly heading?: ReactNode;
-  readonly lendHeading: boolean;
-  readonly children: ReactNode;
-}) {
-  const hosted = useNavigationRegisteredRouteHeading(heading, {
-    enabled: Boolean(manual && lendHeading && heading),
-    gap: appSpacing.lg,
-  });
-  return (
-    <View style={[styles.status, hosted && styles.hostedStatus]}>
-      {hosted ? null : !manual && lendHeading ? (
-        <NavigationPinnedRouteHeading
-          topGutter={pageHeadingStyles.inset.paddingTop}
-        >
-          {heading}
-        </NavigationPinnedRouteHeading>
-      ) : (
-        heading
-      )}
-      {children}
-    </View>
   );
 }
 

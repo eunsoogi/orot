@@ -1,8 +1,4 @@
 import {
-  RegisteredActionHeading,
-  reportRegisteredActionHeading,
-} from '../testSupport/registeredActionHeading';
-import {
   act,
   fireEvent,
   render,
@@ -64,11 +60,7 @@ function SettingsChoice({ blocked }: { readonly blocked: boolean }) {
       onPress: cancel,
     },
   ]);
-  return (
-    <View testID="choice-route">
-      <RegisteredActionHeading />
-    </View>
-  );
+  return <View testID="choice-route" />;
 }
 
 async function enter(blocked = false) {
@@ -98,7 +90,7 @@ async function geometry(payload: NavigationGeometryPayload) {
   await fireEvent(current, 'geometryChange', { nativeEvent: payload });
 }
 
-test('compact moves one protected commit from fallback to top and back when clipped', async () => {
+test('compact moves one protected commit from the bottom to the top line and keeps it there', async () => {
   save.mockClear();
   cancel.mockClear();
   await enter(true);
@@ -113,7 +105,6 @@ test('compact moves one protected commit from fallback to top and back when clip
   expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
   expect(screen.queryByTestId('feature-model-commit')).toBeNull();
   await geometry(roomy);
-  await reportRegisteredActionHeading(390, 840);
   const top = screen.getByTestId('navigation-top-chrome');
   expect(within(top).getByTestId('verify-save')).toBeDisabled();
   expect(screen.getAllByTestId('verify-save')).toHaveLength(1);
@@ -121,34 +112,20 @@ test('compact moves one protected commit from fallback to top and back when clip
   expect(screen.getByText('Still must review')).toBeVisible();
   await fireEvent.press(within(top).getByTestId('verify-save'));
   expect(save).not.toHaveBeenCalled();
-  expect(within(top).queryByTestId('navigation-back')).toBeNull();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
+  // Save and Cancel stay direct at the narrowest supported width too.
   await geometry({
     ...roomy,
-    viewportBounds: { x: 0, y: 0, width: 59, height: 840 },
+    windowBounds: { x: 0, y: 0, width: 320, height: 693 },
   });
-  await reportRegisteredActionHeading(59, 840, 39);
-  expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
-  const fallback = within(screen.getByTestId('navigation-direct-pending-dock'));
+  expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+  expect(screen.getAllByTestId('verify-save')).toHaveLength(1);
   expect(
-    fallback.getAllByTestId('verify-save', { includeHiddenElements: true }),
-  ).toHaveLength(1);
-  expect(
-    fallback.getAllByTestId('verify-cancel', { includeHiddenElements: true }),
-  ).toHaveLength(1);
-  expect(screen.getByText('Still must review')).toBeVisible();
-  expect(screen.queryByTestId('navigation-back')).toBeNull();
-  const pager = fallback.getByTestId('navigation-floating-action-pages');
-  await fireEvent.scroll(pager, {
-    nativeEvent: { contentOffset: { x: 0, y: 0 } },
-  });
-  expect(fallback.getByTestId('verify-save')).toBeDisabled();
-  await fireEvent.press(fallback.getByTestId('verify-save'));
-  expect(save).not.toHaveBeenCalled();
-  await fireEvent.scroll(pager, {
-    nativeEvent: { contentOffset: { x: 44, y: 0 } },
-  });
-  await fireEvent.press(fallback.getByTestId('verify-cancel'));
+    within(screen.getByTestId('navigation-floating-actions')).getByTestId(
+      'verify-cancel',
+    ),
+  ).toBeVisible();
+  await fireEvent.press(screen.getByTestId('verify-cancel'));
   expect(cancel).toHaveBeenCalledTimes(1);
 });
 

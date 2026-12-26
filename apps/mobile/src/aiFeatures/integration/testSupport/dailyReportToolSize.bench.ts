@@ -21,14 +21,12 @@ const RESERVE = 1024 + 256;
 function sampleDailyRequest(hasLinks: boolean): LanguageModelRequest {
   const { definitions } = offerDailyReportTools({
     toolCalling: true,
-    onDevice: true,
     remoteProcessing: false,
     hasLinks,
     boundScope: '2035-01-01@UTC',
     nativeToolIntegerMinimum: true,
   });
   return buildDailyReportModelRequest({
-    allowAnalysis: true,
     selected: { provider: { capabilities: { structuredOutput: true } } },
     reportContext: {
       localDate: '2035-01-01',

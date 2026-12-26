@@ -4,7 +4,6 @@ import { appColors } from '../layout/appColors';
 
 export const dietEditorSheetStyles = StyleSheet.create({
   screen: { flex: 1, minWidth: 0 },
-  screenHeading: { alignSelf: 'stretch' },
   side: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
   right: { right: 0 },
@@ -19,9 +18,21 @@ export const dietEditorSheetStyles = StyleSheet.create({
   },
 });
 
+type SideInsets = { left: number; right: number };
+
+/** Room for the side rail beyond what the safe area already keeps free. */
+export const dietEditorRailPadding = (
+  rail: DietFoodSearchRail | undefined,
+  insets: SideInsets,
+) =>
+  rail &&
+  (rail.side === 'left'
+    ? { paddingLeft: Math.max(0, rail.laneWidth - insets.left) }
+    : { paddingRight: Math.max(0, rail.laneWidth - insets.right) });
+
 export function dietEditorScrollInsets(
   width: number,
-  insets: { left: number; right: number },
+  insets: SideInsets,
   maxWidth: number,
   rail?: DietFoodSearchRail,
 ) {

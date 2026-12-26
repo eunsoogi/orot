@@ -1,8 +1,5 @@
 import type { RetainedRailActivation } from './NavigationWindowActionAttachment';
-import type {
-  NavigationGeometrySnapshot,
-  NavigationGeometryRect,
-} from './navigationGeometry';
+import type { NavigationGeometrySnapshot } from './navigationGeometry';
 
 export interface BottomNavigationRootLayout {
   readonly placement: 'bottom';
@@ -16,7 +13,7 @@ export interface RightNavigationRootLayout {
   readonly railSide?: 'left' | 'right';
   /** Measured in the currently attached native window; capacity never revokes ownership. */
   readonly physicalRail?: true;
-  readonly ownedRailAxis?: NavigationGeometryRect;
+  readonly ownedRailAxis?: NavigationGeometrySnapshot['navigationFrame'];
   readonly retainedRailActivation?: RetainedRailActivation;
   /** The exact unresolved reading in an active, still-attached viewport. */
   readonly heldModalPresenter?: NavigationGeometrySnapshot;

@@ -1,4 +1,7 @@
-import { liveResponsesSearchResultPermission } from '../voiceSettings/liveResponsesSettingsIdentity';
+import {
+  coversLiveSearchResults,
+  liveResponsesSearchResultPermission,
+} from '../voiceSettings/liveResponsesSettingsIdentity';
 import { publicSearchToolDefinitions } from '../aiFeatures/integration/publicSearchToolDefinitions';
 import { searchGatedLiveConversationTools } from './liveConversationToolPolicy';
 import type { LiveToolCall } from '@orot/agent-runtime';
@@ -36,7 +39,7 @@ export function liveCommonExecution(
 ) {
   const hasReads = registration.policy !== 'common-tools-v3';
   const hasSearch =
-    registration.policy === 'common-tools-v5' &&
+    coversLiveSearchResults(registration.policy) &&
     registration.tools.some(tool =>
       searchGatedLiveConversationTools.some(id => id === tool.name),
     );

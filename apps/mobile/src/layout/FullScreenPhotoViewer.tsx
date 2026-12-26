@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { fullScreenPhotoViewerStyles as styles } from './fullScreenPhotoViewerStyles';
 import { Modal, View, useColorScheme } from 'react-native';
 import {
   SafeAreaProvider,
@@ -17,16 +19,15 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
-import { FloatingModalPageActions } from './FloatingModalActionHeader';
+import { FloatingTopActionHost } from './FloatingTopActionHost';
 import { modalGlassRailProps } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { useModalRailActions } from './useModalRailActions';
-import { fullScreenPhotoViewerStyles as styles } from './fullScreenPhotoViewerStyles';
 import {
   useRailPreservingFullscreenPresentation,
   type RailPreservingFullscreenPresentation,
 } from './useRailPreservingModal';
-import { ModalShortRailActionEscape } from './ModalShortRailCloseEscape';
+import { ModalShortRailCloseEscape } from './ModalShortRailCloseEscape';
 const closeActionId = 'page:close-photo';
 const deleteActionId = 'page:delete-photo';
 type PhotoViewerProps = {
@@ -121,14 +122,19 @@ function PhotoViewerStage({
     if (id === closeActionId) onClose();
     if (id === deleteActionId && remove) deletePhoto?.onPress();
   };
-  const placement = useModalRailActions(rail, actions, activate, testID);
-  // First observation still exposes only Close. An already admitted rail may
-  // recover its existing actions when actual mounting or target capacity fails.
-  const recoveryActions =
-    rail || compact.occupiedShort
-      ? actions.filter(item => !placement.keepsRailAction(item.id))
-      : [];
-  const recover = recoveryActions.length > 0;
+  const [photoOwner, setPhotoOwner] = useState({ uri: photoURI, revision: 0 });
+  if (photoOwner.uri !== photoURI)
+    setPhotoOwner({ uri: photoURI, revision: photoOwner.revision + 1 });
+  const placement = useModalRailActions(
+    rail,
+    actions,
+    activate,
+    testID,
+    String(photoOwner.revision),
+  );
+  const recover = Boolean(
+    (rail || compact.occupiedShort) && !placement.keepsRailAction(action.id),
+  );
   const activateDock = (id: string) => {
     if (rail || owner.canActivate()) placement.activate(id);
   };
@@ -137,6 +143,7 @@ function PhotoViewerStage({
       actions={placement.actions}
       scrollRailPlan={placement.scrollRailPlan}
       shortRailMount={placement.shortRailMount}
+      actionPresentationRevision={placement.actionPresentationRevision}
       isPageDock
       {...modalGlassRailProps(rail)}
       onAction={({ nativeEvent }) => activateDock(nativeEvent.id)}
@@ -192,7 +199,7 @@ function PhotoViewerStage({
             ]
           : styles.compactBar
       }
-      testID={recover ? undefined : testID + '-controls'}
+      testID={testID + (recover ? '-rail-host' : '-controls')}
     >
       {close}
     </SafeAreaView>
@@ -205,35 +212,38 @@ function PhotoViewerStage({
         if (placement.canActivate()) onClose();
       }}
     >
-      <View style={styles.stage} testID={testID + '-stage'}>
-        <PhotoZoomViewport
-          key={photoURI}
-          photoURI={photoURI}
-          imageCache={imageCache}
-          imageLabel={imageLabel}
-          onError={onError}
-          testID={testID}
-        />
-      </View>
-      {top ? (
-        <FloatingModalPageActions
-          actions={actions}
-          onAction={id => (owner.canActivate() ? activate(id) : undefined)}
-          insets={insets}
-          testID={testID + '-controls'}
-        />
-      ) : rail || owner.show ? (
-        controls
-      ) : null}
-      {recover && (
-        <ModalShortRailActionEscape
-          actions={recoveryActions}
+      <FloatingTopActionHost
+        actions={top ? actions : []}
+        onAction={id => (owner.canActivate() ? activate(id) : undefined)}
+        testID={testID + '-controls'}
+      >
+        <View style={styles.stage} testID={testID + '-stage'}>
+          <PhotoZoomViewport
+            key={photoURI}
+            photoURI={photoURI}
+            imageCache={imageCache}
+            imageLabel={imageLabel}
+            onError={onError}
+            testID={testID}
+          />
+        </View>
+      </FloatingTopActionHost>
+      {top ? null : rail || owner.show ? controls : null}
+      {recover ? (
+        <ModalShortRailCloseEscape
+          action={action}
+          onClose={() => {
+            if (placement.isRailEscapeCurrent(action.id)) onClose();
+          }}
+          ownedSide={rail?.side}
+          ownedAxis={rail?.ownedAxis}
+          actions={rail ? actions : undefined}
           onAction={id => {
             if (placement.isRailEscapeCurrent(id)) activate(id);
           }}
           testID={testID + '-controls'}
         />
-      )}
+      ) : null}
     </View>
   );
 }

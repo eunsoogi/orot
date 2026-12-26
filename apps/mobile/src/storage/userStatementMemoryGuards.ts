@@ -1,3 +1,4 @@
+import { retireTriggerDefinitions } from './triggerDefinition';
 import { setupUserStatementInsertGuards } from './userStatementInsertGuards';
 import {
   conversationStatementMemory,
@@ -8,11 +9,10 @@ import { ManualHistoryEntrySchema } from '@orot/domain';
 import type { SqlExecutor } from '@orot/storage';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 
-const matches = (kind: string, id: string) =>
-  `EXISTS (SELECT 1 FROM json_each(record_json, '$.meta.provenance.sourceReferences') s WHERE json_extract(s.value, '$.kind') = '${kind}' AND json_extract(s.value, '$.id') = ${id})`;
-
-/** Original records remain authoritative. Deletion/correction removes only their projections.
- * These triggers also fence a late embedding completion: the writer rechecks the source. */
+/** The original words decide what may be written as a statement memory: the
+ * guards below and the writer both check them. A saved memory outlives its
+ * words, out of use by AI (see completeSavedMemorySources). Earlier builds deleted
+ * it with triggers, which go here. */
 export async function setupUserStatementMemoryGuards(sql: SqlExecutor) {
   // Feed the existing engine invalidation channel with removed memory IDs, not raw
   // source IDs, so unrelated record kinds sharing an ID are never fenced.
@@ -25,30 +25,14 @@ export async function setupUserStatementMemoryGuards(sql: SqlExecutor) {
     ).rows.map(row => row.name),
   );
   await setupUserStatementInsertGuards(sql, tables);
-  if (tables.has('manual_history_entries')) {
-    const remove = `DELETE FROM agent_memory_records WHERE ${matches('manual_history', 'OLD.id')};`;
-    await sql.execute(
-      `CREATE TRIGGER IF NOT EXISTS memory_history_source_removed AFTER DELETE ON manual_history_entries BEGIN ${remove} END`,
-    );
-    await sql.execute(
-      `CREATE TRIGGER IF NOT EXISTS memory_history_source_changed AFTER UPDATE ON manual_history_entries WHEN OLD.payload_json IS NOT NEW.payload_json BEGIN ${remove} END`,
-    );
-    await sql.execute(
-      `CREATE TRIGGER IF NOT EXISTS memory_history_source_superseded AFTER INSERT ON manual_history_entries WHEN NEW.supersedes_id IS NOT NULL BEGIN DELETE FROM agent_memory_records WHERE ${matches('manual_history', 'NEW.supersedes_id')}; END`,
-    );
-  }
-  if (tables.has('conversation_artifacts')) {
-    const remove = `DELETE FROM agent_memory_records WHERE ${matches('conversation_user_statement', 'OLD.id')};`;
-    await sql.execute(
-      `CREATE TRIGGER IF NOT EXISTS memory_conversation_source_removed AFTER DELETE ON conversation_artifacts BEGIN ${remove} END`,
-    );
-    await sql.execute(
-      `CREATE TRIGGER IF NOT EXISTS memory_conversation_source_changed AFTER UPDATE ON conversation_artifacts WHEN OLD.result_json IS NOT NEW.result_json BEGIN ${remove} END`,
-    );
-    await sql.execute(
-      `CREATE TRIGGER IF NOT EXISTS memory_conversation_source_hidden AFTER UPDATE OF hidden ON conversation_artifact_sessions WHEN NEW.hidden = 1 BEGIN DELETE FROM agent_memory_records WHERE EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.session_id = NEW.id AND ${matches('conversation_user_statement', 'a.id')}); END`,
-    );
-  }
+  await retireTriggerDefinitions(sql, [
+    'memory_history_source_removed',
+    'memory_history_source_changed',
+    'memory_history_source_superseded',
+    'memory_conversation_source_removed',
+    'memory_conversation_source_changed',
+    'memory_conversation_source_hidden',
+  ]);
 }
 
 export class UserStatementSourceUnavailableError extends Error {}

@@ -6,186 +6,141 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
-import type { DietMenuAnalysisPorts } from '../../diet/dietMenuAnalysisPorts';
 import { DietMenuAnalysisContext } from '../../diet/dietMenuAnalysisPorts';
-import { createDietSession, DietSessionContext } from '../../diet/dietSession';
 import type { MealMenuRecognitionGate } from '../../diet/mealMenuRecognitionGate';
 import {
   fakeDietMenuAnalysis,
   passedGate,
 } from '../../diet/testSupport/dietMenuAnalysisSupport';
-import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
 import { t } from '../../i18n';
-import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
 import { SettingsDietMenuAutoAnalysisSection } from '../SettingsDietMenuAutoAnalysisSection';
 
-const session = createDietSession('2026-12-07');
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: jest.fn(() => true),
+}));
 
-async function renderSection(
-  gate: MealMenuRecognitionGate,
-  automatic: boolean,
-  onOpenConsent = jest.fn(),
-) {
+async function renderSection(gate: MealMenuRecognitionGate, automatic = true) {
   const ports = fakeDietMenuAnalysis({ gate, automatic });
+  const onOpenModelSettings = jest.fn();
   await render(
-    <DietSessionContext.Provider value={session}>
-      <DietMenuAnalysisContext.Provider
-        value={() => ports as DietMenuAnalysisPorts}
-      >
-        <SettingsDietMenuAutoAnalysisSection onOpenConsent={onOpenConsent} />
-      </DietMenuAnalysisContext.Provider>
-    </DietSessionContext.Provider>,
+    <DietMenuAnalysisContext.Provider value={() => ports}>
+      <SettingsDietMenuAutoAnalysisSection
+        onOpenModelSettings={onOpenModelSettings}
+      />
+    </DietMenuAnalysisContext.Provider>,
   );
-  await screen.findByTestId('settings-diet-menu-auto-toggle');
-  return { ports, onOpenConsent };
+  return { ports, onOpenModelSettings };
 }
-
 const toggle = () => screen.getByTestId('settings-diet-menu-auto-toggle');
-const noPassiveStatus = () =>
-  expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
+const status = () => screen.queryByTestId('settings-diet-menu-auto-status');
+const openModel = () =>
+  screen.queryByRole('button', { name: '모델 설정 열기' });
 
-beforeEach(() => session.update({ analysis: null }));
-
-test('on has no passive provider copy; turning it off never asks', async () => {
-  const { ports, onOpenConsent } = await renderSection(
-    passedGate('ready'),
-    true,
+test('on with a consent names the model; switching off and on asks nothing', async () => {
+  const { ports, onOpenModelSettings } = await renderSection(passedGate());
+  await waitFor(() =>
+    expect(status()).toHaveTextContent(
+      '켜짐. 등록할 때 Synthetic provider(Synthetic model)로 자동 분석해요.',
+    ),
   );
-  expect(toggle().props.value).toBe(true);
-  noPassiveStatus();
-  ports.automatic.mockResolvedValue(false);
+  expect(openModel()).toBeNull();
   await fireEvent(toggle(), 'valueChange', false);
-  await waitFor(() => expect(ports.decline).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(toggle().props.value).toBe(false));
-  expect(onOpenConsent).not.toHaveBeenCalled();
-});
-
-test('turning it on with a receipt switches on directly', async () => {
-  const { ports, onOpenConsent } = await renderSection(
-    passedGate('ready'),
-    false,
+  expect(status()).toHaveTextContent(
+    '꺼짐. 꺼져 있어도 식사 화면에서 직접 찾을 수 있어요.',
   );
-  noPassiveStatus();
-  ports.automatic.mockResolvedValue(true);
   await fireEvent(toggle(), 'valueChange', true);
-  await waitFor(() => expect(ports.agree).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(toggle().props.value).toBe(true));
-  expect(onOpenConsent).not.toHaveBeenCalled();
+  expect(toggle()).toHaveProp('value', true);
+  expect(ports.setAutomatic.mock.calls).toEqual([[false], [true]]);
+  expect(onOpenModelSettings).not.toHaveBeenCalled();
 });
 
-test('turning it on without a receipt opens the consent step first', async () => {
-  const { ports, onOpenConsent } = await renderSection(
+test('on without a consent points to the model settings', async () => {
+  const { ports, onOpenModelSettings } = await renderSection(
     passedGate('consent_required'),
-    false,
   );
-  await fireEvent(toggle(), 'valueChange', true);
-  await waitFor(() => expect(onOpenConsent).toHaveBeenCalledTimes(1));
-  expect(ports.agree).not.toHaveBeenCalled();
-  expect(session.getState().analysis).toMatchObject({
-    mealIds: [],
-    next: 'settings',
-    gate: { status: 'consent_required' },
-  });
-});
-
-test('a model without photo input cannot switch on and has no passive copy', async () => {
-  await renderSection({ status: 'unsupported' }, false);
-  noPassiveStatus();
-  expect(toggle()).toBeDisabled();
-});
-
-test('a model change re-reads the state', async () => {
-  const { ports } = await renderSection(passedGate('ready'), true);
-  const listener = ports.subscribeModel.mock.calls[0]![0];
-  ports.check.mockResolvedValue({ status: 'unselected' });
-  await act(async () => listener());
-  await waitFor(() => expect(toggle().props.value).toBe(true));
-  expect(toggle()).not.toBeDisabled();
-  noPassiveStatus();
-});
-
-test('the sole switch disables a saved preference without granting a new recipient', async () => {
-  const { ports } = await renderSection(passedGate('ready'), true);
-  ports.check.mockResolvedValue(passedGate('consent_required'));
-  await act(async () => ports.subscribeModel.mock.calls[0]![0]());
-  await waitFor(() => expect(toggle().props.value).toBe(true));
-  noPassiveStatus();
-  expect(screen.queryByTestId('settings-diet-menu-disable')).toBeNull();
-  ports.automatic.mockResolvedValue(false);
+  await waitFor(() =>
+    expect(status()).toHaveTextContent(
+      '켜짐. 모델 설정에서 식단 사진 전송에 동의하면 등록할 때 자동 분석해요.',
+    ),
+  );
+  await fireEvent.press(openModel()!);
+  expect(onOpenModelSettings).toHaveBeenCalledTimes(1);
   await fireEvent(toggle(), 'valueChange', false);
-  await waitFor(() => expect(toggle().props.value).toBe(false));
-  expect(ports.decline).toHaveBeenCalledTimes(1);
-  expect(ports.agree).not.toHaveBeenCalled();
+  expect(openModel()).toBeNull();
+  // Turning it on again opens nothing by itself.
+  await fireEvent(toggle(), 'valueChange', true);
+  expect(ports.setAutomatic).toHaveBeenLastCalledWith(true);
+  expect(onOpenModelSettings).toHaveBeenCalledTimes(1);
 });
 
-test.each(['supported', 'unsupportedOS', 'modelUnsupported'] as const)(
-  'Apple on-device %s has no inline provider explanation',
-  async support => {
-    const apple = appleImageInputFixture({ support: { 'on-device': support } });
-    const input = await resolveFeaturePhotoInput(apple.onDevice);
-    await renderSection(
-      input.status === 'supported'
-        ? { status: 'consent_required', input }
-        : (input as MealMenuRecognitionGate),
-      false,
-    );
-    noPassiveStatus();
-    if (support !== 'supported') expect(toggle()).toBeDisabled();
+test.each(['unselected', 'unsupported', 'unavailable'] as const)(
+  'the preference can change while the model is %s',
+  async gate => {
+    const { ports } = await renderSection({ status: gate });
+    await waitFor(() => expect(toggle()).toHaveProp('value', true));
+    expect(status()).toBeNull();
+    await fireEvent(toggle(), 'valueChange', false);
+    expect(ports.setAutomatic).toHaveBeenCalledWith(false);
   },
 );
 
-test('menu analysis info describes AI without a provider or transfer claim', async () => {
-  const apple = appleImageInputFixture({
-    support: { 'on-device': 'supported' },
-  });
-  const input = await resolveFeaturePhotoInput(apple.onDevice);
-  if (input.status !== 'supported') throw new Error('Expected photo support');
-  const { ports } = await renderSection(
-    { status: 'consent_required', input },
-    false,
+test('a failed read keeps what is shown and never shows off', async () => {
+  const { ports } = await renderSection(passedGate());
+  await waitFor(() => expect(status()).toBeVisible());
+  const shown = status()!.props.children;
+  ports.automatic.mockRejectedValue(new Error('locked'));
+  ports.check.mockRejectedValue(new Error('locked'));
+  await act(async () => ports.subscribeModel.mock.calls[0]![0]());
+  expect(toggle()).toHaveProp('value', true);
+  expect(status()!.props.children).toBe(shown);
+});
+
+test('a model change shows the new state without passing through another one', async () => {
+  const { ports } = await renderSection(passedGate());
+  await waitFor(() => expect(status()).toHaveTextContent(/Synthetic model/));
+  ports.check.mockResolvedValue(passedGate('consent_required'));
+  await act(async () => ports.subscribeModel.mock.calls[0]![0]());
+  await waitFor(() => expect(openModel()).toBeVisible());
+  expect(toggle()).toHaveProp('value', true);
+});
+
+test('a choice that was not stored goes back with the reason', async () => {
+  const { ports } = await renderSection(passedGate());
+  await waitFor(() => expect(status()).toBeVisible());
+  ports.setAutomatic.mockRejectedValue(new Error('synthetic'));
+  await fireEvent(toggle(), 'valueChange', false);
+  expect(toggle()).toHaveProp('value', true);
+  expect(status()).toHaveTextContent(
+    '자동 분석을 끄지 못했어요. 설정에서 다시 확인해 주세요.',
   );
+});
+
+test('until the first answer the row keeps a disabled neutral control', async () => {
+  const ports = fakeDietMenuAnalysis({ gate: passedGate() });
+  ports.automatic.mockImplementation(() => new Promise(() => {}));
+  await render(
+    <DietMenuAnalysisContext.Provider value={() => ports}>
+      <SettingsDietMenuAutoAnalysisSection onOpenModelSettings={jest.fn()} />
+    </DietMenuAnalysisContext.Provider>,
+  );
+  expect(status()).toBeNull();
+  expect(screen.queryByTestId('settings-diet-menu-auto-toggle')).toBeNull();
+  expect(screen.getByTestId('settings-diet-menu-auto-recover')).toBeDisabled();
+});
+
+test('the information describes the analysis without a transfer claim', async () => {
+  await renderSection(passedGate('consent_required'));
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   try {
-    const info = screen.getByTestId('settings-diet-menu-auto-info');
-    await fireEvent.press(info);
-    ports.check.mockResolvedValue(passedGate('consent_required'));
-    await act(async () => ports.subscribeModel.mock.calls[0]![0]());
-    await fireEvent.press(info);
-    expect(alert.mock.calls).toEqual(
-      Array.from({ length: 2 }, () => [
+    await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));
+    expect(alert.mock.calls).toEqual([
+      [
         t('settings.dietMenuAuto.title'),
-        '식사를 등록하면 AI가 저장한 사진을 식사당 최대 3장까지 분석해 메뉴 이름을 채워요.',
-      ]),
-    );
+        '식사를 등록하면 AI가 저장한 사진을 분석해 메뉴 이름을 채워요.',
+      ],
+    ]);
   } finally {
     alert.mockRestore();
   }
-});
-
-test('while checking, the row keeps a disabled neutral control without inline status', async () => {
-  const ports = fakeDietMenuAnalysis({
-    gate: passedGate('ready'),
-    automatic: true,
-  });
-  ports.check.mockImplementation(() => new Promise(() => {}));
-  await render(
-    <DietSessionContext.Provider value={session}>
-      <DietMenuAnalysisContext.Provider
-        value={() => ports as DietMenuAnalysisPorts}
-      >
-        <SettingsDietMenuAutoAnalysisSection />
-      </DietMenuAnalysisContext.Provider>
-    </DietSessionContext.Provider>,
-  );
-  noPassiveStatus();
-  expect(screen.queryByTestId('settings-diet-menu-auto-toggle')).toBeNull();
-  const control = screen.getByTestId('settings-diet-menu-auto-recover');
-  expect(control).toBeDisabled();
-  expect(control.props.accessibilityLabel).toBe(
-    t('settings.dietMenuAuto.title'),
-  );
-  expect(control.props.accessibilityValue?.text).toBeUndefined();
-  await fireEvent.press(control);
-  expect(ports.decline).not.toHaveBeenCalled();
-  expect(ports.agree).not.toHaveBeenCalled();
 });

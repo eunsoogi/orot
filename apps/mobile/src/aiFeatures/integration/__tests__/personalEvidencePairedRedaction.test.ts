@@ -71,7 +71,11 @@ test('stock paired redaction projects the same personal evidence and index with 
             const item = registry.add(input);
             return {
               item,
-              chunk: registry.toSearchChunk(item, input.content, ...options),
+              chunk: registry.toSearchChunk(
+                item,
+                input.indexText ?? input.content,
+                ...options,
+              ),
             };
           });
       const tool = toolsFor(undefined, data, registry, 6, true, 'rag').find(
@@ -101,7 +105,9 @@ test('stock paired redaction projects the same personal evidence and index with 
     expect(stock.snapshot).toEqual(transientReuse.snapshot);
     expect(rankedChunks).toHaveLength(2);
     expect(rankedChunks[0]).toEqual(rankedChunks[1]);
-    expect(stock.actualPasses - transientReuse.actualPasses).toBe(16);
+    // The index keeps the stored values and a model reads words, so both forms
+    // of the 16 records need their own pass and a pair can share none.
+    expect(stock.actualPasses - transientReuse.actualPasses).toBe(0);
     expect(chunkSql).toBe(4);
     expect(identifierStatements).toBe(8);
   });

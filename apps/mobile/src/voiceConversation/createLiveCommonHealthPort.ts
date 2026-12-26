@@ -2,7 +2,8 @@ import { registeredReadBoundary } from './liveRegisteredReadBoundary';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
 import { recordingChoiceByRequest } from '../conversationTools/savedRecordingTranscriptTool';
-import { prepareOwnedConversationReadSelection } from '../conversationTools/ownedConversationReadSelection';
+import { answerArgumentsNotRun, readsArguments } from './liveArgumentsNotRun';
+import { liveReadSelection } from './liveReadSelection';
 import { bindOwnedLiveConversationInvocation } from './ownedLiveConversationInvocation';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
@@ -81,12 +82,14 @@ export function createLiveCommonHealthPort(input: {
         callId,
         registration,
         catalog.acceptsArguments,
-        batch => {
+        (batch, refused) => {
           const call = batch.calls[0];
           const nativeRetirement = call && owner.observe(call);
           if (!call || !nativeRetirement) return;
           const boundary = registeredReadBoundary();
           retained = undefined;
+          const notRun = () =>
+            answerArgumentsNotRun({ call, registration, native, owns });
           const connect = async () => {
             if (!owns(call)) return;
             // Prove protected ownership before opening local data.
@@ -113,19 +116,13 @@ export function createLiveCommonHealthPort(input: {
               if (save) accept(save);
               return;
             }
-            const declaration = registration.tools.find(
-              candidate => candidate.name === call.name,
-            );
-            const selection =
-              declaration &&
-              prepareOwnedConversationReadSelection({
-                declaration,
-                operationRunId: scope.operationRunId,
-                allowedScope: scope.allowedScope,
-                admittedArguments: call.args,
-                current: () => owns(call),
-                protectedDataAvailable: input.protectedDataAvailable,
-              });
+            const selection = liveReadSelection({
+              call,
+              registration,
+              scope,
+              owns,
+              protectedDataAvailable: input.protectedDataAvailable,
+            });
             if (!selection) return;
             let evidenceRead: (() => void) | undefined;
             const invocation: ReturnType<
@@ -165,6 +162,7 @@ export function createLiveCommonHealthPort(input: {
                     call,
                     data,
                     batch: result,
+                    registry,
                     revalidateEvidence: invocation.revalidateEvidence,
                   };
                   evidenceRead?.();
@@ -181,6 +179,7 @@ export function createLiveCommonHealthPort(input: {
               !owns(call)
             )
               return;
+            if (!readsArguments(invocation.tools, call)) return notRun();
             const turnCatalog = ownedLiveTurnCatalog(registration.tools);
             accept({
               owner: batch.owner,
@@ -211,7 +210,7 @@ export function createLiveCommonHealthPort(input: {
               },
             });
           };
-          connect().catch(() => undefined);
+          (refused ? notRun() : connect()).catch(() => undefined);
         },
         id => {
           if (owner.call()?.challengeId === id) owner.clear();

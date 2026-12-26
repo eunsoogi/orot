@@ -1,8 +1,6 @@
 import { providerSuccess } from '@orot/model-runtime';
-import type {
-  LanguageModelProvider,
-  LanguageModelRequest,
-} from '@orot/model-runtime';
+import type { LanguageModelProvider } from '@orot/model-runtime';
+import { offeredEvidenceIds } from './offeredEvidenceIds';
 
 /** Synthetic model output only: citations are read from the real graph's current evidence. */
 export function createStoreWorkflowProvider(
@@ -40,7 +38,7 @@ export function createStoreWorkflowProvider(
         });
       if (calls !== 2)
         throw new Error('Unexpected synthetic provider dispatch.');
-      const citation = references(request)[0];
+      const citation = offeredEvidenceIds(request)[0];
       if (!citation)
         return providerSuccess({
           text: JSON.stringify({
@@ -79,18 +77,4 @@ export function createStoreWorkflowProvider(
     },
   };
   return { provider, calls: () => calls };
-}
-
-function references(request: LanguageModelRequest): string[] {
-  const marker =
-    'Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n';
-  for (const message of [...request.messages].reverse()) {
-    if (
-      message.role !== 'tool' &&
-      typeof message.content === 'string' &&
-      message.content.startsWith(marker)
-    )
-      return JSON.parse(message.content.slice(marker.length)) as string[];
-  }
-  throw new Error('The real graph omitted its citation reference message.');
 }

@@ -53,9 +53,9 @@ export function readyQuestions(): Extract<
   return {
     status: 'ready',
     questions: [
-      '혈압 변화를 확인하는 합성 질문',
-      '최근 증상과 기록을 연결하는 합성 질문',
-      '추세의 불확실성을 확인하는 합성 질문',
+      '혈압 변화를 확인하는 합성 질문?',
+      '최근 증상과 기록을 연결하는 합성 질문?',
+      '추세의 불확실성을 확인하는 합성 질문?',
     ].map(questionText => ({
       questionText,
       rationale: '합성 근거의 변화를 확인합니다.',
@@ -84,7 +84,6 @@ export function createOperations(
 
 export async function renderIntegratedRoute(
   operations: VisitQuestionRouteOperations,
-  compactChrome = false,
 ) {
   const data = localData([memoryRecord(1)]).data;
   const serviceDependencies: AiFeatureServiceDependencies = {
@@ -99,7 +98,6 @@ export async function renderIntegratedRoute(
   ) => (
     <NextVisitQuestionsRoute
       {...input}
-      readOnly={false}
       loadSavedVisitQuestions={async appointmentId => ({
         status: 'ready' as const,
         appointmentId,
@@ -112,7 +110,6 @@ export async function renderIntegratedRoute(
   );
   const route = await render(
     <RetainedVisitModuleHarness
-      compactChrome={compactChrome}
       dependencies={serviceDependencies}
       renderModule={renderVisitQuestions}
     />,

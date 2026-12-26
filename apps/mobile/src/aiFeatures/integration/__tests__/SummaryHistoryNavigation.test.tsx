@@ -4,7 +4,6 @@ import { Dimensions, StyleSheet } from 'react-native';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import { createAiFeatureServices } from '../featureServices';
 import type { AiFeatureServices } from '../featureServices';
-import type { DiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/types';
 import {
   createNavigationGeometrySnapshot,
   type NavigationGeometryPayload,
@@ -74,36 +73,7 @@ afterEach(() => {
   Dimensions.set({ window: originalWindow });
 });
 
-test('keeps history in a measured region and restores saved content and provenance without generation', async () => {
-  const source = {
-    sourceKind: 'personal_record' as const,
-    sourceId: 'saved-record',
-    sourceRevision: '1',
-    evidenceId: 'saved-evidence',
-    evidenceRevision: '1',
-    locator: { kind: 'structured_record' as const, recordId: 'saved-record' },
-    effectiveTime: '2035-01-01T00:00:00Z',
-    reviewState: 'reviewed' as const,
-  };
-  const value: DiseaseHypothesisAnalysis = {
-    presentation: 'symptom_summary',
-    hypotheses: [
-      {
-        title: '저장된 활동 요약',
-        summary: '저장된 활동 기록이에요.',
-        uncertainty: '',
-        missingData: [],
-        supportingEvidence: [source],
-        contraryEvidence: [],
-      },
-    ],
-    savedSummary: {
-      status: 'saved',
-      id: 'saved',
-      createdAt: '2035-01-01T00:00:00Z',
-      modelName: 'Synthetic',
-    },
-  };
+test('keeps the saved summary list in a measured region and reads it again on reentry', async () => {
   const history = {
     list: jest.fn(async () => [
       {
@@ -112,17 +82,15 @@ test('keeps history in a measured region and restores saved content and provenan
         modelName: 'Synthetic',
       },
     ]),
-    read: jest.fn(async () => value),
+    read: jest.fn(async () => null),
   };
-  const generate = jest.fn();
   jest.mocked(createAiFeatureServices).mockReturnValue({
     conversationSessionOptions: () => ({}),
     summaryHistory: history,
-    generateDiseaseHypotheses: generate,
   } as unknown as AiFeatureServices);
   const onBack = jest.fn();
   const view = await render(
-    <AiFeatureRoute initialRoute="saved-analysis" onBack={onBack} />,
+    <AiFeatureRoute initialRoute="summary-history" onBack={onBack} />,
   );
   const sensor = screen.getByTestId('navigation-window-geometry-sensor');
   const duoGeometry = geometry(1400, 900, true);
@@ -142,28 +110,15 @@ test('keeps history in a measured region and restores saved content and provenan
   expectHistoryInsideMeasuredRegion(largeTextGeometry);
   expect(await screen.findByRole('button', { name: /Synthetic/ })).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: /Synthetic/ }));
-  expect(await screen.findByText('저장된 활동 기록이에요.')).toBeTruthy();
-  expect(screen.getByTestId('symptom-summary-saved')).toHaveTextContent(
-    /Synthetic/u,
-  );
-  expect(
-    screen.getByLabelText('원문 근거 열기 건강 기록 2035-01-01'),
-  ).toBeTruthy();
-  expect(screen.getByTestId('summary-history-screen')).toBeTruthy();
-  expect(screen.getByTestId('conversation-saved-summary-detail')).toBeTruthy();
-  expect(history.read).toHaveBeenCalledWith('saved');
-  expect(generate).not.toHaveBeenCalled();
-  expect(await screen.findByTestId('summary-history-screen')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(screen.queryByTestId('summary-history-screen')).toBeNull();
   await view.unmount();
   await render(
-    <AiFeatureRoute initialRoute="saved-analysis" onBack={onBack} />,
+    <AiFeatureRoute initialRoute="summary-history" onBack={onBack} />,
   );
   expect(await screen.findByRole('button', { name: /Synthetic/ })).toBeTruthy();
-  expect(history.list).toHaveBeenCalled();
-  expect(generate).not.toHaveBeenCalled();
+  expect(history.list).toHaveBeenCalledTimes(2);
+  expect(history.read).not.toHaveBeenCalled();
 });
 
 test('active conversation history does not repeat the saved AI results shortcut', async () => {

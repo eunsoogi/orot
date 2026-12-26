@@ -165,6 +165,7 @@ async function runSelectedRecordingConversation(
       question,
       previousMessages: [],
       suppressA2UIPresentation: true,
+      selectedSource: true,
       loadCurrentEvidence: emptyConversationSnapshot,
       ...(evidence ? { selectedFileEvidence: evidence } : {}),
       rag: data.rag,
@@ -177,6 +178,7 @@ async function runSelectedRecordingConversation(
         : {}),
       onValidatedEvidence: references =>
         retention.onValidatedEvidence(references),
+      contextWindowTokens: selected.option?.contextWindowTokens,
       workflow: {
         ...options,
         execution: {
@@ -205,6 +207,7 @@ async function runSelectedRecordingConversation(
     retention,
     protectedCurrent,
     getArchived,
+    Boolean(file),
   );
   if (
     file &&

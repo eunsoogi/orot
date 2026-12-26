@@ -1,11 +1,9 @@
+import { visitAppointmentRevision } from '../../agent/visitQuestions/visitAppointmentRevision';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createRecursiveArtifactChain } from '../testSupport/generatedArtifactChain';
 import { createRecordRepository } from '@orot/storage';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
-import {
-  localEvidenceFingerprint,
-  visitQuestionCitationKey,
-} from '../../agent/visitQuestions/evidence';
+import { visitQuestionCitationKey } from '../../agent/visitQuestions/evidence';
 import {
   appointment,
   candidate,
@@ -39,7 +37,7 @@ test.each([
       await saveReviewedVisitQuestions({
         appointmentId: appointment.id,
         expectedSavedQuestions: [],
-        expectedAppointmentRevision: localEvidenceFingerprint(appointment),
+        expectedAppointmentRevision: visitAppointmentRevision(appointment),
         questions: [{ ...candidate, citations: [childCitation] }],
         evidence: {
           batch: { items: [childCitation], coverage: [], conflicts: [] },
@@ -121,7 +119,8 @@ test.each([
       expect(await summaries.read('fourth-summary')).toBeNull();
       expect(await conversations.read('second-turn')).toBeNull();
       expect(await conversations.read('third-turn')).toBeNull();
-      expect(await records.get('visit_question', questionId)).toBeNull();
+      // The question stays for the person, whatever happens to its parents.
+      expect(await records.get('visit_question', questionId)).toEqual(question);
     });
   },
 );

@@ -2,6 +2,7 @@ name: Debug integration tests
 on:
   workflow_call:
     inputs:
+      artifact_name: { required: true, type: string }
       archive_digest: { required: true, type: string }
       manifest_digest: { required: true, type: string }
       cohorts: { required: true, type: string }
@@ -25,11 +26,12 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: provider
           profile: provider-data
-          artifact_name: ios-test-debug-products
+          artifact_name: ${{ inputs.artifact_name }}
           archive_digest: ${{ inputs.archive_digest }}
           manifest_digest: ${{ inputs.manifest_digest }}
       - name: Preserve setup diagnostics
@@ -48,11 +50,12 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: health-observations
           profile: health-import
-          artifact_name: ios-test-debug-products
+          artifact_name: ${{ inputs.artifact_name }}
           archive_digest: ${{ inputs.archive_digest }}
           manifest_digest: ${{ inputs.manifest_digest }}
       - name: Preserve setup diagnostics
@@ -70,11 +73,12 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: health-recovery
           profile: health-import
-          artifact_name: ios-test-debug-products
+          artifact_name: ${{ inputs.artifact_name }}
           archive_digest: ${{ inputs.archive_digest }}
           manifest_digest: ${{ inputs.manifest_digest }}
       - name: Preserve setup diagnostics
@@ -92,11 +96,12 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: microphone
           profile: microphone
-          artifact_name: ios-test-debug-products
+          artifact_name: ${{ inputs.artifact_name }}
           archive_digest: ${{ inputs.archive_digest }}
           manifest_digest: ${{ inputs.manifest_digest }}
       - name: Preserve setup diagnostics
@@ -114,11 +119,12 @@ jobs:
       - name: Disable and verify Spotlight
         uses: ./.github/actions/ios-host-bootstrap
         with: { log_directory: artifacts/ios-cohort }
+      - { uses: ./.github/actions/ios-progress-evidence, background: true, continue-on-error: true }
       - uses: ./.github/actions/ios-test-cohort-executor
         with:
           cohort: selection
           profile: provider-selection
-          artifact_name: ios-test-debug-products
+          artifact_name: ${{ inputs.artifact_name }}
           archive_digest: ${{ inputs.archive_digest }}
           manifest_digest: ${{ inputs.manifest_digest }}
       - name: Preserve setup diagnostics

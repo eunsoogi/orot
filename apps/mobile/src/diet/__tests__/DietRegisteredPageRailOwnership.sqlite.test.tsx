@@ -2,51 +2,15 @@ import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealPrompts';
 import '../testSupport/mockMealSessionDate';
-import {
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { firstShortModal } from '../../layout/testSupport/firstShortModalGeometryFixture';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { navigationPageActionPlacement } from '../../navigation/navigationDuoGeometry';
-import { reportRegisteredActionHeading } from '../../navigation/testSupport/registeredActionHeading';
 import {
   genuineCompact,
   mountRegisteredDietRail,
   tallReading,
 } from '../testSupport/dietRegisteredPageRailFixture';
-
-async function measureCompactHeading(
-  owner: Awaited<ReturnType<typeof mountRegisteredDietRail>>,
-  frame: ReturnType<typeof genuineCompact>,
-  page: 'home' | 'detail',
-) {
-  expect(owner.capture()).toMatchObject({ side: null, rail: [], top: [] });
-  const pending = screen.getByTestId('navigation-direct-pending-dock');
-  for (const id of owner.ids) {
-    expect(within(pending).getByTestId(id)).toHaveStyle({
-      width: 44,
-      height: 44,
-    });
-    expect(screen.getAllByTestId(id)).toHaveLength(1);
-  }
-  await reportRegisteredActionHeading(
-    frame.windowBounds.width,
-    frame.windowBounds.height,
-    page === 'home' ? 100 : 140,
-  );
-  const hosted = screen.getByTestId('navigation-hosted-route-actions');
-  for (const id of owner.ids) {
-    expect(within(hosted).getByTestId(id)).toHaveStyle({
-      width: 44,
-      height: 44,
-    });
-    expect(screen.getAllByTestId(id)).toHaveLength(1);
-  }
-  expect(screen.queryByTestId('navigation-direct-pending-dock')).toBeNull();
-}
 
 const routes = [
   ['home', 'left'],
@@ -65,7 +29,6 @@ test.each(routes)(
       await owner.settle();
       const attached = owner.capture();
       await owner.publish(genuineCompact(frame));
-      await measureCompactHeading(owner, genuineCompact(frame), page);
       expect(owner.capture()).toMatchObject({
         side: null,
         top: owner.ids,
@@ -107,7 +70,6 @@ test.each(routes)(
       await owner.publish(frame);
       expect(owner.capture()).toEqual(sideLayout);
       await owner.publish(genuineCompact(frame));
-      await measureCompactHeading(owner, genuineCompact(frame), page);
       expect(owner.capture()).toMatchObject({
         side: null,
         top: owner.ids,
@@ -171,7 +133,6 @@ test.each([
       await owner.publish(ambiguous);
       expect(owner.capture()).toMatchObject({ side: null, rail: [], top: [] });
       await owner.publish(genuineCompact(frame));
-      await measureCompactHeading(owner, genuineCompact(frame), 'home');
       expect(owner.capture()).toMatchObject({ side: null, top: owner.ids });
       await owner.verifyPreserved();
     } finally {

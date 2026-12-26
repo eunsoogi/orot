@@ -11,10 +11,12 @@ import type {
 } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import {
+  EncounterRequestFailed,
+  InvalidEncounterCandidates,
+} from './extractionFailures';
 import { openRecordingReviewData } from '../../conversationTools/recordingReviewData';
 import { prepareRecordingReviewTools } from '../../conversationTools/recordingReviewTools';
-
-export class InvalidEncounterCandidates extends Error {}
 
 export type EncounterModelOptions = Pick<
   MultiAgentWorkflowOptions<EncounterCandidate[]>,
@@ -71,6 +73,7 @@ export function encounterExtractionTask(
   return {
     taskType: 'encounter-extraction',
     taskVersion: '1',
+    nativeEvidenceProgress: 'until_unchanged',
     resultSchema,
     systemPrompt:
       'Extract explicitly stated medication and follow-up plan candidates from the selected consultation transcript. ' +
@@ -216,9 +219,20 @@ export async function extractEncounterCandidates(input: {
     } catch {
       /* Evidence must not replace the original extraction failure. */
     }
-    const ExtractionFailure =
-      result.status === 'invalid_output' && rejectedCandidates
-        ? InvalidEncounterCandidates
+    const rejected = result.status === 'invalid_output' && rejectedCandidates;
+    // A transcript, selection or permission that changed is not a failed request.
+    const requestFailed =
+      !rejected &&
+      !['consent_required', 'stale_evidence', 'cancelled'].includes(
+        result.status,
+      ) &&
+      !signal.aborted &&
+      (await input.isCurrent().catch(() => false)) &&
+      !signal.aborted;
+    const ExtractionFailure = rejected
+      ? InvalidEncounterCandidates
+      : requestFailed
+        ? EncounterRequestFailed
         : Error;
     throw new ExtractionFailure(
       'Encounter extraction did not produce validated candidates.',

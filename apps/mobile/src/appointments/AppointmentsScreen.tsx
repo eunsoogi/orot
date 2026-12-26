@@ -1,11 +1,14 @@
 import type { AppointmentReminderTarget } from '../appointmentReminders/reminderPlan';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useNavigationEdgeVerticalScroll } from '../navigation/navigationEdgeScroll';
+import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
+import { Fragment, useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { Appointment, AppointmentRepository } from '@orot/storage';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
+import { settingsPageInsets } from '../layout/settingsPagePresentation';
 import { AppointmentListReadStatus } from './AppointmentListReadStatus';
 import { t } from '../i18n';
 import { VerticalPageSections as AdaptiveColumns } from '../layout/VerticalPageSections';
@@ -16,7 +19,6 @@ import { AppointmentStatus } from './AppointmentStatus';
 import styles from './appointmentsStyles';
 import { useAppointmentsScreenState } from './useAppointmentsScreenState';
 import { useAppointmentAddAction } from './useAppointmentAddAction';
-import { AppointmentPageScroll } from './AppointmentPageScroll';
 import { requestAppointmentCancellationConfirmation } from './appointmentActionConfirmation';
 import {
   appointmentDisplayUntil,
@@ -37,6 +39,14 @@ export default function AppointmentsScreen({
   onAppointmentsChanged,
   initialReminderTarget,
 }: AppointmentsScreenProps) {
+  // As a direct scroll owner, add the shared Settings page gutter to the
+  // shell clearance once, as Settings sub-pages do.
+  const inset = settingsPageInsets(useNavigationContentInset());
+  const edge = useNavigationEdgeVerticalScroll({
+    ownerWidth: active && fullNavigationLane ? undefined : 0,
+    trailingPadding: inset.paddingRight,
+  });
+  const content = [styles.container, inset, edge.contentStyle];
   const [now, setNow] = useState(Date.now);
   const state = useAppointmentsScreenState({
     initialReminderTarget,
@@ -114,132 +124,117 @@ export default function AppointmentsScreen({
     <AppointmentStatus notice={state.notice} error={state.error} />
   );
   // The selected ID belongs to this screen so measured panel changes do not reset selection.
-  const heading = state.formOpen ? (
-    <PageHeading testID="appointment-form-title">
-      {state.editing
-        ? t('appointments.form.editTitle')
-        : t('appointments.form.newTitle')}
-    </PageHeading>
+  const primaryPanel = state.formOpen ? (
+    <AppointmentForm
+      status={status}
+      editing={Boolean(state.editing)}
+      clinicLabel={state.clinicLabel}
+      date={state.date}
+      time={state.time}
+      note={state.note}
+      saving={state.saving}
+      onClinicLabelChange={value => {
+        state.setClinicLabel(value);
+        state.setInputRevision(current => current + 1);
+      }}
+      onDateChange={value => {
+        state.setDate(value);
+        state.setInputRevision(current => current + 1);
+      }}
+      onTimeChange={value => {
+        state.setTime(value);
+        state.setInputRevision(current => current + 1);
+      }}
+      onNoteChange={value => {
+        state.setNote(value);
+        state.setInputRevision(current => current + 1);
+      }}
+      onSave={state.saveAppointment}
+      onClose={() => {
+        state.setFormOpen(false);
+        state.setRevision(current => current + 1);
+      }}
+    />
   ) : (
-    <PageHeading testID="appointments-title">
-      {t('appointments.title')}
-    </PageHeading>
-  );
-  const primaryPanel = (title: ReactNode) =>
-    state.formOpen ? (
-      <AppointmentForm
-        status={status}
-        heading={title}
-        editing={Boolean(state.editing)}
-        clinicLabel={state.clinicLabel}
-        date={state.date}
-        time={state.time}
-        note={state.note}
-        saving={state.saving}
-        onClinicLabelChange={value => {
-          state.setClinicLabel(value);
-          state.setInputRevision(current => current + 1);
-        }}
-        onDateChange={value => {
-          state.setDate(value);
-          state.setInputRevision(current => current + 1);
-        }}
-        onTimeChange={value => {
-          state.setTime(value);
-          state.setInputRevision(current => current + 1);
-        }}
-        onNoteChange={value => {
-          state.setNote(value);
-          state.setInputRevision(current => current + 1);
-        }}
-        onSave={state.saveAppointment}
-        onClose={() => {
-          state.setFormOpen(false);
-          state.setRevision(current => current + 1);
-        }}
+    <View style={styles.panel}>
+      <PageHeading testID="appointments-title">
+        {t('appointments.title')}
+      </PageHeading>
+      {status}
+      <Text style={styles.message}>{t('appointments.description')}</Text>
+      <AppointmentListReadStatus
+        loading={state.loading}
+        failed={state.readError}
+        onRetry={reload}
       />
-    ) : (
-      <View style={styles.panel}>
-        {title}
-        {status}
-        <Text style={styles.message}>{t('appointments.description')}</Text>
-        <AppointmentListReadStatus
-          loading={state.loading}
-          failed={state.readError}
-          onRetry={reload}
+      {state.appointments.length === 0 ? (
+        !state.loading && !state.readError ? (
+          <Text testID="appointments-empty">{t('appointments.empty')}</Text>
+        ) : null
+      ) : (
+        <View style={styles.list} testID="appointments-list">
+          {upcomingAppointments.length > 0 ? (
+            <View
+              style={styles.listSection}
+              testID="appointments-section-upcoming"
+            >
+              <Text accessibilityRole="header" style={styles.listSectionTitle}>
+                {t('appointments.section.upcoming')}
+              </Text>
+              {upcomingAppointments.map(appointment =>
+                renderAppointment(appointment, false),
+              )}
+            </View>
+          ) : null}
+          {historicalAppointments.length > 0 ? (
+            <View
+              style={styles.listSection}
+              testID="appointments-section-history"
+            >
+              <Text accessibilityRole="header" style={styles.listSectionTitle}>
+                {t('appointments.section.history')}
+              </Text>
+              {historicalAppointments.map(appointment =>
+                renderAppointment(appointment, true),
+              )}
+            </View>
+          ) : null}
+        </View>
+      )}
+      {!selectedAppointment ? (
+        <Text
+          style={styles.selectionPrompt}
+          testID="appointments-selection-prompt"
+        >
+          {t('appointments.detail.selectPrompt')}
+        </Text>
+      ) : null}
+      {!hasDock ? (
+        <Button
+          onPress={state.startNewAppointment}
+          testID="appointment-add"
+          title={t('appointments.actions.add')}
         />
-        {state.appointments.length === 0 ? (
-          !state.loading && !state.readError ? (
-            <Text testID="appointments-empty">{t('appointments.empty')}</Text>
-          ) : null
-        ) : (
-          <View style={styles.list} testID="appointments-list">
-            {upcomingAppointments.length > 0 ? (
-              <View
-                style={styles.listSection}
-                testID="appointments-section-upcoming"
-              >
-                <Text
-                  accessibilityRole="header"
-                  style={styles.listSectionTitle}
-                >
-                  {t('appointments.section.upcoming')}
-                </Text>
-                {upcomingAppointments.map(appointment =>
-                  renderAppointment(appointment, false),
-                )}
-              </View>
-            ) : null}
-            {historicalAppointments.length > 0 ? (
-              <View
-                style={styles.listSection}
-                testID="appointments-section-history"
-              >
-                <Text
-                  accessibilityRole="header"
-                  style={styles.listSectionTitle}
-                >
-                  {t('appointments.section.history')}
-                </Text>
-                {historicalAppointments.map(appointment =>
-                  renderAppointment(appointment, true),
-                )}
-              </View>
-            ) : null}
-          </View>
-        )}
-        {!selectedAppointment ? (
-          <Text
-            style={styles.selectionPrompt}
-            testID="appointments-selection-prompt"
-          >
-            {t('appointments.detail.selectPrompt')}
-          </Text>
-        ) : null}
-        {!hasDock ? (
-          <Button
-            onPress={state.startNewAppointment}
-            testID="appointment-add"
-            title={t('appointments.actions.add')}
-          />
-        ) : null}
-      </View>
-    );
+      ) : null}
+    </View>
+  );
 
   return (
-    <AppointmentPageScroll
+    <ScrollView
+      // Starting an edit replaces the list and resets its potentially distant scroll offset.
       key={state.formOpen ? 'editor' : 'list'}
-      heading={heading}
-      active={active}
-      fullNavigationLane={fullNavigationLane}
+      contentContainerStyle={content}
+      {...edge.indicatorProps}
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled"
+      style={[styles.scroll, edge.scrollViewStyle]}
+      testID="appointments-scroll"
     >
-      {title => (
-        <AdaptiveColumns
-          primary={primaryPanel(title)}
-          routeKey="appointments"
-          testID="appointments-columns"
-        />
-      )}
-    </AppointmentPageScroll>
+      <AdaptiveColumns
+        primary={primaryPanel}
+        routeKey="appointments"
+        testID="appointments-columns"
+      />
+    </ScrollView>
   );
 }

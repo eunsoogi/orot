@@ -2,7 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useRetainedRootRailActivation } from './NavigationWindowActionAttachment';
 import { ActionSheetIOS, Platform, useWindowDimensions } from 'react-native';
 import { navigationText } from '../i18n/navigation';
-import { pageActionDescriptor } from './navigationActionDescriptor';
+import {
+  pageActionDescriptor,
+  pageActionMeasurementRevision,
+} from './navigationActionDescriptor';
 import { NavigationPageActionButtons } from './NavigationPageActionButtons';
 import type { NavigationSurface } from './NavigationActionBar';
 import {
@@ -16,10 +19,11 @@ import { navigationPageOverflowAction } from './navigationPageOverflowAction';
 import {
   fittedPageRailRun,
   splitMeasuredPageActions,
-  splitPageActions,
 } from './navigationPageActionLayout';
+import { splitPageActions, withMoreAction } from './navigationPinnedAction';
 import { useNavigationContentFrame } from './navigationContentFrame';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
+/** One page-owned group shares the navigation overlay's measured clearance. */
 export function NavigationPageActionDock({
   actions,
   capacity,
@@ -74,25 +78,16 @@ export function NavigationPageActionDock({
   }>();
   const nativeBottom =
     !isRail && Platform.OS === 'ios' && Surface === NavigationGlassSurface;
-  const revision = JSON.stringify([
+  const revision = pageActionMeasurementRevision(
     routeKey,
     width,
     fontScale,
     navigationActions,
-    actions.map(action => [
-      action.id,
-      action.label,
-      action.navigationLabel,
-      action.disabled,
-      action.busy,
-      action.systemImageName,
-      action.destructive,
-      action.emphasis,
-      action.railAnchor,
-    ]),
-  ]);
+    actions,
+  );
   const contentFrame = useNavigationContentFrame();
   const availableWidth = contentFrame?.availableContentFrame.width ?? width;
+  // Retain the 72-point fallback Back target and a separate gap when sharing a row.
   const contextualClearance = reserveLeadingAction ? 88 : 0;
   const bottomCapacity = Math.max(
     1,
@@ -112,17 +107,18 @@ export function NavigationPageActionDock({
         )
       : { visible: [], overflow: actions }
     : splitPageActions(actions, isRail ? capacity : bottomCapacity);
-  const { visible, overflow } = split;
-  const invoke = (owned: NavigationRouteAction) => {
+  const { overflow } = split;
+  const invoke = (id: string) => {
     const now = current.current;
-    const action = now.actions.find(item => item.id === owned.id);
+    const action = now.actions.find(item => item.id === id);
     if (
       !alive.current ||
       retainedRailActivation?.current() === false ||
       now.routeKey !== routeKey ||
       now.disabled ||
       !action ||
-      action.registrationRevision !== owned.registrationRevision ||
+      action.registrationRevision !==
+        actions.find(item => item.id === id)?.registrationRevision ||
       action.disabled
     )
       return;
@@ -150,6 +146,7 @@ export function NavigationPageActionDock({
         disabledButtonIndices: overflow.flatMap((action, index) =>
           action.disabled || disabled ? [index] : [],
         ),
+        // A destructive action merged into More keeps its red warning.
         destructiveButtonIndex: overflow.flatMap((action, index) =>
           action.destructive ? [index] : [],
         ),
@@ -157,12 +154,12 @@ export function NavigationPageActionDock({
       index => {
         sheetOpen.current = false;
         const selected = overflow[index];
-        if (selected) invoke(selected);
+        if (selected) invoke(selected.id);
       },
     );
   };
   const more = navigationPageOverflowAction(showOverflow);
-  const shown = overflow.length ? [...visible, more] : visible;
+  const shown = withMoreAction(split, more);
   const describe = (action: NavigationRouteAction) =>
     pageActionDescriptor(action, disabled);
   const descriptors = shown.map(describe);
@@ -190,6 +187,7 @@ export function NavigationPageActionDock({
     actions.length,
     onRowMetrics,
   ]);
+  // React page actions use the same dock allocation as the native surface.
   const side = surfaceProps.layoutMode;
   const fitted = fittedPageRailRun(shown, surfaceProps, railAlignment);
   const railPosition =
@@ -202,17 +200,17 @@ export function NavigationPageActionDock({
             : { right: surfaceProps.railRightInset }),
         }
       : undefined;
-  const dispatch = (id: string) => {
-    if (id === 'overflow') return showOverflow();
-    const owned = actions.find(action => action.id === id);
-    if (owned) invoke(owned);
-  };
+  const dispatch = (id: string) =>
+    id === 'overflow' ? showOverflow() : invoke(id);
   return (
     <Surface
       {...surfaceProps}
       railTopInset={fitted.top}
       railBottomInset={fitted.bottom}
       clearChrome
+      actionPresentationRevision={JSON.stringify(
+        actions.map(action => action.registrationRevision),
+      )}
       actions={descriptors}
       isPageDock
       pageMetricsRequest={

@@ -3,16 +3,22 @@ import { CURRENT_SCHEMA_VERSION } from '@orot/storage';
 import { noteOverviewSchemaVersion } from './overviewReadTrace';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import {
+  installAgentMemorySchema,
+  markCanonicalAgentMemorySchemaCommitted,
+} from './agentMemorySchema';
+import {
   isRecordRepositoryForDatabase,
   type RecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
+import { completeSavedMemorySources } from './savedMemorySourceSetup';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
 import { installFirstWriteSchema } from './firstWriteSchema';
 import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
 import { installRecentManualNoteTapSchema } from './recentManualNoteTapSchema';
 import { installRecentAgentMemoryTapSchema } from './recentAgentMemoryTapSchema';
 import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
+import { eraseEarlierRetiredAgentMemories } from './agentMemoryTextErasure';
 import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
 import { initializeMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
@@ -64,6 +70,7 @@ export async function completeCanonicalLocalStorageSetup(
   assertCurrent();
   await database.transaction(async transaction => {
     assertCurrent();
+    await installAgentMemorySchema(transaction);
     await setupVisitQuestionPeriods(transaction);
     await setupVisitPeriodPolicy(transaction);
     await setupOfficialVisitPeriodPolicy(transaction);
@@ -117,9 +124,14 @@ export async function completeCanonicalLocalStorageSetup(
         },
       );
       await summary.prepareRetentionGuards();
+      assertCurrent();
+      // The guards above are now the current ones on this connection. A failed
+      // cleanup rolls back and must not block opening; the next opening repeats it.
+      await eraseEarlierRetiredAgentMemories(database).catch(() => undefined);
     } else {
       // Keep standalone adapters on their existing Summary bootstrap contract.
       await summary.list();
+      await database.transaction(completeSavedMemorySources);
     }
     assertCurrent();
     // Give a separate connection's short commit lock a bounded chance to clear.
@@ -133,6 +145,7 @@ export async function completeCanonicalLocalStorageSetup(
     noteOverviewSchemaVersion(database, CURRENT_SCHEMA_VERSION, () => [
       agentMemoryDatabaseFacade(database),
     ]);
+    markCanonicalAgentMemorySchemaCommitted(database);
     return bindProtectedLocalRepositories(
       repository,
       database,

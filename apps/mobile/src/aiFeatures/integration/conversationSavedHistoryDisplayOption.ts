@@ -116,6 +116,9 @@ export function conversationSavedHistoryDisplayOption(
                 createdAt: row.createdAt,
                 question: row.question,
                 initialResponse: row.initialResponse,
+                ...(row.interruptionReason
+                  ? { interruptionReason: row.interruptionReason }
+                  : {}),
               },
             ];
           if (row.status === 'interrupted')
@@ -160,6 +163,7 @@ export function conversationSavedHistoryDisplayOption(
               ...(row.directPhoto ? { directPhoto: true } : {}),
               ...possibilityReportPresentation(row, row.directPhoto),
               ...(row.delivery ? { delivery: row.delivery } : {}),
+              ...(row.attachedFile ? { attachedFile: row.attachedFile } : {}),
               ...(row.answerCreatedAt
                 ? { answerCreatedAt: row.answerCreatedAt }
                 : {}),

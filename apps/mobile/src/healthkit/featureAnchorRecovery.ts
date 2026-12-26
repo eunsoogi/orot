@@ -5,6 +5,7 @@ import type {
   SqlExecutor,
   SyncCheckpoint,
 } from '@orot/storage';
+import { healthImportLease } from './healthImportRetirement';
 import { healthKitAutoSyncRequestKey } from './automaticHealthMetadataKeys';
 import { healthKitSampleChangesCheckpointKey } from './sampleChangesCheckpoint';
 import { NativeHealthKitAnchorRejectedError } from './sampleChangesValidation';
@@ -36,6 +37,7 @@ export class FeatureAnchorRecovery {
   private readonly seenCursors = new Set<string>();
   private readonly key: string;
   private readonly selection: string;
+  private readonly requireUncleared = healthImportLease();
 
   constructor(
     private readonly repository: Repository,
@@ -50,6 +52,12 @@ export class FeatureAnchorRecovery {
   get active() {
     return this.rejected !== undefined;
   }
+
+  /** Every page commit of this import, recovered or not. */
+  readonly requireCommitOwner = () => {
+    this.requireUncleared();
+    if (this.active) this.assertOwner();
+  };
 
   async read(read: Read, query: HealthKitSampleChangesQuery, page: number) {
     if (this.active) return this.readReplay(read, query);

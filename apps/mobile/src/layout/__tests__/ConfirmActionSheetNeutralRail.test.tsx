@@ -100,15 +100,10 @@ test.each(['left', 'right'] as const)(
     expect(confirm).toHaveBeenCalledTimes(2);
 
     await measure({ ...physical, hasHinge: false });
-    // A titleless, unmeasured compact body cannot lend a floating top band.
-    // The independently owned direct dock keeps its ordinary Glass chrome.
-    expect(screen.queryByTestId('confirmation-dock-top-lane')).toBeNull();
-    expect(dock()).toHaveProp('layoutMode', 'bottom');
-    expect(dock().props.railActionOwner).toBeUndefined();
-    expect(dock().props.actions[1]).toMatchObject({ primary: true });
-    expect(dock().props.actions[1].clearChrome).toBeUndefined();
-    expect(mockFallbackChrome.get('confirm')).toBe(false);
-    expect(screen.getAllByTestId('confirm')).toHaveLength(1);
+    expect(screen.queryByTestId('confirmation-dock')).toBeNull();
+    expect(screen.getByTestId('confirmation-dock-top-lane')).toBeVisible();
+    expect(button().props.navigationAction).toMatchObject({ primary: true });
+    expect(button().props.navigationAction.clearChrome).toBeUndefined();
     await fireEvent.press(button());
     expect(confirm).toHaveBeenCalledTimes(3);
   },

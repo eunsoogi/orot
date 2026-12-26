@@ -5,6 +5,7 @@ import type { CommittedSleepInterval } from '../../routes/overview/overviewSleep
 import { measureHealthSyncOperation } from '../syncTimingDiagnostic';
 import { preserveIngestedAt } from '../commonObservations/syncIdentity';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
+import { captureRecordsObservationCommit } from '../recordsObservationCommits';
 import type { SleepSyncOptions } from './importer';
 import { sleepAnalysisTypeIdentifier } from './types';
 
@@ -17,6 +18,11 @@ export async function commitSleepPage(
 ) {
   let pageUpserted = 0;
   const intervals: CommittedSleepInterval[] = [];
+  const records = captureRecordsObservationCommit(options.repository, 'sleep');
+  const record = (row: RecordMap['health_observation'] | null) => {
+    capture(row, intervals);
+    records?.record(row);
+  };
   const deleted = await measureHealthSyncOperation(options.measureCommit, () =>
     commitHealthKitChanges(
       options.repository,
@@ -36,7 +42,7 @@ export async function commitSleepPage(
           ));
         if (inserted) {
           pageUpserted = candidates.length;
-          for (const candidate of candidates) capture(candidate, intervals);
+          for (const candidate of candidates) record(candidate);
         } else {
           for (const candidate of candidates) {
             const existing = await writer.get(
@@ -47,8 +53,8 @@ export async function commitSleepPage(
             if (next !== existing) {
               await writer.put('health_observation', next);
               pageUpserted += 1;
-              capture(existing, intervals);
-              capture(next, intervals);
+              record(existing);
+              record(next);
             }
           }
         }
@@ -67,9 +73,12 @@ export async function commitSleepPage(
         return pageDeleted;
       },
       undefined,
-      recovery?.active ? () => recovery.assertOwner() : undefined,
+      recovery?.requireCommitOwner,
+      undefined,
+      records?.identity,
     ),
   );
+  records?.publish();
   options.onOverviewCommit?.(intervals);
   return { upserted: pageUpserted, deleted };
 }

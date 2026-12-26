@@ -1,39 +1,35 @@
 import { useContext } from 'react';
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
-import { measuredRailActionDescriptors } from './navigationActionDescriptor';
-import { settleNavigationRequest } from './nativeNavigationActions';
-import { useNavigationWindowObservation } from './NavigationGeometryProvider';
-import { useNavigationContentFrame } from './navigationContentFrame';
-import { useMeasuredScrollRail } from './useMeasuredScrollRail';
-import { useShortRailMount } from './useShortRailMount';
-import { navigationRailPresentation } from './navigationRailPresentation';
 import { NavigationRootLayoutContext } from './navigationRootLayout';
+import { destructiveActionLast } from './navigationPinnedAction';
+import { navigationRailPresentation } from './navigationRailPresentation';
+import { useNavigationShortRail } from './useNavigationShortRail';
 import type { NavigationActionBarPresentationProps } from './NavigationActionBarPresentationProps';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
 type RailProps = Pick<
   NavigationActionBarPresentationProps,
-  'actionTabKey' | 'actions' | 'keyboardHeight' | 'onAction' | 'primaryAction'
+  'actionTabKey' | 'actions' | 'keyboardHeight' | 'primaryAction' | 'onAction'
 > & {
   readonly pageActions: readonly NavigationRouteAction[];
   readonly pageActionsDisabled: boolean;
   readonly routeKey: string;
 };
 
-/** Root rail geometry and its actual mounted-action owner are one state. */
+/** The established owner and its measured short-page presentation are one rail. */
 export function useNavigationActionBarRail({
   actionTabKey,
   actions,
   keyboardHeight,
-  onAction,
   primaryAction,
+  onAction,
   pageActions,
   pageActionsDisabled,
   routeKey,
 }: RailProps) {
   const layout = useContext(NavigationRootLayoutContext);
   const chrome = useContext(NavigationCompactChromeContext);
-  const taskActions = primaryAction
+  const registered = primaryAction
     ? [
         ...pageActions,
         {
@@ -58,9 +54,9 @@ export function useNavigationActionBarRail({
     keyboardHeight,
     hasRootTabs,
     contextualActionCount,
-    taskActions.length,
+    registered.length,
     hasContextualBack,
-    taskActions,
+    registered,
     chrome.moveSettings,
   );
   const {
@@ -73,54 +69,25 @@ export function useNavigationActionBarRail({
     bottomInset: railBottomInset,
   } = rail;
   const isRightRail = rightLayout !== undefined;
+  // Only the rail above the root tabs grows from its start, where the registered
+  // order already holds Delete. Every other layout grows from its end.
+  const taskActions =
+    isRightRail && hasRootTabs ? registered : destructiveActionLast(registered);
   const laneActions = actions.some(action => action.id === 'primary')
     ? actions.filter(action => action.id !== 'primary')
     : actions;
-  const window = useNavigationWindowObservation().geometry?.windowBounds;
-  const viewport = useNavigationContentFrame()?.viewportFrame;
-  const physicalShort = Boolean(
-    rightLayout?.physicalRail &&
-    (keyboardSuspended || anchorDock.capacity < taskActions.length),
-  );
-  const shortActions = measuredRailActionDescriptors(
+  const short = useNavigationShortRail({
+    rail,
     laneActions,
     taskActions,
     pageActionsDisabled,
-  );
-  const short = useMeasuredScrollRail(
-    physicalShort && rightLayout && window
-      ? {
-          side: rightLayout.railSide ?? 'right',
-          axis: rightLayout.ownedRailAxis,
-          top: window.y + rightLayout.railTopInset,
-          end: window.y + railHeight - (railBottomInset ?? 0),
-          viewport,
-        }
-      : undefined,
-    shortActions,
-    JSON.stringify([
-      routeKey,
-      activeTab,
-      taskActions.map(action => action.registrationRevision),
-    ]),
-  );
-  const shortMount = useShortRailMount(short.plan);
-  const shortIds = new Set(short.plan?.pages.flat());
-  const shortAction = (event: Parameters<typeof onAction>[0]) => {
-    const id = event.nativeEvent.id;
-    if (!shortIds.has(id) || !short.isCurrent()) return;
-    const action = taskActions.find(candidate => `page:${candidate.id}` === id);
-    if (!action) return onAction(event);
-    if (!pageActionsDisabled && !action.disabled && !action.busy)
-      settleNavigationRequest(Promise.resolve(action.onPress()));
-  };
+    routeKey,
+    activeTab,
+    onAction,
+  });
   return {
     layout,
     chrome,
-    taskActions,
-    hasRootTabs,
-    activeTab,
-    hasContextualBack,
     rail,
     rightLayout,
     keyboardSuspended,
@@ -130,13 +97,11 @@ export function useNavigationActionBarRail({
     railHeight,
     railBottomInset,
     isRightRail,
+    taskActions,
     laneActions,
-    short: {
-      physical: physicalShort,
-      plan: short.plan,
-      mount: shortMount,
-      navigation: shortActions.filter(action => shortIds.has(action.id)),
-      onAction: shortAction,
-    },
+    hasRootTabs,
+    hasContextualBack,
+    activeTab,
+    short,
   };
 }

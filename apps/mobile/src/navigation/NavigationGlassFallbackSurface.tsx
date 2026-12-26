@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useDirectActionPages } from './useDirectActionPages';
 import {
   ScrollView,
   StyleSheet,
@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import type { NavigationGlassActionEvent } from './NavigationGlassSurface';
-import { measuredRailControlHeight } from './navigationMeasuredActionGeometry';
+import { measuredRailControlHeight } from './navigationShortRailPlan';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from './navigationRootLayout';
 import type { NavigationGlassSurfaceProps } from './NavigationGlassSurface';
 import { appRadii } from '../layout/appRadii';
@@ -38,26 +38,13 @@ export function NavigationGlassFallbackSurface({
     shortRailMount ? undefined : scrollRailPlan,
   );
   const measured = shortRailMount?.fallback ?? local;
-  const [page, setPage] = useState<{ identity: string; index?: number }>();
-  const activePage = useRef(page);
-  useLayoutEffect(() => {
-    if (!measured.clip) {
-      activePage.current = undefined;
-      setPage(undefined);
-    }
-  }, [measured.clip]);
-  const updatePage = (index: number | undefined) => {
-    if (!scrollRailPlan || !measured.isCurrent()) return;
-    const next = { identity: scrollRailPlan.identity, index };
-    activePage.current = next;
-    setPage(previous =>
-      previous?.identity === next.identity && previous.index === next.index
-        ? previous
-        : next,
-    );
-  };
-  const index =
-    page && page.identity === scrollRailPlan?.identity ? page.index : 0;
+  const page = useDirectActionPages({
+    owner: scrollRailPlan?.owner ?? '',
+    pages: scrollRailPlan?.pages ?? [],
+    extent: scrollRailPlan?.clip.height ?? 1,
+    horizontal: false,
+    isCurrent: measured.isCurrent,
+  });
   return (
     <View
       ref={measured.host}
@@ -78,9 +65,10 @@ export function NavigationGlassFallbackSurface({
       {scrollRailPlan
         ? measured.clip && (
             <ScrollView
-              key={scrollRailPlan.identity}
+              ref={page.scroll}
+              contentOffset={page.initialOffset}
               pagingEnabled
-              showsVerticalScrollIndicator={false}
+              showsVerticalScrollIndicator={scrollRailPlan.pages.length > 1}
               bounces={false}
               scrollEventThrottle={16}
               style={[
@@ -92,18 +80,7 @@ export function NavigationGlassFallbackSurface({
                   height: measured.clip.height,
                 },
               ]}
-              onScroll={({ nativeEvent }) => {
-                const y = nativeEvent.contentOffset.y;
-                const alignedIndex = Math.round(y / scrollRailPlan.clip.height);
-                updatePage(
-                  Math.abs(y - alignedIndex * scrollRailPlan.clip.height) <=
-                    0.5 &&
-                    alignedIndex >= 0 &&
-                    alignedIndex < scrollRailPlan.pages.length
-                    ? alignedIndex
-                    : undefined,
-                );
-              }}
+              onScroll={page.onScroll}
               testID="navigation-short-rail"
             >
               {scrollRailPlan.pages.map((ids, pageIndex) => (
@@ -113,10 +90,10 @@ export function NavigationGlassFallbackSurface({
                     height: scrollRailPlan.clip.height,
                     gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
                   }}
-                  pointerEvents={pageIndex === index ? 'auto' : 'none'}
-                  accessibilityElementsHidden={pageIndex !== index}
+                  pointerEvents={pageIndex === page.index ? 'auto' : 'none'}
+                  accessibilityElementsHidden={pageIndex !== page.index}
                   importantForAccessibility={
-                    pageIndex === index ? 'auto' : 'no-hide-descendants'
+                    pageIndex === page.index ? 'auto' : 'no-hide-descendants'
                   }
                 >
                   {ids.map(id => {
@@ -134,17 +111,12 @@ export function NavigationGlassFallbackSurface({
                         }}
                         disabled={action.disabled || action.busy}
                         onPress={() => {
-                          const current = activePage.current;
-                          const shown =
-                            current?.identity === scrollRailPlan.identity
-                              ? current.index
-                              : 0;
-                          if (pageIndex === shown && measured.isCurrent())
+                          if (page.canActivate(pageIndex, id))
                             onAction?.({
                               nativeEvent: { id, railActionOwner },
                             } as NativeSyntheticEvent<NavigationGlassActionEvent>);
                         }}
-                        symbolName={action.systemImageName ?? 'ellipsis'}
+                        symbolName={action.systemImageName ?? ''}
                         style={{
                           width: scrollRailPlan.clip.width,
                           height: measuredRailControlHeight(

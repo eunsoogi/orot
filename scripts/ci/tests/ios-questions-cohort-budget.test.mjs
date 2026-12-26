@@ -10,8 +10,6 @@ const dock =
   'OrotUITests/ConversationComposerDockUITests/testDockRemainsReachableAcrossConversationStates';
 const toolEvents =
   'OrotUITests/ConversationToolEventsUITests/testSyntheticToolCallsExpandIndependentlyWithNativeTargets';
-const composer =
-  'OrotUITests/KeyboardSafeAreaUITests/testConversationOutputComposerAndSwipeUndoAcrossAppearances';
 
 test('Conversation methods have two independent 20-minute jobs in Full and selected graphs', () => {
   const expected = iosTestInventory('fixtures', 'questions').filter(
@@ -27,7 +25,7 @@ test('Conversation methods have two independent 20-minute jobs in Full and selec
       id.includes('/ConversationA2UIAccessibilityUITests/') ||
       id.includes('/ConversationVisitPreparationUITests/'),
   );
-  assert.equal(expected.length, 20);
+  assert.equal(expected.length, 16);
   const full = iosTestExecutionPlan();
   assert.equal(full.length, 28);
   const selected = iosTestExecutionPlan(cohorts);
@@ -47,29 +45,26 @@ test('Conversation methods have two independent 20-minute jobs in Full and selec
     return tasks[0].identifiers;
   });
   assert.deepEqual(identifiers.slice().sort(), expected.slice().sort());
-  assert.equal(new Set(identifiers).size, 20);
+  assert.equal(new Set(identifiers).size, 16);
   // The conversation journeys share their existing budget; layout and speech retain independent XCTest results.
   assert.deepEqual(iosTestCohortTasks(cohorts[0])[0].identifiers, [
-    composer,
     dock,
-    'OrotUITests/ConversationRetentionUITests/testStreamSurvivesNavigationBackgroundAndRestoresAfterRestart',
     'OrotUITests/ConversationContinuousEntryUITests/testContinuousEntryRestoresChoiceBoundaryAfterRestart',
     'OrotUITests/AssistantAppearanceUITests/testRequiredAppearanceNameKeyboardAndRelaunch',
     'OrotUITests/AssistantReplyEntryUITests/testSavedReplyWaitsForAppearanceAndOpensAfterSave',
     'OrotUITests/ReplyFocusGeometryUITests/testSavedReplyAndNewerGenerationRevealWithinRealViewport',
-    'OrotUITests/ConversationRetentionUITests/testCompletionCommitsOnceWhileAnotherConversationIsVisible',
     'OrotUITests/ConversationRetentionUITests/testCompletionCommitsWhileBackgroundLeaseIsActive',
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterCommittedCompletion',
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterProviderFailure',
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterExplicitStop',
     toolEvents,
   ]);
-  assert.equal(iosTestCohortTasks(cohorts[1])[0].identifiers.length, 7);
+  assert.equal(iosTestCohortTasks(cohorts[1])[0].identifiers.length, 6);
   const actual = full.flatMap(({ cohort }) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(actual.length, 336);
-  assert.equal(new Set(actual).size, 336);
+  assert.equal(actual.length, 337);
+  assert.equal(new Set(actual).size, 337);
 
   const jobs = cohortJobs(workflow('.github/workflows/e2e-test.yml').jobs);
   for (const cohort of cohorts) {
@@ -85,16 +80,16 @@ test('Conversation methods have two independent 20-minute jobs in Full and selec
 });
 
 // Independent whole-method budgets preserve fresh installation and result finalization.
-test('Summary and Literature own separate complete methods and hosted budgets', () => {
-  const cohorts = ['questions-summary', 'questions-literature'];
+test('Literature owns its complete method and hosted budget', () => {
+  const cohorts = ['questions-literature'];
   const expected = iosTestInventory('fixtures', 'questions').filter((id) =>
     id.includes('/SummaryAndLiteratureUITests/'),
   );
-  assert.equal(expected.length, 2);
+  assert.equal(expected.length, 1);
   const full = iosTestExecutionPlan();
   const selected = iosTestExecutionPlan(cohorts);
   assert.equal(full.length, 28);
-  assert.equal(selected.length, 2);
+  assert.equal(selected.length, 1);
   const actual = cohorts.flatMap((cohort) => {
     assert.deepEqual(
       iosTestExecutionPlan([cohort]),
@@ -108,7 +103,7 @@ test('Summary and Literature own separate complete methods and hosted budgets', 
     return tasks[0].identifiers;
   });
   assert.deepEqual(actual.slice().sort(), expected.slice().sort());
-  assert.equal(new Set(actual).size, 2);
+  assert.equal(new Set(actual).size, 1);
   const jobs = cohortJobs(workflow('.github/workflows/e2e-test.yml').jobs);
   for (const cohort of cohorts) {
     const matches = jobs.filter(([, { inputs }]) => inputs.cohort === cohort);
@@ -124,6 +119,6 @@ test('Summary and Literature own separate complete methods and hosted budgets', 
   const all = full.flatMap(({ cohort }) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(all.length, 336);
-  assert.equal(new Set(all).size, 336);
+  assert.equal(all.length, 337);
+  assert.equal(new Set(all).size, 337);
 });

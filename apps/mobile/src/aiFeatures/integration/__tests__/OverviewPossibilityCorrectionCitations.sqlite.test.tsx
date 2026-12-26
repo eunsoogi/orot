@@ -164,9 +164,16 @@ test.each([
       await fireEvent.press(cta);
       const succeeds =
         mode === 'absent_with_exact_aliases' || mode === 'valid_outer';
+      // These answers fail for a new reason, so one more correction runs. The
+      // same answer again adds nothing and ends the run.
+      const expectedCalls = ['own_empty', 'own_mismatch', 'bad_body'].includes(
+        mode,
+      )
+        ? 3
+        : 2;
       await waitFor(() =>
         expect({ calls, terminal: terminal?.status }).toEqual({
-          calls: 2,
+          calls: expectedCalls,
           terminal: succeeds ? 'answer' : 'failure',
         }),
       );
@@ -175,7 +182,7 @@ test.each([
           succeeds ? 1 : 0,
         ),
       );
-      expect(calls).toBe(2);
+      expect(calls).toBe(expectedCalls);
       if (succeeds) {
         expect(terminal).toMatchObject({
           answer: expect.stringContaining(observation),

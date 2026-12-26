@@ -3,14 +3,17 @@ import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealPrompts';
 import '../testSupport/mockMealSessionDate';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { mealPhotoNative } from '../mealPhotoNative';
-import { reportShortRailMount } from '../../navigation/testSupport/reportShortRailMount';
 import {
-  card,
   dock,
+  pageActions,
+  settleDirectRail,
   placement,
-  taskActions,
-} from '../testSupport/dietSelectionSheetRail';
+  card,
+  invokeShare,
+  expectSharePulse,
+  expectLandscapeRail,
+} from '../testSupport/dietSelectionSharePlacement';
+import { mealPhotoNative } from '../mealPhotoNative';
 import {
   mountRegisteredDietRail,
   tallReading,
@@ -68,6 +71,7 @@ async function selectMeal(statusBottom: number) {
   );
   await fireEvent.press(screen.getByTestId('diet-export-select'));
   await fireEvent.press(card());
+  await settleDirectRail();
   expect(card()).toBeSelected();
   return { owner, reading };
 }
@@ -83,19 +87,6 @@ function holdShare() {
   );
   return { share, finish: (outcome: Outcome) => finish(outcome) };
 }
-
-const invokeShare = async () => {
-  if (dock().props.scrollRailPlan) {
-    await reportShortRailMount(dock(), true, 1);
-    expect(dock().props.shortRailMountRequest.granted).toBe(true);
-  }
-  await act(async () => {
-    const { onAction, railActionOwner } = dock().props;
-    onAction({
-      nativeEvent: { id: 'page:diet-export-execute', railActionOwner },
-    });
-  });
-};
 
 const everyAction = [
   'page:diet-export-cancel',
@@ -116,37 +107,48 @@ describe.each([
         expect(before.order).toEqual(order);
         expect(before.spoken).toHaveLength(order.length);
         expect(before.spoken[0]).toBe('diet-export-cancel');
+        expect(before.clip?.y ?? before.railTopInset).toBeGreaterThanOrEqual(
+          statusBottom,
+        );
         if (statusBottom === 330) {
-          expect(before.scrollRail?.pages.flat().slice(0, 3)).toEqual(
-            everyAction,
-          );
-          expect(before.scrollRail!.clip.height).toBeGreaterThanOrEqual(44);
+          expect(before.pages?.flat()).toEqual([
+            ...everyAction,
+            'tab-overview',
+            'tab-diet',
+            'tab-records',
+          ]);
+          expect(
+            screen.queryByTestId('navigation-page-action-surface'),
+          ).toBeNull();
+          expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
           expect(
             screen.queryByTestId('navigation-page-action-overflow'),
           ).toBeNull();
-          expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
         }
-        expect(before.railTopInset).toBeGreaterThanOrEqual(statusBottom);
 
         const { share, finish } = holdShare();
         await invokeShare();
         await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
         // Every direct selection action is disabled in its own place.
+        await settleDirectRail();
         expect(
-          taskActions()
-            .filter((action: { id: string }) => action.id !== 'page:overflow')
-            .every((action: { disabled?: boolean }) => action.disabled),
+          pageActions().every(
+            (action: { disabled?: boolean }) => action.disabled,
+          ),
         ).toBe(true);
         expect(placement()).toEqual(before);
 
         // UIKit reports more than once while the sheet opens, stays and closes.
         for (const height of [220, 172, 172, 220]) {
-          await owner.publish(underSheet(height));
-          expect(placement()).toEqual(before);
+          await expectSharePulse(
+            () => owner.publish(underSheet(height)),
+            before,
+          );
         }
         expect(card()).toBeSelected();
 
         await act(async () => finish({ status, missing: 0 }));
+        await settleDirectRail();
         if (status === 'completed') {
           await waitFor(() =>
             expect(placement().order).toEqual([
@@ -154,18 +156,25 @@ describe.each([
               'page:diet-export-select',
             ]),
           );
-          expect(placement().railTopInset).toBe(before.railTopInset);
+          if (statusBottom === 258)
+            expect(placement().railTopInset).toBe(before.railTopInset);
+          else
+            expect(
+              placement().clip?.y ?? placement().railTopInset,
+            ).toBeGreaterThanOrEqual(statusBottom);
           await owner.publish(reading);
           await fireEvent.press(screen.getByTestId('diet-export-select'));
           await fireEvent.press(card());
+          await settleDirectRail();
         } else {
           await waitFor(() =>
-            expect(taskActions()[0]).toMatchObject({ disabled: false }),
+            expect(pageActions()[0]).toMatchObject({ disabled: false }),
           );
           expect(placement()).toEqual(before);
           expect(card()).toBeSelected();
           await owner.publish(reading);
         }
+        await settleDirectRail();
         expect(placement()).toEqual(before);
         await owner.verifyPreserved();
       } finally {
@@ -193,10 +202,11 @@ test('rotation still moves the actions while the sheet is shown', async () => {
         },
       ],
     });
-    expect(dock().props.railAvailableHeight).toBe(466);
-    expect(placement().railTopInset).toBe(128);
+    await settleDirectRail();
+    expectLandscapeRail(everyAction);
     expect(placement().order[0]).toBe('page:diet-export-cancel');
     await owner.publish(reading);
+    await settleDirectRail();
     expect(placement()).toEqual(before);
   } finally {
     await owner.close();
@@ -217,8 +227,8 @@ test('a status region that really changed applies once the sheet is gone', async
 
 test('add and share reach the native dock without accent colour', async () => {
   const accents = () =>
-    taskActions()
-      .filter((action: { primary?: boolean }) => action.primary)
+    dock()
+      .props.actions.filter((action: { primary?: boolean }) => action.primary)
       .map((action: { id: string }) => action.id);
   const { owner } = await selectMeal(258);
   try {

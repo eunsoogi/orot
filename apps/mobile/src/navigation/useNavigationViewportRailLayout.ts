@@ -154,7 +154,7 @@ export function useNavigationViewportRailLayout(
           geometry.attachedRailReceipt === painted?.attachedRailReceipt));
     const current =
       placement.physicalRail && !owned
-        ? { ...placement, physicalRail: undefined, ownedRailAxis: undefined }
+        ? { ...placement, physicalRail: undefined }
         : placement;
     if (!heldPaintedReading || !painted) return current;
     // The viewport can retain paint through a non-obstructing lateral move,

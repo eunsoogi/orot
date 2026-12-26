@@ -95,21 +95,25 @@ test('full integration execution preserves profile observations and every regist
   // Daily reminder, Records history, and the native workout chart each add an observation.
   // Chart recovery stays in Debug; the rail and Date anchor cases stay in Core integration.
   // The owned medical viewer layout adds three content-free native placement cases.
-  assert.equal(scheduled.length, 344);
+  // The measured physical pager adds three Core integration checks.
+  assert.equal(scheduled.length, 345);
   for (const identifier of [
     'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
     'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
     'OrotUITests/HealthImportUITests/testRecordsOwnedChartRetryAndDisplaySurviveAppSwitch',
     'OrotIntegrationTests/HealthIntegrationTests/testWorkoutReadScopeAndDurationStayExplicit',
     'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testMeasuredLeftAndRightLanesKeepTargetsOutOfTheDocumentViewport',
-    'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testShortDockedOverlapKeepsTheSameSideWithOneRealMenuTarget',
+    'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testShortDockedOverlapKeepsTheSameSideWithDirectPages',
+    'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testShortRailUsesEachEntireDirectButtonInTheOwnedWindowClip',
+    'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testShortRailReportsActualPortalFitBeforeItCanReplaceTheEscape',
+    'OrotIntegrationTests/NavigationRailFrameIntegrationTests/testNativeSheetActionsKeepOriginalOrderAtEachCompleteShortTarget',
     'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testNoReceiptOrUsableLaneCannotReplaceTheAccessibleFallback',
     'OrotIntegrationTests/WindowPresentationAnchorIntegrationTests/testMedicalDocumentPickerIgnoresCallbacksFromAnUnownedPicker',
     'OrotIntegrationTests/WindowPresentationAnchorIntegrationTests/testRejectedMedicalPickerDismissesOnlyTheOwnedModalWhenTheKeyWindowChanges',
   ])
     assert.equal(scheduled.filter((value) => value === identifier).length, 1);
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 336);
+  assert.equal(identifiers.size, 337);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);

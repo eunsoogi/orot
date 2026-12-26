@@ -2,9 +2,11 @@ import type { DailyReportContext } from '@orot/domain';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
-import type { selectCurrentDailyReportFacts } from './dailyReportCurrentSelection';
+import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
+import type { prepareDailyReportFacts } from './dailyReportPreparedFacts';
+import type { createDailyReportSnapshotRefresh } from './dailyReportSnapshotRefresh';
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
-import { reportModelClaims } from './dailyReportModelAnalysis';
+import { heartDuringWorkoutClaim } from './heartDuringWorkoutClaim';
 import {
   dailyReportMealCitations,
   dailyReportRevision,
@@ -12,10 +14,18 @@ import {
   type DailyReportSupplement,
 } from './dailyReportSupplement';
 
-export type DailyReportSelectedFacts = Extract<
-  Awaited<ReturnType<typeof selectCurrentDailyReportFacts>>,
-  { status: 'selected' }
->;
+export type DailyReportSelectedFacts = {
+  status: 'selected';
+  selection: {
+    status: 'selected';
+    indexes: number[];
+  };
+  snapshot: DailyReportSnapshotResult;
+  prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
+  refresh?: ReturnType<typeof createDailyReportSnapshotRefresh>;
+  proven: DailyReportSnapshotResult;
+  currentOwner(): boolean;
+};
 
 /** Keep the dispatched records and coverage. Only the generation and revision
  * come from the local snapshot confirmed for this publication. */
@@ -53,6 +63,10 @@ export function dailyReportResult(
   external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
   supplement?: DailyReportSupplement,
 ) {
+  const sources = snapshot.sourceSnapshot.records.slice(
+    0,
+    snapshot.values.length,
+  );
   const { required, factSourceIndexes, facts, baselineFacts, sleepFacts } =
     prepared;
   return {
@@ -69,11 +83,21 @@ export function dailyReportResult(
     supportedContext: withDailyReportSupplement(
       dailyReportAnalysis(
         snapshot.values,
-        snapshot.sourceSnapshot.records.slice(0, snapshot.values.length),
+        sources,
         selection.indexes.flatMap(index => factSourceIndexes[index] ?? []),
         baselineFacts,
         external?.facts ?? [],
-        reportModelClaims(selection.analysis, facts),
+        heartDuringWorkoutClaim(
+          snapshot.values,
+          sources,
+          // A fact that sums up several samples is no single measurement.
+          selection.indexes.flatMap(index =>
+            factSourceIndexes[index]?.length === 1
+              ? factSourceIndexes[index]
+              : [],
+          ),
+          calendar.dataWindow,
+        ),
         sleepFacts,
         calendar,
       ),

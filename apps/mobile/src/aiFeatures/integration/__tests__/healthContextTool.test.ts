@@ -1,3 +1,4 @@
+import { materialValues } from '../materialValues';
 import { compactAppleEvidenceMessage } from '../../../providers/apple/compactEvidenceMessage';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -175,12 +176,16 @@ test.each(['disease', 'rag', 'visit'] as const)(
       numeric:
         'diff:2025-01-01,2025-01-08,2025-01-08,2025-01-15;count:body_mass,kg,gt,10',
     };
-    expect(tool.parseInput(compact)).toMatchObject({ numeric: input.numeric });
+    expect(tool.parseInput(compact)).toMatchObject({
+      numeric: compact.numeric,
+    });
     const result = await tool.search({ ...request, input: compact });
     if ('status' in result) throw new Error('Expected period evidence');
     const item = result.items[0]!;
     expect(
-      JSON.parse(item.content.replace(/^health_context: /u, '')),
+      JSON.parse(
+        materialValues(item.content).replace(/^health_context: /u, ''),
+      ),
     ).toMatchObject({
       calendarDays: 365,
       detailRowsOmitted: { requested: 'daily' },
@@ -205,7 +210,12 @@ test.each(['disease', 'rag', 'visit'] as const)(
     if ('status' in mismatch)
       throw new Error('Expected explicit numeric unavailability');
     expect(
-      JSON.parse(mismatch.items[0]!.content.replace(/^health_context: /u, '')),
+      JSON.parse(
+        materialValues(mismatch.items[0]!.content).replace(
+          /^health_context: /u,
+          '',
+        ),
+      ),
     ).toMatchObject({
       numericUnavailable: {
         threshold: 'not_available_in_selected_topic_and_period',

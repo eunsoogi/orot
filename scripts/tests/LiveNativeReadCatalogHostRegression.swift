@@ -64,7 +64,7 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(!LiveNativeResultDispatchAuthority.ResultKind.canonicalHealth.allows(read("local-personal-records", [item])),
                      "health ticket refuses a read result")
         checkSearchCatalog(v4)
-        print("read catalog: v3 health, v4 exact reads, v5 optional search subsets")
+        print("read catalog: v3 health, v4 exact reads, v5 and v6 optional search subsets")
     }
 
     /// A saved recording that is deleted or has no transcript is never an empty read.
@@ -91,11 +91,13 @@ extension LiveNativeToolRegistryHostRegression {
         let names = ["public-web-search", "europe-pmc-publication-search"]
         precondition(external.compactMap { $0["name"] as? String } == names)
         precondition(!v4.attests(v4.descriptors + external), "v4 never admits a search")
-        for subset in [[], [external[0]], [external[1]], external] {
+        for (version, subset) in ["v5", "v6"].flatMap({ version in
+            [[], [external[0]], [external[1]], external].map { (version, $0) }
+        }) {
             let tools = v4.descriptors + subset
-            guard let catalog = LiveCommonToolCatalog.named("common-tools-v5", requested: ["tools": tools]),
+            guard let catalog = LiveCommonToolCatalog.named("common-tools-" + version, requested: ["tools": tools]),
                   let registry = LiveNativeToolRegistry(admission: admission(catalog: catalog))
-            else { preconditionFailure("v5 subset") }
+            else { preconditionFailure(version + " subset") }
             precondition(catalog.attests(tools))
             for name in names {
                 let enabled = subset.contains { $0["name"] as? String == name }

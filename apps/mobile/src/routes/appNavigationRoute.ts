@@ -32,6 +32,7 @@ export type AppNavigationRoute =
   | 'settings-privacy-policy'
   | 'settings-data-sources'
   | 'settings-ai-tools'
+  | 'settings-delete-data'
   | 'settings-notifications'
   | 'settings-memory'
   | 'settings-health-data'

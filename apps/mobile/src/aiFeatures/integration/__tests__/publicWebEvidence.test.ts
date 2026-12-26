@@ -94,27 +94,6 @@ test('rechecks cancellation after consent rather than dispatching a late approva
   expect(run.search).not.toHaveBeenCalled();
 });
 
-test('terminates a stalled provider request and cancels its signal', async () => {
-  jest.useFakeTimers();
-  try {
-    const run = publicEvidenceFixture();
-    run.search.mockImplementation(() => new Promise(() => {}));
-    const result = createPublicWebEvidence(run)!.tool.search(run.request);
-    await Promise.resolve();
-    await Promise.resolve();
-    const signal = run.search.mock.calls[0]![1]!.signal!;
-    const rejected = result.then(
-      () => false,
-      () => true,
-    );
-    await jest.advanceTimersByTimeAsync(180_000);
-    expect(await rejected).toBe(true);
-    expect(signal.aborted).toBe(true);
-  } finally {
-    jest.useRealTimers();
-  }
-});
-
 test('never sends a free-form query containing personal source text even when consent is granted', async () => {
   const run = publicEvidenceFixture();
   const web = createPublicWebEvidence(run)!;

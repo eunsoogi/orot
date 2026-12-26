@@ -13,6 +13,7 @@ import {
   type SavedSummaryMetadata,
 } from './savedSummaryMetadata';
 import { restoreSymptomSummary } from './symptomSummarySources';
+import { readReportClosedToModels } from '../../storage/reportClosedToModels';
 import { revalidateSummaryArtifacts } from '../../storage/summaryArtifactRevalidation';
 import { retainedResearchSearchText } from './retainedResearchSearch';
 import { readDailyReportArtifact } from './dailyReportArtifactDiscovery';
@@ -38,6 +39,10 @@ export function createSummaryArtifactDiscovery(input: {
     signal?: AbortSignal,
     mode?: 'saved-source',
   ): ReturnType<SummaryDiscovery['read']>;
+  readForModel(
+    id: string,
+    signal?: AbortSignal,
+  ): ReturnType<SummaryDiscovery['read']>;
   revalidatePage(
     items: readonly { id: string; revision: string }[],
     signal: AbortSignal,
@@ -52,7 +57,7 @@ export function createSummaryArtifactDiscovery(input: {
         [id],
       )
     ).rows.length > 0;
-  return {
+  const discovery: ReturnType<typeof createSummaryArtifactDiscovery> = {
     openSaved: id => openSavedSummaryParent(input.database, id),
     async revalidatePage(items, signal) {
       if (signal.aborted) return false;
@@ -211,5 +216,19 @@ export function createSummaryArtifactDiscovery(input: {
             : 'current',
       };
     },
+    /** Null also when a result it was built on is closed to models. The check
+     * comes last, so a removal during the read counts. */
+    async readForModel(id, signal) {
+      const saved = await discovery.read(id, signal);
+      if (!saved) return null;
+      return (await readReportClosedToModels(
+        input.database,
+        'generated_summary',
+        id,
+      ))
+        ? null
+        : saved;
+    },
   };
+  return discovery;
 }

@@ -143,13 +143,13 @@ test('the existing inline Visit editor selects, edits and saves without invoking
   await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
   await fireEvent.changeText(
     screen.getByTestId('next-visit-question-text-0'),
-    '합성 질문을 수정했어요.',
+    '합성 질문을 수정했나요?',
   );
   await fireEvent.press(screen.getByTestId('inline-visit-save'));
   expect(save).toHaveBeenCalledWith(
     expect.objectContaining({
       questions: [
-        expect.objectContaining({ questionText: '합성 질문을 수정했어요.' }),
+        expect.objectContaining({ questionText: '합성 질문을 수정했나요?' }),
       ],
     }),
   );

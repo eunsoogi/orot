@@ -1,4 +1,4 @@
-import { bindCatalogRowOwner } from './catalogRowOwner';
+import { bindCatalogRowOwner, dailySourceProtection } from './catalogRowOwner';
 import { useRef, useState, type RefObject } from 'react';
 import { Linking } from 'react-native';
 import type { SavedArchivedCitation } from '../ragConversation/savedArchivedCitations';
@@ -29,7 +29,8 @@ export function useSavedReportPublicCitation() {
       ownerSignal.aborted ||
       !isCurrent() ||
       'standaloneSummaryRevision' in selection.target ||
-      'visitQuestion' in selection.target
+      'visitQuestion' in selection.target ||
+      'savedDailyReport' in selection.target
     )
       return;
     running.current?.abort();
@@ -51,6 +52,7 @@ export function useSavedReportPublicCitation() {
         selection.target,
         selection.ordinal,
         signal,
+        citation.kind,
       );
       if (!(await confirm())) return;
       const url =
@@ -111,7 +113,16 @@ export function openSavedReportCitation({
     target.createdAt !== row.createdAt
   )
     return;
-  if ('visitQuestion' in target) {
+  if ('savedDailyReport' in target) {
+    if (
+      !reportOwner?.() ||
+      !dailySourceProtection(selection) ||
+      detail.savedDailySource?.target !== target ||
+      !Number.isSafeInteger(selection.ordinal) ||
+      selection.ordinal < 0
+    )
+      return;
+  } else if ('visitQuestion' in target) {
     // Only an owned pill in the precise mounted body can start the local trip.
     if (
       !reportOwner?.() ||

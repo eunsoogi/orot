@@ -1,3 +1,4 @@
+import { bindOverviewComparisonSource } from './overviewComparisonSource';
 import { makeOverviewStepReadPlan } from './overviewStepReadPlan';
 import { overviewMetricSourceNames } from './overviewMetricSourceNames';
 import { readOverviewMetricSourceNames } from './readOverviewMetricSourceNames';
@@ -210,6 +211,8 @@ export async function projectOverviewMetricSnapshot(
     ? await readOverviewBloodPressure(tx, report, window)
     : {};
   if (bloodPressure) results.bloodPressure = bloodPressure;
+  for (const metric of Object.values(results))
+    bindOverviewComparisonSource(tx, metric);
   return {
     metrics: results,
     quantityTruncated,

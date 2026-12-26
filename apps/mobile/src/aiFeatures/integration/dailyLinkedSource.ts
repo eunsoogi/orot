@@ -11,7 +11,7 @@ import { appDataReads as r } from '../../conversationTools/appDataReads';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { providerVisiblePersistedMemory } from '../../memory/providerVisibleMemory';
 import { decodeAgentMemoryRecord } from '../../storage/agentMemoryStorageRecords';
-import { isExactAgentMemoryRetired } from '../../storage/agentMemoryDeletionMarkers';
+import { unusableAgentMemoryIds } from '../../storage/savedMemorySourceState';
 import { assertRetainedRecordsCurrent } from '../../storage/retainedRecordFreshness';
 import { readCurrentRetainedSummary } from '../../storage/summaryArtifactRevalidation';
 import { decodeSavedSymptomSummary } from '../../storage/symptomSummaryStorageCodec';
@@ -83,7 +83,7 @@ async function memory(
     p.sourceReferences[0]?.kind !== a.kind ||
     p.sourceReferences[0].id !== a.localId ||
     p.sourceDates?.length ||
-    (await isExactAgentMemoryRetired(tx, value.id))
+    (await unusableAgentMemoryIds(tx)).has(value.id)
   )
     return;
   const createdAt = new Date(value.createdAt).toISOString();

@@ -27,6 +27,35 @@ enum AppleTranscriptProjectionTest {
         precondition(!matches(prompt.replacingOccurrences(of: #""revision":1"#, with: #""revision":2"#)))
         precondition(!matches(prompt.replacingOccurrences(of: #""id":"synthetic/r1""#,
                                                           with: #""id":"other/r1","id":"synthetic/r1""#)))
+        checkTurns()
         print("PASS: canonical Apple prompt projection and same-page read and rejection cases")
+    }
+
+    /// The second request for a page has the content of the first one, and nothing else has.
+    static func checkTurns() {
+        let first: [String: Any] = ["mode": "mixed", "prompt": "page", "instructions": "read", "maxOutputTokens": 100]
+        let link: [String: Any] = [
+            "nativeToolCalls": [["id": "call", "name": "local-saved-recording-transcript", "arguments": ["query": "dose"]]],
+            "nativeToolResults": [["toolCallId": "call", "result": ["excerpts": ["dose"]]]],
+        ]
+        let none: [String: Any] = ["nativeToolCalls": [], "nativeToolResults": []]
+        func turn(_ changes: [String: Any]) -> AppleTranscriptPageTurn? {
+            AppleTranscriptPageTurn(first.merging(changes) { $1 })
+        }
+        let sent = turn([:])!, again = turn(["pageRepeat": none])!
+        precondition(sent.use == .first && again.use == .again && again.content == sent.content)
+        precondition(again.payload["pageRepeat"] == nil)
+        let read = turn(link)!, readAgain = turn(["pageRepeat": link])!
+        precondition(read.use == .continuation && readAgain.use == .again && readAgain.content == read.content)
+        precondition(read.content != sent.content && read.prompt == "page" && readAgain.results.count == 1)
+        // The repeated read keeps its result in the prompt and links to no waiting native call.
+        precondition(readAgain.payload["prompt"] as? String == read.payload["prompt"] as? String)
+        precondition(readAgain.payload["nativeToolResults"] == nil)
+        for change in [["prompt": "other"], ["instructions": "other"], ["maxOutputTokens": 200], ["mode": "structured"]] as [[String: Any]] {
+            precondition(turn(change.merging(["pageRepeat": none]) { $1 })!.content != sent.content)
+        }
+        precondition(turn(link.merging(["pageRepeat": link]) { $1 }) == nil)
+        precondition(turn(["pageRepeat": true]) == nil)
+        precondition(turn(["profile": "recap-transformation"]) == nil && turn(["mode": "text"]) == nil)
     }
 }

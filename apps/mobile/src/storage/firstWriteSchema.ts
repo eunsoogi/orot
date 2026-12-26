@@ -4,6 +4,7 @@ import { setupMealMenuAutoAnalysis } from '../diet/mealMenuAutoAnalysisSetting';
 import { setupReplyNotificationClaims } from '../replyNotifications/replyNotificationLedger';
 import { setupMemoryPeriodAttestation } from './agentMemoryPeriodAttestation';
 import { setupCalendarAccessRecord } from './calendarAccessRecord';
+import { setupCarriedSummary } from './carriedSummarySchema';
 import { setupConversationActiveModel } from './continuousConversationStorage';
 import { setupConversationActionReceipts } from './conversationActionReceipt';
 import { setupConversationActionRecoveryClaims } from './conversationActionRecoveryClaimSchema';
@@ -33,12 +34,14 @@ import {
   installRagEmbeddingTables,
 } from './ragEmbeddingDeletionStorage';
 import { prepareVectorRevisions } from './ragVectorStoreRevision';
+import { completeSavedMemorySources } from './savedMemorySourceSetup';
 import { setupSavedConversationPossibilities } from './savedConversationPossibilityReference';
 import { setupSavedVisitQuestionReferences } from './savedVisitQuestionReferences';
 import { setupSettingsConsentGrants } from './settingsConsentCommitReceipt';
 import { voicePairSelectionSchema } from './settingsVoicePairSelection';
 import { setupSummaryWindowLinks } from './summaryWindowLink';
 import { setupUserStatementMemoryGuards } from './userStatementMemoryGuards';
+import { setupRetiredMemoryRecovery } from './retiredMemoryRecovery';
 import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
 
 /** Schema whose owners would otherwise create it with their first write.
@@ -47,7 +50,8 @@ import { ensureStatementMemoryJobs } from './userStatementMemoryJobs';
  * moves, so a first write must not be what creates a table. Each owner keeps
  * its own idempotent setup for databases opened without this startup; add a
  * new owner's setup here as well. This installs definitions only: no record,
- * request, consent or resume row is read or written.
+ * request, consent or resume row is read or written. The one exception is the
+ * first installation of setupRetiredMemoryRecovery: it marks requests to empty.
  *
  * Run it last in the startup schema transaction. Several triggers are only
  * installed on tables that already exist, and later entries watch tables of
@@ -98,6 +102,11 @@ export async function installFirstWriteSchema(tx: SqlExecutor) {
     installConversationColdResume,
     setupConversationActionRecovery,
     setupConversationActionRecoveryClaims,
+    setupRetiredMemoryRecovery,
+    // Watches conversations, daily reports, recaps and visits.
+    setupCarriedSummary,
+    // Closes the results that cite a memory, so their triggers come first.
+    completeSavedMemorySources,
   ])
     await setup(tx);
   await tx.execute(voicePairSelectionSchema);

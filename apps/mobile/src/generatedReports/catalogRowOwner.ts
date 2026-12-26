@@ -5,10 +5,63 @@ import type {
 } from './types';
 
 const owners = new WeakMap<object, () => boolean>();
+type DailySourceProtection = NonNullable<
+  ReturnType<
+    typeof import('../encounterReview/localEncounterProtection').bindLocalProtectedDataGeneration
+  >
+>;
+type DailySourceHandoff = {
+  readonly confirm: DailySourceProtection;
+  readonly turnId: string;
+  readonly createdAt: string;
+  readonly identityKey: string;
+  readonly runId: string;
+  readonly revision: number;
+  readonly ordinal: number;
+};
+const dailySourceProtections = new WeakMap<object, DailySourceHandoff>();
+
+/** The original protected gesture's native generation crosses the child
+ * handoff only in memory, never as saved report metadata or a route parameter. */
+export function bindDailySourceProtection(
+  selection: GeneratedReportCitationSelection,
+  confirm: DailySourceProtection,
+) {
+  const { target, ordinal } = selection;
+  if (!('savedDailyReport' in target)) return;
+  const { identity, runId, revision } = target.savedDailyReport;
+  dailySourceProtections.set(selection, {
+    confirm,
+    turnId: target.turnId,
+    createdAt: target.createdAt,
+    identityKey: identity.key,
+    runId,
+    revision,
+    ordinal,
+  });
+}
+export function dailySourceProtection(
+  selection: GeneratedReportCitationSelection,
+) {
+  const proof = dailySourceProtections.get(selection);
+  const { target, ordinal } = selection;
+  if (!proof || !('savedDailyReport' in target)) return;
+  const { identity, runId, revision } = target.savedDailyReport;
+  return proof.turnId === target.turnId &&
+    proof.createdAt === target.createdAt &&
+    proof.identityKey === identity.key &&
+    proof.runId === runId &&
+    proof.revision === revision &&
+    proof.ordinal === ordinal
+    ? proof.confirm
+    : undefined;
+}
 const recentSummaryStamps = new WeakMap<object, string>();
 type SelectedRecentSummary = Readonly<{
   database: SqlDatabase;
-  verify: (current: () => boolean) => Promise<boolean>;
+  // A selected display may retry a failed read; the default remains a
+  // fail-closed authority preflight for taps or mutations.
+  verify: (current: () => boolean, purpose?: 'display') => Promise<boolean>;
 }>;
 const selectedRecentSummaries = new WeakMap<object, SelectedRecentSummary>();
 const renewedRecordsReads = new WeakSet<SelectedRecentSummary>();
@@ -114,6 +167,8 @@ export function carryCatalogRowOwner<
 >(from: GeneratedReportRow | GeneratedReportCitationSelection, to: Row) {
   const owner = owners.get(from);
   if (owner) owners.set(to, owner);
+  const protection = dailySourceProtections.get(from);
+  if (protection) dailySourceProtections.set(to, protection);
   const proof = selectedRecentSummaries.get(from);
   if (proof) selectedRecentSummaries.set(to, proof);
   const daily = fullRecordsDailyTaps.get(from);

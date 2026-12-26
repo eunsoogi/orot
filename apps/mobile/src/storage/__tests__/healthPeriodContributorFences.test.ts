@@ -1,8 +1,7 @@
 import { periodContributorFixture } from '../testSupport/periodContributorFixture';
-import {
-  assertHealthPeriodCurrent,
-  listInvalidatedHealthPeriods,
-} from '../healthPeriodDependencies';
+import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
+import { listInvalidatedHealthPeriods } from '../healthPeriodDependencies';
+import { assertHealthPeriodCurrent } from '../testSupport/healthPeriodCurrent';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
 import { setupConversationArtifactSchema } from '../conversationArtifactSchema';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
@@ -174,11 +173,30 @@ test('an existing logical marker rejects a freshly captured period in a new sess
       ['candidate'],
     );
     const current = await f.read(f.window, ['measurements']);
+    expect(await f.repository.get('health_observation', 'candidate')).toEqual(
+      f.candidate,
+    );
+    // First refusal: the marked row is out of the statistics while it is still
+    // stored, so the earlier period is refused even with the new generation.
+    await expect(
+      assertHealthPeriodCurrent(f.database, {
+        ...f.source,
+        deletionGeneration: current.deletionGeneration,
+      }),
+    ).rejects.toThrow('The cited health period changed.');
+    // Second refusal: a period read after the mark passes that check, and the
+    // save still refuses it because of the mark alone.
+    const revision = healthContextRevision(f.source.scope, current);
     const fresh = {
       ...f.source,
+      reference: {
+        ...f.source.reference,
+        sourceRevision: revision,
+        evidenceRevision: revision,
+      },
+      revision,
       deletionGeneration: current.deletionGeneration,
     };
-    // The row remains and its statistics have not changed; reaggregation alone is insufficient.
     await expect(
       assertHealthPeriodCurrent(f.database, fresh),
     ).resolves.toBeUndefined();

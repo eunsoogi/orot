@@ -74,7 +74,7 @@ test('a measured schedule preview keeps one accessible close on a proven axis an
   expect(close).toHaveBeenCalledTimes(3);
 });
 
-test('fullscreen agenda keeps its title in the scroll body and direct Close when no top aperture is measured', async () => {
+test('fullscreen agenda shares the existing heading with floating Close if the preview itself has no rail', async () => {
   const close = jest.fn();
   const stage = (open: boolean) => (
     <NavigationGeometryProvider>
@@ -109,19 +109,24 @@ test('fullscreen agenda keeps its title in the scroll body and direct Close when
     includeHiddenElements: true,
   });
   await measure(previewSensor, modalGeometry('compact'));
-  const body = within(sheet).getByTestId('measured-modal-action-body');
-  expect(within(body).getByRole('header')).toBeVisible();
   expect(within(sheet).getAllByRole('header')).toHaveLength(1);
-  expect(
-    within(sheet).queryByTestId('floating-modal-action-overlay'),
-  ).toBeNull();
-  const dock = within(sheet).getByTestId('modal-direct-bottom-dock');
-  expect(within(body).queryByTestId('schedule-event-sheet-close')).toBeNull();
-  await fireEvent.press(within(dock).getByTestId('schedule-event-sheet-close'));
+  const overlay = within(sheet).getByTestId('floating-modal-action-overlay');
+  expect(overlay).toHaveStyle({
+    position: 'absolute',
+    right: 20,
+    top: 23,
+  });
+  // The title stays in the content under the buttons, never in their row.
+  expect(within(overlay).queryByRole('header')).toBeNull();
+  await fireEvent.press(
+    within(overlay).getByTestId('schedule-event-sheet-close'),
+  );
   expect(close).toHaveBeenCalledTimes(1);
 
   await measure(previewSensor, modalGeometry('right'));
-  expect(within(sheet).queryByTestId('modal-direct-bottom-dock')).toBeNull();
+  expect(
+    within(sheet).queryByTestId('floating-modal-action-overlay'),
+  ).toBeNull();
   expect(within(sheet).getAllByRole('header')).toHaveLength(1);
   expect(
     within(sheet).getByTestId('schedule-event-sheet-close-surface'),

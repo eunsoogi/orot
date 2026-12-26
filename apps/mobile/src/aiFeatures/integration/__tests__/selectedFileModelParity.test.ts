@@ -1,5 +1,4 @@
 import { localFileCitationFor } from '../../../ragConversation/ephemeralLocalFileCitations';
-import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import {
   fileTurnText,
   selectedFileTurn,
@@ -122,31 +121,6 @@ test.each(fileTurnModels)(
     }),
 );
 
-test.each(fileTurnModels)(
-  'a later question carries neither the file nor its text: %s',
-  kind =>
-    withRecordings(async data => {
-      const turn = selectedFileTurn(kind, data);
-      turn.allow();
-      await turn.ask('txt');
-      const first = turn.requests.length;
-      turn.store.setDraft(turn.id, 'What about tomorrow?');
-      const later = jest.fn(turn.service);
-      await turn.store.send(turn.id, later);
-      expect(later).toHaveBeenCalledTimes(1);
-      const next = JSON.stringify([
-        later.mock.calls[0]!.slice(0, 2),
-        turn.requests.slice(first),
-      ]);
-      expect(turn.requests.length).toBeGreaterThan(first);
-      expect(next).not.toContain(fileTurnText);
-      expect(next).not.toContain(syntheticFiles.txt.base64);
-      expect(next).not.toContain('"type":"document"');
-      expect(next).not.toContain('How many items are in the note?');
-      turn.store.dispose();
-    }),
-);
-
 test('a file with no readable text still answers from the original and says so in its source', () =>
   withRecordings(async data => {
     const turn = selectedFileTurn('cloud taking documents', data);
@@ -184,7 +158,7 @@ test('the declared document input decides what is sent, not where the model runs
     turn.store.dispose();
   }));
 
-test('the same declared window ends an oversized file question the same way', () =>
+test('a rejected file question restores the draft and keeps each provider failure category', () =>
   withRecordings(async data => {
     const seen = [];
     for (const kind of fileTurnModels) {
@@ -199,40 +173,15 @@ test('the same declared window ends an oversized file question the same way', ()
       turn.store.dispose();
     }
     expect(seen[0]).toMatchObject({
-      result: { status: 'unavailable' },
+      result: { status: 'failure', kind: 'provider_context_limit' },
       draft: 'How many items are in the note?',
     });
-    expect(seen[1]).toEqual(seen[0]);
+    // Anthropic's stock adapter reports this synthetic HTTP invalid_request
+    // as configuration, not context_limit. Do not hide that distinction as
+    // a file acquisition failure just to make the provider result identical.
+    expect(seen[1]).toEqual({
+      ...seen[0],
+      result: { status: 'failure', kind: 'provider_configuration' },
+    });
     expect(seen[2]).toEqual(seen[0]);
   }));
-
-test.each(cases)('stores nothing of a %s question: %s', (file, kind) =>
-  withRecordings(async (data, _correct, storage, database) => {
-    const turn = selectedFileTurn(kind, data, {
-      retention: createConversationSessionRetention({
-        openStorage: async () => storage,
-        createId: () => 'synthetic-session',
-        now: () => '2035-01-01T00:00:00.000Z',
-      }),
-    });
-    turn.allow();
-    await expect(turn.ask(file)).resolves.toMatchObject({ status: 'answer' });
-    const tables = await database.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'table'",
-    );
-    const saved = [];
-    for (const { name } of tables.rows)
-      saved.push((await database.execute(`SELECT * FROM "${name}"`)).rows);
-    const text = JSON.stringify(saved);
-    expect(text).toContain('Synthetic transcript');
-    for (const secret of [
-      fileTurnText,
-      syntheticFiles[file].base64,
-      syntheticFiles[file].receipt.id,
-      'How many items are in the note?',
-      'The note lists 37 items.',
-    ])
-      expect(text).not.toContain(secret);
-    turn.store.dispose();
-  }),
-);

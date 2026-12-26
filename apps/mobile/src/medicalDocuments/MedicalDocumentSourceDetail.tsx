@@ -1,12 +1,15 @@
 import { MedicalDocumentDeleteAction } from './MedicalDocumentDeleteAction';
 import type { EvidenceSpan } from '@orot/domain';
-import { Pressable, View } from 'react-native';
+import { isDeletionStopped } from '../storage/stoppedSourceDeletions';
+import { locatorText, reviewStateText } from './medicalDocumentSourceText';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
+import { appColors } from '../layout/appColors';
 import { useNavigationBackAction } from '../navigation/useNavigationPrimaryAction';
-import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import type { SavedMedicalDocument } from './medicalDocumentImportService';
 import { setMedicalDocumentExamDate } from './medicalDocumentExamDateService';
 import type { SetMedicalDocumentExamDate } from './medicalDocumentExamDateService';
@@ -15,7 +18,8 @@ import { MedicalDocumentOriginalFile } from './MedicalDocumentOriginalFile';
 import { MedicalDocumentOriginalPhoto } from './MedicalDocumentOriginalPhoto';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 import { appSpacing } from '../layout/appSpacing';
-import { styles } from './MedicalDocumentSourceDetail.styles';
+import { appRadii } from '../layout/appRadii';
+import { appFontSizes, appLineHeights } from '../layout/appTypography';
 interface MedicalDocumentSourceViewProps {
   readonly document: SavedMedicalDocument;
   readonly onBack: () => void;
@@ -45,27 +49,14 @@ export function MedicalDocumentSourceView({
   const hasSharedBack = useNavigationBackAction(
     usesStackBack ? undefined : onBack,
   );
-  const heading = (
-    <PageHeading testID="medical-document-source-title">
-      {document.title ?? t('medicalDocument.source.untitled')}
-    </PageHeading>
-  );
-  // Donate exactly the existing title when the source has a route-owned
-  // Delete. Read-only previews keep their own unchanged reading layout.
-  const hostedHeading = useNavigationRegisteredRouteHeading(heading, {
-    gap: appSpacing.lg,
-    enabled: Boolean(onDeleted && onDeletionBusyChange),
-  });
+  // Only its title and a new deletion are offered until the deletion is done.
+  const stopped = isDeletionStopped(document);
   return (
     <AdaptiveColumns
       primary={
         <View>
           <View
-            style={[
-              styles.panel,
-              styles.summaryContent,
-              hostedHeading && styles.hostedHeadingBody,
-            ]}
+            style={[styles.panel, styles.summaryContent]}
             testID="medical-document-source-view"
           >
             {hasSharedBack ? null : (
@@ -80,13 +71,17 @@ export function MedicalDocumentSourceView({
                 </Text>
               </Pressable>
             )}
-            {hostedHeading ? null : heading}
-            <Text
-              style={styles.detailStatus}
-              testID="medical-document-source-review-state"
-            >
-              {reviewStateText(document.reviewState.status)}
-            </Text>
+            <PageHeading testID="medical-document-source-title">
+              {document.title ?? t('medicalDocument.source.untitled')}
+            </PageHeading>
+            {stopped ? null : (
+              <Text
+                style={styles.detailStatus}
+                testID="medical-document-source-review-state"
+              >
+                {reviewStateText(document.reviewState.status)}
+              </Text>
+            )}
             <Text
               style={styles.ingestedAt}
               testID="medical-document-source-imported-at"
@@ -95,25 +90,26 @@ export function MedicalDocumentSourceView({
                 date: formatDateTime(new Date(document.ingestedAt)),
               })}
             </Text>
-            {setExamDate ? (
+            {stopped || !setExamDate ? null : (
               <MedicalDocumentExamDateControl
                 key={document.id}
                 sourceId={document.id}
                 effectiveAt={document.effectiveAt}
                 setExamDate={setExamDate}
               />
-            ) : null}
+            )}
           </View>
           {onDeleted && onDeletionBusyChange ? (
             <MedicalDocumentDeleteAction
               key={document.id}
               sourceId={document.id}
+              stopped={stopped}
               onDeleted={onDeleted}
               onCommitted={onDeletionCommitted}
               onBusyChange={onDeletionBusyChange}
             />
           ) : null}
-          {isSavedMedicalDocumentPhoto(document.title) ? (
+          {stopped ? null : isSavedMedicalDocumentPhoto(document.title) ? (
             <MedicalDocumentOriginalPhoto
               currentOwner={originalCurrent}
               expectedContentHash={document.contentHash ?? null}
@@ -126,20 +122,22 @@ export function MedicalDocumentSourceView({
               subscribeOwner={subscribeOriginalOwner}
             />
           ) : null}
-          <View
-            style={[styles.panel, styles.evidenceContent]}
-            testID="medical-document-source-evidence"
-          >
-            {document.evidenceSpans.length === 0 ? (
-              <Text testID="medical-document-source-empty">
-                {t('medicalDocument.source.empty')}
-              </Text>
-            ) : (
-              document.evidenceSpans.map((span, index) => (
-                <EvidenceExcerpt key={span.id} span={span} index={index} />
-              ))
-            )}
-          </View>
+          {stopped ? null : (
+            <View
+              style={[styles.panel, styles.evidenceContent]}
+              testID="medical-document-source-evidence"
+            >
+              {document.evidenceSpans.length === 0 ? (
+                <Text testID="medical-document-source-empty">
+                  {t('medicalDocument.source.empty')}
+                </Text>
+              ) : (
+                document.evidenceSpans.map((span, index) => (
+                  <EvidenceExcerpt key={span.id} span={span} index={index} />
+                ))
+              )}
+            </View>
+          )}
         </View>
       }
       testID="medical-document-source-detail-layout"
@@ -173,33 +171,57 @@ function EvidenceExcerpt({
   );
 }
 
-function reviewStateText(status: string): string {
-  switch (status) {
-    case 'reviewed':
-      return t('medicalDocument.source.status.reviewed');
-    case 'needs_review':
-      return t('medicalDocument.source.status.needsReview');
-    default:
-      return t('medicalDocument.source.status.unreviewed');
-  }
-}
-
-function locatorText(span: EvidenceSpan): string {
-  if (span.locator?.kind === 'document_range') {
-    return t('medicalDocument.source.documentRange', {
-      page: span.locator.pageNumber,
-      start: span.locator.startOffset + 1,
-      end: span.locator.endOffset,
-    });
-  }
-  if (span.locator?.kind === 'text_range') {
-    return t('medicalDocument.source.textRange', {
-      start: span.locator.startOffset + 1,
-      end: span.locator.endOffset,
-    });
-  }
-  if (span.pageNumber !== undefined) {
-    return t('medicalDocument.source.page', { page: span.pageNumber });
-  }
-  return t('medicalDocument.source.noLocator');
-}
+const styles = StyleSheet.create({
+  panel: { minWidth: 0, minHeight: 0, backgroundColor: appColors.background },
+  summaryContent: {
+    flexGrow: 1,
+    gap: appSpacing.lg,
+    ...pageHeadingStyles.inset,
+    paddingBottom: appSpacing.xxl,
+  },
+  evidenceContent: {
+    flexGrow: 1,
+    gap: appSpacing.lg,
+    paddingHorizontal: appSpacing.xl,
+    paddingTop: appSpacing.xxl,
+    paddingBottom: appSpacing.xxl,
+  },
+  backButton: {
+    alignSelf: 'flex-start',
+    borderColor: appColors.border,
+    borderRadius: appRadii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: appSpacing.cozy,
+  },
+  backText: {
+    color: appColors.primaryText,
+    fontSize: appFontSizes.body,
+    fontWeight: '600',
+  },
+  detailStatus: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.callout,
+    lineHeight: appLineHeights.callout,
+  },
+  ingestedAt: { color: appColors.secondary, fontSize: appFontSizes.footnote },
+  excerpt: {
+    backgroundColor: appColors.surface,
+    borderColor: appColors.border,
+    borderRadius: appRadii.lg,
+    borderWidth: 0,
+    gap: appSpacing.compact,
+    padding: appSpacing.lg,
+  },
+  locator: {
+    color: appColors.secondary,
+    fontSize: appFontSizes.footnote,
+    fontWeight: '600',
+  },
+  text: {
+    color: appColors.text,
+    fontSize: appFontSizes.body,
+    lineHeight: appLineHeights.body,
+  },
+});

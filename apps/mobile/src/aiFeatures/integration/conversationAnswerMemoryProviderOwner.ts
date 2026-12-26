@@ -30,12 +30,19 @@ export function conversationSaveOwner(
   return proof;
 }
 
-/** Once local confirmation starts, a device/owner transition cannot revive it. */
+/** Owners with a question on screen or a held approved save. Leaving or
+ * locking the app changes nothing about them; only a real owner/model change
+ * retires them, and `recheck` proves the owner again after return. */
+const asking = new WeakSet<Owner>();
+const holding = new WeakSet<Owner>();
+
+/** Once a save starts, a device/owner transition cannot revive it. */
 export function observeAnswerMemoryProviderOwner(
   owner: Owner,
   signal: AbortSignal,
 ) {
   let current = true;
+  let ownerAlive = true;
   let unwatch: (() => void) | undefined;
   const dispose = () => {
     current = false;
@@ -43,11 +50,23 @@ export function observeAnswerMemoryProviderOwner(
     unwatch = undefined;
     signal.removeEventListener('abort', dispose);
   };
-  unwatch = owner.watch(dispose);
+  const ownerListeners = new Set<() => void>();
+  unwatch = owner.watch(reason => {
+    if (reason !== 'app-left') {
+      ownerAlive = false;
+      for (const listener of [...ownerListeners]) listener();
+      dispose();
+      return;
+    }
+    if (!asking.has(owner) && !holding.has(owner)) dispose();
+  });
   if (current && !signal.aborted)
     signal.addEventListener('abort', dispose, { once: true });
   else dispose();
   const isCurrent = () => current && !signal.aborted && owner.current();
+  const ownerOnly = () =>
+    ownerAlive &&
+    (owner.ownerOnly?.() ?? owner.sameOwner?.() ?? owner.current());
   async function recheck() {
     if (!isCurrent()) return false;
     try {
@@ -56,5 +75,46 @@ export function observeAnswerMemoryProviderOwner(
       return false;
     }
   }
-  return { isCurrent, recheck, dispose };
+  async function recheckOwner(checkSignal: AbortSignal, afterWrite?: boolean) {
+    if (!ownerOnly()) return false;
+    try {
+      const check = owner.recheckOwner ?? owner.recheck;
+      return (await check(checkSignal, afterWrite)) && ownerOnly();
+    } catch {
+      return false;
+    }
+  }
+  async function ask(question: () => Promise<boolean>) {
+    asking.add(owner);
+    try {
+      return await question();
+    } finally {
+      asking.delete(owner);
+    }
+  }
+  function setHolding(active: boolean) {
+    if (active) holding.add(owner);
+    else holding.delete(owner);
+  }
+  function watchOwnerLost(listener: () => void) {
+    if (!ownerAlive) {
+      listener();
+      return () => {};
+    }
+    ownerListeners.add(listener);
+    return () => {
+      ownerListeners.delete(listener);
+    };
+  }
+  return {
+    isCurrent,
+    ownerOnly,
+    recheck,
+    recheckOwner,
+    ask,
+    setHolding,
+    watchOwnerLost,
+    execution: owner.execution,
+    dispose,
+  };
 }

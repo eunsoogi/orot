@@ -5,6 +5,22 @@ import XCTest
 /// Keep the existing XCTest class so selected integration identifiers remain stable.
 extension NavigationRailFrameIntegrationTests {
     @MainActor
+    func testNativeSheetActionsKeepOriginalOrderAtEachCompleteShortTarget() throws {
+        for names in [["cancel", "done"], ["close", "previous", "next"]] {
+            let actions = names.compactMap { id in
+                NavigationActionDescriptor(["id": id, "label": id, "accessibilityLabel": id, "testID": id])
+            }
+            for height: CGFloat in [44, 45, 47] {
+                let clip = CGRect(x: 100, y: 10, width: 48, height: height)
+                let plan = try XCTUnwrap(NavigationShortRailScrollView.plan(side: "right", clip: clip, actions: actions, owner: "native-owner"))
+                XCTAssertEqual(plan["pages"] as? [[String]], names.map { [$0] })
+                XCTAssertEqual(plan["owner"] as? String, "native-owner")
+            }
+            XCTAssertNil(NavigationShortRailScrollView.plan(side: "right", clip: CGRect(x: 100, y: 10, width: 48, height: 43), actions: actions, owner: "native-owner"))
+        }
+    }
+
+    @MainActor
     func testShortRailUsesEachEntireDirectButtonInTheOwnedWindowClip() throws {
         let scene = try foregroundScene()
         let window = makeSceneWindow(in: scene, frame: CGRect(x: 0, y: 0, width: 951, height: 669))
@@ -34,6 +50,7 @@ extension NavigationRailFrameIntegrationTests {
         ] as NSArray
         surface.scrollRailPlan = [
             "identity": "test-short-plan",
+            "owner": "test-owner",
             "side": "right",
             "clip": ["x": 891, "y": 128, "width": 48, "height": 44],
             "pages": [["page:add"], ["page:delete"], ["tab-overview"]],
@@ -76,6 +93,7 @@ extension NavigationRailFrameIntegrationTests {
         XCTAssertEqual(invocations, ["page:add", "page:delete", "tab-overview"])
         surface.scrollRailPlan = [
             "identity": "test-short-plan-expanded",
+            "owner": "test-owner",
             "side": "right",
             "clip": ["x": 891, "y": 128, "width": 48, "height": 51],
             "pages": [["page:add"], ["page:delete"], ["tab-overview"]],
@@ -111,6 +129,7 @@ extension NavigationRailFrameIntegrationTests {
         ] as NSArray
         surface.scrollRailPlan = [
             "identity": "same-short-plan",
+            "owner": "test-owner",
             "side": "right",
             "clip": ["x": 891, "y": 128, "width": 48, "height": 44],
             "pages": [["page:save"]],

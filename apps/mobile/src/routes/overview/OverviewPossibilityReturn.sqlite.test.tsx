@@ -13,9 +13,13 @@ import {
 
 const nativeScene = registerOverviewNativeSceneFixture();
 
-test.each(['ordinary return', 'with lock events'] as const)(
-  'a held writer does not break admission for a cold, exact saved possibility: %s',
-  async mode => {
+test.each([
+  ['ordinary return', false],
+  ['with lock events', false],
+  ['with lock events', true],
+] as const)(
+  'a held writer does not break admission for a cold, exact saved possibility: %s (without a receipt: %s)',
+  async (mode, withoutReceipt) => {
     const f = await healthContextFixture();
     const previous = AppState.currentState;
     const listeners = new Set<(phase: AppStateStatus) => void>();
@@ -41,7 +45,7 @@ test.each(['ordinary return', 'with lock events'] as const)(
       phase('active');
       const protection = installProtection();
       const { newStore, Screen, database, openDatabase } = await openFixture(f);
-      const { send, generate } = stockSender(f);
+      const { send, generate } = stockSender(f, withoutReceipt);
       const store = newStore();
       dispose = store.dispose;
       await store.attachExisting('selected', 0, now);

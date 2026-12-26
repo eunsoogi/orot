@@ -1,3 +1,4 @@
+import { streamFromComplete } from '../testSupport/streamFromComplete';
 import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
@@ -7,6 +8,10 @@ import {
 import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
 import { generatedSaveDeclaration } from '../../../conversationTools/generatedSaveDeclarations';
 import * as apple from '../../../providers/apple/nativeBridge';
+import {
+  saveSyntheticDocument,
+  syntheticCheckupDocument,
+} from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
@@ -18,8 +23,10 @@ import {
 } from '../dailyReportToolOffer';
 import {
   prepareReportDatabase,
+  reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { materialConceptWord } from '../materialWords';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -45,7 +52,6 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
 
   const fullOnDevice = offerDailyReportTools({
     toolCalling: true,
-    onDevice: true,
     remoteProcessing: false,
     hasLinks: true,
     boundScope: '2035-01-01@UTC',
@@ -53,7 +59,6 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
   const sharedCheck = offerConversationTools(
     describeDailyReportToolRequest({
       toolCalling: true,
-      onDevice: true,
       remoteProcessing: false,
       hasLinks: true,
       boundScope: '2035-01-01@UTC',
@@ -74,7 +79,6 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
   for (const remoteProcessing of [false, true]) {
     const { offer } = offerDailyReportTools({
       toolCalling: true,
-      onDevice: !remoteProcessing,
       remoteProcessing,
       hasLinks: !remoteProcessing,
     });
@@ -106,49 +110,99 @@ test('AC2, AC4 & AC5: shared builder parity, zero { index } schemas, zero requir
     }
   }
 
-  await withReopenableDatabase(async connection => {
-    const { database } = connection;
-    await prepareReportDatabase(database);
-    const option = createAppleSelectionOption('available', 8192, true);
-    const { provider, modelId } = option;
-    jest.spyOn(apple, 'dailyAppleProtection').mockReturnValue('1');
-    const bridge = apple.appleFoundationModelsNativeBridge;
-    jest.spyOn(bridge, 'getAvailability').mockResolvedValue({
-      status: 'available',
-      nativeContextAdmission: true,
-      contextWindowTokens: 8192,
+  for (const hasDeferredDocument of [false, true]) {
+    await withReopenableDatabase(async connection => {
+      const { database } = connection;
+      await prepareReportDatabase(database);
+      const deferred = 'Synthetic deferred document data. '.repeat(24);
+      if (hasDeferredDocument)
+        await saveSyntheticDocument(
+          database,
+          syntheticCheckupDocument(
+            undefined,
+            'Synthetic Daily document',
+            deferred,
+          ),
+          '2035-01-01T00:00:00+00:00',
+          '2035-01-01T06:00:00.000Z',
+        );
+      const option = createAppleSelectionOption('available', 8192, true);
+      const { provider, modelId } = option;
+      jest.spyOn(apple, 'dailyAppleProtection').mockReturnValue('1');
+      const bridge = apple.appleFoundationModelsNativeBridge;
+      jest.spyOn(bridge, 'getAvailability').mockResolvedValue({
+        status: 'available',
+        nativeContextAdmission: true,
+        contextWindowTokens: 8192,
+      });
+      let capturedWire: ReturnType<typeof serializeAppleRequest> | undefined;
+      streamFromComplete(bridge);
+      jest.spyOn(bridge, 'generate').mockImplementation(async request => {
+        capturedWire = serializeAppleRequest(request);
+        const facts = request.messages.flatMap(message => {
+          if (message.role !== 'user' || typeof message.content !== 'string')
+            return [];
+          try {
+            return (
+              (
+                JSON.parse(message.content) as {
+                  facts?: {
+                    index: number;
+                    text: string;
+                    evidenceIds?: string[];
+                  }[];
+                }
+              ).facts ?? []
+            );
+          } catch {
+            return [];
+          }
+        });
+        const observation = facts.find(
+          fact =>
+            fact.evidenceIds?.length &&
+            fact.text.includes(materialConceptWord(reportObservation.concept)),
+        );
+        if (!observation) throw new Error('Missing checked observation');
+        return {
+          text: JSON.stringify({
+            type: 'result',
+            value: { indexes: [observation.index] },
+          }),
+          finishReason: 'complete',
+          toolCalls: [],
+        };
+      });
+      const askDailyLink = jest.fn(async () => false);
+      const outcome = await createDailyReportService({
+        database,
+        askDailyLink,
+        openNativeDailyDocumentOwner: dailyDocumentOwner(() => true),
+        now: () => '2035-01-01T12:00:00Z',
+        createRunId: () => 'synthetic-on-device-9-tools',
+        resolveSelected: async () => ({
+          status: 'ready',
+          option,
+          provider,
+          modelId,
+          selection: { providerId: provider.id, modelId },
+          remoteProcessing: false,
+          recipient: 'on-device',
+          onDeviceSelectionWitness: {
+            isCurrent: () => true,
+            subscribe: () => () => {},
+          },
+        }),
+        consent: { authorize: async () => 'renewal_required' },
+      })(reportRequest());
+      expect(outcome.status).toBe('completed');
+      expect([...capturedWire!.toolNames].sort()).toEqual(
+        ALL_SHARED_READS.filter(
+          name => hasDeferredDocument || name !== appDataReads.documents,
+        ).sort(),
+      );
+      expect(capturedWire?.prompt).not.toContain(deferred);
+      expect(askDailyLink).not.toHaveBeenCalled();
     });
-    let capturedWire: ReturnType<typeof serializeAppleRequest> | undefined;
-    jest.spyOn(bridge, 'generate').mockImplementation(async request => {
-      capturedWire = serializeAppleRequest(request);
-      return {
-        text: '{"indexes":[0]}',
-        finishReason: 'complete',
-        toolCalls: [],
-      };
-    });
-    const outcome = await createDailyReportService({
-      database,
-      askDailyLink: async () => false,
-      openNativeDailyDocumentOwner: dailyDocumentOwner(() => true),
-      now: () => '2035-01-01T12:00:00Z',
-      createRunId: () => 'synthetic-on-device-9-tools',
-      resolveSelected: async () => ({
-        status: 'ready',
-        option,
-        provider,
-        modelId,
-        selection: { providerId: provider.id, modelId },
-        remoteProcessing: false,
-        recipient: 'on-device',
-        onDeviceSelectionWitness: {
-          isCurrent: () => true,
-          subscribe: () => () => {},
-        },
-      }),
-      consent: { authorize: async () => 'renewal_required' },
-    })(reportRequest());
-    expect(outcome.status).toBe('completed');
-    expect(capturedWire?.toolNames).toEqual(ALL_SHARED_READS);
-  });
+  }
 });

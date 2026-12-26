@@ -1,8 +1,19 @@
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { VisitQuestion } from '@orot/domain';
 import type { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
-import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
+import {
+  appointment,
+  now,
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
+import {
+  createReviewedVisitQuestionRecord,
+  saveReviewedVisitQuestionMemory,
+} from '../../agent/visitQuestions/persistenceRecords';
+import {
+  markCurrentVisitPeriod,
+  readVisitPeriodPolicy,
+} from '../../storage/legacyVisitPeriodQuarantine';
+import { appendVisitQuestionPeriod } from '../../storage/visitQuestionPeriods';
 import { decodeAgentMemoryRecord } from '../../storage/agentMemoryStorageRecords';
 
 type Fixture = Awaited<ReturnType<typeof visitHealthFixture>>;
@@ -10,7 +21,9 @@ const firstReviewTime = Date.parse(now);
 const laterReviewTime = firstReviewTime + 60_000;
 
 /** A no-period first review keeps its ordinary identity long enough for a
- * source-backed re-review to exercise Rememori's actual same-key replacement. */
+ * source-backed re-review to exercise Rememori's actual same-key replacement.
+ * Earlier versions could add a source to a saved question. An edit no longer
+ * does, so the second review writes the row as those versions stored it. */
 export async function saveHistoricalVisitReplacement(
   original: Fixture,
   memory: AgentMemoryService,
@@ -34,16 +47,39 @@ export async function saveHistoricalVisitReplacement(
     const initial = await snapshot();
     clock.mockReturnValue(laterReviewTime);
     const reviewedAt = new Date(laterReviewTime).toISOString();
-    const replacement = await original.save({
-      memory,
+    const { metadataByCitation } = original.prepared.evidence;
+    const reviewed = createReviewedVisitQuestionRecord({
+      appointment,
+      appointmentId: appointment.id,
+      question: {
+        ...original.question,
+        questionText: '다시 검토한 합성 질문인가요?',
+      },
+      position: 1,
       now: reviewedAt,
-      questions: [
-        {
-          ...original.question,
-          questionText: '다시 검토한 합성 질문인가요?',
-        },
-      ],
+      metadataByCitation,
     });
+    // Those versions also kept a memory in use when its question was edited.
+    await original.database.execute(
+      'DROP TRIGGER saved_memory_source_edited_visit_question',
+    );
+    await original.records.transaction(async (writer, sql) => {
+      await writer.put('visit_question', reviewed);
+      await markCurrentVisitPeriod(sql!, reviewed);
+      for (const source of reviewed.healthContextSources!)
+        await appendVisitQuestionPeriod(sql!, reviewed.id, source);
+    });
+    const replacement = {
+      questions: [reviewed],
+      memoryStatus: await saveReviewedVisitQuestionMemory(
+        memory,
+        appointment,
+        appointment.id,
+        [reviewed],
+        original.question.citations,
+        metadataByCitation,
+      ),
+    };
     expect(replacement.memoryStatus).toBe('saved');
     const persisted = await snapshot();
     expect(persisted.id).not.toBe(initial.id);

@@ -16,7 +16,7 @@ import {
   setPhotoRailViewport,
 } from '../testSupport/fullScreenPhotoRailFixture';
 
-test('rejected current photo rail restores existing close and delete at a proven lower slot', async () => {
+test('a rejected photo rail yields its original direct actions to one proven lower slot and retires it on remount', async () => {
   const remove = jest.fn();
   setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
   const view = await render(present(rail('right'), remove));
@@ -39,20 +39,19 @@ test('rejected current photo rail restores existing close and delete at a proven
     ]);
     await reportShortRailMount(native(), true, 1);
     await reportShortRailMount(native(), false, 2);
-    const recovery = screen.getByTestId(key + '-controls');
-    expect(recovery).toHaveStyle({ position: 'absolute', bottom: 16 });
-    const closeButton = within(recovery).getByTestId(key + '-close');
-    const deleteButton = within(recovery).getByTestId(key + '-delete');
-    expect(closeButton).toHaveStyle({ width: 44, height: 44 });
-    expect(deleteButton).toHaveStyle({ width: 44, height: 44 });
-    await fireEvent.press(deleteButton);
-    expect(remove).toHaveBeenCalledTimes(1);
-    const oldClose = closeButton.props.onPress;
-    await reportShortRailMount(native(), true, 3);
-    expect(screen.getByTestId(key + '-controls')).not.toHaveStyle({
-      bottom: 16,
+    const recovery = within(screen.getByTestId(key + '-controls'));
+    const closeButton = recovery.getByTestId(key + '-close');
+    const late =
+      closeButton.props.onGlassIconPress ?? closeButton.props.onPress;
+    const pager = recovery.getByTestId(key + '-controls-actions');
+    await fireEvent.scroll(pager, {
+      nativeEvent: { contentOffset: { x: 44, y: 0 } },
     });
-    await act(async () => oldClose());
+    await fireEvent.press(recovery.getByTestId(key + '-delete'));
+    expect(remove).toHaveBeenCalledTimes(1);
+    await reportShortRailMount(native(), true, 3);
+    expect(screen.queryByTestId(key + '-controls-actions')).toBeNull();
+    await act(() => late());
     expect(close).not.toHaveBeenCalled();
     expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
   } finally {

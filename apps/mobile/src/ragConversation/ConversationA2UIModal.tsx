@@ -1,4 +1,3 @@
-import { ConversationA2UIModalView } from './ConversationA2UIModalView';
 import {
   createContext,
   useCallback,
@@ -9,6 +8,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable } from 'react-native';
+import { ConversationA2UIModalView } from './ConversationA2UIModalView';
 import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 import {
   ConversationA2UILocalDraftOwner,

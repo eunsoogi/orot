@@ -20,16 +20,21 @@ test('core UI navigation and recording evidence have separate jobs without split
     return tasks[0];
   });
   const actual = tasks.flatMap((task) => task.identifiers);
-  assert.equal(actual.length, 15);
-  assert.equal(new Set(actual).size, 15);
+  assert.equal(actual.length, 18);
+  assert.equal(new Set(actual).size, 18);
   assert.deepEqual(actual.slice().sort(), iosTestInventory('core', 'ui').slice().sort());
   assert.deepEqual(
     tasks.map((task) => task.identifiers.length),
-    [9, 6],
+    [10, 8],
   );
   assert.deepEqual(
     new Set(tasks[1].identifiers.map((identifier) => identifier.split('/')[1])),
-    new Set(['RecordingExportUITests', 'TranscriptEvidenceUITests', 'EncounterReviewUITests']),
+    new Set([
+      'RecordingExportUITests',
+      'TranscriptEvidenceUITests',
+      'EncounterReviewUITests',
+      'PageActionDeletePlaceUITests',
+    ]),
   );
 });
 
@@ -46,8 +51,8 @@ test('independent feature suites have distinct jobs and preserve all registered 
   );
   // Debug shares eight import journeys with Release, while the full graph schedules each case once.
   const uniqueOriginal = [...new Set(original)];
-  assert.equal(original.length, 344);
-  assert.equal(uniqueOriginal.length, 336);
+  assert.equal(original.length, 345);
+  assert.equal(uniqueOriginal.length, 337);
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());
@@ -88,7 +93,7 @@ test('independent feature suites have distinct jobs and preserve all registered 
   assert.equal(actual.filter((identifier) => identifier === toolEvents).length, 1);
 });
 
-test('Questions partitions complete stateful cases into five independently scheduled jobs', () => {
+test('Questions partitions complete stateful cases into four independently scheduled jobs', () => {
   const jobs = iosTestExecutionPlan().filter((job) => job.cohort.startsWith('questions-'));
   assert.deepEqual(
     jobs.map((job) => job.cohort),
@@ -96,7 +101,6 @@ test('Questions partitions complete stateful cases into five independently sched
       'questions-review',
       'questions-conversation',
       'questions-accessibility',
-      'questions-summary',
       'questions-literature',
     ],
   );
@@ -107,7 +111,7 @@ test('Questions partitions complete stateful cases into five independently sched
     identifiers.slice().sort(),
     iosTestCohortTasks('questions')[0].identifiers.slice().sort(),
   );
-  assert.equal(new Set(identifiers).size, 27);
+  assert.equal(new Set(identifiers).size, 22);
   assert.ok(
     identifiers.includes(
       'OrotUITests/VisitQuestionConsentUITests/testReviewedQuestionsPersistAcrossRestartAndStayScopedToTheirVisit',
@@ -125,7 +129,7 @@ test('Questions partitions complete stateful cases into five independently sched
     identifiers.filter(
       (id) =>
         id ===
-        'OrotUITests/VisitQuestionConsentUITests/testPublicSearchShowsConsentBeforeSyntheticSearch',
+        'OrotUITests/VisitQuestionConsentUITests/testPublicSearchSendsOnlyAfterTheSettingsGrant',
     ).length,
     1,
   );

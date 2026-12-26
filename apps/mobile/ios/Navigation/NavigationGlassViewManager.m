@@ -146,13 +146,6 @@ RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeReveal, RCTDirectEventBlock)
     return [MaterialSwipeSurface new];
 }
 @end
-// React owns history text; the native table emits selection and deletion identities.
-@interface RCT_EXTERN_MODULE (ConversationHistoryViewManager, RCTViewManager)
-RCT_EXPORT_VIEW_PROPERTY(rows, NSArray)
-RCT_EXPORT_VIEW_PROPERTY(onSelectSession, RCTDirectEventBlock)
-RCT_EXPORT_VIEW_PROPERTY(onDeleteSession, RCTDirectEventBlock)
-RCT_EXPORT_VIEW_PROPERTY(onContentHeightChange, RCTDirectEventBlock)
-@end
 // The composer owns input and actions in React; this view supplies only native material.
 @interface RCT_EXTERN_MODULE (ComposerGlassViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)
@@ -204,6 +197,23 @@ RCT_EXPORT_VIEW_PROPERTY(bottomHeight, CGFloat)
 // Deliver window and reserved-region changes from the full-window geometry sensor.
 @interface RCT_EXTERN_MODULE (NavigationGeometryViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(onGeometryChange, RCTDirectEventBlock)
+@end
+
+@interface OrotAppMetadata : NSObject <RCTBridgeModule>
+@end
+@implementation OrotAppMetadata
+RCT_EXPORT_MODULE(OrotAppMetadata)
++ (BOOL)requiresMainQueueSetup {
+    return YES;
+}
+- (NSDictionary *)constantsToExport {
+    // The installed bundle, not a package dependency, owns the version.
+    return @{
+        @"version" :
+                [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"]
+            ?: @""
+    };
+}
 @end
 
 // Render SF Symbols as native images; labels stay on their containing controls.

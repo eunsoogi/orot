@@ -2,7 +2,7 @@ import UIKit
 
 /// Builds native controls while keeping persistent selection exclusive to root tabs.
 enum NavigationGlassButton {
-    static let minimumTouchTarget: CGFloat = 44
+    static let minimumTouchTarget = FloatingTopActionGeometry.target
 
     /// Normal rail height remains unchanged; a proven short page can compact to the shared hit minimum.
     static func railControlHeight(_ action: NavigationActionDescriptor, aperture: CGFloat = .infinity) -> CGFloat {

@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { DietHomeRoute } from '../DietHomeRoute';
+import { DietHomeScreen } from '../testSupport/dietHomeScreen';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { saveExportMeal } from '../testSupport/dietExportSupport';
 import {
@@ -36,7 +36,7 @@ afterEach(() => {
 async function renderHome() {
   await render(
     <DietProviders repository={fixture.repository} session={fixture.session}>
-      <DietHomeRoute actions={fixture.actions} />
+      <DietHomeScreen actions={fixture.actions} />
     </DietProviders>,
   );
 }
@@ -58,7 +58,7 @@ const exportedNames = (call = 0) =>
     .mocked(fixture.native.exportStampedPhotos)
     .mock.calls[call]![0].map(item => item.name);
 
-test('the header export is off without meals and sits left of "+"', async () => {
+test('Export is off without meals and follows "+" as on the side rail', async () => {
   await renderHome();
   await screen.findByTestId('diet-empty');
   expect(screen.getByTestId('diet-export-select')).toBeDisabled();
@@ -66,9 +66,7 @@ test('the header export is off without meals and sits left of "+"', async () => 
   const ids = header.children.map(
     child => (child as { props: { testID?: string } }).props.testID,
   );
-  expect(ids.indexOf('diet-export-select')).toBeLessThan(
-    ids.indexOf('diet-add'),
-  );
+  expect(ids).toEqual(['diet-add', 'diet-export-select']);
 });
 
 test('choosing meals exports their photos in time order and a finished share ends the mode', async () => {
@@ -107,27 +105,31 @@ test('choosing meals exports their photos in time order and a finished share end
   expect(screen.getByTestId('diet-add')).toBeVisible();
 });
 
-test('individual selection stops at the 20-photo limit without a select-all card', async () => {
+test('3 meals of 30 photos are chosen together and one export hands over all 90', async () => {
   const meals = [];
-  for (const hour of ['00', '01', '02', '03', '04'])
+  for (const hour of ['00', '01', '02'])
     meals.push(
-      await saveExportMeal(fixture, `2026-12-07T${hour}:00:00.000Z`, 5),
+      await saveExportMeal(fixture, `2026-12-07T${hour}:00:00.000Z`, 30),
     );
   await renderHome();
   await screen.findByTestId('diet-meals');
   await startSelection();
   expect(screen.queryByTestId('diet-select-day-toggle')).toBeNull();
   for (const meal of meals) await fireEvent.press(card(meal.mealId));
-  selected('식사 4개, 사진 20장 내보내기');
-  expect(card(meals[0]!.mealId)).toBeSelected();
-  expect(card(meals[3]!.mealId)).toBeSelected();
-  expect(card(meals[4]!.mealId)).not.toBeSelected();
-  expect(
-    screen.getByText('한 번에 사진 20장까지 내보낼 수 있어요.'),
-  ).toBeVisible();
+  for (const meal of meals) expect(card(meal.mealId)).toBeSelected();
+  selected('식사 3개, 사진 90장 내보내기');
+  expect(screen.queryByTestId('diet-notice')).toBeNull();
 
-  await fireEvent.press(card(meals[4]!.mealId));
-  selected('식사 4개, 사진 20장 내보내기');
+  await fireEvent.press(screen.getByTestId('diet-export-execute'));
+  await waitFor(() =>
+    expect(screen.queryByTestId('diet-export-cancel')).toBeNull(),
+  );
+  expect(
+    jest
+      .mocked(fixture.native.exportStampedPhotos)
+      .mock.calls[0]![0].map(item => item.id),
+  ).toEqual(meals.flatMap(meal => meal.photoIds));
+  expect(screen.queryByTestId('diet-notice')).toBeNull();
 });
 
 test('the selection survives a date change and meals without files cannot be chosen', async () => {

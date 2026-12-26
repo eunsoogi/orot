@@ -1,19 +1,21 @@
-import { StyleSheet, useColorScheme, View } from 'react-native';
-import { NavigationGlassSurface } from '../navigation/NavigationGlassSurface';
+import { StyleSheet, View, useColorScheme } from 'react-native';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
+import { NavigationGlassSurface } from '../navigation/NavigationGlassSurface';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 import { appSpacing } from './appSpacing';
-import { modalGlassRailProps } from './usePhotoViewerRail';
-import type { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
+import {
+  modalGlassRailProps,
+  type usePhotoViewerRail,
+} from './usePhotoViewerRail';
 import type { useModalRailActions } from './useModalRailActions';
 
-/** Preserve the known direct native/React confirmation dock. */
+/** The current sheet's existing side/bottom action surface, sharing its exact placement. */
 export function ConfirmActionDock({
   rail,
   placement,
   dockTestID,
 }: {
-  readonly rail: ReturnType<typeof useRetainedMeasuredModalRail>;
+  readonly rail: ReturnType<typeof usePhotoViewerRail>;
   readonly placement: ReturnType<typeof useModalRailActions>;
   readonly dockTestID: string;
 }) {

@@ -4,6 +4,10 @@ import {
 } from './freshConversationDialogue';
 import { discoveryPromptStorage } from './conversationParentReadOwner';
 import { remoteDialogueOwner } from './remoteDialogueGuard';
+import {
+  sessionBlockCost,
+  sessionBlockReader,
+} from '../../carriedSummary/sessionBlock';
 import { conversationHistoryFits } from './conversationHistoryFits';
 import { remoteConversationDialogue } from './remoteConversationDialogue';
 import { loadConversationHistory } from './conversationHistorySources';
@@ -143,11 +147,21 @@ export async function prepareConversationHistory(
   };
   return {
     ...prepare(),
-    // Bind the summary only after the preview has settled and only to the
+    // Bind the summary only after the history admission and only to the
     // actual responder's provider, execution identity and consent port.
     async forExecution(
       execution: Parameters<typeof remoteConversationDialogue>[3],
     ) {
+      // A photo is asked about without any earlier conversation.
+      const sessionContext = route?.hasPhoto
+        ? undefined
+        : sessionBlockReader({
+            storage: bound,
+            session: input.session,
+            execution: execution.execution,
+            option: selected?.option,
+          });
+      const block = await sessionContext?.();
       if (owner && selected)
         history = await remoteConversationDialogue(
           boundInput,
@@ -155,7 +169,9 @@ export async function prepareConversationHistory(
           selected,
           execution,
           owner,
+          block ? sessionBlockCost(block) : 0,
         );
+      if (sessionContext) history = { ...history, sessionContext };
       return prepare();
     },
     // The opening never sees restored history. Reproof here can still replace
@@ -163,11 +179,15 @@ export async function prepareConversationHistory(
     // receive it. This shares the one readmission allowed during preparation.
     async prepareAfterOpening(opening: {
       readonly done: Promise<unknown>;
+      /** Resolves with the review, or earlier when the review is late. */
+      readonly settledOrLate?: () => Promise<void>;
       ready(): void;
       dispose(): void;
     }) {
       opening[history.recoveredOwnerIsCurrent ? 'dispose' : 'ready']();
-      await opening.done;
+      // A combined preview is reviewed before the answer request, so the two do
+      // not compete for one model. A late review never holds the answer.
+      await (opening.settledOrLate?.() ?? opening.done);
       return (await recoverImplicitOnce()) ? prepare() : undefined;
     },
   };

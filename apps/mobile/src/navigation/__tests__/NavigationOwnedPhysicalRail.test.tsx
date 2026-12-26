@@ -1,7 +1,7 @@
 import '../../../test-support/mocks/safeArea';
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { ActionSheetIOS } from 'react-native';
 import { reportShortRailMount } from '../testSupport/reportShortRailMount';
+import { ActionSheetIOS } from 'react-native';
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import {
@@ -114,12 +114,15 @@ test('does not infer a portrait rail from a new singleton, while compact control
   };
   await h.report(singleton);
   expect(screen.queryByTestId(railID)).toBeNull();
-  expect(screen.queryByTestId(topID)).toBeNull();
+  expect(
+    within(screen.getByTestId(topID)).getByTestId('fixture-add'),
+  ).toBeTruthy();
 
   await h.report(ordinary);
   expect(screen.queryByTestId(railID)).toBeNull();
-  expect(screen.queryByTestId(topID)).toBeNull();
-  await fireEvent.press(screen.getByTestId('fixture-add'));
+  await fireEvent.press(
+    within(screen.getByTestId(topID)).getByTestId('fixture-add'),
+  );
   expect(h.onAdd).toHaveBeenCalledTimes(1);
 });
 
@@ -147,9 +150,12 @@ test('same attached portrait rail keeps ownership when UIKit reports the one-but
   await h.report(singleton);
   expect(screen.getByTestId(railID)).toHaveProp('layoutMode', 'right');
   expect(within(screen.getByTestId(railID)).queryByTestId(moreID)).toBeNull();
+  expect(
+    screen.getByTestId(railID).props.scrollRailPlan.pages.flat(),
+  ).toContain('page:save');
   expect(screen.queryByTestId(topID)).toBeNull();
 
-  // The native publisher may have no mounted frame at all for More-only.
+  // The native publisher may temporarily omit the mounted frame.
   await h.report({
     ...singleton,
     navigationFrame: undefined,
@@ -159,17 +165,25 @@ test('same attached portrait rail keeps ownership when UIKit reports the one-but
     safeAreaInsets: { ...folded.safeAreaInsets, top: 71 },
   });
   expect(within(screen.getByTestId(railID)).queryByTestId(moreID)).toBeNull();
+  expect(
+    screen.getByTestId(railID).props.scrollRailPlan.pages.flat(),
+  ).toContain('page:save');
 
   expect(screen.getByTestId(railID)).toHaveProp('railTopInset', 75);
   await h.measureViewport(folded.windowBounds.width, occlusion.y);
   expect(within(screen.getByTestId(railID)).queryByTestId(moreID)).toBeNull();
+  expect(
+    screen.getByTestId(railID).props.scrollRailPlan.pages.flat(),
+  ).toContain('page:save');
   await h.report({ windowDetached: windowID });
   await h.report({
     ...singleton,
     windowObservationID: '74e9d247-3fa8-48b8-b191-b410e8735380',
   });
   expect(screen.queryByTestId(railID)).toBeNull();
-  expect(screen.queryByTestId(topID)).toBeNull();
+  expect(
+    within(screen.getByTestId(topID)).getByTestId('fixture-add'),
+  ).toBeTruthy();
 });
 
 test('a settled wide Duo with a real top bar floats the registered actions, not an unresolved reading', async () => {
@@ -189,10 +203,9 @@ test('a settled wide Duo with a real top bar floats the registered actions, not 
   expect(screen.queryByTestId(topID)).toBeNull();
   await h.report(viewport);
   expect(screen.queryByTestId(railID)).toBeNull();
-  // This harness has no measured title donor. The stock direct pending
-  // dock remains the only action owner until the real top aperture appears.
-  expect(screen.queryByTestId(topID)).toBeNull();
-  expect(screen.getByTestId('fixture-add')).toBeVisible();
+  expect(
+    within(screen.getByTestId(topID)).getByTestId('fixture-add'),
+  ).toBeTruthy();
   expect(screen.getByTestId('rail-test-body')).toBeVisible();
   const bottom = screen.getByTestId('navigation-bar-native-surface', {
     includeHiddenElements: true,

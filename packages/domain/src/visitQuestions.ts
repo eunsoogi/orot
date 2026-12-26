@@ -67,6 +67,9 @@ export const VisitQuestionSchema = RecordMetadataSchema.safeExtend({
       'Conversation sources must be unique.',
     )
     .optional(),
+  // Saved memories cited by a new question. Without this link the review memory
+  // could not follow the deletion of one of them.
+  citedMemoryIds: UniqueRecordIdsSchema.min(1).optional(),
   rationale: NonEmptyTextSchema.optional(),
   position: z.number().int().min(1).max(5).optional(),
 });

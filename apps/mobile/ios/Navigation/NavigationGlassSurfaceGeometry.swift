@@ -190,6 +190,12 @@ enum NavigationSurfaceGeometry {
         return mounted.receipt
     }
 
+    /// Only a genuinely mounted and visible paged rail may attest its short contour.
+    @MainActor static func attachedRailIsPaged(in window: UIWindow) -> Bool {
+        attachedRailReceipt(in: window) != nil &&
+            mountedFrames.object(forKey: window)?.source is NavigationShortRailScrollView
+    }
+
     static func isVisible(_ view: UIView) -> Bool {
         var ancestor: UIView? = view
         while let current = ancestor {
@@ -227,22 +233,5 @@ enum NavigationSurfaceGeometry {
                                             "x": Double(frame.minX), "y": Double(frame.minY),
                                             "width": Double(frame.width), "height": Double(frame.height),
                                         ]])
-    }
-}
-
-extension NavigationWindowRailHost {
-    /// A full-height window lane can exceed its RNSScreen by one display pixel after UIKit rounds the screen frame.
-    static func admittedTarget(_ target: CGRect, in bounds: CGRect, screenScale: CGFloat?) -> CGRect? {
-        if bounds.contains(target) {
-            return target
-        }
-        guard let screenScale, screenScale.isFinite, screenScale > 0,
-              target.minX >= bounds.minX, target.maxX <= bounds.maxX, target.minY == bounds.minY,
-              target.maxY > bounds.maxY, target.maxY <= bounds.maxY + 1 / screenScale
-        else {
-            return nil
-        }
-        let clipped = target.intersection(bounds)
-        return clipped.isEmpty ? nil : clipped
     }
 }

@@ -82,7 +82,8 @@ export function useNavigationBarOverflow({
     // rail exposes its same decisions in the measured escape when feasible.
     ownedOverflow: physical,
   });
-  const commit = chromeCommit?.save ? chromeCommit : nativeCommit;
+  const commit =
+    !physicalShort && chromeCommit?.save ? chromeCommit : nativeCommit;
   const readyPages = pages.filter(commit.includes);
   const overflowPages = row.overflowPages.filter(commit.includes);
   const hasOverflow = row.overflowNavigation.length + overflowPages.length > 0;
@@ -129,6 +130,7 @@ export function useNavigationBarOverflow({
       <NavigationUnfitRailEscape
         slot={slot}
         actions={escapeActions}
+        owner={JSON.stringify([routeKey, contentKey, epoch, side])}
         isCurrent={currentEscape}
         onAction={id => {
           const action = readyPages.find(page => `page:${page.id}` === id);

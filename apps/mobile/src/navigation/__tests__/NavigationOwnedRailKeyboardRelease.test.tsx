@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/safeArea';
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import {
   attached,
   keyboardBelow,
@@ -37,35 +37,6 @@ async function mountContractedRail(side: 'left' | 'right') {
   await h.measureViewport(folded.windowBounds.width, keyboard.y);
   expect(screen.getByTestId(rail)).toHaveProp('layoutMode', side);
   return { h, folded, full, short };
-}
-
-async function expectMeasuredCompactRecovery(
-  h: Awaited<ReturnType<typeof mountRailActions>>,
-  folded: typeof ordinary,
-) {
-  // These raw bodies supply no registered title clearance.
-  // A fresh non-rail measurement may recover the direct dock, not fake a top band.
-  await h.resizeForKeyboard(0);
-  await h.report(folded);
-  await h.measureViewport(
-    folded.windowBounds.width,
-    folded.windowBounds.height,
-  );
-  expect(screen.queryByTestId(rail)).toBeNull();
-  expect(screen.queryByTestId(top)).toBeNull();
-  const pending = within(screen.getByTestId('navigation-direct-pending-dock'));
-  for (const id of [
-    'fixture-add',
-    'fixture-save',
-    'fixture-delete',
-    'fixture-voice',
-  ]) {
-    expect(pending.getByTestId(id)).toBeVisible();
-    expect(screen.getAllByTestId(id)).toHaveLength(1);
-  }
-  expect(pending.getByTestId('fixture-voice')).toBeDisabled();
-  await fireEvent.press(pending.getByTestId('fixture-add'));
-  expect(h.onAdd).toHaveBeenCalledTimes(1);
 }
 
 test.each(['left', 'right'] as const)(
@@ -116,16 +87,10 @@ test.each([
 ] as const)(
   'does not retain the previous rail when the new measurement %s',
   async (_, change) => {
-    const { h, folded, short } = await mountContractedRail('right');
-    const prior = screen.getByTestId(rail).props;
+    const { h, short } = await mountContractedRail('right');
     await h.report({ ...short, dockedKeyboardFrame: undefined, ...change });
     expect(screen.queryByTestId(rail)).toBeNull();
-    expect(screen.queryByTestId(top)).toBeNull();
-    prior.onAction({
-      nativeEvent: { id: 'page:add', railActionOwner: prior.railActionOwner },
-    });
-    expect(h.onAdd).not.toHaveBeenCalled();
-    await expectMeasuredCompactRecovery(h, folded);
+    expect(screen.getByTestId(top)).toBeVisible();
   },
 );
 
@@ -145,6 +110,47 @@ test('a changed contour carrying the prior full-frame receipt never authorizes c
     navigationFrame: { ...full.navigationFrame, y: 76, height: 48 },
   });
   expect(screen.queryByTestId(rail)).toBeNull();
-  expect(screen.queryByTestId(top)).toBeNull();
-  await expectMeasuredCompactRecovery(h, folded);
+  expect(screen.getByTestId(top)).toBeVisible();
 });
+
+test.each([44, 47])(
+  'retains previously admitted physical rail through actual %d-point contour then paged receipt',
+  async height => {
+    const h = await mountRailActions();
+    const folded = {
+      ...ordinary,
+      windowBounds: { ...ordinary.windowBounds, width: 430 },
+    };
+    const full = attached('right', folded);
+    const keyboard = keyboardBelow(folded, 166);
+    await h.report(full);
+    await h.measureViewport(
+      folded.windowBounds.width,
+      folded.windowBounds.height,
+    );
+    await h.resizeForKeyboard(keyboard.height);
+    const clipped = {
+      ...full,
+      attachedRailReceipt: 'a13f06e4-a066-45a9-a2ad-72c11a98ecdb',
+      dockedKeyboardFrame: keyboard,
+      navigationFrame: { ...full.navigationFrame, y: 76, height },
+    };
+    await h.report(clipped);
+    expect(screen.getByTestId(rail)).toHaveProp('layoutMode', 'right');
+    expect(screen.queryByTestId(top)).toBeNull();
+    const mounted = screen.getByTestId(rail);
+    expect(mounted.props.scrollRailPlan.pages.flat()).toContain('page:save');
+    const clip = mounted.props.scrollRailPlan.clip;
+    await h.report({
+      ...clipped,
+      attachedRailReceipt: 'a3f760af-ecba-4bf4-9c8b-947ce132d880',
+      attachedRailIsPaged: true,
+      viewportBounds: { ...folded.windowBounds, height: keyboard.y },
+      navigationWidth: clip.width,
+      navigationFrame: clip,
+    });
+    expect(screen.getByTestId(rail)).toHaveProp('layoutMode', 'right');
+    expect(screen.queryByTestId(top)).toBeNull();
+    expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+  },
+);

@@ -4,14 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
-import { MeasuredModalActionSurface } from '../layout/MeasuredModalActionSurface';
-import type { ModalBodyTopClearance } from '../layout/measuredModalActionLayout';
+import {
+  FloatingTopActionHost,
+  useTopActionClearance,
+} from '../layout/FloatingTopActionHost';
 import {
   MeasuredModalCloseButton,
   useMeasuredModalClosePlacement,
 } from '../layout/MeasuredModalRail';
 import { useMeasuredFullscreenActionLane } from '../layout/useMeasuredFullscreenActionLane';
 import type { RailPreservingFullscreenPresentation } from '../layout/useRailPreservingModal';
+import {
+  useClassificationReaderCloseBand,
+  type ClassificationReaderCloseBand,
+} from './useClassificationReaderCloseBand';
 
 export function ClassificationReaderWindowBody({
   children,
@@ -23,90 +29,90 @@ export function ClassificationReaderWindowBody({
   readonly children: ReactNode;
   readonly close: () => void;
   readonly closing: boolean;
-  readonly closeBand?: ModalBodyTopClearance;
+  readonly closeBand?: ClassificationReaderCloseBand;
   readonly presentation: RailPreservingFullscreenPresentation;
 }) {
-  const label = t('medicalAppointments.closeReader');
-  const testID = 'classification-close-reader';
-  const actionId = 'page:measured-modal-close';
-  const {
-    rail,
-    recoverClose,
-    activateRailEscape,
-    activateAccessibilityEscape,
-  } = useMeasuredModalClosePlacement(appSpacing.lg, close, presentation, {
-    label,
-    testID,
-    actionId,
-    allowEscape: true,
-    disabled: closing,
-  });
+  const { rail, activateAccessibilityEscape } = useMeasuredModalClosePlacement(
+    appSpacing.lg,
+    close,
+    presentation,
+    {
+      testID: 'classification-close-reader',
+      label: t('medicalAppointments.closeReader'),
+      allowEscape: false,
+      disabled: closing,
+    },
+  );
   const lane = useMeasuredFullscreenActionLane({
     presentation,
     rail: rail?.rail,
     action: close,
     disabled: closing,
   });
+  const owner = useClassificationReaderCloseBand(
+    lane.showCompact ? closeBand : undefined,
+  );
   const passiveContent = lane.passive
     ? {
         [lane.passive.side === 'left' ? 'paddingLeft' : 'paddingRight']:
           lane.passive.laneWidth + appSpacing.lg,
       }
     : undefined;
+  const clearance = useTopActionClearance();
+  const label = t('medicalAppointments.closeReader');
+  const testID = 'classification-close-reader';
   return (
     <View
+      ref={owner.root}
       style={styles.window}
       testID="classification-reader-window"
       accessibilityViewIsModal
       onAccessibilityEscape={closing ? undefined : activateAccessibilityEscape}
     >
-      <SafeAreaView
-        style={[styles.fill, rail?.content ?? passiveContent]}
-        testID="classification-reader-safe-body"
-      >
-        <MeasuredModalActionSurface
-          bodyTopClearance={lane.showCompact ? closeBand : undefined}
-          railRecovery={
-            recoverClose
-              ? {
-                  actions: [
-                    {
-                      id: actionId,
-                      label,
-                      accessibilityLabel: label,
-                      systemImageName: 'xmark',
-                      testID,
-                    },
-                  ],
-                  onAction: activateRailEscape,
-                  testID: 'classification-reader-rail-recovery',
-                }
-              : undefined
-          }
-          close={
-            lane.showCompact
-              ? {
+      <FloatingTopActionHost
+        actions={
+          lane.showCompact
+            ? [
+                {
+                  id: 'page:classification-close',
                   label,
+                  accessibilityLabel: label,
+                  systemImageName: 'xmark',
                   testID,
                   disabled: closing,
-                  onPress: lane.activateCompact,
-                }
-              : undefined
-          }
-          contentTestID="classification-reader-action-owner"
+                },
+              ]
+            : []
+        }
+        onAction={lane.activateCompact}
+        testID="classification-reader-floating-close"
+      >
+        <SafeAreaView
+          style={[styles.fill, rail?.content ?? passiveContent]}
+          testID="classification-reader-safe-body"
         >
-          {children}
-        </MeasuredModalActionSurface>
-      </SafeAreaView>
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          disabled={closing}
-          label={label}
-          testID={testID}
-        />
-      )}
+          <View
+            style={styles.stageOwner}
+            collapsable={false}
+            ref={owner.host}
+            onLayout={owner.onLayout}
+            testID="classification-reader-action-owner"
+          >
+            <View
+              // This stage has pages and does not scroll, so only when its circle
+              // or text would be under the button does it start below it.
+              style={[
+                styles.stageOwner,
+                lane.showCompact && !owner.fits && { paddingTop: clearance },
+              ]}
+              testID="classification-reader-stage"
+            >
+              {children}
+            </View>
+          </View>
+        </SafeAreaView>
+      </FloatingTopActionHost>
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }
@@ -118,4 +124,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: appSpacing.lg,
     backgroundColor: appColors.background,
   },
+  stageOwner: { flex: 1, minHeight: 0 },
 });

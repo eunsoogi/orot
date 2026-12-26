@@ -15,7 +15,6 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { name as appName } from '../app.json';
 import { ConversationScreen } from '../src/ragConversation/ConversationScreen';
-import { ConversationHistoryScreen } from '../src/ragConversation/ConversationHistoryScreen';
 import { ConversationSessionsProvider } from '../src/ragConversation/ConversationSessionsContext';
 import { createConversationSessionOptions } from '../src/aiFeatures/integration/conversationSessionOptions';
 import { openAiFeatureLocalData } from '../src/aiFeatures/integration/localData';
@@ -23,6 +22,7 @@ import { LocalEvidenceReferenceRegistry } from '../src/aiFeatures/integration/ev
 import { openLocalAgentMemoryDatabase } from '../src/storage/secureDatabase';
 import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../src/navigation/navigationController';
+import { ProbeReadOnlyHistory } from './ProbeReadOnlyHistory';
 import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy';
 import { createNavigationRootTabs } from '../src/navigation/rootTabs';
 import type { ConversationSender } from '../src/ragConversation/conversationSessionTypes';
@@ -201,7 +201,7 @@ function Probe() {
             >
               {navigation =>
                 navigation.route.name === 'history' ? (
-                  <ConversationHistoryScreen onBack={navigation.onBack} />
+                  <ProbeReadOnlyHistory navigation={navigation} />
                 ) : (
                   <ConversationScreen
                     navigationRouteKey={navigation.route.key}

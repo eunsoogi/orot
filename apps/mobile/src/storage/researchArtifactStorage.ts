@@ -5,6 +5,7 @@ import {
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { RetainedResearch } from '../aiFeatures/integration/retainedResearchSearch';
 import { readOnce } from './readOnce';
+import { readReportClosedToModels } from './reportClosedToModels';
 import { projectResearchArtifact } from './researchArtifactProjection';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
@@ -198,6 +199,8 @@ export function createResearchArtifactStorage(database: SqlDatabase) {
     /** For the person who opens it; never evidence for a model or a tool. */
     readSaved: (id: number) =>
       readOne(tx => readSavedResearch(tx, `research-${id}`)),
+    closedToModels: (id: string) =>
+      readReportClosedToModels(database, 'generated_research', id),
     async search(
       query: string,
       cursor: number | null,

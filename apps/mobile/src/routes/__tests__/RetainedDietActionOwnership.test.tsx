@@ -32,8 +32,7 @@ test.each([false, true])(
         {() => f.root('diet')}
       </NavigationRouteAdapter>,
     );
-    const floating = () =>
-      screen.queryByTestId('navigation-route-floating-header');
+    const floating = () => screen.queryByTestId('navigation-floating-actions');
     const once = () => {
       actionIds.forEach(id =>
         expect(screen.getAllByTestId(id)).toHaveLength(1),

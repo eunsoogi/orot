@@ -7,13 +7,14 @@ import { AppText as Text } from '../layout/AppText';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { t } from '../i18n';
+import { navigationText } from '../i18n/navigation';
 import RecordingLibraryPanel from './RecordingLibraryPanel';
 import { recordingLibraryService as defaultRecordingLibraryService } from './recordingLibraryService';
 import { recordingControlStyles } from './RecordingControls.styles';
 import RecordingControlsProbe from './RecordingControlsProbe';
 import { useRecordingNavigationLeaveState } from './useRecordingNavigationLeaveState';
 import RecordingGuidancePanel from './RecordingGuidancePanel';
-import { RecordingRouteHeader } from './RecordingRouteHeader';
+import RecordingScreenHeader from './RecordingScreenHeader';
 import { RecordingSavedResult } from './RecordingSavedResult';
 import RecordingTranscriptionFeedback from './RecordingTranscriptionFeedback';
 import type { RecordingControlsProps } from './recordingControlsProps';
@@ -83,9 +84,7 @@ export default function RecordingControls({
     stopRecording: onStop,
   });
   const showLocalBack =
-    canLeave &&
-    (status === 'idle' || status === 'completed') &&
-    !hasSharedNavigation;
+    canLeave && showRecordingLibrary && !hasSharedNavigation;
   const centeredResult = reviewingTake && Boolean(onOpenSavedRecordings);
   const errorNotice = error ? (
     <Text accessibilityRole="alert" style={recordingControlStyles.error}>
@@ -116,15 +115,27 @@ export default function RecordingControls({
     </>
   ) : null;
   const header = (
-    <RecordingRouteHeader
-      showLocalBack={showLocalBack}
-      onBack={onBack}
-      controlsBusy={controlsBusy}
-      onOpenSavedRecordings={onOpenSavedRecordings}
-      sourceRetryPending={sourceRetryPending}
-      stateReady={stateReady}
-      status={status}
-    />
+    <View style={recordingControlStyles.header}>
+      {showLocalBack ? (
+        <View style={recordingControlStyles.back}>
+          <Button
+            accessibilityLabel={navigationText.back.accessibilityLabel}
+            onPress={onBack}
+            testID="recording-back"
+            title={navigationText.back.label}
+          />
+        </View>
+      ) : null}
+      <View style={recordingControlStyles.headerTitle}>
+        <RecordingScreenHeader
+          controlsBusy={controlsBusy}
+          onOpenSavedRecordings={onOpenSavedRecordings}
+          sourceRetryPending={sourceRetryPending}
+          stateReady={stateReady}
+          status={status}
+        />
+      </View>
+    </View>
   );
   return (
     // Capture owns the usable route frame; start and stop never depend on page scrolling.
@@ -133,8 +144,9 @@ export default function RecordingControls({
       onLayout={event => setLaneWidth(event.nativeEvent.layout.width)}
       testID="recording-controls-fullscreen"
     >
-      {/* Keep navigation, but give the active transcript editor the capture body’s space. */}
-      {reviewingTake || editingTranscript ? (
+      {/* Keep navigation, but give the active transcript editor the capture body’s space.
+          A centred result scrolls its own title under the top buttons. */}
+      {centeredResult ? null : reviewingTake || editingTranscript ? (
         header
       ) : (
         <RecordingCaptureLayout
@@ -187,7 +199,8 @@ export default function RecordingControls({
             keyboardShouldPersistTaps="handled"
             testID="recording-result-stage"
           >
-            <View style={recordingControlStyles.stageGroup}>
+            {header}
+            <View style={recordingControlStyles.stageBody}>
               {review}
               {errorNotice}
             </View>

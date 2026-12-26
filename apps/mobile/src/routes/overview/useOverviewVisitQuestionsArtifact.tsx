@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
-import type { Appointment } from '@orot/domain';
 import type { DisplayMessage } from '../../ragConversation/conversationDisplayMessage';
 import {
   exactOverviewAppointment,
+  isExpectedVisit,
   isIneligibleOverviewVisit,
   latestOverviewVisitMessage,
+  sameVisitAppointment,
+  type ExpectedVisit,
 } from './overviewVisitAdmission';
 import { OverviewVisitQuestionsEditor } from './OverviewVisitQuestionsEditor';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
-import { samePreparedVisit } from '../../aiFeatures/integration/visitRoutePreparation';
 import { useRetainedRouteDataAccess } from '../../navigation/useRetainedRouteDataAccess';
 import {
   canSelectConversationChoice,
@@ -67,15 +68,18 @@ export function useOverviewVisitQuestionsArtifact(
   }, [retire]);
   // Turns whose cited sources a committed deletion actually removed.
   const [withdrawn, setWithdrawn] = useState<string>();
-  // Check the cited sources of one generated turn. This runs only at the end
-  // of an explicit generation, never because the card is shown again.
+  // Check the sources that the new questions of one generated turn cite, only at
+  // the end of an explicit generation. Saved questions are shown as saved, so
+  // changed records of theirs never withdraw the new ones.
   const checkCitations = useCallback(async (shown?: DisplayMessage) => {
     const visit = shown?.visitQuestions;
     const turn = shown?.retainedTurnId;
     if (!visit || !turn) return true;
     const signal = actions.current.signal;
     const references = new Set(
-      visit.review.items.flatMap(item => item.question.citations),
+      visit.review.items.flatMap(({ origin, question }) =>
+        origin === 'candidate' ? question.citations : [],
+      ),
     );
     let valid = true;
     try {
@@ -123,10 +127,8 @@ export function useOverviewVisitQuestionsArtifact(
   const { session, message, receipt, latest } =
     useOverviewGeneratedVisitSelection(store, appointment, routeExists);
   const eligible = !!appointment && !isIneligibleOverviewVisit(appointment);
-  const matches = (expected: Appointment) =>
-    !!owner.current && samePreparedVisit(owner.current, expected);
-  const loadAppointment = (expected: Appointment) =>
-    exactOverviewAppointment(operations.loadAppointment, expected);
+  const loadAppointment = (...expected: ExpectedVisit) =>
+    exactOverviewAppointment(operations.loadAppointment, ...expected);
   const canCreate = Boolean(
     eligible &&
     access.canPresentAction() &&
@@ -135,12 +137,12 @@ export function useOverviewVisitQuestionsArtifact(
     canSelectConversationChoice(store, session, overviewChoiceOptions),
   );
   const [controller, action] = [actions.current, actionVersion.current];
-  const canAct = (expected: Appointment) =>
+  const canAct = (...expected: ExpectedVisit) =>
     actionVersion.current === action &&
     !controller.signal.aborted &&
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
-    matches(expected);
+    isExpectedVisit(owner.current, ...expected);
   const { pending, start, failure, noEvidence, noSupportedTopic } =
     useOverviewVisitAction({
       appointment,
@@ -189,11 +191,11 @@ export function useOverviewVisitQuestionsArtifact(
         store={store}
         operations={operations}
         current={() =>
-          canAct(appointment) &&
+          canAct(appointment, sameVisitAppointment) &&
           latest.current.activeId === session.id &&
           latest.current.message?.retainedTurnId === receipt
         }
-        revalidate={() => loadAppointment(appointment)}
+        revalidate={() => loadAppointment(appointment, sameVisitAppointment)}
         services={services}
         onOpenSource={onOpenSource}
         theme={theme}

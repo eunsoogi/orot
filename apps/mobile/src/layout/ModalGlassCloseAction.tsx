@@ -73,7 +73,13 @@ export function useModalGlassCloseControl({
     const action = rail && railActions.find(item => item.id === id);
     if (action && !action.disabled && !action.busy) return action.onPress();
   };
-  const placement = useModalRailActions(rail, actions, activate, testID);
+  const placement = useModalRailActions(
+    rail,
+    actions,
+    activate,
+    testID,
+    JSON.stringify(railActions.map(action => action.registrationRevision)),
+  );
   // Capture the exact committed callback on every render, not the next owner.
   useLayoutEffect(() => {
     current.current = activate;
@@ -87,6 +93,10 @@ export function useModalGlassCloseControl({
     rail,
     railActions,
     placement,
+    actions,
+    activateRailEscape(id: string) {
+      if (placement.isRailEscapeCurrent(id)) activate(id);
+    },
     // VoiceOver may dismiss even when no complete touch target fits. It
     // still belongs to the same live presentation, not a retired window.
     activateAccessibilityEscape() {
@@ -116,6 +126,7 @@ export function ModalGlassCloseSurface({
       actions={placement.actions}
       scrollRailPlan={placement.scrollRailPlan}
       shortRailMount={placement.shortRailMount}
+      actionPresentationRevision={placement.actionPresentationRevision}
       clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}
