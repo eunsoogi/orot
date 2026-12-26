@@ -110,7 +110,7 @@ struct DateSelectionSheetRail: Equatable {
 /// A date modal's measured lateral ownership is independent of space for its actions.
 struct DateSelectionSheetActionPlacement: Equatable {
     enum Capacity: Equatable {
-        case direct, overflow, unavailable
+        case direct, paged, unavailable
     }
 
     let side: DateSelectionSheetRail.Side
@@ -152,35 +152,13 @@ struct DateSelectionSheetActionPlacement: Equatable {
         self.bottom = bottom
         availableHeight = windowFrame.height
         reserved = min(safe.width, max(0, rail.laneWidth - max(0, safeEdge)))
-        capacity = if rail.railRightInset + controlSize > rail.laneWidth + 1 || height < controlSize {
+        capacity = if rail.railRightInset + controlSize > rail.laneWidth + 1 || height < FloatingTopActionGeometry.target {
             .unavailable
         } else if height < contiguousHeight {
-            .overflow
+            .paged
         } else {
             .direct
         }
-    }
-}
-
-/// A menu is scoped to one visible control composition, never to its reusable action ID.
-struct DateSelectionSheetMenuOwnership {
-    private var active: UUID?
-    var isActive: Bool {
-        active != nil
-    }
-
-    mutating func begin() -> UUID {
-        let token = UUID()
-        active = token
-        return token
-    }
-
-    mutating func retire() {
-        active = nil
-    }
-
-    func matches(_ token: UUID) -> Bool {
-        token == active
     }
 }
 

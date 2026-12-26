@@ -75,10 +75,19 @@ function ScheduleEventSheetBody({
   fullWindow,
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
-    useMeasuredModalClosePlacement(0, close, fullWindow);
+  const {
+    rail,
+    showCompactClose,
+    recoverClose,
+    activateCompactClose,
+    activateRailEscape,
+    activateAccessibilityEscape,
+  } = useMeasuredModalClosePlacement(0, close, fullWindow, {
+    testID: 'schedule-event-sheet-close',
+    label: navigationText.close.accessibilityLabel,
+    allowEscape: fullWindow,
+  });
   const floatingClose = showCompactClose && fullWindow;
-  const recoverClose = fullWindow && !rail && occupiedShort;
   const closeAction = topCloseAction(
     'page:schedule-close',
     'schedule-event-sheet-close',
@@ -113,7 +122,7 @@ function ScheduleEventSheetBody({
       accessibilityViewIsModal
       ref={body.root}
       onLayout={recoverClose ? body.invalidate : undefined}
-      onAccessibilityEscape={close}
+      onAccessibilityEscape={activateAccessibilityEscape}
     >
       <FloatingTopActionHost
         actions={floatingClose ? [closeAction] : []}
@@ -192,19 +201,14 @@ function ScheduleEventSheetBody({
       {recoverClose && body.clearance && (
         <ModalShortRailCloseEscape
           action={closeAction}
-          onClose={close}
+          onClose={activateRailEscape}
+          ownedSide={rail?.rail.side}
+          ownedAxis={rail?.rail.ownedAxis}
           testID="schedule-event-sheet-close-escape"
           contentClearance={body.clearance}
         />
       )}
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          label={navigationText.close.accessibilityLabel}
-          testID="schedule-event-sheet-close"
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }

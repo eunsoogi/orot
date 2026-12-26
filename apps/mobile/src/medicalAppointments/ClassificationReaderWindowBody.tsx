@@ -32,7 +32,17 @@ export function ClassificationReaderWindowBody({
   readonly closeBand?: ClassificationReaderCloseBand;
   readonly presentation: RailPreservingFullscreenPresentation;
 }) {
-  const { rail } = useMeasuredModalClosePlacement(appSpacing.lg);
+  const { rail, activateAccessibilityEscape } = useMeasuredModalClosePlacement(
+    appSpacing.lg,
+    close,
+    presentation,
+    {
+      testID: 'classification-close-reader',
+      label: t('medicalAppointments.closeReader'),
+      allowEscape: false,
+      disabled: closing,
+    },
+  );
   const lane = useMeasuredFullscreenActionLane({
     presentation,
     rail: rail?.rail,
@@ -57,7 +67,7 @@ export function ClassificationReaderWindowBody({
       style={styles.window}
       testID="classification-reader-window"
       accessibilityViewIsModal
-      onAccessibilityEscape={closing ? undefined : close}
+      onAccessibilityEscape={closing ? undefined : activateAccessibilityEscape}
     >
       <FloatingTopActionHost
         actions={
@@ -102,15 +112,7 @@ export function ClassificationReaderWindowBody({
           </View>
         </SafeAreaView>
       </FloatingTopActionHost>
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          disabled={closing}
-          label={label}
-          testID={testID}
-        />
-      )}
+      {rail && <MeasuredModalCloseButton measurement={rail} />}
     </View>
   );
 }

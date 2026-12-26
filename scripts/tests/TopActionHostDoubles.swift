@@ -68,6 +68,8 @@ final class NavigationGlassSurfaceView: UIView {
     var railRightInset: CGFloat = 0
     var railAvailableHeight: CGFloat = 0
     var contextualButtons: [String: UIButton] = [:]
+    var railActionOwner: String?
+    var scrollRailPlan: NSDictionary?
 }
 
 enum NavigationRootGlassBar {
@@ -90,6 +92,10 @@ enum NavigationSurfaceGeometry {
 
     static func mountedFrame(in _: UIWindow) -> (side: String, frame: CGRect)? {
         HostWindow.rail
+    }
+
+    static func attachedRailIsPaged(in _: UIWindow) -> Bool {
+        false // This host injects geometry, not a mounted native scroll portal.
     }
 
     static func isVisible(_: UIView) -> Bool {

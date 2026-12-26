@@ -11,17 +11,7 @@ import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAc
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 import { useModalRailActions } from './useModalRailActions';
 
-/** One compact action or the native contextual rail, shared by modal readers and editors. */
-export function ModalGlassCloseAction({
-  close,
-  disabled,
-  testID,
-  rail,
-  railActions = [],
-  back = false,
-  actionId,
-  closeAccessibilityLabel,
-}: {
+interface ModalGlassCloseControlProps {
   close: () => void;
   disabled?: boolean;
   testID: string;
@@ -30,8 +20,20 @@ export function ModalGlassCloseAction({
   closeAccessibilityLabel?: string;
   railActions?: readonly NavigationRouteAction[];
   back?: boolean;
-}) {
-  const dark = useColorScheme() === 'dark';
+}
+
+/** The rail and any dismissal escape consume one exact action plan, including
+ * compressed direct targets, rather than a nominal sizing prediction. */
+export function useModalGlassCloseControl({
+  close,
+  disabled,
+  testID,
+  rail,
+  railActions = [],
+  back = false,
+  actionId,
+  closeAccessibilityLabel,
+}: ModalGlassCloseControlProps) {
   const { label, accessibilityLabel } = back
     ? navigationText.back
     : navigationText.close;
@@ -71,7 +73,13 @@ export function ModalGlassCloseAction({
     const action = rail && railActions.find(item => item.id === id);
     if (action && !action.disabled && !action.busy) return action.onPress();
   };
-  const placement = useModalRailActions(rail, actions, activate, testID);
+  const placement = useModalRailActions(
+    rail,
+    actions,
+    activate,
+    testID,
+    JSON.stringify(railActions.map(action => action.registrationRevision)),
+  );
   // Capture the exact committed callback on every render, not the next owner.
   useLayoutEffect(() => {
     current.current = activate;
@@ -79,10 +87,46 @@ export function ModalGlassCloseAction({
       current.current = null;
     };
   });
+  return {
+    actionId,
+    testID,
+    rail,
+    railActions,
+    placement,
+    actions,
+    activateRailEscape(id: string) {
+      if (placement.isRailEscapeCurrent(id)) activate(id);
+    },
+    // VoiceOver may dismiss even when no complete touch target fits. It
+    // still belongs to the same live presentation, not a retired window.
+    activateAccessibilityEscape() {
+      if (placement.canActivate()) activate(actionId);
+    },
+    hasDirectRailClose: placement.keepsRailAction(actionId),
+    isRailEscapeCurrent: () => placement.isRailEscapeCurrent(actionId),
+  };
+}
+
+/** One compact action or the native contextual rail, shared by modal readers and editors. */
+export function ModalGlassCloseAction(props: ModalGlassCloseControlProps) {
+  const control = useModalGlassCloseControl(props);
+  return <ModalGlassCloseSurface control={control} />;
+}
+
+export function ModalGlassCloseSurface({
+  control,
+}: {
+  readonly control: ReturnType<typeof useModalGlassCloseControl>;
+}) {
+  const dark = useColorScheme() === 'dark';
+  const { actionId, testID, rail, railActions, placement } = control;
   return (
     <NavigationGlassSurface
       key={JSON.stringify([actionId, testID, railActions.map(item => item.id)])}
       actions={placement.actions}
+      scrollRailPlan={placement.scrollRailPlan}
+      shortRailMount={placement.shortRailMount}
+      actionPresentationRevision={placement.actionPresentationRevision}
       clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}

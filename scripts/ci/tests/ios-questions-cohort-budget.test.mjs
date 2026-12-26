@@ -63,8 +63,8 @@ test('Conversation methods have two independent 20-minute jobs in Full and selec
   const actual = full.flatMap(({ cohort }) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(actual.length, 334);
-  assert.equal(new Set(actual).size, 334);
+  assert.equal(actual.length, 337);
+  assert.equal(new Set(actual).size, 337);
 
   const jobs = cohortJobs(workflow('.github/workflows/e2e-test.yml').jobs);
   for (const cohort of cohorts) {
@@ -119,6 +119,6 @@ test('Literature owns its complete method and hosted budget', () => {
   const all = full.flatMap(({ cohort }) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(all.length, 334);
-  assert.equal(new Set(all).size, 334);
+  assert.equal(all.length, 337);
+  assert.equal(new Set(all).size, 337);
 });

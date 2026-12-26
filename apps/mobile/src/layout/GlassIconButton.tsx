@@ -10,6 +10,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { AppText } from './AppText';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
@@ -124,24 +125,45 @@ export function GlassIconButton({
       testID={testID}
     >
       <View pointerEvents="none" style={{ transform: [{ scale }] }}>
-        <AppSymbol
-          name={symbolName}
-          color={
-            disabled
-              ? appColors.secondary
-              : danger
-                ? appColors.danger
-                : prominent
-                  ? appColors.primaryText
-                  : appColors.text
-          }
-        />
+        {navigationAction && !symbolName ? (
+          <AppText
+            numberOfLines={1}
+            style={[
+              styles.fallbackLabel,
+              {
+                color: disabled
+                  ? appColors.secondary
+                  : danger
+                    ? appColors.danger
+                    : prominent
+                      ? appColors.primaryText
+                      : appColors.text,
+              },
+            ]}
+          >
+            {navigationAction.label}
+          </AppText>
+        ) : (
+          <AppSymbol
+            name={symbolName}
+            color={
+              disabled
+                ? appColors.secondary
+                : danger
+                  ? appColors.danger
+                  : prominent
+                    ? appColors.primaryText
+                    : appColors.text
+            }
+          />
+        )}
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  fallbackLabel: { textAlign: 'center' },
   fallbackTone: {
     borderRadius: appRadii.full,
     alignItems: 'center',
