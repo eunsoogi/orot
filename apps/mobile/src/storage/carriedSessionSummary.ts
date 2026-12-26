@@ -4,12 +4,16 @@ import {
   CARRIED_SESSION_SUMMARIES_TABLE as copies,
   SESSION_SUMMARY_COPIES,
 } from './carriedSummarySchema';
-import { recordedStart, summarySlot } from './conversationSessionStarts';
+import {
+  recordedStart,
+  summarySlot,
+  turnsBeforeSessionReader,
+} from './conversationSessionStarts';
 
 /** The claims that the session of a conversation started with. A summary that
  * was written later is not in them. After a deletion of a source, or when a
  * model may no longer read one, there are none for the rest of the session. */
-export function carriedSessionSummaryReader(
+function carriedSessionSummaryReader(
   database: SqlDatabase,
   ensure: () => Promise<void>,
 ) {
@@ -44,3 +48,12 @@ export function carriedSessionSummaryReader(
     return claims;
   };
 }
+
+/** What the storage of a conversation reads about its session starts. */
+export const conversationSessionReads = (
+  database: SqlDatabase,
+  ensure: () => Promise<void>,
+) => ({
+  readSessionSummary: carriedSessionSummaryReader(database, ensure),
+  turnsBeforeSession: turnsBeforeSessionReader(database, ensure),
+});
