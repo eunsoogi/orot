@@ -72,7 +72,7 @@ export const reviewedScreenObservers = {
   'src/routes/useSettingsSyncDisplayOwner.ts': 'lock phase',
   'src/storage/pendingPresentationRead.ts': 'lock phase',
   // Close the kept At a Glance connection of a running answer. Nothing displayed changes.
-  'src/storage/overviewAnswerReads.ts': 'lock',
+  'src/storage/overviewAnswerReads.ts': 'lock lock',
   'src/routes/overview/useHealthPatternReadLifetime.ts': 'pending',
   // Check the actual database, appointment or source owner. Never revoke for a lock.
   'src/aiFeatures/integration/useDailyReportConversationSourcePanel.ts': 'phase',

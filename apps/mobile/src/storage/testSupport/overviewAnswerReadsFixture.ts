@@ -1,15 +1,28 @@
 import type { SqlDatabase } from '@orot/storage';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
-import { countedReadonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
+import {
+  countedReadonlyOpen,
+  gate,
+} from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 import { createNativeProtectedDataWitness } from '../nativeProtectedData';
 import { readForOverviewAnswer } from '../overviewAnswerReads';
 
 /** What to call when the device locks. */
 export const losses = new Set<() => void>();
+let locked = false;
+export function lock() {
+  locked = true;
+  for (const lose of [...losses]) lose();
+}
+export function unlock() {
+  locked = false;
+}
 /** Needs `createNativeProtectedDataWitness` mocked by the test file. */
 export function deliverLocks() {
   losses.clear();
+  unlock();
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
+    confirmAvailable: async () => !locked,
     subscribeToLoss(onLoss: () => void) {
       losses.add(onLoss);
       return () => losses.delete(onLoss);
@@ -94,3 +107,21 @@ export function withAnswerReads(
 }
 
 export const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+
+/** A read that stays inside its transaction until it is released. */
+export async function stalled(
+  names: (
+    signal: AbortSignal,
+    during: () => Promise<void>,
+  ) => Promise<unknown[]>,
+  signal: AbortSignal,
+) {
+  const inside = gate();
+  const { reached, release } = gate();
+  const rows = names(signal, async () => {
+    inside.release();
+    await reached;
+  });
+  await inside.reached;
+  return { rows, release };
+}

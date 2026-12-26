@@ -15,7 +15,15 @@ type Held = {
   running?: Promise<unknown>;
   failed: boolean;
 };
-type Answer = { held?: Held | undefined; last: Promise<unknown> };
+type Answer = {
+  held?: Held | undefined;
+  last: Promise<unknown>;
+  /** Settles when the answer ends or is stopped: nothing waits for it then. */
+  readonly over: Promise<void>;
+};
+type Protection = NonNullable<
+  ReturnType<typeof createNativeProtectedDataWitness>
+>;
 
 /** Answers that run now, by the signal that every source of a turn gets. */
 const answers = new Map<AbortSignal, Answer>();
@@ -37,8 +45,12 @@ function retire(answer: Answer) {
 /** Data clear, restore, backup and a retired writer close these connections
  * together with the shared screen reader, after their running reads. */
 closeWithScreenReader(async () => {
-  for (const answer of answers.values()) retire(answer);
-  await Promise.all(closing);
+  const reads = [...answers.values()].map(answer => {
+    retire(answer);
+    // The reads that already wait would open the file in the meantime.
+    return answer.last;
+  });
+  await Promise.all([...closing, ...reads]);
 });
 
 /**
@@ -50,9 +62,12 @@ closeWithScreenReader(async () => {
  */
 export function beginOverviewAnswerReads(signal: AbortSignal): () => void {
   if (signal.aborted) return () => {};
-  const answer: Answer = { last: Promise.resolve() };
+  let finish = () => {};
+  const over = new Promise<void>(resolve => (finish = resolve));
+  const answer: Answer = { last: Promise.resolve(), over };
   answers.set(signal, answer);
   const end = () => {
+    finish();
     signal.removeEventListener('abort', end);
     if (answers.get(signal) === answer) answers.delete(signal);
     retire(answer);
@@ -61,10 +76,12 @@ export function beginOverviewAnswerReads(signal: AbortSignal): () => void {
   return end;
 }
 
-/** Undefined without a lock event: such a connection could outlive a lock. */
-function hold(answer: Answer, owner: object, open: OpenReader) {
-  const protection = createNativeProtectedDataWitness();
-  if (!protection) return;
+function hold(
+  answer: Answer,
+  owner: object,
+  open: OpenReader,
+  protection: Protection,
+) {
   const stopLoss = protection.subscribeToLoss(() => retire(answer));
   try {
     return (answer.held = { owner, reader: open(), stopLoss, failed: false });
@@ -117,6 +134,9 @@ function lend(held: Held): Reader {
  * Runs one read with the connection of its answer. Without a running answer,
  * and while data is cleared, restored or backed up, `read` gets `open` itself
  * and closes what it opened. The reads of one answer run one after another.
+ * Its caller checked the device before this read waited for its turn, so that
+ * check may be outdated: `open` throws when the device is locked now, and when
+ * it was locked meanwhile, which has ended the epoch the caller checked.
  */
 export function readForOverviewAnswer<T>(
   signal: AbortSignal | undefined,
@@ -124,29 +144,37 @@ export function readForOverviewAnswer<T>(
   read: (open: OpenReader) => Promise<T>,
 ): Promise<T> {
   const answer = signal && answers.get(signal);
-  if (!signal || !answer) return read(source.open);
+  // Without a lock event, a kept connection could outlive a lock.
+  const protection = answer && createNativeProtectedDataWitness();
+  if (!signal || !answer || !protection) return read(source.open);
+  let lost = false;
+  const stopLoss = protection.subscribeToLoss(() => (lost = true));
   const run = async () => {
-    // The answer may have ended, or a clear begun, while this read waited.
-    if (answers.get(signal) !== answer || screenReadsSuspended())
-      return read(source.open);
-    if (answer.held && answer.held.owner !== source.owner) retire(answer);
     const use: { held?: Held | undefined } = {};
     let finish = () => {};
     const running = new Promise<void>(resolve => (finish = resolve));
     try {
+      if (!(await protection.confirmAvailable())) lost = true;
+      if (lost || (answer.held && answer.held.owner !== source.owner))
+        retire(answer);
       return await read(() => {
-        use.held = answer.held ?? hold(answer, source.owner, source.open);
-        if (!use.held) return source.open();
+        if (lost) throw new Error('Protected data is unavailable.');
+        // The answer may have ended, or a clear begun, while this read waited.
+        if (answers.get(signal) !== answer || screenReadsSuspended())
+          return source.open();
+        use.held =
+          answer.held ?? hold(answer, source.owner, source.open, protection);
         use.held.running = running;
         return lend(use.held);
       });
     } finally {
+      stopLoss();
       finish();
       // A failed connection, or one of a replaced database, is not used again.
       if (use.held?.failed || !source.ownerIsCurrent()) retire(answer);
     }
   };
-  const result = answer.last.then(run);
+  const result = Promise.race([answer.last, answer.over]).then(run);
   answer.last = result.catch(() => undefined);
   return result;
 }

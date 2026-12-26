@@ -1,11 +1,12 @@
-import { gate } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
-import { closeScreenReader, suspendScreenReads } from '../committedScreenRead';
+import { suspendScreenReads } from '../committedScreenRead';
 import { createNativeProtectedDataWitness } from '../nativeProtectedData';
 import { beginOverviewAnswerReads } from '../overviewAnswerReads';
 import {
   deliverLocks,
+  lock,
   losses,
   settle,
+  stalled,
   withAnswerReads,
 } from '../testSupport/overviewAnswerReadsFixture';
 
@@ -15,26 +16,23 @@ jest.mock('../nativeProtectedData', () => ({
 }));
 beforeEach(deliverLocks);
 
+// `closeScreenReader` would close every connection itself, so these tests only
+// let the close that each cause started finish.
+
 test.each(['ends', 'is stopped'])(
   'the connection closes when the answer %s, after its running read',
   how =>
     withAnswerReads(async ({ count, names }) => {
       const answer = new AbortController();
       const end = beginOverviewAnswerReads(answer.signal);
-      const inside = gate();
-      const release = gate();
-      const running = names(answer.signal, async () => {
-        inside.release();
-        await release.reached;
-      });
-      await inside.reached;
+      const running = await stalled(names, answer.signal);
       if (how === 'ends') end();
       else answer.abort();
       await settle();
       expect(count.closed).toBe(0);
-      release.release();
-      expect(await running).toEqual(['a', 'b']);
-      await closeScreenReader();
+      running.release();
+      expect(await running.rows).toEqual(['a', 'b']);
+      await settle();
       expect(count).toMatchObject({ opened: 1, closed: 1 });
       // A later read of the same source has its own connection, as before.
       await names(answer.signal);
@@ -46,7 +44,7 @@ test.each(['ends', 'is stopped'])(
       await names(next);
       expect(count).toMatchObject({ opened: 3, closed: 2 });
       endNext();
-      await closeScreenReader();
+      await settle();
       expect(count).toMatchObject({ opened: 3, closed: 3 });
     }),
 );
@@ -59,8 +57,8 @@ test('a lock closes the connection of every running answer', () =>
     const ends = signals.map(beginOverviewAnswerReads);
     for (const signal of signals) await names(signal);
     expect(count).toMatchObject({ opened: 2, closed: 0 });
-    for (const lose of [...losses]) lose();
-    await closeScreenReader();
+    lock();
+    await settle();
     expect(count).toMatchObject({ opened: 2, closed: 2 });
     expect(losses.size).toBe(0);
     ends.forEach(end => end());
@@ -103,7 +101,7 @@ test('a replaced database is never read through the earlier connection', () =>
     await names(signal, async () => {
       source.current = false;
     });
-    await closeScreenReader();
+    await settle();
     expect(count).toMatchObject({ opened: 2, closed: 2 });
     end();
   }));

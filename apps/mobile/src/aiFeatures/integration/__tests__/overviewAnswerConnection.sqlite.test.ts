@@ -2,7 +2,6 @@ import '../../../../test-support/mocks/conversationExecution';
 import '../../../../test-support/mocks/deviceKeychain';
 import '../../../../test-support/mocks/viewAnswerDatabase';
 import { suspendScreenReads } from '../../../storage/committedScreenRead';
-import { createNativeProtectedDataWitness } from '../../../storage/nativeProtectedData';
 import * as answerReads from '../../../storage/overviewAnswerReads';
 import { scope } from '../conversationBackgroundProvider';
 import { storedRows } from '../testSupport/savedFileConversationFixture';
@@ -11,6 +10,7 @@ import {
   type FileTurnModel,
 } from '../testSupport/selectedFileTurnModels';
 import { viewConversation } from '../testSupport/viewAnswerFixture';
+import { viewAnswerLock } from '../testSupport/viewAnswerLock';
 import { recordViews } from '../testSupport/viewAnswerRecords';
 
 jest.setTimeout(30_000);
@@ -64,19 +64,11 @@ async function answer(
   const begin = jest.spyOn(answerReads, 'beginOverviewAnswerReads');
   if (apart) begin.mockReturnValue(() => {});
   const conversation = await viewConversation(kind);
-  const losses = new Set<() => void>();
-  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
-    ...createNativeProtectedDataWitness()!,
-    subscribeToLoss(onLoss) {
-      losses.add(onLoss);
-      return () => losses.delete(onLoss);
-    },
-  });
+  const protection = viewAnswerLock(conversation);
   /** Connections still open right after a change that has to close them. */
   let left = 0;
   const lock = async () => {
-    conversation.device.lock();
-    for (const lose of [...losses]) lose();
+    protection.lock();
     await new Promise<void>(resolve => setImmediate(resolve));
     left = conversation.glance.opened - conversation.glance.closed;
     conversation.device.unlock();
