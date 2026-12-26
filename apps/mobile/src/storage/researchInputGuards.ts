@@ -10,7 +10,7 @@ import {
 } from './memoryContentChange';
 import { removeUncommittedAnswers } from './conversationSourceWithdrawals';
 import { onReviewedMemoryDeletion } from './reviewedMemoryDeletion';
-import { visitQuestionsTakenOut } from './conversationParentMutationTriggers';
+import { visitQuestionsTakenOut } from './visitQuestionsTakenOut';
 import {
   ensureSavedReportSourceEdits,
   recordReportSourceEdits,

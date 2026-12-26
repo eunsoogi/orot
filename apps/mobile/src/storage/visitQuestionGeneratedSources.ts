@@ -6,6 +6,7 @@ import {
 } from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
 import { sourceRows } from './rewrittenResultRemoval';
+import { visitQuestionsTakenOut } from './visitQuestionsTakenOut';
 
 /** Keep reviewed question lineage typed and revoke its saved-memory projection
  * with the parent. The questions and their answers stay as they were saved. */
@@ -80,7 +81,9 @@ export async function setupVisitQuestionGeneratedSourceGuards(tx: SqlExecutor) {
       'generated_conversation',
       'OLD.id',
       'UPDATE ON conversation_artifacts',
-      'WHEN OLD.id IS NOT NEW.id OR OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json',
+      // This mark would also close the answer itself, which stays in use after
+      // the deletion of some questions. See savedMemoryChanges for the memory.
+      `WHEN (OLD.id IS NOT NEW.id OR OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json) AND NOT ${visitQuestionsTakenOut}`,
     );
   }
   if (present.has('conversation_invalid_summaries')) {

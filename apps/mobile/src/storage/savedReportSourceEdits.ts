@@ -8,6 +8,12 @@ import { savedResultInUse } from './savedResultInUse';
 import { schemaInstalled } from './schemaInstalled';
 import { reviewedMemoryGone } from './reviewedMemoryDeletion';
 import {
+  builtOnReducedAnswer,
+  ensureVisitQuestionDeletions,
+  REDUCED_VISIT_ANSWERS,
+  visitQuestionsTakenOut,
+} from './visitQuestionsTakenOut';
+import {
   replaceTriggerDefinition,
   retireTriggerDefinitions,
 } from './triggerDefinition';
@@ -35,7 +41,8 @@ export const SAVED_REPORT_SOURCE_EDITS = table;
 /** Once installed this only reads: checking a saved question calls it, and any
  * write would end the unchanged-database proof a voice call sends under. */
 export async function ensureSavedReportSourceEdits(tx: SqlExecutor) {
-  if (await schemaInstalled(tx, [table])) return;
+  if (await schemaInstalled(tx, [table, REDUCED_VISIT_ANSWERS])) return;
+  await ensureVisitQuestionDeletions(tx);
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${table} (
     report_kind TEXT NOT NULL, report_id TEXT NOT NULL,
     closed INTEGER NOT NULL CHECK (closed IN (0, 1)),
@@ -49,6 +56,12 @@ export const reportSourceEdited = (
   closedOnly = false,
 ) => `EXISTS (SELECT 1 FROM ${table} receipt
     WHERE receipt.report_kind = '${kind}' AND receipt.report_id = ${id}${closedOnly ? ' AND receipt.closed = 1' : ''})`;
+
+/** SQL condition: the result `id` was built on an answer before the person
+ * deleted some questions of it. Its text can repeat them. A result built on the
+ * answer afterwards has no receipt of that deletion. */
+export const overEarlierQuestions = (kind: SavedReportKind, id: string) =>
+  `(${reportSourceEdited(kind, id, true)} AND ${builtOnReducedAnswer(kind, id)})`;
 
 /** SQL condition: the record that the citation `built` names is gone. A symptom
  * counts as gone from the moment its deletion is fenced, and a visit question
@@ -116,6 +129,7 @@ export async function summariesKeptForDisplayOnly(sql: SqlExecutor) {
   const resultClosed = await citedResultClosed(sql);
   return (id: string) =>
     `(${openedOlderClosure(id)}
+      OR ${overEarlierQuestions('generated_summary', id)}
       OR EXISTS (SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = ${id} AND ${resultClosed})
       OR ${reportSourceEdited('generated_summary', id)} AND EXISTS (
     SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = ${id} AND (
@@ -154,6 +168,7 @@ export async function bookmarksKeptForDisplayOnly(
      WHERE (pin.kind = 'visit_questions' AND ${reportSourceEdited('generated_conversation', 'pin.id', true)})
        OR ${summaryOutlivedRecord('coalesce(pin.run, pin.id)')}
        OR ${older('coalesce(pin.run, pin.id)')}
+       OR ${overEarlierQuestions('generated_summary', 'coalesce(pin.run, pin.id)')}
        OR EXISTS (SELECT 1 FROM symptom_summary_sources built WHERE built.summary_id = coalesce(pin.run, pin.id)
          AND (${resultClosed} OR built.record_kind = 'generated_research' AND ${reportSourceEdited('generated_research', 'built.record_id')}))`,
     [JSON.stringify(items.map(({ kind, id }) => ({ kind, id })))],
@@ -180,7 +195,8 @@ export const recordReportSourceEdits = (
       ON CONFLICT (report_kind, report_id, closed) DO NOTHING;`;
 
 /** Install with either catalog. A receipt belongs to one exact row: deleting,
- * rewriting or replacing the report retires it before anything reads it. */
+ * rewriting or replacing the report retires it before anything reads it. The
+ * deletion of some questions leaves the rest of the row, and its receipt. */
 export async function setupSavedReportSourceEdits(tx: SqlExecutor) {
   await ensureSavedReportSourceEdits(tx);
   const { rows } = await tx.execute(
@@ -199,7 +215,7 @@ export async function setupSavedReportSourceEdits(tx: SqlExecutor) {
       'conversation_artifacts',
       'generated_conversation',
       'conversation',
-      'OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json',
+      `(OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at OR OLD.result_json IS NOT NEW.result_json) AND NOT ${visitQuestionsTakenOut}`,
       '',
     ],
     [
