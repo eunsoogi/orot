@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/localAndMemoryStorage';
 import type { RecordRepository } from '@orot/storage';
+import { chunkStructuredRecord } from '@orot/rag';
 import { deferred } from '../../../test-support/deferred';
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { createCalendarBridge } from '../../calendar/calendarBridge';
@@ -18,6 +19,11 @@ import {
 import { syncCommonObservationChanges } from '../../healthkit/commonObservations/sync';
 import type { HealthKitNativeModule } from '../../healthkit/types';
 import { removeAllLocalDataWithMemory } from '../../memory/removeAllLocalDataWithMemory';
+import {
+  document,
+  installFingerprint,
+  store,
+} from '../../storage/testSupport/vectorStore';
 import { readClearReceipts } from '../clearMarker';
 import {
   serveLocalDatabase,
@@ -94,6 +100,30 @@ test('Health import is off after a clear and starts over when it is turned on', 
     await importHealth(repository, again);
     expect(again.cursors[0]).toBeNull();
     expect(await imported(repository)).toEqual(ids);
+  }));
+
+test('a HealthKit record reimported under the same identity is indexed again', () =>
+  withApp(async ({ repository, database }) => {
+    installFingerprint();
+    await importHealth(repository, health());
+    const [before] = await repository.list('health_observation');
+    const original = chunkStructuredRecord('health_observation', before);
+    const { vectors } = store(database);
+    await vectors.addDocuments([document(original)]);
+    await removeAllLocalDataWithMemory({ removeFiles });
+    await saveHealthKitAutoSyncSelection(repository, [feature], now);
+    await importHealth(repository, health());
+    const [after] = await repository.list('health_observation');
+    expect(after.id).toBe(before.id);
+    const current = chunkStructuredRecord('health_observation', after);
+    await expect(vectors.addDocuments([document(current)])).resolves.toEqual([
+      current.id,
+    ]);
+    expect(
+      await vectors.similaritySearchVectorWithScore([1, 0], 1, {
+        candidates: [current],
+      }),
+    ).toEqual([[document(current), 1]]);
   }));
 
 test('an import that was reading during the clear stores nothing', () =>

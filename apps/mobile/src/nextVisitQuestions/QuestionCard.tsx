@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { QuestionCardEditDetails } from './QuestionCardEditDetails';
 import { QuestionProblemLines } from './QuestionProblemLines';
+import { SavedQuestionMark } from './SavedQuestionMark';
 import { QuestionPriorityControl } from './QuestionPriorityControl';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import type {
@@ -27,6 +28,8 @@ interface QuestionCardProps<TReference extends NextVisitEvidenceReference> {
   readonly compact?: boolean;
   readonly presentation?: 'overview-widget' | 'visit-day';
   readonly readOnlyArchive?: boolean;
+  /** Marks a question of a read-only card that is stored in Records. */
+  readonly saved?: boolean;
   readonly savedQuestionTestID?: string;
   readonly index: number;
   readonly count: number;
@@ -47,6 +50,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
   compact = false,
   presentation,
   readOnlyArchive = false,
+  saved = false,
   savedQuestionTestID,
   index,
   count,
@@ -131,6 +135,9 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
             />
           ) : null}
         </View>
+        {archived && saved ? (
+          <SavedQuestionMark index={index} theme={theme} />
+        ) : null}
         {question.rationale && (archived || (compact && !detailsOpen)) ? (
           <Text
             style={[

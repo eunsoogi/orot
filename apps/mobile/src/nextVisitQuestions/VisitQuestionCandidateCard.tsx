@@ -8,6 +8,7 @@ import { QuestionCardSourcePills } from './CitationSourceButton';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import { QuestionCardEditDetails } from './QuestionCardEditDetails';
 import { QuestionProblemLines } from './QuestionProblemLines';
+import { SavedQuestionMark } from './SavedQuestionMark';
 import type {
   NextVisitEvidenceReference,
   NextVisitQuestion,
@@ -70,14 +71,7 @@ export function VisitQuestionCandidateCard<
     question.citations.length > 0 ||
     (question.generatedArtifactContext?.length ?? 0) > 0;
   const savedMark = saved ? (
-    <View style={styles.savedMark} testID={`inline-visit-saved-mark-${index}`}>
-      <AppSymbol
-        name="checkmark.circle.fill"
-        size={14}
-        color={theme.colors.textMuted}
-      />
-      <AppText style={styles.savedMarkText}>{savedLabel}</AppText>
-    </View>
+    <SavedQuestionMark index={index} theme={theme} />
   ) : null;
   const checkCircle = (
     <View

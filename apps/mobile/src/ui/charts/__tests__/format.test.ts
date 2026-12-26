@@ -23,6 +23,7 @@ test('keeps calendar-day identity instead of converting it through UTC', () => {
 // Both consumers must agree at rounding boundaries without changing input units.
 test.each([
   [0, '0분'],
+  [-0, '-0분'],
   [0.4, '0분'],
   [0.5, '1분'],
   [59.4, '59분'],
